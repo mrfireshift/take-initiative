@@ -5,25 +5,46 @@ import OBR from "@owlbear-rodeo/sdk";
 import { hostClock, offerTokenLooks } from "#platform";
 import { EMBERS_MATCHED_VISUAL_CHANNEL, onOwnMatchedVisual } from "./embersMatchedVisualCore.js";
 import { subscribeSceneEpoch } from "./sceneEpoch.js";
-import { buildSceneTokenLooks, visualTransitionCueFromEvent } from "./tokenLooksCore.js";
+import {
+  TOKEN_LOOK_MANUAL_MS,
+  TOKEN_LOOK_PENDING_CUE_WAIT_MS,
+  buildSceneTokenLooks,
+  tokenLookKindForItem,
+  visualTransitionCueFromEvent,
+} from "./tokenLooksCore.js";
 
 export const TOKEN_LOOKS_SOURCE = "take-initiative";
 
 let mounted = false;
+let initialized = false;
 let timer = 0;
 let expireTimer = 0;
 let revision = 0;
 let unsubscribers = [];
 const cues = new Map();
+const pending = new Map();
+const previousKindById = new Map();
 
 function clockNow() {
   const clock = hostClock();
   return clock ? clock() : Date.now();
 }
 
-function pruneCues(now) {
+function resetSceneTracking() {
+  initialized = false;
+  cues.clear();
+  pending.clear();
+  previousKindById.clear();
+  clearTimeout(expireTimer);
+  expireTimer = 0;
+}
+
+function pruneState(now) {
   for (const [id, cue] of cues) {
     if (!(cue.expiresAt > now)) cues.delete(id);
+  }
+  for (const [id, entry] of pending) {
+    if (now >= entry.until + TOKEN_LOOK_MANUAL_MS + 200) pending.delete(id);
   }
 }
 
@@ -35,6 +56,9 @@ function scheduleNextExpiry(now) {
     const finish = cue.mode === "end" ? cue.at + cue.durationMs + 40 : cue.expiresAt;
     if (finish > now && finish < soonest) soonest = finish;
   }
+  for (const entry of pending.values()) {
+    if (entry.until > now && entry.until < soonest) soonest = entry.until;
+  }
   if (Number.isFinite(soonest)) {
     expireTimer = setTimeout(() => {
       expireTimer = 0;
@@ -43,18 +67,56 @@ function scheduleNextExpiry(now) {
   }
 }
 
+function updatePendingTransitions(items, now) {
+  const seenIds = new Set();
+  for (const item of Array.isArray(items) ? items : []) {
+    const id = String(item?.id || "").trim();
+    if (!id) continue;
+    seenIds.add(id);
+    const nextKind = tokenLookKindForItem(item);
+    const prevKind = previousKindById.get(id) ?? null;
+    if (initialized && nextKind !== prevKind) {
+      const cue = cues.get(id);
+      const hasValidCue = cue && cue.expiresAt > now
+        && ((nextKind && cue.mode === "start" && cue.kind === nextKind)
+          || (!nextKind && cue.mode === "end"));
+      if (!hasValidCue) {
+        if (nextKind && !prevKind) {
+          pending.set(id, { mode: "enter", kind: nextKind, until: now + TOKEN_LOOK_PENDING_CUE_WAIT_MS });
+        } else if (!nextKind && prevKind) {
+          pending.set(id, { mode: "leave", kind: prevKind, until: now + TOKEN_LOOK_PENDING_CUE_WAIT_MS });
+        }
+      }
+    }
+    if (nextKind) previousKindById.set(id, nextKind);
+    else previousKindById.delete(id);
+  }
+  for (const id of [...previousKindById.keys()]) {
+    if (!seenIds.has(id)) {
+      previousKindById.delete(id);
+      pending.delete(id);
+      cues.delete(id);
+    }
+  }
+  initialized = true;
+}
+
 async function offerNow() {
   const own = ++revision;
   try {
     if (!await OBR.scene.isReady().catch(() => false)) {
-      if (mounted && own === revision) offerTokenLooks(TOKEN_LOOKS_SOURCE, []);
+      if (mounted && own === revision) {
+        resetSceneTracking();
+        offerTokenLooks(TOKEN_LOOKS_SOURCE, []);
+      }
       return;
     }
     const items = await OBR.scene.items.getItems();
     if (!mounted || own !== revision) return;
     const now = clockNow();
-    pruneCues(now);
-    const looks = buildSceneTokenLooks(items, { cues, now });
+    pruneState(now);
+    updatePendingTransitions(items, now);
+    const looks = buildSceneTokenLooks(items, { cues, pending, now });
     offerTokenLooks(TOKEN_LOOKS_SOURCE, looks);
     scheduleNextExpiry(now);
   } catch (error) {
@@ -78,10 +140,14 @@ function handleVisualEvent(rawEvent) {
   if (!parsed) return;
   if (parsed.type === "undo") {
     cues.clear();
+    pending.clear();
+    // Undo applies immediately without waiting for a clip cue.
+    initialized = false;
     schedule(0);
     return;
   }
   for (const targetId of parsed.targetIds) {
+    pending.delete(targetId);
     cues.set(targetId, {
       kind: parsed.kind,
       mode: parsed.mode,
@@ -97,6 +163,7 @@ export function mountTokenLooks() {
   if (mounted) return true;
   if (!offerTokenLooks(TOKEN_LOOKS_SOURCE, [])) return false;
   mounted = true;
+  resetSceneTracking();
   const stopItems = OBR.scene.items?.onChange?.(() => schedule(30));
   const stopBroadcast = OBR.broadcast?.onMessage?.(EMBERS_MATCHED_VISUAL_CHANNEL, (event) => {
     handleVisualEvent(event?.data);
@@ -104,21 +171,19 @@ export function mountTokenLooks() {
   const stopOwn = onOwnMatchedVisual((event) => handleVisualEvent(event));
   const stopEpoch = subscribeSceneEpoch(({ phase }) => {
     if (phase === "unload") {
-      cues.clear();
-      clearTimeout(expireTimer);
-      expireTimer = 0;
+      resetSceneTracking();
       offerTokenLooks(TOKEN_LOOKS_SOURCE, []);
       return;
     }
-    if (phase === "ready") schedule(0);
-  });
-  const stopReady = OBR.scene?.onReadyChange?.((ready) => {
-    if (!ready) {
-      cues.clear();
-      offerTokenLooks(TOKEN_LOOKS_SOURCE, []);
-    } else {
+    if (phase === "ready") {
+      resetSceneTracking();
       schedule(0);
     }
+  });
+  const stopReady = OBR.scene?.onReadyChange?.((ready) => {
+    resetSceneTracking();
+    if (!ready) offerTokenLooks(TOKEN_LOOKS_SOURCE, []);
+    else schedule(0);
   });
   unsubscribers = [stopItems, stopBroadcast, stopOwn, stopEpoch, stopReady].filter((fn) => typeof fn === "function");
   if (typeof globalThis.window?.addEventListener === "function") {
@@ -133,10 +198,8 @@ export function unmountTokenLooks() {
   mounted = false;
   revision += 1;
   clearTimeout(timer);
-  clearTimeout(expireTimer);
   timer = 0;
-  expireTimer = 0;
-  cues.clear();
+  resetSceneTracking();
   for (const stop of unsubscribers) stop?.();
   unsubscribers = [];
   offerTokenLooks(TOKEN_LOOKS_SOURCE, null);

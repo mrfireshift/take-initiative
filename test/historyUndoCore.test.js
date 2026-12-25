@@ -1600,3 +1600,76 @@ test("Undo of a move that changed the elevation gives the old height back", () =
   const moved = plan([item("a", { elevation: 12 })], [entry]);
   assert.equal(moved.conflicts[0].field, "elevation", "a height changed again since is not overwritten");
 });
+
+test("Undo read-back accetta un'aura mobile (spellAura) con lastModified o triggerRuntime aggiornati", () => {
+  const AURA_KEY = "com.thebigpicture.initiative/spellAura";
+  const auraSaved = {
+    id: "aura-sg-1",
+    type: "CURVE",
+    layer: "DRAWING",
+    lastModified: "2026-12-25T13:00:00.000Z",
+    lastModifiedUserId: "gm-1",
+    metadata: {
+      [AURA_KEY]: {
+        version: 2,
+        instanceId: "sg-inst-1",
+        ruleId: "spirit-guardians:aura",
+        spellId: "spirit-guardians",
+        casterId: "cleric",
+        triggerRuntime: { sequence: 0, handledKeys: [] },
+      },
+    },
+  };
+  const entry = {
+    id: "break-sg-conc",
+    kind: "concentration",
+    effectsMutation: {
+      changes: [{
+        id: "cleric",
+        fields: { spells: true, concentrations: true },
+        before: {
+          spells: [{ id: "s1", name: "Guardiani Spirituali", spellId: "spirit-guardians", instanceId: "sg-inst-1", casterId: "cleric", conc: true }],
+          concentrations: { "guardiani spirituali": { name: "Guardiani Spirituali", spellId: "spirit-guardians", instanceId: "sg-inst-1", targets: ["cleric"] } },
+        },
+        after: { spells: [], concentrations: {} },
+      }],
+      sideEffects: [{ type: "item", id: auraSaved.id, before: auraSaved, after: null }],
+    },
+  };
+  const clericAfterBreak = item("cleric", { [SPELLS]: [], [CONCENTRATION]: {} });
+  const undoPlan = plan([clericAfterBreak], [entry]);
+  assert.equal(undoPlan.status, undefined, "undo plan builds cleanly");
+
+  const clericRestored = item("cleric", {
+    [SPELLS]: entry.effectsMutation.changes[0].before.spells,
+    [CONCENTRATION]: entry.effectsMutation.changes[0].before.concentrations,
+  });
+  const auraAfterWrite = {
+    ...clone(auraSaved),
+    lastModified: "2026-12-25T13:05:00.000Z",
+    lastModifiedUserId: "server",
+    metadata: {
+      [AURA_KEY]: {
+        ...clone(auraSaved.metadata[AURA_KEY]),
+        triggerRuntime: { sequence: 1, handledKeys: ["k1"] },
+      },
+    },
+  };
+  const conflicts = historyUndoPlanConflicts(undoPlan, [clericRestored, auraAfterWrite], {
+    phase: "final",
+    normalizeConditions,
+  });
+  assert.deepEqual(conflicts, [], "read-back ignores host/runtime drift on restored spellAura");
+
+  const wrongAura = {
+    ...clone(auraAfterWrite),
+    metadata: {
+      [AURA_KEY]: { ...clone(auraAfterWrite.metadata[AURA_KEY]), instanceId: "different-instance" },
+    },
+  };
+  const wrongConflicts = historyUndoPlanConflicts(undoPlan, [clericRestored, wrongAura], {
+    phase: "final",
+    normalizeConditions,
+  });
+  assert.equal(wrongConflicts.length, 1, "mismatched spellAura identity still conflicts");
+});

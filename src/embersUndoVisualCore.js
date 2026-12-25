@@ -18,6 +18,7 @@ import { wildShapePills } from "./wildShapeVisual.js";
 export const EMBERS_MATCHED_VISUAL_UNDO_EVENT_TYPE = "embers-matched-undo";
 
 const SPELL_BOARD_TOKEN_KEY = `${ID}/spellBoardToken`;
+const SPELL_AURA_KEY = `${ID}/spellAura`;
 const FLAME_THROWN_KEY = `${ID}/flameThrown`;
 const LIGHT_VISUAL_KEY = `${ID}/lightVisual`;
 const GUIDANCE_SPENT_KEY = `${ID}/guidanceSpent`;
@@ -109,6 +110,15 @@ function itemVisualLifecycle(item, { zoneMetaKey = "", isSpellVisual = () => tru
       };
     }
   }
+  const aura = item.metadata?.[SPELL_AURA_KEY];
+  if (aura && text(aura.instanceId) && (!text(aura.spellId) || isSpellVisual(text(aura.spellId)))) {
+    return {
+      lifecycleId: text(aura.instanceId),
+      casterId: text(aura.casterId),
+      targetIds: [],
+      partial: false,
+    };
+  }
   const piece = item.metadata?.[SPELL_BOARD_TOKEN_KEY];
   if (piece && text(piece.instanceId) && (!text(piece.spellId) || isSpellVisual(text(piece.spellId)))) {
     return {
@@ -161,11 +171,62 @@ export function extractUndoVisualReconciliation(mutation, {
     : Array.isArray(mutation?.plan?.undoSideEffects)
       ? mutation.plan.undoSideEffects
       : [];
+  const lifecycleEntries = Array.isArray(mutation?.lifecycle)
+    ? mutation.lifecycle
+    : Array.isArray(mutation?.plan?.lifecycle)
+      ? mutation.plan.lifecycle
+      : [];
 
   const removed = new Map();
   const restored = new Map();
   const tokenIds = new Set();
   let rehydrate = false;
+
+  function processExternalMetadataDiff(id, key, beforeVal, afterVal) {
+    if ([FEATURE_PLACE_META_KEY, FEATURE_KEPT_META_KEY, WIZARD_WARD_META_KEY].includes(key)) {
+      const beforeId = text(beforeVal?.instanceId);
+      const afterId = text(afterVal?.instanceId);
+      if (beforeId && beforeId !== afterId) {
+        addEntry(removed, { lifecycleId: beforeId, casterId: id, partial: false });
+      }
+      if (afterId && afterId !== beforeId) {
+        addEntry(restored, { lifecycleId: afterId, casterId: id, partial: false });
+      }
+    } else if (key === FEATURE_STAYS_META_KEY) {
+      const beforeStays = listValue(beforeVal);
+      const afterStays = listValue(afterVal);
+      const beforeIds = new Set(beforeStays.map((s) => text(s?.instanceId)).filter(Boolean));
+      const afterIds = new Set(afterStays.map((s) => text(s?.instanceId)).filter(Boolean));
+      for (const stay of beforeStays) {
+        const stayId = text(stay?.instanceId);
+        if (stayId && !afterIds.has(stayId)) addEntry(removed, { lifecycleId: stayId, casterId: id, partial: false });
+      }
+      for (const stay of afterStays) {
+        const stayId = text(stay?.instanceId);
+        if (stayId && !beforeIds.has(stayId)) addEntry(restored, { lifecycleId: stayId, casterId: id, partial: false });
+      }
+    } else if ([FLAME_THROWN_KEY, GUIDANCE_SPENT_KEY, FEATURE_SPENT_KEY].includes(key)) {
+      const beforeSpent = text(beforeVal);
+      const afterSpent = text(afterVal);
+      if (beforeSpent && beforeSpent !== afterSpent) {
+        addEntry(restored, { lifecycleId: beforeSpent, casterId: id, partial: false });
+      }
+      if (afterSpent && afterSpent !== beforeSpent) {
+        addEntry(removed, { lifecycleId: afterSpent, casterId: id, partial: false });
+      }
+    } else if (key === LIGHT_VISUAL_KEY) {
+      const beforeId = text(beforeVal?.instanceId);
+      const afterId = text(afterVal?.instanceId);
+      if (beforeId && (!afterId || afterVal?.covered)) {
+        addEntry(removed, { lifecycleId: beforeId, casterId: id, partial: false });
+      }
+      if (afterId && !afterVal?.covered) {
+        addEntry(restored, { lifecycleId: afterId, casterId: id, partial: false });
+      }
+    } else if (key === SPELL_SOURCE_KEY) {
+      if (beforeVal?.covered && !afterVal?.covered) rehydrate = true;
+    }
+  }
 
   for (const change of changes) {
     const itemId = text(change?.id);
@@ -315,6 +376,52 @@ export function extractUndoVisualReconciliation(mutation, {
         for (const id of targets) tokenIds.add(id);
       }
     }
+
+    for (const ext of listValue(change?.externalMetadata)) {
+      processExternalMetadataDiff(
+        itemId,
+        text(ext?.metadataKey),
+        metadataValue(ext?.before),
+        metadataValue(ext?.after),
+      );
+    }
+    if (change?.lifecycle) {
+      const beforeItem = change.lifecycle.before || null;
+      const afterItem = change.lifecycle.after || null;
+      if (beforeItem && !afterItem) {
+        const info = itemVisualLifecycle(beforeItem, { zoneMetaKey, isSpellVisual, isFeatureVisual });
+        if (info) {
+          addEntry(removed, info);
+          if (info.casterId) tokenIds.add(info.casterId);
+        }
+      } else if (afterItem && !beforeItem) {
+        const info = itemVisualLifecycle(afterItem, { zoneMetaKey, isSpellVisual, isFeatureVisual });
+        if (info) {
+          addEntry(restored, info);
+          if (info.casterId) tokenIds.add(info.casterId);
+        }
+      }
+    }
+  }
+
+  for (const life of lifecycleEntries) {
+    const id = text(life?.id);
+    if (id) tokenIds.add(id);
+    const beforeItem = life?.before || null;
+    const afterItem = life?.after || null;
+    if (beforeItem && !afterItem) {
+      const info = itemVisualLifecycle(beforeItem, { zoneMetaKey, isSpellVisual, isFeatureVisual });
+      if (info) {
+        addEntry(removed, info);
+        if (info.casterId) tokenIds.add(info.casterId);
+      }
+    } else if (afterItem && !beforeItem) {
+      const info = itemVisualLifecycle(afterItem, { zoneMetaKey, isSpellVisual, isFeatureVisual });
+      if (info) {
+        addEntry(restored, info);
+        if (info.casterId) tokenIds.add(info.casterId);
+      }
+    }
   }
 
   for (const sideEffect of sideEffects) {
@@ -346,52 +453,12 @@ export function extractUndoVisualReconciliation(mutation, {
       continue;
     }
     if (type !== "metadata") continue;
-    const key = text(sideEffect?.metadataKey);
-    const beforeVal = metadataValue(sideEffect?.expected);
-    const afterVal = metadataValue(sideEffect?.restore);
-    if ([FEATURE_PLACE_META_KEY, FEATURE_KEPT_META_KEY, WIZARD_WARD_META_KEY].includes(key)) {
-      const beforeId = text(beforeVal?.instanceId);
-      const afterId = text(afterVal?.instanceId);
-      if (beforeId && beforeId !== afterId) {
-        addEntry(removed, { lifecycleId: beforeId, casterId: id, partial: false });
-      }
-      if (afterId && afterId !== beforeId) {
-        addEntry(restored, { lifecycleId: afterId, casterId: id, partial: false });
-      }
-    } else if (key === FEATURE_STAYS_META_KEY) {
-      const beforeStays = listValue(beforeVal);
-      const afterStays = listValue(afterVal);
-      const beforeIds = new Set(beforeStays.map((s) => text(s?.instanceId)).filter(Boolean));
-      const afterIds = new Set(afterStays.map((s) => text(s?.instanceId)).filter(Boolean));
-      for (const stay of beforeStays) {
-        const stayId = text(stay?.instanceId);
-        if (stayId && !afterIds.has(stayId)) addEntry(removed, { lifecycleId: stayId, casterId: id, partial: false });
-      }
-      for (const stay of afterStays) {
-        const stayId = text(stay?.instanceId);
-        if (stayId && !beforeIds.has(stayId)) addEntry(restored, { lifecycleId: stayId, casterId: id, partial: false });
-      }
-    } else if ([FLAME_THROWN_KEY, GUIDANCE_SPENT_KEY, FEATURE_SPENT_KEY].includes(key)) {
-      const beforeSpent = text(beforeVal);
-      const afterSpent = text(afterVal);
-      if (beforeSpent && beforeSpent !== afterSpent) {
-        addEntry(restored, { lifecycleId: beforeSpent, casterId: id, partial: false });
-      }
-      if (afterSpent && afterSpent !== beforeSpent) {
-        addEntry(removed, { lifecycleId: afterSpent, casterId: id, partial: false });
-      }
-    } else if (key === LIGHT_VISUAL_KEY) {
-      const beforeId = text(beforeVal?.instanceId);
-      const afterId = text(afterVal?.instanceId);
-      if (beforeId && (!afterId || afterVal?.covered)) {
-        addEntry(removed, { lifecycleId: beforeId, casterId: id, partial: false });
-      }
-      if (afterId && !afterVal?.covered) {
-        addEntry(restored, { lifecycleId: afterId, casterId: id, partial: false });
-      }
-    } else if (key === SPELL_SOURCE_KEY) {
-      if (beforeVal?.covered && !afterVal?.covered) rehydrate = true;
-    }
+    processExternalMetadataDiff(
+      id,
+      text(sideEffect?.metadataKey),
+      metadataValue(sideEffect?.expected),
+      metadataValue(sideEffect?.restore),
+    );
   }
 
   const removedList = finalizeMap(removed);

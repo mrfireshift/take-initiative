@@ -19,10 +19,24 @@ export const INVISIBLE_FEATURE_IDS = Object.freeze(new Set([
   "chierico-dominio-dell-inganno-incanalare-divinita-manto-di-ombre",
 ]));
 
-export const TOKEN_LOOK_TRANSITION_MS = 320;
-// Start the fade slightly before the clip's accent so the midpoint falls right on the veil's peak.
-export const TOKEN_LOOK_LEAD_MS = 140;
-export const TOKEN_LOOK_CUE_TTL_MS = 2000;
+// Default fade duration when no clip-specific sweep window is defined.
+export const TOKEN_LOOK_TRANSITION_MS = 560;
+export const TOKEN_LOOK_LEAD_MS = 240;
+export const TOKEN_LOOK_MANUAL_MS = 350;
+// Wait briefly when a token's invisibility state changes live so the broadcast visual event (which runs after
+// async geometry reads) arrives before falling back to an unscheduled transition.
+export const TOKEN_LOOK_PENDING_CUE_WAIT_MS = 280;
+export const TOKEN_LOOK_CUE_TTL_MS = 2500;
+
+// Measured directly against the WebM frames (30 fps):
+// - p-fade-A: crystal veil sweeps bottom-to-top across the portrait from ~220 ms to ~900 ms.
+// - out-fade-A: crystal veil sweeps top-to-bottom across the portrait from ~420 ms to ~1120 ms.
+const CLIP_SWEEP_WINDOWS = Object.freeze({
+  "ti-invisibility-0": Object.freeze({ offsetMs: 220, durationMs: 680 }),
+  "ti-greater-invisibility-0": Object.freeze({ offsetMs: 220, durationMs: 680 }),
+  "ti-invisibility-1": Object.freeze({ offsetMs: 420, durationMs: 700 }),
+  "ti-greater-invisibility-1": Object.freeze({ offsetMs: 420, durationMs: 700 }),
+});
 
 const text = (value) => String(value || "").trim();
 
@@ -69,11 +83,17 @@ export function visualTransitionCueFromEvent(event, now = Date.now()) {
   if (!isInvisibleSpell && !isInvisibleFeature) return null;
 
   const layers = Array.isArray(event.layers) ? event.layers : [];
-  const layer = layers.find((entry) => Number.isFinite(Number(entry?.effect?.accentMs))) || layers[0] || null;
+  const layer = layers.find((entry) => Object.hasOwn(CLIP_SWEEP_WINDOWS, text(entry?.effectId)))
+    || layers.find((entry) => Number.isFinite(Number(entry?.effect?.accentMs)))
+    || layers[0]
+    || null;
   const baseAt = Number.isFinite(Number(event.startAt)) ? Number(event.startAt) : Number(now);
   const delay = Math.max(0, Number(layer?.delay) || 0);
+  const measured = CLIP_SWEEP_WINDOWS[text(layer?.effectId)];
   const accentMs = Math.max(0, Number(layer?.effect?.accentMs) || 0);
-  const at = Math.round(baseAt + delay + Math.max(0, accentMs - TOKEN_LOOK_LEAD_MS));
+  const offsetMs = measured ? measured.offsetMs : Math.max(0, accentMs - TOKEN_LOOK_LEAD_MS);
+  const durationMs = measured ? measured.durationMs : TOKEN_LOOK_TRANSITION_MS;
+  const at = Math.round(baseAt + delay + offsetMs);
 
   const targetSet = new Set();
   for (const entry of layers) {
@@ -96,12 +116,16 @@ export function visualTransitionCueFromEvent(event, now = Date.now()) {
     mode: event.mode === "end" ? "end" : "start",
     targetIds,
     at,
-    durationMs: TOKEN_LOOK_TRANSITION_MS,
-    expiresAt: at + TOKEN_LOOK_TRANSITION_MS + TOKEN_LOOK_CUE_TTL_MS,
+    durationMs,
+    expiresAt: at + durationMs + TOKEN_LOOK_CUE_TTL_MS,
   };
 }
 
-export function buildSceneTokenLooks(items = [], { cues = new Map(), now = Date.now() } = {}) {
+export function buildSceneTokenLooks(items = [], {
+  cues = new Map(),
+  pending = new Map(),
+  now = Date.now(),
+} = {}) {
   const looks = [];
   for (const item of Array.isArray(items) ? items : []) {
     const id = text(item?.id);
@@ -109,10 +133,18 @@ export function buildSceneTokenLooks(items = [], { cues = new Map(), now = Date.
     const activeKind = tokenLookKindForItem(item);
     const rawCue = cues instanceof Map ? cues.get(id) : cues?.[id];
     const cue = rawCue && Number(rawCue.expiresAt) > now ? rawCue : null;
+    const rawPending = pending instanceof Map ? pending.get(id) : pending?.[id];
+    const hold = rawPending && Number(rawPending.until) > now ? rawPending : null;
 
     if (activeKind) {
       if (cue && cue.mode === "start" && cue.kind === activeKind) {
         looks.push({ id, kind: activeKind, at: cue.at, durationMs: cue.durationMs });
+      } else if (hold && hold.mode === "enter" && hold.kind === activeKind) {
+        // Wait for the visual broadcast cue before fading in; do not snap to invisible prematurely.
+        continue;
+      } else if (rawPending && rawPending.mode === "enter" && rawPending.kind === activeKind) {
+        // Pending window elapsed with no clip (e.g. manual Invisible condition): gentle fade.
+        looks.push({ id, kind: activeKind, at: rawPending.until, durationMs: TOKEN_LOOK_MANUAL_MS });
       } else {
         looks.push({ id, kind: activeKind, durationMs: 0 });
       }
@@ -121,6 +153,9 @@ export function buildSceneTokenLooks(items = [], { cues = new Map(), now = Date.
 
     if (cue && cue.mode === "end" && now < cue.at + cue.durationMs) {
       looks.push({ id, kind: cue.kind, at: cue.at, durationMs: cue.durationMs, removing: true });
+    } else if (hold && hold.mode === "leave" && hold.kind) {
+      // Keep the look active briefly while waiting for out-fade-A's broadcast cue.
+      looks.push({ id, kind: hold.kind, durationMs: 0 });
     }
   }
   return looks;

@@ -54,8 +54,9 @@ test("VFX-D2: visualTransitionCueFromEvent aligns enter/exit with p-fade-A / out
   assert.equal(startCue?.kind, "invisible");
   assert.equal(startCue?.mode, "start");
   assert.deepEqual(startCue?.targetIds, ["t1"]);
-  assert.equal(startCue?.at, Math.round(1000 + (20 * 1000 / 30) - TOKEN_LOOK_LEAD_MS));
-  assert.equal(startCue?.durationMs, TOKEN_LOOK_TRANSITION_MS);
+  // Measured p-fade-A veil sweep: starts at +220 ms, lasts 680 ms.
+  assert.equal(startCue?.at, 1220);
+  assert.equal(startCue?.durationMs, 680);
 
   const endCue = visualTransitionCueFromEvent({
     type: "embers-matched",
@@ -66,7 +67,9 @@ test("VFX-D2: visualTransitionCueFromEvent aligns enter/exit with p-fade-A / out
     layers: [{ effectId: "ti-invisibility-1", delay: 0, targetId: "t1", effect: { accentMs: 27 * 1000 / 30 } }],
   }, 5000);
   assert.equal(endCue?.mode, "end");
-  assert.equal(endCue?.at, Math.round(5000 + (27 * 1000 / 30) - TOKEN_LOOK_LEAD_MS));
+  // Measured out-fade-A veil sweep: starts at +420 ms, lasts 700 ms.
+  assert.equal(endCue?.at, 5420);
+  assert.equal(endCue?.durationMs, 700);
 
   assert.deepEqual(visualTransitionCueFromEvent({ type: "embers-matched-undo" }, 6000), { type: "undo" });
   assert.equal(visualTransitionCueFromEvent({ type: "embers-matched", spellId: "bless", layers: [] }, 6000), null);
@@ -151,23 +154,51 @@ test("VFX-D1 runtime: mounts on VTT host 1.57, reacts to scene changes, clips an
     await sleep(50);
     assert.deepEqual(offered.at(-1), ["take-initiative", []]);
 
-    // Cast Invisibility: ownMatchedVisual delivers the start cue, then item metadata updates.
+    // Cast Invisibility (real-world race: metadata updates BEFORE the visual broadcast arrives!).
+    items = [{ id: "hero", layer: "CHARACTER", metadata: { [META]: { [SPELLS]: [{ spellId: "invisibility", instanceId: "inv-1" }] } } }];
+    for (const fn of itemListeners) fn(items);
+    await sleep(60);
+    // Must NOT snap to invisible before the clip broadcast arrives!
+    assert.deepEqual(offered.at(-1), ["take-initiative", []], "holds normal look while waiting for p-fade-A cue");
+
+    // Visual broadcast arrives 60 ms later: now offers timed transition aligned with p-fade-A.
+    clock = 2060;
     ownMatchedVisual({
       type: "embers-matched",
       mode: "start",
       spellId: "invisibility",
       targetIds: ["hero"],
-      startAt: 2000,
+      startAt: 2060,
       layers: [{ effectId: "ti-invisibility-0", delay: 0, targetId: "hero", effect: { accentMs: 667 } }],
     });
-    items = [{ id: "hero", layer: "CHARACTER", metadata: { [META]: { [SPELLS]: [{ spellId: "invisibility", instanceId: "inv-1" }] } } }];
-    for (const fn of itemListeners) fn(items);
     await sleep(60);
     const afterCast = offered.at(-1)[1];
     assert.equal(afterCast.length, 1);
     assert.equal(afterCast[0].id, "hero");
     assert.equal(afterCast[0].kind, "invisible");
-    assert.equal(afterCast[0].at, Math.round(2000 + 667 - TOKEN_LOOK_LEAD_MS));
+    assert.equal(afterCast[0].at, 2060 + 220);
+    assert.equal(afterCast[0].durationMs, 680);
+
+    // End Invisibility (metadata clears BEFORE out-fade-A broadcast arrives): holds look briefly until cue arrives.
+    clock = 5000;
+    items = [{ id: "hero", layer: "CHARACTER", metadata: { [META]: { [SPELLS]: [] } } }];
+    for (const fn of itemListeners) fn(items);
+    await sleep(60);
+    assert.equal(offered.at(-1)[1][0]?.id, "hero", "holds invisible look while waiting for out-fade-A cue");
+    clock = 5060;
+    ownMatchedVisual({
+      type: "embers-matched",
+      mode: "end",
+      spellId: "invisibility",
+      targetIds: ["hero"],
+      startAt: 5060,
+      layers: [{ effectId: "ti-invisibility-1", delay: 0, targetId: "hero", effect: { accentMs: 900 } }],
+    });
+    await sleep(60);
+    const afterEnd = offered.at(-1)[1];
+    assert.equal(afterEnd[0]?.removing, true);
+    assert.equal(afterEnd[0]?.at, 5060 + 420);
+    assert.equal(afterEnd[0]?.durationMs, 700);
 
     // Undo clears cues and drops the look immediately.
     items = [{ id: "hero", layer: "CHARACTER", metadata: { [META]: { [SPELLS]: [] } } }];

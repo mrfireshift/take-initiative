@@ -54,6 +54,9 @@ function snapshotValue(value, fallbackPresent = false) {
 
 export const TECHNICAL_METADATA_KEYS = Object.freeze([
   "com.thebigpicture.initiative/spellStaticZone",
+  "com.thebigpicture.initiative/spellAura",
+  "com.thebigpicture.initiative/classFeatureAura",
+  "com.thebigpicture.initiative/customAura",
   "com.thebigpicture.initiative/spellBoardToken",
   "com.thebigpicture.initiative/condLabel",
   "com.thebigpicture.initiative/condWidgetOf",
@@ -83,6 +86,27 @@ export function technicalItemIdentityMatches(actual, expected) {
     return String(act.instanceId || "") === String(exp.instanceId || "")
       && String(act.spellId || "") === String(exp.spellId || "")
       && String(act.ruleId || "") === String(exp.ruleId || "");
+  }
+  const spellAuraKey = "com.thebigpicture.initiative/spellAura";
+  if (hasOwn(expectedMeta, spellAuraKey)) {
+    const act = actualMeta[spellAuraKey];
+    const exp = expectedMeta[spellAuraKey];
+    if (!act || !exp) return false;
+    return String(act.instanceId || "") === String(exp.instanceId || "")
+      && String(act.spellId || "") === String(exp.spellId || "")
+      && String(act.ruleId || "") === String(exp.ruleId || "");
+  }
+  for (const auraKey of [
+    "com.thebigpicture.initiative/classFeatureAura",
+    "com.thebigpicture.initiative/customAura",
+  ]) {
+    if (hasOwn(expectedMeta, auraKey)) {
+      const act = actualMeta[auraKey];
+      const exp = expectedMeta[auraKey];
+      if (!act || !exp) return false;
+      return String(act.instanceId || "") === String(exp.instanceId || "")
+        && String(act.ruleId || "") === String(exp.ruleId || "");
+    }
   }
   const boardTokenKey = "com.thebigpicture.initiative/spellBoardToken";
   if (hasOwn(expectedMeta, boardTokenKey)) {

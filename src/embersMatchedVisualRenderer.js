@@ -84,6 +84,8 @@ let rehydrationTimer = null;
 let rehydrationRunning = false;
 let rehydrationQueued = false;
 let undoRehydrationSeq = 0;
+const pendingUndoRehydrations = new Map();
+const PENDING_UNDO_REHYDRATION_TTL_MS = 2500;
 let sceneReadyUnsubscribe = null;
 
 function resetRendererStateForSceneUnload() {
@@ -98,6 +100,7 @@ function resetRendererStateForSceneUnload() {
   startedLifecycles.clear();
   endedLifecycles.clear();
   endedLifecycleTargets.clear();
+  pendingUndoRehydrations.clear();
   renderedEvents.clear();
 }
 
@@ -1033,10 +1036,19 @@ async function applyUndoVisualReconciliation(event) {
   }
   for (const entry of restored) {
     unlockRestoredLifecycle(entry?.lifecycleId, entry?.targetIds, entry?.partial === true);
+    const id = String(entry?.lifecycleId || "").trim();
+    if (id) pendingUndoRehydrations.set(id, Date.now() + PENDING_UNDO_REHYDRATION_TTL_MS);
   }
   if (event.rehydrate || restored.length || removed.length) {
     undoRehydrationSeq += 1;
     scheduleRehydration(0);
+    // Remote clients (table/players) can receive the undo broadcast slightly before the scene
+    // item diff lands: keep a short follow-up pass (idempotent for loops already on screen).
+    if (restored.length) {
+      scheduleIndependent(() => {
+        if (pendingUndoRehydrations.size > 0) scheduleRehydration(0);
+      }, 250);
+    }
   }
   return true;
 }
@@ -1745,7 +1757,10 @@ export async function rehydratePersistentVisuals() {
       if (lifecycle.film && localItems.some((item) => item.metadata[LOCAL_META].spellId === lifecycle.spellId
         && lifecycle.targetIds.includes(item.metadata[LOCAL_META].targetId))) continue;
       if (shownLifecycles.has(lifecycleId) || pendingLifecycleTimers.has(lifecycleId)
-        || endedLifecycles.has(lifecycleId)) continue;
+        || endedLifecycles.has(lifecycleId)) {
+        if (shownLifecycles.has(lifecycleId)) pendingUndoRehydrations.delete(lifecycleId);
+        continue;
+      }
       if (lifecycle.spellId === "fireball") continue;
       const single = singleKey(lifecycle.featureId, lifecycle.targetIds[0]);
       if (single && shownSingles.has(single)) continue;
@@ -1772,6 +1787,7 @@ export async function rehydratePersistentVisuals() {
       const redrawnAt = clockNow();
       if (redrawnAt !== null) event.startAt = redrawnAt;
       schedule(() => renderEvent(event), 0, lifecycleId);
+      pendingUndoRehydrations.delete(lifecycleId);
       if (single) shownSingles.add(single);
       rendered += 1;
     }
@@ -1933,6 +1949,13 @@ export function mountEmbersMatchedVisualRenderer() {
         undoRehydrationSeq += 1;
         scheduleRehydration(60);
       }
+    }
+    if (pendingUndoRehydrations.size > 0) {
+      const now = Date.now();
+      for (const [id, expiresAt] of pendingUndoRehydrations) {
+        if (expiresAt <= now) pendingUndoRehydrations.delete(id);
+      }
+      if (pendingUndoRehydrations.size > 0) scheduleRehydration(0);
     }
     if (Array.isArray(items)) {
       knownSceneItemIds = new Set(items.map((item) => item?.id).filter(Boolean));

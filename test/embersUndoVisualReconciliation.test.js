@@ -347,3 +347,108 @@ test("VFX-D3: Native host Undo restoring a deleted spell zone rehydrates its loo
 
   await unmountEmbersMatchedVisualRenderer();
 });
+
+test("VFX-D3: Spirit Guardians -> break concentration -> Undo restores persistent procession loop (including plan.lifecycle aura)", async () => {
+  local.items = [];
+  local.added = [];
+  local.deleted = [];
+  local.broadcasts = [];
+  const sgSpell = {
+    id: "sg-entry-1",
+    name: "Guardiani Spirituali",
+    spellId: "spirit-guardians",
+    instanceId: "sg-1",
+    casterId: "cleric",
+    conc: true,
+    castContext: { slotLevel: 3, choice: "radiant", mobileAura: true },
+  };
+  const sgConc = {
+    "guardiani spirituali": {
+      name: "Guardiani Spirituali",
+      spellId: "spirit-guardians",
+      instanceId: "sg-1",
+      targets: ["cleric"],
+    },
+  };
+  const sgAura = {
+    id: "aura-sg-1",
+    type: "CURVE",
+    layer: "DRAWING",
+    metadata: {
+      [`${ID}/spellAura`]: {
+        version: 2,
+        instanceId: "sg-1",
+        ruleId: "spirit-guardians:aura",
+        spellId: "spirit-guardians",
+        casterId: "cleric",
+      },
+    },
+  };
+
+  sceneItems = [
+    { id: "cleric", name: "Gunter", visible: true, position: { x: 300, y: 300 }, metadata: { [META]: {
+      [`${ID}/spells`]: [sgSpell],
+      [`${ID}/concentration`]: sgConc,
+    } } },
+    sgAura,
+  ];
+
+  mountEmbersMatchedVisualRenderer();
+  await rehydratePersistentVisuals();
+  await sleep(40);
+  assert.deepEqual(
+    local.items.map((item) => item.metadata?.[LOCAL_META]?.effectId),
+    ["ti-spirit-guardians-0"],
+    "Spirit Guardians loop starts active",
+  );
+
+  // Break concentration: ends loop and marks sg-1 in endedLifecycles.
+  sceneItems = [
+    { id: "cleric", name: "Gunter", visible: true, position: { x: 300, y: 300 }, metadata: { [META]: {
+      [`${ID}/spells`]: [],
+      [`${ID}/concentration`]: {},
+    } } },
+  ];
+  await emitMatchedSpellVisualEnd({
+    spellId: "spirit-guardians",
+    casterId: "cleric",
+    targetIds: ["cleric"],
+    lifecycleId: "sg-1",
+  });
+  await sleep(40);
+  assert.equal(local.items.length, 0, "Spirit Guardians loop cleared when concentration breaks");
+
+  // Undo restores concentration + spell + aura (plan.lifecycle shape from buildHistoryUndoPlan).
+  sceneItems = [
+    { id: "cleric", name: "Gunter", visible: true, position: { x: 300, y: 300 }, metadata: { [META]: {
+      [`${ID}/spells`]: [sgSpell],
+      [`${ID}/concentration`]: sgConc,
+    } } },
+    sgAura,
+  ];
+  await emitMatchedVisualEndsFromMutation({
+    status: "applied",
+    commandId: "undo-sg-break",
+    changes: [
+      {
+        id: "cleric",
+        before: { spells: [], concentrations: {} },
+        after: { spells: [sgSpell], concentrations: sgConc },
+      },
+    ],
+    plan: {
+      lifecycle: [{ id: sgAura.id, before: null, after: sgAura }],
+    },
+  }, { undo: true });
+  await sleep(60);
+
+  assert.deepEqual(
+    local.items
+      .filter((item) => item.metadata?.[LOCAL_META]?.lifecycleId === "sg-1")
+      .map((item) => item.metadata[LOCAL_META].effectId),
+    ["ti-spirit-guardians-0"],
+    "Spirit Guardians loop returns after Undo of concentration break",
+  );
+
+  await unmountEmbersMatchedVisualRenderer();
+});
