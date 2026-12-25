@@ -6148,6 +6148,7 @@ export async function undoEffectsMutation(entryOrEntries, options = {}) {
   const compatible = compatibilityPlan(result);
   void emitMatchedVisualEndsFromMutation(compatible, {
     sceneEpoch,
+    undo: true,
   }).catch((error) => {
     console.warn("[effects] matched visual end after undo:", error?.message || error);
   });

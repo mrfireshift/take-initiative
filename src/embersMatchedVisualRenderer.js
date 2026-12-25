@@ -25,6 +25,11 @@ import {
 } from "./embersMatchedVisualCore.js";
 import { CLASS_FEATURE_STATE_FIELD } from "./classFeatureCore.js";
 import { activeHarm, activeHeld, activeMatchedVisualLifecycles, featureCopyIds, featureStays, rehydrationLayers, zoneRootVisual } from "./embersVisualRehydrationCore.js";
+import {
+  EMBERS_MATCHED_VISUAL_UNDO_EVENT_TYPE,
+  extractUndoVisualReconciliation,
+  undoRestoredZoneLifecycleIds,
+} from "./embersUndoVisualCore.js";
 import { SPELL_STATIC_ZONE_META_KEY } from "./spellStaticZoneCore.js";
 import { runtimeOptionsService, startRuntimeOptions } from "./options/optionsRuntime.js";
 import { selectEmbersAnimationsEnabled } from "./options/optionsSelectors.js";
@@ -56,6 +61,8 @@ const OUTRO_CROSSFADE_MS = 180;
 const PREPARE_MS = 350;
 // Three frames: a hushed loop is gone before the clip that takes its place has grown.
 const HUSH_FADE_MS = 100;
+// VFX-D3 (a): brief clean fade when Undo removes a cast's visuals, without playing an end/outro clip.
+const UNDO_FADE_MS = 120;
 const TRANSIENT_CLEANUP_MARGIN_MS = 120;
 const TRANSIENT_SWEEP_INTERVAL_MS = 1000;
 const renderedEvents = new Set();
@@ -76,6 +83,7 @@ const SCENE_STATE_KEY = "com.thebigpicture.initiative/state";
 let rehydrationTimer = null;
 let rehydrationRunning = false;
 let rehydrationQueued = false;
+let undoRehydrationSeq = 0;
 let sceneReadyUnsubscribe = null;
 
 function resetRendererStateForSceneUnload() {
@@ -898,6 +906,141 @@ async function clearLifecycleVisuals(
   }
 }
 
+function matchesLifecycleAnyItem(
+  item,
+  lifecycleId,
+  targetFilter,
+  partial,
+  casterId,
+) {
+  const metadata = item?.metadata?.[LOCAL_META];
+  if (String(metadata?.lifecycleId || "").trim() !== lifecycleId) return false;
+  if (!partial || !targetFilter.size) return true;
+  const targetId = String(metadata?.targetId || "").trim();
+  const attachmentId = String(metadata?.attachmentId || "").trim();
+  return targetFilter.has(targetId) || targetFilter.has(attachmentId)
+    || (!targetId && metadata?.anchor === "caster"
+      && targetFilter.has(String(metadata?.casterId || casterId || "").trim()));
+}
+
+async function clearLifecycleVisualsSilent(
+  lifecycleId,
+  targetIds = [],
+  partial = false,
+  casterId = "",
+  sceneEpoch = null,
+) {
+  const normalizedLifecycleId = String(lifecycleId || "").trim();
+  if (!normalizedLifecycleId) return;
+  if (!partial || !targetIds?.length) clearLifecycleTimers(normalizedLifecycleId);
+  if (sceneEpoch != null && !isCurrentSceneEpoch(sceneEpoch)) {
+    if (!partial) {
+      activeLifecycleVisuals.delete(normalizedLifecycleId);
+      startedLifecycles.delete(normalizedLifecycleId);
+    }
+    return;
+  }
+  const targetFilter = new Set(normalizeIdList(targetIds));
+  const entries = activeLifecycleVisuals.get(normalizedLifecycleId) || [];
+  const keep = [];
+  const remove = [];
+  const loopIds = new Set();
+  for (const entry of entries) {
+    const targetId = String(entry?.targetId || "").trim();
+    const attachmentId = String(entry?.attachmentId || "").trim();
+    const targetedRemoval = !partial
+      || !targetFilter.size
+      || (targetId && targetFilter.has(targetId))
+      || (attachmentId && targetFilter.has(attachmentId))
+      || (!targetId
+        && String(entry?.anchor || "") === "caster"
+        && targetFilter.has(String(casterId || "").trim()));
+    if (!targetedRemoval) keep.push(entry);
+    else {
+      remove.push(entry.itemId);
+      if (entry.loop) loopIds.add(entry.itemId);
+    }
+  }
+  if (keep.length) activeLifecycleVisuals.set(normalizedLifecycleId, keep);
+  else activeLifecycleVisuals.delete(normalizedLifecycleId);
+  if (!partial) startedLifecycles.delete(normalizedLifecycleId);
+  const localItems = await OBR.scene.local.getItems((item) => (
+    matchesLifecycleAnyItem(item, normalizedLifecycleId, targetFilter, partial, casterId)
+  )).catch(() => []);
+  if (sceneEpoch != null && !isCurrentSceneEpoch(sceneEpoch)) return;
+  for (const item of localItems) {
+    const itemId = String(item?.id || "").trim();
+    if (itemId) remove.push(itemId);
+  }
+  const uniqueRemoveIds = [...new Set(remove)];
+  const canFade = typeof OBR.scene.local?.updateItems === "function";
+  if (uniqueRemoveIds.length) {
+    await Promise.all(uniqueRemoveIds.map(async (itemId) => {
+      if (canFade && loopIds.has(itemId) && activeLocalVideoIds.has(itemId)) {
+        fadeLocalField(itemId, UNDO_FADE_MS, sceneEpoch, true);
+        scheduleIndependent(() => deleteLocalItem(itemId, sceneEpoch), UNDO_FADE_MS);
+      } else {
+        await deleteLocalItem(itemId, sceneEpoch);
+      }
+    }));
+  }
+}
+
+function unlockRestoredLifecycle(lifecycleId, targetIds = [], partial = false) {
+  const normalizedLifecycleId = String(lifecycleId || "").trim();
+  if (!normalizedLifecycleId) return;
+  const targets = normalizeIdList(targetIds);
+  if (!partial || !targets.length) {
+    endedLifecycles.delete(normalizedLifecycleId);
+    endedLifecycleTargets.delete(normalizedLifecycleId);
+  } else {
+    endedLifecycles.delete(normalizedLifecycleId);
+    const ended = endedLifecycleTargets.get(normalizedLifecycleId);
+    if (ended) {
+      for (const id of targets) ended.delete(id);
+      if (!ended.size) endedLifecycleTargets.delete(normalizedLifecycleId);
+    }
+  }
+  startedLifecycles.delete(normalizedLifecycleId);
+  const rehydratePrefix = `embers-matched:rehydrate:${normalizedLifecycleId}:`;
+  for (const key of [...renderedEvents]) {
+    if (key.startsWith(rehydratePrefix)) renderedEvents.delete(key);
+  }
+}
+
+async function applyUndoVisualReconciliation(event) {
+  if (!event || event.type !== EMBERS_MATCHED_VISUAL_UNDO_EVENT_TYPE) return false;
+  if (event.sceneEpoch != null && !isCurrentSceneEpoch(event.sceneEpoch)) return false;
+  if (!markEvent(event.eventId)) return false;
+  const removed = Array.isArray(event.removed) ? event.removed : [];
+  const restored = Array.isArray(event.restored) ? event.restored : [];
+  for (const entry of removed) {
+    const lifecycleId = String(entry?.lifecycleId || "").trim();
+    if (!lifecycleId) continue;
+    if (entry.partial === true && entry.targetIds?.length) {
+      markEndedLifecycleTargets(lifecycleId, entry.targetIds);
+    } else {
+      endedLifecycles.add(lifecycleId);
+      endedLifecycleTargets.delete(lifecycleId);
+    }
+    await clearLifecycleVisualsSilent(
+      lifecycleId,
+      entry.targetIds,
+      entry.partial === true,
+      entry.casterId || "",
+      event.sceneEpoch,
+    );
+  }
+  for (const entry of restored) {
+    unlockRestoredLifecycle(entry?.lifecycleId, entry?.targetIds, entry?.partial === true);
+  }
+  if (event.rehydrate || restored.length || removed.length) {
+    undoRehydrationSeq += 1;
+    scheduleRehydration(0);
+  }
+  return true;
+}
+
 function normalizeIdList(values) {
   return Array.from(new Set(
     (Array.isArray(values) ? values : [])
@@ -1345,8 +1488,11 @@ async function heldByAnother({ featureId, lifecycleId, targetIds }) {
 
 export async function emitMatchedVisualEndsFromMutation(
   mutation,
-  { sceneEpoch = null, history = null } = {},
+  { sceneEpoch = null, history = null, undo = false } = {},
 ) {
+  if (undo === true) {
+    return reconcileMatchedVisualsAfterUndo(mutation, { sceneEpoch });
+  }
   if (String(mutation?.status || "") !== "applied") return { sent: 0 };
   const changes = Array.isArray(mutation?.changes)
     ? mutation.changes
@@ -1505,6 +1651,52 @@ export async function emitMatchedVisualEndsFromMutation(
   return { sent: results.filter((result) => result?.sent).length };
 }
 
+export async function reconcileMatchedVisualsAfterUndo(
+  mutation,
+  { sceneEpoch = null } = {},
+) {
+  if (String(mutation?.status || "") !== "applied") {
+    return { sent: 0, removed: 0, restored: 0 };
+  }
+  const originEpoch = Number.isInteger(sceneEpoch) ? sceneEpoch : currentSceneEpoch();
+  if (!isCurrentSceneEpoch(originEpoch)) {
+    return { sent: 0, removed: 0, restored: 0 };
+  }
+  const plan = extractUndoVisualReconciliation(mutation, {
+    isSpellVisual: isMatchedSpellVisualSpell,
+    isFeatureVisual: isMatchedClassFeatureVisual,
+    zoneMetaKey: SPELL_STATIC_ZONE_META_KEY,
+  });
+  if (!plan.removed.length && !plan.restored.length && !plan.rehydrate) {
+    return { sent: 0, removed: 0, restored: 0 };
+  }
+  const commandId = String(mutation?.commandId || "undo").trim() || "undo";
+  const event = {
+    type: EMBERS_MATCHED_VISUAL_UNDO_EVENT_TYPE,
+    eventId: `${commandId}:visual-undo:${Date.now()}:${Math.random().toString(36).slice(2, 6)}`,
+    removed: plan.removed,
+    restored: plan.restored,
+    rehydrate: plan.rehydrate,
+    sceneEpoch: originEpoch,
+  };
+  let sent = 0;
+  try {
+    const destination = await broadcastDestinationForTokens(plan.tokenIds);
+    await OBR.broadcast.sendMessage(
+      EMBERS_MATCHED_VISUAL_CHANNEL,
+      event,
+      { destination },
+    );
+    sent = 1;
+  } catch (error) {
+    console.warn("[embers-matched] undo reconcile broadcast:", error?.message || error);
+  }
+  if (unsubscribe) {
+    await applyUndoVisualReconciliation(event);
+  }
+  return { sent, removed: plan.removed.length, restored: plan.restored.length };
+}
+
 // Each client redraws, for itself only, the loops of the spells and features still active in the
 // scene: no broadcast, no intro or one-shot, the same lifecycle id so the end event still clears them.
 function scheduleRehydration(delay = REHYDRATION_DELAY_MS) {
@@ -1566,7 +1758,7 @@ export async function rehydratePersistentVisuals() {
         preview: lifecycle.preview,
         facts: lifecycle.facts,
         // A single loop, or one that gives way to another clip (yields), may come back more than once.
-        resolvedEventId: `rehydrate:${lifecycleId}:${sceneEpoch}${single || directionFor(lifecycle.featureId || lifecycle.spellId)?.yields ? `:${Date.now()}` : ""}`,
+        resolvedEventId: `rehydrate:${lifecycleId}:${sceneEpoch}${undoRehydrationSeq ? `:u${undoRehydrationSeq}` : ""}${single || directionFor(lifecycle.featureId || lifecycle.spellId)?.yields ? `:${Date.now()}` : ""}`,
         resolvedLifecycleId: lifecycleId,
         mode: "start",
         originEpoch: sceneEpoch,
@@ -1706,6 +1898,11 @@ export function mountEmbersMatchedVisualRenderer() {
     if (!data) return;
     const localEpoch = currentSceneEpoch();
     if (!isCurrentSceneEpoch(localEpoch)) return;
+    if (data.type === EMBERS_MATCHED_VISUAL_UNDO_EVENT_TYPE) {
+      void applyUndoVisualReconciliation({ ...data, sceneEpoch: localEpoch })
+        .catch((error) => console.warn("[embers-matched] undo reconcile:", error?.message || error));
+      return;
+    }
     if (data.privateCue) {
       void resolveRogueCue(data, localEpoch, buildSceneVisualEvent).then(renderEvent)
         .catch(error => console.warn("[ladro] effetto privato:", error?.message || error));
@@ -1716,7 +1913,31 @@ export function mountEmbersMatchedVisualRenderer() {
     scheduleEvent(() => renderEvent(localEvent), 0, localEvent?.lifecycleId);
   });
   const track = movementObserver();
-  const stopAnchors = OBR.scene.items?.onChange?.(items => { pruneDetachedLayers(items); track(items); });
+  let knownSceneItemIds = null;
+  const stopAnchors = OBR.scene.items?.onChange?.((items, meta) => {
+    pruneDetachedLayers(items);
+    track(items);
+    if (meta?.origin === "undo" && Array.isArray(items)) {
+      const added = Array.isArray(meta?.diff?.added)
+        ? meta.diff.added
+        : knownSceneItemIds
+          ? items.filter((item) => item?.id && !knownSceneItemIds.has(item.id)).map((item) => item.id)
+          : null;
+      const restoredIds = undoRestoredZoneLifecycleIds(items, added, {
+        zoneMetaKey: SPELL_STATIC_ZONE_META_KEY,
+        isSpellVisual: isMatchedSpellVisualSpell,
+        isFeatureVisual: isMatchedClassFeatureVisual,
+      });
+      if (restoredIds.length) {
+        for (const lifecycleId of restoredIds) unlockRestoredLifecycle(lifecycleId, [], false);
+        undoRehydrationSeq += 1;
+        scheduleRehydration(60);
+      }
+    }
+    if (Array.isArray(items)) {
+      knownSceneItemIds = new Set(items.map((item) => item?.id).filter(Boolean));
+    }
+  });
   unsubscribe = () => { stopHits?.(); stopClips?.(); stopAnchors?.(); };
   // Every client follows the scene itself: on players the shared scene epoch is not driven by the
   // GM-only mutation service, so a scene change would otherwise leave the previous scene's state.
