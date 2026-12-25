@@ -84,7 +84,10 @@ function prepare({ models, tokens }) {
 async function pasted(text, allow2024) {
   if (typeof text !== "string" || !text.trim() || text.length > 65536) return null;
   const { statblockTextImport } = await import("./monsterStatblockTextImportCore.js");
-  const converted = statblockTextImport(text, { allow2024 });
+  return convertedMonsterCard(statblockTextImport(text, { allow2024 }));
+}
+
+export async function convertedMonsterCard(converted) {
   if (converted.error) return { type: "parseText", error: converted.error };
   const { parseCharacterSheetImport } = await import("./characterSheetImportCore.js");
   const { monsterProfileWithImportChoices } = await import("./monsterProfileCore.js");

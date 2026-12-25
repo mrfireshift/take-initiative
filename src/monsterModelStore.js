@@ -134,6 +134,11 @@ export function createMonsterModelStore({ indexedDB = recordDatabase(), versione
         return null;
       }
     },
+    async listPersisted() {
+      const db = await open();
+      const rows = await requestResult(db.transaction([MODELS],"readonly",{versioned}).objectStore(MODELS).getAll());
+      return rows.filter(row => isMonsterModel(row) && !row.archived);
+    },
     // Every model, the session's too; [] when the database cannot be read.
     async list() {
       try { return await list(); } catch { return [...session.values()]; }

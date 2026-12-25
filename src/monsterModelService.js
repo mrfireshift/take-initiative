@@ -66,15 +66,37 @@ export async function mountMonsterModelService() {
       return createMonsterStatblockTextStore().get(ref);
     }, { allow2024, save: savePasted });
   });
-  let unwatch = () => {};
+  let unwatch = () => {}, stopBooks = () => {};
   if (sheetLinks()) {
     const { libraryAuthority } = await import("./modelAuthority.js");
     const api = libraryAuthority(store ??= createMonsterModelStore());
+    let pendingIndex;
+    function search() {
+      if (!pendingIndex) pendingIndex = (async () => {
+        const { createSheetSearch } = await import("./sheetSearch.js");
+        const { createFiveToolsArchiveStore, FIVE_TOOLS_ARCHIVE_DB_NAME } = await import("./fiveToolsArchiveStore.js");
+        const { createLocalOptionsStore } = await import("./options/localOptionsStore.js");
+        const options = createLocalOptionsStore();
+        const books = createFiveToolsArchiveStore();
+        const index = createSheetSearch({loadModels:()=>store.listPersisted(),loadBooks:()=>books.allData(),
+          allow2024:()=>options.readPersisted()?.tools?.fiveTools2024 === true,resolveModel:api.resolveModel});
+        stopBooks = await watchSheetArchive(FIVE_TOOLS_ARCHIVE_DB_NAME,index.invalidate);
+        return index;
+      })().catch(error=>{ pendingIndex = null; throw error; });
+      return pendingIndex;
+    }
     provide("sheetLinks", async request => {
       if (!sheetLinks() || await OBR.player.getRole().catch(() => "") !== "GM") return null;
       try {
-        if (request?.type === "resolve") {
-          const row = await api.resolveModel(request.id);
+        if (request?.type === "search") {
+          const index = await search();
+          const page = await index.searchSheets(request.query,request.cursor,request.limit);
+          return {status:"page",...page};
+        }
+        if (request?.type === "resolve" || request?.type === "resolveHit") {
+          const row = request.type === "resolve" ? await api.resolveModel(request.id)
+            : await (await search()).resolveHit(request.hit);
+          if (!row && request.type === "resolveHit") return {status:"expired"};
           return row ? { status:"found", current:{id:row.id,version:row.version}, name:row.name, card:row.card, text:row.text }
             : {status:"missing"};
         }
@@ -83,9 +105,12 @@ export async function mountMonsterModelService() {
         return null;
       } catch { return {status:"unavailable"}; }
     });
-    unwatch = await watchSheetArchive(MONSTER_MODEL_DB_NAME,notifyMonsterModelsChanged).catch(() => () => {});
+    unwatch = await watchSheetArchive(MONSTER_MODEL_DB_NAME,() => {
+      pendingIndex?.then(index => index.invalidate()).catch(()=>{});
+      notifyMonsterModelsChanged();
+    }).catch(() => () => {});
   }
   mounted = true;
-  globalThis.addEventListener?.("pagehide", () => { unwatch(); provide("sheetLinks", null); provide("monsterCards", null); provide("monsters", null); mounted = false; });
+  globalThis.addEventListener?.("pagehide", () => { unwatch(); stopBooks(); provide("sheetLinks", null); provide("monsterCards", null); provide("monsters", null); mounted = false; });
   return true;
 }
