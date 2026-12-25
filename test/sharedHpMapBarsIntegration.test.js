@@ -64,7 +64,7 @@ test("background updates every linked map widget with the tracker closed and hon
     changeListener({ items: structuredClone(items.filter(item => ids.includes(item.id))), flags: { hpBars: true } });
     await until(() => ids.every(id => items.find(item => item.metadata?.[TEXT]?.targetId === id)?.text.plainText === "25/100"));
     assert.deepEqual(items.filter(item => item.metadata?.[BAR] || item.metadata?.[TEXT]).map(item => item.id).sort(), widgetIds);
-    assert.ok(items.filter(item => item.metadata?.[BAR]?.kind === "fg").every(item => item.width === 31),
+    assert.ok(items.filter(item => item.metadata?.[BAR]?.kind === "fg").every(item => item.width === 33),
       JSON.stringify(items.filter(item => item.metadata?.[BAR]?.kind === "fg")));
     listeners.get(selectTrackerProjectionPolicy)({ hp: { map: { pc: "hidden" } } });
     await until(() => items.filter(item => item.metadata?.[BAR]).every(item => item.visible === false));

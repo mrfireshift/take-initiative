@@ -24,11 +24,11 @@ test("VFX-001A: il renderer non sintetizza più fallback outro generici", () => 
   assert.doesNotMatch(source, /MarkerLightOutro_01_Regular_Blue/u);
 });
 
-test("VFX-001A: un end senza outro esplicito rimuove direttamente il loop", () => {
+test("VFX-001A: un end senza outro esplicito sfuma il loop", () => {
   const block = functionBlock("renderEvent");
   assert.match(
     block,
-    /if \(layers\.length > 0\)[\s\S]*?scheduleIndependent\(clear, OUTRO_CROSSFADE_MS\);[\s\S]*?else \{[\s\S]*?await clear\(\);/u,
+    /if \(layers\.length > 0\)[\s\S]*?scheduleIndependent\(\(\) => clear\(0\), OUTRO_CROSSFADE_MS\);[\s\S]*?else \{[\s\S]*?await clear\(DEFAULT_END_FADE_MS\);/u,
   );
 });
 

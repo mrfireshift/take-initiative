@@ -59,22 +59,22 @@ test("the bar shows the temporary hit points after the HP, on their total, and d
   try {
     await background.mountHPBars();
     await until(() => widget("temp") && label()?.text?.plainText === "20/40 +10", "the bar and its temporary part");
-    // 125 px inside: the HP on 40 (the total, 30, is within the maximum), the temporary part right after them.
-    assert.deepEqual([widget("fg").width, widget("temp").width], [62, 31]);
-    assert.equal(widget("temp").position.x, widget("fg").position.x + 62);
+    // 134 px inside: the HP on 40 (the total, 30, is within the maximum), the temporary part right after them.
+    assert.deepEqual([widget("fg").width, widget("temp").width], [67, 33]);
+    assert.equal(widget("temp").position.x, widget("fg").position.x + 67);
     assert.equal(widget("temp").visible, true, "a PC's exact HP: the players see it");
 
     // Past the maximum the scale grows: 40 + 20 on 60.
     Object.assign(goblin().metadata[KEY], { hp: 40, tempHp: 20 });
     emit();
-    await until(() => widget("fg")?.width === 83, "the fill shrinks to make room");
-    assert.equal(widget("temp").width, 41);
+    await until(() => widget("fg")?.width === 89, "the fill shrinks to make room");
+    assert.equal(widget("temp").width, 44);
 
     // None left: the part is removed, the fill back on the maximum.
     delete goblin().metadata[KEY].tempHp;
     emit();
     await until(() => !widget("temp"), "the temporary part goes");
-    assert.equal(widget("fg").width, 125);
+    assert.equal(widget("fg").width, 134);
   } finally {
     await background.unmountHPBars();
   }

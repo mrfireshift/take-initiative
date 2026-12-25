@@ -14,5 +14,5 @@ test("L20: l'aggiornamento live della console attacchi ridisegna anche l'intesta
   const header = console.slice(console.indexOf("function renderHeader() {"), console.indexOf("function renderMirrorImage() {"));
   assert.match(header, /pcAttackMonsterTags\(attack,presentation\?\.item\?\.metadata\?\.\[META_KEY\]\?\.classFeatureState\?\.resources \|\| \{\}\)/,
     "the header reads the uses and recharge from the live resources");
-  assert.doesNotMatch(header, /\.value\s*=|replaceChildren/, "it writes text only: no field the GM is typing in");
+  assert.doesNotMatch(header.replace("subtitleEl.replaceChildren(", ""), /\.value\s*=|replaceChildren/, "only the read-only subtitle may replace its children");
 });

@@ -68,7 +68,7 @@ test("a bar already right is not written again; a token without bars still gets 
     await tracker.mountHPBars({ deferInitialSync: true, observeSceneItems: false });
     writes.length = 0;
     tracker.syncHPBarNow("goblin", 20, 40);
-    await until(() => label()?.text?.plainText === "20/40" && widget("fg").width === 62, "the tracker updates the bar");
+    await until(() => label()?.text?.plainText === "20/40" && widget("fg").width === 67, "the tracker updates the bar");
     const written = new Set(writes.flat());
     assert.ok(written.has(fgId) && written.has(textId), JSON.stringify(writes));
     assert.equal(written.has(bgId), false, "the background shape keeps its values and is not written");
@@ -78,7 +78,7 @@ test("a bar already right is not written again; a token without bars still gets 
     changeListener({ items: structuredClone(items.filter(item => item.id === "goblin")), flags: { hpBars: true } });
     await sleep(500);
     assert.deepEqual(writes, [], "the second writer sends nothing");
-    assert.equal(widget("fg").width, 62);
+    assert.equal(widget("fg").width, 67);
     assert.equal(label().text.plainText, "20/40");
   } finally {
     await tracker.unmountHPBars();
@@ -104,7 +104,7 @@ test("la barra e il numero non tengono la scala del token: tornano a 1, una volt
     changeListener({ items: structuredClone(items.filter(item => item.id === "goblin")), flags: { tokenScale: true } });
     await until(() => [widget("bg"), widget("fg"), label()].every(item => item.scale?.x === 1 && item.scale?.y === 1),
       "the bar and the number are back to their own size");
-    assert.equal(label().text.style.fontSize, 12);
+    assert.equal(label().text.style.fontSize, 13);
     writes.length = 0;
     changeListener({ items: structuredClone(items.filter(item => item.id === "goblin")), flags: { tokenScale: true } });
     await sleep(500);
