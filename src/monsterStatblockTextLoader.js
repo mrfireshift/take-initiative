@@ -1,7 +1,7 @@
 import { createFiveToolsArchiveStore } from "./fiveToolsArchiveStore.js";
 import { fiveToolsCollection, fiveToolsMonsterToStatblock } from "./fiveToolsMonsterCore.js";
 import { monsterStatblockTextKey, monsterStatblockTextRecord, monsterStatblockTextView } from "./monsterStatblockTextCore.js";
-import { placedMonsterText } from "#platform";
+import { placedMonsterText, sheetLinks } from "#platform";
 import { createMonsterStatblockTextStore } from "./monsterStatblockTextStore.js";
 import { notifyContentLibraryDirty } from "./contentLibraryCore.js";
 
@@ -17,6 +17,11 @@ export function createMonsterStatblockTextLoader({ store = createMonsterStatbloc
   const archiveViews = new Map();
   const cacheKey = (ref, revision) => `${String(ref).toLowerCase()}::${revision}`;
   async function read(ref, fromArchive) {
+    if (sheetLinks()) {
+      const {createMonsterModelStore} = await import("./monsterModelStore.js");
+      const model = await createMonsterModelStore().getPersisted(ref);
+      if (model && Object.hasOwn(model,"sheetText")) return monsterStatblockTextView(model.sheetText);
+    }
     const view = monsterStatblockTextView(await store.get(ref));
     if (view || !fromArchive) return view;
     // Reading every kept book is the slow part: once per reference.

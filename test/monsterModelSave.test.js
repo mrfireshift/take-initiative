@@ -55,7 +55,7 @@ test("the sheet's Salva: «Solo questo token» first (Enter), «Salva per tutti�
 test("«tutti» writes the model, then the tokens of the same monster; «solo» neither; a card without a reference keeps its namesakes", () => {
   const save = source.slice(source.indexOf(`$("form").addEventListener("submit"`));
   assert.match(save, /if \(saveChoice === "all"\) \{\n\s+modelStatus = await writeMonsterModelFromToken\(profile,/);
-  assert.match(save, /const shareStatus = saveChoice === "only" \? "" : await shareMonsterStatblock\(item, profile, \{[\s\S]*?\.\.\.\(saveChoice === "all" \? \{ targetsOf: monsterModelTokenTargets \} : \{\}\) \}\);/);
+  assert.match(save, /const shareStatus = saveChoice === "only" \|\| \(modelStatus && sheetLinks\(\)\) \? "" : await shareMonsterStatblock\(item, profile, \{[\s\S]*?\.\.\.\(saveChoice === "all" \? \{ targetsOf: monsterModelTokenTargets \} : \{\}\) \}\);/);
   const share = source.slice(source.indexOf("async function shareMonsterStatblock("), source.indexOf("function setSheetImportStatus("));
   assert.match(share, /targetsOf = monsterStatblockTargets/);
   // A token that had no card gets its hit points and size too.

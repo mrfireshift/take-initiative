@@ -191,6 +191,7 @@ class RecordTransaction {
     this.mode = mode;
     this.objectStoreNames = nameList(storeNames);
     this.durability = options?.durability || "default";
+    this._versioned = options?.versioned === true;
     this.error = null;
     this.oncomplete = null;
     this.onerror = null;
@@ -235,20 +236,21 @@ class RecordTransaction {
       const change = this._changes.get(id);
       return change.deleted ? undefined : jsonCopy(change.value);
     }
+    if (this._snapshot) return this._snapshot.has(id) ? jsonCopy(this._snapshot.get(id)) : undefined;
     return this.db._archive.get(id);
   }
 
   _has(store, key) {
     const id = recordKey(store, key);
     if (this._changes.has(id)) return !this._changes.get(id).deleted;
-    return this.db._archive.has(id);
+    return (this._snapshot || this.db._archive).has(id);
   }
 
   // Every key of a store, in IndexedDB's order.
   _keys(store) {
     const prefix = storePrefix(store);
     const keys = new Map();
-    for (const id of this.db._archive.keys()) {
+    for (const id of (this._snapshot || this.db._archive).keys()) {
       if (!id.startsWith(prefix)) continue;
       keys.set(id, JSON.parse(id)[1]);
     }
@@ -301,6 +303,16 @@ class RecordTransaction {
 
   // Runs the requests one per task until none is left, then writes the changes in one go.
   async _run() {
+    if (this._versioned) {
+      try {
+        const {rev,entries} = await this.db._archive.readVersioned();
+        this._snapshot = new Map(entries);
+        this._revision = rev;
+      } catch (error) {
+        this._abort(error);
+        return this._finished;
+      }
+    }
     for (;;) {
       if (this._state !== "active") return this._finished;
       const next = this._queue.shift();
@@ -339,7 +351,10 @@ class RecordTransaction {
     for (const [id, change] of this._changes) changes.push(change.deleted ? { key: id, delete: true } : { key: id, value: change.value });
     if (this.mode === "versionchange") changes.push({ key: SCHEMA_KEY, value: this.db._schema });
     try {
-      if (changes.length) await this.db._archive.write(changes);
+      if (changes.length && this._versioned) {
+        const result = await this.db._archive.compareWrite(this._revision,changes);
+        if (result.status !== "ok") throw domError("VersionError","Archivio aggiornato da un'altra finestra.");
+      } else if (changes.length) await this.db._archive.write(changes);
     } catch (error) {
       this._state = "active";
       this._abort(error instanceof Error ? error : domError("UnknownError", String(error)));

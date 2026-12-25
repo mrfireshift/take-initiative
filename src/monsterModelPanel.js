@@ -178,7 +178,12 @@ export function mountMonsterModelPanel(container, {
       const current = await store.get(model.ref);
       if (disposed) return;
       if (!current || current.key !== model.key || current.updatedAt !== model.updatedAt) throw new Error("Il modello è cambiato. Riprova");
-      await store.remove(model.ref);
+      if (store.versioned) {
+        const { modelVersion } = await import("./linkedMonsterModel.js");
+        const { libraryAuthority } = await import("./modelAuthority.js");
+        const outcome = await libraryAuthority(store).archiveModel(modelVersion(model),crypto.randomUUID());
+        if (outcome.status !== "saved") throw Error("Modello cambiato o non disponibile. Riprova.");
+      } else await store.remove(model.ref);
       state.message = { text: `Tolto: ${model.name}.`, tone: "ok" };
       notifyChanged();
     } catch (error) {

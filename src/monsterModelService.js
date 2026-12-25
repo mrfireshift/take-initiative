@@ -4,9 +4,9 @@
 // cell nearest to `at` (a point of the scene) or to the view's centre, and answers the outcome the Dock shows.
 // On Owlbear `provide` offers nothing: there is no Dock there.
 import OBR from "@owlbear-rodeo/sdk";
-import { monsterPlacementRequest, provide } from "#platform";
+import { monsterPlacementRequest, provide, sheetLinks, watchSheetArchive } from "#platform";
 import { monsterModelServiceAnswer, monsterModelServiceEntry } from "./monsterModelCore.js";
-import { createMonsterModelStore, notifyMonsterModelsChanged } from "./monsterModelStore.js";
+import { createMonsterModelStore, notifyMonsterModelsChanged, MONSTER_MODEL_DB_NAME } from "./monsterModelStore.js";
 
 let mounted = false;
 let store = null;
@@ -14,6 +14,12 @@ let store = null;
 const models = () => (store ??= createMonsterModelStore()).list();
 
 async function savePasted(model, text) {
+  if (store.versioned) {
+    const { keepLibraryModel } = await import("./modelAuthority.js");
+    await keepLibraryModel(store,null,model,text);
+    notifyMonsterModelsChanged();
+    return "saved";
+  }
   const { createMonsterStatblockTextStore } = await import("./monsterStatblockTextStore.js");
   const texts = createMonsterStatblockTextStore();
   // Snapshots have savedAt=1. Never replace another text, but allow retry after a failed model write.
@@ -60,7 +66,26 @@ export async function mountMonsterModelService() {
       return createMonsterStatblockTextStore().get(ref);
     }, { allow2024, save: savePasted });
   });
+  let unwatch = () => {};
+  if (sheetLinks()) {
+    const { libraryAuthority } = await import("./modelAuthority.js");
+    const api = libraryAuthority(store ??= createMonsterModelStore());
+    provide("sheetLinks", async request => {
+      if (!sheetLinks() || await OBR.player.getRole().catch(() => "") !== "GM") return null;
+      try {
+        if (request?.type === "resolve") {
+          const row = await api.resolveModel(request.id);
+          return row ? { status:"found", current:{id:row.id,version:row.version}, name:row.name, card:row.card, text:row.text }
+            : {status:"missing"};
+        }
+        if (request?.type === "save") return api.saveModel(request.base,request.draft,request.operationId);
+        if (request?.type === "archive") return api.archiveModel(request.base,request.operationId);
+        return null;
+      } catch { return {status:"unavailable"}; }
+    });
+    unwatch = await watchSheetArchive(MONSTER_MODEL_DB_NAME,notifyMonsterModelsChanged).catch(() => () => {});
+  }
   mounted = true;
-  globalThis.addEventListener?.("pagehide", () => { provide("monsterCards", null); provide("monsters", null); mounted = false; });
+  globalThis.addEventListener?.("pagehide", () => { unwatch(); provide("sheetLinks", null); provide("monsterCards", null); provide("monsters", null); mounted = false; });
   return true;
 }

@@ -118,7 +118,7 @@ export async function assetMonsterAnswer(request, models, getText, options = {})
     if (request?.type === "export" && keyOk(request.key)) {
       const model = (await models()).find(entry => entry.key === request.key);
       if (!model) return null;
-      const value = snapshot(request.key, model.card, await getText(model.ref));
+      const value = snapshot(request.key, model.card, Object.hasOwn(model,"sheetText") ? model.sheetText : await getText(model.ref));
       return value && { type: "export", value };
     }
     if (request?.type === "preview") {

@@ -333,6 +333,10 @@ export function mountImageRelink() {
 }
 
 // L1b of the VTT (F5-D11): where Take Initiative's stores keep their records. On Owlbear, the browser's IndexedDB.
+// The local IDB transaction already serializes tabs. There is no host service to offer.
+export function sheetLinks() { return false; }
+export async function watchSheetArchive() { return () => {}; }
+
 export function recordDatabase() {
   return globalThis.indexedDB;
 }

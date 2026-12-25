@@ -644,6 +644,21 @@ function memoryRecordDatabase() {
   return recordDatabases.get(memory);
 }
 
+export function sheetLinks() {
+  const host = findHost();
+  return !!host && !hostContractError(host) && host.sheetLinks === true && !!host.memory;
+}
+
+export async function watchSheetArchive(name, listener) {
+  if (!sheetLinks()) return () => {};
+  const memory = findHost().memory;
+  const archive = await memory.open(recordDatabasePlace(name),name);
+  await archive.readVersioned();
+  return archive.onChange(keys => {
+    if (findHost()?.memory === memory) listener(keys);
+  });
+}
+
 export function recordDatabase() {
   return memoryRecordDatabase() ?? globalThis.indexedDB;
 }

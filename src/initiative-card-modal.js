@@ -101,7 +101,7 @@ import { createFiveToolsArchivePanel } from "./fiveToolsArchivePanel.js";
 import { monsterStatblockOf, monsterStatblockSectionsToClear, monsterStatblockTargets, sameMonsterStatblock } from "./monsterStatblockShareCore.js";
 import { setTokenDisplayName, statblockReplacesHitPoints, statblockTokenName } from "./tokenNameCore.js";
 import { setTokenPortrait, tokenPortraitUrl } from "./tokenPortraitCore.js";
-import { spatial, hasCapability, portraitAddress, sharedPortrait, words as platformWords } from "#platform";
+import { sheetLinks, spatial, hasCapability, portraitAddress, sharedPortrait, words as platformWords } from "#platform";
 import { MONSTER_TOKEN_SIZES, monsterTokenSizeText, planMonsterTokenSize } from "./tokenSizeCore.js";
 import { fiveToolsTokenUrl } from "./fiveToolsArchiveCore.js";
 import { fiveToolsBase, fiveToolsFallbackBases, loadFiveToolsSource } from "./fiveToolsSource.js";
@@ -8440,25 +8440,35 @@ async function saveMonsterModel(submit) {
       // ET-4 of the VTT: a portrait of the VTT's copy is kept by the host first, as a token's.
       portrait = await portraitAddress(pendingMonsterPortrait.url).catch(() => pendingMonsterPortrait.url);
     }
-    const { model, other, error } = monsterModelAfterSave({ previous: monsterModel, card, portrait, importApplied: modelImportApplied, changed: editorChanged });
+    let { model, other, error } = monsterModelAfterSave({ previous: monsterModel, card, portrait, importApplied: modelImportApplied, changed: editorChanged });
     if (error) throw new Error(error);
     // DG-5c of the VTT: the portrait kept in its Raccolta, for every campaign; one not found keeps its address.
     if (model.portrait) model.portrait = await sharedPortrait(model.portrait, model.name).catch(() => model.portrait);
     const store = await monsterModelStore();
-    if (!monsterModel || other) {
+    if (!monsterModel || (other && !store.versioned)) {
       const existing = await store.get(model.ref);
       if (existing) throw new Error(`${existing.name} c'è già nei Mostri: aprilo da lì.`);
     }
     let statblockTextStatus = "";
-    if (pendingMonsterText) {
-      try {
-        const kept = await statblockTextLoader().put(pendingMonsterText);
-        if (!kept.persisted) statblockTextStatus = `Testo dello statblock tenuto solo per questa sessione: ${kept.reason}.`;
-      } catch (textError) {
-        statblockTextStatus = `Testo dello statblock non salvato: ${textError?.message || textError}.`;
+    let kept;
+    if (store.versioned) {
+      if (await OBR.player.getRole() !== "GM") throw Error("Solo il GM salva i modelli.");
+      const { keepLibraryModel } = await import("./modelAuthority.js");
+      model = await keepLibraryModel(store,monsterModel,model,pendingMonsterText,modelImportApplied);
+      if (!model) throw Error("Impossibile rileggere il modello salvato.");
+      other = false;
+      kept = {persisted:true};
+    } else {
+      if (pendingMonsterText) {
+        try {
+          const outcome = await statblockTextLoader().put(pendingMonsterText);
+          if (!outcome.persisted) statblockTextStatus = `Testo dello statblock tenuto solo per questa sessione: ${outcome.reason}.`;
+        } catch (textError) {
+          statblockTextStatus = `Testo dello statblock non salvato: ${textError?.message || textError}.`;
+        }
       }
+      kept = await store.put(model);
     }
-    const kept = await store.put(model);
     const { notifyMonsterModelsChanged } = await import("./monsterModelStore.js");
     notifyMonsterModelsChanged();
     pendingMonsterText = null;
@@ -8486,7 +8496,7 @@ async function saveMonsterModel(submit) {
 
 // DG-4c of the VTT: «Salva per tutti» from a token's sheet writes the monster's model of the library from the token's
 // card: the import's when one was applied, else «modificata» when it differs. Its status line, or "".
-async function writeMonsterModelFromToken(card, { importApplied = false, changed = false, portrait = "" } = {}) {
+async function writeMonsterModelFromToken(card, { text = null, importApplied = false, changed = false, portrait = "" } = {}) {
   try {
     const store = await monsterModelStore();
     const previous = await store.get(card?.[MONSTER_PROFILE_FIELD]?.ref);
@@ -8494,7 +8504,13 @@ async function writeMonsterModelFromToken(card, { importApplied = false, changed
     const { model, error } = monsterModelAfterSave({ previous, card, portrait: portrait || previous?.portrait || tokenPortraitUrl(item),
       importApplied, changed: changed && differs, name: item?.name });
     if (error) return `Mostro della libreria non aggiornato: ${error}`;
-    const kept = await store.put(model);
+    let kept;
+    if (store.versioned) {
+      if (await OBR.player.getRole() !== "GM") throw Error("Solo il GM salva i modelli.");
+      const { keepLibraryModel } = await import("./modelAuthority.js");
+      await keepLibraryModel(store,previous,model,text,importApplied);
+      kept = {persisted:true};
+    } else kept = await store.put(model);
     const { notifyMonsterModelsChanged } = await import("./monsterModelStore.js");
     notifyMonsterModelsChanged();
     return kept.persisted ? "" : `Mostro della libreria tenuto solo per questa sessione: ${kept.reason}.`;
@@ -8690,7 +8706,7 @@ $("form").addEventListener("submit", async (event) => {
     const statblockText = pendingMonsterText;
     pendingMonsterText = null;
     let statblockTextStatus = "";
-    if (statblockText) {
+    if (statblockText && !(saveChoice === "all" && sheetLinks())) {
       try {
         const kept = await statblockTextLoader().put(statblockText);
         if (!kept.persisted) statblockTextStatus = `Testo dello statblock tenuto solo per questa sessione: ${kept.reason}.`;
@@ -8798,10 +8814,10 @@ $("form").addEventListener("submit", async (event) => {
     // tutti», to the tokens of the same monster, and its model in the library first; «Solo questo token» neither.
     let modelStatus = "";
     if (saveChoice === "all") {
-      modelStatus = await writeMonsterModelFromToken(profile, { importApplied, changed: editorChanged, portrait: savedPortraitUrl });
+      modelStatus = await writeMonsterModelFromToken(profile, { text:statblockText, importApplied, changed: editorChanged, portrait: savedPortraitUrl });
       if (!sceneLifecycle.isCurrent(operation)) return;
     }
-    const shareStatus = saveChoice === "only" ? "" : await shareMonsterStatblock(item, profile, { isCurrent: () => sceneLifecycle.isCurrent(operation),
+    const shareStatus = saveChoice === "only" || (modelStatus && sheetLinks()) ? "" : await shareMonsterStatblock(item, profile, { isCurrent: () => sceneLifecycle.isCurrent(operation),
       sceneIdentity: ownerSceneContext.sceneIdentity, ...(saveChoice === "all" ? { targetsOf: monsterModelTokenTargets } : {}) });
     if (!sceneLifecycle.isCurrent(operation)) return;
     renderView();

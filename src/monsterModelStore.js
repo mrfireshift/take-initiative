@@ -2,7 +2,8 @@
 // of their own as monster-statblocks: in the VTT the library's on its server (common to the GM's campaigns), on Owlbear
 // the GM's IndexedDB. One record per reference. "adoptions" marks the rooms whose monsters already became models
 // (DG-4a, once per room). Without a usable database a model is kept for this session only: `persisted: false` says so.
-import { recordDatabase } from "#platform";
+import { recordDatabase, sheetLinks } from "#platform";
+import { modelVersion } from "./linkedMonsterModel.js";
 import { ID } from "./constants.js";
 import { isMonsterModel, monsterModelKey } from "./monsterModelCore.js";
 import { fiveToolsArchiveErrorText } from "./fiveToolsArchiveStore.js";
@@ -50,7 +51,7 @@ function transactionDone(tx) {
   });
 }
 
-export function createMonsterModelStore({ indexedDB = recordDatabase() } = {}) {
+export function createMonsterModelStore({ indexedDB = recordDatabase(), versioned = sheetLinks() } = {}) {
   const session = new Map();
   let dbPromise = null;
 
@@ -83,20 +84,41 @@ export function createMonsterModelStore({ indexedDB = recordDatabase() } = {}) {
   async function list() {
     const byKey = new Map();
     const db = await open();
-    for (const record of await requestResult(db.transaction([MODELS], "readonly").objectStore(MODELS).getAll())) {
+    for (const record of await requestResult(db.transaction([MODELS], "readonly", {versioned}).objectStore(MODELS).getAll())) {
       if (isMonsterModel(record)) byKey.set(record.key, record);
     }
     for (const [key, record] of session) byKey.set(key, record);
-    return [...byKey.values()];
+    return [...byKey.values()].filter(row => !row.archived);
   }
 
   return {
+    versioned,
+    async replaceIfCurrent(base, record) {
+      if (!isMonsterModel(record) || base.id !== modelVersion(record).id) throw new Error("Modello non valido.");
+      const db = await open();
+      const tx = db.transaction([MODELS], "readwrite", {versioned});
+      const done = transactionDone(tx);
+      const models = tx.objectStore(MODELS);
+      const request = models.get(record.key);
+      let written = false;
+      request.onsuccess = () => {
+        if (!isMonsterModel(request.result) || modelVersion(request.result).version !== base.version) return;
+        models.put(record);
+        written = true;
+      };
+      try { await done; } catch (error) {
+        if (error?.name === "VersionError") return false;
+        throw error;
+      }
+      if (written) session.delete(record.key);
+      return written;
+    },
     // A durable link must not resolve to a session fallback or hide a database error.
     async getPersisted(ref) {
       const key = monsterModelKey(ref);
       if (!key) return null;
       const db = await open();
-      const record = await requestResult(db.transaction([MODELS], "readonly").objectStore(MODELS).get(key));
+      const record = await requestResult(db.transaction([MODELS], "readonly", {versioned}).objectStore(MODELS).get(key));
       return isMonsterModel(record) ? record : null;
     },
     // The model of a reference, or null.
@@ -106,7 +128,7 @@ export function createMonsterModelStore({ indexedDB = recordDatabase() } = {}) {
       if (session.has(key)) return session.get(key);
       try {
         const db = await open();
-        const record = await requestResult(db.transaction([MODELS], "readonly").objectStore(MODELS).get(key));
+        const record = await requestResult(db.transaction([MODELS], "readonly", {versioned}).objectStore(MODELS).get(key));
         return isMonsterModel(record) ? record : null;
       } catch {
         return null;
@@ -120,7 +142,7 @@ export function createMonsterModelStore({ indexedDB = recordDatabase() } = {}) {
     async insert(record) {
       if (!isMonsterModel(record) || session.has(record.key)) return false;
       const db = await open();
-      const tx = db.transaction([MODELS], "readwrite");
+      const tx = db.transaction([MODELS], "readwrite", {versioned});
       const done = transactionDone(tx);
       const models = tx.objectStore(MODELS);
       const request = models.get(record.key);
@@ -138,7 +160,7 @@ export function createMonsterModelStore({ indexedDB = recordDatabase() } = {}) {
       if (!isMonsterModel(record)) throw new Error("Modello del mostro non valido.");
       try {
         const db = await open();
-        const tx = db.transaction([MODELS], "readwrite");
+        const tx = db.transaction([MODELS], "readwrite", {versioned});
         const done = transactionDone(tx);
         tx.objectStore(MODELS).put(record);
         await done;
@@ -154,7 +176,7 @@ export function createMonsterModelStore({ indexedDB = recordDatabase() } = {}) {
       session.delete(key);
       if (!key) return;
       const db = await open();
-      const tx = db.transaction([MODELS], "readwrite");
+      const tx = db.transaction([MODELS], "readwrite", {versioned});
       const done = transactionDone(tx);
       tx.objectStore(MODELS).delete(key);
       await done;
@@ -171,13 +193,19 @@ export function createMonsterModelStore({ indexedDB = recordDatabase() } = {}) {
       if (marked) return { adopted: 0, already: true };
       const known = new Set((await list()).map((model) => model.key));
       const models = (await adopt(known)).filter((model) => isMonsterModel(model) && !known.has(model.key));
-      const tx = db.transaction([MODELS, ADOPTIONS], "readwrite");
+      const tx = db.transaction([MODELS, ADOPTIONS], "readwrite", {versioned});
       const done = transactionDone(tx);
       const store = tx.objectStore(MODELS);
-      for (const model of models) store.put(model);
+      let inserted = 0;
+      for (const model of models) {
+        const check = store.get(model.key);
+        check.onsuccess = () => {
+          if (!check.result) { store.put(model); inserted++; }
+        };
+      }
       tx.objectStore(ADOPTIONS).put({ key: room, at: now, adopted: models.length });
       await done;
-      return { adopted: models.length, already: false };
+      return { adopted: inserted, already: false };
     },
   };
 }
