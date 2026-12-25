@@ -17,6 +17,7 @@ import {
   unmountElevationDecorations,
 } from "./elevationDecorations.js";
 import { mountTokenSenses } from "./tokenSenses.js";
+import { mountTokenLooks } from "./tokenLooks.js";
 import { mountZoneEnvironment } from "./zoneEnvironment.js";
 import { mountSourceFollow } from "./sourceFollowHost.js";
 import { mountSpellAuraController } from "./spellAuraController.js";
@@ -420,6 +421,8 @@ OBR.onReady(async () => {
   mountDiceTrayTool();
   // FV-8 of the VTT: the tokens' senses for the dynamic vision, from the GM's window (nothing mounts on Owlbear).
   void mountTokenSenses().catch((error) => console.warn("[token-senses]", error?.message || error));
+  // VFX-D1 / VFX-D2 of the VTT: temporary portrait alterations (Invisibility…), in every window (nothing on Owlbear).
+  mountTokenLooks();
   // L10-2 of the VTT: the zones' physical effects drawn by the host, from the GM's window (nothing mounts on Owlbear).
   void mountZoneEnvironment().catch((error) => console.warn("[zone-environment]", error?.message || error));
   // Darkness and Daylight cast on an object: the question of whom they follow, on the GM's screen.

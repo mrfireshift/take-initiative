@@ -1,0 +1,127 @@
+// VFX-D1 / VFX-D2 (contract 1.57): pure projection of temporary visual portrait alterations from scene token state
+// (initially Invisibility, Greater Invisibility, Cloak of Shadows, and the Invisible condition), synchronized with
+// fade clips (p-fade-A / out-fade-A, f-shroud-A / f-unshroud-A) and reset cleanly on Undo.
+import { ID } from "./constants.js";
+import { CLASS_FEATURE_STATE_FIELD } from "./classFeatureCore.js";
+import { hasEffectiveCondition } from "./conditionRulesCore.js";
+import { EMBERS_MATCHED_VISUAL_EVENT_TYPE } from "./embersMatchedVisualCore.js";
+import { EMBERS_MATCHED_VISUAL_UNDO_EVENT_TYPE } from "./embersUndoVisualCore.js";
+
+const META_KEY = `${ID}/meta`;
+const SPELLS_FIELD = `${ID}/spells`;
+
+export const INVISIBLE_CONDITION = "Invisibile";
+export const INVISIBLE_SPELL_IDS = Object.freeze(new Set([
+  "invisibility",
+  "greater-invisibility",
+]));
+export const INVISIBLE_FEATURE_IDS = Object.freeze(new Set([
+  "chierico-dominio-dell-inganno-incanalare-divinita-manto-di-ombre",
+]));
+
+export const TOKEN_LOOK_TRANSITION_MS = 320;
+// Start the fade slightly before the clip's accent so the midpoint falls right on the veil's peak.
+export const TOKEN_LOOK_LEAD_MS = 140;
+export const TOKEN_LOOK_CUE_TTL_MS = 2000;
+
+const text = (value) => String(value || "").trim();
+
+export function isInvisibleLookItem(item) {
+  if (!item || typeof item !== "object") return false;
+  if (item.attachedTo) return false;
+  if (item.layer && item.layer !== "CHARACTER" && item.layer !== "MOUNT") return false;
+  const meta = item.metadata?.[META_KEY];
+  if (!meta || typeof meta !== "object") return false;
+  const conditions = Array.isArray(meta.conditions?.instances)
+    ? meta.conditions.instances
+    : Array.isArray(meta.conditions)
+      ? meta.conditions
+      : [];
+  if (hasEffectiveCondition(conditions, INVISIBLE_CONDITION)) return true;
+  const spells = Array.isArray(meta[SPELLS_FIELD]) ? meta[SPELLS_FIELD] : [];
+  if (spells.some((spell) => INVISIBLE_SPELL_IDS.has(text(spell?.spellId)))) return true;
+  const features = Array.isArray(meta[CLASS_FEATURE_STATE_FIELD]?.instances)
+    ? meta[CLASS_FEATURE_STATE_FIELD].instances
+    : [];
+  if (features.some((inst) => INVISIBLE_FEATURE_IDS.has(text(inst?.featureId)))) return true;
+  if (conditions.some((cond) => (
+    cond?.active !== false
+    && cond?.type === "class-feature"
+    && INVISIBLE_FEATURE_IDS.has(text(cond?.effectId))
+  ))) return true;
+  return false;
+}
+
+export function tokenLookKindForItem(item) {
+  if (isInvisibleLookItem(item)) return "invisible";
+  return null;
+}
+
+export function visualTransitionCueFromEvent(event, now = Date.now()) {
+  if (!event || typeof event !== "object") return null;
+  if (event.type === EMBERS_MATCHED_VISUAL_UNDO_EVENT_TYPE) {
+    return { type: "undo" };
+  }
+  if (event.type !== EMBERS_MATCHED_VISUAL_EVENT_TYPE) return null;
+  const spellId = text(event.spellId);
+  const isInvisibleSpell = INVISIBLE_SPELL_IDS.has(spellId);
+  const isInvisibleFeature = INVISIBLE_FEATURE_IDS.has(spellId);
+  if (!isInvisibleSpell && !isInvisibleFeature) return null;
+
+  const layers = Array.isArray(event.layers) ? event.layers : [];
+  const layer = layers.find((entry) => Number.isFinite(Number(entry?.effect?.accentMs))) || layers[0] || null;
+  const baseAt = Number.isFinite(Number(event.startAt)) ? Number(event.startAt) : Number(now);
+  const delay = Math.max(0, Number(layer?.delay) || 0);
+  const accentMs = Math.max(0, Number(layer?.effect?.accentMs) || 0);
+  const at = Math.round(baseAt + delay + Math.max(0, accentMs - TOKEN_LOOK_LEAD_MS));
+
+  const targetSet = new Set();
+  for (const entry of layers) {
+    const id = text(entry?.targetId);
+    if (id) targetSet.add(id);
+  }
+  for (const id of Array.isArray(event.targetIds) ? event.targetIds : []) {
+    const normalized = text(id);
+    if (normalized) targetSet.add(normalized);
+  }
+  if (!targetSet.size && isInvisibleFeature && text(event.casterId)) {
+    targetSet.add(text(event.casterId));
+  }
+  const targetIds = [...targetSet];
+  if (!targetIds.length) return null;
+
+  return {
+    type: "cue",
+    kind: "invisible",
+    mode: event.mode === "end" ? "end" : "start",
+    targetIds,
+    at,
+    durationMs: TOKEN_LOOK_TRANSITION_MS,
+    expiresAt: at + TOKEN_LOOK_TRANSITION_MS + TOKEN_LOOK_CUE_TTL_MS,
+  };
+}
+
+export function buildSceneTokenLooks(items = [], { cues = new Map(), now = Date.now() } = {}) {
+  const looks = [];
+  for (const item of Array.isArray(items) ? items : []) {
+    const id = text(item?.id);
+    if (!id) continue;
+    const activeKind = tokenLookKindForItem(item);
+    const rawCue = cues instanceof Map ? cues.get(id) : cues?.[id];
+    const cue = rawCue && Number(rawCue.expiresAt) > now ? rawCue : null;
+
+    if (activeKind) {
+      if (cue && cue.mode === "start" && cue.kind === activeKind) {
+        looks.push({ id, kind: activeKind, at: cue.at, durationMs: cue.durationMs });
+      } else {
+        looks.push({ id, kind: activeKind, durationMs: 0 });
+      }
+      continue;
+    }
+
+    if (cue && cue.mode === "end" && now < cue.at + cue.durationMs) {
+      looks.push({ id, kind: cue.kind, at: cue.at, durationMs: cue.durationMs, removing: true });
+    }
+  }
+  return looks;
+}

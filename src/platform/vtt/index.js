@@ -447,6 +447,20 @@ export function offerDecorations(source, decorations) {
   }
 }
 
+// VFX-D1 / VFX-D2 of the VTT (contract 1.57): temporary visual alterations of token portraits ([{ id, kind, at?,
+// durationMs?, removing? }]), offered by source from this window's visible state, or null to clear. false outside
+// the host or with a host older than 1.57.
+export function offerTokenLooks(source, looks) {
+  const host = findHost();
+  if (!host || hostContractError(host) || typeof host.offerTokenLooks !== "function") return false;
+  try {
+    host.offerTokenLooks(source, looks ?? null);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 // FV-8 of the VTT (contract 1.41): the tokens' senses ([{ id, darkvision?, blindsight?, tremorsense?, truesight?,
 // devilsSight?, blind? }], metres) for the host's dynamic vision, or null to take them back. true when the host took
 // them; false outside the host or with a host older than 1.41.

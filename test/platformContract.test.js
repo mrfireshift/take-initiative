@@ -250,6 +250,27 @@ test("L6-0 of the VTT: the decorations go to a host that takes them, and nowhere
   }
 });
 
+test("VFX-D1 (1.57): portrait looks go to a host that takes them, and nowhere else", async () => {
+  const looks = [{ id: "elfo", kind: "invisible", at: 1000, durationMs: 320 }];
+  assert.equal(platform.offerTokenLooks("take-initiative", looks), false);
+  const previous = globalThis.window;
+  try {
+    const vtt = await import("../src/platform/vtt/index.js?vfx-d1");
+    globalThis.window = { __tivttHost: { contractVersion: `${CONTRACT_MAJOR}.56`, sdk: {}, capabilities: {} } };
+    assert.equal(vtt.offerTokenLooks("take-initiative", looks), false);
+    const seen = [];
+    globalThis.window = { __tivttHost: { contractVersion: `${CONTRACT_MAJOR}.57`, sdk: {}, capabilities: {}, offerTokenLooks: (source, list) => { seen.push([source, list]); } } };
+    assert.equal(vtt.offerTokenLooks("take-initiative", looks), true);
+    assert.equal(vtt.offerTokenLooks("take-initiative"), true);
+    assert.deepEqual(seen, [["take-initiative", looks], ["take-initiative", null]]);
+    globalThis.window = { __tivttHost: { contractVersion: `${CONTRACT_MAJOR}.57`, sdk: {}, capabilities: {}, offerTokenLooks: () => { throw new Error("no"); } } };
+    assert.equal(vtt.offerTokenLooks("take-initiative", looks), false);
+  } finally {
+    if (previous === undefined) delete globalThis.window;
+    else globalThis.window = previous;
+  }
+});
+
 test("L9-2 of the VTT: the host's measures only from a host that offers them", async () => {
   assert.equal(await platform.hostMeasures(), null);
   const previous = globalThis.window;

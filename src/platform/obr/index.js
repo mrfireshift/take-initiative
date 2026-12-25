@@ -209,6 +209,11 @@ export function offerDecorations() {
   return false;
 }
 
+// VFX-D1 / VFX-D2 of the VTT: Owlbear has no portrait-look primitive (D6 declared difference).
+export function offerTokenLooks() {
+  return false;
+}
+
 // FV-8 of the VTT: Owlbear has no dynamic vision; nothing takes the senses (tokenSenses.js does not mount there).
 export function offerSenses() {
   return false;
