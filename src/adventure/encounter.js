@@ -3,7 +3,7 @@ import { offerGroups, propose, planStatus, planApplies, validatePlan, matchesFor
 import { catalog, labelOf, summaryOf } from "./bestiary.js";
 import { picker, inspect } from "./monsterPicker.js";
 import { decision, linkSections, choose } from "./workspace.js";
-import { deploy, pieces, selectGroup, assertHere, possibleMatches } from "./deploy.js";
+import { deploy, pieces, selectGroup, assertHere, possibleMatches, previewGroup } from "./deploy.js";
 import { floors } from "#platform";
 import { reapplyTable, receiptLocations, otherLevels } from "./roster.js";
 import { availability, claim, checkRosterEdit } from "./arrivals.js";
@@ -142,27 +142,50 @@ async function confirmDeployment(app,base,section,plan,reserve,models,back,reque
   const elsewhere=possibleMatches(picked,scene.filter(i=>!floorIds.has(i.id)));
   const visible=namesakes.filter(i=>i.visible);
   const similar=namesakes.length-namesakes.filter(i=>i.exact).length;
+  let preview,clear=()=>{};
+  const cancel=button("Indietro",()=>{clear();back();});
+  const retry=button("Altro punto",()=>{
+    clear();
+    return confirmDeployment(app,base,section,plan,reserve,models,back,requested);
+  },"","pin");
+  if (app.preview) {
+    try {
+      preview=await previewGroup(app,at,members,picked,existing);
+      if (document.getElementById("modal").open) return;
+      clear=app.preview(at,preview.marks);
+    } catch (error) {
+      if (document.getElementById("modal").open) return;
+      dialog("Verifica la disposizione",el("p","alert",error.message),row(cancel,retry));
+      return;
+    }
+  }
+  const selectExisting=visible.length>0 && button("Seleziona le presenti visibili",async()=>{
+    await assertHere(app,at);await selectGroup(visible.map(i=>i.id));clear();dismiss();status("Nessuna nuova pedina");
+  },"","check");
   const send=button("Posa visibile · "+count,async()=>{
     send.disabled=true;
     const modal=document.getElementById("modal");
     modal.oncancel=e=>e.preventDefault();
-    cancel.disabled=true;
+    cancel.disabled=retry.disabled=true;
+    if (selectExisting) selectExisting.disabled=true;
     try {
-      const result=await deploy(app,base,section,plan,reserve,at,slots);
-      dismiss();app.refresh();
+      const result=await deploy(app,base,section,plan,reserve,at,slots,preview);
+      clear();dismiss();app.refresh();
       afterPlacement(app,base,at,result);
     } catch (e) {
-      back();
+      clear();back();
       status(e.message || "Verifica le pedine prima di riprovare.",true);
     }
   },"primary","swords");
-  const cancel=button("Indietro",back);
   const locations=otherLevels(app.ws.state.cards[base.id],at);
-  dialog("Conferma la posa visibile",
+  const area=preview?.enclosed?"Nella stanza indicata":preview?.walls?"Muri del piano verificati":"Piano senza muri di movimento";
+  const modal=dialog("Conferma la posa visibile",
     el("strong","origin",[at.name,at.level].filter(Boolean).join(" · ") || "Mappa aperta"),
     locations.length>0 && el("p","alert","Piano diverso dalla stanza · "+(base.code||base.title)+
       " è collegata a "+locations.join(", ")+". Conferma qui solo se il gruppo si è spostato."),
-    ...members.map((m,i)=>el("div","",m.count+" × "+labelOf(picked[i])+(m.size?" · "+monsterTokenSizeText(m.size):""))),
+    preview && hint("Anteprima solo GM · "+area+". Controlla il terreno sulla mappa."),
+    ...members.map((m,i)=>row(preview && el("span","footprint-number",String(i+1)),
+      el("span","grow",m.count+" × "+labelOf(picked[i])+(m.size?" · "+monsterTokenSizeText(m.size):"")))),
     elsewhere.length>0 && el("p","alert","Possibili corrispondenze su altri piani · "+elsewhere.length+
       " · "+[...new Set(elsewhere.map(i=>i.name))].slice(0,5).join(" · ")),
     namesakes.length>0 && el("section","source",
@@ -170,12 +193,12 @@ async function confirmDeployment(app,base,section,plan,reserve,models,back,reque
       hint("Stessa scheda · "+(namesakes.length-similar)+" · Nome o variante simile · "+similar+
         " · Visibili · "+visible.length+". La posa aggiunge altre pedine."),
       hint([...new Set(namesakes.map(i=>i.name))].slice(0,8).join(" · ")),
-      visible.length>0 && button("Seleziona le presenti visibili",async()=>{
-        await assertHere(app,at);await selectGroup(visible.map(i=>i.id));dismiss();status("Nessuna nuova pedina");
-      },"","check")),
+      selectExisting),
     hint("Giocatori e TV potranno vedere nomi e ritratti. Le statistiche di gioco seguiranno le normali regole delle schede. Appunti, testi e altre ondate restano privati."),
-    hint("Le pedine occuperanno caselle libere attorno al punto scelto. Controlla pareti e terreno dopo la posa."),
-    row(cancel,send));
+    !preview && hint("Le pedine occuperanno caselle libere attorno al punto scelto. Controlla pareti e terreno dopo la posa."),
+    el("div","encounter-actions",cancel,preview && retry,send));
+  modal.oncancel=()=>clear();
+  modal.onclose=()=>{if (!modal.open) clear();};
 }
 
 export async function encounter(app,base,requested=-1,from=null,selected=null) {

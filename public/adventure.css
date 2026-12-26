@@ -183,6 +183,8 @@ dialog.encounter {width:min(640px,96%);grid-template-columns:minmax(0,1fr)}
 .arrival-actions button.icon:hover {background:var(--active)}
 .arrival-check {font:19px/1 var(--obrt-font-ui)}
 .arrival-state {font-weight:600}
+.footprint-number {display:inline-grid;place-items:center;flex:none;width:24px;height:24px;
+  border:1px dashed #fff8df;background:#44251d;color:#fff8df;border-radius:50%;font-weight:750}
 @media (max-width:460px) {
   .member {grid-template-columns:42px minmax(0,1fr) 28px 28px 28px}
   .member>button[aria-pressed] {grid-row:2;grid-column:2;width:fit-content}

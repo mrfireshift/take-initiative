@@ -97,6 +97,11 @@ export function bindMap(app) {
   }
   app.changed=refresh;
   app.pick=point;
+  // Optional 1.60 host controls. Older hosts and Owlbear keep the SDK route.
+  if (typeof service?.preview==="function" && typeof service?.space==="function") {
+    app.space=(at,dpi)=>service.space(at,dpi);
+    app.preview=(at,marks)=>service.preview(at,marks,window);
+  }
   app.where=()=>service?service.current():center();
   app.revealGroup=async(at,items,trackerId,floor=at.floor)=>{
     if (!service) return false;

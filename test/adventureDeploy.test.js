@@ -62,6 +62,43 @@ test("conferma e un solo invio per gruppo, riserva separata, ID indipendenti e n
   assert.equal(added.length,2);
 });
 
+test("anteprima anonima, nessuna posa se lo spazio cambia e corrispondenza con la conferma",async()=>{
+  const {previewGroup}=await import("../src/adventure/deploy.js");
+  added=[];assertAtSend=null;
+  const card={plan};
+  let minX=0;
+  const app={where:async()=>at,edit:async(id,fn)=>fn(card),
+    space:()=>({walls:true,enclosed:true,fits:(x,y,cells)=>x>=minX+cells*75})};
+  const view=await previewGroup(app,at,plan.rows.slice(0,1),profiles.slice(0,1),[]);
+  assert.equal(view.marks.length,2);
+  assert.deepEqual(view.marks.map(m=>[m.group,m.width]),[[1,300],[1,300]]);
+  assert.equal(view.enclosed,true);
+  assert.equal(added.length,0);
+  assert.equal(card.receipts,undefined);
+  assert.doesNotMatch(JSON.stringify(view),/Frost|Cave|secret|PRIVATA|source|edition|board|ground/);
+  minX=900;
+  await assert.rejects(deploy(app,base,section,plan,false,at,[0],view),/disposizione/i);
+  assert.equal(added.length,0);
+  assert.equal(card.receipts,undefined);
+  const next=await previewGroup(app,at,plan.rows.slice(0,1),profiles.slice(0,1),[]);
+  await deploy(app,base,section,plan,false,at,[0],next);
+  assert.deepEqual(added[0].map(item=>item.position),next.marks.map(({x,y})=>({x,y})));
+  assert.equal(card.receipts.length,1);
+});
+
+test("l’anteprima rispetta la taglia della bozza, la scena e le pedine già presenti",async()=>{
+  const {previewGroup}=await import("../src/adventure/deploy.js");
+  const group=[{...plan.rows[0],size:"small",count:1},plan.rows[1]];
+  const app={where:async()=>at};
+  const occupied={position:{x:75,y:75},scale:{x:1,y:1},grid:{dpi:100},image:{width:100,height:100}};
+  const view=await previewGroup(app,at,group,profiles,[occupied]);
+  assert.equal(view.walls,false);
+  assert.deepEqual(view.marks.map(m=>[m.group,m.width]),[[1,150],[2,150]]);
+  assert.ok(view.marks.every(p=>p.x!==75||p.y!==75));
+  await assert.rejects(previewGroup(app,{...at,floor:"sopra"},group,profiles,[occupied]),/piano/);
+  assert.equal(profiles[0].card.monster.tokenSize,"large");
+});
+
 test("se cambia piano, ruolo, versione, bozza o manca la scrittura privata non viene posato nulla",async()=>{
   added=[];assertAtSend=null;
   let current=at;

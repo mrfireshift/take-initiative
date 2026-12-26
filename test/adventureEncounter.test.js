@@ -31,6 +31,16 @@ test("tabelle, citazioni e rinforzi restano separati, senza sommare varianti o g
   }
 });
 
+test("la disposizione considera anche l’ingombro e i limiti del piano, senza spostare pedine esistenti",()=>{
+  const existing=[{x:0,y:0,cells:1}];
+  const area={fits:(x,y,cells)=>x>=100 && x+cells*50<=400 && y>=-100 && y<=100};
+  const spots=placement({x:0,y:0},100,[1,2],existing,area);
+  assert.equal(area.fits(spots[0].x,spots[0].y,1),true);
+  assert.equal(area.fits(spots[1].x,spots[1].y,2),true);
+  assert.deepEqual(existing,[{x:0,y:0,cells:1}]);
+  assert.throws(()=>placement({x:0,y:0},100,[1,1],[],{fits:(x,y)=>x===0&&y===0}),/Spazio insufficiente/);
+});
+
 test("omonimi e fonti discordanti richiedono una scelta. Gli alias e i plurali semplici trovano la variante pertinente",()=>{
   assert.equal(matchesFor({name:"Sentries"},models).length,2);
   assert.equal(matchesFor({name:"Vedetta"},models)[0].key,"sentry|a");
