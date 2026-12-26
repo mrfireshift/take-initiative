@@ -7,6 +7,7 @@ export function el(tag, cls, ...children) {
 }
 
 const icons = {
+  people:"M15 20v-1a6 6 0 0 0-12 0v1M13 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0m3-3a4 4 0 0 1 0 7m1 3q4 1 4 6",
   index:"M3 5h18M3 12h18M3 19h18M9 5v14",
   prev:"m15 5-7 7 7 7", next:"m9 5 7 7-7 7",
   up:"m5 15 7-7 7 7", down:"m5 9 7 7 7-7",

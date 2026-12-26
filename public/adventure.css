@@ -181,7 +181,17 @@ dialog.encounter {width:min(640px,96%);grid-template-columns:minmax(0,1fr)}
 .paused {padding:8px;border:1px solid var(--edge);margin:7px 0;border-radius:8px}
 .cue {margin-bottom:6px;--tone:var(--note)}
 .selection-search {position:absolute;bottom:10px;right:20px;box-shadow:0 4px 16px #0006;z-index:4;
-  color:var(--bright);background:var(--paper);border-color:var(--focus)}
+  display:flex;gap:4px;padding:4px;border-radius:10px;color:var(--bright);background:var(--paper);border:1px solid var(--focus)}
+dialog.topics {width:min(580px,95%);grid-template-columns:minmax(0,1fr)}
+.topics .row input {flex:1}
+.topics .row select {max-width:60%;width:auto}
+.topics .jump {display:flex;justify-content:space-between}
+.topics .block.note {max-height:22vh;overflow:auto;margin:0}
+.topic-results {max-height:52vh;overflow:auto;overscroll-behavior:contain}
+.topic-hit {display:grid;grid-template-columns:minmax(0,1fr);justify-items:start;width:100%;margin-bottom:5px;text-align:left;
+  padding:9px 10px;line-height:1.55;font-weight:500;overflow-wrap:anywhere}
+.topic-hit .origin {text-align:left}
+.reminders.related button {color:var(--bright)}
 .compare-heading {position:sticky;top:32px;z-index:1;background:var(--paper);padding:5px 4px;border-radius:6px}
 .compare-column .story .prose {margin-right:0}
 .compare-column .content {padding:0 4px}
@@ -204,6 +214,10 @@ dialog.encounter {width:min(640px,96%);grid-template-columns:minmax(0,1fr)}
 .shift {display:flex;flex-direction:column}
 .shift button.icon {width:24px;min-height:22px;padding:2px}
 .agenda-item .origin {margin-top:3px}
+.agenda-item .entry[draggable=true] {cursor:grab}
+.agenda-item.dragged {opacity:.5}
+.agenda-item.before {box-shadow:inset 0 2px var(--bright)}
+.agenda-item.after {box-shadow:inset 0 -2px var(--bright)}
 @media (hover:hover) {
   .block:not(:hover):not(:focus-within):not(.aside,.secret,.stats,.combat) .mark-button:not(.saved),
   .agenda-item:not(:hover):not(:focus-within) .shift {opacity:0}

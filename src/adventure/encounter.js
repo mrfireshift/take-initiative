@@ -171,7 +171,11 @@ export async function encounter(app,base,requested=-1,from=null,selected=null) {
     });
   }
   const wanted=waves.find(w=>w.index===requested);
-  if (!saved) use(wanted ?? (waves.length===1 ? waves[0] : null),true);
+  if (!saved) use(wanted ?? (!selected && waves.length===1 ? waves[0] : null),true);
+  if (selected && !plan.rows.some(r=>r.key===selected.m.key)) {
+    plan.rows.push({name:selected.ref.name,book:selected.ref.book??"",key:selected.m.key,
+      stamp:selected.m.stamp,count:1,reserve:false});
+  }
 
   function pick(member) {
     const original=member || {name:"",key:""};

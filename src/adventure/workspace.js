@@ -2,6 +2,7 @@
 // immutable, content-addressed keys. Derived text, search and backlinks are rebuilt.
 import { parseAdventure, fold, codesIn } from "./import.js";
 import { references } from "./references.js";
+import { validTopics } from "./topicCore.js";
 import { annotations, includesTerm, availableReadings } from "./reading.js";
 import { validatePlan } from "./encounterCore.js";
 import { sourceHash } from "../sourceHash.js";
@@ -176,6 +177,7 @@ function validate(state,parsed) {
   const block=(digest,id,index)=>Number.isInteger(index) && index>=0 && part(digest,id)!=null &&
     (!parsed || !!parsed.get(digest)?.[part(digest,id)]?.blocks[index]);
   valid(state.last==="" || owned.has(state.last));
+  valid(validTopics(state.topics,owned));
   valid(state.order==null || Array.isArray(state.order) && new Set(state.order).size===state.order.length &&
     state.order.every(id=>owned.has(id) && state.cards[id]?.star));
   for (const [id,card] of Object.entries(state.cards)) {

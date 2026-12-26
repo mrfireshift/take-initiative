@@ -18,6 +18,16 @@ export function moveStar(state,id,other) {
   state.order=order;
 }
 
+// Inserting relative to a visible neighbour also works when other books are
+// temporarily disabled. Hidden entries retain their own relative order.
+export function placeStar(state,id,other,after=false) {
+  const order=ordered(state);
+  if (id===other || !order.includes(id) || !order.includes(other)) return;
+  order.splice(order.indexOf(id),1);
+  order.splice(order.indexOf(other)+Number(after),0,id);
+  state.order=order;
+}
+
 export function itinerary(ws) {
   const ids=new Set(ordered(ws.state));
   const detached=[...ws.rows.values()].filter(r=>r.old && ws.state.cards[r.id] && !ids.has(r.id));

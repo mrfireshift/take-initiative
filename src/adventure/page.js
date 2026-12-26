@@ -1,10 +1,11 @@
 import OBR from "@owlbear-rodeo/sdk";
 import { adventureArchive, platformName } from "#platform";
 import { ADVENTURE_ID } from "./open.js";
-import { openNotebook, search } from "./workspace.js";
+import { decision, openNotebook, search } from "./workspace.js";
+import { topicIndex, followText } from "./topics.js";
 import { fold } from "./import.js";
 import { excerpt, indexRange, annotations } from "./reading.js";
-import { itinerary, moveStar } from "./markers.js";
+import { itinerary, moveStar, placeStar } from "./markers.js";
 import { library } from "./sources.js";
 import { reader } from "./reader.js";
 import { bindMap } from "./map.js";
@@ -29,7 +30,8 @@ function mount(ws) {
     refreshIndex(true);
   });
   const searchBox=el("label","lookup grow",icon("search"),input);
-  byId("bar").append(indexButton,back,searchBox,favorite);
+  const people=tool("people","Personaggi, eventi e lore",()=>topicIndex(app));
+  byId("bar").append(indexButton,back,searchBox,people,favorite);
 
   function toggleIndex(open=side.hidden) {
     side.hidden=!open;
@@ -52,7 +54,16 @@ function mount(ws) {
     }
     results.replaceChildren();
     byId("count").textContent=(stars?"Scaletta":query?"Risultati":"Indice")+" · "+hits.length;
-    let last="", lastParent="";
+    let last="", lastParent="",dragged="";
+    const insert=async(id,to,after)=>{
+      if (!id || id===to) return;
+      await ws.edit(d=>placeStar(d,id,to,after));
+      list(true,true);
+      const position=matches().findIndex(r=>r.id===id);
+      const moved=results.querySelectorAll(".agenda-item")[position-first];
+      moved?.scrollIntoView({block:"nearest"});
+      moved?.querySelector("button")?.focus({preventScroll:true});
+    };
     if (first) results.append(button("Sezioni precedenti",()=>{
       const previous=results.scrollHeight;
       first=Math.max(0,first-80);list(true);
@@ -67,7 +78,7 @@ function mount(ws) {
       if (!stars && parent && parent!==lastParent && (query || filter || first)) results.append(el("small","path",parent));
       lastParent=parent||r.title;
       const active=r.id===location?.id;
-      const item=button("",()=>navigate(r),"entry"+(r.depth===1?" chapter":"")+(active?" current":""));
+      const item=button("",()=>result(r),"entry"+(r.depth===1?" chapter":"")+(active?" current":""));
       const card=ws.state.cards[r.id];
       const title=el("span","entry-title",r.title);
       item.title=[r.book.name,...r.trail,r.title].join(" › ");
@@ -93,8 +104,44 @@ function mount(ws) {
         control.disabled=!to || !ws.state.cards[to.id]?.star;
         return control;
       };
-      results.append(el("div","agenda-item",item,el("span","shift",
-        shift(-1,"up","Anticipa nella scaletta"),shift(1,"down","Posticipa nella scaletta"))));
+      const up=shift(-1,"up","Anticipa nella scaletta"),down=shift(1,"down","Posticipa nella scaletta");
+      const box=el("div","agenda-item",item,el("span","shift",up,down));
+      item.draggable=true;
+      item.title+=" · Trascina o usa Alt+↑/↓";
+      item.onkeydown=run(async e=>{
+        if (!e.altKey || !["ArrowUp","ArrowDown","Home","End"].includes(e.key)) return;
+        e.preventDefault();e.stopPropagation();
+        if (e.key==="ArrowUp") up.click();
+        if (e.key==="ArrowDown") down.click();
+        if (e.key==="Home") await insert(r.id,hits[0].id,false);
+        if (e.key==="End") await insert(r.id,hits.findLast(h=>ws.state.cards[h.id]?.star).id,true);
+      });
+      item.ondragstart=e=>{
+        dragged=r.id;
+        // Only a constant type marker leaves the frame, never a title or ID.
+        e.dataTransfer.effectAllowed="move";
+        e.dataTransfer.setData("application/x-ti-bookmark","1");
+        box.classList.add("dragged");
+      };
+      const clear=()=>box.classList.remove("before","after");
+      const below=e=>e.clientY>box.getBoundingClientRect().top+box.offsetHeight/2;
+      box.ondragover=e=>{
+        if (!dragged || dragged===r.id) return;
+        e.preventDefault();
+        e.dataTransfer.dropEffect="move";
+        clear();box.classList.add(below(e)?"after":"before");
+      };
+      box.ondragleave=e=>{if(!box.contains(e.relatedTarget)) clear();};
+      item.ondragend=()=>{
+        dragged="";box.classList.remove("dragged");
+        results.querySelectorAll(".before,.after").forEach(el=>el.classList.remove("before","after"));
+      };
+      box.ondrop=run(async e=>{
+        if (!dragged) return;
+        e.preventDefault();e.stopPropagation();clear();
+        await insert(dragged,r.id,below(e));
+      });
+      results.append(box);
     }
     if (hits.length>limit) results.append(button("Altre sezioni",()=>{limit+=100;list(true);},"more"));
     if (!hits.length) results.append(hint(stars?"Aggiungi alla scaletta con la stella sulla sezione.":"Nessun risultato. Prova un nome o un codice stanza."));
@@ -166,6 +213,21 @@ function mount(ws) {
     }
     app.changed?.();
   }
+  function result(r) {
+    if (!r) return;
+    const story=decision(ws,r,"story").row;
+    const term=fold(query).split(/\s+/)[0];
+    if (term && !r.old && story.id!==r.id && !r.label.includes(term) && r.body.includes(term)) {
+      const index=r.blocks.findIndex(b=>fold(b.text).includes(term));
+      if (index!==-1) {passage({row:r,index});return;}
+    }
+    navigate(r);
+    if (term) {
+      const mark=panel.querySelector("mark");
+      const original=mark?.closest("details.original");
+      if (original) {original.open=true;mark.scrollIntoView({block:"center"});}
+    }
+  }
   function goBack() {
     const item=history.pop();
     if (!item) return;
@@ -202,7 +264,21 @@ function mount(ws) {
     else display();
     app.changed?.();
   }
-  const app={ws,start,navigate,openBook,find,
+  function passage({row,index,kind}) {
+    const story=decision(ws,row,"story").row;
+    if(index>=0 && story.id!==row.id) navigate(row,"compare",story.id);
+    else navigate(row);
+    const target=index>=0?panel.querySelector('[data-block="'+index+'"]'):
+      kind==="note"?panel.querySelector(".block.note,.block.fact,.block.personal"):null;
+    if (target) {
+      if (target.tagName==="DETAILS") target.open=true;
+      const original=target.querySelector("details.original");
+      if(original) original.open=true;
+      target.scrollIntoView({block:"center"});
+      target.classList.add("target");
+    } else panel.scrollTop=0;
+  }
+  const app={ws,start,navigate,openBook,find,passage,
     creature:(...args)=>import("./encounter.js").then(m=>m.creature(app,...args)),
     encounter:(...args)=>import("./encounter.js").then(m=>m.encounter(app,...args)),
     get current(){return ws.rows.get(location?.id);},
@@ -225,10 +301,12 @@ function mount(ws) {
     refreshIndex(true);
   };
   input.onkeydown=e=>{
-    if (e.key==="Enter") {navigate(matches()[0]);panel.focus();}
+    if (e.key==="Enter") {result(matches()[0]);panel.focus({preventScroll:true});}
     if (e.key==="Escape") {input.value=query="";input.blur();refreshIndex();e.stopPropagation();}
   };
-  const selectionSearch=button("Cerca",()=>find(selectionSearch.dataset.text),"selection-search","search");
+  const selectionSearch=el("div","selection-search",
+    button("Cerca",()=>find(selectionSearch.dataset.text),"","search"),
+    button("Contesto",()=>followText(app,selectionSearch.dataset.text),"","people"));
   selectionSearch.hidden=true;
   workspace.append(selectionSearch);
   const selected=()=>{
@@ -238,7 +316,7 @@ function mount(ws) {
   };
   selectionSearch.onpointerdown=e=>e.preventDefault();
   document.addEventListener("selectionchange",()=>{
-    const term=selected();
+    const term=byId("modal").open?"":selected();
     selectionSearch.hidden=!term;
     selectionSearch.dataset.text=term;
     selectionSearch.title="Cerca in tutte le fonti · "+term;

@@ -1,5 +1,7 @@
 import { fold, codesIn } from "./import.js";
 import { noteTarget } from "./references.js";
+import { mentions } from "./topicCore.js";
+import { openTopic } from "./topics.js";
 import { showSource } from "./sources.js";
 import { candidates, choose, decision, search, linkSections } from "./workspace.js";
 import { passages, reading, contextBefore, availableReadings, joinedReadings } from "./reading.js";
@@ -173,7 +175,11 @@ function content(app,section,base,onlyRead=false,compare=false) {
     }
     const {text}=block;
     const kind=edit?"read":block.kind;
-    if (kind==="heading") {node.append(el("h3","subheading",text));continue;}
+    if (kind==="heading") {
+      const heading=el("h3","subheading",text);
+      heading.dataset.block=i;
+      node.append(heading);continue;
+    }
     const part=el(kind==="stats"?"details":"section","block "+kind+(edit?" custom":""));
     part.dataset.block=i;
     if (kinds[kind]) part.append(el(kind==="stats"?"summary":"strong","tag",edit?.skip?"Escluso dalla lettura":
@@ -339,6 +345,13 @@ export function reader(app,panel,base,location) {
   const tabs=el("nav","tabs");
   const tab=(view,text,glyph)=>button(text,()=>app.navigate(base,view),location.view===view?"active":"",glyph);
   tabs.append(tab("read","Leggi","book"));
+  const story=decision(ws,base,"story");
+  if (availableReadings(ws,story.row).length || card.inserts?.length || card.personal || location.view==="voice") {
+    const read=location.view==="voice";
+    const speak=tool("voice",read?"Mostra tutto":"Solo da leggere",()=>app.navigate(base,read?"read":"voice"),read?"active":"");
+    speak.setAttribute("aria-pressed",String(read));
+    tabs.append(speak);
+  }
   if (!base.old) tabs.append(tab("compare","Confronta"+(alternatives.length?" · "+alternatives.length:""),"compare"));
   tabs.append(button("Appunti",()=>notebook(app,base),"","pen"));
   if (app.map && !base.old) tabs.append(el("span","map-actions",
@@ -351,11 +364,21 @@ export function reader(app,panel,base,location) {
     panel.append(compare(app,base,location.other));
     return;
   }
-  const story=decision(ws,base,"story");
   const combat=decision(ws,base,"combat");
+  if (location.view==="voice") panel.append(row(el("strong","origin grow","Solo da leggere"),button("Mostra tutto",()=>app.navigate(base),"voice-toggle active","book")));
   if (location.view!=="voice") reminders(app,base,panel);
+  if (location.view!=="voice" && ws.state.topics?.length) {
+    const strip=el("div","reminders related");
+    for (const topic of ws.state.topics) {
+      if ([...new Set([base,story.row,combat.row])].some(section=>mentions(ws,section,topic))) {
+        strip.append(button(topic.name,()=>openTopic(app,topic),"",topic.kind==="person"?"people":"book"));
+      }
+    }
+    if (strip.childElementCount) panel.append(strip);
+  }
   const same=story.status==="chosen" && combat.status==="chosen" && story.row.id===combat.row.id;
-  for (const [k,d] of same?[["Testo e incontro",story]]:[["Testo",story],["Incontro",combat]]) {
+  const choices=location.view==="voice"?[["Testo",story]]:same?[["Testo e incontro",story]]:[["Testo",story],["Incontro",combat]];
+  for (const [k,d] of choices) {
     if (d.status==="review" || d.status==="suspended") panel.append(el("p","alert",k+" · "+(d.status==="review"?"Nuova edizione da verificare.":"Fonte sospesa.")+" Mostro la base."));
     else if (d.row.id!==base.id) panel.append(button(k+" · "+origin(d.row)+" › "+d.row.title,()=>app.navigate(base,"compare",d.row.id),"choice"));
   }
@@ -369,10 +392,6 @@ export function reader(app,panel,base,location) {
   if (alternatives.length && story.row===base && alternatives[0].row!==combat.row && location.view!=="voice") {
     const first=alternatives[0];
     panel.append(button(first.row.book.name+" · "+first.row.title,()=>app.navigate(base,"compare",first.row.id),"suggest","link",first.reason));
-  }
-  if (availableReadings(ws,story.row).length || card.inserts?.length || card.personal || location.view==="voice") {
-    const read=location.view==="voice";
-    panel.append(button(read?"Mostra tutto":"Solo da leggere",()=>app.navigate(base,read?"read":"voice"),"voice-toggle"+(read?" active":""),"voice"));
   }
   panel.append(content(app,story.row,base,location.view==="voice"));
   if (step(1)) panel.append(button("Avanti · "+step(1).title,()=>app.navigate(step(1)),"next","next"));
