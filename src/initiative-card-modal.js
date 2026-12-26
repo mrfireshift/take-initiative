@@ -193,7 +193,8 @@ import { companionSave, COMPANION as RANGER_COMPANION, TRAINING as BEAST_TRAININ
 import { monkBonusPlan } from "./monkTurn.js";
 import { creatureCanReact } from "./reactionCandidatesCore.js";
 import { oathCapstone, fifthSlot, legendReaction } from "./paladinCapstone.js";
-import { legendReroll } from "./classFeatureRuntime.js";
+import { VIGILANT } from "./paladinWatchers.js";
+import { vigilantRebuke, legendReroll } from "./classFeatureRuntime.js";
 import { INSPIRING, ALACRITY, ATHLETE, GLORIOUS, LEGEND, MORTAL_BULWARK } from "./paladinGlory.js";
 import { BLESSED, blessedCantrips, clericCantrips, HARNESS, recoverableSlots } from "./paladinOptions.js";
 import { CONQUERING } from "./paladinConquest.js";
@@ -4422,7 +4423,19 @@ function renderClassFeatures() {
           note.textContent="Azione bonus · seleziona fino a dieci altre creature che ti sentono entro 18 m.";
           appendFeatureControl(note);
         }
-        if (feature.id===FANATIC) {
+        if (feature.id===VIGILANT) {
+          if (isGM && featureTurn?.order?.length && creatureCanReact(item)) {
+            const roll=document.createElement("input");
+            roll.type="number";roll.min="2";roll.max="16";roll.placeholder="Somma dei 2d8";
+            roll.setAttribute("aria-label",roll.placeholder);
+            appendFeatureControl(roll);
+            appendFeatureControl(classFeatureButton("TS superato · reazione","Seleziona la creatura che ha imposto il TS.",async()=>{
+              const targets=await OBR.player.getSelection();
+              if (targets?.length!==1) throw new Error("Seleziona solo la creatura che ha imposto il TS.");
+              return vigilantRebuke(item.id,targets[0],roll.valueAsNumber);
+            },"Punizione Solerte · reazione usata."));
+          }
+        } else if (feature.id===FANATIC) {
           if (isGM) appendFeatureControl(classFeatureButton("Ritira TS fallito","Una volta per Ira. Devi usare il nuovo risultato.",
             ()=>activateClassFeature({sourceId:item.id,featureId:FANATIC}),"Ritira il TS e usa il nuovo risultato.",!fanaticAvailable(currentMeta)));
         } else if (feature.id===DIVINE_FURY || feature.id===WARRIOR_GODS) {

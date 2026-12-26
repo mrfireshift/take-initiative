@@ -225,3 +225,9 @@ Il [privilegio di 7° livello](https://dnd5e.wikidot.com/paladin:watchers) indic
 Alla chiamata dell’iniziativa il Paladino sceglie chi beneficia insieme a lui del suo bonus di competenza. Il tracker riceve i totali già comprensivi del bonus. Il movimento successivo non modifica l’iniziativa. Rimossi i vecchi effetti continui che indicavano il bonus a tutti gli alleati nell’area, anche dopo il tiro.
 
 [Prove di sospensione e pulizia](../../test/classFeatureAuraCore.test.js) e [soglie del raggio](../../test/paladinOathsFeatureRuntime.test.js).
+
+## P9f · Punizione Solerte
+
+Dal 15°, la [reazione delle Sentinelle](https://dnd5e.wikidot.com/paladin:watchers) si risolve nella scheda. Il GM conferma che il Paladino o una creatura visibile entro 9 m ha superato un TS su Intelligenza, Saggezza o Carisma. Seleziona chi ha imposto il tiro, anche a distanza maggiore, e indica la somma dei due d8.
+
+Il sistema somma il modificatore di Carisma, applica le difese contro la forza e scala i PF temporanei prima dei PF. La reazione è spesa anche se il danno è nullo. Un solo Annulla ripristina la reazione e i PF. [Prove](../../test/paladinVigilant.test.js) e verifica nel VTT con due Paladini e un Ladro 11 / Mago 9.

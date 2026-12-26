@@ -3,7 +3,7 @@ import { warlockPact } from "./warlockPact.js";
 import { STROKE, strokeCheck } from "./rogueLuck.js";
 import { PROTECT, INVEST, REBUKE, pactIntervention } from "./warlockLinks.js";
 import { camouflagePill } from "./rangerCamouflage.js";
-import { WATCHERS_WILL } from "./paladinWatchers.js";
+import { VIGILANT, WATCHERS_WILL } from "./paladinWatchers.js";
 import { oathCapstone, capstoneUse, legendReaction } from "./paladinCapstone.js";
 import { INSPIRING, ATHLETE, GLORIOUS } from "./paladinGlory.js";
 import { HARNESS, recoverableSlots } from "./paladinOptions.js";
@@ -2703,6 +2703,35 @@ export async function usePsiPower(sourceId,id,expected) {
   if (id===MIND) await refreshConditionLabels([sourceId]);
 }
 
+// The table confirms the successful mental save and sight of the beneficiary. The origin of the save
+// is the damage target and need not be within 9 m of the Paladin.
+export async function vigilantRebuke(sourceId,targetId,roll) {
+  if (!Number.isInteger(roll) || roll<2 || roll>16) throw new Error("Indica la somma dei due d8, da 2 a 16.");
+  const sceneEpoch=currentSceneEpoch();
+  const [{creatureCanReact},items,{state}]=await Promise.all([
+    import("./reactionCandidatesCore.js"),OBR.scene.items.getItems([...new Set([sourceId,targetId])]),currentTurnState()]);
+  const source=items.find(i=>i.id===sourceId),target=items.find(i=>i.id===targetId);
+  const card=source && getInitiativeCard(source);
+  if (!card || !getEnabledClassFeatures(card).some(f=>f.id===VIGILANT))
+    throw new Error("Punizione Solerte non disponibile.");
+  if (!target || target.layer!=="CHARACTER" || target.attachedTo) throw new Error("Seleziona chi ha imposto il TS.");
+  const cha=abilityModifier(card.abilityModifiers,"cha");
+  if (cha===null) throw new Error("Indica il modificatore di Carisma.");
+  const reaction=classFeatureReactionSpend(getClassFeatureDefinition(VIGILANT),source,state);
+  if (!reaction.applies || reaction.alreadyUsed || !creatureCanReact(source)) throw new Error("Serve una reazione disponibile.");
+  if (!isCurrentSceneEpoch(sceneEpoch)) throw new Error("Scena cambiata.");
+  const eventId=classFeatureStateOperationId("vigilant");
+  const updates=wildDamage(target,Math.max(0,roll+cha),"force",eventId);
+  const operations=[...reaction.operations];
+  if (updates.length) operations.push({type:"hp:set",updates});
+  const label="Punizione Solerte · "+(updates[0]?.hpIntent.amount ?? 0)+" danni da forza";
+  const targetIds=[...new Set([sourceId,targetId])];
+  requireAppliedEffectsMutation(await runEffectsMutation(operations,{sceneEpoch,kind:"class-feature",label,
+    sourceId,targetIds,commandId:eventId,correlationId:eventId,
+    sceneMetadataPreconditions:["round","current"].map(field=>({key:STATE_KEY,field,value:state[field]}))}));
+  if (isCurrentSceneEpoch(sceneEpoch)) await refreshConditionLabels(targetIds);
+}
+
 export async function rebukeViolent(sourceId,targetId,damage,save) {
   if (!Number.isSafeInteger(damage) || damage<1 || !["passed","failed"].includes(save))
     throw new Error("Conferma i danni inflitti a un’altra creatura e il TS Saggezza.");
@@ -3551,6 +3580,7 @@ export async function activateClassFeature({
       throw new Error("Un Paladino incapacitato non può usare l’azione bonus.");
   }
   if (adapter==="emissary") throw new Error("Emissario di Redenzione si applica automaticamente ai danni da altre creature.");
+  if (feature.id===VIGILANT) throw new Error("Conferma il TS e i danni di Punizione Solerte nella scheda.");
   if (adapter==="hit-retaliation") throw new Error("La ritorsione si applica al colpo nelle console PG e Boss.");
   // Trasformazioni, lotto W2a: the form chosen in the console, on the pill, then the activation as usual. From the
   // character sheet (no form) the pill stays a label, with the same duration (lotto W6).

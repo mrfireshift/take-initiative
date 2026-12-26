@@ -52,7 +52,7 @@ import { activationVisualHint, featureVisualElements, featureVisualHint, isManua
 import { damageTypeLabel } from "./damageDefensesCore.js";
 import { getSpellDefinition } from "./spells-srd.js";
 import { oathCapstone, fifthSlot } from "./paladinCapstone.js";
-import { WATCHERS_WILL, willSelection } from "./paladinWatchers.js";
+import { VIGILANT, WATCHERS_WILL, willSelection } from "./paladinWatchers.js";
 import { GLORIOUS } from "./paladinGlory.js";
 import { isReactionClassFeature } from "./reactionTrackerCore.js";
 import { transformationTemplateOf } from "./transformationFormsCore.js";
@@ -252,6 +252,7 @@ const SORCERY_SLOT_MIN_LEVEL = Object.freeze({ 1: 2, 2: 3, 3: 5, 4: 7, 5: 9 });
 // spellSlots: the actor's slots (spellSlotStatus's rows), for Font of Magic's conversions; without them every level is
 // offered, as before.
 const sheetFeatures=new Map([
+  [VIGILANT,["Apri in scheda","Seleziona chi ha imposto il TS e indica il risultato dei 2d8."]],
   [KNOW,["Confronta in scheda","Dopo un minuto di osservazione confronta due aspetti della creatura selezionata."]],
   [MANIPULATOR,["Confronta in scheda","Dopo un minuto di osservazione confronta due aspetti mentali."]],
   [SOUL,["Apri in scheda","Scegli l’adattamento dopo il riposo o estendi il salto con il totale di Atletica."]],
