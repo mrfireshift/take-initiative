@@ -4,6 +4,11 @@ export const CREATION="bardo-collegio-della-creazione";
 export const MOTE=CREATION+"-granello-di-potenziale";
 export const CREATE_ITEM=CREATION+"-compimento-della-creazione";
 export const ANIMATE_ITEM=CREATION+"-creazione-animata";
+export function dancingSource(meta) {
+  const pills=meta?.conditions?.instances ?? meta?.conditions;
+  return Array.isArray(pills)?pills.find(c=>c?.active!==false && c?.effectId===ANIMATE_ITEM)?.sourceId || "":"";
+}
+
 export const creationMinimum=id=>id===ANIMATE_ITEM?3:2;
 export const CRESCENDO=CREATION+"-crescendo-creativo";
 

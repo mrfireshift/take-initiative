@@ -1,3 +1,4 @@
+import { ANIMATE_ITEM } from "./bardOptions.js";
 import { ATHLETE, INSPIRING, LEGEND, MORTAL_BULWARK } from "./paladinGlory.js";
 import { HARNESS } from "./paladinOptions.js";
 import { PEACE } from "./paladinRedemption.js";
@@ -176,7 +177,11 @@ function turnInfo(item, turnState) {
   const turnKey = currentInitiativeTurnKey(turnState);
   const own = !!turnKey && (initiativeTurnCreatureId(turnState) === item?.id || samuraiExtraTurn(item,turnState));
   const stored = meta.pcAttackState?.monkTurn;
-  const state = stored?.turnKey === turnKey ? stored : {turnKey,attacks:0};
+  // Moving an existing object from ahead of the Bard shifts the index of the same turn.
+  const shifted=own && (stored?.actionFeature===ANIMATE_ITEM || stored?.surgeFeature===ANIMATE_ITEM)
+    && stored.turnKey?.split(":")[0]===turnKey.split(":")[0]
+    && stored.turnKey.split(":").slice(2).join(":")===turnKey.split(":").slice(2).join(":");
+  const state = stored?.turnKey === turnKey ? stored : shifted ? {...stored,turnKey} : {turnKey,attacks:0};
   return {meta,card,own,state};
 }
 

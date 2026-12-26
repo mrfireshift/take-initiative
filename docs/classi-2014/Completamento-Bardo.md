@@ -61,8 +61,9 @@ La [prova di progressione](../../test/bardProgression.test.js) verifica l’acce
 | BD8c | Completato | Creazione. Compimento e Crescendo Creativo. |
 | BD8d | Completato | Creazione Animata. Azione, slot, portata e sostituzione. |
 | BD8e | Completato | Oggetto Danzante. Statistiche, PF e fine dell’effetto. |
-| BD8f | Aperto | Oggetto Danzante. Iniziativa subito dopo il Bardo. |
-| BD8g | Aperto | Oggetto Danzante. Ordini, Schivata e Danza. |
+| BD8f | Completato | Oggetto Danzante. Iniziativa subito dopo il Bardo. |
+| BD8g | Aperto | Oggetto Danzante. Ordini e Schivata. |
+| BD8h | Aperto | Oggetto Danzante. Danza. |
 | BD9 | Aperto | Eloquenza. Conservazione e trasmissione del dado, reazioni, usi e slot. |
 | BD10 | Aperto | Audit esteso, controlli delle due versioni, profili, dubbi e registro comune. |
 
@@ -233,3 +234,9 @@ La condizione sull’oggetto usa la forma temporanea. Mantiene l’immagine e la
 Usare una pedina libera con PF e massimo iniziali impostati e identità distinta da quella del Bardo. La conferma blocca i duplicati dello stesso profilo e verifica che la scheda non sia cambiata. Lo scambio di PF segue i limiti delle forme del plugin. Lo stato originale torna alla fine, a 0 PF dell’oggetto o alla morte del Bardo, senza trasferire all’oggetto inerte danni in eccesso. Il Bardo privo di sensi può essere ancora vivo.
 
 [Prove di statistiche, difese e Annulla](../../test/bardCreation.test.js) e [rimozione dell’animazione](../../test/bardCollegesVisual.test.js). Suite e build sulle due versioni. Nel VTT verificati 80 PF per Creazione 14, CA e recuperabilità degli 8 PF della pedina originale.
+
+## BD8f · Iniziativa dell’Oggetto Danzante
+
+Finché il Bardo è in iniziativa, la condizione fa comparire l’oggetto al suo stesso valore subito dopo di lui, anche in parità. Si conserva l’ordine relativo delle altre creature. Il tracker usa il normale aggiornamento dell’ordine e mantiene il turno in corso. L’azione resta spesa anche se l’oggetto era già prima del Bardo e lo spostamento cambia l’indice del turno. In assenza dell’effetto tornano a valere le impostazioni originali della pedina.
+
+[Prove di ordine](../../test/bardDancingOrder.test.js), parità, varianti Paragon, rimozione durante il turno e aggiornamento locale dei PF. Suite e build sulle due versioni. Nel VTT verificati il tracker prima e dopo l’animazione, il mantenimento del turno e i due personaggi a iniziativa 16.
