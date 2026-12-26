@@ -1,6 +1,7 @@
 // Private sources are *data*. Never load their links, invoke an HTML parser, evaluate
 // directives or use the resulting strings as markup. The original stays byte-for-byte separate.
 import { fiveToolsPlainText } from "../fiveToolsMonsterCore.js";
+import { noteHints } from "./readerHints.js";
 
 export const MAX_SOURCE = 8 * 1024 * 1024;
 export const fold = value => String(value).normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().trim();
@@ -150,7 +151,8 @@ function markdown(source, out, legacy) {
       if (mark) quoted[0] = quoted[0].slice(mark[0].length);
       const groups = kind === "combat" || kind==="quote" ? groupsOf(quoted.map(plain)) : [];
       if (groups.length) kind="combat";
-      out.block(quoted.join("\n"), kind, {line, ...(groups.length ? {groups} : {})});
+      const note=mark && noteHints(quoted,kind,plain);
+      out.block(quoted.join("\n"), kind, {line, ...(groups.length ? {groups} : {}),...(note?{note}:{})});
       continue;
     }
     if (/^<div\b/i.test(first)) {

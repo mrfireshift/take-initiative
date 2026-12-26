@@ -88,6 +88,10 @@ header #sources {min-height:26px}
   border-left:3px solid var(--tone,var(--muted)); padding:10px 13px;
 }
 .read {--tone:#8ed8cc}
+.table-text .callout-title {font-weight:750;color:var(--tone,var(--bright));margin-bottom:5px}
+.inset-reading {--tone:#8ed8cc;padding:8px 12px;border-left:3px solid var(--tone);border-radius:4px 8px 8px 4px;
+  background:color-mix(in srgb,var(--tone) 8%,transparent);margin:10px 0}
+.inset-reading .prose {font:450 var(--obrt-type-panel-title)/1.5 Vollkorn, Georgia, serif;color:#f5f4fa}
 .read .prose,.personal .prose {font:450 var(--obrt-type-panel-title)/1.5 Vollkorn, Georgia, serif;color:#f5f4fa}
 .note,.personal,.fact {--tone:var(--note)}
 .combat,.secret {--tone:#ffaba6}
@@ -111,6 +115,11 @@ table {border-collapse:collapse;font-variant-numeric:tabular-nums;width:100%;mar
 th,td {padding:5px;text-align:center;border-bottom:1px solid var(--edge)}
 th:first-child,td:first-child {text-align:left}
 th {font-size:var(--obrt-type-secondary);color:var(--muted)}
+.party-table :is(td,th):not(:first-child) {min-width:45px;padding:4px 2px}
+.party-table .party-here {background:var(--active);color:var(--bright);font-weight:750}
+.party-table .party-choice {height:auto;padding:2px 6px;font-size:var(--obrt-type-secondary);color:var(--bright);font-weight:700}
+.party-table .party-choice:focus-visible {outline-offset:-2px}
+.party-table th .prose {font-size:inherit}
 .inline {display:inline;font:inherit;min-height:0;color:var(--bright);padding:0;border:none;background:none;text-decoration:underline;text-underline-offset:2px}
 .creature {font-weight:700;color:var(--note);text-decoration-style:dotted}
 .link-actions {display:flex;flex-wrap:wrap;gap:4px;margin:6px 0 0;color:var(--bright)}

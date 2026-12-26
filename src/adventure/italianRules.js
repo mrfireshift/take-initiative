@@ -16,6 +16,8 @@ const headings=new Map([["roll","Tiro"],["result","Risultato"],["encounter","Inc
 
 export function diceColumn(label,terms) {
   const key=fold(label);
+  const size=/^(\d{1,2})\s+(players?)$/.exec(key);
+  if(size && !terms.some(t=>t.label && [key,size[2]].includes(fold(t.label))))return size[1]+" PG";
   if(!headings.has(key) || terms.some(t=>t.label && fold(t.label)===key))return;
   return headings.get(key);
 }
@@ -23,6 +25,10 @@ export function diceColumn(label,terms) {
 const check=/\b(?:(with a successful|a successful|a|an) )?(?:DC|CD)\s?(\d{1,2}) (Strength|Dexterity|Constitution|Intelligence|Wisdom|Charisma)(?: \(([A-Za-z ,]{3,88})\))? (saving throw|check)\b/gi;
 const coins=/(?<![\w+−-])(\d+(?:[.,]\d+)*) (cp|sp|ep|gp|pp)\b/gi;
 const currency={cp:"mr",sp:"ma",ep:"me",gp:"mo",pp:"mp"};
+
+const abbreviations={AC:"CA",HP:"PF",XP:"PE",CR:"GS"};
+const ruleStats=/\b(?:AC|HP|XP|CR)\b/g;
+const lead=/\b(?:its|his|her|their|your|my|the|base|current|maximum|temporary|bonus|remaining|creature['’]s|target['’]s)\s+$/i;
 
 export function rulePhrases(text,custom) {
   const matches=[];
@@ -50,5 +56,15 @@ export function rulePhrases(text,custom) {
     append(match,value);
   }
   for(const match of text.matchAll(coins))append(match,match[1]+" "+currency[match[2].toLowerCase()]);
+  // Keep a standalone abbreviation only in a game expression. A code
+  // such as AC12 or a string such as AC/DC must be left alone.
+  for(const match of text.matchAll(ruleStats)){
+    const before=text.slice(Math.max(0,match.index-24),match.index);
+    const after=text.slice(match.index+2,match.index+28);
+    if(/^\s*(?::\s*)?[+−-]?\d/.test(after) || /\d\s+$/.test(before) || lead.test(before))
+      append(match,abbreviations[match[0]]);
+  }
+  for(const match of text.matchAll(/\b(Armou?r Class|Hit Points)(?=\s*:?\s*\d)/g))
+    append(match,match[0].startsWith("H")?"Punti Ferita":"Classe Armatura");
   return matches;
 }

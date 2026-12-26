@@ -9,11 +9,9 @@ import { floors } from "#platform";
 import { reapplyTable, receiptLocations, otherLevels } from "./roster.js";
 import { availability, claim, checkRosterEdit } from "./arrivals.js";
 import { countOf, groups, stagger } from "./groups.js";
+import { localizedMembers, tableWarning } from "./readerHints.js";
 import { MONSTER_TOKEN_SIZES, monsterTokenSizeText } from "../tokenSizeCore.js";
 import { button, tool, el, dialog, subdialog, dismiss, row, hint, status, select, guardDraft } from "./ui.js";
-
-const textOf=section=>section.book.name+" · "+section.title;
-const details=wave=>wave.members.map(m=>(m.count??"?")+" × "+m.name).join(" · ");
 
 // A selection in free prose, GM notes, an alternative or PDF text is just
 // a local query. There is no inferred encounter or change of source.
@@ -217,8 +215,9 @@ async function confirmDeployment(app,base,section,plan,reserve,models,back,reque
   modal.onclose=()=>{if (!modal.open) clear();};
 }
 
-export async function encounter(app,base,requested=-1,from=null,selected=null) {
+export async function encounter(app,base,requested=-1,from=null,selected=null,size=null) {
   const {ws}=app;
+  const textOf=section=>app.translations.bookName(section.book)+" · "+app.translations.title(section);
   const combat=decision(ws,base,"combat");
   if (base.old || ["review","suspended"].includes(combat.status)) {
     dialog("Verifica la fonte",hint("Una fonte è sospesa o ha cambiato edizione. Conferma la scelta per l’incontro prima di preparare le pedine."),
@@ -233,7 +232,7 @@ export async function encounter(app,base,requested=-1,from=null,selected=null) {
           if (from.id!==base.id) linkSections(d,base,from,true);
           choose(c,"combat",base,from.id===base.id?null:from);
         });
-        dismiss();await encounter(app,base,requested,from,selected);
+        dismiss();await encounter(app,base,requested,from,selected,size);
       },"primary")));
     return;
   }
@@ -244,7 +243,19 @@ export async function encounter(app,base,requested=-1,from=null,selected=null) {
   let at;
   try {at=await app.where();} catch { /* Reading and preparing need no map. */ }
   status("");
-  let party=saved?.party??ws.state.party;
+  // Only an existing source column may preselect a party. A saved draft
+  // always goes through the same confirmation as the menu inside the dialog.
+  const column=Number.isInteger(size) && size>=1 && size<=20 &&
+    section.blocks[requested]?.groups?.some(g=>g.counts[size]>0 && g.counts[size]<=64)?size:null;
+  let party=saved?.party??column??ws.state.party;
+  const aliases=new Map();
+  function localName(index,name){
+    const b=section.blocks[index];
+    if(!b?.groups)return name;
+    if(!aliases.has(index))aliases.set(index,localizedMembers(b,app.translations.text(section,index)));
+    return aliases.get(index).get(name)??name;
+  }
+  const details=wave=>wave.members.map(m=>(m.count??"?")+" × "+localName(wave.index,m.name)).join(" · ");
   const blank=()=>({base:base.digest,source:section.id,digest:section.digest,index:-1,party,rows:[]});
   let plan=structuredClone(saved??blank());
   let waves=offerGroups(section,party);
@@ -298,6 +309,26 @@ export async function encounter(app,base,requested=-1,from=null,selected=null) {
     subdialog(show,"Sostituire le righe della bozza?",hint(wave?details(wave):"Prepara un gruppo vuoto."),
       hint("La mappa non cambia. Le modifiche restano provvisorie fino al salvataggio."),
       row(button("Indietro",show),button("Sostituisci",apply,"primary")));
+  }
+
+  function partySize(value){
+    party=Number(value);
+    waves=offerGroups(section,party);
+    if (planApplies(plan,base,section) && plan.index>=0 && section.blocks[plan.index]?.groups?.length) {
+      const next=waves.find(w=>w.index===plan.index);
+      const cancel=()=>{party=plan.party;waves=offerGroups(section,party);show();};
+      subdialog(cancel,"Aggiorna per "+party+" PG",
+        hint(next?details(next):"Nessuna colonna della tabella per questo gruppo. Verifica le quantità a mano."),
+        next && hint("La tabella sostituisce le quantità e rimuove le righe aggiunte. Per le righe riconosciute mantiene modelli e riserve."),
+        row(button("Annulla",cancel),
+        button("Mantieni quantità",()=>{plan.party=party;show();}),
+        next && button("Usa tabella",()=>{
+          const previous=plan.rows;
+          use(next);
+          plan.rows=reapplyTable(previous,plan.rows);
+          show();
+        },"primary")));
+    } else {plan.party=party;show();}
   }
 
   function show() {
@@ -367,8 +398,7 @@ export async function encounter(app,base,requested=-1,from=null,selected=null) {
     function proposals() {
       group.replaceChildren();
       for (const wave of waves) {
-        const b=section.blocks[wave.index];
-        const description=b.text.split("\n")[0].slice(0,84);
+        const description=app.translations.text(section,wave.index).split("\n")[0].slice(0,84);
         const chooseWave=button(details(wave),()=>change(wave),"wave"+(wave.index===plan.index && !previous?" active":""),"",
           description);
         chooseWave.prepend(el("small","",wave.table?"Tabella · "+party+" PG":"Paragrafo "+(wave.index+1)));
@@ -388,7 +418,9 @@ export async function encounter(app,base,requested=-1,from=null,selected=null) {
       reserve.setAttribute("aria-pressed",String(member.reserve));
       const inspectBtn=tool("book","Scheda · "+member.name,()=>inspect(m,show));
       inspectBtn.disabled=!m;
-      const subtitle=[member.name!==m?.name && member.name,m && summaryOf(m),member.size && MONSTER_TOKEN_SIZES[member.size]?.label].filter(Boolean).join(" · ");
+      const local=previous?member.name:localName(plan.index,member.name);
+      const subtitle=[local!==member.name && local!==m?.name && local,member.name!==m?.name && member.name,
+        m && summaryOf(m),member.size && MONSTER_TOKEN_SIZES[member.size]?.label].filter(Boolean).join(" · ");
       const size=tool("resize","Dimensione sulla mappa · "+member.name,()=>{
         const sizes=[["","Dal modello"],...Object.keys(MONSTER_TOKEN_SIZES).map(s=>[s,monsterTokenSizeText(s)])];
         const choice=select("Dimensione della pedina",sizes,member.size||"",()=>{});
@@ -407,27 +439,12 @@ export async function encounter(app,base,requested=-1,from=null,selected=null) {
     }
     if (!plan.rows.length) rows.append(hint(waves.length?"Scegli una proposta o aggiungi un mostro.":"Aggiungi i mostri dalla tua libreria."));
     const sizes=Array.from({length:20},(_,i)=>[String(i+1),(i+1)+" PG"]);
-    const menu=select("Numero di personaggi",sizes,String(party),value=>{
-      party=Number(value);
-      waves=offerGroups(section,party);
-      if (!previous && plan.index>=0 && section.blocks[plan.index]?.groups?.length) {
-        const next=waves.find(w=>w.index===plan.index);
-        const cancel=()=>{party=plan.party;waves=offerGroups(section,party);show();};
-        subdialog(cancel,"Aggiorna per "+party+" PG",
-          hint(next?details(next):"Nessuna colonna della tabella per questo gruppo. Verifica le quantità a mano."),
-          next && hint("La tabella sostituisce le quantità e rimuove le righe aggiunte. Per le righe riconosciute mantiene modelli e riserve."),
-          row(button("Annulla",cancel),
-          button("Mantieni quantità",()=>{plan.party=party;show();}),
-          next && button("Usa tabella",()=>{
-            const previous=plan.rows;
-            use(next);
-            plan.rows=reapplyTable(previous,plan.rows);
-            show();
-          },"primary")));
-      } else {plan.party=party;show();}
-    });
-    const modal=dialog("Incontro · "+(base.code || base.title),
+    const menu=select("Numero di personaggi",sizes,String(party),partySize);
+    const table=section.blocks[plan.index>=0?plan.index:requested];
+    const warning=table?.groups && tableWarning(table,app.translations.text(section,section.blocks.indexOf(table)));
+    const modal=dialog("Incontro · "+(base.code || app.translations.title(base)),
       row(el("small","origin grow",textOf(section)),menu),
+      warning && el("div","alert",warning),
       waves.length>0 && group,
       previous && row(hint("Verifica l’incontro della nuova versione."),button("Conferma queste righe",()=>{
         plan={...blank(),rows:plan.rows};show();
@@ -442,6 +459,7 @@ export async function encounter(app,base,requested=-1,from=null,selected=null) {
     totals();
   }
   if (wanted && saved && (requested!==saved.index || selected || !planApplies(saved,base,section))) change(wanted,true);
+  else if(column && saved && saved.index===requested && saved.party!==column && planApplies(saved,base,section))partySize(column);
   else {
     show();
     if (selected?.manual || ["full","ambiguous"].includes(picked)) status(feedback[picked]);

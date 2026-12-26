@@ -5,6 +5,19 @@ import { translateUnit } from "../src/adventure/volumeJob.js";
 
 const local=text=>{const mask=protect(text,[],{},preferences,true);return mask.restore(mask.input);};
 
+test("EN → IT · CA e PF non sono parole comuni e le colonne indicano il numero di PG",async()=>{
+  assert.equal(local("AC 15, 11 HP, CR 1/2, 100 XP"),"CA 15, 11 PF, GS 1/2, 100 PE");
+  assert.equal(local("adds +2 to its AC"),"adds +2 to its CA");
+  assert.equal(local("AC/DC, HP Lovecraft, AC power, AC12, X1"),"AC/DC, HP Lovecraft, AC power, AC12, X1");
+  assert.equal(local("Armor Class 18\nHit Points 16 (3d8 + 3)"),"Classe Armatura 18\nPunti Ferita 16 (3d8 + 3)");
+  const mask=protect("AC 17",[{label:"AC",value:"Difesa"}],{},preferences);
+  assert.equal(mask.restore(mask.input),"Difesa 17");
+  const model={translate:s=>s.replace("Otter","Lontra").replaceAll("Players","Attori")};
+  assert.equal(await translateUnit("| | 3 Players | 4 players |\n| Otter | 1 | 2 |",preferences,[],model),
+    "| | 3 PG | 4 PG |\n| Lontra | 1 | 2 |");
+  assert.equal(await translateUnit("| 5 Players |",preferences,[{label:"Players",value:"giocatori"}],model),"| 5 giocatori |");
+});
+
 test("EN → IT · le formule legano la CD alla prova o al tiro e i prezzi alla valuta",()=>{
   assert.equal(local("with a successful DC 12 Strength check"),"superando una prova di Forza con CD 12");
   assert.equal(local("A successful DC 15 Charisma (Deception or Persuasion) check"),

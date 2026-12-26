@@ -7,6 +7,8 @@ import { showSource } from "./sources.js";
 import { illustrated } from "./figures.js";
 import { suggested } from "./correspondence.js";
 import { statName, statLead, tableLines } from "./readerStats.js";
+import { noteLines, playerTable, tableWarning } from "./readerHints.js";
+import { planApplies } from "./encounterCore.js";
 import { reviewBlock } from "./editions.js";
 import { candidates, choose, decision, search, linkSections, childrenOf, readyReadings } from "./workspace.js";
 import { passages, reading, contextBefore, availableReadings, joinedReadings, priorReadings, adaptable } from "./reading.js";
@@ -71,8 +73,10 @@ function linkActions(app,section,block,base,translated) {
   function attach(node) {
     if(!translated)return;
     const extra=new Map();
+    const destinations=new Set([...used].filter(a=>a.link && a.index==null).map(a=>a.link.id));
     for(const a of actions){
       if(used.has(a))continue;
+      if(a.link && a.index==null && destinations.has(a.link.id))continue;
       const key=a.creature?JSON.stringify([a.creature.name,a.creature.book]):a.link?a.link.id+":"+a.index:a.term;
       if(!extra.has(key))extra.set(key,a);
     }
@@ -134,13 +138,25 @@ function paragraph(app,section,block,raw=block.text,base=section,shared) {
   return text;
 }
 
-function renderTable(lines,cell) {
+function renderTable(lines,cell,party) {
   const table=el("table");
+  if(party)table.className="party-table";
   let heading=true;
   for (const line of lines) {
     const cells=line.trim().replace(/^\||\|$/g,"").split("|");
     if (cells.every(s=>/^[-:\s]+$/.test(s))) continue;
-    table.append(el("tr","",...cells.map(c=>el(heading?"th":"td","",cell(c.trim())))));
+    table.append(el("tr","",...cells.map((c,i)=>{
+      const size=party?.sizes[i-1];
+      const td=el(heading?"th":"td",size && size===party.current?"party-here":"");
+      if(heading)td.scope="col";
+      if(heading && size && party.canUse(size)){
+        const label="Prepara incontro · "+size+" PG";
+        const b=button(c.trim(),()=>party.open(size),"party-choice","",label);
+        b.setAttribute("aria-label",label);
+        td.append(b);
+      }else td.append(cell(c.trim()));
+      return td;
+    })));
     heading=false;
   }
   return el("div","grid-wrap",table);
@@ -153,17 +169,46 @@ function printBlock(app,section,block,base,text=block.text) {
   const fragment=str=>paragraph(app,section,block,str,base,links);
   const gallery=block.links && illustrated(app.ws,section,block,text,fragment);
   if(gallery){links.attach(gallery);return gallery;}
+  const note=noteLines(block,text);
+  if(note){
+    for(const entry of note){
+      const body=fragment(entry.text);
+      if(entry.kind==="title")body.classList.add("callout-title");
+      if(entry.kind==="excerpt")part.append(el("div","inset-reading",el("strong","tag","Da leggere"),body));
+      else part.append(body);
+    }
+    links.attach(part);
+    return part;
+  }
   if (kind==="table") part.append(renderTable(text.split("\n"),fragment));
   else if ((kind==="stats" && text.includes("\n")) || text.startsWith("|") || text.includes("\n|")) {
     const stats=kind==="stats";
     if(stats)part.classList.add("stat-text");
     let rows=[];
-    const table=()=>{ if (rows.length) part.append(renderTable(rows,fragment)); rows=[]; };
-    for (const line of tableLines(text,stats)) {
-      if (line.startsWith("|")){rows.push(line);continue;}
+    let start=0;
+    const counts=!base.old && !section.old && app.encounter && playerTable(block,text);
+    const warning=block.groups && tableWarning(block,text);
+    if(warning)part.append(el("div","alert",warning));
+    const table=()=>{
+      if(!rows.length)return;
+      let party;
+      if(counts && start===counts.header && start+rows.length===counts.end){
+        const index=section.blocks.indexOf(block);
+        const saved=app.ws.state.cards[base.id]?.plan;
+        const applies=saved && planApplies(saved,base,section) && saved.index===index;
+        party={sizes:counts.sizes,current:applies?saved.party:app.ws.state.party,
+          canUse:size=>index>=0 && (!saved || applies) && block.groups.some(g=>g.counts[size]>0),
+          open:size=>app.encounter(base,index,section,null,size)};
+      }
+      part.append(renderTable(rows,fragment,party));
+      rows=[];
+    };
+    for (const [n,line] of tableLines(text,stats).entries()) {
+      if (line.startsWith("|")){if(!rows.length)start=n;rows.push(line);continue;}
       table();
       if(!line.trim())continue;
       const body=fragment(line);
+      if(counts && !n && line.length<=140)body.classList.add("callout-title");
       if(stats){
         const {heading,label}=statLead(line);
         if(heading)body.classList.add("stat-heading");
