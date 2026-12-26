@@ -22,13 +22,29 @@ const ragePill = { id: "rage", active: true, type: "class-feature", effectId: "b
 
 test("Avatar of Battle and Saint of Forge and Fire resist the weapons' damage from the 17th level", () => {
   for (const subclassId of [WAR, FORGE]) {
-    assert.deepEqual(profileDamageDefenses(cleric(17, subclassId)).resistances, BPS, subclassId);
-    assert.deepEqual(classFeatureNonmagicalDamageDefenses(cleric(17, subclassId)).resistances, BPS, subclassId);
+    const equipped = cleric(17, subclassId, subclassId===FORGE ? {barbarianEquipment:"heavy"} : {});
+    assert.deepEqual(profileDamageDefenses(equipped).resistances, BPS, subclassId);
+    assert.deepEqual(classFeatureNonmagicalDamageDefenses(equipped).resistances, BPS, subclassId);
     assert.ok(BPS.every((type) => !damageDefenseFor(profileDamageDefenses(cleric(16, subclassId)), type)), `${subclassId} at 16`);
   }
   assert.deepEqual(profileDamageDefenses(cleric(17, FORGE)).immunities, ["fire"], "the Saint's fire immunity holds against everything");
   const off = cleric(17, WAR, { classFeaturesConfigured: true, enabledClassFeatureIds: [] });
   assert.deepEqual(profileDamageDefenses(off).resistances, [], "switched off on the sheet");
+});
+
+test("CH8a · Santo richiede armatura pesante solo per la resistenza agli attacchi non magici",()=>{
+  for (const gear of [undefined,"","bare","shield","armor","heavy"]) {
+    const card=cleric(17,FORGE,{barbarianEquipment:gear});
+    const item=creature("saint",card);
+    assert.deepEqual(profileDamageDefenses(card).immunities,["fire"]);
+    assert.deepEqual(classFeatureNonmagicalDamageDefenses(card).resistances,gear==="heavy"?BPS:[]);
+    assert.deepEqual(magicalDamageDefensesForItem(item,META).resistances,[]);
+    const hit=bossDefendedDamage([{id:"c1",type:"piercing"}],{c1:13},"hit",damageDefensesForItem(item,META));
+    assert.equal(hit,gear==="heavy"?6:13);
+  }
+  const card=cleric(16,FORGE,{barbarianEquipment:"heavy"});
+  assert.deepEqual(profileDamageDefenses(card).resistances,["fire"]);
+  assert.deepEqual(profileDamageDefenses({...card,characterBuild:[...card.characterBuild,{classId:"barbaro",level:4}]}).resistances,["fire"]);
 });
 
 test("the rows say «non magici», a weapon is halved, a spell gets through", () => {

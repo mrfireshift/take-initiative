@@ -20,7 +20,7 @@ Confrontare il catalogo con PHB 2014, Xanathar e Tasha distinguendo opzioni, ver
 | Ranger | [R0–R12](Completamento-Ranger.md) conclusi. Verificati 7 archetipi, 84 voci e 140 profili. |
 | Paladino | [P0–P10](Completamento-Paladino.md) conclusi. Sette giuramenti, 62 voci, 70 concessioni di incantesimi e 140 profili verificati. |
 | Bardo | [BD0–BD10](Completamento-Bardo.md) conclusi. Sette collegi, 49 voci e 140 profili verificati. |
-| Chierico | [CH0–CH7h](Completamento-Chierico.md) conclusi. Verificati classe, libro, danni dei dodici domini e i sette domini del PHB. Prossimo lotto CH8a, Forgia. |
+| Chierico | [CH0–CH8a](Completamento-Chierico.md) conclusi. Verificati classe, libro, danni dei dodici domini, i sette domini del PHB e le difese della Forgia. Prossimo lotto CH8b, Benedizione della Forgia. |
 | Druido | Verificare Forma Selvatica, circoli e recuperi. |
 | Stregone | Verificare conversioni di slot e varianti di Metamagia al lancio. |
 | Mago | Verificare libro, scuole, Portento e Recupero Arcano. |
@@ -28,6 +28,8 @@ Confrontare il catalogo con PHB 2014, Xanathar e Tasha distinguendo opzioni, ver
 Le righe indicano da dove partire. Per ciascuna classe estendere il controllo a tutti i suoi privilegi e sottoclassi.
 
 ## Dubbi da risolvere insieme a fine revisione
+
+- **Chierico, CH8a · Anima della Forgia.** Il profilo conosce la CA totale e ignora quali bonus essa comprenda. Si può aggiungere un campo per la CA di base o conservare il totale inserito. Consiglio il totale con il +1 incluso dal giocatore, come ora. Quando cambia armatura va aggiornata la CA, senza introdurre un secondo campo né sommare due volte il bonus.
 
 - **Chierico, CH7g · Fulgore dell’Alba.** L’animazione rileva anche intersezioni parziali fra le zone di oscurità e il raggio. Si potrebbe chiudere ogni effetto intersecato o chiedere al DM di terminare quelli interessati. Raccomando la seconda via, già adottata. Serve il comando di fine effetto quando è presente oscurità magica e si evita di interrompere automaticamente un’intera magia per un contatto parziale.
 

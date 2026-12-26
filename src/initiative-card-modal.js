@@ -161,7 +161,7 @@ import { syncRangerCompanion } from "./classFeatureRuntime.js";
 import { UA_AWARE, awarenessPanel } from "./rangerRevisedAwareness.js";
 import { revisedAwarenessReport } from "./classFeatureRuntime.js";
 import { rangerSpellStatus, revisedSpellChange } from "./rangerSpells.js";
-import { CORONA, DAWN, WAR_PRIEST, MOVE_COPY, DUPLICITY, NATURE_MASTER, CHARM_NATURE, natureSave, READ_THOUGHTS, thoughtSave, VISIONS, visionFocus, PRESERVE_LIFE, CLERIC_HARNESS, INTERVENTION, automaticIntervention } from "./clericOptions.js";
+import { FORGE_SAINT, CORONA, DAWN, WAR_PRIEST, MOVE_COPY, DUPLICITY, NATURE_MASTER, CHARM_NATURE, natureSave, READ_THOUGHTS, thoughtSave, VISIONS, visionFocus, PRESERVE_LIFE, CLERIC_HARNESS, INTERVENTION, automaticIntervention } from "./clericOptions.js";
 import { clericSpellStatus } from "./clericSpells.js";
 import { bardSpellStatus } from "./bardSpells.js";
 import { paladinSpellStatus } from "./paladinSpells.js";
@@ -7307,7 +7307,7 @@ function buildClassFeatureEditor() {
       }
       if (blessedMenu) blessedMenu.hidden=!draftEnabledFeatureIds.has(BLESSED);
       syncClassChoiceWarnings();
-      if ([COURT,IRON_MIND].some(id=>feature.id===id || feature.parentFeatureId===id)) syncDerivedStats();
+      if ([COURT,IRON_MIND,FORGE_SAINT].some(id=>feature.id===id || feature.parentFeatureId===id)) syncDerivedStats();
       previewClassSpells();
     });
     const copy = document.createElement("span");
@@ -8301,10 +8301,16 @@ function syncBarbarianScores(profile) {
 
 function syncBarbarianTraining(profile) {
   const panel = $("barbarianTraining");
-  panel.hidden = !!draftMonsterProfile || !profile.characterBuild.some(c => c.classId === "barbaro");
+  const barbarian=profile.characterBuild.some(c=>c.classId==="barbaro");
+  const saint=getEnabledClassFeatures(profile).some(f=>f.id===FORGE_SAINT);
+  panel.hidden=!!draftMonsterProfile || !(barbarian || saint);
   if (panel.hidden) return;
+  $("equipmentOwner").textContent=saint?"Equipaggiamento":"Barbaro · equipaggiamento";
+  $("barbarianAC").hidden=!barbarian;
+  $("barbarianTrainingNote").hidden=!barbarian;
   syncBarbarianScores(profile);
   $("zealotTraining").hidden=!getEnabledClassFeatures(profile).some(f=>f.id===DIVINE_FURY);
+  if (!barbarian) return;
   const equipment = $("barbarianEquipment").value;
   const abilityModifiers=Object.fromEntries(ABILITY_KEYS.map(key => [key, $("ability-"+key)?.value ?? ""]));
   const ac = barbarianAC({...profile, barbarianEquipment:equipment,abilityModifiers});

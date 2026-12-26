@@ -74,7 +74,9 @@ Suddividere i lotti in parti verificabili quando una meccanica coinvolge più fl
 | CH7f | Completato | Luce. Lampo e avvisi delle due console. |
 | CH7g | Completato | Luce. Fulgore dell’Alba. |
 | CH7h | Completato | Luce. Corona di Luce. |
-| CH8 | Aperto | Forgia e Tomba. Potenziamenti, difese, cure e consumo degli effetti al colpo. |
+| CH8a | Completato | Forgia. Difese, armatura e Benedizione dell’Artigiano. |
+| CH8b | Aperto | Forgia. Benedizione della Forgia e oggetto del portatore. |
+| CH8c | Aperto | Tomba. Cure, privilegi a 0 PF, percezione e reazioni. |
 | CH9 | Aperto | Ordine, Pace e Crepuscolo, compresa la variante del tavolo. |
 | CH10 | Aperto | Audit trasversale dei domini, opzioni, importazione, riposi e dubbi residui. |
 
@@ -267,3 +269,9 @@ La scheda apre la console sull’area centrata sul Chierico. Propone i nemici en
 Attivare o congedare l’aura dalla scheda costa un’azione. La scadenza dopo dieci round e la rimozione correttiva del DM restano gratuite. Entro 18 m la luce solare intensa interessa i nemici. I 9 m ulteriori di luce fioca restano al tavolo. Le console riportano lo svantaggio ai TS per gli incantesimi con danni da fuoco o radiosi identificabili. Per danni non tipizzati il DM valuta il tiro.
 
 [Prove di turno e annullamento](../../test/clericLight.test.js), [TS nel pannello](../../test/spellUnifiedPanelViewCore.test.js), suite e build delle due versioni. Nel VTT verificati spesa, sola creatura ostile e congedo nel turno successivo.
+
+## CH8a · Santo della Forgia e del Fuoco, Anima della Forgia e Artigiano
+
+Dal 6° livello resistenza al fuoco, dal 17° immunità indipendente dall’equipaggiamento. La riduzione dei danni fisici degli attacchi non magici al 17° richiede armatura pesante. Il controllo esistente di equipaggiamento compare anche in presenza di Santo. I profili senza indicazione conservano l’immunità al fuoco. Occorre indicare l’armatura pesante per attivare la resistenza fisica. La CA totale digitata comprende l’eventuale +1 di Anima della Forgia. La realizzazione dell’oggetto e le competenze restano al tavolo. Benedizione dell’Artigiano registra Incanalare al termine del rituale di un’ora.
+
+[Prove di difesa](../../test/classFeatureNonmagicalDefenses.test.js), [Artigiano](../../test/clericForge.test.js), suite e build delle due versioni. Nel VTT verificati salvataggio dell’armatura, CA invariata e assenza di comandi aggiuntivi nelle altre classi.

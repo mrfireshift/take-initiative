@@ -1,5 +1,6 @@
 // Damage-type defenses stored in the Actor Profile (initiativeCard.damageDefenses).
 // Pure data + arithmetic: no SDK, no metadata writes.
+import { FORGE_SAINT } from "./clericOptions.js";
 import { PROTECTORS } from "./ancestralGuardian.js";
 import { scaledQuickHPAmount } from "./quickHpCore.js";
 import { classFeatureEffectPlan, sanitizeCharacterBuild } from "./classFeatureCore.js";
@@ -117,7 +118,9 @@ function classFeaturePassiveProfile(card) {
         .filter(([optionId]) => enabled.has(optionId))
         .map(([, defenses]) => defenses),
     ])),
-    nonmagical: mergeDamageDefenses(...features.map((feature) => feature.passiveMechanics.nonmagicalDamageDefenses)),
+    nonmagical: mergeDamageDefenses(...features
+      .filter(feature=>feature.id!==FORGE_SAINT || card.barbarianEquipment==="heavy")
+      .map(feature=>feature.passiveMechanics.nonmagicalDamageDefenses)),
     spellResistance: features.some((feature) => feature.passiveMechanics.spellDamageResistance === true),
     conditionImmunities: [...new Set(features.flatMap((feature) => feature.passiveMechanics.conditionImmunities || []))],
     diseaseImmune: features.some(feature => feature.passiveMechanics.diseaseImmunity === true),

@@ -77,7 +77,7 @@ test("the option the sheet saves picks the type: Storm Soul's environment, the g
 });
 
 test("immunity wins over resistance, and the card keeps only what the GM typed", () => {
-  const smith = card("chierico", 17, "chierico-dominio-della-forgia", { damageDefenses: { resistances: ["cold"] } });
+  const smith = card("chierico", 17, "chierico-dominio-della-forgia", { barbarianEquipment:"heavy", damageDefenses: { resistances: ["cold"] } });
   const defenses = profileDamageDefenses(smith);
   assert.deepEqual(defenses.immunities, ["fire"]);
   assert.deepEqual(defenses.resistances, ["bludgeoning", "cold", "piercing", "slashing"],

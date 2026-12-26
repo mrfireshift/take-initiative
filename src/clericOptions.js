@@ -16,6 +16,9 @@ export const warPriestPool={id:WAR_PRIEST+"-usi",name:"Sacerdote di Guerra",
   owner:{classId:"chierico"},capacity:{type:"formula",expression:"max(1, modificatore_saggezza)",class_id:"chierico"},
   refresh:[{event:"riposo_lungo",amount:"massimo"}]};
 
+export const FORGE_SOUL="chierico-dominio-della-forgia-anima-della-forgia";
+export const FORGE_SAINT="chierico-dominio-della-forgia-santo-della-forgia-e-del-fuoco";
+export const ARTISAN="chierico-dominio-della-forgia-incanalare-divinita-benedizione-dell-artigiano";
 export const CORONA="chierico-dominio-della-luce-corona-di-luce";
 export function inCorona(meta) {
   const effects=meta?.conditions?.instances ?? meta?.conditions;
@@ -73,6 +76,10 @@ export function clericFeature(feature) {
     description:"All’aperto voli alla tua attuale velocità a piedi. Termina il beneficio quando entri in un edificio o nel sottosuolo."};
   if (feature.id==="chierico-dominio-della-tempesta-colpo-del-tuono-e-del-fulmine") return {...feature,
     description:"Quando infliggi danni da fulmine a una creatura di taglia Grande o inferiore puoi spingerla fino a 3 m lontano da te."};
+  if (feature.id===FORGE_SOUL) return {...feature,description:"Resistenza al fuoco. Se indossi un’armatura pesante, includi +1 nella CA della scheda."};
+  if (feature.id===FORGE_SAINT) return {...feature,description:"Immunità al fuoco. Con armatura pesante hai resistenza ai danni contundenti, perforanti e taglienti da attacchi non magici."};
+  if (feature.id===ARTISAN) return {...feature,quickActionEligible:false,activation:{...feature.activation,primary:"rituale_di_1_ora"},
+    description:"Trasforma metallo di pari valore in un oggetto non magico contenente metallo, fino a 100 mo, entro 1,5 m. Puoi creare dieci munizioni o duplicare un oggetto che possiedi."};
   if (feature.id===CORONA) return {...feature,description:"Luce solare intensa entro 18 m e fioca per altri 9 m. I nemici nella luce intensa hanno svantaggio ai TS contro incantesimi che infliggono danni da fuoco o radiosi. Un’azione per congedarla."};
   if (feature.id===DAWN) return {...feature,quickActionEligible:false,
     breath:{shape:"sphere",damageType:"radiant",save:"con",half:true,dawn:true},

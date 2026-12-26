@@ -1,0 +1,24 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {reset,cleanup,token,meta,sdk} from "../test-support/sharedHpHarness.js";
+import {ARTISAN,CLERIC_CHANNEL} from "../src/clericOptions.js";
+import {ID} from "../src/constants.js";
+const {getEnabledClassFeatures}=await import("../src/classFeatureCatalog.js");
+const {takeGroupRest,activateClassFeature}=await import("../src/classFeatureRuntime.js");
+test.after(cleanup);
+const forge=level=>({characterBuild:[{classId:"chierico",level,subclassId:"chierico-dominio-della-forgia"}]});
+test("CH8a · il rituale dell’Artigiano usa Incanalare, fuori dalla sequenza delle azioni di attacco",async()=>{
+  assert.ok(!getEnabledClassFeatures(forge(1)).some(f=>f.id===ARTISAN));
+  const feature=getEnabledClassFeatures(forge(2)).find(f=>f.id===ARTISAN);
+  assert.equal(feature.activation.primary,"rituale_di_1_ora");
+  assert.equal(feature.quickActionEligible,false);
+  await reset([token("c",{attitude:"pc",inInitiative:true,initiativeCard:forge(2)})]);
+  await sdk.scene.setMetadata({[ID+"/state"]:{order:["c"],round:1,current:0}});
+  const use=()=>activateClassFeature({sourceId:"c",featureId:ARTISAN});
+  await use();
+  assert.equal(meta("c").classFeatureState.resources[CLERIC_CHANNEL].current,0);
+  assert.ok(!meta("c").pcAttackState?.monkTurn?.actionFeature);
+  await assert.rejects(use);
+  await takeGroupRest({sourceIds:["c"],longRest:false});
+  assert.equal(meta("c").classFeatureState.resources[CLERIC_CHANNEL].current,1);
+});
