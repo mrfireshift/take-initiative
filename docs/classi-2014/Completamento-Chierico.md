@@ -43,7 +43,8 @@ Suddividere i lotti in parti verificabili quando una meccanica coinvolge più fl
 | Lotto | Stato | Criterio di verifica |
 |---|---|---|
 | CH0 | Completato | Dodici domini, 240 profili, confronto delle 120 concessioni e variante locale. |
-| CH1 | Aperto | Correggere la Tomba e verificare libro, rituali, preparazione ed estensione della lista. |
+| CH1a | Completato | Correggere il raggio della Tomba e verificare le 120 concessioni. |
+| CH1b | Aperto | Libro, rituali, preparazione e lista facoltativa. |
 | CH2 | Aperto | Riserva condivisa, recuperi, opzione per lo slot e Intervento Divino. |
 | CH3 | Aperto | Scacciare e Distruggere Non Morti. GS, TS, durata, danni, reazioni e casi da confermare al tavolo. |
 | CH4 | Aperto | Colpo Divino, Incantesimi Potenti e alternativa di Tasha. Tipo, origine, limiti e multiclasse. |
@@ -55,3 +56,9 @@ Suddividere i lotti in parti verificabili quando una meccanica coinvolge più fl
 | CH10 | Aperto | Audit trasversale dei domini, opzioni, importazione, riposi e dubbi residui. |
 
 CH0 nel VTT confronta Vita 6, Crepuscolo 17/Paladino 3 e Ladro 11/Mago 9. L’audit per fonte parte da 31 voci dei supplementi ancora da classificare. Le classificazioni PHB preesistenti saranno riesaminate durante i lotti.
+
+## CH1a · Dominio della Tomba
+
+Corretto il dato di Xanathar e rigenerato il catalogo con `npm run generate:class-features`. Nel [Dominio della Tomba](https://dnd5e.wikidot.com/cleric:grave), dal 3° livello, il libro concede Riposo Inviolato e Raggio di Affaticamento (`ray-of-enfeeblement`). La modifica riguarda le concessioni derivate e lascia intatte le altre fonti di Raggio di Infermità e le scelte salvate.
+
+La prova sulle dodici progressioni richiede ora la corrispondenza di tutte le coppie per ID e livello. VTT prima e dopo con Tomba 3, Crepuscolo 17/Paladino 3 e Ladro 11/Mago 9, oltre alle due build e suite.

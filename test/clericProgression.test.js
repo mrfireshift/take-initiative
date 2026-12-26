@@ -28,7 +28,7 @@ for (const [domain,source,total,list] of domains) {
   const subclassId=prefix+domain;
   test("CH0 · livelli e concessioni del dominio "+domain+" con livelli da Guerriero",()=>{
     const spells=list.split(" ");
-    const mismatch=new Set();
+
     for(let level=1;level<=20;level++) {
       const characterBuild=[{classId:"chierico",level,subclassId}];
       if(level<20) characterBuild.push({classId:"guerriero",level:20-level});
@@ -46,10 +46,8 @@ for (const [domain,source,total,list] of domains) {
         const expected=spells.slice(i,i+2).sort();
         assert.equal(pair.length,2);
         for(const id of expected) assert.equal(getSpellDefinition(id)?.level,1+i/2,id);
-        if(pair.join()!==expected.join()) mismatch.add([i+1,...pair].join(" "));
+        assert.deepEqual(pair,expected,"Coppia del "+(i+1)+"° livello del dominio "+domain);
       }
     }
-    // CH0 records the observed discrepancy. CH1 removes the exception with the data correction.
-    assert.deepEqual([...mismatch],domain==="della-tomba"?["3 gentle-repose phb2014-raggio-di-infermita"]:[]);
   });
 }

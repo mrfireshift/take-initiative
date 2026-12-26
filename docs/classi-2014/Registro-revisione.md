@@ -20,7 +20,7 @@ Confrontare il catalogo con PHB 2014, Xanathar e Tasha distinguendo opzioni, ver
 | Ranger | [R0–R12](Completamento-Ranger.md) conclusi. Verificati 7 archetipi, 84 voci e 140 profili. |
 | Paladino | [P0–P10](Completamento-Paladino.md) conclusi. Sette giuramenti, 62 voci, 70 concessioni di incantesimi e 140 profili verificati. |
 | Bardo | [BD0–BD10](Completamento-Bardo.md) conclusi. Sette collegi, 49 voci e 140 profili verificati. |
-| Chierico | [CH0](Completamento-Chierico.md) concluso. Dodici domini, 78 voci, 240 profili e una variante locale. CH1 parte dalla correzione di una concessione della Tomba. |
+| Chierico | [CH0–CH1a](Completamento-Chierico.md) conclusi. Dodici domini, 78 voci, 240 profili e una variante locale. Corrette le concessioni della Tomba. Prossimo lotto CH1b, preparazione e lista. |
 | Druido | Verificare Forma Selvatica, circoli e recuperi. |
 | Stregone | Verificare conversioni di slot e varianti di Metamagia al lancio. |
 | Mago | Verificare libro, scuole, Portento e Recupero Arcano. |
