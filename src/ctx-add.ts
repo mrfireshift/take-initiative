@@ -1,12 +1,8 @@
 // src/ctx-add.ts
 import OBR, { type Theme } from "@owlbear-rodeo/sdk";
-import { ID } from "./constants.js";
-import { isSharedHpInitiativeExcluded } from "./sharedHpCore.js";
-import { rememberFactionForIds } from "./factionRegistry.js";
+import { addInitiativeItems } from "./addInitiativeItems.js";
 import { createSceneLifecycleAdapter } from "./sceneLifecycle.js";
 
-const META_KEY = `${ID}/meta`;
-const DEFAULT_INITIATIVE = 10;
 const sceneLifecycle = createSceneLifecycleAdapter({ obr: OBR });
 
 /* ---------------------- Shim: leggi target del context ---------------------- */
@@ -77,23 +73,9 @@ async function addToInitiative(attitude: "ally" | "neutral" | "enemy" | "pc") { 
     await OBR.player.select(ids).catch(() => {});
     if (!sceneLifecycle.isCurrent(operation)) return;
 
-    await OBR.scene.items.updateItems(ids, (items) => {
-  for (const it of items) {
-    if (isSharedHpInitiativeExcluded(it)) continue;
-    it.metadata = it.metadata || {};
-    const prev = (it.metadata as any)[META_KEY] || {};
-    (it.metadata as any)[META_KEY] = {
-      ...prev,
-      initiative: prev.initiative ?? DEFAULT_INITIATIVE,
-      attitude,
-      inInitiative: true,   // ← chiave: entra in lista anche se “in memoria”
-    };
-  }
-});
-    if (!sceneLifecycle.isCurrent(operation)) return;
-    await rememberFactionForIds(ids, attitude, {
+    await addInitiativeItems(ids, attitude, {
       isCurrent: () => sceneLifecycle.isCurrent(operation),
-    }).catch(() => {});
+    });
 
   } catch (e) {
     console.warn("[ctx-add] update error:", (e as any)?.message || e);

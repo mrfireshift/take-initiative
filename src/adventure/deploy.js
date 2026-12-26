@@ -3,6 +3,8 @@
 import OBR, { buildImage } from "@owlbear-rodeo/sdk";
 import { floors } from "#platform";
 import { ACTOR_META_KEY } from "../actorIdentityCore.js";
+import { createSceneLifecycleAdapter } from "../sceneLifecycle.js";
+import { addInitiativeItems } from "../addInitiativeItems.js";
 import { assetMonsterAnswer } from "../assetMonsterCards.js";
 import { tokenImage } from "../monsterModelPlacement.js";
 import { MONSTER_TOKEN_SIZES, tokenCells, setTokenCells } from "../tokenSizeCore.js";
@@ -19,11 +21,43 @@ export async function assertHere(app,at) {
 export async function pieces(at) {
   const tokens=await OBR.scene.items.getItems(i=>i.type==="IMAGE" && i.layer==="CHARACTER" && !i.attachedTo);
   const levels=floors();
-  return tokens.filter(i=>!levels || !at.floor || (levels.items[i.id]??levels.ground)===at.floor);
+  return tokens.filter(i=>!levels || !at?.floor || (levels.items[i.id]??levels.ground)===at.floor);
 }
 
 export async function selectGroup(ids) {
   if (ids.length) await OBR.player.select(ids,true);
+}
+
+// Only the live result of a successful addItems can offer this operation.
+// A downloaded notebook, a receipt or a changed selection cannot supply IDs.
+function initiativeAction(app,at,items) {
+  const expected=new Map(items.map(item=>[item.id,item.metadata[ACTOR_META_KEY].actorProfileId]));
+  const ids=[...expected.keys()];
+  const changed=()=>Error("Gruppo cambiato. Controlla le pedine e usa il menu della mappa.");
+  let busy=false;
+  return async()=>{
+    if (busy) throw changed();
+    busy=true;
+    const lifecycle=createSceneLifecycleAdapter({obr:OBR});
+    try {
+      await lifecycle.mount();
+      const operation=lifecycle.capture({operationId:"add-group"});
+      const isCurrent=()=>lifecycle.isCurrent(operation);
+      const present=await pieces(at);
+      if (!ids.every(id=>present.some(i=>i.id===id))) throw changed();
+      await assertHere(app,at);
+      const verify=(targets,excluded)=>{
+        if (targets.length!==ids.length || new Set(targets.map(i=>i.id)).size!==ids.length) throw changed();
+        for (const token of targets) {
+          const meta=token.metadata?.[ACTOR_META_KEY];
+          if (!expected.has(token.id) || !meta?.actorProfileId || expected.get(token.id)!==meta.actorProfileId ||
+            meta.attitude!=="enemy" || meta.inInitiative || !meta.assetMonster || token.attachedTo ||
+            token.type!=="IMAGE" || token.layer!=="CHARACTER" || !token.visible || excluded(token)) throw changed();
+        }
+      };
+      if (!await addInitiativeItems(ids,"enemy",{isCurrent,verify})) throw changed();
+    } finally {lifecycle.dispose();}
+  };
 }
 
 // Prepare the whole group through the same validated builder as the Dock.
@@ -59,7 +93,7 @@ export async function buildGroup(models,counts,at) {
 export async function deploy(app,base,section,plan,reserve,at) {
   await assertHere(app,at);
   const list=await catalog();
-  const problems=planStatus(plan,base.digest,section,list);
+  const problems=planStatus(plan,base.digest,section,list,reserve);
   if (problems.length) throw Error(problems[0]);
   const group=plan.rows.filter(r=>r.reserve===reserve);
   if (!group.length) throw Error("Gruppo vuoto.");
@@ -72,11 +106,12 @@ export async function deploy(app,base,section,plan,reserve,at) {
   await app.edit(base.id,c=>{
     if (JSON.stringify(c.plan)!==JSON.stringify(plan)) throw Error("La bozza è cambiata. Riapri l’incontro.");
     const receipts=c.receipts??=[];
-    if (receipts.some(r=>r.reserve===reserve && onLevel(r,at))) throw Error("Gruppo già inviato. Verifica le pedine sulla mappa.");
+    if (receipts.some(r=>r.reserve===reserve && r.scene===at.scene)) throw Error("Gruppo già inviato. Verifica le pedine sulla mappa.");
     receipts.push({scene:at.scene,floor:at.floor,reserve,ids});
   },false);
   await assertHere(app,at);
   await OBR.scene.items.addItems(items);
+  await assertHere(app,at);
   const selected=await selectGroup(ids).then(()=>true,()=>false);
-  return {count:ids.length,selected};
+  return {count:ids.length,selected,addEnemies:initiativeAction(app,at,items)};
 }

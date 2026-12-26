@@ -7,7 +7,7 @@ import { deploy, pieces, selectGroup, assertHere } from "./deploy.js";
 import { button, tool, el, dialog, dismiss, row, hint, status, select } from "./ui.js";
 
 const countOf=rows=>rows.reduce((n,r)=>n+(r.count||0),0);
-const here=(p,at)=>p.scene===at.scene && p.floor===at.floor;
+const sent=(card,reserve,at)=>card?.receipts?.find(r=>r.scene===at?.scene && r.reserve===reserve);
 const textOf=section=>section.book.name+" · "+section.title;
 const details=wave=>wave.members.map(m=>(m.count??"?")+" × "+m.name).join(" · ");
 
@@ -39,6 +39,42 @@ export async function creature(app,section,ref,index) {
   show();
 }
 
+function afterPlacement(base,result) {
+  document.querySelector(".placed")?.remove();
+  const add=button("In iniziativa · "+result.count,async()=>{
+    add.disabled=true;
+    await result.addEnemies();
+    bar.remove();
+    try {
+      const {openTrackerPopover}=await import("../trackerPopover.js");
+      await openTrackerPopover();
+      status(result.count+" nemici in iniziativa");
+    } catch { status("Nemici aggiunti. Apri il tracker per controllare."); }
+  },"primary","swords","Aggiungi come nemici e apri il tracker");
+  const bar=el("aside","placed",el("span","grow",(base.code||base.title)+" · "+result.count+
+    " pedine visibili"+(result.selected?" e selezionate":"")),add,tool("close","Lascia fuori iniziativa",()=>bar.remove()));
+  document.getElementById("workspace").after(bar);
+}
+
+async function showSent(app,base,receipt,back) {
+  const at=await app.where();
+  if (!at || at.scene!==receipt.scene) throw Error("Torna alla scena della posa.");
+  await assertHere(app,at);
+  const here=async p=>(await pieces(p)).filter(i=>receipt.ids.includes(i.id)).map(i=>i.id);
+  const [present,ids]=await Promise.all([here(null),here(at)]);
+  dialog(receipt.reserve?"Rinforzi già inviati":"Gruppo già inviato",
+    hint("Presenti nella scena · "+present.length+" di "+receipt.ids.length+" · Su questo piano · "+ids.length),
+    row(ids.length>0&&button("Seleziona presenti",async()=>{await assertHere(app,at);await selectGroup(ids);dismiss();},"primary","check"),
+      button("Indietro",back)),
+    !present.length && hint("Controlla la cronologia. Sblocca una nuova posa solo se le pedine sono state rimosse o la prima operazione è fallita."),
+    !present.length && button("Sblocca nuova posa",async()=>{
+      await assertHere(app,at);
+      if ((await here(null)).length) return showSent(app,base,receipt,back);
+      await app.edit(base.id,c=>{c.receipts=c.receipts.filter(r=>r.reserve!==receipt.reserve || r.scene!==at.scene);},false);
+      back();
+    }));
+}
+
 async function confirmDeployment(app,base,section,plan,reserve,models,back) {
   const members=plan.rows.filter(m=>m.reserve===reserve);
   const count=countOf(members);
@@ -46,21 +82,10 @@ async function confirmDeployment(app,base,section,plan,reserve,models,back) {
   const at=await app.pick();
   if (!at) {back();return;}
   await assertHere(app,at);
-  const existing=await pieces(at);
   const card=app.ws.state.cards[base.id];
-  const receipt=card.receipts?.find(p=>p.reserve===reserve && here(p,at));
-  if (receipt) {
-    const ids=existing.filter(i=>receipt.ids.includes(i.id)).map(i=>i.id);
-    dialog("Gruppo già inviato",hint("Presenti su questo piano · "+ids.length+" di "+receipt.ids.length),
-      row(ids.length>0&&button("Seleziona presenti",async()=>{await selectGroup(ids);dismiss();},"primary","check"),
-        button("Indietro",back)),
-      !ids.length && hint("Controlla anche gli altri piani e la cronologia. Sblocca una nuova posa solo se le pedine sono state rimosse o la prima operazione è fallita."),
-      !ids.length && button("Sblocca nuova posa",async()=>{
-        await app.edit(base.id,c=>{c.receipts=c.receipts.filter(r=>r.reserve!==reserve || !here(r,at));},false);
-        back();
-      }));
-    return;
-  }
+  const receipt=sent(card,reserve,at);
+  if (receipt) return showSent(app,base,receipt,back);
+  const existing=await pieces(at);
   const picked=members.map(member=>models.find(m=>m.key===member.key));
   const namesakes=existing.filter(i=>picked.some(m=>i.name===m.name));
   const send=button("Posa visibile · "+count,async()=>{
@@ -71,7 +96,7 @@ async function confirmDeployment(app,base,section,plan,reserve,models,back) {
     try {
       const result=await deploy(app,base,section,plan,reserve,at);
       dismiss();app.refresh();
-      status(result.count+" pedine visibili"+(result.selected?" e selezionate":"")+" · Iniziativa invariata");
+      afterPlacement(base,result);
     } catch (e) {
       back();
       status(e.message || "Verifica le pedine prima di riprovare.",true);
@@ -111,6 +136,8 @@ export async function encounter(app,base,requested=-1,from=null,selected=null) {
   const saved=ws.state.cards[base.id]?.plan;
   status("Apro la libreria…");
   let models=await catalog();
+  let at;
+  try {at=await app.where();} catch { /* Reading and preparing need no map. */ }
   status("");
   let party=saved?.party??ws.state.party;
   const blank=()=>({base:base.digest,source:section.id,digest:section.digest,index:-1,party,rows:[]});
@@ -143,7 +170,11 @@ export async function encounter(app,base,requested=-1,from=null,selected=null) {
 
   async function save() {
     if (!validatePlan(plan)) throw Error("Controlla i valori inseriti.");
-    await app.edit(base.id,(card,d)=>{card.plan=structuredClone(plan);d.party=party;});
+    await app.edit(base.id,(card,d)=>{
+      if (plan.rows.length) card.plan=structuredClone(plan);
+      else delete card.plan;
+      d.party=party;
+    });
   }
   function change(wave,keepSelected=false) {
     const apply=()=>{use(wave,keepSelected);show();};
@@ -162,15 +193,21 @@ export async function encounter(app,base,requested=-1,from=null,selected=null) {
     const footer=el("div","encounter-footer",messages,controls);
     function totals() {
       const issues=planStatus(plan,base.digest,section,models);
-      const saveBtn=button("Salva bozza",async()=>{
+      const saveBtn=button(!plan.rows.length && saved?"Rimuovi bozza":"Salva bozza",async()=>{
         saveBtn.disabled=true;
-        try {await save();dismiss();status("Incontro salvato · Solo GM");} finally {saveBtn.disabled=false;}
+        try {await save();dismiss();status(plan.rows.length?"Incontro salvato · Solo GM":"Bozza rimossa · Mappa invariata");} finally {saveBtn.disabled=false;}
       },issues.length?"primary":"","check");
-      saveBtn.disabled=previous||!validatePlan(plan);
+      saveBtn.disabled=previous||!validatePlan(plan)||(!plan.rows.length && !saved);
       controls.replaceChildren(saveBtn);
       messages.replaceChildren(...issues.slice(0,2).map(text=>el("small","alert",text)));
       for(const reserve of [false,true]) {
         const part=plan.rows.filter(m=>m.reserve===reserve);
+        const receipt=sent(ws.state.cards[base.id],reserve,at);
+        if (receipt) {
+          controls.append(button((reserve?"Rinforzi inviati":"Già inviati")+" · "+receipt.ids.length,
+            ()=>showSent(app,base,receipt,show),"","check"));
+          continue;
+        }
         if (!part.length) continue;
         const deploy=button((reserve?"Rinforzi":"Posa")+" · "+countOf(part),async()=>{
           deploy.disabled=true;
@@ -179,7 +216,7 @@ export async function encounter(app,base,requested=-1,from=null,selected=null) {
             await confirmDeployment(app,base,section,plan,reserve,models,show);
           } finally {deploy.disabled=false;}
         },reserve?"":"primary","swords");
-        deploy.disabled=!!issues.length;
+        deploy.disabled=!!planStatus(plan,base.digest,section,models,reserve).length;
         controls.append(deploy);
       }
     }
@@ -207,8 +244,9 @@ export async function encounter(app,base,requested=-1,from=null,selected=null) {
       reserve.setAttribute("aria-pressed",String(member.reserve));
       const inspectBtn=tool("book","Scheda · "+member.name,()=>inspect(m,show));
       inspectBtn.disabled=!m;
+      const subtitle=[member.name!==m?.name && member.name,m && summaryOf(m)].filter(Boolean).join(" · ");
       const line=el("div","member",count,el("div","grow",model,
-        el("small","",member.name+(m && summaryOf(m)?" · "+summaryOf(m):""))),
+        subtitle && el("small","",subtitle)),
         inspectBtn,reserve,tool("close","Togli "+member.name,()=>{plan.rows.splice(i,1);show();}));
       if (m && member.stamp!==m.stamp) line.append(button("Usa revisione corrente",()=>{member.stamp=m.stamp;show();},"review"));
       rows.append(line);
@@ -218,11 +256,14 @@ export async function encounter(app,base,requested=-1,from=null,selected=null) {
     const menu=select("Numero di personaggi",sizes,String(party),value=>{
       party=Number(value);
       waves=offerGroups(section,party);
-      if (plan.index>=0 && waves.some(w=>w.index===plan.index && w.table)) {
+      if (!previous && plan.index>=0 && section.blocks[plan.index]?.groups?.length) {
         const next=waves.find(w=>w.index===plan.index);
-        dialog("Aggiorna per "+party+" PG",hint(details(next)),row(
+        dialog("Aggiorna per "+party+" PG",
+          hint(next?details(next):"Nessuna colonna della tabella per questo gruppo. Verifica le quantità a mano."),
+          next && hint("Usando la tabella riparti dalle quantità indicate. Verifica di nuovo modelli e riserve."),
+          row(button("Annulla",()=>{party=plan.party;waves=offerGroups(section,party);show();}),
           button("Mantieni quantità",()=>{plan.party=party;show();}),
-          button("Usa tabella",()=>{use(next);show();},"primary")));
+          next && button("Usa tabella",()=>{use(next);show();},"primary")));
       } else {plan.party=party;show();}
     });
     const modal=dialog("Incontro · "+(base.code || base.title),

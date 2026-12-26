@@ -185,6 +185,9 @@ dialog.encounter {width:min(640px,96%);grid-template-columns:minmax(0,1fr)}
 .pick {position:absolute;inset:auto 10px 10px;display:flex;align-items:center;gap:8px;
   background:var(--paper);border:1px solid var(--focus);box-shadow:0 4px 24px #0008;
   border-radius:12px;padding:8px 12px;color:var(--bright);z-index:4}
+.placed {display:flex;gap:8px;align-items:center;padding:8px 12px;background:var(--paper);border-top:1px solid var(--edge)}
+.placed span {overflow-wrap:anywhere}
+.placed .primary {flex:none}
 @media (max-width:610px) {
   #index {position:absolute;inset:0 auto 0 0;width:min(78%,270px);background:var(--paper);z-index:3;box-shadow:10px 0 20px #0005}
   #panel {padding:8px 12px 14px}
