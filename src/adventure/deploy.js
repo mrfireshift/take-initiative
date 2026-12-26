@@ -11,6 +11,7 @@ import { MONSTER_TOKEN_SIZES, tokenCells, setTokenCells } from "../tokenSizeCore
 import { publicModels, placement, planStatus } from "./encounterCore.js";
 import { catalog, resolveModel } from "./bestiary.js";
 import { knownPieces } from "./roster.js";
+import { claim } from "./arrivals.js";
 
 const onLevel=(a,b)=>a && b && a.scene===b.scene && a.floor===b.floor;
 export async function assertHere(app,at) {
@@ -98,13 +99,14 @@ export async function buildGroup(models,counts,at) {
   return images;
 }
 
-export async function deploy(app,base,section,plan,reserve,at) {
+export async function deploy(app,base,section,plan,reserve,at,requested) {
   await assertHere(app,at);
+  const state=app.ws?.state??{cards:{[base.id]:{plan}}};
+  const selection=claim(state,base.id,plan,reserve,at,requested);
+  const group=selection.members;
   const list=await catalog();
-  const problems=planStatus(plan,base.digest,section,list,reserve);
+  const problems=planStatus({...plan,rows:group},base.digest,section,list,reserve);
   if (problems.length) throw Error(problems[0]);
-  const group=plan.rows.filter(r=>r.reserve===reserve);
-  if (!group.length) throw Error("Gruppo vuoto.");
   const models=await Promise.all(group.map(async r=>{
     const model=await resolveModel(list.find(m=>m.key===r.key));
     if (!r.size) return model;
@@ -115,11 +117,11 @@ export async function deploy(app,base,section,plan,reserve,at) {
   const ids=items.map(i=>i.id);
   // Reserve the generated IDs with a revision check *before* public placement.
   // Even a disconnected browser can check actual IDs before a deliberate retry.
-  await app.edit(base.id,c=>{
+  await app.edit(base.id,(c,d)=>{
     if (JSON.stringify(c.plan)!==JSON.stringify(plan)) throw Error("La bozza è cambiata. Riapri l’incontro.");
+    const {signature,slots}=claim(d??{cards:{[base.id]:c}},base.id,plan,reserve,at,selection.slots);
     const receipts=c.receipts??=[];
-    if (receipts.some(r=>r.reserve===reserve && r.scene===at.scene)) throw Error("Gruppo già inviato. Verifica le pedine sulla mappa.");
-    receipts.push({scene:at.scene,floor:at.floor,reserve,ids});
+    receipts.push({scene:at.scene,floor:at.floor,reserve,ids,signature,slots});
   },false);
   await assertHere(app,at);
   await OBR.scene.items.addItems(items);

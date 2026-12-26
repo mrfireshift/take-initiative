@@ -7,6 +7,7 @@ import { layouts } from "./pdfLayout.js";
 import { makePdf, checkPdf, decode } from "./binary.js";
 import { annotations, includesTerm, availableReadings } from "./reading.js";
 import { validatePlan } from "./encounterCore.js";
+import { validAlternatives, validSlots } from "./arrivals.js";
 import { sourceHash } from "../sourceHash.js";
 
 const bytesHex = bytes => [...bytes].map(byte=>byte.toString(16).padStart(2,"0")).join("");
@@ -185,6 +186,7 @@ function validate(state,parsed) {
     (!parsed || !!parsed.get(digest)?.[part(digest,id)]?.blocks[index]);
   valid(state.last==="" || owned.has(state.last));
   valid(validTopics(state.topics,owned));
+  valid(validAlternatives(state.alternatives,owned));
   valid(state.order==null || Array.isArray(state.order) && new Set(state.order).size===state.order.length &&
     state.order.every(id=>owned.has(id) && state.cards[id]?.star));
   for (const [id,card] of Object.entries(state.cards)) {
@@ -217,7 +219,7 @@ function validate(state,parsed) {
     const plan=card.plan;
     if (plan!=null) valid(validatePlan(plan) && part(plan.base,id)!=null && part(plan.digest,plan.source)!=null &&
       (plan.index===-1 || block(plan.digest,plan.source,plan.index)));
-    valid(card.receipts==null || Array.isArray(card.receipts) && card.receipts.every(p => place(p) &&
+    valid(card.receipts==null || Array.isArray(card.receipts) && card.receipts.every(p => place(p) && validSlots(p) &&
       typeof p.reserve==="boolean" && Array.isArray(p.ids) && p.ids.length>0 && p.ids.length<=64 &&
       p.ids.every(token=>typeof token==="string" && token.length>0 && token.length<=200)));
   }

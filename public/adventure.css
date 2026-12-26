@@ -158,7 +158,13 @@ dialog.encounter {width:min(640px,96%);grid-template-columns:minmax(0,1fr)}
 .member .review {grid-column:2/-1}
 .encounter-footer {position:sticky;bottom:-14px;background:var(--paper);padding:9px 0;border-top:1px solid var(--edge)}
 .encounter-actions {display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
-.encounter-actions button:first-child {margin-right:auto}
+.encounter-actions>button:first-child {margin-right:auto}
+.arrival-actions {display:inline-flex}
+.arrival-actions button:first-child {border-radius:8px 0 0 8px}
+.arrival-actions button.icon {width:27px;border:1px solid var(--edge);background:var(--soft);border-radius:0 8px 8px 0}
+.arrival-actions button.icon:hover {background:var(--active)}
+.arrival-check {font:19px/1 var(--obrt-font-ui)}
+.arrival-state {font-weight:600}
 @media (max-width:460px) {
   .member {grid-template-columns:42px minmax(0,1fr) 28px 28px 28px}
   .member>button[aria-pressed] {grid-row:2;grid-column:2;width:fit-content}

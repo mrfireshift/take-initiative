@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { noteTarget } from "../src/adventure/references.js";
+import { availability, claim, pairGroups } from "../src/adventure/arrivals.js";
 import { openNotebook, prepareSource, search, candidates, choose, decision, bookRows, restoreNotebook } from "../src/adventure/workspace.js";
 
 function memory() {
@@ -19,6 +20,40 @@ function memory() {
 const book = "# Torre\n## B2. Porto\nLà c'è Nilo.\n## B3. Luce\nFuoco.\n## Sala\nUna.\n## Sala\nDue.";
 const extra = "# Visita\n## Darsena\n<span class=\"citation\">Area B2.</span>\n\nLa barca di Nilo.\n## Viaggio\nSi va da B2 a B3.";
 const source = (body, name="Volume") => prepareSource(name+".md", body);
+
+test("gli arrivi e le alternative restano privati e persistono unicamente nella partita prevista",async()=>{
+  const store=memory();
+  const ws=await openNotebook(store,"vtt/a");
+  await ws.install(await source(book));
+  const [a,b]=ws.current;
+  const place={scene:"A",floor:"L1"};
+  const plan=section=>({base:section.digest,source:section.id,digest:section.digest,party:4,index:-1,
+    rows:["Sentinella","Vedetta"].map(name=>({name,key:name,book:"",stamp:"rev",count:1,reserve:false}))});
+  await ws.edit(d=>{
+    for (const section of [a,b]) d.cards[section.id]={plan:plan(section)};
+    pairGroups(d,{id:a.id,reserve:false},{id:b.id,reserve:false});
+    const {signature,slots}=claim(d,a.id,plan(a),false,place,[1]);
+    d.cards[a.id].receipts=[{signature,slots,reserve:false,ids:["token"],...place}];
+  });
+  const saved=await openNotebook(store,"vtt/a");
+  assert.deepEqual(availability(saved.state,a.id,plan(a),false,place).pending,[0]);
+  assert.throws(()=>claim(saved.state,b.id,plan(b),false,place),/altro gruppo/);
+  const other=await openNotebook(memory(),"vtt/b");
+  await restoreNotebook(other,ws.export());
+  assert.equal(availability(other.state,b.id,plan(b),false,place).peer.id,a.id);
+  assert.deepEqual(claim(other.state,b.id,plan(b),false,place).slots,[0,1]);
+  for (const corrupt of [
+    copy=>copy.alternatives[0][1].id="estranea",
+    copy=>copy.cards[a.id].receipts[0].slots=[-1],
+    copy=>copy.cards[a.id].receipts[0].slots=[0,0],
+    copy=>copy.cards[a.id].receipts[0].signature=null,
+  ]) {
+    const backup=saved.export(),fresh=await openNotebook(memory());
+    corrupt(backup.state);
+    await assert.rejects(restoreNotebook(fresh,backup),/valido/);
+    assert.equal(fresh.state.books.length,0);
+  }
+});
 
 test("rimandi per titolo · ambiguità, stessa fonte, file, titolo sospeso",async()=>{
   const ws=await openNotebook(memory());
