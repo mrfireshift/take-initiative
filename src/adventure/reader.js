@@ -1,4 +1,6 @@
 import { fold, codesIn } from "./import.js";
+import { noteTarget } from "./references.js";
+import { showSource } from "./sources.js";
 import { candidates, choose, decision, search, linkSections } from "./workspace.js";
 import { passages, reading, contextBefore, availableReadings, joinedReadings } from "./reading.js";
 import { customize, includeDialog } from "./customReading.js";
@@ -26,10 +28,11 @@ function paragraph(app,section,block,raw=block.text) {
     const link=ws.targets.get(section.book.id+"/"+ref.to);
     if (link && link.id!==section.id) words.set(ref.label,{link});
   }
+  for (const ref of block.links??[]) words.set(ref.label,{link:noteTarget(ws.references,section,ref),term:ref.title});
   for (const c of block.creatures ?? []) words.set(c.label,{creature:c});
   for (const code of codesIn(raw)) {
     const link=ws.codes.get(section.book.id+"/"+code);
-    const matches=link ? [link] : ws.current.filter(r=>r.book.enabled && r.code===code);
+    const matches=link ? [link] : ws.references.codes.get(code)??[];
     if (matches.length===1 && matches[0].id!==section.id) words.set(code,{link:matches[0]});
     else if (matches.length>1) words.set(code,{});
   }
@@ -49,7 +52,7 @@ function paragraph(app,section,block,raw=block.text) {
     const inline=button("",()=>{
       if (link) app.navigate(link);
       else if (creature && app.creature) return app.creature(section,creature,section.blocks.indexOf(block));
-      else app.find(creature?.name ?? label);
+      else app.find(target.term??creature?.name??label);
     },creature?"inline creature":"inline","",link?.title ?? (creature?"Creatura · "+creature.name:"Cerca rimando"));
     marked(inline,label,app.query);
     text.append(inline);
@@ -293,6 +296,7 @@ function compare(app,base,other) {
       pick.setAttribute("aria-pressed",String(active));
       actions.append(pick);
     }
+    actions.append(tool("book","Vedi fonte originale",()=>showSource(ws,section),"source-open"));
     const body=content(app,section,base,false,true);
     body.tabIndex=0;
     body.setAttribute("aria-label",origin(section)+" · "+section.title);
@@ -329,7 +333,7 @@ export function reader(app,panel,base,location) {
       if (parent) before=parent.index;
     }
   }
-  const heading=el("div","reader-head",row(el("small","origin grow",origin(base)),prev,next,star),
+  const heading=el("div","reader-head",row(button(origin(base),()=>showSource(ws,base),"origin grow source-title","book","Vedi fonte originale"),prev,next,star),
     crumbs,el("h2","",base.title));
   if (base.old) heading.append(hint("Edizione precedente · verifica il nuovo riferimento."));
   const tabs=el("nav","tabs");
@@ -338,7 +342,7 @@ export function reader(app,panel,base,location) {
   if (!base.old) tabs.append(tab("compare","Confronta"+(alternatives.length?" · "+alternatives.length:""),"compare"));
   tabs.append(button("Appunti",()=>notebook(app,base),"","pen"));
   if (app.map && !base.old) tabs.append(el("span","map-actions",
-    button(card.locations?.length ? "Localizza" : "Collega mappa",()=>app.map(base),"","pin"),
+    button(card.locations?.length ? card.locations.every(p=>p.review)?"Verifica punti":"Localizza" : "Collega mappa",()=>app.map(base),"","pin"),
     tool("more","Gestisci punti · "+(card.locations?.length??0),()=>app.locations(base),"manage-points")));
   if (app.encounter && !base.old) tabs.append(button(card.plan?"Incontro · "+card.plan.rows.reduce((n,r)=>n+(r.count||0),0):"Incontro",()=>app.encounter(base),"","swords"));
   panel.classList.toggle("comparing",location.view==="compare");
@@ -350,7 +354,8 @@ export function reader(app,panel,base,location) {
   const story=decision(ws,base,"story");
   const combat=decision(ws,base,"combat");
   if (location.view!=="voice") reminders(app,base,panel);
-  for (const [k,d] of [["Testo",story],["Incontro",combat]]) {
+  const same=story.status==="chosen" && combat.status==="chosen" && story.row.id===combat.row.id;
+  for (const [k,d] of same?[["Testo e incontro",story]]:[["Testo",story],["Incontro",combat]]) {
     if (d.status==="review" || d.status==="suspended") panel.append(el("p","alert",k+" · "+(d.status==="review"?"Nuova edizione da verificare.":"Fonte sospesa.")+" Mostro la base."));
     else if (d.row.id!==base.id) panel.append(button(k+" · "+origin(d.row)+" › "+d.row.title,()=>app.navigate(base,"compare",d.row.id),"choice"));
   }

@@ -27,7 +27,7 @@ export function bindMap(app) {
     for (const [id,card] of Object.entries(ws.state.cards)) {
       const section=ws.rows.get(id);
       if (!section?.book.enabled || section.old) continue;
-      for (const point of card.locations ?? []) pins.push({
+      for (const point of card.locations ?? []) if (!point.review) pins.push({
         scene:point.scene, floor:point.floor, x:point.x,y:point.y,
         id, label:section.code || section.title.slice(0,24), active:app.current?.id===id,
       });
@@ -68,6 +68,7 @@ export function bindMap(app) {
     status("Punto collegato · "+(section.code||section.title));
   }
   async function go(at) {
+    if (at.review) throw Error("Verifica prima il punto sulla mappa di questa campagna.");
     dismiss();
     if (service) {
       if (!service.focus(at,ADVENTURE_ID)) throw Error("Apri la scena collegata e verifica il piano. La scena condivisa non è cambiata.");
@@ -82,8 +83,9 @@ export function bindMap(app) {
   app.pick=point;
   app.where=()=>service?service.current():center();
   app.map=section=>{
-    const points=ws.state.cards[section.id]?.locations ?? [];
-    if (!points.length && service) return mark(section);
+    const saved=ws.state.cards[section.id]?.locations ?? [];
+    if (!saved.length && service) return mark(section);
+    const points=saved.filter(p=>!p.review);
     const here=service?.current();
     if (points.length===1 && (!service || points[0].scene===here?.scene)) return go(points[0]);
     const sameFloor=points.filter(p=>p.scene===here?.scene && p.floor===here?.floor);
@@ -92,13 +94,21 @@ export function bindMap(app) {
   };
   app.locations=section=>{
     const points=ws.state.cards[section.id]?.locations ?? [];
-    const list=points.map((at,i)=>row(
-      button([at.name,at.level,"Punto "+(i+1)].filter(Boolean).join(" · "),()=>go(at),"grow","pin"),
-      button("Sposta",()=>mark(section,i)),
-      tool("close","Scollega punto "+(i+1),async()=>{
-        await app.edit(section.id,c=>c.locations.splice(i,1));
+    const list=points.map((at,i)=>{
+      const label=[at.name,at.level,"Punto "+(i+1)].filter(Boolean).join(" · ");
+      const verify=async()=>{
+        const here=await app.where();
+        if (at.scene!==here?.scene || at.floor!==here?.floor) throw Error("Apri la scena e il piano di origine o sposta il punto.");
+        await app.edit(section.id,c=>{delete c.locations[i].review;});
         app.locations(section);
-      })));
+      };
+      return row(at.review?el("span","grow alert",label+" · Da verificare"):button(label,()=>go(at),"grow","pin"),
+        at.review && button("Conferma qui",verify),button("Sposta",()=>mark(section,i)),
+        tool("close","Scollega punto "+(i+1),async()=>{
+          await app.edit(section.id,c=>c.locations.splice(i,1));
+          app.locations(section);
+        }));
+    });
     dialog("Punti · "+section.title,...list,
       row(button(service?(points.length?"Collega altro punto":"Collega punto"):"Collega centro vista",()=>mark(section),"primary","add"),
         service && section.code && button("Continua in serie",()=>mark(section,-1,true)),

@@ -1,6 +1,7 @@
 // The notebook owns decisions, never the active encounter or the map. Originals have
 // immutable, content-addressed keys. Derived text, search and backlinks are rebuilt.
 import { parseAdventure, fold, codesIn } from "./import.js";
+import { references } from "./references.js";
 import { annotations, includesTerm, availableReadings } from "./reading.js";
 import { validatePlan } from "./encounterCore.js";
 import { sourceHash } from "../sourceHash.js";
@@ -80,7 +81,7 @@ function index(state, parsed) {
       current.push(row);
     }
   }
-  return {rows, current, targets, codes, parsed};
+  return {rows, current, targets, codes, parsed, references:references(current)};
 }
 
 export function search(ws, query, source = "", kind = "") {
@@ -160,7 +161,8 @@ function validate(state,parsed) {
     valid(Array.isArray(book.editions) && book.editions.some(v=>v.digest === book.head));
     for (const v of book.editions) {
       valid(hex(v.digest) && !digests.has(v.digest) && typeof v.filename === "string" && v.filename.length<=512 &&
-        ["md","markdown","txt","json"].includes(v.format) && Number.isFinite(v.at));
+        !/[\x00-\x1f\\/:\u202a-\u202e\u2066-\u2069]/u.test(v.filename) &&
+        ["md","markdown","txt","json"].includes(v.format) && v.filename.toLowerCase().endsWith("."+v.format) && Number.isFinite(v.at));
       digests.add(v.digest);
       valid(Array.isArray(v.ids) && v.ids.length && v.ids.length <= 10000 && new Set(v.ids).size === v.ids.length);
       versions.set(v.digest,new Map(v.ids.map((id,i)=>[id,i])));
@@ -187,7 +189,8 @@ function validate(state,parsed) {
     }
     const place=p=>p && typeof p.scene==="string" && p.scene.length>0 && typeof p.floor==="string";
     valid(card.locations==null || Array.isArray(card.locations) && card.locations.length<=1000 && card.locations.every(p => place(p) &&
-      [p.name,p.level].every(s=>s==null||typeof s==="string") && Number.isFinite(p.x) && Number.isFinite(p.y)));
+      [p.name,p.level].every(s=>s==null||typeof s==="string") && Number.isFinite(p.x) && Number.isFinite(p.y) &&
+      (p.review==null || typeof p.review==="boolean")));
     valid(card.readings==null || typeof card.readings==="object" && !Array.isArray(card.readings));
     for (const [key,value] of Object.entries(card.readings??{})) {
       const [digest,i]=key.split(":");
@@ -228,11 +231,21 @@ async function unpack(state, sources) {
 export async function restoreNotebook(ws, copy) {
   if (ws.state.books.length) throw Error("Ripristino solo in un taccuino vuoto.");
   valid(copy?.type === "ti-notebook");
-  const next = await unpack(copy.state, copy.sources);
-  return ws.commit(copy.state, copy.sources, next);
+  const state=structuredClone(copy.state);
+  const next = await unpack(state, copy.sources);
+  if (!ws.owns(copy)) {
+    // Two unrelated tables can both have a "main" scene. No token ID from
+    // a foreign game is usable and each map point needs an explicit check.
+    for (const card of Object.values(state.cards)) {
+      delete card.receipts;
+      for (const p of card.locations??[]) p.review=true;
+    }
+  }
+  return ws.commit(state, copy.sources, next);
 }
 
-export async function openNotebook(store) {
+export async function openNotebook(store,campaign="") {
+  const scope=campaign ? await hash(campaign) : "";
   let {rev, entries} = await store.readVersioned();
   const data = new Map(entries);
   const state = data.has("notebook") ? data.get("notebook") : empty();
@@ -240,7 +253,8 @@ export async function openNotebook(store) {
   const sources = Object.fromEntries(data);
   const ws = {
     state, ...await unpack(state, sources),
-    export() { return {type:"ti-notebook", state:structuredClone(ws.state), sources:{...sources}}; },
+    owns(copy) { return !!scope && copy?.scope===scope; },
+    export() { return {type:"ti-notebook", scope, state:structuredClone(ws.state), sources:{...sources}}; },
     original(digest) { return sources[digest]; },
     async commit(next, add, catalog) {
       validate(next,catalog?.parsed??ws.parsed);
