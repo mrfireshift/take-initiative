@@ -9,6 +9,7 @@ import { suggested } from "./correspondence.js";
 import { statName, statLead, tableLines } from "./readerStats.js";
 import { noteLines, playerTable, tableWarning } from "./readerHints.js";
 import { previewMember } from "./encounterSheets.js";
+import { variationButton } from "./valueVariants.js";
 import { revealPassage } from "./navigation.js";
 import { planApplies } from "./encounterCore.js";
 import { reviewBlock } from "./editions.js";
@@ -388,6 +389,8 @@ function content(app,section,base,onlyRead=false,compare=false) {
       else part.append(hint("Scheda esterna · "+block.statRef.source+" · Nessuna corrispondenza univoca nelle fonti attive."));
     }
     if (!onlyRead && !base.old && !section.old && !edit && !["figure","reference","read"].includes(kind)) {
+      const differences=variationButton(app,section,i,origin);
+      if(differences)part.append(differences);
       const mark=marks.find(m=>m.index===i);
       part.append(tool("bookmark",mark?"Modifica richiamo":"Fissa un richiamo GM",
         ()=>editMark(app,base,section,i,mark),"mark-button"+(mark?" saved":"")));
