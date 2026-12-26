@@ -488,7 +488,7 @@ async function targetsBeyondCasterRange(obr, { maxMeters, spellId, casterId, tar
   let maximum = Number(maxMeters);
   if (!(maximum > 0) || !text(casterId) || !ids.length) return [];
   const geometry = await sceneGeometry(obr, [casterId, ...ids], items);
-  if (spellId === "eldritch-blast") {
+  if (spellId === "eldritch-blast" || spellId==="spare-the-dying") {
     const card = geometry.items?.find(item => item.id === casterId)?.metadata?.[META_KEY]?.initiativeCard;
     maximum = spellRangeForCaster(spellId, maximum, card);
   }

@@ -604,7 +604,8 @@ export function bootSpellUnifiedPanel(
     const elder=slotSpendApplies() && !state.session?.castContext?.readied && state.session?.phase!=="resolve" &&
       elderOffer(caster,getSpellDefinition(state.contract?.spell?.id));
     if (elder!==elderChoice) elderChoice="";
-    if (elder) model.context.elder={offer:elder,checked:!!elderChoice,disabled:state.committing};
+    if (elder) model.context.elder={offer:elder,checked:!!elderChoice,disabled:state.committing,
+      grave:state.contract?.spell?.id==="spare-the-dying"};
     if (canShortenSummon(meta.initiativeCard)) model.context.feySummon={
       checked:state.session.castContext?.feyMinute===true,disabled:state.committing};
     const offer=shareOffer(caster,state.contract,state.session);
@@ -903,7 +904,7 @@ export function bootSpellUnifiedPanel(
   const contractWithCasterRange = () => {
     const { contract } = state;
     const targeting = contract?.presentation?.targeting;
-    if (contract?.spell?.id !== "eldritch-blast" || !targeting?.casterRange) return contract;
+    if (!["eldritch-blast","spare-the-dying"].includes(contract?.spell?.id) || !targeting?.casterRange) return contract;
     const caster = state.casters.find(item => item.id === state.session?.casterId);
     const card = caster?.metadata?.[`${ID}/meta`]?.initiativeCard;
     const maxMeters = spellRangeForCaster(contract.spell.id, targeting.casterRange.maxMeters, card);

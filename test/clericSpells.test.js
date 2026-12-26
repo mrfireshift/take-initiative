@@ -22,6 +22,23 @@ test("CH7e · Luce è aggiuntiva, una sola volta anche se già sul libro",()=>{
     assert.equal(rows().length,known.length);
   }
 });
+test("CH8c · Salvare i Morenti è aggiuntivo, una sola volta anche se già sul libro",()=>{
+  const feature=getEnabledClassFeatures(profile(1,[],"chierico-dominio-della-tomba")).find(f=>f.grantedCantrip==="spare-the-dying");
+  assert.equal(feature.activation.primary,"passiva");
+  assert.equal(feature.quickActionEligible,false);
+  for (const known of [[],["spare-the-dying"]]) {
+    const pc=profile(1,["guidance","sacred-flame","thaumaturgy",...known],"chierico-dominio-della-tomba");
+    const rows=()=>spellbookGroupsForProfile(pc).flatMap(g=>g.spells).filter(s=>s.id==="spare-the-dying");
+    assert.equal(rows().length,1);
+    assert.ok(rows()[0].granted && rows()[0].prepared);
+    assert.equal(clericSpellStatus(pc).cantrips,3);
+    assert.ok(!clericSpellStatus(pc).choices.includes("spare-the-dying"));
+    pc.characterBuild.push({classId:"guerriero",level:3,subclassId:"guerriero-arciere-arcano"});
+    assert.equal(rows().length,1);
+    pc.characterBuild[0].subclassId="chierico-dominio-della-vita";
+    assert.equal(rows().length,known.length);
+  }
+});
 test("CH6d · Accolito non consuma un posto, anche con una scelta comune alle due liste",async()=>{
   const {acolyteCast}=await import("../src/clericNature.js");
   const pc=profile(1,["guidance","light","sacred-flame"],"chierico-dominio-della-natura");

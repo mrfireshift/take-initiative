@@ -1,0 +1,55 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {reset,cleanup,token,items,sdk,meta} from "../test-support/sharedHpHarness.js";
+import {ID} from "../src/constants.js";
+import {MORTALITY} from "../src/clericOptions.js";
+import {getSpellDefinition} from "../src/spells-srd.js";
+const {elderOffer,elderSpend,elderCastBlock}=await import("../src/elderCast.js");
+const {validateSpellCasterRange}=await import("../src/spellUnifiedPanelSceneProvider.js");
+const {buildSpellUnifiedPanelContract}=await import("../src/spellUnifiedPanelCore.js");
+test.after(cleanup);
+const grave=level=>({characterBuild:[{classId:"chierico",level,subclassId:"chierico-dominio-della-tomba"}]});
+const spell=getSpellDefinition("spare-the-dying");
+const setup=async()=>{
+  await reset([token("c",{attitude:"pc",inInitiative:true,initiativeCard:grave(1)}),token("a",{hp:0,hpMax:20,attitude:"pc"})]);
+};
+test("CH8c · Salvare i Morenti arriva a 9 m solo con Cerchio di Mortalità",async()=>{
+  await setup();
+  const contract=buildSpellUnifiedPanelContract({spellId:spell.id});
+  const session={casterId:"c",targetIds:["a"]};
+  let x=900;
+  sdk.scene.items.getItemBounds=async([id])=>{
+    const left=id==="c"?0:x;
+    return {min:{x:left,y:0},max:{x:left+150,y:150},center:{x:left+75,y:75},width:150,height:150};
+  };
+  sdk.scene.grid={getDpi:async()=>150,getScale:async()=>({parsed:{multiplier:1.5,unit:"m"}})};
+  const check=async()=> (await validateSpellCasterRange(sdk,{contract,session,items})).valid;
+  assert.ok(await check());
+  x=1050;
+  assert.equal(await check(),false);
+  x=450;
+  meta("c").initiativeCard={...grave(1),classFeaturesConfigured:true,enabledClassFeatureIds:[]};
+  assert.equal(await check(),false);
+  x=150;
+  assert.ok(await check());
+});
+test("CH8c · azione bonus facoltativa, nuova verifica di turno e di dominio",async()=>{
+  await setup();
+  const state={order:["c","a"],current:0,round:2};
+  const offer=elderOffer(items[0],spell);
+  assert.ok(offer);
+  assert.ok(!elderOffer(items[0],getSpellDefinition("sacred-flame")));
+  const spend=()=>elderSpend(items[0],spell,state,offer);
+  assert.throws(()=>elderSpend(items[0],spell,{...state,current:1},offer),/Chierico/);
+  const plan=spend();
+  assert.ok(!meta("c").pcAttackState);
+  meta("c").pcAttackState=plan.patch.fields.pcAttackState.value;
+  assert.equal(meta("c").pcAttackState.monkTurn.bonus,MORTALITY);
+  assert.throws(spend,/bonus/);
+  assert.match(elderCastBlock(items[0],getSpellDefinition("bless"),state),/trucchetti/);
+  assert.equal(elderCastBlock(items[0],getSpellDefinition("sacred-flame"),state),"");
+  state.round++;
+  meta("c").initiativeCard.characterBuild[0].subclassId="chierico-dominio-della-vita";
+  assert.ok(!elderOffer(items[0],spell));
+  assert.throws(spend,/Mortalità/);
+});

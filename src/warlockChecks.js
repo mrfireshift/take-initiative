@@ -1,4 +1,5 @@
 import { abilityModifier, proficiencyBonusForLevel, totalCharacterLevel } from "./abilityModifiersCore.js";
+import { circleOfMortality } from "./clericGrave.js";
 import { INVOCATIONS } from "./warlockOptions.js";
 import { getEnabledClassFeatures } from "./classFeatureCatalog.js";
 import { FEATS_FIELD, sanitizeFeats } from "./featCatalog.js";
@@ -8,6 +9,7 @@ export function hasEldritchSpear(card) {
 }
 
 export function spellRangeForCaster(spellId, meters, card) {
+  if (spellId==="spare-the-dying" && circleOfMortality(card)) return Math.max(9,Number(meters) || 0);
   if (spellId !== "eldritch-blast" || !card || !(meters > 0)) return meters;
   const base = hasEldritchSpear(card) ? 90 : meters;
   return sanitizeFeats(card[FEATS_FIELD]).some(f => f.id === "cecchino-magico") ? base * 2 : base;

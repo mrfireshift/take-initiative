@@ -76,7 +76,9 @@ Suddividere i lotti in parti verificabili quando una meccanica coinvolge più fl
 | CH7h | Completato | Luce. Corona di Luce. |
 | CH8a | Completato | Forgia. Difese, armatura e Benedizione dell’Artigiano. |
 | CH8b | Completato | Forgia. Benedizione della Forgia e oggetto del portatore. |
-| CH8c | Aperto | Tomba. Cure, privilegi a 0 PF, percezione e reazioni. |
+| CH8c | Completato | Tomba. Salvare i Morenti. |
+| CH8d | Aperto | Tomba. Massimo delle cure a 0 PF. |
+| CH8e | Aperto | Tomba. Occhi della Tomba, reazioni e colpi. |
 | CH9 | Aperto | Ordine, Pace e Crepuscolo, compresa la variante del tavolo. |
 | CH10 | Aperto | Audit trasversale dei domini, opzioni, importazione, riposi e dubbi residui. |
 
@@ -281,3 +283,9 @@ Dal 6° livello resistenza al fuoco, dal 17° immunità indipendente dall’equi
 Il DM conferma la fine del riposo lungo e l’idoneità dell’oggetto. Seleziona un portatore a contatto o usa la scheda del Chierico senza selezione. Per l’armatura la CA effettiva guadagna +1. Per un’arma in scheda la console applica +1 al tiro e ai danni e la considera magica. I valori permanenti restano identici. Per un oggetto gestito al tavolo si registra solo la risorsa. Il riposo lungo o la morte del Chierico concludono il beneficio sulla scena anche quando il portatore è un alleato. La perdita di sensi e il riposo del solo alleato lo conservano.
 
 [Prove di risoluzione e Annulla](../../test/clericForge.test.js), suite e build delle due versioni. Nel VTT verificati scelta della spada alleata e passaggio da +6 a +7 al tiro e da 5 a 6 danni.
+
+## CH8c · Cerchio di Mortalità e Salvare i Morenti
+
+Il libro concede il trucchetto al 1° livello senza occupare un posto. Il pannello ne estende la portata a 9 m e offre il lancio come azione bonus. La stessa conferma verifica il turno e l’azione rimasta, stabilizza e applica il limite di lancio alle altre magie del turno. Il lancio ordinario rimane disponibile. Nessun comando di attivazione separato sulla scheda.
+
+[Prove di distanza e turno](../../test/clericGrave.test.js), [libro](../../test/clericSpells.test.js), suite e build delle due versioni. Nel VTT verificati portata, azione bonus, condizione Stabile e permanenza a 0 PF.

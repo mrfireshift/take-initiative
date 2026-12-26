@@ -40,8 +40,8 @@ for (const [domain,source,total,list] of domains) {
       assert.ok(rows.every(f=>f.subclassId===subclassId && f.minimumLevel<=level && f.source===source));
       if(level===20) assert.equal(rows.length,total);
       const given=subclassGrantedSpells({characterBuild}).filter(g=>g.classId==="chierico");
-      assert.deepEqual(given.filter(g=>getSpellDefinition(g.spellId)?.level===0).map(g=>g.spellId),domain==="della-luce"?["light"]:[]);
-      const grants=given.filter(g=>g.spellId!=="light");
+      assert.deepEqual(given.filter(g=>getSpellDefinition(g.spellId)?.level===0).map(g=>g.spellId),domain==="della-luce"?["light"]:domain==="della-tomba"?["spare-the-dying"]:[]);
+      const grants=given.filter(g=>getSpellDefinition(g.spellId)?.level!==0);
       assert.equal(grants.length,2*Math.min(5,Math.ceil(level/2)));
       for(let i=0;i<grants.length;i+=2) {
         const pair=grants.filter(g=>g.classLevel===i+1).map(g=>g.spellId).sort();
