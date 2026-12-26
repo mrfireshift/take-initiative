@@ -194,6 +194,7 @@ import { companionSave, COMPANION as RANGER_COMPANION, TRAINING as BEAST_TRAININ
 import { dancingOrderPlan, monkBonusPlan } from "./monkTurn.js";
 import { creatureCanReact } from "./reactionCandidatesCore.js";
 import { oathCapstone, fifthSlot, legendReaction } from "./paladinCapstone.js";
+import { danceChoice } from "./bardDancingItem.js";
 import { MOTE, ANIMATE_ITEM, creationMinimum, CREATE_ITEM, creationSlots, creationPayment } from "./bardOptions.js";
 import { WHISPER_MANTLE, shadowCount, shadowPool, TERROR, SHADOW_LORE, whisperNote } from "./bardWhispers.js";
 import { GUARD as SWORD_GUARD } from "./bardSwords.js";
@@ -253,7 +254,7 @@ import {
   activateClassFeature,
   divineSenseReport,
   primevalReport,
-  commandCompanion, commandDancingItem,
+  commandCompanion, commandDancingItem, applyDancingSpeed,
   magicSchoolsNearby,
   infuseWildWeapon,
   useClassFeatureReaction,
@@ -2156,6 +2157,30 @@ function classFeatureButton(label, title, operation, message, disabled = false) 
   return button;
 }
 
+function danceControls(copy,instance) {
+  let signature="",revision=0;
+  const refresh=async items=>{
+    const stamp=++revision;
+    const actors=items || await OBR.scene.items.getItems().catch(()=>[]);
+    if (stamp!==revision || !copy.isConnected) return;
+    const choice=danceChoice(actors,featureTurn,instance.instanceId);
+    const next=choice ? choice.key+":"+choice.target.name : "";
+    if (signature===next) return;
+    signature=next;
+    copy.querySelector("[data-dance]")?.remove();
+    if (!choice) return;
+    const group=document.createElement("div");
+    group.dataset.dance="1";
+    group.append("Danza · "+choice.target.name+" ");
+    for (const meters of [-3,3]) group.append(classFeatureButton(meters>0?"+3 m":"−3 m",
+      "Velocità a piedi fino alla fine del turno.",
+      ()=>applyDancingSpeed(item.id,instance.instanceId,choice.key,meters),"Danza applicata."));
+    copy.append(group);
+  };
+  copy.refreshDance=refresh;
+  void refresh();
+}
+
 function primalRevivalControls(ranger,instance) {
   const box=document.createElement("details"),title=document.createElement("summary"),body=document.createElement("div");
   box.dataset.revival=instance.targetIds[0];
@@ -4017,6 +4042,7 @@ function renderClassFeatures() {
         if (isGM && feature?.id===ETHEREAL)
           row.append(classFeatureButton("Rientra · azione","Termina la forma prima della fine del turno",
             ()=>deactivateClassFeature(item.id,instance.instanceId,{voluntary:true}),"Passo Etereo terminato."));
+        if (isGM && feature?.id===ANIMATE_ITEM) danceControls(copy,instance);
         if (isGM && feature?.id===ANIMATE_ITEM && !astralState(item).blocked) {
           const order=dancingOrderPlan(item,featureTurn);
           if (order) row.append(classFeatureButton(order.included?"Ordina · Ispirazione":"Ordina · bonus",
@@ -8281,6 +8307,8 @@ function subscribeToSourceItemChanges() {
     if (!next) return;
     item = next;
     if (editing || classFeatureMutating || quickActionLaunching) return;
+    for (const copy of $("classFeatureActive")?.querySelectorAll(".class-feature-active-copy") || [])
+      void copy.refreshDance?.(items);
     // Another token moved, a label or a bar changed: the card stays as drawn, its buttons under the cursor.
     const signature = sourceItemSignature(next);
     if (signature && signature === renderedItemSignature) return;
@@ -8304,7 +8332,11 @@ function subscribeToSceneStateChanges() {
         inspirationBlocker(item,featureTurn)!==inspirationBlocker(item,next) ||
         countercharmBlocker(item,featureTurn)!==countercharmBlocker(item,next));
     featureTurn=next;
-    if (nextRound === currentRoundValue && !bonusChanged && !inspirationChanged) return;
+    if (nextRound === currentRoundValue && !bonusChanged && !inspirationChanged) {
+      for (const copy of $("classFeatureActive")?.querySelectorAll(".class-feature-active-copy") || [])
+        void copy.refreshDance?.();
+      return;
+    }
     currentRoundValue = nextRound;
     if (editing || classFeatureMutating || quickActionLaunching) return;
     renderView();

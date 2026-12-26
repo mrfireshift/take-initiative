@@ -9,7 +9,8 @@ import {ID} from "../src/constants.js";
 import {ANIMATE_ITEM,CREATION,CREATE_ITEM,CRESCENDO} from "../src/bardOptions.js";
 import {spellSlotStatus} from "../src/spellSlotCore.js";
 import {getClassFeatureDefinition} from "../src/classFeatureCatalog.js";
-const {activateClassFeature,commandDancingItem,shortRestClassFeatureResources,resetClassFeatureResources}=await import("../src/classFeatureRuntime.js");
+const {resolveItemMovementProfile}=await import("../src/movementProfileItemCore.js");
+const {activateClassFeature,applyDancingSpeed,commandDancingItem,shortRestClassFeatureResources,resetClassFeatureResources}=await import("../src/classFeatureRuntime.js");
 const {pcAttackFeatureForm}=await import("../src/pcAttackFeatureFormCore.js");
 test.after(cleanup);
 const turn=(round=1,current=0)=>sdk.scene.setMetadata({[ID+"/state"]:{order:["b","a"],round,current}});
@@ -38,6 +39,53 @@ const startObject=async(n=1)=>{
   assert.equal(result.status,"applied",result.reason);
 };
 const dodges=()=>meta("a").conditions?.instances?.some(c=>c.condition==="Schivata");
+
+test("BD8h · solo cammino, una scelta nel turno della creatura, fine turno e Annulla",async()=>{
+  await setup(6);
+  await animate("a");
+  await startObject();
+  const id=dancing("a").parentEffectId;
+  const speed=mode=>resolveItemMovementProfile(items.find(i=>i.id==="a"),9,mode).speedMeters;
+  const change=meters=>applyDancingSpeed("b",id,"1:1:a",meters);
+  await assert.rejects(change(2),/3 m/);
+  await change(3);
+  assert.deepEqual([speed("walk"),speed("fly")],[12,9]);
+  await assert.rejects(change(-3),/non disponibile/);
+  await undo();
+  assert.equal(speed("walk"),9);
+  await change(-3);
+  assert.deepEqual([speed("walk"),speed("fly")],[6,9]);
+  const event={phase:"end",actorId:"a",turnKey:"1:1:a"};
+  await apply([{type:"effects:tick-boundaries",targetIds:["a","b"],boundaries:[event]}],{kind:"effects:tick-boundaries",targetIds:["a","b"],commandId:"enddance"});
+  assert.equal(speed("walk"),9);
+  await turn(2);
+  await assert.rejects(change(3),/non disponibile/);
+});
+
+test("BD8h · distanza all’apertura del turno, oggetto incapacitato e nessun ingresso tardivo",async()=>{
+  await setup(6);
+  await animate("a");
+  const target=items.find(i=>i.id==="b");
+  const id=dancing("a").parentEffectId;
+  const tick=async n=>{
+    await turn(n);
+    const start={phase:"start",turnKey:n+":0:b",actorId:"b"};
+    await apply([{type:"effects:tick-boundaries",targetIds:["a","b"],boundaries:[start]}],{kind:"effects:tick-boundaries",targetIds:["a","b"],commandId:"near"+n});
+  };
+  target.position.x=1000;
+  await tick(2);
+  items.find(i=>i.id==="b").position.x=0;
+  await assert.rejects(applyDancingSpeed("b",id,"2:0:b",3),/non disponibile/);
+  await tick(3);
+  items.find(i=>i.id==="b").position.x=1000;
+  await applyDancingSpeed("b",id,"3:0:b",3);
+  assert.equal(resolveItemMovementProfile(items.find(i=>i.id==="b"),9).speedMeters,12);
+  await undo();
+  items.find(i=>i.id==="b").position.x=0;
+  await apply([{type:"condition:add",targetIds:["a"],conditionName:"Stordito"}]);
+  await tick(4);
+  await assert.rejects(applyDancingSpeed("b",id,"4:0:b",3),/non disponibile/);
+});
 
 test("BD8g · Schivata automatica senza ordini, tiro salvezza e azione, reazione libera",async()=>{
   await setup(6);

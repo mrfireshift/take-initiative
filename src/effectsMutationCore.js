@@ -1389,6 +1389,10 @@ function applyConditionBoundaryAdjustment(states, operation) {
         delete activated.activation;
         return [activated];
       }
+      if (instance?.effectId===ANIMATE_ITEM && operation.dance?.ids?.includes(targetId)) {
+        const {turnKey,actorId}=operation.dance;
+        return [{...instance,mechanics:{...instance.mechanics,dance:{turnKey,actorId}}}];
+      }
       const expiry = instance?.expiry || {};
       if (expiry.mode !== "turn-start" && expiry.mode !== "turn-end") return [instance];
       const actorId = String(expiry.actorId || (

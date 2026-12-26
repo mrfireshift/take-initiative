@@ -2638,6 +2638,23 @@ export async function recallCompanion(sourceId,expected) {
   }
 }
 
+export async function applyDancingSpeed(sourceId,instanceId,expectedTurn,meters) {
+  const sceneEpoch=currentSceneEpoch();
+  if (await OBR.player.getRole()!=="GM") throw new Error("Comando riservato al GM.");
+  const [{danceChoice,danceOperation},items,turn]=await Promise.all([
+    import("./bardDancingItem.js"),OBR.scene.items.getItems(),currentTurnState()]);
+  const choice=danceChoice(items,turn.state,instanceId);
+  if (!choice || choice.sourceId!==sourceId || choice.key!==expectedTurn)
+    throw new Error("Danza non disponibile per questo turno.");
+  const subjects=[...new Set([choice.object,choice.target])];
+  requireAppliedEffectsMutation(await runEffectsMutation([danceOperation(choice,meters)],{sceneEpoch,kind:"class-feature",
+    sourceId:choice.object.id,targetIds:subjects.map(i=>i.id),label:"Danza · "+choice.target.name,
+    sceneMetadataPreconditions:["round","current"].map(field=>({key:STATE_KEY,field,value:turn.state[field]})),
+    metadataPatches:subjects.map(i=>({id:i.id,fields:{
+      conditions:{mode:"assert",expected:metadataFieldExpectation(i.metadata?.[META_KEY] || {},"conditions")}}}))}));
+  await refreshConditionLabels([choice.target.id]);
+}
+
 export async function commandDancingItem(sourceId,instanceId,expectedTurn,included) {
   const sceneEpoch=currentSceneEpoch();
   if (await OBR.player.getRole()!=="GM") throw new Error("Comando riservato al GM.");

@@ -1,4 +1,6 @@
 import { abilityModifier, proficiencyBonusForLevel, totalCharacterLevel } from "./abilityModifiersCore.js";
+import { currentInitiativeTurnKey } from "./turnBoundaryCore.js";
+import { reactionDistanceFunction } from "./reactionSceneContext.js";
 import { ID } from "./constants.js";
 import { hasEffectiveCondition } from "./conditionRulesCore.js";
 import { ANIMATE_ITEM, DANCING_DODGE, dancingSource } from "./bardOptions.js";
@@ -6,6 +8,47 @@ import { activeTransformation, transformationPillParts } from "./transformationF
 
 const meta=item=>item?.metadata?.[ID+"/meta"];
 const unable=item=>hasEffectiveCondition(meta(item)?.conditions?.instances ?? meta(item)?.conditions ?? [],"Incapacitato");
+
+const dance=ANIMATE_ITEM+"-danza";
+const pills=item=>meta(item)?.conditions?.instances ?? meta(item)?.conditions ?? [];
+
+// The offer belongs to the opening of this turn, even if the creatures move afterwards.
+export async function danceAtStart(items,start,grid) {
+  const target=items.find(i=>i.id===start?.actorId);
+  if (!target?.position || start?.phase!=="start" || !start.turnKey) return null;
+  const dancers=items.filter(i=>i.position && dancingSource(meta(i)) && !unable(i));
+  if (!dancers.length || !grid?.getDpi || !grid.getScale) return null;
+  const [dpi,scale]=await Promise.all([grid.getDpi(),grid.getScale()]).catch(()=>[]);
+  if (!(dpi>0 && scale?.parsed?.multiplier>0)) return null;
+  const distance=reactionDistanceFunction({dpi,scale});
+  const ids=dancers.filter(i=>i.id===target.id || (distance(i,target) ?? Infinity)<=3).map(i=>i.id);
+  return ids.length?{ids,actorId:target.id,turnKey:start.turnKey}:null;
+}
+
+export function danceChoice(items,turn,instanceId) {
+  const key=currentInitiativeTurnKey(turn);
+  if (!key) return null;
+  for (const object of items) {
+    if (!dancingSource(meta(object))) continue;
+    const link=pills(object).find(c=>c.effectId===ANIMATE_ITEM && c.parentEffectId===instanceId && c.active!==false);
+    const offer=link?.mechanics?.dance;
+    if (offer?.turnKey!==key || unable(object)) continue;
+    const target=items.find(i=>i.id===offer.actorId);
+    if (!target || (Array.isArray(pills(target)) && pills(target).some(c=>c.active!==false && c.effectId===dance))) return null;
+    return {target,object,key,sourceId:link.sourceId};
+  }
+  return null;
+}
+
+export function danceOperation({target,object,key},meters) {
+  if (![3,-3].includes(meters)) throw new Error("Scegli +3 m o −3 m.");
+  return {type:"condition:add",targetIds:[target.id],conditionName:"Danza",
+    instanceIds:{[target.id]:"dance-speed:"+key},options:{type:"automatic",manualRemoval:true,
+      effectId:dance,sourceId:object.id,sourceName:object.name,
+      mechanics:{movement:{addMeters:meters,appliesTo:["walk"],label:"Danza"},magical:true},
+      effectDetail:"Velocità a piedi "+(meters>0?"+3":"−3")+" m fino alla fine del turno.",
+      expiry:{mode:"turn-end",actor:"target",actorId:target.id,remaining:1}}};
+}
 
 export function dancingDodgeAtStart(items,start) {
   if (start?.phase!=="start" || !start.turnKey) return null;

@@ -63,8 +63,10 @@ La [prova di progressione](../../test/bardProgression.test.js) verifica l’acce
 | BD8e | Completato | Oggetto Danzante. Statistiche, PF e fine dell’effetto. |
 | BD8f | Completato | Oggetto Danzante. Iniziativa subito dopo il Bardo. |
 | BD8g | Completato | Oggetto Danzante. Ordini e Schivata. |
-| BD8h | Aperto | Oggetto Danzante. Danza. |
-| BD9 | Aperto | Eloquenza. Conservazione e trasmissione del dado, reazioni, usi e slot. |
+| BD8h | Completato | Oggetto Danzante. Danza. |
+| BD9a | Aperto | Eloquenza. Arte Oratoria e Parole Inquietanti. |
+| BD9b | Aperto | Linguaggio Universale. Azione, destinatari e slot. |
+| BD9c | Aperto | Ispirazione Infallibile e Contagiosa. Conservazione e trasmissione del dado, reazione e usi. |
 | BD10 | Aperto | Audit esteso, controlli delle due versioni, profili, dubbi e registro comune. |
 
 ## BD1 · Ispirazione
@@ -246,3 +248,9 @@ Finché il Bardo è in iniziativa, la condizione fa comparire l’oggetto al suo
 In Attive sulla scheda del Bardo compare Ordina nel suo turno. Consuma l’azione bonus, oppure si unisce a Ispirazione Bardica appena concessa. La scelta dell’azione si fa nel turno dell’oggetto. Non occorre anticipare i bersagli. Una conferma fuori turno o con costo cambiato viene respinta.
 
 Senza ordini al proprio turno l’oggetto usa Schivata. Il richiamo esistente informa sugli attacchi e sui TS di Destrezza. La console blocca un altro attacco ordinario o un’altra azione. Restano movimento e reazione. Il Bardo incapacitato lascia agire l’oggetto liberamente. [Prove](../../test/bardCreation.test.js) di turni, spesa condivisa, recupero di Schivata e Annulla. Suite e build sulle due versioni. Prova di due turni nel tracker VTT.
+
+## BD8h · Danza dell’Oggetto Danzante
+
+Il tracker controlla all’inizio del turno quali oggetti non incapacitati sono entro 3 m dalla creatura attiva. In Attive sulla scheda del Bardo compare soltanto allora la scelta di modificare la velocità a piedi di 3 m. Ignorarla lascia la velocità invariata. L’effetto termina a fine turno, non si somma a se stesso e non segue chi entra più tardi nel raggio. Una scelta si annulla dalla cronologia.
+
+[Prove di distanza, durata, cammino e volo](../../test/bardCreation.test.js). Suite e build sulle due versioni. Nel VTT verificati la scelta sull’oggetto stesso, il rallentamento e la scadenza.
