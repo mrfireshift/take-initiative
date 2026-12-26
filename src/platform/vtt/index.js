@@ -829,3 +829,10 @@ export function claimSheetEditor(ticket) {
   }}));
   return session;
 }
+
+
+export async function catalogueToken(id,name) {
+  const host=findHost();
+  if (!sheetLinks() || !host?.catalogueToken) throw Error("Catalogazione non disponibile.");
+  return host.catalogueToken(id,name);
+}

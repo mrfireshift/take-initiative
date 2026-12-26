@@ -355,3 +355,6 @@ export function monsterTokenImage() {
 // No host-initiated editor on Owlbear. It opens the local editor directly.
 export async function beginSheetEditor() { return null; }
 export function claimSheetEditor() { return null; }
+
+
+export async function catalogueToken() { return null; }

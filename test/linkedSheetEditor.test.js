@@ -61,3 +61,16 @@ test("SC-06 · un omonimo non eredita la scheda, una proiezione non rientra nei 
   assert.equal(index.byKey.size,1);
   assert.deepEqual(monsterModelsToAdopt({tokens:[{name:"Spia",card:model.card}]}),[]);
 });
+
+
+test("SC-10 · la posa ripetuta dal libro riusa il modello, non sovrascrive una modifica",async()=>{
+  const {keepSheetBook}=await import("../src/keepSheetBook.js");
+  const {store,rows}=fixture();
+  const model={name:"Guardia",key:"guard|mm",card:{monster:{ref:"Guard|MM",source:"5etools"},armorClass:15},text:null};
+  const first=await keepSheetBook(store,model);
+  assert.equal(first.status,"saved");
+  assert.deepEqual(await keepSheetBook(store,model),first);
+  await saveEditorDraft(store,{mode:"edit",base:first.current,name:model.name,card:{...model.card,armorClass:16}});
+  assert.equal((await keepSheetBook(store,model)).status,"conflict");
+  assert.equal(rows.size,1);
+});

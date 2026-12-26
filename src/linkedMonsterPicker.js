@@ -1,4 +1,5 @@
 import OBR from "@owlbear-rodeo/sdk";
+import {catalogueToken} from "#platform";
 import {ACTOR_META_KEY as K} from "./actorIdentityCore.js";
 import {createMonsterModelStore} from "./monsterModelStore.js";
 import {libraryAuthority} from "./modelAuthority.js";
@@ -42,13 +43,17 @@ export async function openAssignment({search,list,close}) {
         throw Error("Seleziona solo mostri o pedine libere. PG, PNG ricorrenti e cloni sono protetti.");
       const names=initial.map(i=>i.name||i.id).join(", ");
       const replacing=initial.some(i=>i.metadata?.[K]?.initiativeCard);
-      list.replaceChildren(message(names),message(row.name+" · CA "+(row.card.armorClass??"—")+" · PF base "+(row.card.monster?.hitPoints?.value??"—")),
-        button((hit.source==="book"?"Salva nei Dati e ":"")+(replacing?"Sostituisci statblock":"Associa statblock"),()=>void apply(hit,row)),
+      const keep=document.createElement("input");
+      keep.type="checkbox";
+      const choice=document.createElement("label");
+      choice.append(keep," Salva anche come asset");
+      list.replaceChildren(message(names),choice,message(row.name+" · CA "+(row.card.armorClass??"—")+" · PF base "+(row.card.monster?.hitPoints?.value??"—")),
+        button((hit.source==="book"?"Salva nei Dati e ":"")+(replacing?"Sostituisci statblock":"Associa statblock"),()=>void apply(hit,row,keep.checked)),
         button("Indietro",()=>{search.disabled=false;void load();}));
     } catch (error) {search.disabled=false;list.replaceChildren(message(error.message));}
     finally {busy=false;}
   }
-  async function apply(hit,row) {
+  async function apply(hit,row,keep) {
     if (busy) return;
     busy=true;
     try {
@@ -65,6 +70,14 @@ export async function openAssignment({search,list,close}) {
       if (!model) throw Error("Modello cambiato. Ripeti la ricerca.");
       const plan=planModelRefresh(model,targets,items,{assign:true});
       await publishRefresh(plan,context,true);
+      if (keep) {
+        try {
+          const outcome=await catalogueToken(ids[0],model.name);
+          if (outcome) void OBR.notification.show(outcome,"SUCCESS");
+        } catch(error) {
+          void OBR.notification.show("Statblock assegnato. Asset non creato. "+error.message,"WARNING");
+        }
+      }
       close();
     } catch(error) {
       list.replaceChildren(message(error.message));
