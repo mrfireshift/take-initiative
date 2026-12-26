@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { buildCircleArea } from "../src/aoeGeometryCore.js";
 import { ID } from "../src/constants.js";
-import { CLASS_FEATURE_CATALOG } from "../src/classFeatureCatalog.js";
+import { CLASS_FEATURE_BY_ID, CLASS_FEATURE_CATALOG } from "../src/classFeatureCatalog.js";
 import {
   CLASS_FEATURE_AREA_EFFECT_TYPE,
   classFeatureAuraEndsOnSourceCondition,
@@ -41,6 +41,37 @@ function twilightItems() {
     },
   }];
 }
+
+test("P9e · la Sentinella indica il raggio al tiro, senza lasciare bonus permanenti sui vicini", () => {
+  const id = "paladino-giuramento-delle-sentinelle-aura-della-sentinella";
+  const items = twilightItems();
+  const meta = items[0].metadata[META_KEY];
+  meta.classFeatureState.instances[0].featureId = id;
+  meta.initiative = 17;
+  const [aura] = collectActiveClassFeatureAuras(items, {
+    metaKey: META_KEY, currentRound: 1,
+    featureById: CLASS_FEATURE_BY_ID,
+    characterBuildBySourceId: new Map([["cleric", [{classId:"paladino",level:18}]]]),
+  });
+  assert.equal(aura.radiusMeters, 9);
+  for (const condition of ["Incapacitato","Paralizzato","Stordito","Privo di sensi"]) {
+    assert.ok(classFeatureAuraEndsOnSourceCondition(aura, [{id:"s",condition,active:true}]), condition);
+    assert.ok(!classFeatureAuraEndsOnSourceCondition(aura, [{id:"s",condition,active:false}]), condition);
+  }
+  const area = buildCircleArea({ x: 0, y: 0 }, { x: 6, y: 0 }, 1, { x: 0, y: 0 });
+  const ally = {id:"ally",metadata:{[META_KEY]:{attitude:"ally",initiative:12,conditions:{instances:[{
+    id:"old",condition:"Bonus all'iniziativa",active:true,targetId:"ally",sourceId:"cleric",
+    parentEffectId:"twilight-1",effectId:id+":area",type:CLASS_FEATURE_AREA_EFFECT_TYPE,effectKind:"buff",
+  }]}}}};
+  const candidates = [...items, ally].map(item=>({item,bounds:{min:{x:0,y:0},max:{x:1,y:1}}}));
+  const desiredTargetIds = classFeatureAuraTargetIds({aura,area,candidates,metaKey:META_KEY});
+  assert.deepEqual(desiredTargetIds, []);
+  const {operations} = classFeatureAuraMembershipPlan({aura,desiredTargetIds,items:[...items,ally],metaKey:META_KEY});
+  assert.equal(operations.length, 1);
+  assert.equal(operations[0].removals[0].skipClassFeatureReconcile, true);
+  assert.equal(meta.initiative, 17);
+  assert.equal(ally.metadata[META_KEY].initiative, 12);
+});
 
 test("un'aura di capacità produce membership e buff area", () => {
   const items = twilightItems();

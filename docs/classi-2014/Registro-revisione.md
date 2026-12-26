@@ -18,7 +18,7 @@ Confrontare il catalogo con PHB 2014, Xanathar e Tasha distinguendo opzioni, ver
 | Barbaro | [BA0–BA10](Completamento-Barbaro.md) conclusi. Sette cammini, 76 voci e 140 profili verificati. |
 | Ladro | [L0–L10](Completamento-Ladro.md) conclusi. Nove archetipi e 180 profili verificati. |
 | Ranger | [R0–R12](Completamento-Ranger.md) conclusi. Verificati 7 archetipi, 84 voci e 140 profili. |
-| Paladino | [P0–P9d](Completamento-Paladino.md) conclusi. Restano Aura della Sentinella, Punizione Solerte, gli effetti di Baluardo dei Mortali e la verifica P10. |
+| Paladino | [P0–P9e](Completamento-Paladino.md) conclusi. Restano Punizione Solerte, gli effetti di Baluardo dei Mortali e la verifica P10. |
 | Bardo | Maestria condivisa con il Ladro in L1. Verificare Ispirazione, Segreti Magici e fonti degli incantesimi. |
 | Chierico | Verificare domini, Incanalare Divinità, distruzione dei non morti e riposi. |
 | Druido | Verificare Forma Selvatica, circoli e recuperi. |
@@ -35,6 +35,8 @@ Le righe indicano da dove partire. Per ciascuna classe estendere il controllo a 
 - **Paladino, Aura di Conquista** · La distanza è nota, la copertura totale può dipendere da ostacoli dichiarati al tavolo. Fra applicare sempre i danni e chiedere la conferma sul turno interessato, si raccomanda la conferma con importo proposto. Evita i danni attraverso la copertura. Il GM deve verificare anche la velocità se la mappa non rappresenta una barriera.
 
 - **Paladino, P6** · Al cambio di battaglia il tracker usa lo svuotamento dell’iniziativa. Verificare i casi in cui il GM conserva lo stesso ordine. Ripetere a fine revisione i controlli sui testi privati quando l’archivio torna disponibile.
+
+- **Paladino, P9e** · Il tracker riceve totali di iniziativa e ignora quali beneficiari siano stati scelti al tiro. Si potrebbe registrare una selezione e chiedere se il bonus sia già incluso. Raccomando di lasciare la scelta al tavolo usando il cerchio per la distanza. Il giocatore deve ricordare il bonus, ma si evitano doppi conteggi, comandi aggiuntivi e riordini in combattimento.
 
 - **Paladino, P6d** · Il tavolo verifica la visibilità per Collera della Natura e gli eventuali lanci fatti fuori dal pannello durante la trasformazione.
 

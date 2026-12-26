@@ -1,3 +1,4 @@
+import { WATCHERS_AURA } from "./paladinWatchers.js";
 import { ALACRITY } from "./paladinGlory.js";
 import { CONQUEST, conquestTrigger } from "./paladinConquest.js";
 import { ANGEL } from "./paladinVengeance.js";
@@ -175,8 +176,9 @@ export function classFeatureAuraTargetIds({
 } = {}) {
   const hasTargetEffects = !!(aura?.targetEffects?.length || aura?.targetEffect);
   const hasTriggers = !!aura?.triggerPolicy?.triggers?.length;
-  // Alacrity is sampled at turn start. Clear legacy while-inside effects, keeping the circle.
-  if (aura?.featureId===ALACRITY) return [];
+  // Alacrity is sampled at turn start. Watchers choose recipients when rolling initiative at the table.
+  // Keep the circles and remove legacy continuous effects as creatures move.
+  if (aura?.featureId===ALACRITY || aura?.featureId===WATCHERS_AURA) return [];
   if (!aura || !area || (!hasTargetEffects && !hasTriggers)) return [];
   const ids = areaMembershipTargetIds({
     sourceId: aura.sourceId,

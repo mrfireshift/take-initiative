@@ -217,3 +217,11 @@ Con Leggenda attiva, Attacchi consente di trasformare un mancato con arma in un 
 L’azione, l’uso condiviso e i benefici si annullano insieme. [Prove di selezione e TS](../../test/paladinWatchers.test.js). Per Abiurare Creature Extraplanari resta il [flusso di P5c](../../test/paladinTurning.test.js) con TS su Saggezza, udito obbligatorio ed effetto interrotto dal danno sul singolo bersaglio. Restano disponibili le reazioni.
 
 Verifica nel VTT con un Paladino di 3°, uno di 20° e un Ladro 11 / Mago 9. Attivazione dalla scheda con il solo secondo Paladino selezionato, beneficio su entrambi e consumo di azione e risorsa sul primo.
+
+## P9e · Aura della Sentinella
+
+Il [privilegio di 7° livello](https://dnd5e.wikidot.com/paladin:watchers) indica sulla mappa 3 m, che diventano 9 m dal 18° da Paladino. Il cerchio si sospende per incapacità, anche derivata da altre condizioni, e ritorna al recupero. Non occorre riattivare la capacità.
+
+Alla chiamata dell’iniziativa il Paladino sceglie chi beneficia insieme a lui del suo bonus di competenza. Il tracker riceve i totali già comprensivi del bonus. Il movimento successivo non modifica l’iniziativa. Rimossi i vecchi effetti continui che indicavano il bonus a tutti gli alleati nell’area, anche dopo il tiro.
+
+[Prove di sospensione e pulizia](../../test/classFeatureAuraCore.test.js) e [soglie del raggio](../../test/paladinOathsFeatureRuntime.test.js).

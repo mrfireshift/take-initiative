@@ -131,7 +131,7 @@ test("Scacciare gli Infedeli termina con il danno; Collera della Natura non ha s
   assert.equal(vines.activation.instance.expiresRound ?? null, null);
 });
 
-test("le aure di 7° livello crescono al 18° e segnano solo gli alleati", () => {
+test("le aure di 7° livello crescono al 18°, le Sentinelle possono scegliere anche non alleati", () => {
   for (const [id, [radius7, radius18]] of Object.entries(AURAS)) {
     const value = feature(id);
     assert.equal(value.runtimeSupport.adapter, "aura", id);
@@ -139,7 +139,7 @@ test("le aure di 7° livello crescono al 18° e segnano solo gli alleati", () =>
     const late = classFeatureEffectProjection(value, "", paladin(18, value.subclassId));
     assert.equal(early.radiusMeters, radius7, id);
     assert.equal(late.radiusMeters, radius18, id);
-    assert.equal(early.membershipTargeting.filter, "friendly", id);
+    assert.equal(early.membershipTargeting.filter, id.endsWith("-aura-della-sentinella") ? "all" : "friendly", id);
   }
   const alacrity = classFeatureEffectProjection(
     feature("paladino-giuramento-di-gloria-aura-di-alacrita"),
