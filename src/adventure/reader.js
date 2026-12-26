@@ -5,7 +5,8 @@ import { openTopic } from "./topics.js";
 import { showSource } from "./sources.js";
 import { reviewBlock } from "./editions.js";
 import { candidates, choose, decision, search, linkSections } from "./workspace.js";
-import { passages, reading, contextBefore, availableReadings, joinedReadings } from "./reading.js";
+import { passages, reading, contextBefore, availableReadings, joinedReadings, priorReadings, adaptable } from "./reading.js";
+import { reviewReadings } from "./readingReview.js";
 import { customize, includeDialog } from "./customReading.js";
 import { setStar, markPassage, highlights } from "./markers.js";
 import { el, button, tool, row, hint, status, dialog, dismiss, guardDraft } from "./ui.js";
@@ -216,7 +217,7 @@ function content(app,section,base,onlyRead=false,compare=false) {
       part.append(tool("bookmark",mark?"Modifica richiamo":"Fissa un richiamo GM",
         ()=>editMark(app,base,section,i,mark),"mark-button"+(mark?" saved":"")));
     }
-    if (!compare && !section.old && ["read","quote","story","list"].includes(kind)) {
+    if (!compare && !section.old && adaptable(kind)) {
       part.append(tool("pen",kind==="read"?"Adatta la lettura":"Segna come testo da leggere",()=>customize(app,section,i),"adapt"));
     }
     if (kind==="stats" && app.query && fold(text).includes(fold(app.query))) part.open=true;
@@ -403,7 +404,8 @@ export function reader(app,panel,base,location) {
   const tab=(view,text,glyph)=>button(text,()=>app.navigate(base,view),location.view===view?"active":"",glyph);
   tabs.append(tab("read","Leggi","book"));
   const story=decision(ws,base,"story");
-  if (availableReadings(ws,story.row).length || card.inserts?.length || card.personal || location.view==="voice") {
+  const past=priorReadings(ws,story.row);
+  if (past?.pending || availableReadings(ws,story.row).length || card.inserts?.length || card.personal || location.view==="voice") {
     const read=location.view==="voice";
     const speak=tool("voice",read?"Mostra tutto":"Solo da leggere",()=>app.navigate(base,read?"read":"voice"),read?"active":"");
     speak.setAttribute("aria-pressed",String(read));
@@ -443,8 +445,27 @@ export function reader(app,panel,base,location) {
   const same=story.status==="chosen" && combat.status==="chosen" && story.row.id===combat.row.id;
   const choices=location.view==="voice"?[["Testo",story]]:same?[["Testo e incontro",story]]:[["Testo",story],["Incontro",combat]];
   for (const [k,d] of choices) {
-    if (d.status==="review" || d.status==="suspended") panel.append(el("p","alert",k+" · "+(d.status==="review"?"Nuova edizione da verificare.":"Fonte sospesa.")+" Mostro la base."));
+    if (d.status==="review" || d.status==="suspended") panel.append(el("p","alert",k+" · "+(d.status==="review"?"Nuova edizione da verificare.":"Fonte sospesa.")+
+      (location.view==="voice"?" Lettura in pausa.":" Mostro la base.")));
     else if (d.row.id!==base.id) panel.append(button(k+" · "+origin(d.row)+" › "+d.row.title,()=>app.navigate(base,"compare",d.row.id),"choice"));
+  }
+  const active=story.row;
+  const revisit=(section,prior)=>button("Rivedi lettura",()=>reviewReadings(app,base,section,prior),"","book");
+  const suspended=story.status==="review" || story.status==="suspended";
+  if (location.view==="voice" && suspended) {
+    panel.append(button("Verifica la fonte del testo",()=>app.navigate(base,"compare"),"primary","compare"));
+    return;
+  }
+  const review=(section,prior)=>panel.append(el("section","paused reading-check",
+    row(el("strong","grow alert","Lettura da verificare · "+(section.code||section.book.name)),revisit(section,prior)),
+    hint("L’edizione precedente contiene adattamenti o esclusioni. Controlla prima di leggere ad alta voce.")));
+  if (past?.pending) {
+    review(active,past);
+    if (location.view==="voice") return;
+  }
+  if (location.view!=="voice" && active.id!==base.id) {
+    const previous=priorReadings(ws,base);
+    if (previous?.pending) review(base,previous);
   }
   for (const [key,label] of [["note","Nota GM"],["personal","Testo personale"],["fact","Fatti giocati"]]) {
     if (card[key] && (location.view!=="voice" || key==="personal")) {
@@ -458,5 +479,6 @@ export function reader(app,panel,base,location) {
     panel.append(button(first.row.book.name+" · "+first.row.title,()=>app.navigate(base,"compare",first.row.id),"suggest","link",first.reason));
   }
   panel.append(content(app,story.row,base,location.view==="voice"));
+  if (past && !past.pending && location.view==="read") panel.append(revisit(active,past));
   if (step(1)) panel.append(button("Avanti · "+step(1).title,()=>app.navigate(step(1)),"next","next"));
 }

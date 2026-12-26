@@ -3,7 +3,7 @@
 // reads the model catalogue. Placement will still validate it again.
 import { decision } from "./workspace.js";
 import { itinerary, highlights } from "./markers.js";
-import { joinedReadings } from "./reading.js";
+import { joinedReadings, priorReadings } from "./reading.js";
 import { planApplies, modelWarning } from "./encounterCore.js";
 import { alternative, availability } from "./arrivals.js";
 
@@ -31,6 +31,7 @@ function review(ws,base,card,models) {
     if (choice.status==="review") issues.push(label+" · edizione da confermare");
   }
   if (card.locations?.some(p=>p.review)) issues.push("Punti da verificare sulla mappa");
+  if (priorReadings(ws,base)?.pending) issues.push("Adattamenti della lettura da verificare");
   if (highlights(ws,base).some(m=>!m.active)) issues.push("Richiami sospesi");
   if (joinedReadings(ws,base,story.row).some(m=>!m.active)) issues.push("Brani sospesi nella lettura");
   const plan=card.plan;

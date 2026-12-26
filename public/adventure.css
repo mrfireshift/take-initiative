@@ -228,6 +228,12 @@ dialog.encounter {width:min(640px,96%);grid-template-columns:minmax(0,1fr)}
 .joined .inline svg {width:13px;height:13px;vertical-align:text-top;margin-right:4px}
 .attach {margin-top:8px;font-size:var(--obrt-type-secondary)}
 .paused {padding:8px;border:1px solid var(--edge);margin:7px 0;border-radius:8px}
+.reading-check {display:grid;gap:4px}
+dialog.review-reading {width:min(580px,96%);grid-template-columns:minmax(0,1fr)}
+.review-reading .field {grid-template-columns:minmax(0,1fr)}
+.past-copy {display:grid;gap:4px;border-radius:9px;padding:8px 10px;background:var(--soft);max-height:24vh;overflow:auto}
+.past-copy .prose {margin:0;line-height:1.55;white-space:pre-wrap}
+.past-copy summary {cursor:pointer;color:var(--muted)}
 .cue {margin-bottom:6px;--tone:var(--note)}
 .selection-search {position:absolute;bottom:10px;right:20px;box-shadow:0 4px 16px #0006;z-index:4;
   display:flex;gap:4px;padding:4px;border-radius:10px;color:var(--bright);background:var(--paper);border:1px solid var(--focus)}
