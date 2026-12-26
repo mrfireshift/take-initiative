@@ -161,7 +161,7 @@ import { syncRangerCompanion } from "./classFeatureRuntime.js";
 import { UA_AWARE, awarenessPanel } from "./rangerRevisedAwareness.js";
 import { revisedAwarenessReport } from "./classFeatureRuntime.js";
 import { rangerSpellStatus, revisedSpellChange } from "./rangerSpells.js";
-import { PRESERVE_LIFE, CLERIC_HARNESS, INTERVENTION, automaticIntervention } from "./clericOptions.js";
+import { VISIONS, visionFocus, PRESERVE_LIFE, CLERIC_HARNESS, INTERVENTION, automaticIntervention } from "./clericOptions.js";
 import { clericSpellStatus } from "./clericSpells.js";
 import { bardSpellStatus } from "./bardSpells.js";
 import { paladinSpellStatus } from "./paladinSpells.js";
@@ -4732,7 +4732,19 @@ function renderClassFeatures() {
           for (const id of spiritSpells) appendFeatureControl(buildSpeciesSpellControls(consultation(feature,id),state));
         } else if (isGM && !referenceOnly && ![DIAMOND,BOLT,BURST,SHIELD,COMPANION].includes(feature.id)) {
           const adapter = String(feature.runtimeSupport?.adapter || "").trim();
-          if (adapter === "lay-on-hands") {
+          if (feature.id===VISIONS) {
+            if (classFeatureResourceRemaining(feature,state)>0 &&
+                !hasEffectiveCondition(getConditionInstances(currentMeta?.conditions || {}),"Incapacitato")) {
+              const focus=visionFocus(currentMeta?.[ID+"/concentration"]);
+              const sourceId=item.id;
+              appendFeatureControl(classFeatureButton("Medita","Visioni del Passato",async()=>{
+                const result=await askValue({title:feature.name,subject:focus?"Termini la concentrazione attuale.":"",
+                  field:{label:"Minuti · fino al punteggio di Saggezza",integer:true,min:1,max:30,value:"1"},action:"Medita"});
+                if (result===null) throw {cancelled:true};
+                return activateClassFeature({sourceId,featureId:VISIONS,meditation:{minutes:Number(result),focus}});
+              },"Meditazione iniziata."));
+            }
+          } else if (adapter === "lay-on-hands") {
             appendFeatureControl(buildLayOnHandsControls(feature, state));
           } else if (adapter === "purifying-touch") {
             appendFeatureControl(buildPurifyingTouchControls(feature));

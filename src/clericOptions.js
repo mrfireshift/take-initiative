@@ -17,8 +17,13 @@ export function destroyLimit(card) {
   return level>=17 ? 4 : level>=14 ? 3 : level>=11 ? 2 : level>=8 ? 1 : level>=5 ? 0.5 : null;
 }
 
+export const VISIONS="chierico-dominio-della-conoscenza-visioni-del-passato";
+export const visionFocus=concentration=>Object.values(concentration || {}).map(row=>row.instanceId || row.spellId || row.name).sort().join("|");
 export const PRESERVE_LIFE="chierico-dominio-della-vita-incanalare-divinita-preservare-vita";
 export function clericFeature(feature) {
+  if (feature.id===VISIONS) return {...feature,automationLevel:"assistita",trackingMode:"instant",duration:{rounds:null},
+    runtimeSupport:{status:"implemented",adapter:"visions",reason:null},
+    description:"Medita su un oggetto o sul luogo in cui ti trovi. Concentrati per almeno un minuto e fino a un numero di minuti pari al tuo punteggio di Saggezza. Il DM descrive le visioni."};
   if (feature.id==="chierico-dominio-della-vita-discepolo-della-vita") return {...feature,
     description:"Quando un incantesimo di almeno 1° livello ripristina PF, ogni creatura curata recupera anche 2 PF più il livello dell’incantesimo."};
   if (feature.id==="chierico-dominio-della-vita-guaritore-benedetto") return {...feature,

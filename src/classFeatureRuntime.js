@@ -19,7 +19,7 @@ import { CONQUERING, CONQUEROR } from "./paladinConquest.js";
 import { ABJURE, ANGEL, abjureNote } from "./paladinVengeance.js";
 import { SENTINEL, VINES, ELDER } from "./paladinAncients.js";
 import { NIMBUS } from "./paladinAura.js";
-import { PRESERVE_LIFE, DESTROY_UNDEAD } from "./clericOptions.js";
+import { VISIONS, visionFocus, PRESERVE_LIFE, DESTROY_UNDEAD } from "./clericOptions.js";
 import { TURN_UNDEAD, turnsCreatures, checkTurnedTargets, paladinSpellDC, oathTargetType } from "./paladinTurning.js";
 import { SACRED_WEAPON, consecrate } from "./sacredWeapon.js";
 import { layOnHandsRemovals } from "./paladinCleanse.js";
@@ -3479,6 +3479,7 @@ export async function activateClassFeature({
   healing = null,
   undead = null,
   majesty = null,
+  meditation = null,
   animalConfig = null,
   restoreCompanionKey = "",
   visibleTarget = false,
@@ -4457,6 +4458,20 @@ export async function activateClassFeature({
   const activationOperations = Object.keys(instancesByTarget).length
     ? [{ type: "condition:add-instances", instancesByTarget }]
     : [];
+  if (feature.id===VISIONS) {
+    const meta=sourceItem.metadata[META_KEY];
+    const minutes=meditation?.minutes;
+    if (!Number.isInteger(minutes) || minutes<1 || minutes>30) throw new Error("Indica i minuti di meditazione, al massimo pari a Saggezza.");
+    const {hasEffectiveCondition}=await import("./conditionRulesCore.js");
+    if (meditation.focus!==visionFocus(meta[CONC_META_KEY])) throw new Error("La concentrazione è cambiata.");
+    if (hasEffectiveCondition(conditionInstancesForMeta(meta),"Incapacitato")) throw new Error("Non puoi concentrarti.");
+    const {spellLifecycleOperations}=await import("./spellLifecycleOperationsCore.js");
+    const {bossConditionAppliedAt}=await import("./bossActionExecutionCore.js");
+    for (const key of [CONC_META_KEY,"conditions","initiativeCard"])
+      metadataPatches[0].fields[key]={mode:"assert",expected:metadataFieldExpectation(meta,key)};
+    activationOperations.push(...spellLifecycleOperations({casterId:sourceItem.id,targetIds:[sourceItem.id],
+      spellId:VISIONS,name:feature.name,concentration:true,turns:minutes*10,instanceId,appliedAt:bossConditionAppliedAt(turnState.state)}));
+  }
   if (feature.id===PRESERVE_LIFE) {
     const {preserveAllocations}=await import("./clericLife.js");
     const recipients=resolvedTargetIds.map(id=>currentById.get(id));

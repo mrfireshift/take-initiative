@@ -57,7 +57,11 @@ Suddividere i lotti in parti verificabili quando una meccanica coinvolge più fl
 | CH5d | Completato | Rigenerazione, Spirito Guaritore e Aura di Vita. |
 | CH5e | Completato | Debilitazione e Tocco del Vampiro. |
 | CH5f | Completato | Trasferimento di Vita. |
-| CH6 | Aperto | Conoscenza, Natura e Inganno. Durate, bersagli, concentrazione e comandi. |
+| CH6a | Completato | Conoscenze Secolari e Visioni del Passato. |
+| CH6b | Aperto | Lettura del Pensiero, TS e immunità. |
+| CH6c | Aperto | Passaggio dalla lettura a Suggestione. |
+| CH6d | Aperto | Natura. Charme, comandi e reazione. |
+| CH6e | Aperto | Inganno. Benedizione, invisibilità e duplicati. |
 | CH7 | Aperto | Guerra, Tempesta e Luce. Azioni, reazioni, danni, resistenze e aure. |
 | CH8 | Aperto | Forgia e Tomba. Potenziamenti, difese, cure e consumo degli effetti al colpo. |
 | CH9 | Aperto | Ordine, Pace e Crepuscolo, compresa la variante del tavolo. |
@@ -150,3 +154,9 @@ Con Debilitazione, al lancio e nelle azioni successive, e con Tocco del Vampiro 
 Restano le decisioni R-D1–R-D3. Il lanciatore subisce il danno intero a partire dai PF temporanei. Il bersaglio recupera il doppio più Discepolo della Vita. Se recupera PF e il Chierico resta sopra zero si applica Guaritore Benedetto. La concentrazione considera il danno intero e la riserva condivisa riceve separatamente danno e cura. A zero, gli effetti del danno restano e il DM decide come risolvere la cura personale.
 
 [Prove di esecuzione e Annulla](../../test/capRelationIntegration.test.js), [anteprime](../../test/capRelation.test.js), suite e build delle due versioni. Prova VTT con 17 danni e slot di 3°. Il lanciatore passa da 50 a 38 PF e il bersaglio da 5 a 44. Confrontati il pannello e le schede multiclasse.
+
+## CH6a · Conoscenze Secolari e Visioni del Passato
+
+Benedizioni della Conoscenza rimane sulla scheda del giocatore. Conoscenze Secolari consuma un uso di Incanalare per 100 round. Quale competenza usare è una scelta del tavolo. Per Visioni del Passato si indicano i minuti di meditazione, al massimo pari al punteggio di Saggezza che il giocatore verifica sulla propria scheda. Il numero stabilisce la durata della concentrazione. In caso di sostituzione si vede un avviso e il comando ricontrolla la concentrazione prima di consumare la risorsa. Il riposo breve o lungo ripristina l’uso.
+
+[Prove di durata, spesa, riposo e Annulla](../../test/clericKnowledge.test.js), suite e build delle due versioni. Prova VTT di tre minuti di meditazione, 30 round di concentrazione e un uso. Controllate anche le schede multiclasse di Crepuscolo e Ladro.
