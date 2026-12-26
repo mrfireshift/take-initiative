@@ -20,6 +20,8 @@ export const GRAVE_PATH="chierico-dominio-della-tomba-incanalare-divinita-verso-
 export function graveSide(attitude) {
   return ["pc","ally"].includes(attitude) ? "party" : attitude==="enemy" ? "enemy" : "";
 }
+export const GRAVE_SENTINEL="chierico-dominio-della-tomba-sentinella-alla-porta-della-morte";
+export const sentinelPool={...warPriestPool,id:GRAVE_SENTINEL+"-usi",name:"Sentinella alla Porta della Morte"};
 export const GRAVE_EYES="chierico-dominio-della-tomba-occhi-della-tomba";
 export const graveEyesPool={...warPriestPool,id:GRAVE_EYES+"-usi",name:"Occhi della Tomba"};
 export const MORTALITY="chierico-dominio-della-tomba-cerchio-di-mortalita";
@@ -87,6 +89,9 @@ export function clericFeature(feature) {
   if (feature.id===FORGE_BLESSING) return {...feature,quickActionEligible:false,
     description:"Al termine del riposo lungo tocca un’armatura o un’arma semplice o da guerra non magica. Seleziona il portatore, oppure te stesso senza selezione. L’oggetto diventa magico fino al tuo prossimo riposo lungo o alla tua morte."};
   if (feature.id===GRAVE_PATH) return {...feature,description:"Maledici una creatura visibile entro 9 m fino alla fine del tuo prossimo turno. Il primo attacco tuo o di un alleato che la colpisce la rende vulnerabile a tutti i danni di quell’attacco e termina la maledizione."};
+  if (feature.id===GRAVE_SENTINEL) return {...feature,quickActionEligible:false,
+    description:"Quando tu o un alleato che vedi entro 9 m subite un critico, puoi usare la reazione per convertirlo in un colpo normale. Usi pari al modificatore di Saggezza, minimo uno per riposo lungo.",
+    trackedResourcePoolIds:[sentinelPool.id],resourceCosts:[{poolId:sentinelPool.id,amount:1}]};
   if (feature.id===GRAVE_EYES) {
     const detail="Fino alla fine del tuo prossimo turno percepisci la posizione dei non morti entro 18 m. Escludi chi ha copertura totale o protezione dalla divinazione.";
     return {...feature,description:detail,activation:{primary:"azione"},automationLevel:"assistita",trackingMode:"active",

@@ -82,7 +82,7 @@ Suddividere i lotti in parti verificabili quando una meccanica coinvolge più fl
 | CH8f | Completato | Tomba. Verso la Tomba sugli attacchi. |
 | CH8g | Completato | Tomba. Incantesimi al lancio. |
 | CH8g2 | Completato | Tomba. Incantesimi già attivi. |
-| CH8h | Aperto | Tomba. Sentinella alla Porta della Morte. |
+| CH8h | Completato | Tomba. Sentinella alla Porta della Morte. |
 | CH8i | Aperto | Tomba. Custode delle Anime. |
 | CH9 | Aperto | Ordine, Pace e Crepuscolo, compresa la variante del tavolo. |
 | CH10 | Aperto | Audit trasversale dei domini, opzioni, importazione, riposi e dubbi residui. |
@@ -324,3 +324,9 @@ Il pannello degli incantesimi e il registro distinguono il colpo diretto dagli e
 La finestra di risoluzione e l’applicazione delle magie attive usano la maledizione sul primo colpo a segno per bersaglio. Un mancato della Lama del Disastro la lascia disponibile per il secondo colpo. L’operazione comprende anche la rimozione dell’effetto per consentire Annulla.
 
 [Prove di attacco](../../test/clericPath.test.js), suite e build delle due versioni. Nel VTT verificati 5 danni da forza diventati 10 con Arma Spirituale.
+
+## CH8h · Sentinella alla Porta della Morte
+
+L’avviso sul critico controlla l’alleato visibile entro 9 m oppure il Chierico stesso. Alla conferma ricontrolla bersaglio, portata, reazione e usi (modificatore di Saggezza, minimo uno per riposo lungo). Le console dei personaggi e dei mostri ripristinano l’esito normale. Il tiro dei danni normali rimane al tavolo.
+
+[Prove di reazione](../../test/clericSentinel.test.js), suite e build delle due versioni. Nel VTT verificati il passaggio da Critico a Colpito, la reazione e la spesa di un uso.

@@ -261,6 +261,8 @@ function protectedTargets(entry, reactor, attacker, targets, distance) {
     const level=metaOf(reactor).initiativeCard?.characterBuild?.find(c=>c.classId==="paladino")?.level;
     return targets.filter(t=>t.id!==reactor.id && within(distance,reactor,t,level>=18?9:3)===true);
   }
+  if (entry.id==="sentinel-at-deaths-door") return targets.filter(target=>target.id===reactor.id ||
+    (friendly(reactor,target) && canSeeForDodge(reactor) && within(distance,reactor,target,9)===true));
   if (entry.id==="glorious-defense") return targets.filter(target=>target.id===reactor.id ||
     (canSeeForDodge(reactor) && within(distance,reactor,target,3)===true));
   if (entry.id==="spirit-shield") return targets.filter(target=>target.id!==reactor.id && within(distance,reactor,target,9)===true);

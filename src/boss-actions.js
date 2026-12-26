@@ -1040,6 +1040,9 @@ export function bootBossActions(documentRef=document, overrides={}) {
       if (candidate.reactionId==="shadowy-dodge" && (!draft || draft.targetId!==candidate.reactorId || outcomeChoice()))
         throw new Error("Bersaglio cambiato o esito già noto.");
       const pendingAttack=draft;
+      const sentinel=candidate.reactionId==="sentinel-at-deaths-door";
+      if (sentinel && (draft?.targetId!==candidate.protectedId || outcomeChoice()!=="critical"))
+        throw new Error("Critico o bersaglio cambiato.");
       const defense=candidate.reactionId==="glorious-defense";
       if (defense && (draft?.targetId!==candidate.protectedId || outcomeChoice()!=="hit"))
         throw new Error("Il bersaglio o l’esito di Difesa Gloriosa è cambiato.");
@@ -1052,6 +1055,10 @@ export function bootBossActions(documentRef=document, overrides={}) {
         stormChoice:candidate.stormChoice,stormSave:candidate.stormSave,
         violentDamage:candidate.violentDamage,violentSave:candidate.violentSave});
       if(!result.ok){setStatus(result.message,"error");return;}
+      if (sentinel && (draft!==pendingAttack || draft?.targetId!==candidate.protectedId || outcomeChoice()!=="critical")) {
+        setStatus("Reazione spesa. Verifica il critico sul bersaglio originario.","error");
+        return;
+      }
       if (defense && (draft!==pendingAttack || draft?.targetId!==candidate.protectedId || outcomeChoice()!=="hit")) {
         setStatus(result.message+" · Bersaglio o esito cambiato. Verifica al tavolo.","warn");return;
       }

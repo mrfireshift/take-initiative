@@ -20,7 +20,7 @@ import { ABJURE, ANGEL, abjureNote } from "./paladinVengeance.js";
 import { SENTINEL, VINES, ELDER } from "./paladinAncients.js";
 import { NIMBUS } from "./paladinAura.js";
 import { forgeApplying, forgeEnding } from "./clericForge.js";
-import { GRAVE_PATH, graveSide, GRAVE_EYES, FORGE_BLESSING, CORONA, DAWN, WARDING_FLARE, IMPROVED_FLARE, TEMPEST_WRATH, DESTRUCTIVE_WRATH, CLERIC_CHANNEL, WAR_BLESSING, WAR_PRIEST, MOVE_COPY, DUPLICITY, TRICKSTER, TRICKERY_CLOAK, NATURE_MASTER, CHARM_NATURE, READ_THOUGHTS, VISIONS, visionFocus, PRESERVE_LIFE, DESTROY_UNDEAD } from "./clericOptions.js";
+import { GRAVE_SENTINEL, GRAVE_PATH, graveSide, GRAVE_EYES, FORGE_BLESSING, CORONA, DAWN, WARDING_FLARE, IMPROVED_FLARE, TEMPEST_WRATH, DESTRUCTIVE_WRATH, CLERIC_CHANNEL, WAR_BLESSING, WAR_PRIEST, MOVE_COPY, DUPLICITY, TRICKSTER, TRICKERY_CLOAK, NATURE_MASTER, CHARM_NATURE, READ_THOUGHTS, VISIONS, visionFocus, PRESERVE_LIFE, DESTROY_UNDEAD } from "./clericOptions.js";
 import { TURN_UNDEAD, turnsCreatures, checkTurnedTargets, paladinSpellDC, oathTargetType } from "./paladinTurning.js";
 import { SACRED_WEAPON, consecrate } from "./sacredWeapon.js";
 import { layOnHandsRemovals } from "./paladinCleanse.js";
@@ -5159,13 +5159,22 @@ function activeFeatureVariant(sourceItem, featureId) {
 // Missiles) marks only "Reazione usata", undoable; in combat only, and never twice.
 // visualTargetIds: the creature its clips answer, from the reaction prompt; without them, the one selected on the map.
 // element: the damage type chosen, for the clips that tell them apart.
-async function clericReactionCost(source,state,eventId,featureId) {
+async function clericReactionCost(source,state,eventId,featureId,protectedId) {
   const [{creatureCanReact},{planReactionFeatureSpend},{canSeeForDodge}]=await Promise.all([
     import("./reactionCandidatesCore.js"),import("./reactionFeatureRuntime.js"),import("./tokenSensesCore.js")]);
-  if (!state?.order?.length || !creatureCanReact(source) || !canSeeForDodge(source))
+  if (featureId===GRAVE_SENTINEL) {
+    if (!state?.order?.length || !creatureCanReact(source)) throw new Error("Serve una reazione disponibile.");
+    if (protectedId && protectedId!==source.id) {
+      const [ally]=await OBR.scene.items.getItems([protectedId]);
+      const side=graveSide(source.metadata[META_KEY]?.attitude);
+      if (!side || !ally || side!==graveSide(ally.metadata?.[META_KEY]?.attitude) || !canSeeForDodge(source) ||
+          !(await idsWithinMetersOf(source.id,[protectedId],9,true)).length)
+        throw new Error("Serve un alleato visibile entro 9 m.");
+    }
+  } else if (!state?.order?.length || !creatureCanReact(source) || !canSeeForDodge(source))
     throw new Error("Serve una reazione disponibile e devi vedere l’attaccante.");
   const cost=planReactionFeatureSpend({reactorItem:source,initiativeState:state,operationId:eventId,
-    reaction:{featureId,reactionId:featureId===TEMPEST_WRATH?"wrath-of-the-storm":"warding-flare",reactorId:source.id}});
+    reaction:{featureId,reactionId:featureId===GRAVE_SENTINEL?"sentinel-at-deaths-door":featureId===TEMPEST_WRATH?"wrath-of-the-storm":"warding-flare",reactorId:source.id}});
   if (!cost.ok) throw new Error(cost.message);
   return cost.operations;
 }
@@ -5234,8 +5243,8 @@ export async function useClassFeatureReaction({ sourceId, featureId, visualTarge
         pcAttackTargetConditionImmune(attacker,"Accecato",sourceItem))
       throw new Error("Verifica distanza dell’attaccante e immunità all’accecamento.");
   }
-  const operations=[TEMPEST_WRATH,WARDING_FLARE].includes(featureId)
-    ? await clericReactionCost(sourceItem,state,classFeatureStateOperationId("reaction"),featureId) : reaction.operations;
+  const operations=[GRAVE_SENTINEL,TEMPEST_WRATH,WARDING_FLARE].includes(featureId)
+    ? await clericReactionCost(sourceItem,state,classFeatureStateOperationId("reaction"),featureId,protectedId) : reaction.operations;
   const mutation = await runEffectsMutation(operations, {
     kind: "class-feature",
     label: `Reazione: ${feature.name}`,

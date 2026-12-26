@@ -6,7 +6,7 @@
 //   visualTargetIds: the creature the reaction answers, for its clips alone.
 // - planReactionFeatureSpend (R3b, decision E3): the same reaction and resource as operations for the attack's own
 //   command, read again at the commit, so that one Undo gives back the damage, the reaction and the resource.
-import { WARDING_FLARE, TEMPEST_WRATH } from "./clericOptions.js";
+import { GRAVE_SENTINEL, WARDING_FLARE, TEMPEST_WRATH } from "./clericOptions.js";
 import { classFeatureResourceStatus, getClassFeatureDefinition, getClassFeatureResourcePool, getEnabledClassFeatures } from "./classFeatureCatalog.js";
 import { GLORIOUS } from "./paladinGlory.js";
 import { TAIL } from "./beastForm.js";
@@ -64,8 +64,9 @@ export async function useReactionFeature({ sourceId = "", featureId = "", stormC
   try {
     if (feature.id===TEMPEST_WRATH && wrath)
       return {ok:true,feature,message:await api.tempestWrath(sourceId,visualTargetIds?.[0],wrath)};
-    if ([WARDING_FLARE,TEMPEST_WRATH].includes(feature.id)) {
-      await api.useClassFeatureReaction({sourceId,featureId,visualTargetIds,protectedId});
+    if ([GRAVE_SENTINEL,WARDING_FLARE,TEMPEST_WRATH].includes(feature.id)) {
+      await api.useClassFeatureReaction({sourceId,featureId,...(visualTargetIds ? {visualTargetIds} : {}),
+        ...(protectedId ? {protectedId} : {})});
       return {ok:true,feature,message:feature.name+" · reazione e uso segnati."};
     }
     if (feature.id===GLORIOUS && glory)
@@ -233,7 +234,7 @@ export function planReactionFeatureSpend({ spiritContext=null, damageRecords=nul
     const amount = cost.variable === true ? 1 : Math.max(1, Math.floor(Number(cost.amount) || 1));
     operations.push({ type: "class-feature:adjust-resource", operationId: `${opId}:resource`, sourceId: reactorItem.id, pool,
       characterBuild: card.characterBuild, abilityModifiers: card.abilityModifiers || null, adjustment: { delta: -amount },
-      ...(["stone-endurance","hadozee-dodge","protective-field","magic-users-nemesis","swarming-dispersal","rebuke-the-violent","wrath-of-the-storm","warding-flare"].includes(entry.id)?{requireAvailable:true}:{}) });
+      ...(["stone-endurance","hadozee-dodge","protective-field","magic-users-nemesis","swarming-dispersal","rebuke-the-violent","wrath-of-the-storm","warding-flare","sentinel-at-deaths-door"].includes(entry.id)?{requireAvailable:true}:{}) });
   }
   return { ok: true, operations, message: "" };
 }

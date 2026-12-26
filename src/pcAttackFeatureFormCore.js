@@ -63,7 +63,7 @@ import { getSpellDefinition } from "./spells-srd.js";
 import { oathCapstone, fifthSlot } from "./paladinCapstone.js";
 import { VIGILANT, WATCHERS_WILL, willSelection } from "./paladinWatchers.js";
 import { GLORIOUS } from "./paladinGlory.js";
-import { WARDING_FLARE, TEMPEST_WRATH } from "./clericOptions.js";
+import { GRAVE_SENTINEL, WARDING_FLARE, TEMPEST_WRATH } from "./clericOptions.js";
 import { isReactionClassFeature } from "./reactionTrackerCore.js";
 import { transformationTemplateOf } from "./transformationFormsCore.js";
 import { PC_TURN_ACTION_VIAS, pcNoOpportunitySpec, pcTurnActionViaKinds, pcTurnActionViaNote } from "./pcAttackTurnActionViaCore.js";
@@ -104,7 +104,7 @@ const spendCost = (feature) => (Array.isArray(feature?.resourceCosts) ? feature.
 
 // A feature the console cannot automate but whose resource it can spend (reference only, or not automated yet).
 export function pcAttackFeatureSpendable(feature) {
-  return !!feature && ![WARDING_FLARE,TEMPEST_WRATH].includes(feature.id) && !pcAttackFeatureUsable(feature) && !!spendCost(feature);
+  return !!feature && ![GRAVE_SENTINEL,WARDING_FLARE,TEMPEST_WRATH].includes(feature.id) && !pcAttackFeatureUsable(feature) && !!spendCost(feature);
 }
 
 // Spendi: the pool's uses or points, by hand (adjustClassFeatureResource, as the sheet's − button): a fixed cost, or
@@ -141,7 +141,7 @@ function reactionForm(feature, reaction = {}) {
   return {
     kind: "reaction", label: "Usa reazione", call: "reaction",
     fields: elementFields(feature),
-    note: [feature.id===WARDING_FLARE?"Spendi reazione e un uso prima dell’esito.":feature.id===TEMPEST_WRATH?"Danni al tavolo. Spendi reazione e un uso.":"Effetto da risolvere al tavolo: la console segna solo la reazione.", featureVisualHint(feature.id)].filter(Boolean).join(" "),
+    note: [feature.id===GRAVE_SENTINEL?"Spendi reazione e un uso per annullare il critico.":feature.id===WARDING_FLARE?"Spendi reazione e un uso prima dell’esito.":feature.id===TEMPEST_WRATH?"Danni al tavolo. Spendi reazione e un uso.":"Effetto da risolvere al tavolo: la console segna solo la reazione.", featureVisualHint(feature.id)].filter(Boolean).join(" "),
     disabledReason: reaction.inCombat !== true ? "Fuori dal combattimento: nessuna reazione da segnare."
       : reaction.used === true ? "Reazione già usata in questo round." : "",
   };
