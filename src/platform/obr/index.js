@@ -6,6 +6,15 @@ import { normalizeCapabilities } from "../capabilityNames.js";
 
 export const platformName = "obr";
 
+export function privateMap() { return null; }
+
+// Only this GM's profile in this room. Nothing is written to Owlbear metadata.
+export async function adventureArchive(room, player) {
+  if (!room || !player) throw Error("Stanza o profilo GM non disponibile.");
+  const { openLocalArchive } = await import("./adventureArchive.js");
+  return openLocalArchive(room, player);
+}
+
 const CAPABILITIES = normalizeCapabilities({});
 
 export function capabilities() {

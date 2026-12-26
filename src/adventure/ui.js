@@ -1,0 +1,92 @@
+export const byId = id => document.getElementById(id);
+export function el(tag, cls, ...children) {
+  const node = document.createElement(tag);
+  if (cls) node.className = cls;
+  node.append(...children.filter(item => item != null && item !== false));
+  return node;
+}
+
+const icons = {
+  index:"M3 5h18M3 12h18M3 19h18M9 5v14",
+  prev:"m15 5-7 7 7 7", next:"m9 5 7 7-7 7",
+  back:"M20 12H4m7-7-7 7 7 7",
+  star:"M12 2.5 15 9l7 .8-5.2 4.9 1.4 7L12 18l-6.2 3.7 1.4-7L2 9.8 9 9Z",
+  pin:"M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0M15 10a3 3 0 1 1-6 0 3 3 0 1 1 6 0",
+  compare:"M10 4H3v16h7zm4 0h7v16h-7z",
+  pen:"m4 16 12-12 4 4L8 20H4zm9-9 4 4",
+  book:"M12 6C9 4 5 4 2 5v14c3-1 7-1 10 1 3-2 7-2 10-1V5c-3-1-7-1-10 1v14",
+  swords:"m3 3 4 1 12 13-2 2L4 7Zm12 18 6-6m-2 4 2 2M14 8l3-4 4-1-1 4-4 4m-6 3-5 5m4 2-6-6m2 4-2 2",
+  search:"M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0zm-2 5 6 6",
+  close:"m6 6 12 12M6 18 18 6",
+  add:"M12 4v16M4 12h16",
+  check:"M4 12l5 5L20 6",
+  link:"m9 15 6-6m-4-3 2-2a5 5 0 0 1 7 7l-2 2M6 11l-2 2a5 5 0 0 0 7 7l2-2",
+};
+export function icon(name) {
+  const make = tag => document.createElementNS("http://www.w3.org/2000/svg",tag);
+  const svg = make("svg"), path = make("path");
+  svg.setAttribute("viewBox","0 0 24 24");
+  svg.setAttribute("aria-hidden","true");
+  path.setAttribute("d",icons[name]);
+  svg.append(path);
+  return svg;
+}
+
+export function button(text, fn, cls="", glyph="", title="") {
+  const node = el("button",cls,glyph && icon(glyph),text);
+  node.type = "button";
+  if (title) { node.title = title; if (!text) node.setAttribute("aria-label",title); }
+  node.onclick = run(fn);
+  return node;
+}
+export const tool = (glyph, title, fn, cls="") => button("", fn,"icon "+cls,glyph,title);
+
+export function select(label, options, value, fn) {
+  const menu = el("select");
+  menu.setAttribute("aria-label",label);
+  for (const [id,text] of options) menu.append(new Option(text,id,false,id===value));
+  menu.onchange = run(()=>fn(menu.value));
+  return menu;
+}
+
+let timer;
+export function status(text, error=false) {
+  const target=byId("status");
+  const modal=byId("modal");
+  if (modal.open) {
+    let message=modal.querySelector("[role=status]");
+    if (!message) { message=el("div","");message.role="status";modal.append(message); }
+    message.textContent=text;
+    message.className=error?"error":"";
+    message.scrollIntoView({block:"nearest"});
+    return;
+  }
+  clearTimeout(timer);
+  target.className=error?"error":"";
+  target.textContent=text;
+  if (text) timer=setTimeout(()=>{target.textContent="";},error?8500:2800);
+}
+export const run = fn => async (...args) => {
+  try { return await fn(...args); }
+  catch(e) { status(e?.message || "Operazione non riuscita.",true); }
+};
+export const hint = text => el("p","hint",text);
+export const row = (...items) => el("div","row",...items);
+export function dialog(title, ...children) {
+  const modal=byId("modal");
+  const heading=el("h2","grow",title);
+  heading.id="modal-heading";
+  modal.replaceChildren(row(heading,tool("close","Chiudi finestra",()=>modal.close())),...children);
+  if (!modal.open) modal.showModal();
+  modal.scrollTop=0;
+  return modal;
+}
+export const dismiss = ()=>byId("modal").close();
+export function download(filename,text) {
+  const href=URL.createObjectURL(new Blob([text],{type:"application/octet-stream"}));
+  const link=el("a");
+  link.href=href;
+  link.download=filename;
+  link.click();
+  setTimeout(()=>URL.revokeObjectURL(href),30000);
+}

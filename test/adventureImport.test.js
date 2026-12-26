@@ -1,0 +1,57 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { parseAdventure, roomCode, fold } from "../src/adventure/import.js";
+
+test("fonte strutturata, ordine, riquadri, riferimenti e origini", () => {
+  const chapters = [{ type:"section", name:"La torre", id:"chapter", page:22, entries:[
+    "Introduzione",
+    { type:"entries", id:"first", name:"B12a. Cortile", page:23, entries:[
+      {type:"insetReadaloud", entries:["Vento."]},
+      "Due {@creature Scout|HB|esploratori}. {@area B13|next|x} {@dc 13}",
+      {type:"entries", name:"Tesoro", entries:["Una chiave."]},
+    ]},
+    { type:"entries", name:"B13. Solaio", id:"next", entries:["Fine."] },
+  ]}];
+  const rows = parseAdventure(JSON.stringify({adventureData:[{data:chapters}]}), "json");
+  assert.equal(rows.length, 3);
+  assert.deepEqual(rows[1].trail, ["La torre"]);
+  assert.equal(rows[1].page, 23);
+  assert.equal(rows[1].code, "B12A");
+  const [box, text, treasure] = rows[1].blocks;
+  assert.equal(box.kind, "read");
+  assert.equal(text.text, "Due esploratori. B13 CD 13");
+  assert.deepEqual(text.creatures, [{name:"Scout", book:"HB", label:"esploratori"}]);
+  assert.deepEqual(text.refs, [{label:"B13", to:"next"}]);
+  assert.match(treasure.text, /Tesoro/);
+  assert.equal(rows[2].native, "next");
+});
+
+test("Markdown misto, HTML inerte, scena esplicita, varianti per numero giocatori", () => {
+  const rows = parseAdventure([
+    "# X1. Visita", "## Nel cortile", '<span class="citation"><em>Scene in Area B12a.</em></span>',
+    '<div class="description">', "<p>Una <em>porta</em> &amp; pioggia.</p>", "</div>",
+    "Ritorno a B13.", "> [!combat]- **Patto**", "> | |3 Players|4 Players|", "> |-|-|-|", "> |Guard|1|2|",
+    "", "### Scala", "> [!secret] Chiave", "> Nascosta", "", "<script>throw 1</script><img src=x onerror=alert(1)>",
+  ].join("\r\n"), "md");
+  assert.equal(rows.length, 3);
+  assert.equal(rows[1].line, 2);
+  assert.equal(rows[1].blocks[0].kind, "reference");
+  assert.equal(rows[1].blocks[1].kind, "read");
+  assert.equal(rows[1].blocks[1].text, "Una porta & pioggia.");
+  assert.equal(rows[1].blocks[3].kind, "combat");
+  assert.deepEqual(rows[1].blocks[3].groups, [{ name:"Guard", counts:{"3":1,"4":2} }]);
+  assert.equal(rows[2].blocks[0].kind, "secret");
+  assert.doesNotMatch(JSON.stringify(rows), /throw 1|onerror/);
+});
+
+test("titoli omonimi, accentazione, testo libero e limiti", () => {
+  assert.equal(fold("CITTÀ"), "citta");
+  assert.equal(roomCode("A3b — Camera"), "A3B");
+  assert.equal(roomCode("Nel corridoio A3b"), "");
+  assert.equal(parseAdventure("Uno\n\nDue", "txt")[0].blocks.length, 2);
+  assert.equal(parseAdventure("# A\n# A", "md").length, 2);
+  assert.throws(() => parseAdventure('{"__proto__":{}}', "json"));
+  assert.throws(() => parseAdventure(" ", "md"));
+  assert.throws(() => parseAdventure("<script>bad()</script>", "md"));
+  assert.throws(() => parseAdventure("[".repeat(80) + "0" + "]".repeat(80), "json"));
+});

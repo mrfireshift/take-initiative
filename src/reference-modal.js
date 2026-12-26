@@ -120,6 +120,20 @@ OBR.onReady(() => {
   const sourceFilter = document.getElementById("sources");
   const close = document.getElementById("close");
   const manualsButton = document.getElementById("manuals");
+  void OBR.player.getRole().then(role => {
+    if (role !== "GM" || !manualsButton) return;
+    const adventure = document.createElement("button");
+    adventure.type = "button";
+    adventure.className = "packs-toggle";
+    adventure.textContent = "Avventura";
+    adventure.title = "Taccuino privato · Alt+J";
+    adventure.onclick = async () => {
+      const { openAdventure } = await import("./adventure/open.js");
+      await openAdventure();
+      closeReferencePopover();
+    };
+    manualsButton.before(adventure);
+  }).catch(() => {});
   const tabs = Array.from(document.querySelectorAll("[data-tab]"));
   if (!results || !detail || !search) return;
 

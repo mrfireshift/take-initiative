@@ -11,6 +11,22 @@ import { RECORDS_MOVED_NOTICE, moveBrowserRecords, recordDatabasePlace } from ".
 
 export const platformName = "vtt";
 
+// Contract 1.59, optional. A missing bridge leaves the SDK's manual centre.
+export function privateMap() {
+  const host=findHost();
+  const map=host && !hostContractError(host) && host.privateMap;
+  return map && ["current","pick","focus","pins","cancel"].every(k=>typeof map[k]==="function") ? map : null;
+}
+
+// The notebook is not an asset or a scene key. No browser fallback on a VTT
+// without the GM's campaign memory (also covers a player or table window).
+export async function adventureArchive() {
+  const memory = hasCapability("serverStorage") && findHost()?.memory;
+  const archive = await memory?.open?.("campaign", "take-initiative-vtt/adventure");
+  if (!archive?.readVersioned || !archive?.compareWrite) throw Error("Serve la memoria privata del GM con controllo della revisione.");
+  return archive;
+}
+
 // LA-D45, host 1.54. An older host has only the ordinary text store and the books.
 export function placedMonsterText(id, key) {
   const host = findHost();

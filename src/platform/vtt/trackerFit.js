@@ -31,6 +31,7 @@ html.${FIT_CLASS}.ti-projection [data-fit-part="list"] { scrollbar-width: none !
 
 // The smallest window each view fills without cutting anything (the compact one as tall as it asks).
 export function fitMinimum(view, height) {
+  if (view === "adventure") return { width: 380, height: 340 };
   // Both party tabs scroll their own list. Leave space for the names beside the six scores.
   if (view === "data") return { width: 540, height: 340 };
   if (view === "history") return { width: 420, height: 440 };

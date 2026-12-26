@@ -865,6 +865,9 @@ OBR.onReady(async () => {
     await removeDataCenterTool().catch((error) => {
       console.warn("[data-center] tool bootstrap:", error?.message || error);
     });
+    void import("./adventure/open.js").then(({ mountAdventure }) => mountAdventure()).catch(() => {
+      console.warn("[avventura] Strumento non disponibile.");
+    });
     // Registra Undo per ultimo tra i tool custom dell'estensione,
     // così Owlbear lo colloca in fondo alla sezione dei tool custom.
     await mountCardPeekTool().catch((error) => {

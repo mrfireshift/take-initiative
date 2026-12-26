@@ -116,6 +116,7 @@ export default defineConfig(({ mode }) => {
         spellsModal: path.resolve(process.cwd(), "spells-modal.html"),
         spellUnifiedPanel: path.resolve(process.cwd(), "spell-unified-panel.html"),
         referenceModal: path.resolve(process.cwd(), "reference-modal.html"),
+        adventure: path.resolve(process.cwd(), "adventure.html"),
         quickHpModal: path.resolve(process.cwd(), "quick-hp-modal.html"),
         groupRest: path.resolve(process.cwd(), "group-rest.html"),
         partyGlance: path.resolve(process.cwd(), "party-glance.html"),

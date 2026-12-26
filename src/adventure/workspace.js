@@ -1,0 +1,229 @@
+// The notebook owns decisions, never the active encounter or the map. Originals have
+// immutable, content-addressed keys. Derived text, search and backlinks are rebuilt.
+import { parseAdventure, fold, codesIn } from "./import.js";
+
+const uid = () => crypto.randomUUID();
+const empty = () => ({schema:1, books:[], cards:{}, last:"", party:4});
+const hash = async text => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)))]
+  .map(byte => byte.toString(16).padStart(2,"0")).join("");
+const uuid = value => typeof value === "string" && /^[a-f0-9-]{36}$/.test(value);
+const hex = value => typeof value === "string" && /^[a-f0-9]{64}$/.test(value);
+const valid = ok => { if (!ok) throw Error("Taccuino non valido o incompleto."); };
+
+export async function prepareSource(filename, text) {
+  const format = filename.split(".").at(-1).toLowerCase();
+  const rows = parseAdventure(text, format);
+  return {filename, name:filename.replace(/\.[^.]+$/, "").slice(0,100), format, text, rows, digest:await hash(text)};
+}
+
+const identity = row => row.native ? "id:" + row.native : "path:" + JSON.stringify([...row.trail,row.title].map(fold));
+
+function occurrences(rows) {
+  const result = new Map();
+  for (const row of rows) {
+    const key = identity(row);
+    result.set(key, result.has(key) ? null : row);
+  }
+  return result;
+}
+
+export function assignIds(before, after) {
+  const was = occurrences(before), now = occurrences(after);
+  return after.map(row => {
+    const key = identity(row);
+    return now.get(key) && was.get(key)?.id || uid();
+  });
+}
+
+export function bookRows(ws, book, digest = book.head) {
+  const version = book.editions.find(e => e.digest === digest);
+  if (!version) throw Error("Edizione non disponibile.");
+  const parts = ws.parsed.get(digest);
+  valid(parts?.length === version.ids.length);
+  return parts.map((row,i) => ({...row, book, digest, id:version.ids[i], index:i, old:digest !== book.head}));
+}
+
+function index(state, parsed) {
+  const rows = new Map(), current = [], targets = new Map(), codes = new Map();
+  // Old, unmatched sections stay reachable from annotations and explicit history.
+  for (const book of state.books) {
+    for (const edition of book.editions) {
+      if (edition.digest === book.head) continue;
+      for (const row of bookRows({parsed}, book, edition.digest)) rows.set(row.id, row);
+    }
+    for (const row of bookRows({parsed}, book)) {
+      rows.set(row.id, row);
+      row.body = fold(row.blocks.map(b=>b.text).join("\n"));
+      row.label = fold(row.title);
+      row.mentions = new Set(codesIn(row.body));
+      row.direct = new Set(row.blocks.filter(b=>b.kind==="reference").flatMap(b=>codesIn(b.text)));
+      if (row.code) {
+        const key = book.id + "/" + row.code;
+        codes.set(key, codes.has(key) ? null : row);
+      }
+      for (const id of [row.native, ...row.blocks.map(b=>b.native)].filter(Boolean)) {
+        const key = book.id + "/" + id;
+        targets.set(key, targets.has(key) ? null : row);
+      }
+      current.push(row);
+    }
+  }
+  return {rows, current, targets, codes, parsed};
+}
+
+export function search(ws, query, source = "", kind = "") {
+  const term = fold(query);
+  const words = term.split(/\s+/).slice(0,12);
+  const hits = [];
+  for (const row of ws.current) {
+    if (!row.book.enabled || source && row.book.id !== source) continue;
+    const card = ws.state.cards[row.id];
+    if (kind && !row.blocks.some(b => b.kind === kind)) continue;
+    const notes = fold([card?.note, card?.fact, card?.personal].join(" "));
+    if (!words.every(w => row.label.includes(w) || row.body.includes(w) || notes.includes(w))) continue;
+    const rank = !term ? 0 : row.label === term || row.code === term.toUpperCase() ? 5 :
+      row.label.startsWith(term) ? 4 : row.label.includes(term) ? 3 : notes.includes(term) ? 2 : row.body.includes(term) ? 1 : 0;
+    hits.push({row,rank});
+  }
+  return hits.sort((a,b)=>b.rank-a.rank).map(h=>h.row);
+}
+
+export function candidates(ws, base) {
+  const results = [];
+  const own = ws.state.cards[base.id] ?? {};
+  for (const row of ws.current) {
+    if (!row.book.enabled || row.id === base.id) continue;
+    const back = ws.state.cards[row.id]?.links?.includes(base.id);
+    const linked = own.links?.includes(row.id) || back;
+    const twin = base.code && base.code === row.code;
+    const direct = row.direct.has(base.code) || base.direct?.has(row.code);
+    const mention = row.mentions.has(base.code) || base.mentions?.has(row.code);
+    const title = row.label === base.label;
+    if (!linked && (row.book.id === base.book.id || !(twin || direct || mention || title) || own.skipped?.includes(row.id))) continue;
+    const reason = linked ? "Collegamento GM" : direct ? "Riferimento diretto" : twin ? "Stesso codice" : title ? "Titolo uguale" : "Citazione nel testo";
+    results.push({row, linked:!!linked, reason, rank:linked ? 5 : direct ? 4 : twin ? 3 : title ? 2 : 1});
+  }
+  return results.sort((a,b)=>b.rank-a.rank);
+}
+
+// References include both premises. A new edition never silently changes a GM decision.
+export function choose(card, field, base, other) {
+  if (!other) { delete card[field]; return; }
+  card[field] = {id:other.id, base:base.digest, digest:other.digest};
+}
+export function decision(ws, base, field) {
+  const selection = ws.state.cards[base.id]?.[field];
+  if (!selection) return {status:"base", row:base};
+  const row = ws.rows.get(selection.id);
+  if (!row?.book.enabled) return {status:"suspended", row:base};
+  if (base.old || row.old || base.digest !== selection.base || row.digest !== selection.digest) return {status:"review", row:base};
+  return {status:"chosen", row};
+}
+
+function validate(state) {
+  if (state?.schema !== 1) throw Error("Versione del taccuino non supportata. Aggiorna Take Initiative.");
+  valid(Array.isArray(state.books) && state.books.length <= 100 && state.cards && typeof state.cards === "object" && !Array.isArray(state.cards));
+  const owned = new Map(), digests = new Set(), books = new Set();
+  for (const book of state.books) {
+    valid(uuid(book.id) && !books.has(book.id) && typeof book.name === "string" && typeof book.enabled === "boolean");
+    books.add(book.id);
+    valid(Array.isArray(book.editions) && book.editions.some(v=>v.digest === book.head));
+    for (const v of book.editions) {
+      valid(hex(v.digest) && !digests.has(v.digest) && typeof v.filename === "string" && Number.isFinite(v.at));
+      digests.add(v.digest);
+      valid(Array.isArray(v.ids) && v.ids.length <= 10000 && new Set(v.ids).size === v.ids.length);
+      for (const id of v.ids) {
+        valid(uuid(id) && (!owned.has(id) || owned.get(id) === book.id));
+        owned.set(id, book.id);
+      }
+    }
+  }
+  for (const [id,card] of Object.entries(state.cards)) {
+    valid(owned.has(id) && card && typeof card === "object" && !Array.isArray(card));
+    for (const field of ["note","fact","personal"]) valid(card[field] == null || typeof card[field] === "string");
+    for (const field of ["links","skipped"]) valid(card[field] == null || Array.isArray(card[field]) && card[field].every(key=>owned.has(key)));
+    for (const field of ["story","combat"]) {
+      const c = card[field];
+      valid(!c || owned.has(c.id) && digests.has(c.base) && digests.has(c.digest));
+    }
+    valid(!card.locations || Array.isArray(card.locations) && card.locations.every(p => p && typeof p.scene==="string" &&
+      typeof p.floor==="string" && Number.isFinite(p.x) && Number.isFinite(p.y)));
+    valid(!card.roster || Array.isArray(card.roster) && card.roster.length <= 100 && card.roster.every(r =>
+      typeof r.key==="string" && Number.isInteger(r.count) && r.count>0 && r.count<=50));
+  }
+  return digests;
+}
+
+async function unpack(state, sources) {
+  const wanted = validate(state);
+  valid(sources && Object.keys(sources).length === wanted.size);
+  const parsed = new Map();
+  for (const book of state.books) for (const v of book.editions) {
+    const text = sources[v.digest];
+    if (typeof text !== "string" || await hash(text) !== v.digest) throw Error("Verifica di integrità della fonte fallita.");
+    parsed.set(v.digest, parseAdventure(text, v.format));
+  }
+  return index(state, parsed);
+}
+
+export async function restoreNotebook(ws, copy) {
+  if (ws.state.books.length) throw Error("Ripristino solo in un taccuino vuoto.");
+  valid(copy?.type === "ti-notebook");
+  const next = await unpack(copy.state, copy.sources);
+  return ws.commit(copy.state, copy.sources, next);
+}
+
+export async function openNotebook(store) {
+  let {rev, entries} = await store.readVersioned();
+  const data = new Map(entries);
+  const state = data.has("notebook") ? data.get("notebook") : empty();
+  data.delete("notebook");
+  const sources = Object.fromEntries(data);
+  const ws = {
+    state, ...await unpack(state, sources),
+    export() { return {type:"ti-notebook", state:structuredClone(ws.state), sources:{...sources}}; },
+    original(digest) { return sources[digest]; },
+    async commit(next, add, catalog) {
+      validate(next);
+      if (ws.saving) throw Error("Salvataggio in corso. Riprova tra un istante.");
+      ws.saving = true;
+      try {
+        const changes = Object.entries(add).map(([key,value])=>({key,value}));
+        changes.push({key:"notebook",value:next});
+        const result = await store.compareWrite(rev,changes);
+        if (result.status !== "ok") throw Error("Taccuino cambiato altrove. Copia eventuali appunti e riapri Avventura.");
+        rev = result.rev;
+        ws.state = next;
+        Object.assign(sources, add);
+        Object.assign(ws, catalog);
+      } finally { ws.saving = false; }
+    },
+    async edit(change) {
+      const next = structuredClone(ws.state);
+      change(next);
+      const catalog = JSON.stringify(next.books) === JSON.stringify(ws.state.books) ? null : index(next, ws.parsed);
+      await ws.commit(next,{},catalog);
+    },
+    async install(source, target = "") {
+      if (ws.parsed.has(source.digest)) throw Error("Questa edizione è già presente.");
+      const next = structuredClone(ws.state);
+      let book = next.books.find(b=>b.id === target);
+      if (!book) {
+        valid(!target);
+        book = {id:uid(), name:source.name, enabled:true, editions:[]};
+        next.books.push(book);
+      }
+      const before = book.head ? bookRows(ws,book) : [];
+      const ids = assignIds(before, source.rows);
+      const {filename, format, digest} = source;
+      book.editions.push({filename, format, digest, ids, at:Date.now()});
+      book.head = digest;
+      book.enabled = true;
+      next.last = ids[0];
+      const parsed = new Map(ws.parsed).set(digest, source.rows);
+      await ws.commit(next,{[digest]:source.text}, index(next,parsed));
+      return book;
+    },
+  };
+  return ws;
+}
