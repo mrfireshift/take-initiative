@@ -46,7 +46,7 @@ Suddividere i lotti in parti verificabili quando una meccanica coinvolge più fl
 | CH1a | Completato | Correggere il raggio della Tomba e verificare le 120 concessioni. |
 | CH1b | Completato | Libro, rituali, preparazione e lista facoltativa. |
 | CH2a | Completato | Riserva condivisa, recuperi e opzione per lo slot. |
-| CH2b | Aperto | Intervento Divino. |
+| CH2b | Completato | Intervento Divino. |
 | CH3 | Aperto | Scacciare e Distruggere Non Morti. GS, TS, durata, danni, reazioni e casi da confermare al tavolo. |
 | CH4 | Aperto | Colpo Divino, Incantesimi Potenti e alternativa di Tasha. Tipo, origine, limiti e multiclasse. |
 | CH5 | Aperto | Vita. Distribuire 30 PF al 6° livello con un solo Annulla, poi verificare le cure da incantesimi. |
@@ -77,3 +77,9 @@ Il limite di preparazione deriva da livello da Chierico e Saggezza, minimo uno. 
 L’opzione di Tasha dal 2° usa la stessa scelta di slot del Paladino. Compare quando uno slot speso è recuperabile entro metà della competenza totale arrotondata per eccesso. Se ne manca uno solo, il pulsante lo indica direttamente. Si spendono l’azione bonus, un uso di Incanalare e uno dell’opzione. Le due riserve del Chierico hanno uno, due e tre usi al 2°, 6° e 18° livello. Solo Incanalare torna anche al riposo breve.
 
 [Prove di riserve, Annulla, riposi e Patto](../../test/clericChannel.test.js), build e suite delle due versioni. Prova VTT con Vita 6, Crepuscolo 17/Paladino 3 e Ladro 11/Mago 9. Verificati slot recuperato, spesa e assenza di comandi sulle schede senza opzione.
+
+## CH2b · Intervento Divino
+
+Il GM indica l’esito fisico quando è richiesta l’azione. Al 20° da Chierico il successo è automatico. Il fallimento consuma l’uso fino al riposo lungo. Il successo attiva un’attesa in Attive che il GM termina al passaggio di sette giorni di gioco. Il tempo della campagna non è desumibile dal numero di riposi. La natura dell’aiuto resta al tavolo.
+
+[Prove di esito, riposi e Annulla](../../test/clericIntervention.test.js), console, suite e build delle due versioni. Prova VTT con Vita 20, Crepuscolo 17/Paladino 3 e Ladro 11/Mago 9. Verificati successo automatico, entrambi gli esiti al 17° e durata manuale.

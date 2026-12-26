@@ -6,6 +6,7 @@ import { SHIELD } from "./monkOptions.js";
 import { sunShieldOff } from "./monkDefenseCore.js";
 import { monkBonusPlan } from "./monkTurn.js";
 import { TIRELESS } from "./rangerOptions.js";
+import { INTERVENTION, automaticIntervention } from "./clericOptions.js";
 import { CONTAGIOUS, SPEECH, ANIMATE_ITEM, creationMinimum, CREATE_ITEM, creationSlots, creationPayment } from "./bardOptions.js";
 import { featureVisualHint } from "./featureScores.js";
 import { PRIMEVAL } from "./rangerAwareness.js";
@@ -52,6 +53,14 @@ export function featureChoices(feature,state,context) {
     (v,actor,targetIds)=>targetIds.length!==1?invalid(oneTarget)
       :activate(actor,{targetIds,visibleTarget:true,protectedTarget:v.protectedTarget===true}),
     {selectionTargets:true,resetOnTarget:["visibleTarget","protectedTarget"],disabledReason:remaining});
+  if(id===INTERVENTION) {
+    if (active || remaining) return {kind:"reference",fields:[],label:"",
+      note:active?"Attendi sette giorni di gioco.":"Serve un riposo lungo."};
+    const automatic=automaticIntervention(card);
+    return choiceForm("Intervento",automatic?[]:[selectChoice("result","Esito",[["success","Successo"],["failure","Fallimento"]])],
+      automatic?"Successo automatico.":"Successo se il d100 non supera il livello da Chierico.",
+      (v,actor)=>activate(actor,{mode:automatic?"success":v.result}));
+  }
   if(id===CONTAGIOUS) {
     const dice=active || state.active?.["bardo-ispirazione-bardica"]?.length;
     const blocked=remaining || reactionBlock(reaction) || (!dice && "Serve un dado di Ispirazione già concesso.");

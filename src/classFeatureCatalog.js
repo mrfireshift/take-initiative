@@ -37,7 +37,7 @@ import { FEATS, FEATS_FIELD, FEAT_FEATURES, FEAT_RESOURCE_POOLS, FEAT_THEME, fea
   featFeaturesForProfile, sanitizeFeats } from "./featCatalog.js";
 import { SPELL_SLOT_RESOURCE_POOLS } from "./spellSlotCore.js";
 import { LAND_CHOICE, LAND_CIRCLE, landSpellsByLevel } from "./landCircleSpells.js";
-import { optionalClericFeatures, clericHarnessPool } from "./clericOptions.js";
+import { optionalClericFeatures, clericHarnessPool, clericFeature, interventionPool } from "./clericOptions.js";
 import { creationFeature, optionalBardFeatures } from "./bardOptions.js";
 import { whisperFeature, shadowPool } from "./bardWhispers.js";
 import { swordFeature } from "./bardSwords.js";
@@ -65,7 +65,7 @@ const CLASS_FEATURE_ENDS_ON_ATTACK = Object.freeze({
   "ladro-lama-spirituale-velo-psichico": "damage-or-save",
 });
 export const CLASS_FEATURES = Object.freeze(
-  [...catalog.features, ...OPTIONAL_WARLOCK_FEATURES, ...optionalMonkFeatures, ...optionalBarbarianFeatures, optionalAim, ...optionalRangerFeatures, ...optionalPaladinFeatures, ...optionalBardFeatures, ...optionalClericFeatures, ...ironChoices, ...additionalManeuvers, ...optionalFighterFeatures].map(withWarlockRules).map(withMonkRules).map(withFighterRules).map(withRuneRules).map(withPsiRules).map(withBeastRules).map(withWildRules).map(withRogueRules).map(withPrimevalAwareness).map(withCompanionRules).map(withGloomRules).map(withHunterSense).map(withFeyMagic).map(withSwarmRules).map(withDivineSense).map(withPaladinHealth).map(withTurning).map(withAncients).map(withConquest).map(withRedemption).map(withGlory).map(withWatchers).map(withBardSongs).map(swordFeature).map(whisperFeature).map(creationFeature).map((feature) => Object.freeze(
+  [...catalog.features, ...OPTIONAL_WARLOCK_FEATURES, ...optionalMonkFeatures, ...optionalBarbarianFeatures, optionalAim, ...optionalRangerFeatures, ...optionalPaladinFeatures, ...optionalBardFeatures, ...optionalClericFeatures, ...ironChoices, ...additionalManeuvers, ...optionalFighterFeatures].map(withWarlockRules).map(withMonkRules).map(withFighterRules).map(withRuneRules).map(withPsiRules).map(withBeastRules).map(withWildRules).map(withRogueRules).map(withPrimevalAwareness).map(withCompanionRules).map(withGloomRules).map(withHunterSense).map(withFeyMagic).map(withSwarmRules).map(withDivineSense).map(withPaladinHealth).map(withTurning).map(withAncients).map(withConquest).map(withRedemption).map(withGlory).map(withWatchers).map(withBardSongs).map(swordFeature).map(whisperFeature).map(creationFeature).map(clericFeature).map((feature) => Object.freeze(
     Object.hasOwn(CLASS_FEATURE_ENDS_ON_ATTACK, feature?.id) ? { ...feature, endsOnAttack: CLASS_FEATURE_ENDS_ON_ATTACK[feature.id] } : feature))
 );
 export const TECHNIQUES = Object.freeze(techniqueOptions(CLASS_FEATURES).map(Object.freeze));
@@ -76,7 +76,7 @@ export const CLASS_FEATURE_SUBCLASSES = Object.freeze(
   (Array.isArray(catalog.subclasses) ? catalog.subclasses : []).map(Object.freeze)
 );
 export const CLASS_FEATURE_RESOURCE_POOLS = Object.freeze(
-  [...catalog.resourcePools.filter(pool=>pool.id!==STORM+"-usi").map(rogueRecovery).map(bardRecovery), shadowPool, majestyPool, ...runePools(CLASS_FEATURES), ...psiPools, huntPool, bolsterRecipientPool, eyePool, ghostPool, hunterPool, tidePool, dispersePool, harnessPool, clericHarnessPool, tirelessPool, veilPool, foePool, ...primalPools, soulRecoveryPool, ...cavalierPools, techniquePool, ...monkPools, ...warlockPools(CLASS_FEATURES)].map(Object.freeze)
+  [...catalog.resourcePools.filter(pool=>pool.id!==STORM+"-usi").map(rogueRecovery).map(bardRecovery), shadowPool, majestyPool, ...runePools(CLASS_FEATURES), ...psiPools, huntPool, bolsterRecipientPool, eyePool, ghostPool, hunterPool, tidePool, dispersePool, harnessPool, clericHarnessPool, interventionPool, tirelessPool, veilPool, foePool, ...primalPools, soulRecoveryPool, ...cavalierPools, techniquePool, ...monkPools, ...warlockPools(CLASS_FEATURES)].map(Object.freeze)
 );
 
 // Lot F9 of docs/STUDIO_TALENTI.md: the options a feat borrows from a class (a fighting style, an invocation), each a

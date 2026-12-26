@@ -12,7 +12,7 @@ import { SUPERIOR_INSPIRATION, superiorInspiration } from "./bardInspiration.js"
 import { VIGILANT, WATCHERS_WILL } from "./paladinWatchers.js";
 import { oathCapstone, capstoneUse, legendReaction } from "./paladinCapstone.js";
 import { INSPIRING, ATHLETE, GLORIOUS } from "./paladinGlory.js";
-import { CLERIC_HARNESS } from "./clericOptions.js";
+import { CLERIC_HARNESS, INTERVENTION, automaticIntervention } from "./clericOptions.js";
 import { HARNESS, recoverableSlots } from "./paladinOptions.js";
 import { VIOLENT } from "./paladinRedemption.js";
 import { CONQUERING, CONQUEROR } from "./paladinConquest.js";
@@ -3559,6 +3559,16 @@ export async function activateClassFeature({
     };
   }
   let { sourceItem, profile } = await loadEnabledClassFeatureSource(sourceId, feature);
+  if (feature.id===INTERVENTION) {
+    const state=getClassFeatureState(sourceItem);
+    if (state.instances.some(i=>i.featureId===INTERVENTION)) throw new Error("Devono passare sette giorni dall’intervento.");
+    if (!classFeatureResourceStatus(feature,profile,state).ready) throw new Error("Serve un riposo lungo.");
+    if (astralState(sourceItem).blocked) throw new Error("Non puoi agire mentre sei incapacitato.");
+    if (automaticIntervention(profile)) mode="success";
+    if (!["success","failure"].includes(mode)) throw new Error("Conferma l’esito di Intervento Divino.");
+    // A failed request uses the long-rest pool. The GM ends a successful wait on the campaign calendar.
+    if (mode==="success") feature={...feature,trackingMode:"active",resourceCosts:[]};
+  }
   const captureShadow=feature.id===WHISPER_MANTLE && mode==="capture";
   if (captureShadow) feature={...feature,name:"Cattura dell’ombra",activation:{primary:"reazione"},trackingMode:"instant",
     duration:{rounds:null},effectPlan:{kind:"none"},resourceCosts:[{poolId:shadowPool.id,amount:1}]};
@@ -3996,7 +4006,7 @@ export async function activateClassFeature({
   }
   if (feature.id===COUNTERCHARM && silenced(conditionInstancesForMeta(sourceItem.metadata?.[META_KEY])))
     throw new Error("Non puoi esibirti nel silenzio.");
-  if (presence || feature.id===SPEECH || feature.id===CREATE_ITEM || feature.id===ANIMATE_ITEM || (feature.id===WHISPER_MANTLE && !captureShadow) || feature.id===SHADOW_LORE || feature.id===COUNTERCHARM || (feature.id===GAZE && renewInstanceId) || feature.id===CONQUERING || feature.id===CONQUEROR || feature.id===ANGEL || feature.id===ABJURE || feature.id===ELDER || feature.id===VINES || feature.id===NIMBUS || turnsCreatures(feature.id) || feature.id===WATCHERS_WILL || feature.id===SACRED_WEAPON || feature.id===DIVINE_SENSE || feature.id===TIRELESS || feature.id===HUNTER_SENSE || feature.id===PORTAL || feature.id===PRIMEVAL || feature.id===AWARENESS || feature.id===BOLSTER || feature.id===EYE || feature.id===PANACHE || feature.id===PSYCHIC_WHISPERS || feature.id===VEIL) {
+  if (presence || feature.id===INTERVENTION || feature.id===SPEECH || feature.id===CREATE_ITEM || feature.id===ANIMATE_ITEM || (feature.id===WHISPER_MANTLE && !captureShadow) || feature.id===SHADOW_LORE || feature.id===COUNTERCHARM || (feature.id===GAZE && renewInstanceId) || feature.id===CONQUERING || feature.id===CONQUEROR || feature.id===ANGEL || feature.id===ABJURE || feature.id===ELDER || feature.id===VINES || feature.id===NIMBUS || turnsCreatures(feature.id) || feature.id===WATCHERS_WILL || feature.id===SACRED_WEAPON || feature.id===DIVINE_SENSE || feature.id===TIRELESS || feature.id===HUNTER_SENSE || feature.id===PORTAL || feature.id===PRIMEVAL || feature.id===AWARENESS || feature.id===BOLSTER || feature.id===EYE || feature.id===PANACHE || feature.id===PSYCHIC_WHISPERS || feature.id===VEIL) {
     if (astralState(sourceItem).blocked && !presence) throw new Error("Non puoi agire mentre sei incapacitato.");
     const next=classActionTurn(sourceItem,turnState.state,feature.id);
     if (next) {
@@ -4506,7 +4516,7 @@ export async function activateClassFeature({
       [{itemId:sourceId,damage:Number(damage)}],{sceneEpoch:originEpoch,eventId:instanceId}
     ).catch(error=>console.warn("[samurai] concentrazione",error));
   }
-  const showRogue = !panacheFailed && !studyFailed && (feature.id !== SPELL_THIEF || feature.trackingMode === "active");
+  const showRogue = (feature.id!==INTERVENTION || mode==="success") && !panacheFailed && !studyFailed && (feature.id !== SPELL_THIEF || feature.trackingMode === "active");
   if (!classFeatureMutation.duplicate && showRogue && !resistedTwist && !escapedVines && !immuneAbjuration && !([CONQUERING,PERFORMANCE,TERROR,SHADOW_LORE].includes(feature.id) && choiceId==="no-targets") && isMatchedClassFeatureVisual(feature.id) && !isSilentFeatureChoice(feature.id, activation.instance?.choiceId || choiceId)) {
     void emitActivationVisual({
       featureId: feature.id,

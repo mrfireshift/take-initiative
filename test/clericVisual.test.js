@@ -439,7 +439,10 @@ test("«Mostra animazione»: the features nothing starts, without writing anythi
   const { pcAttackFeatureForm, pcAttackFeatureRequest } = await import("../src/pcAttackFeatureFormCore.js");
   const { pcAttackFeatureEntries } = await import("../src/pcAttackPickerCore.js");
   const { CLASS_FEATURE_BY_ID } = await import("../src/classFeatureCatalog.js");
-  for (const featureId of [DESTROY, MIRACLE, SOUL, BLESSED]) {
+  const invoke=pcAttackFeatureForm(CLASS_FEATURE_BY_ID.get(MIRACLE));
+  assert.equal(invoke.kind,"choice");
+  assert.equal(pcAttackFeatureRequest(CLASS_FEATURE_BY_ID.get(MIRACLE),invoke,{result:"failure"},{sourceId:"x"}).params.mode,"failure");
+  for (const featureId of [DESTROY, SOUL, BLESSED]) {
     const feature = CLASS_FEATURE_BY_ID.get(featureId), form = pcAttackFeatureForm(feature);
     assert.deepEqual([form.kind, form.label, pcAttackFeatureRequest(feature, form, {}, { sourceId: "x" }).fn], ["visual", "Mostra animazione", "showClassFeatureVisual"]);
   }

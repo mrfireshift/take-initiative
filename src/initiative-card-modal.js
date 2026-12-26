@@ -161,7 +161,7 @@ import { syncRangerCompanion } from "./classFeatureRuntime.js";
 import { UA_AWARE, awarenessPanel } from "./rangerRevisedAwareness.js";
 import { revisedAwarenessReport } from "./classFeatureRuntime.js";
 import { rangerSpellStatus, revisedSpellChange } from "./rangerSpells.js";
-import { CLERIC_HARNESS } from "./clericOptions.js";
+import { CLERIC_HARNESS, INTERVENTION, automaticIntervention } from "./clericOptions.js";
 import { clericSpellStatus } from "./clericSpells.js";
 import { bardSpellStatus } from "./bardSpells.js";
 import { paladinSpellStatus } from "./paladinSpells.js";
@@ -3927,7 +3927,7 @@ function renderClassFeatures() {
         const temporarySlotLevel = feature?.id === SORCERY_SOURCE_FEATURE_ID
           ? Number(String(instance.choiceId || "").replace(/^slot-/, ""))
           : null;
-        const durationLabel = bardicInspirationDie
+        const durationLabel = feature?.id===INTERVENTION ? "Termina dopo sette giorni di gioco" : bardicInspirationDie
           ? `Dado concesso: ${bardicInspirationDie}`
           : Number.isInteger(temporarySlotLevel) && temporarySlotLevel >= 1
           ? `slot temporaneo di livello ${temporarySlotLevel}; termina quando speso o al riposo lungo`
@@ -4681,6 +4681,15 @@ function renderClassFeatures() {
           appendFeatureControl(classFeatureButton(walking?"Cammino attivo":spent?"Bonus · Distruggi e attiva":"Bonus · Attiva Cammino",title,
             ()=>activateClassFeature({sourceId:item.id,featureId:GHOST_WALK,trinketId:select.value}),
             "Cammino Fantasma attivo.",walking || (spent && !tokens.length)));
+        } else if (isGM && feature.id===INTERVENTION) {
+          if (!active.some(i=>i.featureId===INTERVENTION) && classFeatureResourceRemaining(feature,state)>0) {
+            const automatic=automaticIntervention(profile);
+            const invoke=mode=>activateClassFeature({sourceId:item.id,featureId:INTERVENTION,mode});
+            appendFeatureControl(classFeatureButton(automatic?"Intervento":"Successo","Richiedi l’intervento della divinità.",
+              ()=>invoke("success"),"Intervento registrato per sette giorni."));
+            if (!automatic) appendFeatureControl(classFeatureButton("Fallimento","Riprova dopo un riposo lungo.",
+              ()=>invoke("failure"),"Richiesta fallita."));
+          }
         } else if (isGM && feature.id===TRINKETS) {
           appendTrinketControls(item,profile,appendFeatureControl);
         } else if (isGM && feature.id===CONSULT) {
@@ -5157,7 +5166,7 @@ function renderClassFeatures() {
             appendFeatureControl(activate);
           }
         }
-        if (isGM && isManualFeatureVisual(feature.id)) appendFeatureControl(buildManualVisualControls(feature));
+        if (isGM && feature.id!==INTERVENTION && isManualFeatureVisual(feature.id)) appendFeatureControl(buildManualVisualControls(feature));
         if (!isGM && feature.id === wizard.charm && viewerId && viewerId === (item.metadata?.[META_KEY]?.assignedPlayer?.id || item.createdUserId)) {
           const button = document.createElement("button");
           button.type = "button";

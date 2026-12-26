@@ -5,6 +5,19 @@ export const extraClericSpells=Object.freeze([
   "tasha-evoca-celestiale","sunbeam","sunburst","phb2014-parola-del-potere-guarire",
 ]);
 
+export const INTERVENTION="chierico-intervento-divino";
+export const interventionPool={id:INTERVENTION+"-usi",name:"Intervento Divino",
+  owner:{classId:"chierico"},capacity:{type:"fixed",value:1,class_id:"chierico"},
+  refresh:[{event:"riposo_lungo",amount:"massimo"}]};
+export const automaticIntervention=card=>card?.characterBuild?.some(c=>c.classId==="chierico" && c.level>=20);
+
+export function clericFeature(feature) {
+  if (feature.id!==INTERVENTION) return feature;
+  return {...feature,automationLevel:"assistita",runtimeSupport:{status:"implemented",adapter:"intervention",reason:null},
+    description:"Chiedi aiuto alla divinità. Se il d100 non supera il livello da Chierico, il DM decide come interviene. Al 20° il successo è automatico. Riprova dopo sette giorni se riesci, dopo un riposo lungo se fallisci.",
+    trackedResourcePoolIds:[interventionPool.id],resourceCosts:[{poolId:interventionPool.id,amount:1}]};
+}
+
 export const CLERIC_HARNESS="chierico-sfruttare-il-potere-divino";
 export const CLERIC_CHANNEL="chierico-incanalare-divinita-usi";
 export const clericHarnessPool={

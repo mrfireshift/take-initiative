@@ -68,7 +68,6 @@ const REFERENCE_IDS = [
   "chierico-incanalare-divinita",
   "chierico-aumento-dei-punteggi-di-caratteristica",
   "chierico-distruggere-non-morti",
-  "chierico-intervento-divino",
   "chierico-dominio-del-crepuscolo-competenze-bonus",
   NIGHT_EYES,
   VIGILANT_BLESSING,
@@ -157,7 +156,7 @@ test("il Chierico del Crepuscolo espone i sette privilegi base e i sette di sott
   assert.equal(otherDomain.some((entry) => TWILIGHT_IDS.includes(entry.id)), false);
 });
 
-test("gli undici reminder descrittivi non hanno effect plan né quick action, mentre le capacità assistite (tre, più il Santuario homebrew) sono le sole implementate", () => {
+test("i riferimenti restano descrittivi e il catalogo grezzo contiene tre capacità assistite più il Santuario homebrew", () => {
   for (const id of REFERENCE_IDS) {
     const value = feature(id);
     assert.equal(value.runtimeSupport.status, "not-automated", id);
