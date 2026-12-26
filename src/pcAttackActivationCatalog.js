@@ -128,7 +128,7 @@ const BASE_ACTIVATIONS = Object.freeze([
     save:"cha",dc:"cha",hint:"Fallimento sul piano natale? Scegli Nativo. Se supera il TS è immune per 24 ore."}),
   // Bard: Bardic Inspiration.
   Object.freeze({ id: "bardo-collegio-dei-sussurri-lame-psichiche", dice: Object.freeze({ classId: "bardo",
-    table: Object.freeze({ 3: "2d6", 5: "3d6", 10: "5d6", 15: "8d6" }) }), type: "psychic", limit: ONCE_PER_TURN }),
+    table: Object.freeze({ 3: "2d6", 5: "3d6", 10: "5d6", 15: "8d6" }) }), type: "psychic", limit: ONCE_PER_OWN_TURN }),
   Object.freeze({ id: "bardo-collegio-delle-spade-virtuosismo-della-lama-virtuosismo-difensivo", group: "virtuosismo",
     groupLabel: "un Virtuosismo per turno", groupLimit: ONCE_PER_OWN_TURN, dice: BARDIC_DIE, type: "weapon", effect: Object.freeze({ pill: true, self: true }) }),
   // Slashing Flourish: one roll of the die damages the target and another creature within 1.5 m of the bard.

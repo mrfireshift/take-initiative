@@ -53,7 +53,9 @@ La [prova di progressione](../../test/bardProgression.test.js) verifica l’acce
 | BD6a | Completato | Spade. Stili, Attacco Extra e movimento. |
 | BD6b | Completato | Spade. Limite per turno e Virtuosismo del Maestro. |
 | BD6c | Completato | Spade. Virtuosismo Difensivo, Mobile e Tagliente. |
-| BD7 | Aperto | Sussurri. Danni, condizioni e informazioni riservate. |
+| BD7a | Completato | Sussurri. Lame Psichiche. |
+| BD7b | Aperto | Sussurri. Parole di Terrore e Conoscenze dell’Ombra. |
+| BD7c | Aperto | Sussurri. Manto di Sussurri. |
 | BD8 | Aperto | Le tre opzioni di Tasha e il Collegio della Creazione. |
 | BD9 | Aperto | Eloquenza. Conservazione e trasmissione del dado, reazioni, usi e slot. |
 | BD10 | Aperto | Audit esteso, controlli delle due versioni, profili, dubbi e registro comune. |
@@ -161,3 +163,9 @@ Dal 14° nelle Spade il dado proposto è 1d6 gratuito. Se rimane Ispirazione si 
 - **Mobile**. Scelta la spinta, la pedina si allontana in linea retta fino a 1,5 m più 30 cm per punto del dado. Le opzioni comprendono le caselle intere e il massimo esatto, con possibilità di spingere a mano. Solo «Segui» spende la reazione. Il giocatore sceglie il percorso entro la velocità a piedi e termina in uno spazio libero entro 1,5 m dal bersaglio.
 
 [Prove di CA e reazione](../../test/bardSwords.test.js) e [prove di spinta, distanza, danni e Annulla](../../test/pcAttackExecutionIntegration.test.js). Suite e build sulle due versioni. Confronto nel VTT di Spade 14, Eloquenza 15/Guerriero 5 e Ladro 11/Mago 9. Verificati la spinta, i PF e «Segui» nel VTT.
+
+## BD7a · Lame Psichiche
+
+[Sussurri, Xanathar](https://dnd5e.wikidot.com/bard:whispers). Sul colpo con arma si spende un’Ispirazione per 2d6, 3d6, 5d6 o 8d6 psichici dal 3°, 5°, 10° e 15° livello da Bardo. La console controlla un uso per round nel proprio turno anche se il Bardo attacca di nuovo o usa una reazione nel frattempo. «Spendi» in Capacità serve al colpo risolto al tavolo. Occupa lo stesso uso senza infliggere di nuovo i danni. Fuori iniziativa il conteggio dei round resta al tavolo.
+
+[Prove di progressione, turni, spesa e Annulla](../../test/bardWhispers.test.js). Suite e build sulle due versioni. Confronto nel VTT di Sussurri 5, Eloquenza 15/Guerriero 5 e Ladro 11/Mago 9. Verificati 3d6, PF, spesa e secondo uso escluso nel VTT.

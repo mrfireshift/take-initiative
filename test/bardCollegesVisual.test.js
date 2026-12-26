@@ -345,7 +345,9 @@ test("from the console: the psychic blade and the push on the target, the second
     await until(() => impacts.length === 1, activation.id);
     return [impacts[0].featureId, impacts[0].casterId, impacts[0].targetIds, impacts[0].impactIds];
   };
-  assert.deepEqual(await used("whisper", { id: PSYCHIC, amount: 3, type: "psychic" }), [PSYCHIC, "whisper", ["ogre"], ["ogre"]]);
+  scene.metadata = { ...scene.metadata, [ID+"/state"]: { ...scene.metadata[ID+"/state"], current: 4 } };
+  assert.deepEqual(await used("whisper", { id: PSYCHIC, amount: 18, type: "psychic" }), [PSYCHIC, "whisper", ["ogre"], ["ogre"]]);
+  scene.metadata = { ...scene.metadata, [ID+"/state"]: { ...scene.metadata[ID+"/state"], current: 3 } };
   assert.deepEqual(await used("blade", { id: MOBILE, amount: 3, type: "piercing" }), [MOBILE, "blade", ["ogre"], ["ogre"]]);
   assert.deepEqual(await used("blade", { id: SLASHING, amount: 3, type: "piercing", secondaryTargetId: "chair" }, { expectedSecondaryDefenses: {} }),
     [SLASHING, "blade", ["chair"], ["chair"]]);

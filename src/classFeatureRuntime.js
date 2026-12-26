@@ -3,6 +3,7 @@ import { warlockPact } from "./warlockPact.js";
 import { STROKE, strokeCheck } from "./rogueLuck.js";
 import { PROTECT, INVEST, REBUKE, pactIntervention } from "./warlockLinks.js";
 import { camouflagePill } from "./rangerCamouflage.js";
+import { WHISPER_BLADES, whisperBladeBlock } from "./bardWhispers.js";
 import { FLOURISH } from "./bardSwords.js";
 import { COMBAT_INSPIRATION, COUNTERCHARM, PERFORMANCE, MAJESTY, UNBREAKABLE, silenced } from "./bardSongs.js";
 import { SUPERIOR_INSPIRATION, superiorInspiration } from "./bardInspiration.js";
@@ -4827,6 +4828,14 @@ export async function adjustClassFeatureResource(
   const reaction = isReactionClassFeature(spentFor) && Number(adjustment?.delta) < 0
     ? classFeatureReactionSpend(spentFor, sourceItem, (await currentTurnState()).state)
     : planReactionSpend({ applies: false });
+  const blades=featureId===WHISPER_BLADES && adjustment.delta<0;
+  const bladesTurn=blades ? await currentTurnState() : null;
+  if (blades) {
+    if (poolId!==BARDIC_INSPIRATION_POOL_ID || adjustment.delta!==-1 || !getEnabledClassFeatures(profile).some(f=>f.id===featureId))
+      throw new Error("Lame Psichiche non disponibile.");
+    const reason=whisperBladeBlock(sourceItem,bladesTurn.state);
+    if(reason) throw new Error(reason);
+  }
   const lore=adjustment.delta<0 && ["bardo-collegio-della-sapienza-parole-taglienti","bardo-collegio-della-sapienza-abilita-impareggiabile"].includes(featureId);
   if (lore) {
     if (poolId!==BARDIC_INSPIRATION_POOL_ID || adjustment.delta!==-1 ||
@@ -4872,14 +4881,20 @@ export async function adjustClassFeatureResource(
     characterBuild: profile.characterBuild,
     abilityModifiers: profile.abilityModifiers,
     adjustment,
-    ...(lore || thief || glorious || warding || runic || spentFor?.id === SWAY && adjustment.delta < 0 ? {requireAvailable:true} : {}),
+    ...(blades || lore || thief || glorious || warding || runic || spentFor?.id === SWAY && adjustment.delta < 0 ? {requireAvailable:true} : {}),
   }, ...reaction.operations], {
     kind: "class-feature",
     label: `Risorsa: ${pool.name}`,
     targetIds: [sourceId],
     // A manual edit from the card: the caller gets its answer once the token is written; the History follows
     // on the Effects lane (effectsRecovery.js).
-    deferRecoveryHistory: !lore && !warding && !runic,
+    deferRecoveryHistory: !blades && !lore && !warding && !runic,
+    ...(bladesTurn?.turnKey ? {
+      sceneMetadataPreconditions:["round","current"].map(field=>({key:STATE_KEY,field,value:bladesTurn.state[field]})),
+      metadataPatches:[{id:sourceId,fields:{pcAttackState:{mode:"set",
+        expected:metadataFieldExpectation(sourceItem.metadata[META_KEY],"pcAttackState"),
+        value:{...sourceItem.metadata[META_KEY].pcAttackState,version:1,whisperBladesRound:bladesTurn.round}}}}],
+    } : {}),
   });
   const result = requireClassFeatureStateMutation(mutation, operationId);
   if (Number(adjustment?.delta) < 0 && (directionFor(featureId)?.bySpend || featureId===CLOUD)) {

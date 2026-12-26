@@ -10,6 +10,7 @@ import { TRINKETS } from "./phantom.js";
 import { CUTTING, PEERLESS } from "./bardLore.js";
 import { monkBonusPlan } from "./monkTurn.js";
 import { astralState } from "./monkAstral.js";
+import { WHISPER_BLADES, whisperBladeBlock } from "./bardWhispers.js";
 import { COUNTERCHARM, UNBREAKABLE } from "./bardSongs.js";
 import { INSPIRATION, inspirationBlocker, countercharmBlocker } from "./bardInspiration.js";
 import { initiativeFeature } from "./pcAttackInitiativeCore.js";
@@ -278,6 +279,11 @@ export function pcAttackFeatureForm(feature, state = {}, options = {}) {
   const choice=feature && (sheetFeature(feature,options) || companionChoices(feature.id,state,options) || activeChoices(feature,state,options) || eventChoices(feature,state,options) || hpChoices(feature,state,options) || featureChoices(feature,state,options));
   if(choice) return choice;
   const spell = pcAttackFeatureSpellForm(feature, options);
+  if (feature?.id===WHISPER_BLADES && options.item) {
+    const form=spendForm(feature,state);
+    return {...form,disabledReason:whisperBladeBlock(options.item,options.turnState) || form.disabledReason || "",
+      note:"Solo per un colpo con arma già risolto al tavolo."};
+  }
   if (feature?.id===MANTLE && options.item) return mantleForm(baseFeatureForm(feature,state,options),options);
   if (feature?.id===UNBREAKABLE && options.item && !state.active?.[feature.id]?.length) {
     const form=baseFeatureForm(feature,state,options);

@@ -1915,7 +1915,7 @@ test("Spendi: a bard's Psychic Blades spends one Bardic Inspiration by hand", as
   assert.equal(groups[0], "Utilizzabili");
   await featureRow(f, /Lame Psichiche/).click(); await tick();
   assert.equal(f.$("pc-attack-launch-button").textContent, "Spendi 1");
-  assert.match(textOf(f.$("pc-attack-launch")), /Effetto da risolvere al tavolo/);
+  assert.match(textOf(f.$("pc-attack-launch")), /Solo per un colpo con arma già risolto al tavolo/);
   await f.$("pc-attack-launch-button").click(); await tick();
   assert.deepEqual(runtime.calls, [["adjustClassFeatureResource", "aria", "bardo-ispirazione-bardica-usi", { delta: -1 }, { featureId: "bardo-collegio-dei-sussurri-lame-psichiche" }]]);
   assert.match(f.$("pc-attack-status").textContent, /Risorsa spesa: Ispirazione Bardica −1 \(Lame Psichiche\)\./);

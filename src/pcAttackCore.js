@@ -19,6 +19,7 @@ import { PROTECTORS } from "./ancestralGuardian.js";
 import { WOLF_TRIP, wolfSizeBlocker } from "./totemWarrior.js";
 import { invocationRuleId } from "./warlockOptions.js";
 import { majestyAttempt } from "./bardPresence.js";
+import { WHISPER_BLADES, whisperBladeBlock } from "./bardWhispers.js";
 import { GUARD, SLASH, MOBILE_BLADE, flourishError, FLOURISH, MASTER, bladeActionMode, bladeSpeed } from "./bardSwords.js";
 import { PERFORMANCE } from "./bardSongs.js";
 import { beguileEnds, replaceBrambles, weakenedWeapon } from "./arcaneArrow.js";
@@ -1162,6 +1163,10 @@ function activationBlocker(activation, { attack, sourceItem, targetItem, turn, u
   if (requires.reaction && turn && turn.actorId === sourceItem.id) return "Solo come reazione, fuori dal proprio turno.";
   if (requires.firstRound && !turn) return "Solo in combattimento.";
   if (requires.firstRound && turn && turn.round !== 1) return "Solo nel primo round del combattimento.";
+  if (activation.id===WHISPER_BLADES) {
+    const reason=whisperBladeBlock(sourceItem,turnState,attack);
+    if (reason) return reason;
+  }
   if (activation.id===SCOUT_AMBUSH && sourceItem.metadata?.[META_KEY]?.pcAttackState?.scoutFirstHit)
     return "Il primo colpo di questo combattimento è già stato registrato.";
   if (requires.activeFeatureId && !featureActive(sourceItem, requires.activeFeatureId, turnState?.round ?? null))
@@ -1947,6 +1952,7 @@ function carryTurn(meta, turn, next = null) {
   const prior = meta.pcAttackState;
   const monkTurn = next || prior?.monkTurn;
   return {
+    ...(turn && prior?.whisperBladesRound===turn.round ? {whisperBladesRound:turn.round} : {}),
     ...(turn?.round===1 && prior?.scoutFirstHit ? {scoutFirstHit:prior.scoutFirstHit} : {}),
     ...(turn && monkTurn?.turnKey === turn.turnKey ? {monkTurn} : {}),
     ...(turn && prior?.firstAttackTurn===turn.turnKey ? {firstAttackTurn:turn.turnKey} : {}),
@@ -2317,6 +2323,7 @@ export function buildPcAttackMutation({
     ...carryTurn(sourceMeta,turn,monk.next),
     ...(slayer.record?{monkTurn:{...(monk.next || (sourceMeta.pcAttackState?.monkTurn?.turnKey===slayer.turnKey
       ?sourceMeta.pcAttackState.monkTurn:{turnKey:slayer.turnKey,attacks:0})),foeSlayer:true}}:{}),
+    ...(turn && activationPlan.chosen.some(a=>a.id===WHISPER_BLADES)?{whisperBladesRound:turn.round}:{}),
     ...(activationPlan.chosen.some(a=>a.id===SCOUT_AMBUSH)?{scoutFirstHit:attackInstanceId}:{}),
     ...(turn && !attack.mode && pcAttackOutcomesFor(attack).includes("miss") &&
         sourceMeta.initiativeCard?.characterBuild?.some(c=>c.classId==="barbaro" && c.level>=2)
