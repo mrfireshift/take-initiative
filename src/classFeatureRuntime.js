@@ -19,7 +19,7 @@ import { CONQUERING, CONQUEROR } from "./paladinConquest.js";
 import { ABJURE, ANGEL, abjureNote } from "./paladinVengeance.js";
 import { SENTINEL, VINES, ELDER } from "./paladinAncients.js";
 import { NIMBUS } from "./paladinAura.js";
-import { READ_THOUGHTS, VISIONS, visionFocus, PRESERVE_LIFE, DESTROY_UNDEAD } from "./clericOptions.js";
+import { CHARM_NATURE, READ_THOUGHTS, VISIONS, visionFocus, PRESERVE_LIFE, DESTROY_UNDEAD } from "./clericOptions.js";
 import { TURN_UNDEAD, turnsCreatures, checkTurnedTargets, paladinSpellDC, oathTargetType } from "./paladinTurning.js";
 import { SACRED_WEAPON, consecrate } from "./sacredWeapon.js";
 import { layOnHandsRemovals } from "./paladinCleanse.js";
@@ -3798,7 +3798,7 @@ export async function activateClassFeature({
     };
   }
   if (!featureOverride && (adapter === "turn-undead" || adapter === "turn-creatures" ||
-    ([CONQUERING,PERFORMANCE,TERROR,SHADOW_LORE].includes(feature.id) && mode==="no-targets"))) {
+    ([CONQUERING,PERFORMANCE,TERROR,SHADOW_LORE,CHARM_NATURE].includes(feature.id) && mode==="no-targets"))) {
     const prepared = adapter === "turn-undead"
       ? prepareTurnUndeadFeatureActivation({
         feature,
@@ -3895,6 +3895,18 @@ export async function activateClassFeature({
     undeadGuards=rules.undeadGuards;
     resolvedTargetIds=resolvedTargetIds.filter(id=>!destroyed.includes(id));
     if (!resolvedTargetIds.length) feature={...feature,trackingMode:"instant",effectPlan:{kind:"none"}};
+  }
+  if (feature.id===CHARM_NATURE && feature.trackingMode==="active") {
+    const {hasEffectiveCondition}=await import("./conditionRulesCore.js");
+    const {pcAttackTargetConditionImmune}=await import("./pcAttackCore.js");
+    for (const target of await OBR.scene.items.getItems(resolvedTargetIds)) {
+      const type=oathTargetType(target);
+      if (type && !["beast","plant"].includes(type)) throw new Error("Seleziona soltanto bestie e vegetali.");
+      if (hasEffectiveCondition(conditionInstancesForMeta(target.metadata?.[META_KEY]),"Accecato"))
+        throw new Error("Escludi chi non vede il Chierico.");
+      if (pcAttackTargetConditionImmune(target,"Affascinato",sourceItem))
+        throw new Error("Escludi chi è immune al fascino.");
+    }
   }
   if (feature.id===SPEECH && resolvedTargetIds.length>1) {
     const cha=abilityModifier(profile.abilityModifiers,"cha");
@@ -4040,7 +4052,7 @@ export async function activateClassFeature({
   }
   if (feature.id===COUNTERCHARM && silenced(conditionInstancesForMeta(sourceItem.metadata?.[META_KEY])))
     throw new Error("Non puoi esibirti nel silenzio.");
-  if (presence || feature.id===READ_THOUGHTS || feature.id===PRESERVE_LIFE || feature.id===INTERVENTION || feature.id===SPEECH || feature.id===CREATE_ITEM || feature.id===ANIMATE_ITEM || (feature.id===WHISPER_MANTLE && !captureShadow) || feature.id===SHADOW_LORE || feature.id===COUNTERCHARM || (feature.id===GAZE && renewInstanceId) || feature.id===CONQUERING || feature.id===CONQUEROR || feature.id===ANGEL || feature.id===ABJURE || feature.id===ELDER || feature.id===VINES || feature.id===NIMBUS || turnsCreatures(feature.id) || feature.id===WATCHERS_WILL || feature.id===SACRED_WEAPON || feature.id===DIVINE_SENSE || feature.id===TIRELESS || feature.id===HUNTER_SENSE || feature.id===PORTAL || feature.id===PRIMEVAL || feature.id===AWARENESS || feature.id===BOLSTER || feature.id===EYE || feature.id===PANACHE || feature.id===PSYCHIC_WHISPERS || feature.id===VEIL) {
+  if (presence || feature.id===CHARM_NATURE || feature.id===READ_THOUGHTS || feature.id===PRESERVE_LIFE || feature.id===INTERVENTION || feature.id===SPEECH || feature.id===CREATE_ITEM || feature.id===ANIMATE_ITEM || (feature.id===WHISPER_MANTLE && !captureShadow) || feature.id===SHADOW_LORE || feature.id===COUNTERCHARM || (feature.id===GAZE && renewInstanceId) || feature.id===CONQUERING || feature.id===CONQUEROR || feature.id===ANGEL || feature.id===ABJURE || feature.id===ELDER || feature.id===VINES || feature.id===NIMBUS || turnsCreatures(feature.id) || feature.id===WATCHERS_WILL || feature.id===SACRED_WEAPON || feature.id===DIVINE_SENSE || feature.id===TIRELESS || feature.id===HUNTER_SENSE || feature.id===PORTAL || feature.id===PRIMEVAL || feature.id===AWARENESS || feature.id===BOLSTER || feature.id===EYE || feature.id===PANACHE || feature.id===PSYCHIC_WHISPERS || feature.id===VEIL) {
     if (astralState(sourceItem).blocked && !presence) throw new Error("Non puoi agire mentre sei incapacitato.");
     const next=classActionTurn(sourceItem,turnState.state,feature.id);
     if (next) {
@@ -4615,7 +4627,7 @@ export async function activateClassFeature({
     lifecycleId:instanceId+"-destroy",sceneEpoch:originEpoch,
   }).catch(error=>console.warn("[chierico] distruzione",error));
   const showRogue = (!destroyed.length || resolvedTargetIds.length) && (feature.id!==INTERVENTION || mode==="success") && !panacheFailed && !studyFailed && (feature.id !== SPELL_THIEF || feature.trackingMode === "active");
-  if (!classFeatureMutation.duplicate && showRogue && !resistedTwist && !escapedVines && !immuneAbjuration && !([CONQUERING,PERFORMANCE,TERROR,SHADOW_LORE].includes(feature.id) && choiceId==="no-targets") && isMatchedClassFeatureVisual(feature.id) && !isSilentFeatureChoice(feature.id, activation.instance?.choiceId || choiceId)) {
+  if (!classFeatureMutation.duplicate && showRogue && !resistedTwist && !escapedVines && !immuneAbjuration && !([CONQUERING,PERFORMANCE,TERROR,SHADOW_LORE,CHARM_NATURE].includes(feature.id) && choiceId==="no-targets") && isMatchedClassFeatureVisual(feature.id) && !isSilentFeatureChoice(feature.id, activation.instance?.choiceId || choiceId)) {
     void emitActivationVisual({
       featureId: feature.id,
       sourceId: sourceItem.id,

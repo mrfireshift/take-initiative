@@ -61,7 +61,7 @@ Suddividere i lotti in parti verificabili quando una meccanica coinvolge più fl
 | CH6b | Completato | Lettura del Pensiero, TS e immunità. |
 | CH6c | Completato | Passaggio dalla lettura a Suggestione. |
 | CH6d | Completato | Natura. Trucchetto aggiuntivo dell’Accolito. |
-| CH6e | Aperto | Natura. Charme su Animali e Vegetali. |
+| CH6e | Completato | Natura. Charme su Animali e Vegetali. |
 | CH6f | Aperto | Natura. Maestro della Natura e Mitigare Elementi. |
 | CH6g | Aperto | Inganno. Benedizione, invisibilità e duplicati. |
 | CH7 | Aperto | Guerra, Tempesta e Luce. Azioni, reazioni, danni, resistenze e aure. |
@@ -180,3 +180,9 @@ Dalla lettura attiva, il Chierico usa un’azione per lanciare [Suggestione](htt
 Il libro del Chierico offre un trucchetto da Druido tramite il selettore abituale. Il trucchetto aggiuntivo non consuma un posto. Se più scelte sono comuni alle due liste, la precedenza va al trucchetto esclusivo da Druido. In multiclasse il beneficio richiede l’origine Chierico nel libro. Attacchi e CD usano Saggezza. Abilità e competenza nelle armature pesanti restano sulla scheda del giocatore.
 
 [Prove di selezione e conteggio](../../test/clericSpells.test.js), suite e build di entrambe le versioni. Prova VTT di salvataggio dell’origine di Produrre Fiamma. Verificati anche Frusta di Spine e l’assenza di estensioni nelle altre schede.
+
+## CH6e · Charme su Animali e Vegetali
+
+Il DM indica chi fallisce il TS di Saggezza o conferma che nessuno fallisce. In entrambi i casi si spendono l’azione e un uso di Incanalare Divinità. Il sistema controlla tipo noto, distanza di 9 m, condizioni di vista e immunità. Il tavolo verifica chi vede il Chierico sulla mappa. Il fascino dura un minuto e termina individualmente al danno.
+
+[Prove di gruppo e Annulla](../../test/clericNature.test.js), suite e build delle due versioni. Nel VTT verificati il caso senza fallimenti e le schede di controllo.

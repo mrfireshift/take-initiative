@@ -245,7 +245,11 @@ test("from the sheet: each feature starts and ends with its clips; the two sente
   for (const [sourceId, featureId, targetIds, strike] of [["light", TURN, ["ogre", "wolf"]], ["grave", DOOM, ["ogre"], "f-doom-strike-A"], ["order", WRATH, ["ogre"], "f-wrath-strike-A"],
     ["peace", BOND, ["peace", "ogre"]], ["order", DEMAND, ["ogre"]], ["nature", CHARM, ["wolf"]], ["trick", CLOAK, ["trick"]], ["light", CORONA, ["light"]], ["dusk", SANCTUARY, ["dusk"]]]) {
     events.length = 0;
-    await activateClassFeature({ sourceId, featureId, targetIds, ...(featureId === TURN ? { mode: "failed-targets" } : {}) });
+    const state=scene.metadata[ID+"/state"];
+    const previous=state.current;
+    if (featureId===CHARM) state.current=state.order.indexOf(sourceId);
+    await activateClassFeature({ sourceId, featureId, targetIds, ...([TURN,CHARM].includes(featureId) ? { mode: "failed-targets" } : {}) });
+    scene.metadata[ID+"/state"].current=previous;
     await until(() => events.length === 1, featureId);
     const instance = instances(sourceId).find((entry) => entry.featureId === featureId);
     assert.deepEqual([events[0].mode, events[0].lifecycleId, events[0].targetIds], ["start", instance.instanceId, targetIds], featureId);
