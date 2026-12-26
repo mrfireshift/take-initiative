@@ -209,3 +209,11 @@ Dopo la registrazione di un mancato, Attacchi e Boss offrono l’attacco con un�
 Con Leggenda attiva, Attacchi consente di trasformare un mancato con arma in un colpo normale una volta in ciascun turno del Paladino. Il secondo esito di un TS fallito si registra nel promemoria spendendo la reazione. Per i TS al tavolo si può registrare la sola reazione nella capacità. Le prove di Carisma con vantaggio restano al giocatore.
 
 [Durata, riposi e riuso](../../test/paladinCapstone.test.js), [attacchi](../../test/pcAttackExecutionIntegration.test.js) e [tiri salvezza](../../test/reminderResolutionCore.test.js).
+
+## P9d · Incanalare Divinità delle Sentinelle
+
+[Volontà della Sentinella](https://dnd5e.wikidot.com/paladin:watchers) include sempre il Paladino. Si selezionano solo le altre creature visibili entro 9 m, fino al modificatore di Carisma con minimo uno. Anche senza selezione si può proteggere il solo Paladino. Per dieci round i beneficiari vedono il vantaggio negli avvisi dei TS su Intelligenza, Saggezza e Carisma. La visibilità effettiva si conferma scegliendo sulla mappa. Accecato impedisce la scelta degli altri.
+
+L’azione, l’uso condiviso e i benefici si annullano insieme. [Prove di selezione e TS](../../test/paladinWatchers.test.js). Per Abiurare Creature Extraplanari resta il [flusso di P5c](../../test/paladinTurning.test.js) con TS su Saggezza, udito obbligatorio ed effetto interrotto dal danno sul singolo bersaglio. Restano disponibili le reazioni.
+
+Verifica nel VTT con un Paladino di 3°, uno di 20° e un Ladro 11 / Mago 9. Attivazione dalla scheda con il solo secondo Paladino selezionato, beneficio su entrambi e consumo di azione e risorsa sul primo.

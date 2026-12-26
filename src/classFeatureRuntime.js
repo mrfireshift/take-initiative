@@ -3,6 +3,7 @@ import { warlockPact } from "./warlockPact.js";
 import { STROKE, strokeCheck } from "./rogueLuck.js";
 import { PROTECT, INVEST, REBUKE, pactIntervention } from "./warlockLinks.js";
 import { camouflagePill } from "./rangerCamouflage.js";
+import { WATCHERS_WILL } from "./paladinWatchers.js";
 import { oathCapstone, capstoneUse, legendReaction } from "./paladinCapstone.js";
 import { INSPIRING, ATHLETE, GLORIOUS } from "./paladinGlory.js";
 import { HARNESS, recoverableSlots } from "./paladinOptions.js";
@@ -528,7 +529,8 @@ async function resolveTargetIds(sourceId, feature, requestedTargetIds, character
     ? requestedTargetIds
     : await OBR.player.getSelection().catch(() => []);
   const ids = classFeatureTargetIds(feature, sourceId, selected, characterBuild);
-  const resolvedIds = ids.length || targeting.excludeSource ? ids : [sourceId];
+  const resolvedIds = feature.id===WATCHERS_WILL ? [...new Set([sourceId,...ids])]
+    : ids.length || targeting.excludeSource ? ids : [sourceId];
   if (!resolvedIds.length) throw classFeatureError("target-required");
   const items = await OBR.scene.items.getItems(resolvedIds);
   const validItems = items
@@ -547,7 +549,7 @@ async function resolveTargetIds(sourceId, feature, requestedTargetIds, character
     throw classFeatureError("target-too-many", "", targeting.maxTargets);
   }
 
-  if((feature.id===PSYCHIC_WHISPERS || ["turn-undead","turn-creatures"].includes(feature.runtimeSupport?.adapter))
+  if((feature.id===WATCHERS_WILL || feature.id===PSYCHIC_WHISPERS || ["turn-undead","turn-creatures"].includes(feature.runtimeSupport?.adapter))
     && resolvedIds.some(id=>!valid.includes(id))) throw new Error("Un bersaglio non è più disponibile. Ricontrolla la selezione.");
   if (targeting.rangeMeters) {
     const [dpiValue, scale, sourceBounds, targetBounds] = await Promise.all([
@@ -3772,6 +3774,15 @@ export async function activateClassFeature({
     targetIds,
     profile.characterBuild,
   ));
+  if (feature.id===WATCHERS_WILL && resolvedTargetIds.length>1) {
+    const {hasEffectiveCondition}=await import("./conditionRulesCore.js");
+    if (hasEffectiveCondition(conditionInstancesForMeta(sourceItem.metadata[META_KEY]),"Accecato"))
+      throw new Error("Devi poter vedere le altre creature.");
+    const cha=abilityModifier(profile.abilityModifiers,"cha");
+    const others=resolvedTargetIds.length-1;
+    if (cha==null && others>1) throw new Error("Indica il modificatore di Carisma per scegliere più di una creatura.");
+    if (others>Math.max(1,cha??1)) throw new Error("Troppe creature oltre al Paladino. Limite di Carisma (minimo 1).");
+  }
   if (feature.id===CONQUERING && feature.trackingMode==="active") {
     const {pcAttackTargetConditionImmune}=await import("./pcAttackCore.js");
     const selected=await OBR.scene.items.getItems(resolvedTargetIds);
@@ -3836,7 +3847,7 @@ export async function activateClassFeature({
     const meta=sourceItem.metadata[META_KEY];
     if (!Number.isFinite(meta.hp) || !(meta.hpMax>0)) throw new Error("Inserisci i PF del Ranger.");
   }
-  if (presence || (feature.id===GAZE && renewInstanceId) || feature.id===CONQUERING || feature.id===CONQUEROR || feature.id===ANGEL || feature.id===ABJURE || feature.id===ELDER || feature.id===VINES || feature.id===NIMBUS || turnsCreatures(feature.id) || feature.id===SACRED_WEAPON || feature.id===DIVINE_SENSE || feature.id===TIRELESS || feature.id===HUNTER_SENSE || feature.id===PORTAL || feature.id===PRIMEVAL || feature.id===AWARENESS || feature.id===BOLSTER || feature.id===EYE || feature.id===PANACHE || feature.id===PSYCHIC_WHISPERS || feature.id===VEIL) {
+  if (presence || (feature.id===GAZE && renewInstanceId) || feature.id===CONQUERING || feature.id===CONQUEROR || feature.id===ANGEL || feature.id===ABJURE || feature.id===ELDER || feature.id===VINES || feature.id===NIMBUS || turnsCreatures(feature.id) || feature.id===WATCHERS_WILL || feature.id===SACRED_WEAPON || feature.id===DIVINE_SENSE || feature.id===TIRELESS || feature.id===HUNTER_SENSE || feature.id===PORTAL || feature.id===PRIMEVAL || feature.id===AWARENESS || feature.id===BOLSTER || feature.id===EYE || feature.id===PANACHE || feature.id===PSYCHIC_WHISPERS || feature.id===VEIL) {
     if (astralState(sourceItem).blocked && !presence) throw new Error("Non puoi agire mentre sei incapacitato.");
     const next=classActionTurn(sourceItem,turnState.state,feature.id);
     if (next) {

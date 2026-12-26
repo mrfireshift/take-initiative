@@ -1,3 +1,4 @@
+import { WATCHERS_WILL, mentalSaves } from "./paladinWatchers.js";
 import { barbarianScoreView, sanitizeBarbarianScores } from "./characterDerivedStatsCore.js";
 import { maxHpBonusOf } from "./maxHpModifierCore.js";
 import { activeTransformation } from "./transformationFormsCore.js";
@@ -26,6 +27,8 @@ export function classSaveHints(meta) {
     if (!["Accecato","Assordato","Incapacitato","Morto"].some(c=>hasEffectiveCondition(pills,c)))
       hints.dex = "vant. se vedi l’effetto (Percezione del Pericolo)";
   }
+  if (runeActive(meta,WATCHERS_WILL)) for (const ability of mentalSaves)
+    hints[ability]="vant. (Volontà della Sentinella)";
   if (carryingTrinket(meta)) hints.con="vant. (Pegni dei Defunti)";
   const zeal=runeActive(meta,ZEALOUS),focus=fanaticAvailable(meta);
   const surge=level>=10 && card.characterBuild.some(c=>c.subclassId==="barbaro-cammino-della-magia-selvaggia")

@@ -52,6 +52,7 @@ import { activationVisualHint, featureVisualElements, featureVisualHint, isManua
 import { damageTypeLabel } from "./damageDefensesCore.js";
 import { getSpellDefinition } from "./spells-srd.js";
 import { oathCapstone, fifthSlot } from "./paladinCapstone.js";
+import { WATCHERS_WILL, willSelection } from "./paladinWatchers.js";
 import { GLORIOUS } from "./paladinGlory.js";
 import { isReactionClassFeature } from "./reactionTrackerCore.js";
 import { transformationTemplateOf } from "./transformationFormsCore.js";
@@ -511,7 +512,8 @@ function baseFeatureForm(feature, state, { canCamouflage=false, characterBuild =
     label: aura ? "Attiva" : feature.trackingMode === "instant" ? "Usa" : "Attiva",
     call: "activateClassFeature", fields, selectionTargets,
     ...(aura ? { auraMeters: targeting.rangeMeters ?? null } : {}),
-    ...(activationVisualHint(feature, enabledIds) ? { note: activationVisualHint(feature, enabledIds) } : {}),
+    ...(feature.id===WATCHERS_WILL ? {note:willSelection}
+      : activationVisualHint(feature, enabledIds) ? { note: activationVisualHint(feature, enabledIds) } : {}),
     disabledReason: missing ? `Richiede prima ${CLASS_FEATURE_BY_ID.get(missing)?.name || "la capacità collegata"}.` : "",
   };
 }
@@ -633,7 +635,7 @@ export function pcAttackFeatureRequest(feature, form, values = {}, { sourceId = 
   if ((form.kind === "toggle" && form.instanceId) || form.kind === "end") {
     return { fn: "deactivateClassFeature", args: [sourceId, form.instanceId, ...(feature.id==="barbaro-ira" ? [{voluntary:true}] : [])] };
   }
-  const targets = form.selectionTargets && Array.isArray(targetIds) && targetIds.length ? { targetIds } : {};
+  const targets = form.selectionTargets && Array.isArray(targetIds) && (targetIds.length || feature.id===WATCHERS_WILL) ? { targetIds } : {};
   if (form.call === "applyLayOnHands") {
     const mode = values.mode === "disease-poison" ? "disease-poison" : "heal";
     return { fn: "applyLayOnHands", params: { sourceId, featureId: feature.id, ...targets, mode,
