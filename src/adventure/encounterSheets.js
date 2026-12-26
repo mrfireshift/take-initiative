@@ -3,6 +3,7 @@
 import { fold } from "./import.js";
 import { workKey } from "./shelves.js";
 import { statName } from "./readerStats.js";
+import { variationButton } from "./valueVariants.js";
 import { el,button,select,row,dialog,dismiss } from "./ui.js";
 
 const key=name=>fold(name).replace(/[’‘ʼ]/g,"'").replace(/\s+/g," ").replace(/^the /,"");
@@ -51,12 +52,17 @@ export function previewMember(app,base,section,index,name,label,origin,print) {
     toggle.textContent=original?"Traduzione":"Originale";
     source.textContent=origin(app,h.row)+" › "+app.translations.title(h.row);
     detail.replaceChildren(print(h.row,b,original?b.text:value));
+    const differences=variationButton(app,h.row,h.index,origin,present);
+    if(differences)detail.prepend(differences);
     detail.scrollTop=0;
   }
   render();
-  const modal=dialog(label,
-    row(hits.length>1 && el("small","grow",hits.length+" schede"),toggle,
-      locate,button("Bestiario",()=>{dismiss();return library();},"","swords")),
-    pick,source,detail);
-  modal.className="member-sheet";
+  function present(){
+    const modal=dialog(label,
+      row(hits.length>1 && el("small","grow",hits.length+" schede"),toggle,
+        locate,button("Bestiario",()=>{dismiss();return library();},"","swords")),
+      pick,source,detail);
+    modal.className="member-sheet";
+  }
+  present();
 }
