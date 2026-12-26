@@ -281,6 +281,7 @@ test("Parole di Terrore and Conoscenze dell'Ombra: the GM and the Bard's player 
 });
 
 test("from the card: the two secrets hold and end; the creation lands on the object selected within 3 m, if any", async () => {
+  scene.metadata = { ...scene.metadata, [ID+"/state"]: { ...scene.metadata[ID+"/state"], current: 4 } };
   for (const [featureId, loop] of [[DREAD, "f-dreaded-B"], [SECRETS, "f-secrets-B"]]) {
     events.length = 0;
     await activateClassFeature({ sourceId: "whisper", featureId, targetIds: [featureId === DREAD ? "ogre" : "chair"] });
@@ -291,6 +292,7 @@ test("from the card: the two secrets hold and end; the creation lands on the obj
     await until(() => events.length === 2, featureId);
     assert.deepEqual([events[1].mode, events[1].lifecycleId], ["end", instanceId]);
   }
+  scene.metadata = { ...scene.metadata, [ID+"/state"]: { ...scene.metadata[ID+"/state"], current: 3 } };
   const pool = `${CREATING}-usi`;
   for (const [picked, targets, shown] of [[["maker", "blade"], ["blade"], ["f-voice-B", "f-create-B"]], [["maker"], [], ["f-voice-B"]], [["far"], [], ["f-voice-B"]]]) {
     events.length = 0;

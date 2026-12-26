@@ -3,7 +3,7 @@ import { warlockPact } from "./warlockPact.js";
 import { STROKE, strokeCheck } from "./rogueLuck.js";
 import { PROTECT, INVEST, REBUKE, pactIntervention } from "./warlockLinks.js";
 import { camouflagePill } from "./rangerCamouflage.js";
-import { WHISPER_BLADES, whisperBladeBlock } from "./bardWhispers.js";
+import { TERROR, SHADOW_LORE, WHISPER_BLADES, whisperBladeBlock } from "./bardWhispers.js";
 import { FLOURISH } from "./bardSwords.js";
 import { COMBAT_INSPIRATION, COUNTERCHARM, PERFORMANCE, MAJESTY, UNBREAKABLE, silenced } from "./bardSongs.js";
 import { SUPERIOR_INSPIRATION, superiorInspiration } from "./bardInspiration.js";
@@ -3741,7 +3741,7 @@ export async function activateClassFeature({
     };
   }
   if (!featureOverride && (adapter === "turn-undead" || adapter === "turn-creatures" ||
-    ([CONQUERING,PERFORMANCE].includes(feature.id) && mode==="no-targets"))) {
+    ([CONQUERING,PERFORMANCE,TERROR,SHADOW_LORE].includes(feature.id) && mode==="no-targets"))) {
     const prepared = adapter === "turn-undead"
       ? prepareTurnUndeadFeatureActivation({
         feature,
@@ -3827,6 +3827,20 @@ export async function activateClassFeature({
     const others=resolvedTargetIds.length-1;
     if (cha==null && others>1) throw new Error("Indica il modificatore di Carisma per scegliere più di una creatura.");
     if (others>Math.max(1,cha??1)) throw new Error("Troppe creature oltre al Paladino. Limite di Carisma (minimo 1).");
+  }
+  if ([TERROR,SHADOW_LORE].includes(feature.id) && feature.trackingMode==="active") {
+    const {hasEffectiveCondition}=await import("./conditionRulesCore.js");
+    const {pcAttackTargetConditionImmune}=await import("./pcAttackCore.js");
+    const [target]=await OBR.scene.items.getItems(resolvedTargetIds);
+    if (!target || resolvedTargetIds.length!==1) throw new Error("Seleziona una sola creatura.");
+    const type=oathTargetType(target);
+    if (feature.id===TERROR && type && type!=="humanoid") throw new Error("Parole di Terrore richiede un umanoide.");
+    const conditions=conditionInstancesForMeta(target.metadata?.[META_KEY]);
+    if (feature.id===SHADOW_LORE && (hasEffectiveCondition(conditions,"Assordato") || silenced(conditions)))
+      throw new Error("Il bersaglio non ti sente. Registra il TS superato.");
+    const name=feature.id===TERROR?"Spaventato":"Affascinato";
+    if (pcAttackTargetConditionImmune(target,name,sourceItem))
+      throw new Error("Bersaglio immune. Registra il TS superato o l’immunità.");
   }
   if (feature.id===PERFORMANCE && feature.trackingMode==="active") {
     const limit=Math.max(1,abilityModifier(profile.abilityModifiers,"cha")??1);
@@ -3932,7 +3946,7 @@ export async function activateClassFeature({
   }
   if (feature.id===COUNTERCHARM && silenced(conditionInstancesForMeta(sourceItem.metadata?.[META_KEY])))
     throw new Error("Non puoi esibirti nel silenzio.");
-  if (presence || feature.id===COUNTERCHARM || (feature.id===GAZE && renewInstanceId) || feature.id===CONQUERING || feature.id===CONQUEROR || feature.id===ANGEL || feature.id===ABJURE || feature.id===ELDER || feature.id===VINES || feature.id===NIMBUS || turnsCreatures(feature.id) || feature.id===WATCHERS_WILL || feature.id===SACRED_WEAPON || feature.id===DIVINE_SENSE || feature.id===TIRELESS || feature.id===HUNTER_SENSE || feature.id===PORTAL || feature.id===PRIMEVAL || feature.id===AWARENESS || feature.id===BOLSTER || feature.id===EYE || feature.id===PANACHE || feature.id===PSYCHIC_WHISPERS || feature.id===VEIL) {
+  if (presence || feature.id===SHADOW_LORE || feature.id===COUNTERCHARM || (feature.id===GAZE && renewInstanceId) || feature.id===CONQUERING || feature.id===CONQUEROR || feature.id===ANGEL || feature.id===ABJURE || feature.id===ELDER || feature.id===VINES || feature.id===NIMBUS || turnsCreatures(feature.id) || feature.id===WATCHERS_WILL || feature.id===SACRED_WEAPON || feature.id===DIVINE_SENSE || feature.id===TIRELESS || feature.id===HUNTER_SENSE || feature.id===PORTAL || feature.id===PRIMEVAL || feature.id===AWARENESS || feature.id===BOLSTER || feature.id===EYE || feature.id===PANACHE || feature.id===PSYCHIC_WHISPERS || feature.id===VEIL) {
     if (astralState(sourceItem).blocked && !presence) throw new Error("Non puoi agire mentre sei incapacitato.");
     const next=classActionTurn(sourceItem,turnState.state,feature.id);
     if (next) {
@@ -4390,7 +4404,7 @@ export async function activateClassFeature({
     ).catch(error=>console.warn("[samurai] concentrazione",error));
   }
   const showRogue = !panacheFailed && !studyFailed && (feature.id !== SPELL_THIEF || feature.trackingMode === "active");
-  if (!classFeatureMutation.duplicate && showRogue && !resistedTwist && !escapedVines && !immuneAbjuration && !([CONQUERING,PERFORMANCE].includes(feature.id) && choiceId==="no-targets") && isMatchedClassFeatureVisual(feature.id) && !isSilentFeatureChoice(feature.id, activation.instance?.choiceId || choiceId)) {
+  if (!classFeatureMutation.duplicate && showRogue && !resistedTwist && !escapedVines && !immuneAbjuration && !([CONQUERING,PERFORMANCE,TERROR,SHADOW_LORE].includes(feature.id) && choiceId==="no-targets") && isMatchedClassFeatureVisual(feature.id) && !isSilentFeatureChoice(feature.id, activation.instance?.choiceId || choiceId)) {
     void emitActivationVisual({
       featureId: feature.id,
       sourceId: sourceItem.id,

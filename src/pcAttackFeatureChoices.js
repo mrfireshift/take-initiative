@@ -1,3 +1,4 @@
+import { TERROR, SHADOW_LORE, whisperNote } from "./bardWhispers.js";
 import { majestyForm } from "./bardMajesty.js";
 import { MAJESTY, PERFORMANCE, performanceNote } from "./bardSongs.js";
 import { COLOSSUS, GIANT, STONE, STORM, runeActive } from "./runeKnight.js";
@@ -105,6 +106,15 @@ export function featureChoices(feature,state,context) {
       },{selectionTargets:react,targetLabel:react?"Attaccante":"Su di sé",disabledReason:react?blocked:bonus || ""});
   }
   if(id===MAJESTY && context.item) return majestyForm(state,context);
+  if([TERROR,SHADOW_LORE].includes(id)){
+    if(active) return endForm(active);
+    const passed=context.values?.mode==="no-targets";
+    return choiceForm("Conferma TS",[selectChoice("mode","Esito del TS",[
+      ["failed-targets","Fallito"],["no-targets","Superato o immune"]])],whisperNote(id,card),
+      ({mode},actor,ids)=>mode!=="no-targets" && ids.length!==1 ? invalid(oneTarget) :
+        activate(actor,{mode,targetIds:mode==="no-targets"?[]:ids}),
+      {selectionTargets:!passed,resetOnTarget:["mode"],disabledReason:remaining});
+  }
   if(turning.has(id) || id===PERFORMANCE) {
     const adapter=feature.runtimeSupport?.adapter;
     if(id!==PERFORMANCE && !["turn-creatures","turn-undead"].includes(adapter))

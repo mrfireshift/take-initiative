@@ -54,7 +54,7 @@ La [prova di progressione](../../test/bardProgression.test.js) verifica l’acce
 | BD6b | Completato | Spade. Limite per turno e Virtuosismo del Maestro. |
 | BD6c | Completato | Spade. Virtuosismo Difensivo, Mobile e Tagliente. |
 | BD7a | Completato | Sussurri. Lame Psichiche. |
-| BD7b | Aperto | Sussurri. Parole di Terrore e Conoscenze dell’Ombra. |
+| BD7b | Completato | Sussurri. Parole di Terrore e Conoscenze dell’Ombra. |
 | BD7c | Aperto | Sussurri. Manto di Sussurri. |
 | BD8 | Aperto | Le tre opzioni di Tasha e il Collegio della Creazione. |
 | BD9 | Aperto | Eloquenza. Conservazione e trasmissione del dado, reazioni, usi e slot. |
@@ -169,3 +169,12 @@ Dal 14° nelle Spade il dado proposto è 1d6 gratuito. Se rimane Ispirazione si 
 [Sussurri, Xanathar](https://dnd5e.wikidot.com/bard:whispers). Sul colpo con arma si spende un’Ispirazione per 2d6, 3d6, 5d6 o 8d6 psichici dal 3°, 5°, 10° e 15° livello da Bardo. La console controlla un uso per round nel proprio turno anche se il Bardo attacca di nuovo o usa una reazione nel frattempo. «Spendi» in Capacità serve al colpo risolto al tavolo. Occupa lo stesso uso senza infliggere di nuovo i danni. Fuori iniziativa il conteggio dei round resta al tavolo.
 
 [Prove di progressione, turni, spesa e Annulla](../../test/bardWhispers.test.js). Suite e build sulle due versioni. Confronto nel VTT di Sussurri 5, Eloquenza 15/Guerriero 5 e Ladro 11/Mago 9. Verificati 3d6, PF, spesa e secondo uso escluso nel VTT.
+
+## BD7b · Parole di Terrore e Conoscenze dell’Ombra
+
+Il GM conferma l’esito del TS Saggezza in scheda o in Capacità. Anche un successo o un’immunità spende l’uso. Solo il fallimento applica la condizione. Sulla mappa e nel tracker dei giocatori resta il nome della condizione. I dettagli restano riservati al GM e le animazioni al GM e al giocatore del Bardo.
+
+- **Parole di Terrore**. Il GM conferma la conversazione privata di almeno un minuto. Il plugin esclude i tipi noti diversi da umanoide. La paura dura un’ora e si interrompe anche su un attacco mancato nelle console o per danni. Chi incute paura e la vista di un attacco o di danni agli alleati restano al tavolo. Recupero breve o lungo.
+- **Conoscenze dell’Ombra**. Azione, 9 m, otto ore, recupero lungo. Il GM conferma la lingua comune. Chi non sente supera il tiro. Un attacco o un danno del Bardo interrompe il fascino. In Attacchi vale anche per gli alleati riconoscibili dalla fazione sul singolo bersaglio. Un semplice TS non basta. Per effetti risolti fuori console, modifiche dirette ai PF o alleanze che la scena non rappresenta, il GM termina l’effetto se c’è motivo. Il Bardo non apprende il segreto.
+
+[Prove di esito, riposo e interruzione](../../test/bardWhispers.test.js) e [riservatezza](../../test/secretFeature.test.js). Suite e build sulle due versioni. Confronto nel VTT di Sussurri 14, Eloquenza 15/Guerriero 5 e Ladro 11/Mago 9. Verificati la CD e il fallimento con un solo bersaglio.

@@ -19,7 +19,7 @@ import { PROTECTORS } from "./ancestralGuardian.js";
 import { WOLF_TRIP, wolfSizeBlocker } from "./totemWarrior.js";
 import { invocationRuleId } from "./warlockOptions.js";
 import { majestyAttempt } from "./bardPresence.js";
-import { WHISPER_BLADES, whisperBladeBlock } from "./bardWhispers.js";
+import { whisperEnds, WHISPER_BLADES, whisperBladeBlock } from "./bardWhispers.js";
 import { GUARD, SLASH, MOBILE_BLADE, flourishError, FLOURISH, MASTER, bladeActionMode, bladeSpeed } from "./bardSwords.js";
 import { PERFORMANCE } from "./bardSongs.js";
 import { beguileEnds, replaceBrambles, weakenedWeapon } from "./arcaneArrow.js";
@@ -2715,6 +2715,8 @@ export function pcAttackLinkEnds({ sourceItem, targetItem, linkItems = [], damag
   }
   if (attackRoll || damaged || saveForced) ends.push(...beguileEnds(targetItem,sourceItem.id));
   const byId = new Map([...(Array.isArray(linkItems) ? linkItems : []), targetItem, sourceItem].filter((item) => item?.id).map((item) => [item.id, item]));
+  ends.push(...whisperEnds(targetItem,sourceItem,{attackRoll,damaged,allied:id=>
+    sideOf(sourceItem)!=="neutral" && sideOf(byId.get(id))===sideOf(sourceItem)}));
   if (attackRoll) {
     for (const c of conditionInstancesOf(targetItem)) {
       if (c?.active!==false && c?.id && c.effectId===PERFORMANCE && c.sourceId===sourceItem.id)
@@ -3254,7 +3256,7 @@ export function buildPcAttackAreaMutation({
   const areaTurn = sunAction || areaWar || sourceMeta.pcAttackState?.monkTurn;
   const markedArea=markTrigger(sourceItem,rows.filter(r=>r.change.requested>0).map(r=>r.item.id),turnState);
   const spentMarks = rows.filter(row=>["failed","passed"].includes(row.outcome)).flatMap(row=>{
-    const ends=beguileEnds(row.item,sourceItem.id);
+    const ends=[...beguileEnds(row.item,sourceItem.id),...whisperEnds(row.item,sourceItem,{damaged:row.change.requested>0})];
     return [...(attack.cantrip ? spendEldritchMark(row.item,sourceItem.id) : []),
       ...(ends.length?[{type:"condition:remove-instances",removals:ends.map(({itemId,instanceId})=>({itemId,instanceId}))}]:[])];
   });

@@ -194,6 +194,7 @@ import { companionSave, COMPANION as RANGER_COMPANION, TRAINING as BEAST_TRAININ
 import { monkBonusPlan } from "./monkTurn.js";
 import { creatureCanReact } from "./reactionCandidatesCore.js";
 import { oathCapstone, fifthSlot, legendReaction } from "./paladinCapstone.js";
+import { TERROR, SHADOW_LORE, whisperNote } from "./bardWhispers.js";
 import { GUARD as SWORD_GUARD } from "./bardSwords.js";
 import { COMBAT_INSPIRATION, COUNTERCHARM, MANTLE, MAJESTY, UNBREAKABLE, PERFORMANCE, performanceNote } from "./bardSongs.js";
 import { countercharmBlocker, inspirationBlocker, SUPERIOR_INSPIRATION, superiorInspiration } from "./bardInspiration.js";
@@ -3330,13 +3331,15 @@ function buildTurnCreaturesControls(feature, { legacyTurnUndead = false } = {}) 
     ? "Dopo aver risolto al tavolo i TS Saggezza e Distruggere Non Morti, seleziona soltanto i fallimenti non distrutti. Tipo, vista, udito, GS e danni restano manuali."
     : turningNote(feature.id,profile) || "Seleziona le creature che hanno fallito il TS Saggezza.";
   if (feature.id===PERFORMANCE) note.textContent=performanceNote(profile);
+  const whisper=[TERROR,SHADOW_LORE].includes(feature.id);
+  if (whisper) note.textContent=whisperNote(feature.id,profile);
   if (feature.id===CONQUERING) {
     const dc=paladinSpellDC(profile);
     note.textContent="Creature visibili entro 9 m. TS Saggezza"+(dc?" CD "+dc:"")+". Seleziona solo i fallimenti. Ripetono a fine turno.";
   }
 
   const failedTargets = classFeatureButton(
-    legacyTurnUndead ? "Marca fallimenti" : "Applica ai fallimenti selezionati",
+    whisper ? "TS fallito" : legacyTurnUndead ? "Marca fallimenti" : "Applica ai fallimenti selezionati",
     `Consuma un uso e applica ${feature.name} ai token selezionati`,
     async () => {
       const targetIds = await classFeatureSelectionTargetIds(feature);
@@ -3351,7 +3354,7 @@ function buildTurnCreaturesControls(feature, { legacyTurnUndead = false } = {}) 
     remaining === 0,
   );
   const noTargets = classFeatureButton(
-    legacyTurnUndead ? "Nessun bersaglio da marcare" : "Nessun fallimento",
+    whisper ? "TS superato o immune" : legacyTurnUndead ? "Nessun bersaglio da marcare" : "Nessun fallimento",
     `Consuma l'uso di ${feature.name} senza creare etichette`,
     () => activateClassFeature({
       sourceId: item.id,
@@ -4637,7 +4640,7 @@ function renderClassFeatures() {
             appendFeatureControl(buildUnsettlingWordsControls(feature));
           } else if (adapter === "turn-undead") {
             appendFeatureControl(buildTurnUndeadControls(feature));
-          } else if (adapter === "turn-creatures" || [CONQUERING,PERFORMANCE].includes(feature.id)) {
+          } else if (adapter === "turn-creatures" || [CONQUERING,PERFORMANCE,TERROR,SHADOW_LORE].includes(feature.id)) {
             appendFeatureControl(buildTurnCreaturesControls(feature));
           } else if (adapter === "universal-speech") {
             appendFeatureControl(buildUniversalSpeechControls(feature));

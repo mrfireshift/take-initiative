@@ -344,6 +344,7 @@ export function bossGrappleBlocker(action, targetId, grappledIds = []) {
   return "";
 }
 
+import { whisperEnds } from "./bardWhispers.js";
 export function buildBossActionMutation({
   profile, action, sourceItem, targetItem, mode = "", outcome = "",
   componentAmounts = {}, actionInstanceId, round, manualConfirmed=false, ignoredDefenses = [], expectedDefenses,
@@ -431,6 +432,7 @@ export function buildBossActionMutation({
       maxHpReduction:{targetId:targetItem.id,amount:necrotic,manual:true}};
   }
   // Detonation of the Mark: the mark ends on the target whatever the outcome.
+  const secrets=whisperEnds(targetItem,sourceItem,{attackRoll:attack,damaged:change?.requested>0});
   const consumedMarks = execution.consumesMark ? bossMarkInstances(targetItem, profile).map((instance) => instance.id) : [];
   // Standard conditions (the ones of the Conditions popover), independent and removed by hand.
   const appliedAt = bossConditionAppliedAt(turnState);
@@ -478,7 +480,8 @@ export function buildBossActionMutation({
     ]}] : []),...conditionOperations,
     ...(attack?hunterDefenseOperations(sourceItem,targetItem,appliedAt,recordedOutcome,actionInstanceId):[]),
     ...(consumedMarks.length?[{type:"condition:remove-instances",targetIds:[targetItem.id],removals:consumedMarks.map((instanceId)=>({itemId:targetItem.id,instanceId}))}]:[]),
-    ...(conditionOperations.length || consumedMarks.length?[{type:"condition:automate",subjectIds:[targetItem.id]}]:[])],
+    ...(secrets.length?[{type:"condition:remove-instances",targetIds:[targetItem.id],removals:secrets.map(({itemId,instanceId})=>({itemId,instanceId}))}]:[]),
+    ...(secrets.length || conditionOperations.length || consumedMarks.length?[{type:"condition:automate",subjectIds:[targetItem.id]}]:[])],
     options:{
       commandId:actionInstanceId,correlationId:actionInstanceId,sourceId:sourceItem.id,
       targetIds:destination?[targetItem.id,sourceItem.id]:[targetItem.id],kind:"monster-action",label,
