@@ -9,7 +9,7 @@ import {fightingStyleDamage} from "../src/fightingStyle.js";
 import {monkAttackChoices} from "../src/monkTurn.js";
 import {resolveMovementProfile} from "../src/movementProfileCore.js";
 const {activateClassFeature}=await import("../src/classFeatureRuntime.js");
-const {buildPcAttackMutation}=await import("../src/pcAttackCore.js");
+const {buildPcAttackMutation,pcAttackActivationOptions}=await import("../src/pcAttackCore.js");
 const {runEffectsMutation,requireAppliedEffectsMutation}=await import("../src/effectsMutations.js");
 test.after(cleanup);
 const turn={order:["b","a"],current:0,round:2};
@@ -26,6 +26,58 @@ const attack=(id,mode="attack")=>buildPcAttackMutation({action:sword,sourceItem:
   outcome:"miss",monkMode:mode,attackInstanceId:id});
 const commit=async p=>requireAppliedEffectsMutation(await runEffectsMutation(p.operations,p.options));
 const speed=()=>resolveMovementProfile(9,meta("b").conditions?.instances).speedMeters;
+
+const def=FLOURISH+"-virtuosismo-difensivo",mobile=FLOURISH+"-virtuosismo-mobile",pool="bardo-ispirazione-bardica-usi";
+const context=()=>({action:sword,monkMode:"attack",sourceItem:items[0],targetItem:items[1],turnState:turn,
+  outcome:"hit",componentAmounts:{c1:2},expectedDefenses:{},attackInstanceId:"blade-hit"});
+const strike=(id,masterDie=false,more={})=>buildPcAttackMutation({...context(),activations:[{id,masterDie,type:"slashing",amount:4}],...more});
+const optionsFor=(more={})=>pcAttackActivationOptions({...context(),...more}).filter(a=>a.group==="virtuosismo");
+
+test("BD6b · solo con un’arma, nel proprio turno e sull’azione Attacco",async()=>{
+  await setup(6);
+  assert.equal(optionsFor().filter(o=>o.available).length,3);
+  for (const more of [{monkMode:""},{monkMode:"bonus"},{outcome:"miss"},{turnState:null},{turnState:{...turn,current:1}},
+    {action:{...sword,spellAttack:true}},{action:{...sword,monkWeapon:"unarmed"}}]){
+    assert.ok(optionsFor(more).every(o=>!o.available));
+    assert.throws(()=>strike(mobile,false,more));
+  }
+  assert.throws(()=>strike(def,true),/Maestro/);
+});
+
+test("BD6b · limite condiviso tra Virtuosismi e Azione Impetuosa, ripristinato da Annulla",async()=>{
+  await setup(6,[{classId:"guerriero",level:2}]);
+  await commit(strike(mobile));
+  assert.equal(meta("b").classFeatureState.resources[pool].current,2);
+  assert.ok(optionsFor().every(o=>!o.available));
+  assert.throws(()=>strike(def),/Già usato/);
+  await history.undoHistoryThrough((await history.getHistoryEntries()).at(-1).id,{sceneEpoch:currentSceneEpoch()});
+  assert.ok(optionsFor().every(o=>o.available));
+  await commit(strike(def,false,{attackInstanceId:"guard"}));
+  assert.ok(optionsFor().every(o=>!o.available));
+  await activateClassFeature({sourceId:"b",featureId:"guerriero-azione-impetuosa"});
+  assert.throws(()=>strike(mobile,false,{monkMode:"surge"}),/Già usato/);
+  assert.ok(optionsFor({turnState:{...turn,round:3}}).find(o=>o.id===mobile).available);
+});
+
+test("BD6b · il Maestro sceglie 1d6 anche a riserva vuota o spende il dado normale",async()=>{
+  for (const id of [mobile,def]) {
+    await setup(14);
+    const paid=strike(id);
+    assert.equal(paid.causality.activations[0].dice,"1d10");
+    await commit(paid);
+    assert.equal(meta("b").classFeatureState.resources[pool].current,2);
+    await setup(14);
+    meta("b").classFeatureState={version:1,resources:{[pool]:{current:0,maximum:3,unlimited:false}},instances:[]};
+    assert.equal(optionsFor().find(o=>o.id===id).available,false);
+    const free=optionsFor({masterDice:[id]}).find(o=>o.id===id);
+    assert.deepEqual([free.available,free.dice,free.canPay],[true,"1d6",false]);
+    const plan=strike(id,true);
+    assert.equal(plan.causality.activations[0].dice,"1d6");
+    await commit(plan);
+    assert.equal(meta("b").classFeatureState.resources[pool].current,0);
+    assert.throws(()=>strike(mobile,true),/Già usato/);
+  }
+});
 
 test("BD6a · uno stile dal terzo, niente cumulo con un secondo stile uguale",()=>{
   const duel=SWORD_STYLE+"-duellare",off=SWORD_STYLE+"-combattere-con-due-armi";

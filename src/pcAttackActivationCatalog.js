@@ -130,14 +130,14 @@ const BASE_ACTIVATIONS = Object.freeze([
   Object.freeze({ id: "bardo-collegio-dei-sussurri-lame-psichiche", dice: Object.freeze({ classId: "bardo",
     table: Object.freeze({ 3: "2d6", 5: "3d6", 10: "5d6", 15: "8d6" }) }), type: "psychic", limit: ONCE_PER_TURN }),
   Object.freeze({ id: "bardo-collegio-delle-spade-virtuosismo-della-lama-virtuosismo-difensivo", group: "virtuosismo",
-    groupLabel: "un virtuosismo per attacco", dice: BARDIC_DIE, type: "weapon", effect: Object.freeze({ pill: true, self: true }) }),
+    groupLabel: "un Virtuosismo per turno", groupLimit: ONCE_PER_OWN_TURN, dice: BARDIC_DIE, type: "weapon", effect: Object.freeze({ pill: true, self: true }) }),
   // Slashing Flourish: one roll of the die damages the target and another creature within 1.5 m of the bard.
   Object.freeze({ id: "bardo-collegio-delle-spade-virtuosismo-della-lama-virtuosismo-tagliente", group: "virtuosismo",
-    groupLabel: "un virtuosismo per attacco", dice: BARDIC_DIE, type: "weapon",
+    groupLabel: "un Virtuosismo per turno", groupLimit: ONCE_PER_OWN_TURN, dice: BARDIC_DIE, type: "weapon",
     cost: Object.freeze([Object.freeze({ poolId: "bardo-ispirazione-bardica-usi", amount: 1 })]),
     secondary: Object.freeze({ targetDamage: true, note: "entro 1,5 m dal bardo" }) }),
   Object.freeze({ id: "bardo-collegio-delle-spade-virtuosismo-della-lama-virtuosismo-mobile", group: "virtuosismo",
-    groupLabel: "un virtuosismo per attacco", dice: BARDIC_DIE, type: "weapon",
+    groupLabel: "un Virtuosismo per turno", groupLimit: ONCE_PER_OWN_TURN, dice: BARDIC_DIE, type: "weapon",
     cost: Object.freeze([Object.freeze({ poolId: "bardo-ispirazione-bardica-usi", amount: 1 })]),
     effect: Object.freeze({ note: "Spinto di 1,5 m più il risultato del dado; il bardo può seguirlo con la reazione." }) }),
   // Barbarian: while raging.

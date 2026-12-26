@@ -228,7 +228,7 @@ test("Virtuosismo Difensivo from the console closes the guard on the Bard, not o
   await strike("miss", { componentAmounts: {}, activations: [] });
   await new Promise((r) => setTimeout(r, 40));
   assert.equal(events.length, 0);
-  await strike("hit", { componentAmounts: { c1: 5 }, activations: [{ id: DEFENSIVE, amount: 4, type: "piercing" }] });
+  await strike("hit", { monkMode:"attack", componentAmounts: { c1: 5 }, activations: [{ id: DEFENSIVE, amount: 4, type: "piercing" }] });
   await until(() => events.length === 1, "guard");
   assert.deepEqual([events[0].casterId, events[0].targetIds, clips(events[0])], ["blade", ["blade"], ["f-guard-B"]]);
 });
@@ -341,7 +341,7 @@ test("from the console: the psychic blade and the push on the target, the second
     rested(sourceId);
     const { sceneIdentity } = await attacks.getPcAttackPresentation(sourceId, "sword");
     await attacks.executePcAttack({ sourceId, actionId: "sword", targetId: "ogre", sceneIdentity, outcome: "hit", expectedDefenses: {},
-      componentAmounts: { c1: 1 }, activations: [activation], ...more });
+      monkMode:sourceId==="blade"?"attack":"", componentAmounts: { c1: 1 }, activations: [activation], ...more });
     await until(() => impacts.length === 1, activation.id);
     return [impacts[0].featureId, impacts[0].casterId, impacts[0].targetIds, impacts[0].impactIds];
   };

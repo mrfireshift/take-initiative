@@ -489,7 +489,7 @@ test("a self pill from an activation: the attacker's pill is applied and its lab
   Object.assign(meta("aria").initiativeCard, { characterBuild: [{ classId: "bardo", level: 6, subclassId: "bardo-collegio-delle-spade" }],
     abilityModifiers: { str: 0, dex: 3, con: 1, int: 0, wis: 0, cha: 4 }, classFeaturesConfigured: true,
     enabledClassFeatureIds: ["bardo-collegio-delle-spade-virtuosismo-della-lama", "bardo-collegio-delle-spade-virtuosismo-della-lama-virtuosismo-difensivo"] });
-  await attack({ attackInstanceId: "flourish", activations: [{ id: "bardo-collegio-delle-spade-virtuosismo-della-lama-virtuosismo-difensivo",
+  await attack({ attackInstanceId: "flourish", monkMode:"attack", activations: [{ id: "bardo-collegio-delle-spade-virtuosismo-della-lama-virtuosismo-difensivo",
     type: "slashing", amount: 5 }] });
   const pills = (id) => (meta(id).conditions?.instances || meta(id).conditions || []).map((instance) => instance.condition);
   assert.ok(pills("aria").includes("Virtuosismo Difensivo"));

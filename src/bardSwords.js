@@ -2,7 +2,9 @@ export const SWORDS="bardo-collegio-delle-spade";
 export const SWORD_STYLE=SWORDS+"-stile-di-combattimento";
 export const FLOURISH=SWORDS+"-virtuosismo-della-lama";
 export const MASTER=SWORDS+"-virtuosismo-del-maestro";
+export const bladeActionMode=mode=>["attack","surge","rapid","rapid-surge","rapid-extra","dread","dread-surge","ua-scout","ua-surge","distant","distant-surge","claws"].includes(mode);
 const descriptions={
+  [MASTER]:"Quando usi un Virtuosismo puoi tirare 1d6 senza spendere Ispirazione Bardica.",
   [SWORDS+"-competenze-bonus"]:"Ottieni competenza nelle armature medie e nella scimitarra. Puoi usare come focus da Bardo un’arma da mischia semplice o da guerra in cui sei competente.",
   [SWORD_STYLE]:"Scegli uno stile che non conosci già.",
   [SWORD_STYLE+"-duellare"]:"Con una sola arma da mischia a una mano aggiungi 2 ai danni. Indica lo stile sull’arma e inserisci i danni senza il +2.",

@@ -209,6 +209,7 @@ export function chosenActivations(draft) {
   return Object.entries(draft.activations || {}).filter(([,activation])=>activation.on).map(([id,activation])=>({id,
     ...(id===MORTAL_BULWARK && activation.nativePlane ? {nativePlane:true} : {}),
     ...(activation.type?{type:activation.type,amount:activation.amount}:{}),...(activation.saveOutcome?{saveOutcome:activation.saveOutcome}:{}),
+    ...(activation.masterDie ? {masterDie:true} : {}),
     ...(id===WAILS && activation.trinketId?{trinketId:activation.trinketId}:{}),
     ...(id===WAILS && activation.alsoFirst?{alsoFirst:true}:{}),
     ...(activation.secondaryTargetId?{secondaryTargetId:activation.secondaryTargetId}:{}),...(activation.choice?{choice:activation.choice}:{}),
@@ -681,7 +682,8 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     || chosenActivations(draft).find(activation=>activation.secondaryTargetId)?.secondaryTargetId || "";
   function activationOptions() {
     if(isArea()) return [];
-    return pcAttackActivationOptions({action:presentation?.action,monkMode:draft?.monkMode,spellId:draft?.spellId,attackMode:draft?.attackMode || "",sourceItem:presentation?.item,
+    const masterDice=Object.entries(draft?.activations || {}).filter(([,a])=>a.masterDie).map(([id])=>id);
+    return pcAttackActivationOptions({masterDice,action:presentation?.action,monkMode:draft?.monkMode,spellId:draft?.spellId,attackMode:draft?.attackMode || "",sourceItem:presentation?.item,
       targetItem:targetById(draft?.targetId),turnState:presentation?.turnState,riders:chosenRiders(draft),extras:chosenExtras(draft),outcome:draft?.outcome || ""});
   }
   const wovenOptions=()=>pcAttackWeaponCantripOptions(presentation?.action,attackerCard());
@@ -1420,6 +1422,17 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       const reason=node("span","","component-reason");reason.dataset.activationField="reason";
       body.append(title,meta,uses,reason);
       const extra=node("div","","component-options");extra.dataset.activationField="options";
+      if(option.master) {
+        state.masterDie ??= true;
+        const die=node("select","","inline-select");
+        die.dataset.activationField="master";
+        die.setAttribute("aria-label","Dado del Virtuosismo");
+        for (const [value,label] of [["free","1d6 · Maestro"],["paid",option.paidDice+" · Ispirazione"]]) {
+          const entry=node("option",label);entry.value=value;die.append(entry);
+        }
+        die.addEventListener("change",()=>{state.masterDie=die.value==="free";state.amount="";updateActivations();renderState();});
+        extra.append(die);
+      }
       if(option.types.length>1) {
         const type=typeSelect(option.types,state.type,{format:damageTypeLabel,className:"inline-select"});type.dataset.activationField="type";
         type.setAttribute("aria-label",`Tipo di danno di ${option.label}`);type.addEventListener("change",()=>{state.type=type.value;renderState();});
@@ -1525,7 +1538,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       if(tempHpList) row.append(tempHpList);
       return row;
     }));
-    updateActivations(options);
+    updateActivations(options.some(o=>o.master)?activationOptions():options);
   }
   function updateActivations(options=activationOptions()) {
     if(!activationsBox) return;
@@ -1588,6 +1601,11 @@ export function bootPcAttack(documentRef=document,overrides={}) {
         || (option.id===INFECTION && state.choice!=="psychic")
         || (option.damageOnFailedSave && state.saveOutcome==="passed");field("amount").disabled=busy;
       field("amount").placeholder=option.tempHp?"":amountHint(option.noCriticalDouble?option.dice:critical(option.dice)?.split(" · critico ").at(-1));
+      if(field("master")){
+        field("master").value=state.masterDie?"free":"paid";
+        field("master").disabled=busy || !option.canPay;
+        if(!state.amount)field("amount").value="";
+      }
       if(field("choice")){field("choice").value=state.choice;field("choice").disabled=busy;}
       if(field("push")) field("push").hidden=pushingAttack(option.id)?state.saveOutcome!=="failed":option.id===OPEN_HAND && (state.choice!=="push" || state.saveOutcome!=="failed");
       if(field("save")) field("save").hidden=!save;

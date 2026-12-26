@@ -19,7 +19,7 @@ import { PROTECTORS } from "./ancestralGuardian.js";
 import { WOLF_TRIP, wolfSizeBlocker } from "./totemWarrior.js";
 import { invocationRuleId } from "./warlockOptions.js";
 import { majestyAttempt } from "./bardPresence.js";
-import { FLOURISH, bladeSpeed } from "./bardSwords.js";
+import { FLOURISH, MASTER, bladeActionMode, bladeSpeed } from "./bardSwords.js";
 import { PERFORMANCE } from "./bardSongs.js";
 import { beguileEnds, replaceBrambles, weakenedWeapon } from "./arcaneArrow.js";
 import { markTrigger, renewMark, cavalierOpportunity } from "./cavalier.js";
@@ -1129,8 +1129,8 @@ function activationResources(activation, card, state) {
       amount: Number(costs.find((cost) => cost.poolId === entry.pool.id)?.amount) || 1 }));
 }
 
-function planActivationPill({ feature, card, state, sourceItem, targetId, turn, turnState, instanceId }) {
-  const alternate=rendCost(feature?.id,state);
+function planActivationPill({ feature, masterDie, card, state, sourceItem, targetId, turn, turnState, instanceId }) {
+  const alternate=masterDie ? [] : rendCost(feature?.id,state);
   return planClassFeatureActivation({
     state, feature:alternate?{...feature,resourceCosts:alternate}:feature, poolsById: CLASS_FEATURE_RESOURCE_POOL_BY_ID, characterBuild: card.characterBuild, abilityModifiers: card.abilityModifiers,
     sourceId: sourceItem.id, targetIds: [targetId], currentRound: turn?.round ?? turnState?.round ?? 1, currentTurnKey: turn?.turnKey || "",
@@ -1180,7 +1180,7 @@ function activationBlocker(activation, { attack, sourceItem, targetItem, turn, u
   if (empty && !(activation.id===WAILS && carryingTrinket(sourceItem.metadata?.[META_KEY]))) return `${empty.name}: nessun uso rimasto.`;
   // A pill follows the card's activation rules: its parent feature, no second copy on the same creature.
   if (effect?.kind === "pill" && (effect.self || targetItem)) {
-    const plan = planActivationPill({ feature: getClassFeatureDefinition(activation.id), card,
+    const plan = planActivationPill({ feature: getClassFeatureDefinition(activation.id), masterDie:activation.masterDie, card,
       state:activation.id===MARK ? renewMark(state,targetItem).state : activation.id===BRAMBLES ? replaceBrambles(state).state : state, sourceItem,
       targetId: effect.self ? sourceItem.id : targetItem.id, turn, turnState, instanceId: "pc-attack:preview" });
     if (!plan.ok) return activationPlanReason(plan);
@@ -1190,10 +1190,10 @@ function activationBlocker(activation, { attack, sourceItem, targetItem, turn, u
 
 // The activations of this attacker for this attack: availability, dice, save and effect. riders and extras are the
 // ones chosen in the console (Wrath of the Order follows Divine Strike; Thunderbolt Strike needs lightning damage).
-export function pcAttackActivationOptions({ action, monkMode = "", spellId = "", attackMode = "", sourceItem, targetItem = null, turnState = null, riders = [], extras = [], outcome = "" } = {}) {
+export function pcAttackActivationOptions({ action, masterDice = [], monkMode = "", spellId = "", attackMode = "", sourceItem, targetItem = null, turnState = null, riders = [], extras = [], outcome = "" } = {}) {
   const attack = pcAttackResolvedAction(action, spellId, attackMode);
   if (!attack || !sourceItem) return [];
-  return activationOptionsFor(attack, { sourceItem, targetItem, turnState, outcome, monkMode,
+  return activationOptionsFor(attack, { masterDice, sourceItem, targetItem, turnState, outcome, monkMode,
     riderIds: riders.map((rider) => rider?.id).filter(Boolean),
     damageTypes: [...riders, ...extras].map((entry) => entry?.type).filter(Boolean) });
 }
@@ -1204,7 +1204,7 @@ function weaponDieOf(attack) {
   return match ? `1d${match[1]}` : null;
 }
 
-function activationOptionsFor(attack, { monkMode = "", sourceItem, targetItem = null, turnState = null, riderIds = [], damageTypes = [], outcome = "" }) {
+function activationOptionsFor(attack, { masterDice = [], monkMode = "", sourceItem, targetItem = null, turnState = null, riderIds = [], damageTypes = [], outcome = "" }) {
   const sourceMeta = sourceItem.metadata?.[META_KEY] || {};
   const card = sourceMeta.initiativeCard || {};
   const turn = attackTurn(turnState);
@@ -1217,14 +1217,22 @@ function activationOptionsFor(attack, { monkMode = "", sourceItem, targetItem = 
       !conditionInstancesOf(targetItem).some(c=>c.active!==false && c.effectId===MORTAL_BULWARK+"-immune")))
     .filter(base=>!base.biteId ||
     attack.id===speciesNaturalWeaponActionId(getClassFeatureDefinition(base.biteId))).map((base) => {
+    const flourish=base.group==="virtuosismo";
+    const master=flourish && card.characterBuild?.some(c=>c.classId==="bardo" && c.level>=14) && getEnabledClassFeatureIds(card).has(MASTER);
+    const masterDie=master && masterDice.includes(base.id);
     const cost=rendCost(base.id,state);
-    const activation = cost ? {...base,cost} : base.id===STRIKE && getEnabledClassFeatureIds(card).has(ADEPT) ? withThrust(base)
+    const activation = masterDie ? {...base,masterDie:true,dice:{fixed:"1d6"},cost:[]} : cost ? {...base,cost} : base.id===STRIKE && getEnabledClassFeatureIds(card).has(ADEPT) ? withThrust(base)
       : base.id===HARM ? mercyActivation(base,card,monkMode) : base;
     const effect = pcAttackActivationEffect(activation);
     const resources = activationResources(activation, card, state);
     const jawsBlock=activation.biteId && (monkMode?"Scegli Attacco isolato per usare il morso come azione bonus."
       :monkBonusPlan(sourceItem,turnState,activation.id)?.reason);
-    const reason = jawsBlock || (activation.id===INFECTION && (!naturalAttack(attack.id) || beastAttack(sourceItem,turnState?.round)?.id!==attack.id)
+    const bladeBlock=flourish && (
+      !turn || turn.actorId!==sourceItem.id || !bladeActionMode(monkMode) || attack.spellAttack || attack.breath ||
+      attack.source || attack.monkWeapon==="unarmed" || attack.id===ARMS || !getEnabledClassFeatureIds(card).has(FLOURISH)
+        ? "Serve un colpo con arma dell’azione Attacco nel proprio turno."
+        : masterDice.includes(base.id) && !master ? "Virtuosismo del Maestro non disponibile." : "");
+    const reason = bladeBlock || jawsBlock || (activation.id===INFECTION && (!naturalAttack(attack.id) || beastAttack(sourceItem,turnState?.round)?.id!==attack.id)
       ? "Serve un colpo con l’arma della Forma della Bestia."
       : activation.id===STRIKE && (attack.id===ARMS || attack.monkWeapon==="unarmed")
       ? "Il Colpo Psionico richiede un’arma."
@@ -1252,6 +1260,8 @@ function activationOptionsFor(attack, { monkMode = "", sourceItem, targetItem = 
     const rollBonus = pcAttackActivationRollBonus(activation, card);
     return {
       id: activation.id, label: pcAttackActivationLabel(activation),
+      ...(master ? {master:true,masterDie,paidDice:pcAttackActivationDice(base,card),
+        canPay:activationResources(base,card,state).every(r=>r.unlimited || r.current===null || r.current>=r.amount)} : {}),
       ...(activation.id===WAILS ? {companion:getEnabledClassFeatureIds(card).has(COMPANION),
         trinkets:carryingTrinket(sourceMeta)?soulTrinkets(sourceMeta).filter(t=>t.carried===true):[]} : {}),
       ...([PROTECTORS,SCOUT_AMBUSH].includes(activation.id) && turn && !reason && ATTACK_HITS.has(outcome) ? {automatic:true} : {}),
@@ -1734,7 +1744,7 @@ export function pcAttackPreview({
   const woven = wovenOption?.dice?.hit ? wovenOption : null;
   // Activations: only with an attack roll (on a miss only those used on the roll), checked like the riders.
   const activationOptions = ATTACK_ROLL_OUTCOMES.has(outcome) && activations.length && sourceItem
-    ? activationOptionsFor(attack, { monkMode, sourceItem, targetItem, turnState, outcome, riderIds: chosenRiders.map((rider) => rider.id),
+    ? activationOptionsFor(attack, { masterDice:activations.filter(a=>a?.masterDie).map(a=>a.id), monkMode, sourceItem, targetItem, turnState, outcome, riderIds: chosenRiders.map((rider) => rider.id),
       damageTypes: [...chosenRiders, ...chosenExtras].map((entry) => entry.type).filter(Boolean) }) : [];
   const chosenActivations = ATTACK_ROLL_OUTCOMES.has(outcome)
     ? activations.map((request) => passedSaveNoDamage({ ...request, option: wailsOption(activationOptions.find((entry) => entry.id === request.id) || null,request) }))
@@ -2462,7 +2472,7 @@ export function buildPcAttackMutation({
   // condition (Trip Attack: Prono), only when the save fails or there is none.
   const activationConditions = activationPlan.conditions.map((entry) => ({ ...entry,
     instanceId: bossGroupConditionInstanceId(`${attackInstanceId}:${entry.featureId}`, entry.condition, targetItem.id) }));
-  const bladeAction=turn && (monkMode==="attack" || monkMode==="surge") && monk.next
+  const bladeAction=turn && bladeActionMode(monkMode) && monk.next
     && sourceMeta.initiativeCard?.characterBuild?.some(c=>c.classId==="bardo" && c.level>=3)
     && getEnabledClassFeatureIds(sourceMeta.initiativeCard).has(FLOURISH);
   if (bladeAction && !conditionInstancesOf(sourceItem).some(c=>c.active!==false && c.effectId===FLOURISH)) {
@@ -2740,7 +2750,7 @@ function planPcAttackActivations({ requests = [], monkMode = "", attack, outcome
   const sourceMeta = sourceItem.metadata?.[META_KEY] || {};
   const card = sourceMeta.initiativeCard || {};
   const sourceName = sourceItem.name || sourceItem.id;
-  const options = activationOptionsFor(attack, { monkMode, sourceItem, targetItem, turnState, outcome, riderIds: chosenRiders.map((rider) => rider.id),
+  const options = activationOptionsFor(attack, { masterDice:list.filter(a=>a?.masterDie).map(a=>a.id), monkMode, sourceItem, targetItem, turnState, outcome, riderIds: chosenRiders.map((rider) => rider.id),
     damageTypes: [...chosenRiders, ...chosenExtras].map((entry) => entry.type).filter(Boolean) });
   const groups = new Set();
   const originalState = normalizeClassFeatureState(sourceMeta[CLASS_FEATURE_STATE_FIELD]);
@@ -2765,7 +2775,7 @@ function planPcAttackActivations({ requests = [], monkMode = "", attack, outcome
     const base = getPcAttackActivation(request?.id);
     const payTrinket=option?.id===WAILS && request.trinketId;
     const alternate=rendCost(base?.id,state);
-    const activation = alternate ? {...base,cost:alternate} : payTrinket ? {...base,cost:[]} : base?.id===HARM ? mercyActivation(base,card,monkMode) : base;
+    const activation = alternate ? {...base,cost:alternate} : payTrinket || option?.masterDie ? {...base,cost:[]} : base?.id===HARM ? mercyActivation(base,card,monkMode) : base;
     if (!activation || !option) throw new Error("Attivazione non disponibile per questo attaccante: riapri l'attacco.");
     if (!option.available) throw new Error(`${option.label}: ${option.reason} Riapri l'attacco.`);
     if (wailsError(option,request)) throw new Error(wailsError(option,request));
@@ -2826,7 +2836,7 @@ function planPcAttackActivations({ requests = [], monkMode = "", attack, outcome
       const targetId = effect.self ? sourceItem.id : targetItem.id;
       const replaced = activation.id===MARK ? renewMark(state,targetItem) : activation.id===BRAMBLES ? replaceBrambles(state) : replacePalm(state, activation.id, targetId);
       result.removals = [...(result.removals || []), ...replaced.operations];
-      const plan = planActivationPill({ feature, card, state:replaced.state, sourceItem, targetId, turn, turnState, instanceId: `${attackInstanceId}:${activation.id}` });
+      const plan = planActivationPill({ feature, masterDie:option.masterDie, card, state:replaced.state, sourceItem, targetId, turn, turnState, instanceId: `${attackInstanceId}:${activation.id}` });
       if (!plan.ok) throw new Error(`${option.label}: ${activationPlanReason(plan)} Riapri l'attacco.`);
       state = plan.state;
       for (const instance of classFeatureConditionInstancesForActivation(feature, plan.instance, sourceName, card.characterBuild)) {

@@ -51,7 +51,7 @@ La [prova di progressione](../../test/bardProgression.test.js) verifica l’acce
 | BD5c | Completato | Incanto. Manto di Maestà, Comando e concentrazione. |
 | BD5d | Completato | Incanto. Maestà Inviolabile e TS di Carisma. |
 | BD6a | Completato | Spade. Stili, Attacco Extra e movimento. |
-| BD6b | Aperto | Spade. Limite per turno e Virtuosismo del Maestro. |
+| BD6b | Completato | Spade. Limite per turno e Virtuosismo del Maestro. |
 | BD6c | Aperto | Spade. Virtuosismo Difensivo, Mobile e Tagliente. |
 | BD7 | Aperto | Sussurri. Danni, condizioni e informazioni riservate. |
 | BD8 | Aperto | Le tre opzioni di Tasha e il Collegio della Creazione. |
@@ -145,3 +145,11 @@ Al 3° il Bardo sceglie Duellare o Combattere con Due Armi. La scheda controlla 
 Nel proprio turno l’azione Attacco dà 3 m in più a piedi anche su un mancato. L’effetto termina a fine turno. Il pulsante della capacità resta disponibile per l’azione risolta al tavolo. Attacco Extra dal 6° e Azione Impetuosa non sommano il bonus. Un attacco isolato non lo concede.
 
 [Prove di stile, azioni, scadenza e Annulla](../../test/bardSwords.test.js). Suite e build sulle due versioni. Confronto nel VTT di Spade 3, Eloquenza 15/Guerriero 5 e Ladro 11/Mago 9. Verificati la console, il mancato e i 3 m a piedi.
+
+## BD6b · Virtuosismo del Maestro
+
+[Spade, Xanathar](https://dnd5e.wikidot.com/bard:swords). La console ammette un Virtuosismo per turno su un colpo con arma dell’azione Attacco del Bardo. Il limite è condiviso fra le tre opzioni, anche con Attacco Extra o Azione Impetuosa. Un’azione bonus, una reazione, un mancato o un colpo senz’armi non consentono di spenderlo.
+
+Dal 14° nelle Spade il dado proposto è 1d6 gratuito. Se rimane Ispirazione si può scegliere il dado ordinario nella stessa riga. Cambiare dado azzera il danno inserito. La conferma ricontrolla il privilegio e la spesa, anche sul Difensivo che crea un effetto personale.
+
+[Prove di turno, spesa e Annulla](../../test/bardSwords.test.js). Suite e build sulle due versioni. Confronto nel VTT di Spade 14, Eloquenza 15/Guerriero 5 e Ladro 11/Mago 9. Verificati cambio del dado, danni e riserva intatta con il Maestro.

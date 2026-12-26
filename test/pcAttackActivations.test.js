@@ -125,10 +125,10 @@ test("a self pill: Defensive Flourish spends a Bardic Inspiration and puts its p
   const difensivo = "bardo-collegio-delle-spade-virtuosismo-della-lama-virtuosismo-difensivo";
   const mobile = "bardo-collegio-delle-spade-virtuosismo-della-lama-virtuosismo-mobile";
   const bard = actor("bardo", 6, ["bardo-collegio-delle-spade-virtuosismo-della-lama", difensivo, mobile], {}, "bardo-collegio-delle-spade");
-  const flourishes = options(bard);
+  const flourishes = options(bard,{monkMode:"attack"});
   assert.deepEqual([difensivo, mobile].map((id) => [option(flourishes, id).dice, option(flourishes, id).group]), [["1d8", "virtuosismo"], ["1d8", "virtuosismo"]]);
   assert.deepEqual(option(flourishes, mobile).resources.map((entry) => [entry.name, entry.current]), [["Ispirazione Bardica", 4]]);
-  const result = plan(bard, [{ id: difensivo, type: "slashing", amount: 5 }]);
+  const result = plan(bard, [{ id: difensivo, type: "slashing", amount: 5 }],{monkMode:"attack"});
   assert.equal(sourcePatch(result)[CLASS_FEATURE_STATE_FIELD].value.resources["bardo-ispirazione-bardica-usi"].current, 3);
   const pills = result.operations.find((operation) => operation.type === "condition:add-instances").instancesByTarget;
   assert.deepEqual(Object.keys(pills), ["dars"]);
@@ -216,7 +216,7 @@ test("Sweeping Attack: the die damages only a second creature, with its own HP, 
 test("Slashing Flourish: one roll of the bardic die damages the target and the second creature", () => {
   const tagliente = "bardo-collegio-delle-spade-virtuosismo-della-lama-virtuosismo-tagliente";
   const bard = actor("bardo", 6, ["bardo-collegio-delle-spade-virtuosismo-della-lama", tagliente], {}, "bardo-collegio-delle-spade");
-  const result = plan(bard, [{ id: tagliente, type: "slashing", amount: 5, secondaryTargetId: "imp" }], { secondaryItem: imp() });
+  const result = plan(bard, [{ id: tagliente, type: "slashing", amount: 5, secondaryTargetId: "imp" }], { monkMode:"attack", secondaryItem: imp() });
   assert.equal(result.change.afterHP, 26);
   assert.equal(result.secondaryChange.afterHP, 7);
   assert.equal(sourcePatch(result)[CLASS_FEATURE_STATE_FIELD].value.resources["bardo-ispirazione-bardica-usi"].current, 3);
