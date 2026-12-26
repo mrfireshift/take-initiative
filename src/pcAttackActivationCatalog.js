@@ -4,6 +4,7 @@
 // and the limits not structured there are read from the printed text (PHB 2014, Xanathar, Tasha) and checked by
 // test/pcAttackActivationCatalog.test.js against the catalog ids.
 // Pure: no SDK, DOM or runtime state.
+import { MORTAL_BULWARK } from "./paladinGlory.js";
 import { INFECTION } from "./beastOptions.js";
 import { STRIKE, psiDie } from "./psiWarrior.js";
 import { invocationRuleId } from "./warlockOptions.js";
@@ -122,6 +123,9 @@ const BASE_ACTIVATIONS = Object.freeze([
     requires: Object.freeze({ range: "melee" }) }),
   // Eldritch Strike is automatic on a weapon hit (pcAttackCore).
   // Hold the Line follows the opportunity attack, including Vigilant Defender.
+  // Activating Mortal Bulwark already paid for the minute. The save on a damaging hit is optional and free.
+  Object.freeze({id:MORTAL_BULWARK,label:"Baluardo dei Mortali · Esilio",anyAttack:true,cost:Object.freeze([]),
+    save:"cha",dc:"cha",hint:"Fallimento sul piano natale? Scegli Nativo. Se supera il TS è immune per 24 ore."}),
   // Bard: Bardic Inspiration.
   Object.freeze({ id: "bardo-collegio-dei-sussurri-lame-psichiche", dice: Object.freeze({ classId: "bardo",
     table: Object.freeze({ 3: "2d6", 5: "3d6", 10: "5d6", 15: "8d6" }) }), type: "psychic", limit: ONCE_PER_TURN }),

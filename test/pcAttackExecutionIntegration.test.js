@@ -577,6 +577,44 @@ test("Maneuvering Attack: the ally chosen gets «No AdO: <target>» and its reac
   assert.equal(meta("ghoul").hp, 30);
 });
 
+test("P9g · Baluardo concede vista pura e vantaggio contro cinque tipi, ma può esiliare chiunque subisca il colpo",async()=>{
+  const {activateClassFeature}=await import("../src/classFeatureRuntime.js");
+  const {MORTAL_BULWARK:id}=await import("../src/paladinGlory.js");
+  const {pcAttackActivationOptions,totemAttackNotes,pcAttackPreview}=await import("../src/pcAttackCore.js");
+  const {effectSenses}=await import("../src/tokenSensesCore.js");
+  Object.assign(meta("aria").initiativeCard,{characterBuild:[{classId:"paladino",level:20,subclassId:"paladino-giuramento-delle-sentinelle"}],
+    abilityModifiers:{cha:4}});
+  const args=()=>({action:sword,sourceItem:sceneItems[0],targetItem:sceneItems[1],turnState:sceneMetadata["com.thebigpicture.initiative/state"]});
+  const option=outcome=>pcAttackActivationOptions({...args(),outcome}).find(o=>o.id===id);
+  assert.ok(!option("hit"));
+  await activateClassFeature({sourceId:"aria",featureId:id});
+  assert.equal(effectSenses(sceneItems[0]).truesight,36);
+  for (const type of ["aberration","celestial","elemental","fey","fiend","undead","humanoid"]) {
+    meta("ghoul").creatureType=type;
+    assert.equal(totemAttackNotes(sceneItems[0],sceneItems[1],"ranged").includes("Vantaggio · Baluardo dei Mortali"),
+      !["undead","humanoid"].includes(type),type);
+  }
+  assert.ok(!option("miss"));
+  assert.equal(option("critical").save.dc,18);
+  const activations=[{id,saveOutcome:"passed"}];
+  assert.match(pcAttackPreview({...args(),outcome:"hit",amounts:{c1:0,c2:0},activations}).blocker,/danni/i);
+  await assert.rejects(attack({attackInstanceId:"zero",componentAmounts:{c1:0,c2:0},activations}),/danni/i);
+  await attack({attackInstanceId:"ward",activations});
+  assert.equal(meta("ghoul").hp,13);
+  assert.ok(meta("ghoul").conditions.instances.some(c=>c.effectId===id+"-immune"));
+  assert.ok(!option("hit"));
+  await assert.rejects(attack({attackInstanceId:"repeat",activations}),/disponibile/);
+  await history.undoHistoryThrough((await attackEntry()).id,{sceneEpoch:currentSceneEpoch()});
+  assert.equal(meta("ghoul").hp,30);
+  assert.ok(option("hit"));
+  await attack({attackInstanceId:"native",activations:[{id,saveOutcome:"failed",nativePlane:true}]});
+  assert.ok(!meta("ghoul").conditions?.instances?.some(c=>c.effectId?.startsWith(id)));
+  await history.undoHistoryThrough((await attackEntry()).id,{sceneEpoch:currentSceneEpoch()});
+  await attack({attackInstanceId:"away",activations:[{id,saveOutcome:"failed"}]});
+  assert.ok(meta("ghoul").conditions.instances.some(c=>c.effectId===id+"-banished"));
+  assert.equal(meta("ghoul").hp,13);
+});
+
 test("P9c · Leggenda Vivente trasforma un mancato con arma solo una volta per turno",async()=>{
   const {activateClassFeature}=await import("../src/classFeatureRuntime.js");
   const {LEGEND}=await import("../src/paladinGlory.js");

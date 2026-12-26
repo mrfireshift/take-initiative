@@ -18,7 +18,7 @@ Confrontare il catalogo con PHB 2014, Xanathar e Tasha distinguendo opzioni, ver
 | Barbaro | [BA0–BA10](Completamento-Barbaro.md) conclusi. Sette cammini, 76 voci e 140 profili verificati. |
 | Ladro | [L0–L10](Completamento-Ladro.md) conclusi. Nove archetipi e 180 profili verificati. |
 | Ranger | [R0–R12](Completamento-Ranger.md) conclusi. Verificati 7 archetipi, 84 voci e 140 profili. |
-| Paladino | [P0–P9f](Completamento-Paladino.md) conclusi. Restano gli effetti di Baluardo dei Mortali e la verifica P10. |
+| Paladino | [P0–P9g](Completamento-Paladino.md) conclusi. Resta la verifica P10. |
 | Bardo | Maestria condivisa con il Ladro in L1. Verificare Ispirazione, Segreti Magici e fonti degli incantesimi. |
 | Chierico | Verificare domini, Incanalare Divinità, distruzione dei non morti e riposi. |
 | Druido | Verificare Forma Selvatica, circoli e recuperi. |
@@ -35,6 +35,8 @@ Le righe indicano da dove partire. Per ciascuna classe estendere il controllo a 
 - **Paladino, Aura di Conquista** · La distanza è nota, la copertura totale può dipendere da ostacoli dichiarati al tavolo. Fra applicare sempre i danni e chiedere la conferma sul turno interessato, si raccomanda la conferma con importo proposto. Evita i danni attraverso la copertura. Il GM deve verificare anche la velocità se la mappa non rappresenta una barriera.
 
 - **Paladino, P6** · Al cambio di battaglia il tracker usa lo svuotamento dell’iniziativa. Verificare i casi in cui il GM conserva lo stesso ordine. Ripetere a fine revisione i controlli sui testi privati quando l’archivio torna disponibile.
+
+- **Paladino, P9g** · La scena non identifica il piano natale né il tempo di viaggio fuori combattimento. Si potrebbe rimuovere la pedina o far scadere l’immunità contando round. Raccomando di segnare l’esilio e l’immunità sul bersaglio, lasciando al GM lo spostamento e la rimozione alla scadenza delle 24 ore. Evita cancellazioni e riordini e conserva Annulla. Il GM deve togliere la protezione quando scade.
 
 - **Paladino, P9f** · I TS risolti con dadi fisici non identificano sempre chi ha imposto il tiro. Un avviso per ogni TS richiederebbe la scelta del beneficiario e del responsabile in più finestre. Raccomando di confermare l’innesco dalla scheda e selezionare solo la fonte del TS. Il tavolo verifica natura, distanza e visibilità, il plugin applica danni e reazione.
 

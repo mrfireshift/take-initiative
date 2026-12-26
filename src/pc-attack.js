@@ -1,5 +1,6 @@
 import { COUNTER_CHANNEL, counterButton, counterTarget } from "./rangerCounter.js";
 import { elderMagicNote } from "./paladinAncients.js";
+import { MORTAL_BULWARK } from "./paladinGlory.js";
 import { nimbusSaveNote } from "./paladinWard.js";
 import { preySaveNote } from "./rangerSlayerDefense.js";
 import { askGame } from "./gameQuestion.js";
@@ -204,6 +205,7 @@ import { REPELLING } from "./warlockCombat.js";
 export function chosenActivations(draft) {
   if(!["hit","critical","miss"].includes(draft?.outcome)) return [];
   return Object.entries(draft.activations || {}).filter(([,activation])=>activation.on).map(([id,activation])=>({id,
+    ...(id===MORTAL_BULWARK && activation.nativePlane ? {nativePlane:true} : {}),
     ...(activation.type?{type:activation.type,amount:activation.amount}:{}),...(activation.saveOutcome?{saveOutcome:activation.saveOutcome}:{}),
     ...(id===WAILS && activation.trinketId?{trinketId:activation.trinketId}:{}),
     ...(id===WAILS && activation.alsoFirst?{alsoFirst:true}:{}),
@@ -1500,9 +1502,14 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       if(option.save || option.choices?.some(entry=>entry.save)) {
         const group=node("div","","segmented mini");group.setAttribute("role","group");group.setAttribute("aria-label",`Tiro salvezza contro ${option.label}`);
         group.dataset.activationField="save";
-        for(const outcome of ["failed","passed"]) {
-          const button=node("button",outcomeButtonLabel(outcome));button.type="button";button.dataset.outcome=outcome;button.dataset.activationField=`save-${outcome}`;
-          button.addEventListener("click",()=>{state.saveOutcome=outcome;updateActivations();renderState();});
+        for(const outcome of option.id===MORTAL_BULWARK?["failed","native","passed"]:["failed","passed"]) {
+          const text=option.id===MORTAL_BULWARK?{failed:"Esiliato",native:"Nativo",passed:"Superato"}[outcome]:outcomeButtonLabel(outcome);
+          const button=node("button",text);button.type="button";button.dataset.outcome=outcome;button.dataset.activationField=`save-${outcome}`;
+          button.addEventListener("click",()=>{
+            state.nativePlane=outcome==="native";
+            state.saveOutcome=state.nativePlane?"failed":outcome;
+            updateActivations();renderState();
+          });
           group.append(button);
         }
         extra.append(group);
@@ -1611,9 +1618,9 @@ export function bootPcAttack(documentRef=document,overrides={}) {
         ally.title=option.id===BEGUILE?"Scegli un alleato entro 9 m dal bersaglio. Non spende la reazione.":"L'alleato si muove fino a metà della sua velocità con la reazione: la pill «No AdO» e la reazione spesa arrivano con l'attacco.";
       }
       if(field("type")) field("type").disabled=busy;
-      for(const outcome of ["failed","passed"]) {
+      for(const outcome of option.id===MORTAL_BULWARK?["failed","native","passed"]:["failed","passed"]) {
         const button=field(`save-${outcome}`);
-        if(button){button.setAttribute("aria-pressed",String(state.saveOutcome===outcome));button.disabled=busy;}
+        if(button){button.setAttribute("aria-pressed",String((state.nativePlane?"native":state.saveOutcome)===outcome));button.disabled=busy;}
       }
       // What happens: the pill (on the target, or on the attacker), the condition or the note, and when.
       const shownEffect=choice?choice.effect:option.effect;

@@ -82,7 +82,7 @@ import { chargeBlocker,withPrimalCharge } from "./rangerPrimalCharge.js";
 import { animalMulti, animalStats } from "./revisedBond.js";
 import { companionSave, companionStrike } from "./rangerCompanion.js";
 import { hasPurity, wardNote, wardBlocks, wardSource } from "./paladinWard.js";
-import { turnedActionBlock } from "./paladinTurning.js";
+import { turnedActionBlock, extraplanarTypes, oathTargetType, paladinSpellDC } from "./paladinTurning.js";
 import { sacredWeaponBenefit } from "./sacredWeapon.js";
 import { protectedSave, auraImmunities } from "./paladinAura.js";
 import { frostBonus } from "./runeKnight.js";
@@ -108,7 +108,7 @@ import { NO_OPPORTUNITY_FROM_PREFIX, noOpportunityFromIds } from "./opportunityA
 import { activeTransformation, transformedCardView } from "./transformationFormsCore.js";
 import { transformationPreviewReturn, transformationStashForMeta } from "./transformationHpCore.js";
 import { legendError } from "./paladinCapstone.js";
-import { INSPIRING, inspiringHpUpdates, LEGEND } from "./paladinGlory.js";
+import { INSPIRING, inspiringHpUpdates, LEGEND, MORTAL_BULWARK } from "./paladinGlory.js";
 import { SMITE, IMPROVED_SMITE, smiteRollError, smiteTarget, thrownMeleeWeapon } from "./paladinSmite.js";
 import { spellSlotMaximums } from "./spellSlotCore.js";
 import { PC_ATTACK_RIDERS, PC_ATTACK_SPELL_RIDERS, getPcAttackRider, pcAttackHasPotentCantrip, pcAttackRiderDice, pcAttackRiderFeatureActive, pcAttackRidersForCard, pcAttackRiderSlotLevels } from "./pcAttackRiderCatalog.js";
@@ -420,6 +420,8 @@ export function totemAttackNotes(source,target,range,items=[],{includeElusive=tr
   if (blocked && includeElusive) notes.push(ELUSIVE_NOTE);
   if (!blocked && conditionInstancesOf(target).some(c=>c?.active!==false && c.effectId===ANGEL+":fear")
     && hasEffectiveCondition(conditionInstancesOf(target),"Spaventato")) notes.push("Vantaggio · Angelo Vendicatore");
+  if (!blocked && conditionInstancesOf(source).some(c=>c.active!==false && c.effectId===MORTAL_BULWARK)
+      && extraplanarTypes.includes(oathTargetType(target))) notes.push("Vantaggio · Baluardo dei Mortali");
   if (!blocked && swornEnemy(source,target)) notes.push("Vantaggio · Giuramento di Inimicizia");
   if (!blocked && conditionInstancesOf(source).some(c=>c.active!==false && c.effectId===ZEALOUS)) notes.push("Vantaggio · Presenza Zelante");
   if (protectedByAncestors(source,target,META_KEY)) notes.push("Protettori Ancestrali · svantaggio al tiro, bersaglio resistente ai danni dell’attacco");
@@ -1205,7 +1207,11 @@ function activationOptionsFor(attack, { monkMode = "", sourceItem, targetItem = 
   const uses = currentRiderUses(sourceMeta, turn?.turnKey);
   const state = sourceMeta[CLASS_FEATURE_STATE_FIELD];
   const weaponTypes = [...new Set(attack.components.map((component) => component.type))];
-  return pcAttackActivationsForCard(card).filter(base=>!base.biteId ||
+  return pcAttackActivationsForCard(card).filter(base=>base.id!==MORTAL_BULWARK ||
+    (ATTACK_HITS.has(outcome) && targetItem && pcAttackOutcomesFor(attack).includes("miss") &&
+      featureActive(sourceItem,MORTAL_BULWARK,turnState?.round ?? null) &&
+      !conditionInstancesOf(targetItem).some(c=>c.active!==false && c.effectId===MORTAL_BULWARK+"-immune")))
+    .filter(base=>!base.biteId ||
     attack.id===speciesNaturalWeaponActionId(getClassFeatureDefinition(base.biteId))).map((base) => {
     const cost=rendCost(base.id,state);
     const activation = cost ? {...base,cost} : base.id===STRIKE && getEnabledClassFeatureIds(card).has(ADEPT) ? withThrust(base)
@@ -1237,7 +1243,7 @@ function activationOptionsFor(attack, { monkMode = "", sourceItem, targetItem = 
     // attack hits (Great Weapon Master's +10): on a miss it keeps only its bonus to the roll.
     const deals = pcAttackActivationDealsDamage(activation, card) && !activation.tempHp && !(activation.preRoll && outcome === "miss");
     const damage = deals && (!activation.secondary || activation.secondary.targetDamage);
-    const dc = pcAttackActivationSaveDC(activation, card);
+    const dc = activation.id===MORTAL_BULWARK ? paladinSpellDC(card) : pcAttackActivationSaveDC(activation, card);
     const limit = pcAttackActivationLimit(activation);
     const rollBonus = pcAttackActivationRollBonus(activation, card);
     return {
@@ -1860,6 +1866,7 @@ export function pcAttackPreview({
     if (option.group) groups.add(option.group);
     if (option.types.length && !option.types.includes(activation.type)) return `${option.label}: scegli il tipo di danno.`;
     if (option.secondary && !activation.secondaryTargetId) return `${option.label}: scegli la seconda creatura.`;
+    if (option.id===MORTAL_BULWARK && !(total>0)) return "Baluardo dei Mortali richiede danni al bersaglio.";
     if (wailsError(option,activation)) return wailsError(option,activation);
     if (infectionError(activation)) return infectionError(activation);
     if ((option.damage || option.secondary) && !validAmount(activation.amount)) return `Inserisci il danno di ${option.label}.`;
@@ -2187,6 +2194,8 @@ export function buildPcAttackMutation({
     ? adjustForDamageReactions({ components, inputs: defendedInputs, factor, reactions: reactionsOnTarget }).records
       .map((record) => ({ id: targetItem.id, ...record })) : [];
   const requestedDamage = guardianDamage(damageReactionRecords,targetItem.id,damageComponents.reduce((sum, component) => sum + component.amount, 0));
+  if (activationPlan.chosen.some(a=>a.id===MORTAL_BULWARK) && !(requestedDamage>0))
+    throw new Error("Baluardo dei Mortali richiede danni al bersaglio.");
   const smiteDamage=requestedDamage>0 && damageComponents.some(c=>c.id==="r:"+SMITE && c.amount>0);
   if (activationPlan.chosen.some(a=>a.id===INSPIRING) && !smiteDamage)
     throw new Error("Punizione Ispiratrice richiede danni inflitti da Punizione Divina.");
@@ -2458,6 +2467,7 @@ export function buildPcAttackMutation({
   const conditionOperations = [...conditions, ...activationConditions].map((entry) => ({ type: "condition:add", targetIds: [targetItem.id], conditionName: entry.condition,
     instanceIds: { [targetItem.id]: entry.instanceId },
     options: { sourceId: sourceItem.id, sourceName, parentEffectId: "", type: "automatic", manualRemoval: !entry.expiry || entry.featureId===ELDRITCH_STRIKE,
+      ...(entry.featureId===MORTAL_BULWARK+"-immune" || entry.featureId===MORTAL_BULWARK+"-banished" ? {effectId:entry.featureId} : {}),
       ...(entry.featureId===ELDRITCH_STRIKE ? {effectId:ELDRITCH_STRIKE,effectDetail:"Svantaggio al prossimo TS contro un incantesimo di "+sourceName+"."} : {}),
       expiry: entry.expiry ? { ...entry.expiry, ...(entry.expiry.actor === "source" ? { actorId: sourceItem.id } : {}) } : { mode: "manual" },
       ...(appliedAt ? { appliedAt } : {}) } }));
@@ -2830,6 +2840,12 @@ function planPcAttackActivations({ requests = [], monkMode = "", attack, outcome
         const push = option.id === "warlock-suppliche-occulte-deflagrazione-respingente" && request.pushMeters;
         result.notes.push(`${option.label}: ${push ? "Spinto di " + push + " m lontano dal warlock." : effect.label}`);
       }
+    }
+    if (option.id===MORTAL_BULWARK) {
+      if (request.saveOutcome==="passed") result.conditions.push({condition:"Immune a Baluardo dei Mortali · 24 ore",
+        featureId:MORTAL_BULWARK+"-immune"});
+      else if (request.nativePlane===true) result.notes.push("Baluardo dei Mortali · già sul piano natale.");
+      else result.conditions.push({condition:"Esiliato sul piano natale",featureId:MORTAL_BULWARK+"-banished"});
     }
     if (option.note) result.notes.push(`${option.label}: ${option.note}`);
     // What this activation spent, for the Combat Log (the resource as it was before and after).
