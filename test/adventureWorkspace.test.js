@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { noteTarget } from "../src/adventure/references.js";
+import { sessionRecap, dispatchSummary } from "../src/adventure/recap.js";
 import { availability, claim, pairGroups } from "../src/adventure/arrivals.js";
 import { openNotebook, prepareSource, search, candidates, choose, decision, bookRows, restoreNotebook } from "../src/adventure/workspace.js";
 
@@ -21,6 +22,71 @@ const book = "# Torre\n## B2. Porto\nLà c'è Nilo.\n## B3. Luce\nFuoco.\n## Sal
 const extra = "# Visita\n## Darsena\n<span class=\"citation\">Area B2.</span>\n\nLa barca di Nilo.\n## Viaggio\nSi va da B2 a B3.";
 const source = (body, name="Volume") => prepareSource(name+".md", body);
 
+test("riepilogo · prima la scaletta, poi le altre note. Nessun fatto dedotto dalle pose o dai testi",async()=>{
+  const ws=await openNotebook(memory());
+  const base=await ws.install(await source(book));
+  const guide=await ws.install(await source(extra,"Guida"));
+  const [,b,c]=ws.current, d=ws.current.find(r=>r.book.id===guide.id && r.title==="Darsena");
+  await ws.edit(s=>{
+    s.cards[b.id]={fact:"Patto",note:"Alleati",star:true};
+    s.cards[c.id]={fact:"Pace",star:true};
+    s.order=[c.id,b.id];
+    s.cards[d.id]={fact:"Esito ulteriore",personal:"Voce",note:"Prossima tappa"};
+    choose(s.cards[b.id],"combat",b,d);
+    s.cards[b.id].plan={base:b.digest,source:d.id,digest:d.digest,index:-1,party:4,
+      rows:[{key:"a",stamp:"rev",name:"Ronda",book:"",count:2,reserve:false}]};
+    s.cards[b.id].receipts=[{scene:"1",floor:"t",ids:["a"],reserve:false}];
+  });
+  const before=ws.export();
+  const list=sessionRecap(ws);
+  assert.deepEqual(list.fact.map(t=>t.card.fact),["Pace","Patto","Esito ulteriore"]);
+  assert.deepEqual(list.note.map(t=>t.card.note),["Alleati","Prossima tappa"]);
+  assert.equal(list.plan.length,1);
+  assert.equal(list.plan[0].source.id,d.id);
+  assert.equal(list.review.length,0);
+  assert.equal(sessionRecap(ws,[{key:"a",stamp:"rev"}]).review.length,0);
+  assert.match(sessionRecap(ws,[{key:"a",stamp:"nuova"}]).review[0].issues.join(" "),/cambiato/);
+  assert.match(sessionRecap(ws,[]).review[0].issues.join(" "),/Scegli un modello/);
+  assert.deepEqual(ws.export(),before);
+  await ws.edit(s=>s.books.find(v=>v.id===guide.id).enabled=false);
+  const suspended=sessionRecap(ws);
+  assert.equal(suspended.fact.length,2);
+  assert.equal(suspended.note.length,1);
+  assert.equal(suspended.review[0].source,null);
+  assert.match(suspended.review[0].issues.join(" "),/sospesa/);
+  await ws.edit(s=>s.books.find(v=>v.id===guide.id).enabled=true);
+  await ws.install(await source(book.replace("B3. Luce","Campana")),base.id);
+  const moved=sessionRecap(ws);
+  assert.equal(moved.fact[0].base.old,true);
+  assert.equal(moved.fact[0].card.fact,"Pace");
+  assert.equal(moved.review.length,2);
+  assert.match(moved.review.find(r=>r.base.id===b.id).issues.join(" "),/edizione/);
+});
+
+test("riepilogo · gli avvisi comprendono anche punti, richiami, inserti e gruppi senza modello",async()=>{
+  const ws=await openNotebook(memory());
+  await ws.install(await source("# Avvio\n## P1. Porto\nOnda."));
+  await ws.install(await source("# Fuoco\n> [!read] Lontano.","Guida"));
+  const [,b,d]=ws.current;
+  assert.equal(d.blocks[0].kind,"read");
+  await ws.edit(s=>{
+    s.cards[b.id]={
+      locations:[{scene:"1",floor:"",x:0,y:0,review:true}],
+      marks:[{base:b.digest,id:d.id,digest:d.digest,index:0,label:"Vento"}],
+      inserts:[{base:b.digest,story:b.id,edition:b.digest,after:-1,id:d.id,digest:d.digest,index:0,cue:"Se aperto"}],
+      plan:{base:b.digest,source:b.id,digest:b.digest,index:-1,party:4,
+        rows:[{key:"",stamp:"",name:"Vedetta",book:"",count:null,reserve:true}]},
+    };
+    s.books[1].enabled=false;
+  });
+  const {fact,review}=sessionRecap(ws);
+  assert.equal(fact.length,0);
+  assert.equal(review.length,1);
+  for (const word of [/mappa/i,/richiam/i,/lettur/i,/modell/i,/quantità/i]) assert.match(review[0].issues.join(" "),word);
+  await ws.edit(s=>s.books[1].enabled=true);
+  assert.doesNotMatch(sessionRecap(ws).review[0].issues.join(" "),/richiam|lettur/i);
+});
+
 test("gli arrivi e le alternative restano privati e persistono unicamente nella partita prevista",async()=>{
   const store=memory();
   const ws=await openNotebook(store,"vtt/a");
@@ -36,6 +102,11 @@ test("gli arrivi e le alternative restano privati e persistono unicamente nella 
     d.cards[a.id].receipts=[{signature,slots,reserve:false,ids:["token"],...place}];
   });
   const saved=await openNotebook(store,"vtt/a");
+  assert.equal(dispatchSummary(saved,a.id,false,place).label,"Inviati · 1/2");
+  assert.equal(dispatchSummary(saved,b.id,false,place).label,"Già da "+a.title);
+  assert.equal(dispatchSummary(saved,b.id,false,null).label,"Alternativa · "+a.title);
+  assert.equal(dispatchSummary(saved,a.id,false,{scene:"B"}).label,"Alternativa · "+b.code);
+  assert.equal(dispatchSummary(saved,a.id,false,{...place,floor:"2"}).label,"Inviati · 1/2");
   assert.deepEqual(availability(saved.state,a.id,plan(a),false,place).pending,[0]);
   assert.throws(()=>claim(saved.state,b.id,plan(b),false,place),/altro gruppo/);
   const other=await openNotebook(memory(),"vtt/b");

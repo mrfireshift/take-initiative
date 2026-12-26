@@ -78,6 +78,12 @@ export function validatePlan(plan) {
 export const planApplies=(plan,base,section)=>plan.source===section.id &&
   accepts(base,plan.base) && accepts(section,plan.digest);
 
+export function modelWarning(row,model) {
+  if (!model) return "Scegli un modello per "+row.name+".";
+  if (model.stamp!==row.stamp) return model.name+" è cambiato in libreria. Verifica la scheda.";
+  return "";
+}
+
 export function planStatus(plan,base,section,models,reserve=null) {
   const messages=[];
   if (!validatePlan(plan)) return ["Controlla quantità e dimensione del gruppo."];
@@ -85,9 +91,8 @@ export function planStatus(plan,base,section,models,reserve=null) {
     messages.push("La fonte o l’edizione è cambiata. Verifica la bozza prima della posa.");
   const members=plan.rows.filter(r=>reserve==null || r.reserve===reserve);
   for (const row of members) {
-    const model=models.find(m=>m.key===row.key);
-    if (!model) messages.push("Scegli un modello per "+row.name+".");
-    else if (model.stamp!==row.stamp) messages.push(model.name+" è cambiato in libreria. Verifica la scheda.");
+    const warning=modelWarning(row,models.find(m=>m.key===row.key));
+    if (warning) messages.push(warning);
     if (!row.count) messages.push("Indica il numero di "+row.name+".");
   }
   if ([true,false].some(part=>members.filter(r=>r.reserve===part).reduce((n,r)=>n+(r.count||0),0)>64))

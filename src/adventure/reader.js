@@ -246,7 +246,7 @@ function content(app,section,base,onlyRead=false,compare=false) {
 const origin = section => section.book.name + (section.page?" · p. "+section.page:section.line?" · riga "+section.line:"") +
   (section.book.editions.length>1?" · ed. "+(section.book.editions.findIndex(v=>v.digest===section.digest)+1):"");
 
-function notebook(app,base) {
+export function notebook(app,base,field="note") {
   const card=app.ws.state.cards[base.id] ?? {};
   const fields=[["note","Nota GM","Cosa ricordare qui"],["personal","Testo personale","La mia descrizione o traduzione"],["fact","Fatti giocati","Cosa è successo al tavolo"]];
   const inputs=fields.map(([name,label,placeholder])=>{
@@ -269,7 +269,10 @@ function notebook(app,base) {
     row(save,hint("Ctrl+Invio · Solo GM")));
   const key=e=>{if ((e.ctrlKey||e.metaKey)&&e.key==="Enter") save.click();};
   pop.onkeydown=key;
-  inputs[0].area.focus();
+  const editor=inputs.find(item=>item.name===field).area;
+  editor.focus();
+  editor.setSelectionRange(editor.value.length,editor.value.length);
+  editor.scrollTop=editor.scrollHeight;
 }
 
 function manualMatch(app,base) {
@@ -296,6 +299,13 @@ function compare(app,base,other) {
   const strip=row(button("Cerca altra sezione",()=>manualMatch(app,base),"","search"));
   const head=el("div","compare-top",strip);
   if (!target?.book.enabled || target.old) {
+    // Keep an explicit way back to the base when the only alternative was
+    // suspended or no longer has a matching section in the newer edition.
+    for (const [key,label] of [["story","Testo"],["combat","Incontro"]]) {
+      if (!["review","suspended"].includes(decision(ws,base,key).status)) continue;
+      head.append(row(hint(label+" · fonte da verificare"),button(label+" · Usa la base",
+        ()=>app.edit(base.id,c=>choose(c,key,base,null)),"","check")));
+    }
     head.append(hint("Nessun rimando sicuro. Puoi scegliere liberamente il secondo testo."));
     return head;
   }
@@ -400,7 +410,7 @@ export function reader(app,panel,base,location) {
     tabs.append(speak);
   }
   if (!base.old) tabs.append(tab("compare","Confronta"+(alternatives.length?" · "+alternatives.length:""),"compare"));
-  tabs.append(button("Appunti",()=>notebook(app,base),"","pen"));
+  tabs.append(button("Appunti",()=>notebook(app,base),"","pen","Appunti · Ctrl+Invio per i fatti giocati"));
   if (app.map && !base.old) tabs.append(el("span","map-actions",
     button(card.locations?.length ? card.locations.every(p=>p.review)?"Verifica punti":"Localizza" : "Collega mappa",()=>app.map(base),"","pin"),
     tool("more","Gestisci punti · "+(card.locations?.length??0),()=>app.locations(base),"manage-points")));
