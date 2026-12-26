@@ -44,7 +44,7 @@ La [prova di progressione](../../test/bardProgression.test.js) verifica l’acce
 | BD2 | Completato | Libro, rituali e Segreti Magici della classe e della Sapienza. Verificare apprendimento, limiti e accesso dopo importazione. |
 | BD3 | Completato | Canto di Riposo, Controfascino, Factotum e interazioni con le capacità comuni. |
 | BD4a | Completato | Sapienza. Parole Taglienti e Abilità Impareggiabile. |
-| BD4b | Aperto | Valore. Ispirazione in Combattimento e Attacco Extra. |
+| BD4b | Completato | Valore. Ispirazione in Combattimento e Attacco Extra. |
 | BD4c | Aperto | Valore. Magia da Battaglia dopo il lancio da Bardo. |
 | BD5 | Aperto | Incanto. Risolvere i PF temporanei e separare le reazioni facoltative dei beneficiari. |
 | BD6 | Aperto | Spade. Stili, azione Attacco e Virtuosismi. |
@@ -88,3 +88,9 @@ La provenienza esplicita impedisce che i conosciuti del Bardo consumino preparaz
 **Abilità Impareggiabile**. Dal 14° il Bardo può spendere il dado sulla propria prova prima dell’esito, anche fuori dal turno e senza consumare la reazione. Le tre competenze restano sulla scheda personale. Segreti Magici Aggiuntivi è in BD2.
 
 [Prove di accesso, reazione, dado e Annulla](../../test/bardLoreActions.test.js). Suite e build per le due versioni. Nel VTT confronto della console e delle schede di Sapienza, Eloquenza/Guerriero e Ladro/Mago.
+
+## BD4b · Valore
+
+Il dado si paga soltanto quando il Bardo lo concede. Sui danni di un’arma il giocatore include il tiro nel totale e il GM conferma la spesa sul dado già assegnato. Per la CA, prima di stabilire se l’attacco colpisce, il GM usa **+ CA** sullo stesso dado. Si consuma la reazione di chi l’ha ricevuto e si rimuove il dado con un solo Annulla. Il bonus riguarda quell’attacco, senza modificare la CA permanente. Al 6° Attacco Extra usa il conteggio condiviso e non si somma a un secondo Attacco Extra. Le competenze si risolvono sulla scheda personale.
+
+[Prove di spesa, reazione, Annulla e progressione](../../test/bardValor.test.js). Build e suite su entrambe le versioni. Prova e confronto nel VTT con Valore 6, Eloquenza 14/Guerriero 6 e Ladro 11/Mago 9.
