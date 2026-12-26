@@ -84,7 +84,7 @@ Suddividere i lotti in parti verificabili quando una meccanica coinvolge più fl
 | CH8g2 | Completato | Tomba. Incantesimi già attivi. |
 | CH8h | Completato | Tomba. Sentinella alla Porta della Morte. |
 | CH8i | Completato | Tomba. Custode delle Anime. |
-| CH9a | Aperto | Pretesa dell’Ordine. |
+| CH9a | Completato | Pretesa dell’Ordine. |
 | CH9b | Aperto | Incarnazione della Legge. |
 | CH9c | Aperto | Voce dell’Autorità e Ira dell’Ordine. |
 | CH9d | Aperto | Pace e Crepuscolo, compresa la variante del tavolo. |
@@ -339,3 +339,9 @@ L’avviso sul critico controlla l’alleato visibile entro 9 m oppure il Chieri
 Il DM seleziona il nemico morto a 0 PF e, per curare un alleato, anche il destinatario. Il comando Cura verifica le fazioni, la portata di 9 m, la vista e l’incapacità del Chierico. Chiede conferma della morte, poi legge i Dadi Vita dalla formula dei PF del mostro o dai livelli del personaggio. Se mancano, chiede soltanto il numero di dadi. Distingue il nemico da un alleato anche quando entrambi sono a terra. La disponibilità torna all’inizio del turno del Chierico. Fuori combattimento la cadenza resta al tavolo.
 
 [Prove di cura](../../test/clericSoul.test.js), suite e build delle due versioni. Nel VTT verificati 20 Dadi Vita da Ladro 11 e Mago 9, tetto dei PF e limite per turno.
+
+## CH9a · Pretesa dell’Ordine
+
+Il DM sceglie i fallimenti del TS Saggezza entro 9 m. Basta che il bersaglio veda o senta il Chierico. La scheda e la console usano la CD di classe e prevedono anche il caso in cui nessuno fallisca. L’azione e Incanalare restano spesi in entrambi i casi. Il fascino dura fino al termine del turno successivo del Chierico e termina individualmente al danno. Il DM gestisce gli oggetti lasciati cadere.
+
+[Prove di dominio](../../test/clericOrder.test.js), suite e build delle due versioni. Nel VTT verificati il comando Nessun fallimento e la spesa senza applicare condizioni.

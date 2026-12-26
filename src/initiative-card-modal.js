@@ -163,7 +163,7 @@ import { revisedAwarenessReport } from "./classFeatureRuntime.js";
 import { rangerSpellStatus, revisedSpellChange } from "./rangerSpells.js";
 import { forgeOptions } from "./clericForge.js";
 import { soulSpent } from "./clericStrikes.js";
-import { GRAVE_SOUL, GRAVE_EYES, FORGE_BLESSING, FORGE_SAINT, CORONA, DAWN, WAR_PRIEST, MOVE_COPY, DUPLICITY, NATURE_MASTER, CHARM_NATURE, natureSave, READ_THOUGHTS, thoughtSave, VISIONS, visionFocus, PRESERVE_LIFE, CLERIC_HARNESS, INTERVENTION, automaticIntervention } from "./clericOptions.js";
+import { ORDER_DEMAND, orderSave, GRAVE_SOUL, GRAVE_EYES, FORGE_BLESSING, FORGE_SAINT, CORONA, DAWN, WAR_PRIEST, MOVE_COPY, DUPLICITY, NATURE_MASTER, CHARM_NATURE, natureSave, READ_THOUGHTS, thoughtSave, VISIONS, visionFocus, PRESERVE_LIFE, CLERIC_HARNESS, INTERVENTION, automaticIntervention } from "./clericOptions.js";
 import { clericSpellStatus } from "./clericSpells.js";
 import { bardSpellStatus } from "./bardSpells.js";
 import { paladinSpellStatus } from "./paladinSpells.js";
@@ -3420,6 +3420,7 @@ function buildTurnCreaturesControls(feature, { legacyTurnUndead = false } = {}) 
     }
     return controls;
   }
+  if (feature.id===ORDER_DEMAND) note.textContent=orderSave(profile);
   if (feature.id===CHARM_NATURE) note.textContent=natureSave(profile);
   if (feature.id===PERFORMANCE) note.textContent=performanceNote(profile);
   const whisper=[TERROR,SHADOW_LORE].includes(feature.id);
@@ -4849,7 +4850,7 @@ function renderClassFeatures() {
             appendFeatureControl(buildUnsettlingWordsControls(feature));
           } else if (adapter === "turn-undead") {
             appendFeatureControl(buildTurnUndeadControls(feature));
-          } else if (adapter === "turn-creatures" || [CONQUERING,PERFORMANCE,TERROR,SHADOW_LORE,READ_THOUGHTS,CHARM_NATURE].includes(feature.id)) {
+          } else if (adapter === "turn-creatures" || [CONQUERING,PERFORMANCE,TERROR,SHADOW_LORE,READ_THOUGHTS,CHARM_NATURE,ORDER_DEMAND].includes(feature.id)) {
             appendFeatureControl(buildTurnCreaturesControls(feature));
           } else if (adapter === "universal-speech") {
             appendFeatureControl(buildUniversalSpeechControls(feature));

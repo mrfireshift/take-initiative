@@ -248,8 +248,8 @@ test("from the sheet: each feature starts and ends with its clips; the two sente
     const state=scene.metadata[ID+"/state"];
     const previous=state.current;
     if (featureId===CORONA) state.round++;
-    if (featureId===DOOM || featureId===CHARM || featureId===CLOAK) state.current=state.order.indexOf(sourceId);
-    await activateClassFeature({ sourceId, featureId, targetIds, ...([TURN,CHARM].includes(featureId) ? { mode: "failed-targets" } : {}) });
+    if (featureId===DOOM || featureId===DEMAND || featureId===CHARM || featureId===CLOAK) state.current=state.order.indexOf(sourceId);
+    await activateClassFeature({ sourceId, featureId, targetIds, ...([TURN,CHARM,DEMAND].includes(featureId) ? { mode: "failed-targets" } : {}) });
     scene.metadata[ID+"/state"].current=previous;
     await until(() => events.length === 1, featureId);
     const instance = instances(sourceId).find((entry) => entry.featureId === featureId);

@@ -9,7 +9,7 @@ import { TIRELESS } from "./rangerOptions.js";
 import { TURN_UNDEAD,turningNote } from "./paladinTurning.js";
 import { getEnabledClassFeatures } from "./classFeatureCatalog.js";
 import { preserveForm } from "./clericLife.js";
-import { CHARM_NATURE, natureSave, READ_THOUGHTS, thoughtSave, PRESERVE_LIFE, DESTROY_UNDEAD, INTERVENTION, automaticIntervention } from "./clericOptions.js";
+import { ORDER_DEMAND, orderSave, CHARM_NATURE, natureSave, READ_THOUGHTS, thoughtSave, PRESERVE_LIFE, DESTROY_UNDEAD, INTERVENTION, automaticIntervention } from "./clericOptions.js";
 import { CONTAGIOUS, SPEECH, ANIMATE_ITEM, creationMinimum, CREATE_ITEM, creationSlots, creationPayment } from "./bardOptions.js";
 import { featureVisualHint } from "./featureScores.js";
 import { PRIMEVAL } from "./rangerAwareness.js";
@@ -173,9 +173,9 @@ export function featureChoices(feature,state,context) {
         activate(actor,{mode,targetIds:mode==="no-targets"?[]:ids}),
       {selectionTargets:!passed,resetOnTarget:["mode"],disabledReason:remaining});
   }
-  if(turning.has(id) || id===PERFORMANCE || id===CHARM_NATURE) {
+  if(turning.has(id) || id===PERFORMANCE || id===CHARM_NATURE || id===ORDER_DEMAND) {
     const adapter=feature.runtimeSupport?.adapter;
-    if(id!==PERFORMANCE && id!==CHARM_NATURE && !["turn-creatures","turn-undead"].includes(adapter))
+    if(id!==PERFORMANCE && id!==ORDER_DEMAND && id!==CHARM_NATURE && !["turn-creatures","turn-undead"].includes(adapter))
       return {kind:"reference",fields:[],note:"Questa versione del giuramento non gestisce ancora i TS di gruppo."};
     const none=context.values?.mode==="no-targets";
     const review=!none && id===TURN_UNDEAD && getEnabledClassFeatures(card).some(f=>f.id===DESTROY_UNDEAD);
@@ -185,7 +185,7 @@ export function featureChoices(feature,state,context) {
       {selectionTargets:true,targetLabel:"Fallimenti selezionati",resetOnTarget:["effectPreview"],resetOnTurn:["effectPreview"],disabledReason:remaining});
     return choiceForm(none?"Spendi un uso":review?"Verifica fallimenti":"Marca fallimenti",
       [selectChoice("mode","Esito dei TS",[["failed-targets","Applica ai fallimenti selezionati"],["no-targets","Nessun fallimento"]])],
-      id===CHARM_NATURE?natureSave(card):id===PERFORMANCE?performanceNote(card):id===TURN_UNDEAD?turningNote(id,card):"TS Saggezza entro 9 m. "+turning.get(id)+" Un uso per l’intero gruppo.",
+      id===ORDER_DEMAND?orderSave(card):id===CHARM_NATURE?natureSave(card):id===PERFORMANCE?performanceNote(card):id===TURN_UNDEAD?turningNote(id,card):"TS Saggezza entro 9 m. "+turning.get(id)+" Un uso per l’intero gruppo.",
       ({mode},actor,targetIds)=>{
         if(mode==="no-targets") return {...activate(actor,{mode}),done:"Un uso consumato, nessun fallimento."};
         if(!targetIds.length) return invalid("Seleziona i fallimenti o conferma «Nessun fallimento».");

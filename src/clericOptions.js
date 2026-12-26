@@ -70,6 +70,11 @@ export const MOVE_COPY=DUPLICITY+"-move";
 export const IMPROVED_DUPLICITY="chierico-dominio-dell-inganno-duplicato-migliorato";
 export const TRICKSTER="chierico-dominio-dell-inganno-benedizione-dell-ingannatore";
 export const TRICKERY_CLOAK="chierico-dominio-dell-inganno-incanalare-divinita-manto-di-ombre";
+export const ORDER_DEMAND="chierico-dominio-dell-ordine-incanalare-divinita-pretesa-dell-ordine";
+export function orderSave(card) {
+  const dc=classSpellDC(card,"wis");
+  return "Creature scelte entro 9 m che ti vedono o ti sentono. TS Saggezza"+(dc?" CD "+dc:"")+". Seleziona chi fallisce.";
+}
 export const CHARM_NATURE="chierico-dominio-della-natura-incanalare-divinita-charme-su-animali-e-vegetali";
 export function natureSave(card) {
   const dc=classSpellDC(card,"wis");
@@ -136,6 +141,8 @@ export function clericFeature(feature) {
   if (feature.id==="chierico-dominio-della-natura-accolito-della-natura") return {...feature,
     description:"Aggiungi dal libro un trucchetto da Druido come trucchetto extra da Chierico. Scegli sulla scheda una competenza tra Addestrare Animali, Natura e Sopravvivenza."};
   if (feature.id===NATURE_MASTER) return {...feature,description:"Con una sola azione bonus puoi ordinare a ciascuna creatura affascinata dal tuo Charme su Animali e Vegetali cosa fare nel prossimo turno."};
+  if (feature.id===ORDER_DEMAND) return {...feature,targetRemovalMode:"single",
+    description:"Mostra il simbolo sacro. Chi fallisce è affascinato fino alla fine del tuo prossimo turno o finché subisce danni. Puoi fargli lasciare ciò che ha in mano al fallimento."};
   if (feature.id===CHARM_NATURE) return {...feature,targetRemovalMode:"single",
     description:"Mostra il simbolo sacro e invoca la divinità. Le creature affascinate sono amichevoli verso di te e chi indichi. Il fascino dura un minuto e termina per chi subisce danni."};
   if (feature.id===READ_THOUGHTS) return {...feature,description:"Leggi i pensieri superficiali per un minuto entro 18 m. Da Attive puoi terminare la lettura con un’azione per lanciare Suggestione sullo stesso bersaglio entro 9 m, senza slot. Il TS fallisce automaticamente."};
