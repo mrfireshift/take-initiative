@@ -36,10 +36,10 @@ export async function inspect(m,back,action) {
 
 // Only typed search terms go through the catalogue, never the network.
 // Books and variants remain separate rows in the picker.
-export function picker(models,member,back,choose,refresh,term=member.name) {
+export function picker(models,member,back,choose,refresh,room="") {
   const field=el("input");
   field.type="search";
-  field.value=term;
+  field.value=member.name;
   field.placeholder="Nome del mostro o sigla del libro";
   field.setAttribute("aria-label","Cerca mostro");
   const results=el("div","manual");
@@ -52,15 +52,16 @@ export function picker(models,member,back,choose,refresh,term=member.name) {
     for (const m of list.slice(0,80)) {
       const info=button(labelOf(m),()=>choose(m),"jump grow");
       if (m.key===member.key) info.setAttribute("aria-pressed","true");
-      results.append(row(info,tool("book","Leggi scheda · "+m.name,()=>inspect(m,show,{label:"Usa",run:choose}))));
+      results.append(row(info,tool("book","Leggi scheda · "+m.name,()=>inspect(m,show,{label:room?"Usa nella bozza":"Usa",run:choose}))));
     }
     if (!list.length) results.append(hint("Nessuna corrispondenza. Prova il nome al singolare oppure importa un modello in Dati."));
     else if (list.length>80) results.append(hint("Prime 80 voci. Scrivi per restringere la ricerca."));
   }
   const show=()=>{
-    subdialog(back,"Scegli un mostro",row(button("Indietro",back,"","back"),button("Dati",()=>openDataCenter({section:"mostri"})),
+    subdialog(back,room?"Bestiario · "+room:"Scegli un mostro",row(button("Indietro",back,"","back"),button("Dati",()=>openDataCenter({section:"mostri"})),
       button("Nuovo mostro",()=>openMonsterModelEditor("",{beside:beside()})),
-      button("Aggiorna",async()=>{models=await refresh();paint();})),field,results);
+      button("Aggiorna",async()=>{models=await refresh();paint();})),
+      room && hint("Il libro apre la scheda. Scegli un nome per usarlo nella bozza della sezione aperta."),field,results);
     paint();field.focus();field.select();
   };
   field.oninput=paint;

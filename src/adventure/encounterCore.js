@@ -10,6 +10,22 @@ export function matchesFor(member,models) {
   return models.filter(m=>aliases(m).some(alias=>alias && (alias===name || plural(alias)===name)));
 }
 
+// Explicit shelf selection. Do not copy the query (it might be private prose)
+// onto a token, infer a count or combine a reserve and an initial dispatch.
+export function chooseModel(rows,model) {
+  if (rows.some(m=>m.key===model.key)) return "known";
+  const missing=rows.filter(r=>!r.key && (!r.book || fold(r.book)===fold(model.book)) && matchesFor(r,[model]).length);
+  if (missing.length>1) return "ambiguous";
+  const choice={key:model.key,stamp:model.stamp};
+  if (missing.length) {
+    Object.assign(missing[0],choice);
+    return "resolved";
+  }
+  if (rows.length>=64) return "full";
+  rows.push({...choice,name:model.name,book:model.book??"",count:1,reserve:false});
+  return "added";
+}
+
 export function propose(member,models) {
   let matches=matchesFor(member,models);
   if (member.book) matches=matches.filter(m=>fold(m.book)===fold(member.book));

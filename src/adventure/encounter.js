@@ -1,5 +1,5 @@
 import { openDataCenter } from "../dataCenterPopover.js";
-import { offerGroups, propose, planStatus, planApplies, validatePlan, matchesFor } from "./encounterCore.js";
+import { offerGroups, propose, planStatus, planApplies, validatePlan, matchesFor, chooseModel } from "./encounterCore.js";
 import { catalog, labelOf, summaryOf } from "./bestiary.js";
 import { picker, inspect } from "./monsterPicker.js";
 import { decision, linkSections, choose } from "./workspace.js";
@@ -13,6 +13,22 @@ import { button, tool, el, dialog, subdialog, dismiss, row, hint, status, select
 
 const textOf=section=>section.book.name+" · "+section.title;
 const details=wave=>wave.members.map(m=>(m.count??"?")+" × "+m.name).join(" · ");
+
+// A selection in free prose, GM notes, an alternative or PDF text is just
+// a local query. There is no inferred encounter or change of source.
+export async function lookupMonster(app,base,term) {
+  const active=()=>app.current?.id===base.id && !document.getElementById("modal").open;
+  if (!active()) return;
+  status("Apro il bestiario…");
+  const models=await catalog();
+  status("");
+  if (!active()) return;
+  const choose=m=>{
+    dismiss();
+    return encounter(app,base,-1,null,{m,ref:{name:m.name},manual:true});
+  };
+  picker(models,{name:term},dismiss,choose,catalog,base.code||base.title);
+}
 
 // A monster may come from the right column, a joined passage or a reminder.
 // The open room owns the draft. Changing its combat source requires consent.
@@ -246,10 +262,14 @@ export async function encounter(app,base,requested=-1,from=null,selected=null) {
   const wanted=waves.find(w=>w.index===requested);
   if (!saved) use(wanted ?? (!selected && waves.length===1 ? waves[0] : null),true);
   let baseline=JSON.stringify(plan);
-  if (selected && !plan.rows.some(r=>r.key===selected.m.key)) {
-    plan.rows.push({name:selected.ref.name,book:selected.ref.book??"",key:selected.m.key,
-      stamp:selected.m.stamp,count:1,reserve:false});
-  }
+  const picked=selected && chooseModel(plan.rows,selected.m);
+  const feedback={
+    known:"Modello già nella bozza. Controlla la quantità.",
+    ambiguous:"Più righe possibili. Scegli il modello sulla riga interessata.",
+    resolved:"Modello scelto per la riga in attesa. Quantità e riserva conservate.",
+    full:"La bozza contiene già 64 righe.",
+    added:"Modello aggiunto alla bozza. Controlla la quantità prima di salvare.",
+  };
 
   function pick(member) {
     const original=member || {name:"",key:""};
@@ -421,5 +441,8 @@ export async function encounter(app,base,requested=-1,from=null,selected=null) {
     totals();
   }
   if (wanted && saved && (requested!==saved.index || selected || !planApplies(saved,base,section))) change(wanted,true);
-  else show();
+  else {
+    show();
+    if (selected?.manual || ["full","ambiguous"].includes(picked)) status(feedback[picked]);
+  }
 }

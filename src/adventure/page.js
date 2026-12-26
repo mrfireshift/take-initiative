@@ -338,9 +338,15 @@ function mount(ws) {
     if (e.key==="Enter") {result(matches()[0]);panel.focus({preventScroll:true});}
     if (e.key==="Escape") {input.value=query="";input.blur();refreshIndex();e.stopPropagation();}
   };
+  const bestiary=button("Bestiario",async()=>{
+    const base=app.current,term=selectionSearch.dataset.text;
+    if (!term || !base || base.old) return;
+    const {lookupMonster}=await import("./encounter.js");
+    await lookupMonster(app,base,term);
+  },"","swords","Cerca nei modelli e nei libri locali");
   const selectionSearch=el("div","selection-search",
     button("Cerca",()=>find(selectionSearch.dataset.text),"","search"),
-    button("Contesto",()=>followText(app,selectionSearch.dataset.text),"","people"));
+    button("Contesto",()=>followText(app,selectionSearch.dataset.text),"","people"),bestiary);
   selectionSearch.hidden=true;
   workspace.append(selectionSearch);
   const selected=()=>{
@@ -352,6 +358,7 @@ function mount(ws) {
   document.addEventListener("selectionchange",()=>{
     const term=byId("modal").open?"":selected();
     selectionSearch.hidden=!term;
+    bestiary.hidden=!app.current || app.current.old;
     selectionSearch.dataset.text=term;
     selectionSearch.title="Cerca in tutte le fonti · "+term;
   });
