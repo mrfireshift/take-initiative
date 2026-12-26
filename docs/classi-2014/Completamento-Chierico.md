@@ -65,7 +65,7 @@ Suddividere i lotti in parti verificabili quando una meccanica coinvolge più fl
 | CH6f | Completato | Natura. Maestro della Natura e Mitigare Elementi. |
 | CH6g | Completato | Inganno. Benedizione e Manto di Ombre. |
 | CH6h | Completato | Inganno. Concentrazione e copie di Invocare Duplicato. |
-| CH6i | Aperto | Inganno. Movimento e uso delle copie. |
+| CH6i | Completato | Inganno. Movimento e uso delle copie. |
 | CH7 | Aperto | Guerra, Tempesta e Luce. Azioni, reazioni, danni, resistenze e aure. |
 | CH8 | Aperto | Forgia e Tomba. Potenziamenti, difese, cure e consumo degli effetti al colpo. |
 | CH9 | Aperto | Ordine, Pace e Crepuscolo, compresa la variante del tavolo. |
@@ -206,3 +206,9 @@ La Benedizione si applica con un’azione a un’altra creatura a contatto (1,5 
 Azione, Incanalare Divinità e concentrazione condividono la stessa attivazione di dieci round. Se necessario il DM conferma la sostituzione della concentrazione. Chiudere il duplicato libera la concentrazione e interromperla chiude il duplicato. L’animazione usa le pedine selezionate entro 9 m, una fino al 16° e fino a quattro dal 17°. Il tavolo verifica che gli spazi siano liberi e visibili. Le copie facoltative sulla mappa rimangono sotto il controllo del DM.
 
 [Prove di interruzione e Annulla](../../test/clericTrickery.test.js), [limiti delle copie](../../test/clericVisual.test.js), suite e build delle due versioni. Nel VTT verificati concentrazione, azione e singola spesa di Incanalare.
+
+## CH6i · Uso delle copie
+
+Nella riga Attive il comando Muovi impegna una sola azione bonus per tutte le copie, sul turno del Chierico con la concentrazione ancora valida. Il DM sposta le pedine fino a 9 m ciascuna in spazi visibili entro 36 m. Il tavolo verifica se il bersaglio vede una copia entro 1,5 m ed è anche entro 1,5 m dal Chierico per il vantaggio al tiro fisico. Per lanciare dalla copia si usano i sensi del Chierico, con verifica al tavolo della gittata e dell’area. Il pannello permette di ammettere bersagli fuori gittata quando serve.
+
+[Prove di turno e Annulla](../../test/clericTrickery.test.js), suite e build delle due versioni. Nel VTT verificati il comando contestuale e la conservazione del duplicato.

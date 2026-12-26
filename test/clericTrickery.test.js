@@ -4,7 +4,7 @@ import {reset,cleanup,token,apply,meta,items,sdk,history} from "../test-support/
 import {currentSceneEpoch} from "../src/sceneEpoch.js";
 import {ID} from "../src/constants.js";
 import {CLERIC_CHANNEL,DUPLICITY,TRICKSTER,TRICKERY_CLOAK} from "../src/clericOptions.js";
-const {activateClassFeature,deactivateClassFeature}=await import("../src/classFeatureRuntime.js");
+const {activateClassFeature,deactivateClassFeature,moveDuplicate}=await import("../src/classFeatureRuntime.js");
 test.after(cleanup);
 const card={characterBuild:[{classId:"chierico",level:17,subclassId:"chierico-dominio-dell-inganno"}],abilityModifiers:{wis:3}};
 const turn=(round=1)=>sdk.scene.setMetadata({[ID+"/state"]:{order:["c","a","b"],round,current:0}});
@@ -37,6 +37,22 @@ test("CH6h · chiudere il duplicato libera la concentrazione",async()=>{
   await deactivateClassFeature("c",instance.instanceId);
   assert.equal(Object.keys(meta("c")[conc] || {}).length,0);
   assert.ok(!active("c",DUPLICITY));
+});
+
+test("CH6i · una sola azione bonus per tutte le copie, Annulla non interrompe la concentrazione",async()=>{
+  await setup();
+  const {instance}=await cast(DUPLICITY);
+  const move=(turn="1:0:c")=>moveDuplicate("c",instance.instanceId,turn);
+  await assert.rejects(move("old"),/turno/);
+  await move();
+  assert.equal(meta("c").pcAttackState.monkTurn.bonus,"moveCopy");
+  assert.equal(meta("c").classFeatureState.resources[CLERIC_CHANNEL].current,1);
+  await assert.rejects(move(),/bonus/);
+  await undo();
+  assert.ok(!meta("c").pcAttackState.monkTurn.bonus);
+  assert.equal(Object.values(meta("c")[conc])[0].instanceId,instance.instanceId);
+  await turn(11);
+  await assert.rejects(move("11:0:c"),/attivo/);
 });
 
 const {monkCastEnds}=await import("../src/monkHandCore.js");

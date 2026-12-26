@@ -161,7 +161,7 @@ import { syncRangerCompanion } from "./classFeatureRuntime.js";
 import { UA_AWARE, awarenessPanel } from "./rangerRevisedAwareness.js";
 import { revisedAwarenessReport } from "./classFeatureRuntime.js";
 import { rangerSpellStatus, revisedSpellChange } from "./rangerSpells.js";
-import { DUPLICITY, NATURE_MASTER, CHARM_NATURE, natureSave, READ_THOUGHTS, thoughtSave, VISIONS, visionFocus, PRESERVE_LIFE, CLERIC_HARNESS, INTERVENTION, automaticIntervention } from "./clericOptions.js";
+import { MOVE_COPY, DUPLICITY, NATURE_MASTER, CHARM_NATURE, natureSave, READ_THOUGHTS, thoughtSave, VISIONS, visionFocus, PRESERVE_LIFE, CLERIC_HARNESS, INTERVENTION, automaticIntervention } from "./clericOptions.js";
 import { clericSpellStatus } from "./clericSpells.js";
 import { bardSpellStatus } from "./bardSpells.js";
 import { paladinSpellStatus } from "./paladinSpells.js";
@@ -258,7 +258,7 @@ import {
   activateClassFeature,
   divineSenseReport,
   primevalReport,
-  commandNature, commandCompanion, commandDancingItem, applyDancingSpeed,
+  moveDuplicate, commandNature, commandCompanion, commandDancingItem, applyDancingSpeed,
   magicSchoolsNearby,
   infuseWildWeapon,
   useClassFeatureReaction,
@@ -4051,6 +4051,14 @@ function renderClassFeatures() {
             finally { check.disabled=false; }
           });
           copy.append(check,result);
+        }
+        if (isGM && feature?.id===DUPLICITY && !astralState(item).blocked &&
+            Object.values(currentMeta?.[ID+"/concentration"] || {}).some(i=>i.instanceId===instance.instanceId)) {
+          const move=monkBonusPlan(item,featureTurn,MOVE_COPY);
+          const sourceId=item.id;
+          if (move?.next && !move.reason) row.append(classFeatureButton("Muovi · bonus",
+            "Sposta sulla mappa le copie fino a 9 m ciascuna in spazi visibili entro 36 m da te.",
+            ()=>moveDuplicate(sourceId,instance.instanceId,move.next.turnKey),"Azione bonus usata."));
         }
         if (isGM && feature?.id===CHARM_NATURE && enabled.some(f=>f.id===NATURE_MASTER)
           && !astralState(item).blocked && !silenced(getConditionInstances(currentMeta?.conditions || {}))) {
@@ -8406,7 +8414,7 @@ function subscribeToSceneStateChanges() {
     );
     const next=metadata?.[`${ID}/state`] ?? null;
     const bonusChanged=item && profile?.characterBuild?.some(row=>row.classId==="paladino" || row.classId==="chierico") &&
-      [HARNESS,CLERIC_HARNESS,NATURE_MASTER,INSPIRING,LEGEND,MORTAL_BULWARK].some(id=>monkBonusPlan(item,featureTurn,id)?.reason!==monkBonusPlan(item,next,id)?.reason);
+      [HARNESS,CLERIC_HARNESS,MOVE_COPY,NATURE_MASTER,INSPIRING,LEGEND,MORTAL_BULWARK].some(id=>monkBonusPlan(item,featureTurn,id)?.reason!==monkBonusPlan(item,next,id)?.reason);
     const inspirationChanged=item && profile?.characterBuild?.some(row=>row.classId==="bardo") &&
       (dancingOrderPlan(item,featureTurn)?.next.turnKey!==dancingOrderPlan(item,next)?.next.turnKey ||
         inspirationBlocker(item,featureTurn)!==inspirationBlocker(item,next) ||

@@ -19,7 +19,7 @@ import { CONQUERING, CONQUEROR } from "./paladinConquest.js";
 import { ABJURE, ANGEL, abjureNote } from "./paladinVengeance.js";
 import { SENTINEL, VINES, ELDER } from "./paladinAncients.js";
 import { NIMBUS } from "./paladinAura.js";
-import { DUPLICITY, TRICKSTER, TRICKERY_CLOAK, NATURE_MASTER, CHARM_NATURE, READ_THOUGHTS, VISIONS, visionFocus, PRESERVE_LIFE, DESTROY_UNDEAD } from "./clericOptions.js";
+import { MOVE_COPY, DUPLICITY, TRICKSTER, TRICKERY_CLOAK, NATURE_MASTER, CHARM_NATURE, READ_THOUGHTS, VISIONS, visionFocus, PRESERVE_LIFE, DESTROY_UNDEAD } from "./clericOptions.js";
 import { TURN_UNDEAD, turnsCreatures, checkTurnedTargets, paladinSpellDC, oathTargetType } from "./paladinTurning.js";
 import { SACRED_WEAPON, consecrate } from "./sacredWeapon.js";
 import { layOnHandsRemovals } from "./paladinCleanse.js";
@@ -2658,6 +2658,27 @@ export async function applyDancingSpeed(sourceId,instanceId,expectedTurn,meters)
 
 // One spoken order can cover every creature still affected, including those
 // from other uses. The table decides what each creature will actually do.
+export async function moveDuplicate(sourceId,instanceId,expectedTurn) {
+  const sceneEpoch=currentSceneEpoch();
+  if (await OBR.player.getRole()!=="GM") throw new Error("Comando riservato al GM.");
+  const [turn,[source]]=await Promise.all([currentTurnState(),OBR.scene.items.getItems([sourceId])]);
+  const meta=source?.metadata?.[META_KEY];
+  if (!meta || turn.turnKey!==expectedTurn || !getEnabledClassFeatures(getInitiativeCard(source)).some(f=>f.id===DUPLICITY))
+    throw new Error("Controlla turno e dominio.");
+  const plan=monkBonusPlan(source,turn.state,MOVE_COPY);
+  if (!plan?.next || plan.reason || astralState(source).blocked) throw new Error(plan?.reason || "Non puoi muovere il duplicato.");
+  if (!activeClassFeatureInstances(getClassFeatureState(source),turn.round).some(i=>i.instanceId===instanceId && i.featureId===DUPLICITY)
+      || !Object.values(meta[CONC_META_KEY] || {}).some(i=>i.instanceId===instanceId && i.spellId===DUPLICITY))
+    throw new Error("Il duplicato non è più attivo.");
+  const fields={pcAttackState:{mode:"set",expected:metadataFieldExpectation(meta,"pcAttackState"),
+    value:{...meta.pcAttackState,version:1,monkTurn:plan.next}}};
+  for (const key of ["conditions","initiativeCard",CONC_META_KEY,CLASS_FEATURE_STATE_FIELD])
+    fields[key]={mode:"assert",expected:metadataFieldExpectation(meta,key)};
+  requireAppliedEffectsMutation(await runEffectsMutation([],{sceneEpoch,kind:"class-feature",sourceId,targetIds:[sourceId],
+    label:"Invocare Duplicato · movimento",metadataPatches:[{id:sourceId,fields}],
+    sceneMetadataPreconditions:["round","current","order"].map(field=>({key:STATE_KEY,field,value:turn.state[field]}))}));
+}
+
 export async function commandNature(sourceId,expectedTurn) {
   const sceneEpoch=currentSceneEpoch();
   if (await OBR.player.getRole()!=="GM") throw new Error("Comando riservato al GM.");

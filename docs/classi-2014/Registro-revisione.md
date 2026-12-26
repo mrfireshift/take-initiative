@@ -20,7 +20,7 @@ Confrontare il catalogo con PHB 2014, Xanathar e Tasha distinguendo opzioni, ver
 | Ranger | [R0–R12](Completamento-Ranger.md) conclusi. Verificati 7 archetipi, 84 voci e 140 profili. |
 | Paladino | [P0–P10](Completamento-Paladino.md) conclusi. Sette giuramenti, 62 voci, 70 concessioni di incantesimi e 140 profili verificati. |
 | Bardo | [BD0–BD10](Completamento-Bardo.md) conclusi. Sette collegi, 49 voci e 140 profili verificati. |
-| Chierico | [CH0–CH6h](Completamento-Chierico.md) conclusi. Verificati classe, libro, danni dei dodici domini, Vita, Conoscenza, Natura e attivazioni di Inganno. Prossimo lotto CH6i, movimento delle copie. |
+| Chierico | [CH0–CH6i](Completamento-Chierico.md) conclusi. Verificati classe, libro, danni dei dodici domini, Vita, Conoscenza, Natura e Inganno. Prossimo lotto CH7a, Sacerdote di Guerra. |
 | Druido | Verificare Forma Selvatica, circoli e recuperi. |
 | Stregone | Verificare conversioni di slot e varianti di Metamagia al lancio. |
 | Mago | Verificare libro, scuole, Portento e Recupero Arcano. |
@@ -28,6 +28,8 @@ Confrontare il catalogo con PHB 2014, Xanathar e Tasha distinguendo opzioni, ver
 Le righe indicano da dove partire. Per ciascuna classe estendere il controllo a tutti i suoi privilegi e sottoclassi.
 
 ## Dubbi da risolvere insieme a fine revisione
+
+- **Chierico, CH6i · Invocare Duplicato.** Le pedine facoltative usate per l’animazione non certificano la posizione reale né la visibilità dell’illusione. Si può mantenere la verifica del DM oppure introdurre copie obbligatorie e un’origine alternativa per lanci e aree. Raccomando la verifica al tavolo con le eccezioni di gittata già disponibili. Si evita una scelta aggiuntiva a ogni lancio. Le aree vincolate all’incantatore e il vantaggio situazionale possono richiedere la risoluzione manuale.
 
 - **Chierico, CH6f · Mitigare Elementi.** Il privilegio consente di proteggere qualsiasi creatura entro 9 m. Gli avvisi del progetto si limitano al Chierico e agli alleati. Si possono estendere a ogni creatura o mantenere il filtro e risolvere al tavolo le rare protezioni di un avversario. Raccomando il filtro attuale per evitare interruzioni a ogni danno elementale nemico. Il DM deve ricordare l’opzione e applicare la resistenza in questi casi.
 

@@ -26,6 +26,7 @@ export function thoughtSave(card) {
 }
 export const NATURE_MASTER="chierico-dominio-della-natura-maestro-della-natura";
 export const DUPLICITY="chierico-dominio-dell-inganno-incanalare-divinita-invocare-duplicato";
+export const MOVE_COPY=DUPLICITY+"-move";
 export const IMPROVED_DUPLICITY="chierico-dominio-dell-inganno-duplicato-migliorato";
 export const TRICKSTER="chierico-dominio-dell-inganno-benedizione-dell-ingannatore";
 export const TRICKERY_CLOAK="chierico-dominio-dell-inganno-incanalare-divinita-manto-di-ombre";
@@ -39,7 +40,7 @@ export const visionFocus=concentration=>Object.values(concentration || {}).map(r
 export const PRESERVE_LIFE="chierico-dominio-della-vita-incanalare-divinita-preservare-vita";
 export function clericFeature(feature) {
   if (feature.id===DUPLICITY) return {...feature,quickActionEligible:false,
-    description:"Crea un’illusione in uno spazio libero visibile entro 9 m. Concentrazione per un minuto. Lancia dal suo spazio con i tuoi sensi. Se il bersaglio vede la copia e dista al massimo 1,5 m da entrambi, hai vantaggio agli attacchi."};
+    description:"Seleziona le copie per animarle entro 9 m in spazi liberi visibili. Concentrazione 1 minuto. Muovi di 9 m entro 36 m come bonus. Lancia dalla copia con i tuoi sensi. Vantaggio se il bersaglio la vede ed è entro 1,5 m da entrambi."};
   if (feature.id===IMPROVED_DUPLICITY) return {...feature,description:"Crea fino a quattro copie. Una sola azione bonus permette di muoverne quante vuoi di 9 m ciascuna, entro 36 m da te."};
   if (feature.id===TRICKSTER) return {...feature,targeting:{...feature.targeting,rangeMeters:1.5},
     description:"Tocca un’altra creatura consenziente. Ha vantaggio alle prove di Destrezza (Furtività) per un’ora o fino alla prossima Benedizione dell’Ingannatore."};
