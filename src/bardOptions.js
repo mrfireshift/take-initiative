@@ -1,6 +1,7 @@
 import { proficiencyBonusForLevel, totalCharacterLevel } from "./abilityModifiersCore.js";
 
 export const ELOQUENCE="bardo-collegio-dell-eloquenza";
+export const SPEECH=ELOQUENCE+"-linguaggio-universale";
 export const UNSETTLING=ELOQUENCE+"-parole-inquietanti";
 
 export function unsettlingPenalty(meta) {
@@ -60,6 +61,10 @@ export function creationUse(feature,card,daily,slots,level,pact) {
 export function creationFeature(feature) {
   if (feature.id===ELOQUENCE+"-arte-oratoria") return {...feature,activation:{primary:"passiva"},
     description:"Nelle prove di Carisma (Persuasione o Inganno) puoi considerare 10 un risultato del d20 pari o inferiore a 9."};
+  if (feature.id===SPEECH) {
+    const description="Per un’ora le creature scelte entro 18 m comprendono ciò che dici, in qualsiasi lingua. Comprensione unidirezionale. Scegline fino al modificatore di Carisma (minimo una). Dopo il primo uso spendi uno slot.";
+    return {...feature,description,effectPlan:{...feature.effectPlan,detail:description}};
+  }
   if (feature.id===UNSETTLING) return {...feature,description:"Spendi un dado di Ispirazione. Una creatura che vedi entro 18 m sottrae il risultato al prossimo tiro salvezza prima dell’inizio del tuo prossimo turno."};
   if (feature.id===ANIMATE_ITEM) return {...feature,description:"Anima per un’ora un oggetto non magico entro 9 m, al massimo Grande, non indossato né trasportato. Scegli la sua pedina. Termina a 0 PF, alla tua morte o quando animi un altro oggetto. Dopo il primo uso spendi uno slot di almeno 3° livello."};
   if (feature.id===CREATE_ITEM) return {...feature,trackingMode:"active",

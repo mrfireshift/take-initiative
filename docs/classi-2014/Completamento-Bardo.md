@@ -65,7 +65,7 @@ La [prova di progressione](../../test/bardProgression.test.js) verifica l’acce
 | BD8g | Completato | Oggetto Danzante. Ordini e Schivata. |
 | BD8h | Completato | Oggetto Danzante. Danza. |
 | BD9a | Completato | Eloquenza. Arte Oratoria e Parole Inquietanti. |
-| BD9b | Aperto | Linguaggio Universale. Azione, destinatari e slot. |
+| BD9b | Completato | Linguaggio Universale. Azione, destinatari e slot. |
 | BD9c | Aperto | Ispirazione Infallibile e Contagiosa. Conservazione e trasmissione del dado, reazione e usi. |
 | BD10 | Aperto | Audit esteso, controlli delle due versioni, profili, dubbi e registro comune. |
 
@@ -262,3 +262,11 @@ Il minimo di 10 sul d20 di Persuasione e Inganno si applica al tavolo. Parole In
 Il risultato fisico compare fra i promemoria ai TS in console e nel pannello incantesimi. Al primo TS il GM conferma «Dado sottratto» in Attive, anche per tiri fuori dal plugin. La penalità residua scade all’inizio del prossimo turno del Bardo. Annulla ripristina il valore anche da una condizione salvata senza identificatore della scelta.
 
 [Prove di Eloquenza](../../test/bardEloquenceTurn.test.js), suite e build sulle due versioni. Nel VTT verificati consumo e malus con Eloquenza 5, Sussurri 15/Guerriero 5 e Ladro 11/Mago 9.
+
+## BD9b · Linguaggio Universale
+
+Un’azione per rendersi comprensibili per un’ora alle creature scelte entro 18 m. Conta tutti i destinatari, compreso il Bardo se selezionato, fino al modificatore di Carisma con minimo uno. Il record di importazione indica la vista fra i requisiti. La regola di [Eloquenza](https://dnd5e.wikidot.com/bard:eloquence) richiede solo la distanza. La scheda non chiede conferma di visibilità o scelta di lingue.
+
+La prima attivazione spende l’uso a riposo lungo. Solo dopo compare lo slot da scalare, anche del Patto. I gruppi distinti hanno scadenze autonome. Selezione vuota, incompleta o fuori portata, azione occupata e slot indisponibile lasciano intatte le risorse. Annulla ripristina lo stato precedente.
+
+[Prove di Eloquenza](../../test/bardEloquenceTurn.test.js), console, suite e build per le due versioni. Prova VTT con due destinatari e slot dal 1° al 3° dopo l’uso gratuito, confronto con Sussurri 15/Guerriero 5 e Ladro 11/Mago 9.

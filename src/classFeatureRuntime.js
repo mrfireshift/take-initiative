@@ -4,7 +4,7 @@ import { STROKE, strokeCheck } from "./rogueLuck.js";
 import { PROTECT, INVEST, REBUKE, pactIntervention } from "./warlockLinks.js";
 import { camouflagePill } from "./rangerCamouflage.js";
 import { unsettlingBlocker } from "./bardInspiration.js";
-import { UNSETTLING, ANIMATE_ITEM, CREATE_ITEM, creationUse, MOTE, MAGICAL_INSPIRATION, magicDieNote } from "./bardOptions.js";
+import { SPEECH, creationSlots, UNSETTLING, ANIMATE_ITEM, CREATE_ITEM, creationUse, MOTE, MAGICAL_INSPIRATION, magicDieNote } from "./bardOptions.js";
 import { WHISPER_MANTLE, shadowCount, shadowPool, TERROR, SHADOW_LORE, WHISPER_BLADES, whisperBladeBlock } from "./bardWhispers.js";
 import { FLOURISH } from "./bardSwords.js";
 import { COMBAT_INSPIRATION, COUNTERCHARM, PERFORMANCE, MAJESTY, UNBREAKABLE, silenced } from "./bardSongs.js";
@@ -536,7 +536,7 @@ async function resolveTargetIds(sourceId, feature, requestedTargetIds, character
     : await OBR.player.getSelection().catch(() => []);
   const ids = classFeatureTargetIds(feature, sourceId, selected, characterBuild);
   const resolvedIds = feature.id===WATCHERS_WILL ? [...new Set([sourceId,...ids])]
-    : ids.length || targeting.excludeSource ? ids : [sourceId];
+    : ids.length || targeting.excludeSource || feature.id===SPEECH ? ids : [sourceId];
   if (!resolvedIds.length) throw classFeatureError("target-required");
   const items = await OBR.scene.items.getItems(resolvedIds);
   const validItems = items
@@ -558,7 +558,7 @@ async function resolveTargetIds(sourceId, feature, requestedTargetIds, character
     throw classFeatureError("target-too-many", "", targeting.maxTargets);
   }
 
-  if((feature.id===PERFORMANCE || feature.id===WATCHERS_WILL || feature.id===PSYCHIC_WHISPERS || ["turn-undead","turn-creatures"].includes(feature.runtimeSupport?.adapter))
+  if((feature.id===SPEECH || feature.id===PERFORMANCE || feature.id===WATCHERS_WILL || feature.id===PSYCHIC_WHISPERS || ["turn-undead","turn-creatures"].includes(feature.runtimeSupport?.adapter))
     && resolvedIds.some(id=>!valid.includes(id))) throw new Error("Un bersaglio non è più disponibile. Ricontrolla la selezione.");
   if (targeting.rangeMeters) {
     const [dpiValue, scale, sourceBounds, targetBounds] = await Promise.all([
@@ -2022,17 +2022,11 @@ export function prepareTransformationFeatureActivation({ feature, form, characte
   };
 }
 
-export function prepareUniversalSpeechFeatureActivation({
-  feature,
-  mode,
-  slotConfirmed = false,
-} = {}) {
-  return prepareDailyOrSlotFeatureActivation({
-    feature,
-    mode,
-    slotConfirmed,
-    modeRequiredReason: "universal-speech-mode-required",
-  });
+export function prepareUniversalSpeechFeatureActivation({feature,daily,slots,slotLevel,slotPact=false,mode}={}) {
+  if (daily && slotLevel==null && !slotPact && mode!=="slot") return {feature,choiceId:"daily"};
+  const cost=creationSlots(slots,1).find(s=>s.slotLevel===slotLevel && s.slotPact===slotPact);
+  if (daily || !cost || mode==="daily") throw new Error("Controlla l’uso gratuito o scegli uno slot disponibile.");
+  return {feature:{...feature,resourceCosts:[{poolId:cost.value,amount:1}]},choiceId:"slot"};
 }
 
 export function prepareTurnCreaturesFeatureActivation({
@@ -3747,28 +3741,12 @@ export async function activateClassFeature({
       inspirationDie: prepared.die,
     };
   }
-  if (!featureOverride && adapter === "universal-speech") {
-    const prepared = prepareUniversalSpeechFeatureActivation({
-      feature,
-      mode,
-      slotConfirmed,
-    });
-    const result = await activateClassFeature({
-      sourceId: sourceItem.id,
-      featureId: feature.id,
-      targetIds,
-      choiceId: prepared.choiceId,
-      autoChoiceIds,
-      autoChoiceValues,
-      suppressAutoActivation,
-      resourceValues,
-      featureOverride: prepared.feature,
-      sceneEpoch: originEpoch,
-    });
-    return {
-      ...result,
-      paymentMode: prepared.mode,
-    };
+  if (feature.id===SPEECH) {
+    const state=getClassFeatureState(sourceItem);
+    const prepared=prepareUniversalSpeechFeatureActivation({feature,mode,slotLevel,slotPact,
+      daily:classFeatureResourceStatus(feature,profile,state).ready,slots:spellSlotStatus(profile.characterBuild,state.resources)});
+    feature=prepared.feature;
+    choiceId=prepared.choiceId;
   }
   if (!featureOverride && adapter === "night-eyes") {
     const prepared = prepareDailyOrSlotFeatureActivation({
@@ -3874,6 +3852,11 @@ export async function activateClassFeature({
     targetIds,
     profile.characterBuild,
   ));
+  if (feature.id===SPEECH && resolvedTargetIds.length>1) {
+    const cha=abilityModifier(profile.abilityModifiers,"cha");
+    if (cha==null) throw new Error("Indica il modificatore di Carisma per scegliere più di una creatura.");
+    if (resolvedTargetIds.length>Math.max(1,cha)) throw new Error("Troppe creature per il tuo Carisma.");
+  }
   if (feature.id===WATCHERS_WILL && resolvedTargetIds.length>1) {
     const {hasEffectiveCondition}=await import("./conditionRulesCore.js");
     if (hasEffectiveCondition(conditionInstancesForMeta(sourceItem.metadata[META_KEY]),"Accecato"))
@@ -4001,7 +3984,7 @@ export async function activateClassFeature({
   }
   if (feature.id===COUNTERCHARM && silenced(conditionInstancesForMeta(sourceItem.metadata?.[META_KEY])))
     throw new Error("Non puoi esibirti nel silenzio.");
-  if (presence || feature.id===CREATE_ITEM || feature.id===ANIMATE_ITEM || (feature.id===WHISPER_MANTLE && !captureShadow) || feature.id===SHADOW_LORE || feature.id===COUNTERCHARM || (feature.id===GAZE && renewInstanceId) || feature.id===CONQUERING || feature.id===CONQUEROR || feature.id===ANGEL || feature.id===ABJURE || feature.id===ELDER || feature.id===VINES || feature.id===NIMBUS || turnsCreatures(feature.id) || feature.id===WATCHERS_WILL || feature.id===SACRED_WEAPON || feature.id===DIVINE_SENSE || feature.id===TIRELESS || feature.id===HUNTER_SENSE || feature.id===PORTAL || feature.id===PRIMEVAL || feature.id===AWARENESS || feature.id===BOLSTER || feature.id===EYE || feature.id===PANACHE || feature.id===PSYCHIC_WHISPERS || feature.id===VEIL) {
+  if (presence || feature.id===SPEECH || feature.id===CREATE_ITEM || feature.id===ANIMATE_ITEM || (feature.id===WHISPER_MANTLE && !captureShadow) || feature.id===SHADOW_LORE || feature.id===COUNTERCHARM || (feature.id===GAZE && renewInstanceId) || feature.id===CONQUERING || feature.id===CONQUEROR || feature.id===ANGEL || feature.id===ABJURE || feature.id===ELDER || feature.id===VINES || feature.id===NIMBUS || turnsCreatures(feature.id) || feature.id===WATCHERS_WILL || feature.id===SACRED_WEAPON || feature.id===DIVINE_SENSE || feature.id===TIRELESS || feature.id===HUNTER_SENSE || feature.id===PORTAL || feature.id===PRIMEVAL || feature.id===AWARENESS || feature.id===BOLSTER || feature.id===EYE || feature.id===PANACHE || feature.id===PSYCHIC_WHISPERS || feature.id===VEIL) {
     if (astralState(sourceItem).blocked && !presence) throw new Error("Non puoi agire mentre sei incapacitato.");
     const next=classActionTurn(sourceItem,turnState.state,feature.id);
     if (next) {

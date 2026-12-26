@@ -179,7 +179,7 @@ test("Parole Inquietanti conserva value-N, consuma il pool e scade al prossimo t
   });
 });
 
-test("Linguaggio Universale consuma il pool giornaliero oppure crea 600 round senza slot metadata", () => {
+test("Linguaggio Universale consuma il pool giornaliero oppure uno slot per 600 round", () => {
   const base = feature("bardo-collegio-dell-eloquenza-linguaggio-universale");
   const daily = planClassFeatureActivation({
     state: { resources: {
@@ -204,7 +204,7 @@ test("Linguaggio Universale consuma il pool giornaliero oppure crea 600 round se
     bardoBuild(6),
   ).length, 3);
 
-  const slotFeature = { ...base, resourceCosts: [] };
+  const slotFeature = { ...base, resourceCosts: [{poolId:"spell-slot-1",amount:1}] };
   const slot = planClassFeatureActivation({
     state: { resources: {
       [base.resourceCosts[0].poolId]: { current: 0, maximum: 1 },
@@ -220,6 +220,7 @@ test("Linguaggio Universale consuma il pool giornaliero oppure crea 600 round se
   });
   assert.equal(slot.ok, true);
   assert.equal(slot.state.resources[base.resourceCosts[0].poolId].current, 0);
+  assert.equal(slot.state.resources["spell-slot-1"].current,3);
   const [pill] = classFeatureConditionInstancesForActivation(
     slotFeature,
     slot.instance,

@@ -479,14 +479,6 @@ function baseFeatureForm(feature, state, { canCamouflage=false, characterBuild =
       note: "Seleziona una creatura che vedi entro 18 m e inserisci il risultato del dado.",
       disabledReason: remaining === 0 ? "Nessuna Ispirazione Bardica rimasta." : !known ? "Dado di Ispirazione Bardica non disponibile." : "" };
   }
-  // Universal Speech: its free use, or a slot already spent; the creatures selected, the bard included if wanted.
-  if (adapter === "universal-speech") {
-    return { kind: "activate", label: "Usa", call: "activateClassFeature", selectionTargets: true, includeSource: true,
-      fields: [
-        { id: "mode", type: "select", label: "Pagamento", options: [{ value: "daily", label: "Uso gratuito (recupera con riposo lungo)" }, { value: "slot", label: "Slot già speso" }] },
-        { id: "slotConfirmed", type: "checkbox", label: "Confermo che lo slot è già stato speso", showWhen: { field: "mode", value: "slot" } },
-      ] };
-  }
   if (feature.id===PANACHE) return {kind:"activate",label:"Confronta",call:"activateClassFeature",selectionTargets:true,
     fields:[{id:"persuasion",type:"number",label:"Persuasione · totale",min:-99,max:999,value:""},
       {id:"insight",type:"number",label:"Intuizione avversaria · totale",min:-99,max:999,value:""},
@@ -710,10 +702,6 @@ export function pcAttackFeatureRequest(feature, form, values = {}, { sourceId = 
   if (adapter === "unsettling-words") {
     if (!String(values.value ?? "").trim()) return { error: "Inserisci il risultato del dado." };
     return { fn: "activateClassFeature", params: { sourceId, featureId: feature.id, ...targets, value: values.value } };
-  }
-  if (adapter === "universal-speech") {
-    const mode = values.mode === "slot" ? "slot" : "daily";
-    return { fn: "activateClassFeature", params: { sourceId, featureId: feature.id, ...targets, mode, slotConfirmed: mode === "slot" && values.slotConfirmed === true } };
   }
   if (feature.id===PANACHE) {
     try {

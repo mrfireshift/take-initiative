@@ -3404,51 +3404,20 @@ function buildTurnUndeadControls(feature) {
 function buildUniversalSpeechControls(feature) {
   const controls = document.createElement("div");
   controls.className = "class-feature-special-controls";
-
-  const note = document.createElement("small");
-  note.textContent = "Seleziona uno o più token, includendo il Bardo se desiderato. Visibilità e limite basato sul Carisma restano conferme del tavolo.";
-
-  const modeLabel = document.createElement("label");
-  modeLabel.textContent = "Pagamento";
-  const modeSelect = document.createElement("select");
-  for (const [value, label] of [
-    ["daily", "Uso gratuito (recupera con riposo lungo)"],
-    ["slot", "Slot già speso"],
-  ]) {
-    const option = document.createElement("option");
-    option.value = value;
-    option.textContent = label;
-    modeSelect.appendChild(option);
+  const state=getClassFeatureState(item);
+  const daily=classFeatureResourceRemaining(feature,state)>0;
+  const slots=daily?[]:creationSlots(spellSlotStatus(profile.characterBuild,state.resources),1);
+  const slot=document.createElement("select");
+  if (slots.length) {
+    slot.setAttribute("aria-label","Slot per Linguaggio Universale");
+    for (const row of slots) slot.add(new Option(row.label,row.value));
+    controls.appendChild(slot);
   }
-  modeLabel.appendChild(modeSelect);
-
-  const confirmationLabel = document.createElement("label");
-  const confirmation = document.createElement("input");
-  confirmation.type = "checkbox";
-  confirmationLabel.append(confirmation, " Confermo che lo slot è già stato speso");
-  const syncConfirmation = () => {
-    confirmationLabel.hidden = modeSelect.value !== "slot";
-    if (modeSelect.value !== "slot") confirmation.checked = false;
-  };
-  modeSelect.addEventListener("change", syncConfirmation);
-  syncConfirmation();
-
-  const button = classFeatureButton(
-    "Attiva Linguaggio Universale",
-    "Crea un promemoria di comprensione unidirezionale per 1 ora",
-    async () => {
-      const targetIds = await classFeatureSelectionTargetIds(feature);
-      return activateClassFeature({
-        sourceId: item.id,
-        featureId: feature.id,
-        targetIds,
-        mode: modeSelect.value,
-        slotConfirmed: confirmation.checked,
-      });
-    },
-    `${feature.name} attivato.`,
-  );
-  controls.append(note, modeLabel, confirmationLabel, button);
+  if (daily || slots.length) controls.appendChild(classFeatureButton(daily?"Attiva":"Attiva · spendi lo slot",
+    "Seleziona le creature entro 18 m.",
+    async()=>activateClassFeature({sourceId:item.id,featureId:feature.id,
+      targetIds:await classFeatureSelectionTargetIds(feature),...creationPayment(slots,slot.value)}),
+    "Linguaggio Universale attivo."));
   return controls;
 }
 

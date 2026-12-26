@@ -6,7 +6,7 @@ import { SHIELD } from "./monkOptions.js";
 import { sunShieldOff } from "./monkDefenseCore.js";
 import { monkBonusPlan } from "./monkTurn.js";
 import { TIRELESS } from "./rangerOptions.js";
-import { ANIMATE_ITEM, creationMinimum, CREATE_ITEM, creationSlots, creationPayment } from "./bardOptions.js";
+import { SPEECH, ANIMATE_ITEM, creationMinimum, CREATE_ITEM, creationSlots, creationPayment } from "./bardOptions.js";
 import { featureVisualHint } from "./featureScores.js";
 import { PRIMEVAL } from "./rangerAwareness.js";
 import { HUNTER_SENSE } from "./rangerHunterSense.js";
@@ -52,6 +52,14 @@ export function featureChoices(feature,state,context) {
     (v,actor,targetIds)=>targetIds.length!==1?invalid(oneTarget)
       :activate(actor,{targetIds,visibleTarget:true,protectedTarget:v.protectedTarget===true}),
     {selectionTargets:true,resetOnTarget:["visibleTarget","protectedTarget"],disabledReason:remaining});
+  if(id===SPEECH) {
+    const slots=remaining?creationSlots(context.spellSlots || [],1):[];
+    return choiceForm(remaining?"Spendi lo slot":"Usa",remaining?[selectChoice("slot","Slot",slots.map(s=>[s.value,s.label]))]:[],
+      "Seleziona le creature entro 18 m.",
+      (v,actor,targetIds)=>!targetIds.length?invalid("Seleziona almeno una creatura."):
+        activate(actor,{targetIds,...creationPayment(slots,v.slot)}),
+      {selectionTargets:true,includeSource:true,disabledReason:remaining && !slots.length?"Nessuno slot disponibile.":""});
+  }
   if(id===CREATE_ITEM || id===ANIMATE_ITEM) {
     const animate=id===ANIMATE_ITEM, minimum=creationMinimum(id);
     const slots=remaining?creationSlots(context.spellSlots || [],minimum):[];

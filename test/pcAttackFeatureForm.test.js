@@ -144,9 +144,10 @@ test("the bard's Eloquence: Unsettling Words takes the die rolled, Universal Spe
     { sourceId: "bar", featureId: "bardo-collegio-dell-eloquenza-parole-inquietanti", targetIds: ["gob"], value: "7" });
   const speech = form("bardo-collegio-dell-eloquenza-linguaggio-universale", bard);
   assert.equal(speech.includeSource, true, "the bard may be one of the creatures");
-  assert.deepEqual(speech.fields[1].showWhen, { field: "mode", value: "slot" });
-  assert.deepEqual(pcAttackFeatureRequest(feature("bardo-collegio-dell-eloquenza-linguaggio-universale"), speech, { mode: "slot", slotConfirmed: true }, { sourceId: "bar" }).params,
-    { sourceId: "bar", featureId: "bardo-collegio-dell-eloquenza-linguaggio-universale", mode: "slot", slotConfirmed: true });
+  assert.deepEqual(speech.fields, []);
+  const id="bardo-collegio-dell-eloquenza-linguaggio-universale";
+  assert.deepEqual(pcAttackFeatureRequest(feature(id), speech, {}, {sourceId:"bar",targetIds:["bar","ally"]}).params,
+    {sourceId:"bar",featureId:id,targetIds:["bar","ally"]});
   assert.equal(form("bardo-collegio-dell-eloquenza-ispirazione-contagiosa", bard).kind, "activate");
   const wild = { characterBuild: [{ classId: "stregone", level: 1, subclassId: "stregone-magia-selvaggia" }] };
   assert.equal(form("stregone-magia-selvaggia-onde-di-caos", wild).kind, "activate", "Tides of Chaos: its use from the console");
