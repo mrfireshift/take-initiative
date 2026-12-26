@@ -2,6 +2,7 @@ import { openDataCenter } from "../dataCenterPopover.js";
 import { offerGroups, propose, planStatus, planApplies, validatePlan, matchesFor, chooseModel } from "./encounterCore.js";
 import { catalog, labelOf, summaryOf } from "./bestiary.js";
 import { picker, inspect } from "./monsterPicker.js";
+import { portraitRow } from "./tokenPreview.js";
 import { decision, linkSections, choose } from "./workspace.js";
 import { deploy, pieces, selectGroup, assertHere, possibleMatches, previewGroup } from "./deploy.js";
 import { floors } from "#platform";
@@ -200,7 +201,7 @@ async function confirmDeployment(app,base,section,plan,reserve,models,back,reque
       " è collegata a "+locations.join(", ")+". Conferma qui solo se il gruppo si è spostato."),
     preview && hint("Anteprima solo GM · "+area+". Controlla il terreno sulla mappa."),
     ...members.map((m,i)=>row(preview && el("span","footprint-number",String(i+1)),
-      el("span","grow",m.count+" × "+labelOf(picked[i])+(m.size?" · "+monsterTokenSizeText(m.size):"")))),
+      portraitRow(picked[i],m.count+" × "+labelOf(picked[i])+(m.size?" · "+monsterTokenSizeText(m.size):"")))),
     elsewhere.length>0 && el("p","alert","Possibili corrispondenze su altri piani · "+elsewhere.length+
       " · "+[...new Set(elsewhere.map(i=>i.name))].slice(0,5).join(" · ")),
     namesakes.length>0 && el("section","source",
@@ -398,8 +399,8 @@ export async function encounter(app,base,requested=-1,from=null,selected=null) {
             show();
           },"primary","check")));
       },member.size?"active":"");
-      const line=el("div","member",count,el("div","grow",model,
-        subtitle && el("small","",subtitle)),
+      const details=el("div","grow",model,subtitle && el("small","",subtitle));
+      const line=el("div","member",count,m?portraitRow(m,details):details,
         inspectBtn,size,reserve,tool("close","Togli "+member.name,()=>{plan.rows.splice(i,1);show();}));
       if (m && member.stamp!==m.stamp) line.append(button("Usa revisione corrente",()=>{member.stamp=m.stamp;show();},"review"));
       rows.append(line);

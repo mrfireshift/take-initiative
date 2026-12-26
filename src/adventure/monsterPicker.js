@@ -5,6 +5,7 @@ import { fold } from "./import.js";
 import { ADVENTURE_ID } from "./open.js";
 import { matchesFor } from "./encounterCore.js";
 import { labelOf, summaryOf, resolveModel, statblock } from "./bestiary.js";
+import { originOf, portraitRow } from "./tokenPreview.js";
 import { button, el, byId, subdialog, row, hint, tool, run } from "./ui.js";
 
 function beside() {
@@ -16,7 +17,9 @@ export async function inspect(m,back,action) {
   const modal=byId("modal"),parent=modal.firstElementChild;
   const [model,view]=await Promise.all([resolveModel(m),statblock(m)]);
   if (!modal.open || modal.firstElementChild!==parent) return;
-  const body=el("section","card-details",el("strong","origin",summaryOf(model)));
+  const origin=originOf(model);
+  const body=el("section","card-details",portraitRow(model,el("div","",
+    el("strong","origin",summaryOf(model)),origin && el("small","","Modello di partenza · "+origin.name+" · "+origin.book))));
   for (const f of view?.header??[]) body.append(el("div","",[f.label,f.text].filter(Boolean).join(" ")));
   if (model.card.notes) body.append(el("p","prose",model.card.notes));
   if (view?.sections?.length) {

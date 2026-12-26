@@ -10,15 +10,19 @@ import { monsterModelFromCard, monsterModelKey } from "../monsterModelCore.js";
 import { createLocalOptionsStore } from "../options/localOptionsStore.js";
 import { convertedMonsterCard } from "../assetMonsterCards.js";
 import { sourceHash } from "../sourceHash.js";
+import { originOf } from "./tokenPreview.js";
 
 const models=createMonsterModelStore(), archive=createFiveToolsArchiveStore();
 const loader=createMonsterStatblockTextLoader({archive:()=>archive});
 
-export const labelOf=m=>m.name+" · "+(m.book || "personale")+(m.manual?" · Libro":" · Dati");
+export const labelOf=m=>{
+  const origin=originOf(m);
+  const edition=m.book || (origin?"da "+origin.book:"personale");
+  return m.name+" · "+edition+(m.manual?" · Libro":" · Dati");
+};
 export const summaryOf=m=>[
   m.card?.armorClass!=null && "CA "+m.card.armorClass,
   m.card?.monster?.hitPoints?.value!=null && "PF "+m.card.monster.hitPoints.value,
-  m.portrait && "Ritratto",
 ].filter(Boolean).join(" · ");
 
 export async function catalog() {
