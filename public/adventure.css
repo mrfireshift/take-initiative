@@ -236,6 +236,13 @@ progress {width:100%;accent-color:var(--focus)}
 .card-details {display:grid;gap:8px;max-height:64vh;overflow:auto;min-width:0}
 .card-details h3 {color:var(--bright);margin-top:5px}
 dialog.encounter {width:min(640px,96%);grid-template-columns:minmax(0,1fr)}
+dialog.member-sheet {width:min(600px,96%);grid-template-columns:minmax(0,1fr);
+  grid-template-rows:auto auto auto auto minmax(0,1fr)}
+.member-sheet .member-body {grid-row:5;overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable;min-height:60px}
+.member-sheet .member-body>.stat-text {padding:4px 8px 8px 0}
+.member-sheet select {max-width:100%;text-overflow:ellipsis}
+.member-sheet .row small {white-space:nowrap}
+.party-table .table-member {text-align:left;overflow-wrap:anywhere;white-space:normal}
 .encounter select {width:auto;min-width:85px}
 .waves {display:flex;gap:5px;flex-direction:column;max-height:21vh;overflow:auto}
 .waves:empty,.issues:empty {display:none}

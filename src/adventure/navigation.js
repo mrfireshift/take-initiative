@@ -31,6 +31,19 @@ function surfaces(panel) {
   return columns.length && getComputedStyle(columns[0]).overflowY==="auto"?columns:[panel];
 }
 
+// Center short references. For a long passage leave the heading visible
+// below any sticky controls, even in a narrow, single-column comparison.
+export function revealPassage(panel,target) {
+  const pane=surfaces(panel).find(node=>node.contains(target))??panel;
+  const controls=[panel.querySelector(".tabs"),target.closest(".compare-column")?.querySelector(".compare-heading")];
+  const inset=controls.reduce((h,node)=>node && getComputedStyle(node).position==="sticky"?h+node.offsetHeight:h,8);
+  const room=pane.clientHeight-inset;
+  const gap=Math.max(0,(room-target.offsetHeight)/2);
+  pane.scrollTop+=target.getBoundingClientRect().top-pane.getBoundingClientRect().top-inset-gap;
+  if(pane!==panel && panel.scrollHeight>panel.clientHeight)pane.scrollIntoView({block:"nearest"});
+  target.classList.add("target");
+}
+
 function blocks(pane) {
   return [...pane.querySelectorAll("[data-block]")];
 }
