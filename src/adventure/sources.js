@@ -1,10 +1,13 @@
-import { prepareSource, assignIds, bookRows, restoreNotebook } from "./workspace.js";
+import { prepareSource, assignIds, bookRows, restoreNotebook, MAX_BACKUP } from "./workspace.js";
+import { PDF_LIMIT,pdfRows } from "./pdfLayout.js";
 import { MAX_SOURCE, sourceFragment } from "./import.js";
-import { byId, el, button, row, dialog, dismiss, download, status, run, hint } from "./ui.js";
+import { byId, el, button, row, dialog, dismiss, download, status, run, hint, select } from "./ui.js";
 
 export function showSource(ws,section) {
   const version=section.book.editions.find(v=>v.digest===section.digest);
   const original=ws.original(section.digest);
+  if (version.format==="pdf") return import("./pdfReader.js").then(m=>m.showPdf(original,section,
+    ()=>download(version.filename,original)));
   const next=ws.parsed.get(section.digest)[section.index+1];
   const text=sourceFragment(original,section,next);
   const preview=el("pre","source-text");
@@ -31,13 +34,28 @@ export function library(app) {
     target=book;
     restore=backup;
     input.value="";
-    input.accept=backup?".json":".md,.markdown,.txt,.json";
+    input.accept=backup?".json":".md,.markdown,.txt,.json,.pdf";
     input.click();
   }
 
   async function read(file) {
     if (!file) return;
-    if (file.size > (restore ? 48*1024*1024 : MAX_SOURCE)) throw Error(restore?"Copia superiore a 48 MiB.":"Limite di 8 MiB per documento.");
+    if (!restore && /\.pdf$/i.test(file.name)) {
+      if (file.size>PDF_LIMIT) throw Error("Limite di 16 MiB per PDF. Seleziona un capitolo.");
+      const abort=new AbortController();
+      const progress=el("progress");
+      const text=hint("Apro il documento nel lettore locale…");
+      const modal=dialog("Importa PDF",text,progress,button("Annulla",()=>{abort.abort();dismiss();}));
+      modal.oncancel=()=>abort.abort();
+      try {
+        await previewSource(file.name,new Uint8Array(await file.arrayBuffer()),target,{
+          signal:abort.signal,progress(i,total) {
+            progress.max=total;progress.value=i;text.textContent="Lettura pagina "+i+" di "+total;
+          }});
+      } catch(e) {if (!abort.signal.aborted) {dismiss();throw e;}}
+      return;
+    }
+    if (file.size > (restore ? MAX_BACKUP : MAX_SOURCE)) throw Error(restore?"Copia superiore a 88 MiB.":"Limite di 8 MiB per documento.");
     let text;
     try { text=new TextDecoder("utf-8",{fatal:true,ignoreBOM:true}).decode(await file.arrayBuffer()); }
     catch { throw Error("File non leggibile. Scegli un documento UTF-8."); }
@@ -61,11 +79,11 @@ export function library(app) {
     await previewSource(file.name,text,target);
   }
 
-  async function previewSource(filename,text,book) {
-    const source=await prepareSource(filename,text);
+  async function previewSource(filename,text,book,options) {
+    const source=await prepareSource(filename,text,options);
+    if (options?.signal.aborted) return;
     if (ws.parsed.has(source.digest)) throw Error("Questa edizione è già presente.");
     const before=ws.state.books.find(b=>b.id===book);
-    const blocks=source.rows.flatMap(s=>s.blocks);
     const name=el("input");
     name.value=before?.name ?? source.name;
     name.maxLength=100;
@@ -80,19 +98,48 @@ export function library(app) {
         status("Importazione completata · "+source.rows.length+" sezioni");
       } finally { confirm.disabled=false; }
     },"primary","check");
+    const pdf=source.format==="pdf";
+    const summary=hint(""),change=before && hint("");
     const preview=el("div","sample");
-    for (const section of source.rows.slice(0,6)) preview.append(el("div","",section.title));
-    let change;
-    if (before) {
-      name.disabled=true;
-      const previous=bookRows(ws,before);
-      const next=new Set(assignIds(previous,source.rows));
-      const detached=previous.filter(s=>!next.has(s.id) && ws.state.cards[s.id]);
-      change=hint("Le decisioni andranno verificate. Sezioni annotate che resteranno nella versione precedente: "+detached.length+".");
+    const excerpt=pdf && el("div","pdf-excerpt");
+    const previous=before && bookRows(ws,before);
+    if (before) name.disabled=true;
+    let page=1;
+    function previewPage() {
+      const sections=source.rows.filter(r=>r.page===page);
+      excerpt.replaceChildren(el("small","origin",sections[0]?.split?"Due colonne":"Una colonna"));
+      for (const s of sections) {
+        excerpt.append(el("strong","",s.title),...s.blocks.slice(0,60).map(b=>el("p","",b.text)));
+      }
+      if (sections.length===1 && !sections[0].blocks.length) excerpt.append(hint("Pagina senza testo estratto. Rimane nell’originale."));
+      excerpt.scrollTop=0;
     }
+    function paint() {
+      const blocks=source.rows.flatMap(s=>s.blocks);
+      summary.textContent=filename+" · "+source.rows.length+" sezioni · "+blocks.filter(b=>b.kind==="read").length+" paragrafi da leggere";
+      if (pdf) {
+        const empty=source.text.pages.filter(p=>!p.length).length;
+        if (empty) summary.textContent+=" · Pagine senza testo "+empty;
+        previewPage();
+      } else preview.replaceChildren(...source.rows.slice(0,6).map(s=>el("div","",s.title)));
+      if (before) {
+        const next=new Set(assignIds(previous,source.rows));
+        const detached=previous.filter(s=>!next.has(s.id) && ws.state.cards[s.id]);
+        change.textContent="Le decisioni andranno verificate. Sezioni annotate rimaste nella vecchia edizione · "+detached.length;
+      }
+    }
+    if (pdf) {
+      const layout=select("Ordine di lettura",[["auto","Colonne automatiche"],["single","Riga per riga"],["double","Due colonne"]],
+        "auto",value=>{source.rows=pdfRows(source.text.pages,value);source.layout=value;paint();});
+      const selectPage=select("Pagina di anteprima",source.text.pages.map((_,i)=>[String(i+1),"Pagina "+(i+1)]),"1",
+        value=>{page=Number(value);previewPage();});
+      preview.append(el("div","pdf-options",layout,selectPage),excerpt,
+        hint("Controlla l’ordine su più pagine. La scelta vale per tutto il documento. Dal titolo puoi aprire la pagina originale."));
+    }
+    paint();
     dialog(before?"Nuova edizione":"Importa in Avventura",
       el("label","field","Nome della fonte",name),
-      hint(filename+" · "+source.rows.length+" sezioni · "+blocks.filter(b=>b.kind==="read").length+" paragrafi da leggere"),
+      summary,
       preview,change,hint("Conserva l’originale e l’indice privati. Usa solo documenti che puoi importare."),
       row(confirm,button("Annulla",dismiss)));
   }
@@ -151,7 +198,7 @@ export function library(app) {
     const backup=button("Esporta copia privata",()=>download("avventura-privata.json",JSON.stringify(ws.export())));
     dialog("Fonti dell’avventura",list,
       row(button("Aggiungi fonte",()=>pick(),"primary","add"),button("Incolla testo",paste),ws.state.books.length?backup:button("Ripristina copia",()=>pick("",true))),
-      hint("Markdown, testo o JSON di avventura · UTF-8, max 8 MiB ciascuno. La copia contiene i testi integrali e i tuoi appunti. Conservala in privato."));
+      hint("Markdown, testo o JSON di avventura · UTF-8, max 8 MiB. PDF testuale · max 16 MiB e 360 pagine. La copia contiene testi e appunti. Conservala in privato."));
   }
   byId("sources").disabled=false;
   byId("sources").onclick=show;

@@ -85,6 +85,12 @@ export default defineConfig(({ mode }) => {
           fileName: "build-info.json",
           source: `${JSON.stringify(buildInfo, null, 2)}\n`,
         });
+        this.emitFile({
+          type:"asset",
+          fileName:"licenses/pdfjs-dist.txt",
+          source:"PDF.js · Mozilla Foundation · https://mozilla.github.io/pdf.js/\n"+
+            readFileSync(new URL("./node_modules/pdfjs-dist/LICENSE",import.meta.url),"utf8"),
+        });
       },
     },
   ],
