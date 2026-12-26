@@ -61,6 +61,10 @@ export async function useReactionFeature({ sourceId = "", featureId = "", stormC
   const api = runtime || await import("./classFeatureRuntime.js");
   const cost = (Array.isArray(feature.resourceCosts) ? feature.resourceCosts : []).find((entry) => text(entry?.poolId));
   try {
+    if (feature.id==="chierico-dominio-della-tempesta-collera-della-tempesta") {
+      await api.useClassFeatureReaction({sourceId,featureId,visualTargetIds});
+      return {ok:true,feature,message:"Collera della Tempesta · reazione e uso segnati."};
+    }
     if (feature.id===GLORIOUS && glory)
       return {ok:true,feature,...await api.gloriousDefense(sourceId,glory)};
     if (feature.id===TAIL) return {ok:true,feature,...await api.beastTailReaction(sourceId,visualTargetIds?.[0],tailRoll,tailTotal)};
@@ -226,7 +230,7 @@ export function planReactionFeatureSpend({ spiritContext=null, damageRecords=nul
     const amount = cost.variable === true ? 1 : Math.max(1, Math.floor(Number(cost.amount) || 1));
     operations.push({ type: "class-feature:adjust-resource", operationId: `${opId}:resource`, sourceId: reactorItem.id, pool,
       characterBuild: card.characterBuild, abilityModifiers: card.abilityModifiers || null, adjustment: { delta: -amount },
-      ...(["stone-endurance","hadozee-dodge","protective-field","magic-users-nemesis","swarming-dispersal","rebuke-the-violent"].includes(entry.id)?{requireAvailable:true}:{}) });
+      ...(["stone-endurance","hadozee-dodge","protective-field","magic-users-nemesis","swarming-dispersal","rebuke-the-violent","wrath-of-the-storm"].includes(entry.id)?{requireAvailable:true}:{}) });
   }
   return { ok: true, operations, message: "" };
 }

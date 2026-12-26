@@ -4162,6 +4162,12 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     reactionsBusy=true;renderTargetReactions();
     try {
       const {useReactionFeature,useRedirect}=await import("./reactionFeatureRuntime.js");
+      if (candidate.reactionId==="wrath-of-the-storm") {
+        const {tempestWrath}=await import("./classFeatureRuntime.js");
+        const message=await tempestWrath(candidate.reactorId,candidate.targetIds[0],candidate.wrath);
+        setStatus(message,"ok");
+        return;
+      }
       const cloud=candidate.reactionId==="cloud-rune";
       const misdirect=candidate.reactionId==="misdirection";
       const tide=candidate.reactionId==="stand-against-the-tide";

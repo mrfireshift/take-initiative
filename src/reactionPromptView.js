@@ -11,7 +11,9 @@ import { ID } from "./constants.js";
 import { tideChoices, redirectChoices, reactionCandidates, reactionEventSignature, withReactionPromptMuted } from "./reactionCandidatesCore.js";
 import { createReactionPromptOption } from "./reactionPromptOption.js";
 import { reactionTriggerEntry } from "./reactionTriggerCatalog.js";
-import { abilityModifier, proficiencyBonusForLevel, totalCharacterLevel } from "./abilityModifiersCore.js";
+import { DESTRUCTIVE_WRATH } from "./clericOptions.js";
+import { classFeatureResourceStatus, getEnabledClassFeatures } from "./classFeatureCatalog.js";
+import { classSpellDC, abilityModifier, proficiencyBonusForLevel, totalCharacterLevel } from "./abilityModifiersCore.js";
 import { featFeaturesForProfile } from "./featCatalog.js";
 import { reactionNoticeId } from "./reactionNoticeCore.js";
 import { activeTransformation, transformedCardView } from "./transformationFormsCore.js";
@@ -36,6 +38,14 @@ export function reactionPromptCandidates({ event = null, items = [], state = nul
   for (const entry of events) {
     for (const candidate of reactionCandidates(entry, { items, state, options, distance, monsterReactions }).candidates) {
       if (candidate.timing !== phase || !REACTION_PROMPT_LOTS.includes(candidate.lot) || seen.has(candidate.key) || skipped.has(candidate.key)) continue;
+      if (candidate.reactionId==="wrath-of-the-storm") {
+        const meta=items.find(i=>i.id===candidate.reactorId)?.metadata?.[META_KEY];
+        const card=meta?.initiativeCard;
+        const channel=getEnabledClassFeatures(card).find(f=>f.id===DESTRUCTIVE_WRATH);
+        candidate.maximize=!!channel && classFeatureResourceStatus(channel,card,meta.classFeatureState).ready;
+        const dc=classSpellDC(card,"wis");
+        candidate.short="TS Destrezza"+(dc?" CD "+dc:"")+" · metà se superato";
+      }
       if (candidate.reactionId==="rebuke-the-violent") {
         if (!Number.isSafeInteger(violentDamage) || violentDamage<1) continue;
         const card=items.find(i=>i.id===candidate.reactorId)?.metadata?.[META_KEY]?.initiativeCard;
@@ -320,20 +330,39 @@ export function createReactionPrompt(box, {
         total.type="number";total.placeholder="Totale per colpire (facoltativo)";
         total.setAttribute?.("aria-label",total.placeholder);
       }
-      let stormSave=null;
-      if (candidate.stormChoice || candidate.violentDamage) {
+      let stormSave=null,wrathType=null,wrathDamage=null;
+      if (candidate.reactionId==="wrath-of-the-storm") {
+        const choose=(label,choices)=>{
+          const select=element("select","","reaction-prompt-select");
+          select.setAttribute?.("aria-label",label);
+          for (const [value,name] of choices) {
+            const option=element("option",name);
+            option.value=value;
+            select.append(option);
+          }
+          return select;
+        };
+        wrathType=choose("Danni della Tempesta",[["lightning","Fulmine"],["thunder","Tuono"]]);
+        wrathDamage=choose("Totale dei 2d8",[["","2d8…"],...Array.from({length:15},(_,i)=>[String(i+2),String(i+2)]),
+          ...(candidate.maximize?[["max","16 · Incanalare"]]:[])]);
+      }
+      if (candidate.stormChoice || candidate.violentDamage || wrathType) {
         stormSave=element("select","","reaction-prompt-select");
-        stormSave.setAttribute?.("aria-label",candidate.violentDamage?"TS Intimorire i Violenti":"TS Tempesta Furibonda");
+        stormSave.setAttribute?.("aria-label",wrathType?"TS Destrezza":candidate.violentDamage?"TS Intimorire i Violenti":"TS Tempesta Furibonda");
         for (const [value,name] of [["","TS…"],["failed","Fallito"],["passed","Superato"]]) {
           const option=element("option",name);
           option.value=value;
           stormSave.append(option);
         }
         useButton.disabled=true;
-        stormSave.addEventListener("change",()=>{useButton.disabled=busy || !stormSave.value;});
+        const validate=()=>{useButton.disabled=busy || !stormSave.value || !!(wrathDamage && !wrathDamage.value);};
+        stormSave.addEventListener("change",validate);
+        wrathDamage?.addEventListener("change",validate);
       }
       useButton.addEventListener("click", () => { void use(tail ? {...candidate,tailRoll:Number(tail.value),tailTotal:total.value===""?null:Number(total.value)}
         : glory ? {...candidate,attackTotal:total?.value?Number(total.value):candidate.attackTotal ?? null}
+        : wrathType ? {...candidate,wrath:{element:wrathType.value,save:stormSave.value,
+          roll:Number(wrathDamage.value),maximize:wrathDamage.value==="max"}}
         : candidate.violentDamage ? {...candidate,violentSave:stormSave.value}
         : stormSave ? {...candidate,stormSave:stormSave.value}
         : candidate.reactionId==="talisman-rebuke"?{...candidate,meters:Number(redirect.value)}
@@ -347,7 +376,11 @@ export function createReactionPrompt(box, {
       const body = element("div", "", "reaction-prompt-body");
       body.append(text, effect);
       if (redirect) body.append(redirect);
-      if (stormSave) body.append(stormSave);
+      if (wrathType) {
+        const choices=element("div","","reaction-prompt-row");
+        choices.append(wrathType,wrathDamage,stormSave);
+        body.append(choices);
+      } else if (stormSave) body.append(stormSave);
       if (tail) body.append(tail);
       if (total && glory) {
         const label=element("label","","damage-reaction");

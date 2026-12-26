@@ -222,6 +222,7 @@ function hasEnabledFeature(item, featureIds) {
 
 // The creatures of an attack the reactor protects with this entry (one candidate each).
 function protectedTargets(entry, reactor, attacker, targets, distance) {
+  if (entry.id==="wrath-of-the-storm" && (!canSeeForDodge(reactor) || !attacker)) return [];
   if (entry.id==="war-blessing") {
     return attacker && friendly(reactor,attacker) && within(distance,reactor,attacker,entry.attackerRangeMeters)===true
       ? targets.slice(0,1) : [];

@@ -68,8 +68,11 @@ Suddividere i lotti in parti verificabili quando una meccanica coinvolge più fl
 | CH6i | Completato | Inganno. Movimento e uso delle copie. |
 | CH7a | Completato | Guerra. Sacerdote di Guerra. |
 | CH7b | Completato | Guerra. Benedizione del Dio della Guerra, Colpo Guidato e Avatar. |
-| CH7c | Aperto | Tempesta. Collera, danni e movimento. |
-| CH7d | Aperto | Luce. Reazioni e aure. |
+| CH7c | Completato | Tempesta. Collera e danni. |
+| CH7d | Aperto | Tempesta. Movimento e volo. |
+| CH7e | Aperto | Luce. Trucchetto Bonus. |
+| CH7f | Aperto | Luce. Lampo e avvisi delle due console. |
+| CH7g | Aperto | Luce. Fulgore dell’Alba e Corona di Luce. |
 | CH8 | Aperto | Forgia e Tomba. Potenziamenti, difese, cure e consumo degli effetti al colpo. |
 | CH9 | Aperto | Ordine, Pace e Crepuscolo, compresa la variante del tavolo. |
 | CH10 | Aperto | Audit trasversale dei domini, opzioni, importazione, riposi e dubbi residui. |
@@ -227,3 +230,9 @@ In Attacchi, dopo aver registrato almeno un attacco dell’azione Attacco, il Ch
 L’avviso per la Benedizione compare prima dell’esito per un altro attaccante alleato entro 9 m. Il Chierico spende reazione e Incanalare Divinità insieme. Il tavolo applica +10 al tiro fisico e può confermare la spesa dalla scheda anche per altri attaccanti. Per Colpo Guidato il totale corretto resta nella console Attacchi. Quando sono presenti correzioni al tiro la sezione si chiama Tiro per colpire, per consentire la scelta dopo aver visto il dado. Sacerdote di Guerra rimanda al selettore del turno. Avatar applica già la resistenza ai danni contundenti, perforanti e taglienti da attacchi non magici dal 17°.
 
 [Prove di riserva condivisa e reazione](../../test/clericWar.test.js), [resistenze](../../test/classFeatureNonmagicalDefenses.test.js), [console](../../test/pcAttackPopover.test.js), suite e build delle due versioni. Nel VTT verificati costo, consumo della reazione, assenza di doppio uso e intestazione del tiro.
+
+## CH7c · Collera della Tempesta
+
+Dopo un colpo entro 1,5 m la console Attacchi offre fulmine o tuono, totale dei 2d8 e TS Destrezza con CD del Chierico. Il DM verifica la vista. Dal 2° si può scegliere il massimo spendendo Incanalare Divinità. Reazione, usi, danni, resistenza e arrotondamento si risolvono insieme. Per i danni già risolti al tavolo il comando della capacità registra uso e reazione. Sugli altri tiri di fulmine e tuono si può confermare la spesa in Collera Distruttiva e indicare il massimo al posto dei dadi.
+
+[Prove di risorse, TS, difese e Annulla](../../test/clericTempest.test.js), suite e build delle due versioni. Nel VTT verificati sia il danno originale sia i 16 PF di ritorno.

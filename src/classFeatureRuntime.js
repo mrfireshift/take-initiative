@@ -19,7 +19,7 @@ import { CONQUERING, CONQUEROR } from "./paladinConquest.js";
 import { ABJURE, ANGEL, abjureNote } from "./paladinVengeance.js";
 import { SENTINEL, VINES, ELDER } from "./paladinAncients.js";
 import { NIMBUS } from "./paladinAura.js";
-import { WAR_BLESSING, WAR_PRIEST, MOVE_COPY, DUPLICITY, TRICKSTER, TRICKERY_CLOAK, NATURE_MASTER, CHARM_NATURE, READ_THOUGHTS, VISIONS, visionFocus, PRESERVE_LIFE, DESTROY_UNDEAD } from "./clericOptions.js";
+import { TEMPEST_WRATH, DESTRUCTIVE_WRATH, CLERIC_CHANNEL, WAR_BLESSING, WAR_PRIEST, MOVE_COPY, DUPLICITY, TRICKSTER, TRICKERY_CLOAK, NATURE_MASTER, CHARM_NATURE, READ_THOUGHTS, VISIONS, visionFocus, PRESERVE_LIFE, DESTROY_UNDEAD } from "./clericOptions.js";
 import { TURN_UNDEAD, turnsCreatures, checkTurnedTargets, paladinSpellDC, oathTargetType } from "./paladinTurning.js";
 import { SACRED_WEAPON, consecrate } from "./sacredWeapon.js";
 import { layOnHandsRemovals } from "./paladinCleanse.js";
@@ -5136,6 +5136,50 @@ function activeFeatureVariant(sourceItem, featureId) {
 // Missiles) marks only "Reazione usata", undoable; in combat only, and never twice.
 // visualTargetIds: the creature its clips answer, from the reaction prompt; without them, the one selected on the map.
 // element: the damage type chosen, for the clips that tell them apart.
+async function tempestCost(source,state,eventId) {
+  const [{creatureCanReact},{planReactionFeatureSpend},{canSeeForDodge}]=await Promise.all([
+    import("./reactionCandidatesCore.js"),import("./reactionFeatureRuntime.js"),import("./tokenSensesCore.js")]);
+  if (!state?.order?.length || !creatureCanReact(source) || !canSeeForDodge(source))
+    throw new Error("Serve una reazione disponibile e devi vedere l’attaccante.");
+  const cost=planReactionFeatureSpend({reactorItem:source,initiativeState:state,operationId:eventId,
+    reaction:{featureId:TEMPEST_WRATH,reactionId:"wrath-of-the-storm",reactorId:source.id}});
+  if (!cost.ok) throw new Error(cost.message);
+  return cost.operations;
+}
+
+export async function tempestWrath(sourceId,targetId,{element,save,roll,maximize}={}) {
+  const sceneEpoch=currentSceneEpoch();
+  if (await OBR.player.getRole()!=="GM") throw new Error("Comando riservato al GM.");
+  if (!["lightning","thunder"].includes(element) || !["passed","failed"].includes(save)
+      || (maximize!==true && (!Number.isInteger(roll) || roll<2 || roll>16))) throw new Error("Verifica elemento, TS e 2d8.");
+  const [items,{state}]=await Promise.all([OBR.scene.items.getItems([sourceId,targetId]),currentTurnState()]);
+  const source=items.find(i=>i.id===sourceId),target=items.find(i=>i.id===targetId);
+  if (!source || !target || sourceId===targetId || target.layer!=="CHARACTER" || target.attachedTo ||
+      !(await idsWithinMetersOf(sourceId,[targetId],1.5,true)).length) throw new Error("Serve un attaccante entro 1,5 m.");
+  const eventId=classFeatureStateOperationId("wrath");
+  const operations=await tempestCost(source,state,eventId);
+  const card=getInitiativeCard(source);
+  if (maximize===true) {
+    if (!getEnabledClassFeatures(card).some(f=>f.id===DESTRUCTIVE_WRATH)) throw new Error("Collera Distruttiva non disponibile.");
+    operations.push({type:"class-feature:adjust-resource",operationId:eventId+":max",sourceId,
+      pool:CLASS_FEATURE_RESOURCE_POOL_BY_ID.get(CLERIC_CHANNEL),characterBuild:card.characterBuild,
+      abilityModifiers:card.abilityModifiers,adjustment:{delta:-1},requireAvailable:true});
+  }
+  if (!isCurrentSceneEpoch(sceneEpoch)) throw new Error("Scena cambiata.");
+  const damage=maximize===true ? 16 : roll;
+  const updates=wildDamage(target,save==="passed"?Math.floor(damage/2):damage,element,eventId);
+  if (updates.length) operations.push({type:"hp:set",updates});
+  const label="Collera della Tempesta · "+(updates[0]?.hpIntent.amount ?? 0)+" danni da "+(element==="lightning"?"fulmine":"tuono");
+  const result=requireAppliedEffectsMutation(await runEffectsMutation(operations,{sceneEpoch,kind:"class-feature",label,
+    sourceId,targetIds:[sourceId,targetId],commandId:eventId,correlationId:eventId,
+    sceneMetadataPreconditions:["round","current","order"].map(field=>({key:STATE_KEY,field,value:state[field]}))}));
+  if (isCurrentSceneEpoch(sceneEpoch) && !result?.duplicate) {
+    await refreshConditionLabels([sourceId,targetId]);
+    void emitMatchedClassFeatureVisual({featureId:TEMPEST_WRATH,casterId:sourceId,targetIds:[targetId],eventId,sceneEpoch,facts:{element}});
+  }
+  return label;
+}
+
 export async function useClassFeatureReaction({ sourceId, featureId, visualTargetIds = null, element = "",
   instanceId,trigger,choiceId,value,wildDice } = {}) {
   if (featureId===UNSTABLE) return activateClassFeature({sourceId,featureId:WILD_SURGE,choiceId,value,wildDice,
@@ -5153,10 +5197,12 @@ export async function useClassFeatureReaction({ sourceId, featureId, visualTarge
   if (!getEnabledClassFeatures(getInitiativeCard(sourceItem)).some((entry) => entry.id === feature.id)) {
     throw classFeatureError("feature-not-enabled");
   }
-  const reaction = classFeatureReactionSpend(feature, sourceItem, (await currentTurnState()).state);
+  const {state}=await currentTurnState();
+  const reaction = classFeatureReactionSpend(feature, sourceItem, state);
   if (!reaction.applies) throw new Error("Fuori dal combattimento: nessuna reazione da segnare.");
   if (reaction.alreadyUsed) throw new Error(reaction.message);
-  const mutation = await runEffectsMutation(reaction.operations, {
+  const operations=featureId===TEMPEST_WRATH ? await tempestCost(sourceItem,state,classFeatureStateOperationId("wrath")) : reaction.operations;
+  const mutation = await runEffectsMutation(operations, {
     kind: "class-feature",
     label: `Reazione: ${feature.name}`,
     targetIds: [sourceItem.id],

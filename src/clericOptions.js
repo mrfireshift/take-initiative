@@ -6,10 +6,14 @@ export const extraClericSpells=Object.freeze([
 ]);
 
 export const WAR_BLESSING="chierico-dominio-della-guerra-incanalare-divinita-benedizione-del-dio-della-guerra";
+export const TEMPEST_WRATH="chierico-dominio-della-tempesta-collera-della-tempesta";
+export const DESTRUCTIVE_WRATH="chierico-dominio-della-tempesta-incanalare-divinita-collera-distruttiva";
 export const WAR_PRIEST="chierico-dominio-della-guerra-sacerdote-di-guerra";
 export const warPriestPool={id:WAR_PRIEST+"-usi",name:"Sacerdote di Guerra",
   owner:{classId:"chierico"},capacity:{type:"formula",expression:"max(1, modificatore_saggezza)",class_id:"chierico"},
   refresh:[{event:"riposo_lungo",amount:"massimo"}]};
+
+export const wrathPool={...warPriestPool,id:TEMPEST_WRATH+"-usi",name:"Collera della Tempesta"};
 
 export const INTERVENTION="chierico-intervento-divino";
 export const interventionPool={id:INTERVENTION+"-usi",name:"Intervento Divino",
@@ -45,6 +49,10 @@ export const VISIONS="chierico-dominio-della-conoscenza-visioni-del-passato";
 export const visionFocus=concentration=>Object.values(concentration || {}).map(row=>row.instanceId || row.spellId || row.name).sort().join("|");
 export const PRESERVE_LIFE="chierico-dominio-della-vita-incanalare-divinita-preservare-vita";
 export function clericFeature(feature) {
+  if (feature.id===TEMPEST_WRATH) return {...feature,quickActionEligible:false,
+    description:"Quando una creatura visibile entro 1,5 m ti colpisce, puoi reagire infliggendole 2d8 danni da fulmine o tuono. TS Destrezza per dimezzare. Usi pari al modificatore di Saggezza, minimo uno per riposo lungo.",
+    trackedResourcePoolIds:[wrathPool.id],resourceCosts:[{poolId:wrathPool.id,amount:1}]};
+  if (feature.id===DESTRUCTIVE_WRATH) return {...feature,description:"Quando tiri i danni da fulmine o tuono, puoi infliggere il massimo invece di tirare."};
   if (feature.id===WAR_BLESSING) return {...feature,description:"Quando una creatura entro 9 m effettua un tiro per colpire, usa la reazione per darle +10 al tiro. Decidi dopo il lancio del dado e prima dell’esito."};
   if (feature.id==="chierico-dominio-della-guerra-incanalare-divinita-colpo-guidato") return {...feature,description:"Aggiungi +10 al tuo tiro per colpire dopo aver visto il dado e prima di conoscere l’esito."};
   if (feature.id===WAR_PRIEST) return {...feature,automationLevel:"assistita",quickActionEligible:false,
