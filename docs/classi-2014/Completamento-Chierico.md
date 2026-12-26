@@ -83,8 +83,11 @@ Suddividere i lotti in parti verificabili quando una meccanica coinvolge più fl
 | CH8g | Completato | Tomba. Incantesimi al lancio. |
 | CH8g2 | Completato | Tomba. Incantesimi già attivi. |
 | CH8h | Completato | Tomba. Sentinella alla Porta della Morte. |
-| CH8i | Aperto | Tomba. Custode delle Anime. |
-| CH9 | Aperto | Ordine, Pace e Crepuscolo, compresa la variante del tavolo. |
+| CH8i | Completato | Tomba. Custode delle Anime. |
+| CH9a | Aperto | Pretesa dell’Ordine. |
+| CH9b | Aperto | Incarnazione della Legge. |
+| CH9c | Aperto | Voce dell’Autorità e Ira dell’Ordine. |
+| CH9d | Aperto | Pace e Crepuscolo, compresa la variante del tavolo. |
 | CH10 | Aperto | Audit trasversale dei domini, opzioni, importazione, riposi e dubbi residui. |
 
 CH0 nel VTT confronta Vita 6, Crepuscolo 17/Paladino 3 e Ladro 11/Mago 9. L’audit per fonte parte da 31 voci dei supplementi ancora da classificare. Le classificazioni PHB preesistenti saranno riesaminate durante i lotti.
@@ -330,3 +333,9 @@ La finestra di risoluzione e l’applicazione delle magie attive usano la maledi
 L’avviso sul critico controlla l’alleato visibile entro 9 m oppure il Chierico stesso. Alla conferma ricontrolla bersaglio, portata, reazione e usi (modificatore di Saggezza, minimo uno per riposo lungo). Le console dei personaggi e dei mostri ripristinano l’esito normale. Il tiro dei danni normali rimane al tavolo.
 
 [Prove di reazione](../../test/clericSentinel.test.js), suite e build delle due versioni. Nel VTT verificati il passaggio da Critico a Colpito, la reazione e la spesa di un uso.
+
+## CH8i · Custode delle Anime
+
+Il DM seleziona il nemico morto a 0 PF e, per curare un alleato, anche il destinatario. Il comando Cura verifica le fazioni, la portata di 9 m, la vista e l’incapacità del Chierico. Chiede conferma della morte, poi legge i Dadi Vita dalla formula dei PF del mostro o dai livelli del personaggio. Se mancano, chiede soltanto il numero di dadi. Distingue il nemico da un alleato anche quando entrambi sono a terra. La disponibilità torna all’inizio del turno del Chierico. Fuori combattimento la cadenza resta al tavolo.
+
+[Prove di cura](../../test/clericSoul.test.js), suite e build delle due versioni. Nel VTT verificati 20 Dadi Vita da Ladro 11 e Mago 9, tetto dei PF e limite per turno.

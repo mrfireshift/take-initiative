@@ -20,7 +20,7 @@ import { ABJURE, ANGEL, abjureNote } from "./paladinVengeance.js";
 import { SENTINEL, VINES, ELDER } from "./paladinAncients.js";
 import { NIMBUS } from "./paladinAura.js";
 import { forgeApplying, forgeEnding } from "./clericForge.js";
-import { GRAVE_SENTINEL, GRAVE_PATH, graveSide, GRAVE_EYES, FORGE_BLESSING, CORONA, DAWN, WARDING_FLARE, IMPROVED_FLARE, TEMPEST_WRATH, DESTRUCTIVE_WRATH, CLERIC_CHANNEL, WAR_BLESSING, WAR_PRIEST, MOVE_COPY, DUPLICITY, TRICKSTER, TRICKERY_CLOAK, NATURE_MASTER, CHARM_NATURE, READ_THOUGHTS, VISIONS, visionFocus, PRESERVE_LIFE, DESTROY_UNDEAD } from "./clericOptions.js";
+import { GRAVE_SOUL, GRAVE_SENTINEL, GRAVE_PATH, graveSide, GRAVE_EYES, FORGE_BLESSING, CORONA, DAWN, WARDING_FLARE, IMPROVED_FLARE, TEMPEST_WRATH, DESTRUCTIVE_WRATH, CLERIC_CHANNEL, WAR_BLESSING, WAR_PRIEST, MOVE_COPY, DUPLICITY, TRICKSTER, TRICKERY_CLOAK, NATURE_MASTER, CHARM_NATURE, READ_THOUGHTS, VISIONS, visionFocus, PRESERVE_LIFE, DESTROY_UNDEAD } from "./clericOptions.js";
 import { TURN_UNDEAD, turnsCreatures, checkTurnedTargets, paladinSpellDC, oathTargetType } from "./paladinTurning.js";
 import { SACRED_WEAPON, consecrate } from "./sacredWeapon.js";
 import { layOnHandsRemovals } from "./paladinCleanse.js";
@@ -87,7 +87,8 @@ import { STORM_AURA, STORM_SOUL, STORM_FURY, stormEnvironment, PULSE, stormStats
 import { rageSavePending } from "./hpConditionRulesCore.js";
 import { rageSaveDC, RELENTLESS_RAGE_FEATURE_ID } from "./classFeatureReminderCore.js";
 import { RECKLESS, checkReckless, primalMaximum } from "./barbarianCore.js";
-import { currentInitiativeTurnKey } from "./turnBoundaryCore.js";
+import { soulSpent } from "./clericStrikes.js";
+import { currentInitiativeTurnKey, initiativeTurnMark } from "./turnBoundaryCore.js";
 import { currentSceneEpoch, isCurrentSceneEpoch } from "./sceneEpoch.js";
 import {
   CLASS_FEATURE_STATE_FIELD,
@@ -771,6 +772,70 @@ async function emitSpentFeatureVisual(sourceId, featureId, eventId, visualTarget
 
 // «Mostra animazione»: the clips of a feature nothing in the game starts. It writes nothing: no resource, state or History.
 // element: the damage type chosen, for the clips that tell them apart (Heart of the Storm).
+async function graveSoulSelection(sourceId) {
+  const [{canSeeForDodge},{speciesTargetHitDice},{hasEffectiveCondition}]=await Promise.all([
+    import("./tokenSensesCore.js"),import("./speciesHpTraitCore.js"),import("./conditionRulesCore.js")]);
+  if (await OBR.player.getRole()!=="GM") throw new Error("Conferma riservata al GM.");
+  const ids=await visualSelectionIds(sourceId,GRAVE_SOUL,null);
+  const items=await OBR.scene.items.getItems([...new Set([sourceId,...ids])]);
+  const source=items.find(i=>i.id===sourceId);
+  const meta=i=>i?.metadata?.[META_KEY] || {};
+  const side=graveSide(meta(source).attitude);
+  if (!source || astralState(source).blocked || !canSeeForDodge(source) ||
+      !getEnabledClassFeatures(getInitiativeCard(source)).some(f=>f.id===GRAVE_SOUL))
+    throw new Error("Custode delle Anime richiede un Chierico cosciente che vede il nemico.");
+  const {state,turnKey}=await currentTurnState();
+  if (soulSpent(meta(source),sourceId,state)) throw new Error("Attendi l’inizio del tuo prossimo turno.");
+  const foes=items.filter(i=>i.id!==sourceId && meta(i).hp===0 && side &&
+    graveSide(meta(i).attitude) && graveSide(meta(i).attitude)!==side);
+  if (foes.length!==1 || ids.some(id=>!items.some(i=>i.id===id)))
+    throw new Error("Seleziona un nemico morto a 0 PF. Per curare un alleato seleziona anche lui.");
+  const fallen=foes[0],target=items.find(i=>i.id!==sourceId && i.id!==fallen.id) || source;
+  const hp=meta(target);
+  if (graveSide(hp.attitude)!==side || !Number.isFinite(hp.hp) || !(hp.hp<hp.hpMax) ||
+      hasEffectiveCondition(conditionInstancesForMeta(hp),"Morto"))
+    throw new Error("Serve un alleato vivo con PF da recuperare.");
+  const others=items.filter(i=>i.id!==sourceId).map(i=>i.id);
+  if ((await idsWithinMetersOf(sourceId,others,9,true)).length!==others.length)
+    throw new Error("Nemico e alleato devono essere entro 9 m dal Chierico.");
+  const count=speciesTargetHitDice(meta(fallen));
+  const signature=JSON.stringify([turnKey,fallen.id,target.id,count,hp.hp,hp.hpMax]);
+  return {source,fallen,target,count,state,signature};
+}
+
+export async function keepGraveSoul(sourceId,ask) {
+  const sceneEpoch=currentSceneEpoch();
+  const first=await graveSoulSelection(sourceId);
+  const result=await ask({title:"Custode delle Anime",subject:"Confermi la morte di "+first.fallen.name+"? Cura "+first.target.name+
+    (first.count?" di "+first.count+" PF.":"."),
+    ...(first.count?{}:{field:{label:"Numero di Dadi Vita del nemico",integer:true,min:1}}),action:"Cura"});
+  if (result===null) throw {cancelled:true};
+  const {source,fallen,target,count,state,signature}=await graveSoulSelection(sourceId);
+  if (signature!==first.signature || !isCurrentSceneEpoch(sceneEpoch)) throw new Error("Scena, turno o bersagli cambiati.");
+  const amount=count ?? Number(result);
+  if (!Number.isSafeInteger(amount) || amount<1) throw new Error("Verifica il numero di Dadi Vita.");
+  const eventId=classFeatureStateOperationId("grave-soul");
+  const metadataPatches=[...new Set([source,fallen,target])].map(i=>{
+    const data=i.metadata[META_KEY];
+    const fields=Object.fromEntries(["attitude","conditions","initiativeCard",...(i===fallen?["hp"]:[])].map(field=>
+      [field,{mode:"assert",expected:metadataFieldExpectation(data,field)}]));
+    const mark=initiativeTurnMark(state);
+    if (i===source && mark) fields.pcAttackState={mode:"set",expected:metadataFieldExpectation(data,"pcAttackState"),
+      value:{...data.pcAttackState,version:1,graveSoul:mark}};
+    return {id:i.id,fields};
+  });
+  const hp=target.metadata[META_KEY];
+  const change=calculateQuickHPChange({mode:QUICK_HP_MODES.HEAL,value:amount,hp:hp.hp,hpMax:hp.hpMax,tempHp:hp.tempHp});
+  const targetIds=[fallen.id,target.id];
+  const applied=await runEffectsMutation([{type:"hp:set",updates:[{itemId:target.id,hp:change.afterHP,hpMax:change.hpMax,
+    hpIntent:{mode:"heal",amount,eventId},expectedHP:metadataFieldExpectation(hp,"hp"),expectedHPMax:metadataFieldExpectation(hp,"hpMax")}]}],
+    {kind:"class-feature",label:"Custode delle Anime · "+target.name+" +"+(change.afterHP-hp.hp)+" PF",sourceId,targetIds,sceneEpoch,
+      sceneMetadataPreconditions:["round","current"].filter(field=>state[field]!=null).map(field=>({key:STATE_KEY,field,value:state[field]})),metadataPatches});
+  requireAppliedEffectsMutation(applied);
+  await emitMatchedClassFeatureVisual({featureId:GRAVE_SOUL,casterId:sourceId,targetIds,eventId,lifecycleId:eventId,sceneEpoch,facts:{fallen:fallen.id}});
+  return applied;
+}
+
 export async function showClassFeatureVisual({ sourceId, featureId, element = "" } = {}) {
   const score = directionFor(featureId);
   const option = element && Object.hasOwn(score?.visualButtons || {}, element);

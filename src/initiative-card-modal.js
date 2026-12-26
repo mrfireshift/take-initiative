@@ -162,7 +162,8 @@ import { UA_AWARE, awarenessPanel } from "./rangerRevisedAwareness.js";
 import { revisedAwarenessReport } from "./classFeatureRuntime.js";
 import { rangerSpellStatus, revisedSpellChange } from "./rangerSpells.js";
 import { forgeOptions } from "./clericForge.js";
-import { GRAVE_EYES, FORGE_BLESSING, FORGE_SAINT, CORONA, DAWN, WAR_PRIEST, MOVE_COPY, DUPLICITY, NATURE_MASTER, CHARM_NATURE, natureSave, READ_THOUGHTS, thoughtSave, VISIONS, visionFocus, PRESERVE_LIFE, CLERIC_HARNESS, INTERVENTION, automaticIntervention } from "./clericOptions.js";
+import { soulSpent } from "./clericStrikes.js";
+import { GRAVE_SOUL, GRAVE_EYES, FORGE_BLESSING, FORGE_SAINT, CORONA, DAWN, WAR_PRIEST, MOVE_COPY, DUPLICITY, NATURE_MASTER, CHARM_NATURE, natureSave, READ_THOUGHTS, thoughtSave, VISIONS, visionFocus, PRESERVE_LIFE, CLERIC_HARNESS, INTERVENTION, automaticIntervention } from "./clericOptions.js";
 import { clericSpellStatus } from "./clericSpells.js";
 import { bardSpellStatus } from "./bardSpells.js";
 import { paladinSpellStatus } from "./paladinSpells.js";
@@ -293,7 +294,7 @@ import {
   restoreWildMagicTidesOfChaos,
   resetClassFeatureResources,
   shortRestClassFeatureResources,
-  showClassFeatureVisual,
+  keepGraveSoul, showClassFeatureVisual,
   placeClassFeatureVisual,
   keepClassFeatureVisual,
   placeTargetIds,
@@ -4815,7 +4816,7 @@ function renderClassFeatures() {
           appendTrinketControls(item,profile,appendFeatureControl);
         } else if (isGM && feature.id===CONSULT) {
           for (const id of spiritSpells) appendFeatureControl(buildSpeciesSpellControls(consultation(feature,id),state));
-        } else if (isGM && !referenceOnly && ![DIAMOND,BOLT,BURST,SHIELD,COMPANION,WAR_PRIEST].includes(feature.id)) {
+        } else if (isGM && !referenceOnly && ![DIAMOND,BOLT,BURST,SHIELD,COMPANION,WAR_PRIEST,GRAVE_SOUL].includes(feature.id)) {
           const adapter = String(feature.runtimeSupport?.adapter || "").trim();
           if (feature.id===DUPLICITY) {
             if (classFeatureResourceRemaining(feature,state)>0 &&
@@ -5315,7 +5316,11 @@ function renderClassFeatures() {
             appendFeatureControl(activate);
           }
         }
-        if (isGM && feature.id!==INTERVENTION && isManualFeatureVisual(feature.id)) appendFeatureControl(buildManualVisualControls(feature));
+        if (isGM && feature.id===GRAVE_SOUL) {
+          const spent=soulSpent(item.metadata?.[META_KEY],item.id,featureTurn);
+          if (!spent && !astralState(item).blocked) appendFeatureControl(classFeatureButton("Cura","Conferma la morte e applica i PF",
+            ()=>keepGraveSoul(item.id,askValue),"Cura applicata."));
+        } else if (isGM && feature.id!==INTERVENTION && isManualFeatureVisual(feature.id)) appendFeatureControl(buildManualVisualControls(feature));
         if (!isGM && feature.id === wizard.charm && viewerId && viewerId === (item.metadata?.[META_KEY]?.assignedPlayer?.id || item.createdUserId)) {
           const button = document.createElement("button");
           button.type = "button";
@@ -8474,8 +8479,9 @@ function subscribeToSceneStateChanges() {
         countercharmBlocker(item,featureTurn)!==countercharmBlocker(item,next));
     const readingChanged=item && getClassFeatureState(item).instances.some(i=>i.featureId===READ_THOUGHTS) &&
       canSuggest(item,featureTurn)!==canSuggest(item,next);
+    const soulChanged=item && soulSpent(item.metadata?.[META_KEY],item.id,featureTurn)!==soulSpent(item.metadata?.[META_KEY],item.id,next);
     featureTurn=next;
-    if (nextRound === currentRoundValue && !bonusChanged && !inspirationChanged && !readingChanged) {
+    if (nextRound === currentRoundValue && !soulChanged && !bonusChanged && !inspirationChanged && !readingChanged) {
       for (const copy of $("classFeatureActive")?.querySelectorAll(".class-feature-active-copy") || [])
         void copy.refreshDance?.();
       return;
