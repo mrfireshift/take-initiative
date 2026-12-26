@@ -168,6 +168,7 @@ export function monsterModelTokenTargets(items = [], sourceId = "", card = null)
     && item.metadata?.[meta]?.assetMonster !== true && normalizedItemName(item) === name;
   return list.filter((item) => item?.id && item.id !== sourceId
     && String(item.metadata?.[meta]?.attitude || "").trim().toLowerCase() !== "pc"
+    && !item.metadata?.[meta]?.linkedMonster && !item.metadata?.[meta]?.sceneClone
     && (monsterModelKey(item.metadata?.[meta]?.initiativeCard?.monster?.ref) === key || unfilledNamesake(item)));
 }
 

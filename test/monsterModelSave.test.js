@@ -48,8 +48,8 @@ test("the sheet's Salva: «Solo questo token» first (Enter), «Salva per tutti�
   assert.match(page, /<button id="cancel" type="button">Annulla<\/button>\s*<button id="saveOnly" type="submit" value="only" hidden>Solo questo token<\/button>\s*<button id="saveAll" class="primary" type="submit">Salva<\/button>/);
   assert.match(source, /const saveChoice = monsterModelSaveChoice\(draftMonsterProfile\) \? \(submit\?\.value === "all" \? "all" : "only"\) : "";/);
   const sync = source.slice(source.indexOf("function syncSaveChoice()"), source.indexOf("async function renderMonsterModelState()"));
-  assert.match(sync, /const choice = !modelMode && monsterModelSaveChoice\(draftMonsterProfile\);/);
-  assert.match(sync, /all\.textContent = choice \? "Salva per tutti" : "Salva";/);
+  assert.match(sync, /const choice = !linked && !modelMode && monsterModelSaveChoice\(draftMonsterProfile\);/);
+  assert.match(sync, /all\.textContent = linked \? "Salva modello" : choice \? "Salva per tutti" : "Salva";/);
 });
 
 test("«tutti» writes the model, then the tokens of the same monster; «solo» neither; a card without a reference keeps its namesakes", () => {

@@ -349,6 +349,7 @@ function showModelDestination(mode) {
 }
 // A monster's block applied in the editor since it was opened: the model is the import's, not a correction.
 let modelImportApplied = false;
+let linkedDraft = null;
 import { listenForFeature, otherSheetId, sheetId } from "./featureSheetLink.js";
 const initiativeCardSearchParams = new URLSearchParams(window.location.search);
 const sourceId = initiativeCardSearchParams.get("source") || "";
@@ -7291,7 +7292,7 @@ function sourceItemSignature(entry) {
 function renderView() {
   renderedItemSignature = sourceItemSignature(item);
   const meta = item?.metadata?.[META_KEY] || {};
-  $("title").textContent = item?.name || "Scheda personaggio";
+  $("title").textContent = (meta.sheetPending ? "Statblock non aggiornato · " : "") + (item?.name || "Scheda personaggio");
   const buildLabels = classFeatureBuildLabel(profile.characterBuild);
   $("characterBuildLine").textContent = buildLabels.join(" / ");
   $("characterBuildLine").hidden = buildLabels.length === 0;
@@ -7901,6 +7902,19 @@ function setEditing(active) {
     renderClassFeatures();
     syncCardTabs();
     return;
+  }
+  linkedDraft = !modelMode && sheetLinks() ? item?.metadata?.[META_KEY]?.linkedMonster ?? null : null;
+  if (linkedDraft) {
+    const base=linkedDraft;
+    showModelDestination("edit");
+    $("modelHp").value = profile.monster?.hitPoints?.value ?? "";
+    $("modelName").value = "";
+    $("modelName").disabled=true;
+    void monsterModelStore().then(store=>store.getPersisted(profile.monster.ref)).then(row=>{
+      if (linkedDraft!==base || !editing) return;
+      $("modelName").value=row?.name ?? "";
+      $("modelName").disabled=false;
+    }).catch(()=>{$("status").textContent="Modello non disponibile.";});
   }
   if (modelMode && sheetLinks()) {
     showModelDestination(editorSession?.initial.mode ?? (monsterModel ? "edit" : "new"));
@@ -8594,11 +8608,12 @@ function syncSaveChoice() {
   const all = $("saveAll");
   const only = $("saveOnly");
   if (!all || !only) return;
-  const choice = !modelMode && monsterModelSaveChoice(draftMonsterProfile);
+  const linked = !modelMode && item?.metadata?.[META_KEY]?.linkedMonster;
+  const choice = !linked && !modelMode && monsterModelSaveChoice(draftMonsterProfile);
   only.hidden = !choice;
   all.value = choice ? "all" : "";
   if (libraryMode === "variant") all.textContent = "Salva variante";
-  else all.textContent = choice ? "Salva per tutti" : "Salva";
+  else all.textContent = linked ? "Salva modello" : choice ? "Salva per tutti" : "Salva";
   all.title = choice ? "Anche il mostro nei Dati e gli altri token di questo mostro nella scena" : "";
 }
 
@@ -8772,6 +8787,49 @@ $("form").addEventListener("submit", async (event) => {
     const ownerSceneContext = await getEffectsMutationSceneContext({ commandId: operation.operationId });
     if (!sceneLifecycle.isCurrent(operation)) return;
     const cardFields = collectCardFields();
+    const linked = linkedDraft;
+    if (linked && sheetLinks()) {
+      if (item.metadata?.[META_KEY]?.linkedMonster?.version!==linked.version ||
+          item.metadata?.[META_KEY]?.linkedMonster?.id!==linked.id)
+        throw Error("Collegamento cambiato. Riapri la scheda.");
+      const {saveEditorDraft} = await import("./linkedSheetEditor.js");
+      const {libraryAuthority} = await import("./modelAuthority.js");
+      const store = await monsterModelStore();
+      const model = await libraryAuthority(store).resolveModel(linked.id);
+      if (!model || model.version !== linked.version) throw Error("Modello cambiato o non disponibile. Riapri la scheda.");
+      if (!sceneLifecycle.isCurrent(operation)) return;
+      const card=mergeInitiativeCardFields(profile,cardFields);
+      const hp=Number($("modelHp").value);
+      card.monster={...card.monster};
+      if (card.monster.hitPoints?.value!==hp) {
+        if (hp) card.monster.hitPoints={value:hp};
+        else delete card.monster.hitPoints;
+      }
+      const outcome = await saveEditorDraft(store,{
+        mode:libraryMode,base:linked,name:$("modelName").value,card,
+        imported:importApplied,text:pendingMonsterText ?? undefined,operationId:libraryOperation,
+      });
+      if (outcome.status !== "saved") throw Error("Modello non salvato. Controlla la versione nei Dati.");
+      const {notifyMonsterModelsChanged} = await import("./monsterModelStore.js");
+      notifyMonsterModelsChanged();
+      if (!sceneLifecycle.isCurrent(operation)) return;
+      if (libraryMode==="variant") {
+        const {planModelRefresh}=await import("./linkedMonsterSync.js");
+        const {publishRefresh}=await import("./linkedMonsterRuntime.js");
+        const variant=await libraryAuthority(store).resolveModel(outcome.current.id);
+        const items=await OBR.scene.items.getItems();
+        const current=items.find(i=>i.id===item.id)?.metadata?.[META_KEY]?.linkedMonster;
+        if (!variant || current?.id!==linked.id || current.version!==linked.version || !sceneLifecycle.isCurrent(operation))
+          throw Error("Variante salvata nei Dati. Seleziona di nuovo la pedina per associarla.");
+        await publishRefresh(planModelRefresh(variant,[{id:item.id}],items,{assign:true}),ownerSceneContext,true);
+      }
+      pendingMonsterText=null;
+      profile=getInitiativeCard(item);
+      setEditing(false);
+      renderView();
+      $("status").textContent="Modello salvato. Aggiornamento delle pedine in corso.";
+      return;
+    }
     // The monster's full stat block, in this browser only (lotto 4b): the card's reference finds it again. Kept before the
     // card is written, so a console already open finds it when the card's change reloads it (fase 4, lotto 5).
     const statblockText = pendingMonsterText;

@@ -66,7 +66,7 @@ export async function mountMonsterModelService() {
       return createMonsterStatblockTextStore().get(ref);
     }, { allow2024, save: savePasted });
   });
-  let unwatch = () => {}, stopBooks = () => {};
+  let unwatch = () => {}, stopBooks = () => {}, stopRefresh = () => {};
   if (sheetLinks()) {
     const { libraryAuthority } = await import("./modelAuthority.js");
     const api = libraryAuthority(store ??= createMonsterModelStore());
@@ -128,12 +128,14 @@ export async function mountMonsterModelService() {
         return null;
       } catch { return {status:"unavailable"}; }
     });
+    const {mountLinkedMonsterRefresh}=await import("./linkedMonsterRuntime.js");
+    stopRefresh=mountLinkedMonsterRefresh(store);
     unwatch = await watchSheetArchive(MONSTER_MODEL_DB_NAME,() => {
       pendingIndex?.then(index => index.invalidate()).catch(()=>{});
       notifyMonsterModelsChanged();
     }).catch(() => () => {});
   }
   mounted = true;
-  globalThis.addEventListener?.("pagehide", () => { unwatch(); stopBooks(); provide("sheetLinks", null); provide("monsterCards", null); provide("monsters", null); mounted = false; });
+  globalThis.addEventListener?.("pagehide", () => { unwatch(); stopBooks(); stopRefresh(); provide("sheetLinks", null); provide("monsterCards", null); provide("monsters", null); mounted = false; });
   return true;
 }

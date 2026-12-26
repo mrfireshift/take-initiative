@@ -930,7 +930,7 @@ export async function loadInitiativeCard(item, { hydrate = false, registry, defe
   // così una nuova scena non azzera il registro e una vecchia scena può anche
   // ripararlo. Tra copie equivalenti, e per le cancellazioni esplicite, resta
   // determinante il timestamp.
-  const roomWins = shouldRoomInitiativeCardWin({
+  const roomWins = !item?.metadata?.[META_KEY]?.linkedMonster && shouldRoomInitiativeCardWin({
     hasRoomVersion,
     hasTokenProfile,
     roomDeleted,
