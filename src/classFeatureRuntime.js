@@ -3,7 +3,8 @@ import { warlockPact } from "./warlockPact.js";
 import { STROKE, strokeCheck } from "./rogueLuck.js";
 import { PROTECT, INVEST, REBUKE, pactIntervention } from "./warlockLinks.js";
 import { camouflagePill } from "./rangerCamouflage.js";
-import { ANIMATE_ITEM, CREATE_ITEM, creationUse, MOTE, MAGICAL_INSPIRATION, magicDieNote } from "./bardOptions.js";
+import { unsettlingBlocker } from "./bardInspiration.js";
+import { UNSETTLING, ANIMATE_ITEM, CREATE_ITEM, creationUse, MOTE, MAGICAL_INSPIRATION, magicDieNote } from "./bardOptions.js";
 import { WHISPER_MANTLE, shadowCount, shadowPool, TERROR, SHADOW_LORE, WHISPER_BLADES, whisperBladeBlock } from "./bardWhispers.js";
 import { FLOURISH } from "./bardSwords.js";
 import { COMBAT_INSPIRATION, COUNTERCHARM, PERFORMANCE, MAJESTY, UNBREAKABLE, silenced } from "./bardSongs.js";
@@ -4348,6 +4349,10 @@ export async function activateClassFeature({
   // Activating the spirit grants Dash. Only the Dash itself costs a bonus action.
   if (feature.id===BARDIC_INSPIRATION_FEATURE_ID && astralState(sourceItem).blocked)
     throw new Error("Non puoi ispirare mentre sei incapacitato.");
+  if (feature.id===UNSETTLING) {
+    const blocked=unsettlingBlocker(sourceItem,turnState.state);
+    if (blocked) throw new Error(blocked);
+  }
   const monk = feature.id===EAGLE_SPIRIT ? null : monkBonusPlan(sourceItem, turnState.state, feature.id);
   if (monk?.reason) throw new Error(monk.reason);
   if (feature.id===ELEGANT && (!monk || !turnState.turnKey)) throw new Error("Manovra Elegante richiede il tuo turno.");
@@ -4469,7 +4474,7 @@ export async function activateClassFeature({
       ...(endsCamouflage?{camouflageAction:{actor:sourceItem.id,pill:endsCamouflage.id}}:{}),
       ...(command?{sceneMetadataPreconditions:command.checks}:{}),
       ...(lastStand?{sceneMetadataPreconditions:lastStand.sceneMetadataPreconditions}:{}),
-      ...(backlash || stone || reckless || presence || (captureShadow && turnState.turnKey) || actionPatch || (feature.id===TWIST && turnState.turnKey) || ([FORM,HUNT].includes(feature.id) && turnState.turnKey) || (feature.id===PROTECTORS && turnState.turnKey) || (feature.id===WOLF_TRIP && monk) || (autoActivateParentFeatureId && turnState.turnKey) || ([UNBREAKABLE,BARDIC_INSPIRATION_FEATURE_ID,"barbaro-ira",ZEALOUS,AIM,STUDY,ELEGANT,GHOST_WALK,PLANAR,ETHEREAL,PREY,TIDE].includes(feature.id) && monk) ? {sceneMetadataPreconditions:["round","current"].map(field=>({key:STATE_KEY,field,value:turnState.state[field]}))}:{}),
+      ...(backlash || stone || reckless || presence || (captureShadow && turnState.turnKey) || actionPatch || (feature.id===TWIST && turnState.turnKey) || ([FORM,HUNT].includes(feature.id) && turnState.turnKey) || (feature.id===PROTECTORS && turnState.turnKey) || (feature.id===WOLF_TRIP && monk) || (autoActivateParentFeatureId && turnState.turnKey) || ([UNSETTLING,UNBREAKABLE,BARDIC_INSPIRATION_FEATURE_ID,"barbaro-ira",ZEALOUS,AIM,STUDY,ELEGANT,GHOST_WALK,PLANAR,ETHEREAL,PREY,TIDE].includes(feature.id) && monk) ? {sceneMetadataPreconditions:["round","current"].map(field=>({key:STATE_KEY,field,value:turnState.state[field]}))}:{}),
       targetIds: itemIds,
       metadataPatches,
       sceneEpoch: originEpoch,

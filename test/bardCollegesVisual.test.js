@@ -162,6 +162,7 @@ test("from the card: the clips start with the feature and end with it", async ()
   ]) {
     events.length = 0;
     const previous=scene.metadata;
+    if (featureId===UNSETTLING) scene.metadata={...previous,[ID+"/state"]:{...previous[ID+"/state"],current:0}};
     if (featureId===MAJESTY || featureId===UNBREAKABLE) {
       rested("charm");
       const turn={...previous[ID+"/state"],current:1};
@@ -183,7 +184,10 @@ test("from the card: the clips start with the feature and end with it", async ()
 
 test("«Dado sottratto» ends the penalty, gives nothing back and plays its clip once", async () => {
   events.length = 0;
+  const original=scene.metadata;
+  scene.metadata={...original,[ID+"/state"]:{...original[ID+"/state"],current:0,round:2}};
   await activateClassFeature({ sourceId: "voice", featureId: UNSETTLING, targetIds: ["ogre"], value: 5 });
+  scene.metadata=original;
   await until(() => events.length === 1);
   const [instance] = instances("voice");
   const uses = meta("voice").classFeatureState.resources[POOL].current;

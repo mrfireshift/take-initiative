@@ -64,7 +64,7 @@ La [prova di progressione](../../test/bardProgression.test.js) verifica l’acce
 | BD8f | Completato | Oggetto Danzante. Iniziativa subito dopo il Bardo. |
 | BD8g | Completato | Oggetto Danzante. Ordini e Schivata. |
 | BD8h | Completato | Oggetto Danzante. Danza. |
-| BD9a | Aperto | Eloquenza. Arte Oratoria e Parole Inquietanti. |
+| BD9a | Completato | Eloquenza. Arte Oratoria e Parole Inquietanti. |
 | BD9b | Aperto | Linguaggio Universale. Azione, destinatari e slot. |
 | BD9c | Aperto | Ispirazione Infallibile e Contagiosa. Conservazione e trasmissione del dado, reazione e usi. |
 | BD10 | Aperto | Audit esteso, controlli delle due versioni, profili, dubbi e registro comune. |
@@ -254,3 +254,11 @@ Senza ordini al proprio turno l’oggetto usa Schivata. Il richiamo esistente in
 Il tracker controlla all’inizio del turno quali oggetti non incapacitati sono entro 3 m dalla creatura attiva. In Attive sulla scheda del Bardo compare soltanto allora la scelta di modificare la velocità a piedi di 3 m. Ignorarla lascia la velocità invariata. L’effetto termina a fine turno, non si somma a se stesso e non segue chi entra più tardi nel raggio. Una scelta si annulla dalla cronologia.
 
 [Prove di distanza, durata, cammino e volo](../../test/bardCreation.test.js). Suite e build sulle due versioni. Nel VTT verificati la scelta sull’oggetto stesso, il rallentamento e la scadenza.
+
+## BD9a · Arte Oratoria e Parole Inquietanti
+
+Il minimo di 10 sul d20 di Persuasione e Inganno si applica al tavolo. Parole Inquietanti usa l’azione bonus e un solo dado di Ispirazione. Il Bardo deve vedere la creatura entro 18 m. Il GM controlla la linea di vista, il motore impedisce l’uso da Accecato. Il bersaglio può essere Assordato.
+
+Il risultato fisico compare fra i promemoria ai TS in console e nel pannello incantesimi. Al primo TS il GM conferma «Dado sottratto» in Attive, anche per tiri fuori dal plugin. La penalità residua scade all’inizio del prossimo turno del Bardo. Annulla ripristina il valore anche da una condizione salvata senza identificatore della scelta.
+
+[Prove di Eloquenza](../../test/bardEloquenceTurn.test.js), suite e build sulle due versioni. Nel VTT verificati consumo e malus con Eloquenza 5, Sussurri 15/Guerriero 5 e Ladro 11/Mago 9.

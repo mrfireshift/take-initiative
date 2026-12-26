@@ -1,5 +1,22 @@
 import { proficiencyBonusForLevel, totalCharacterLevel } from "./abilityModifiersCore.js";
 
+export const ELOQUENCE="bardo-collegio-dell-eloquenza";
+export const UNSETTLING=ELOQUENCE+"-parole-inquietanti";
+
+export function unsettlingPenalty(meta) {
+  const pills=meta?.conditions?.instances ?? meta?.conditions;
+  if (!Array.isArray(pills)) return 0;
+  let amount=0;
+  for (const effect of pills) {
+    if (effect?.active===false || effect?.effectId!==UNSETTLING) continue;
+    // Older pills and History retain the rolled condition even when choiceId is absent.
+    const value=Number(/^value-([1-9]|1[012])$/.exec(effect.choiceId)?.[1]
+      ?? /^Parole Inquietanti [−-]([1-9]|1[012])$/.exec(effect.condition)?.[1]);
+    if (value>amount) amount=value;
+  }
+  return amount;
+}
+
 export const CREATION="bardo-collegio-della-creazione";
 export const MOTE=CREATION+"-granello-di-potenziale";
 export const CREATE_ITEM=CREATION+"-compimento-della-creazione";
@@ -41,6 +58,9 @@ export function creationUse(feature,card,daily,slots,level,pact) {
 }
 
 export function creationFeature(feature) {
+  if (feature.id===ELOQUENCE+"-arte-oratoria") return {...feature,activation:{primary:"passiva"},
+    description:"Nelle prove di Carisma (Persuasione o Inganno) puoi considerare 10 un risultato del d20 pari o inferiore a 9."};
+  if (feature.id===UNSETTLING) return {...feature,description:"Spendi un dado di Ispirazione. Una creatura che vedi entro 18 m sottrae il risultato al prossimo tiro salvezza prima dell’inizio del tuo prossimo turno."};
   if (feature.id===ANIMATE_ITEM) return {...feature,description:"Anima per un’ora un oggetto non magico entro 9 m, al massimo Grande, non indossato né trasportato. Scegli la sua pedina. Termina a 0 PF, alla tua morte o quando animi un altro oggetto. Dopo il primo uso spendi uno slot di almeno 3° livello."};
   if (feature.id===CREATE_ITEM) return {...feature,trackingMode:"active",
     description:"Crea su un sostegno adeguato entro 3 m un oggetto non magico di valore fino a 20 mo per livello da Bardo. Taglia massima Media, Grande dal 6°, Enorme dal 14°. Dura un numero di ore pari al bonus di competenza. Un nuovo uso sostituisce il precedente. Crescendo modifica valore e quantità. Dopo il primo uso spendi uno slot di almeno 2° livello."};

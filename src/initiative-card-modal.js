@@ -194,6 +194,7 @@ import { companionSave, COMPANION as RANGER_COMPANION, TRAINING as BEAST_TRAININ
 import { dancingOrderPlan, monkBonusPlan } from "./monkTurn.js";
 import { creatureCanReact } from "./reactionCandidatesCore.js";
 import { oathCapstone, fifthSlot, legendReaction } from "./paladinCapstone.js";
+import { unsettlingBlocker } from "./bardInspiration.js";
 import { danceChoice } from "./bardDancingItem.js";
 import { MOTE, ANIMATE_ITEM, creationMinimum, CREATE_ITEM, creationSlots, creationPayment } from "./bardOptions.js";
 import { WHISPER_MANTLE, shadowCount, shadowPool, TERROR, SHADOW_LORE, whisperNote } from "./bardWhispers.js";
@@ -3311,7 +3312,8 @@ function buildUnsettlingWordsControls(feature) {
   const remaining = classFeatureResourceRemaining(feature);
 
   const note = document.createElement("small");
-  note.textContent = "Tira il dado di Ispirazione Bardica al tavolo; inserisci soltanto il risultato già ottenuto e seleziona una creatura entro 18 m.";
+  const blocked=unsettlingBlocker(item,featureTurn);
+  note.textContent = blocked || "Seleziona una creatura visibile entro 18 m.";
 
   const valueLabel = document.createElement("label");
   valueLabel.textContent = `Risultato del dado${die ? ` (${die})` : ""}`;
@@ -3343,7 +3345,8 @@ function buildUnsettlingWordsControls(feature) {
     `${feature.name} registrata.`,
     remaining === 0 || !Number.isInteger(faces) || faces < 1,
   );
-  controls.append(note, valueLabel, button);
+  controls.append(note);
+  if (!blocked) controls.append(valueLabel, button);
   return controls;
 }
 

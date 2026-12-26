@@ -12,7 +12,8 @@ import { monkBonusPlan } from "./monkTurn.js";
 import { astralState } from "./monkAstral.js";
 import { WHISPER_BLADES, whisperBladeBlock } from "./bardWhispers.js";
 import { COUNTERCHARM, UNBREAKABLE } from "./bardSongs.js";
-import { INSPIRATION, inspirationBlocker, countercharmBlocker } from "./bardInspiration.js";
+import { UNSETTLING } from "./bardOptions.js";
+import { INSPIRATION, unsettlingBlocker, inspirationBlocker, countercharmBlocker } from "./bardInspiration.js";
 import { initiativeFeature } from "./pcAttackInitiativeCore.js";
 import { eventChoices, pactField } from "./pcAttackEventChoices.js";
 import { hpChoices } from "./pcAttackHpChoices.js";
@@ -279,6 +280,10 @@ export function pcAttackFeatureForm(feature, state = {}, options = {}) {
   const choice=feature && (sheetFeature(feature,options) || companionChoices(feature.id,state,options) || activeChoices(feature,state,options) || eventChoices(feature,state,options) || hpChoices(feature,state,options) || featureChoices(feature,state,options));
   if(choice) return choice;
   const spell = pcAttackFeatureSpellForm(feature, options);
+  if (feature?.id===UNSETTLING && options.item) {
+    const form=baseFeatureForm(feature,state,options);
+    return {...form,disabledReason:unsettlingBlocker(options.item,options.turnState) || form.disabledReason || ""};
+  }
   if (feature?.id===WHISPER_BLADES && options.item) {
     const form=spendForm(feature,state);
     return {...form,disabledReason:whisperBladeBlock(options.item,options.turnState) || form.disabledReason || "",
@@ -471,7 +476,7 @@ function baseFeatureForm(feature, state, { canCamouflage=false, characterBuild =
     const known = Number.isInteger(faces) && faces > 0;
     return { kind: "activate", label: "Usa", call: "activateClassFeature", selectionTargets: true,
       fields: [{ id: "value", type: "number", label: `Risultato del dado${die ? ` (${die})` : ""}`, min: 1, ...(known ? { max: faces } : {}), value: "" }],
-      note: "Tira il dado al tavolo e inserisci il risultato; seleziona una creatura entro 18 m.",
+      note: "Seleziona una creatura che vedi entro 18 m e inserisci il risultato del dado.",
       disabledReason: remaining === 0 ? "Nessuna Ispirazione Bardica rimasta." : !known ? "Dado di Ispirazione Bardica non disponibile." : "" };
   }
   // Universal Speech: its free use, or a slot already spent; the creatures selected, the bard included if wanted.
