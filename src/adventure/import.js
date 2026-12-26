@@ -59,7 +59,7 @@ function groupsOf(lines) {
   return groups;
 }
 
-function collector() {
+function collector(positions) {
   const result = [];
   let current, path = [], count = 0;
   function section(title, depth, extra) {
@@ -69,12 +69,14 @@ function collector() {
     current = {title:label, depth, trail:path.map(p => p.title), code:roomCode(label), ...extra, blocks:[]};
     path.push(current);
     result.push(current);
+    positions?.push([]);
   }
-  function block(raw, kind, extra = {}) {
+  function block(raw, kind, extra = {}, supplemental = false) {
     const text = plain(raw);
     if (!text) return;
     if (++count > 55000 || text.length > 200000) throw Error("Troppo testo in un blocco o nel documento.");
     if (!current) section("Introduzione", 1, {line:1});
+    if (!supplemental) positions?.at(-1).push(current.blocks.length);
     const links=String(raw).includes("[[")?[...String(raw).matchAll(WIKI)].map(m=>noteLink(m[1])).filter(l=>l.title && l.label):[];
     current.blocks.push({text, kind:kind || classify(text), ...extra,...(links.length?{links}:{})});
   }
@@ -103,7 +105,18 @@ function inert(source) {
   return parts.join("");
 }
 
-function markdown(source, out) {
+// Collapse whitespace *inside* the cells, never between prose paragraphs.
+// Keeping one physical row per line lets the reader align ability scores
+// without evaluating any HTML or reconstructing a DOM from the document.
+function tableLines(raw) {
+  return raw.replace(/<tr\b[^>]{0,512}>((?:(?!<tr\b)[\s\S])*?)<\/tr>/gi,(original,body)=>{
+    const values=body.split(/<t[dh]\b[^>]{0,512}>/i).slice(1);
+    if (!values.length) return original;
+    return "| "+values.map(s=>s.replace(/<\/t[dh]>/gi,"").replace(/\s+/g," ").trim()).join(" | ")+" |\n";
+  });
+}
+
+function markdown(source, out, legacy) {
   const lines = inert(source).split(/\r\n?|\n/);
   let i = 0;
   if (lines[0]?.trim() === "---") {
@@ -129,6 +142,9 @@ function markdown(source, out) {
     if (first.startsWith(">")) {
       while (i < lines.length && lines[i].trim().startsWith(">")) part.push(lines[i++].trim());
       const quoted = part.map(s => s.replace(/^>\s?/, "").replace(/^#{1,6}\s+/, ""));
+      if (!legacy) for (let n=1;n<quoted.length;n++) {
+        quoted[n]=quoted[n].replace(/^(?:>\s*)+\[![\w-]+\][+-]?\s*/,"• ").replace(/^(?:>\s*)+/,"");
+      }
       const mark = /^\[!([\w-]+)\][+-]?\s*/i.exec(quoted[0]);
       kind = mark ? callouts[mark[1].toLowerCase()] ?? "aside" : "quote";
       if (mark) quoted[0] = quoted[0].slice(mark[0].length);
@@ -144,8 +160,14 @@ function markdown(source, out) {
         const last = part.at(-1);
         depth += (last.match(/<div\b/gi)?.length ?? 0) - (last.match(/<\/div>/gi)?.length ?? 0);
         if (depth <= 0 || i >= lines.length || heading.test(lines[i])) break;
+        // A missing closing tag must not absorb a GM callout or the
+        // paragraph between two read-aloud boxes into the speaker view.
+        if (!legacy && kind==="read" && depth===1 &&
+          (/^\s*(?:>|<div\b[^>]{0,160}\b(?:description|statblock|sidebar)\b|<span\b[^>]{0,80}\bcitation\b)/i.test(lines[i]) ||
+           !last && lines[i].trim() && !/^\s*<(?:\/div\b|p\b|br\b)/i.test(lines[i]))) break;
         part.push(lines[i++].trim());
       } while (true);
+      if (kind==="read" && depth>0 && (legacy || !/<\/p>\s*$/i.test(part.join("\n").trim()))) kind="aside";
     } else {
       if (/^<span[^>]{0,80}\bcitation\b/i.test(first) && /<\/span>\s*$/i.test(first)) kind = "reference";
       while (!kind && i < lines.length && lines[i].trim() && !special.test(lines[i].trim()) && !room.test(lines[i].trim())) {
@@ -153,7 +175,10 @@ function markdown(source, out) {
       }
     }
     const groups=!kind && part.some(s=>s.startsWith("|"))?groupsOf(part.map(plain)):[];
-    out.block(part.join("\n"), groups.length?"combat":kind, {line,...(groups.length?{groups}:{})});
+    const raw=part.join("\n");
+    const value=legacy?raw:tableLines(raw).replace(/&#(?:95|x5f);/gi,"_");
+    const figure=!legacy && /^!\[\[[^\]\n]+\.(?:jpe?g|webp|png|gif|svg)(?:\|[^\]]*)?\]\]/i.test(raw);
+    out.block(value, groups.length?"combat":figure?"figure":kind, {line,...(groups.length?{groups}:{})});
   }
 }
 
@@ -181,7 +206,7 @@ function rich(raw) {
   return {value, refs, creatures};
 }
 
-function structured(source, out) {
+function structured(source, out, legacy) {
   let json;
   try { json = JSON.parse(source); } catch { throw Error("JSON non valido. Scegli un file di avventura."); }
   const data = json?.adventureData?.[0]?.data ?? json?.data ?? json?.sections;
@@ -193,11 +218,11 @@ function structured(source, out) {
     if (Array.isArray(value)) return value.map(v => inline(v, depth+1)).join(" ");
     return inline(value.entry ?? value.roll?.exact ?? value.entries ?? value.name, depth+1);
   };
-  function visit(node, depth, room = false, style, page, pointer) {
+  function visit(node, depth, room = false, style, page, pointer, supplemental=false) {
     if (depth > 24) throw Error("Documento troppo annidato.");
     if (typeof node === "string" || typeof node === "number") {
       const {value, refs, creatures} = rich(node);
-      out.block(value, style, {refs, creatures, page});
+      out.block(value, style, {refs, creatures, page}, supplemental);
       return;
     }
     if (!node || typeof node !== "object") return;
@@ -207,21 +232,36 @@ function structured(source, out) {
     const native = typeof id === "string" ? id.slice(0, 100) : "";
     const isRoom = !!roomCode(title);
     if (type === "image" || type === "gallery") {
-      if (title) out.block(title, "figure", {page:number});
+      if (title) out.block(title, "figure", {page:number}, supplemental);
+      if (!legacy && type==="gallery") for (const image of parts(node.images)) {
+        const label=rich(image?.title ?? image?.name ?? "").value;
+        if (label) out.block(label,"figure",{page:Number.isSafeInteger(image.page)?image.page:number},true);
+      }
       return;
     }
     if (type === "table") {
       const rows = [node.colLabels, ...parts(node.rows)].filter(Array.isArray);
-      visit([node.caption, ...rows.map(r => r.map(v => inline(v)).join(" | "))].filter(Boolean).join("\n"), depth+1, room, "table", number);
+      visit([node.caption, ...rows.map(r => r.map(v => inline(v)).join(" | "))].filter(Boolean).join("\n"), depth+1, room, "table", number, pointer, supplemental);
       return;
     }
-    const separate = title && (depth === 1 || type === "section" || isRoom || (!room && (type === "entries" || node.title && !type)));
+    const separate = !supplemental && title && (depth === 1 || type === "section" || isRoom || (!room && (type === "entries" || node.title && !type)));
     if (separate) out.section(title, depth, {native, page:number, pointer});
-    else if (title) out.block(title, "heading", {native, page:number});
+    else if (title && !legacy && type==="statblock") {
+      const creatures=node.tag==="creature" ? [{name:title,book:String(node.source??""),label:title}] : [];
+      out.block(title,"stats",{native,page:number,creatures},supplemental);
+    } else if (title) out.block(title, "heading", {native, page:number}, supplemental);
     const kind = ({__proto__:null,insetReadaloud:"read", inset:"aside", quote:"quote", list:"list", secret:"secret",
       read:"read", combat:"combat", statblock:"stats"})[type] || style;
     for (const [i,child] of parts(node.entries ?? node.items ?? node.entry ?? node.text ?? node.blocks).entries()) {
-      visit(child, depth + 1, room || isRoom, kind, number,[...pointer,i]);
+      visit(child, depth + 1, room || isRoom, kind, number,[...pointer,i],supplemental);
+    }
+    // Wrappers group inline material and have no independent outline or
+    // pointer. Preserve the order, including intervening GM instructions.
+    if (!legacy && type==="wrapper") for (const child of parts(node.wrappeds)) {
+      visit(child,depth+1,room,kind,number,pointer,true);
+    }
+    if (!legacy && type==="quote" && node.by) {
+      visit("— "+inline(node.by),depth+1,room,"reference",number,pointer,true);
     }
   }
   for (const [i,entry] of data.entries()) visit(entry, 1,false,undefined,undefined,[i]);
@@ -264,15 +304,15 @@ export function fragments(text,format) {
   };
 }
 
-export function parseAdventure(text, format) {
+export function parseAdventure(text, format, {positions,legacy=false}={}) {
   if (!["json", "md", "txt", "markdown"].includes(format) || typeof text !== "string" || text.includes("\0")) {
     throw Error("Scegli un file Markdown, testo UTF-8 o JSON di avventura.");
   }
   if (new TextEncoder().encode(text).length > MAX_SOURCE) throw Error("Limite di 8 MiB per documento.");
-  const out = collector();
+  const out = collector(positions);
   const body = text.replace(/^\uFEFF/, "");
-  if (format === "json") structured(body, out);
-  else markdown(body, out);
+  if (format === "json") structured(body, out, legacy);
+  else markdown(body, out, legacy);
   if (!out.result.length) throw Error("Non ho trovato testo leggibile.");
   return out.result;
 }

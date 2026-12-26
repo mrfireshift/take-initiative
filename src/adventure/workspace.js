@@ -1,6 +1,7 @@
 // The notebook owns decisions, never the active encounter or the map. Originals have
 // immutable, content-addressed keys. Derived text, search and backlinks are rebuilt.
 import { parseAdventure, fold, codesIn } from "./import.js";
+import { readStructured } from "./structuredUpgrade.js";
 import { identity, occurrences, priorEditions, carryEdits, accepts } from "./editions.js";
 import { references } from "./references.js";
 import { validTopics } from "./topicCore.js";
@@ -208,6 +209,7 @@ function validate(state,parsed) {
         !/[\x00-\x1f\\/:\u202a-\u202e\u2066-\u2069]/u.test(v.filename) &&
         ["md","markdown","txt","json","pdf"].includes(v.format) && v.filename.toLowerCase().endsWith("."+v.format) && Number.isFinite(v.at));
       if (v.format==="pdf") valid(layouts.includes(v.layout) && hex(v.cache));
+      valid(v.structure==null || v.format!=="pdf" && v.structure===2);
       valid(v.parent==null || earlier.has(v.parent));
       valid(v.carry==null || v.carry===true && v.format!=="pdf" && earlier.get(v.parent)===v.format);
       earlier.set(v.digest,v.format);
@@ -283,7 +285,7 @@ async function unpack(state, sources, restoring=false) {
       continue;
     }
     if (typeof text !== "string" || await hash(text) !== v.digest) throw Error("Verifica di integrità della fonte fallita.");
-    parsed.set(v.digest, parseAdventure(text, v.format));
+    parsed.set(v.digest, v.format==="json"?readStructured(text,v,state):parseAdventure(text,v.format,{legacy:!v.structure}));
   }
   validate(state,parsed);
   return index(state, parsed, sources);
@@ -312,7 +314,7 @@ export async function openNotebook(store,campaign="") {
   const scope=campaign ? await hash(campaign) : "";
   let {rev, entries} = await store.readVersioned();
   const data = new Map(entries);
-  const state = data.has("notebook") ? data.get("notebook") : empty();
+  const state = data.has("notebook") ? structuredClone(data.get("notebook")) : empty();
   data.delete("notebook");
   const sources = Object.fromEntries(data);
   let bytes=sizeOf(sources);
@@ -371,9 +373,9 @@ export async function openNotebook(store,campaign="") {
         }
         const before=book.head ? bookRows(ws,book) : [];
         const ids=assignIds(before,source.rows);
-        const pdf=format==="pdf"?{layout:source.layout,cache:source.cache}:{};
+        const layout=format==="pdf"?{layout:source.layout,cache:source.cache}:{structure:2};
         const lineage=book.head?{parent:book.head,...(carry?{carry:true}:{})}:{};
-        book.editions.push({filename,format,digest,ids,at:Date.now(),...pdf,...lineage});
+        book.editions.push({filename,format,digest,ids,at:Date.now(),...layout,...lineage});
         book.head=digest;
         book.enabled=true;
         parsed.set(digest,source.rows);
