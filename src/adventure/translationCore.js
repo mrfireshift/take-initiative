@@ -1,4 +1,5 @@
 import { sourceHash } from "../sourceHash.js";
+import { rulePhrases } from "./italianRules.js";
 import { decision, childrenOf } from "./workspace.js";
 import { itinerary } from "./markers.js";
 import { reading, priorReadings, joinedReadings, passages } from "./reading.js";
@@ -81,6 +82,7 @@ export function protect(text,terms=[],block={},prefs,preserveWords=false) {
     if(matches.length>4000)throw failure();
   }
   const names=[...terms,...[...block.refs??[],...block.links??[],...block.creatures??[]].map(b=>({label:b.label}))];
+  const customStart=matches.length;
   for(const {label,value} of names){
     if(!label || label.length>160 || /\d/.test(label))continue;
     const hits=passages(text,label,501);
@@ -90,6 +92,11 @@ export function protect(text,terms=[],block={},prefs,preserveWords=false) {
       matches.push({start,end,value:value??text.slice(start,end)});
       if(matches.length>4000)throw failure();
     }
+  }
+  if(prefs?.from==="en" && prefs.to==="it"){
+    const rules=rulePhrases(text,matches.slice(customStart));
+    if(matches.length+rules.length>8000)throw failure();
+    matches.push(...rules);
   }
   let offset=0,input="";
   const restore=[];

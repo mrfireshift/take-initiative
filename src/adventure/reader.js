@@ -5,6 +5,8 @@ import { mentions } from "./topicCore.js";
 import { openTopic } from "./topics.js";
 import { showSource } from "./sources.js";
 import { illustrated } from "./figures.js";
+import { suggested } from "./correspondence.js";
+import { statName, statLead, tableLines } from "./readerStats.js";
 import { reviewBlock } from "./editions.js";
 import { candidates, choose, decision, search, linkSections, childrenOf, readyReadings } from "./workspace.js";
 import { passages, reading, contextBefore, availableReadings, joinedReadings, priorReadings, adaptable } from "./reading.js";
@@ -152,12 +154,27 @@ function printBlock(app,section,block,base,text=block.text) {
   const gallery=block.links && illustrated(app.ws,section,block,text,fragment);
   if(gallery){links.attach(gallery);return gallery;}
   if (kind==="table") part.append(renderTable(text.split("\n"),fragment));
-  else if (text.startsWith("|") || text.includes("\n|")) {
+  else if ((kind==="stats" && text.includes("\n")) || text.startsWith("|") || text.includes("\n|")) {
+    const stats=kind==="stats";
+    if(stats)part.classList.add("stat-text");
     let rows=[];
     const table=()=>{ if (rows.length) part.append(renderTable(rows,fragment)); rows=[]; };
-    for (const line of text.split("\n")) {
-      if (line.startsWith("|")) rows.push(line);
-      else {table();if (line.trim()) part.append(fragment(line));}
+    for (const line of tableLines(text,stats)) {
+      if (line.startsWith("|")){rows.push(line);continue;}
+      table();
+      if(!line.trim())continue;
+      const body=fragment(line);
+      if(stats){
+        const {heading,label}=statLead(line);
+        if(heading)body.classList.add("stat-heading");
+        // Keep any search marks and inline references intact.
+        const first=body.firstChild;
+        if(label && first?.nodeType===Node.TEXT_NODE && first.data.startsWith(label)){
+          first.data=first.data.slice(label.length);
+          first.before(el("strong","stat-label",label));
+        }
+      }
+      part.append(body);
     }
     table();
   } else {
@@ -285,8 +302,9 @@ function content(app,section,base,onlyRead=false,compare=false) {
     }
     const part=el(kind==="stats"?"details":"section","block "+kind+(edit?" custom":""));
     part.dataset.block=i;
+    const name=kind==="stats" && statName(block,app.translations.text(section,i));
     if (kinds[kind]) part.append(el(kind==="stats"?"summary":"strong","tag",edit?.skip?"Escluso dalla lettura":
-      edit?"La mia lettura":block.statRef?"Scheda · "+app.translations.text(section,i):kinds[kind]));
+      edit?"La mia lettura":block.statRef?"Scheda · "+app.translations.text(section,i):name?"Statistiche · "+name:kinds[kind]));
     if(kind==="stats" && block.statRef){
       const target=sheetTarget(app.ws.references,section,block);
       if(target)part.append(button("Apri scheda · "+app.translations.title(target),()=>app.navigate(target),"sheet-open","book"));
@@ -401,8 +419,23 @@ function compare(app,base,other) {
   const link=matches.find(m=>m.row.id===target.id);
   if (matches.length>1 || matches[0] && matches[0].row.id!==target.id) {
     const options=el("div","alternatives");
-    for (const m of matches) options.append(button(app.translations.title(m.row),()=>app.navigate(base,"compare",m.row.id,false),
-      target.id===m.row.id?"active":"","",m.reason+" · "+origin(app,m.row)));
+    const labels=matches.map(m=>app.translations.title(m.row));
+    const counts=new Map();
+    for (const label of labels) counts.set(label,(counts.get(label)??0)+1);
+    for (const [i,m] of matches.entries()) {
+      const active=target.id===m.row.id;
+      const sameName=counts.get(labels[i])>1;
+      const title=sameName?labels[i]+" · "+origin(app,m.row):labels[i];
+      const option=button(title,()=>app.navigate(base,"compare",m.row.id,false),
+        active?"active":"","",m.reason+" · "+origin(app,m.row));
+      option.setAttribute("aria-pressed",String(active));
+      options.append(option);
+    }
+    requestAnimationFrame(()=>{
+      if(!options.isConnected)return;
+      const selected=options.querySelector(".active");
+      if(selected)options.scrollLeft=selected.offsetLeft-options.offsetLeft-8;
+    });
     head.prepend(options);
   }
   const forget=async()=>{
@@ -423,7 +456,7 @@ function compare(app,base,other) {
           if (section!==base) connect(c,state);
           choose(c,key,base,section===base?null:section);
         });
-        status(label+" · "+section.book.name);
+        status(label+" · "+app.translations.bookName(section.book));
       },active?"active":"",active?"check":"","Usa per "+label.toLowerCase());
       pick.setAttribute("aria-pressed",String(active));
       actions.append(pick);
@@ -563,8 +596,8 @@ export function reader(app,panel,base,location) {
       panel.append(el("section","block "+key,el("strong","tag",label),body));
     }
   }
-  if (alternatives.length && story.row===base && alternatives[0].row!==combat.row && location.view!=="voice") {
-    const first=alternatives[0];
+  const first=suggested(alternatives);
+  if (first && story.row===base && first.row!==combat.row && location.view!=="voice") {
     panel.append(button(app.translations.bookName(first.row.book)+" · "+app.translations.title(first.row),()=>app.navigate(base,"compare",first.row.id),"suggest","link",first.reason));
   }
   panel.append(content(app,story.row,base,location.view==="voice"));

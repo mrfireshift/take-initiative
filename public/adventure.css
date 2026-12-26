@@ -98,6 +98,13 @@ header #sources {min-height:26px}
 .stats summary,summary {cursor:pointer}
 .stats summary {display:list-item}
 .stats:not([open]) .tag {margin:0}
+.stat-text {font-variant-numeric:tabular-nums}
+.stat-text>.prose.stat-heading {color:var(--bright);font-weight:750;border-bottom:1px solid var(--edge);margin:14px 0 6px}
+.stat-text>.prose:has(.stat-label) {margin-top:7px}
+.stat-label {color:var(--bright);font-weight:700}
+.stat-text table {background:var(--active);margin:10px 0}
+.stat-text table :is(td,th) {text-align:center;min-width:52px}
+.stat-text table .prose {font-size:var(--obrt-type-body);white-space:nowrap}
 .grid-wrap,.alternatives {overflow-x:auto;max-width:100%;padding-bottom:4px}
 table {border-collapse:collapse;font-variant-numeric:tabular-nums;width:100%;margin:5px 0}
 th,td {padding:5px;text-align:center;border-bottom:1px solid var(--edge)}

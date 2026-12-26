@@ -3,7 +3,8 @@
 import { parseAdventure, fold, codesIn } from "./import.js";
 import { readStructured } from "./structuredUpgrade.js";
 import { readMarkdown } from "./markdownUpgrade.js";
-import { includesBook, inPrintOrder, workKey } from "./shelves.js";
+import { includesBook, inPrintOrder } from "./shelves.js";
+import { correspondences } from "./correspondence.js";
 import { validShelf, languageKeys, readVolumes } from "./languageVolumes.js";
 import { identity, occurrences, priorEditions, carryEdits, accepts } from "./editions.js";
 import { references } from "./references.js";
@@ -158,22 +159,7 @@ export function linkSections(state,base,other,enabled) {
 }
 
 export function candidates(ws, base) {
-  const results = [];
-  const own = ws.state.cards[base.id] ?? {};
-  for (const row of ws.current) {
-    if (!row.book.enabled || row.id === base.id) continue;
-    const back = ws.state.cards[row.id]?.links?.includes(base.id);
-    const linked = own.links?.includes(row.id) || back;
-    const twin = base.code && base.code === row.code;
-    const direct = row.direct.has(base.code) || base.direct?.has(row.code);
-    const mention = row.mentions.has(base.code) || base.mentions?.has(row.code);
-    const title = row.label === base.label && !/^(?:introduction|introduzione|overview|sommario|summary|treasure|tesoro)$/.test(row.label) &&
-      (ws.references.titles.get(row.label)?.length??0)<5;
-    if (!linked && (workKey(row.book)===workKey(base.book) || !(twin || direct || mention || title) || own.skipped?.includes(row.id))) continue;
-    const reason = linked ? "Collegamento GM" : direct ? "Riferimento diretto" : twin ? "Stesso codice" : title ? "Titolo uguale" : "Citazione nel testo";
-    results.push({row, linked:!!linked, reason, rank:linked ? 5 : direct ? 4 : twin ? 3 : title ? 2 : 1});
-  }
-  return results.sort((a,b)=>b.rank-a.rank);
+  return correspondences(ws,base);
 }
 
 // References include both premises. A new edition never silently changes a GM decision.

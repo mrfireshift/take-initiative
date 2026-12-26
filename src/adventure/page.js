@@ -94,7 +94,7 @@ function mount(ws) {
       if (stars) item.append(el("small","origin",app.translations.bookName(r.book)));
       if (r.old) item.append(el("small","alert","Edizione precedente"));
       else if (query || (stars && card?.note && !card.marks?.length)) {
-        const str=excerpt(ws,r,query,query?app.translations.searchIndex():undefined);
+        const str=excerpt(ws,r,query,query?app.translations.searchIndex():undefined,title.textContent);
         if (str) item.append(el("small","excerpt",str));
       }
       if (!stars || query || !card?.star) {results.append(item);continue;}
@@ -178,7 +178,14 @@ function mount(ws) {
     if (!hits.length) results.append(hint(stars?"Aggiungi alla scaletta con la stella sulla sezione.":"Nessun risultato. Prova un nome o un codice stanza."));
     results.scrollTop=top;
   }
-  function refreshIndex(open=false, keep=false) {
+  function revealCurrent() {
+    if (side.hidden) return;
+    const current=side.querySelector(".current");
+    const bounds=byId("results").getBoundingClientRect();
+    const entry=current?.getBoundingClientRect();
+    if (entry && (entry.top<bounds.top || entry.bottom>bounds.bottom)) current.scrollIntoView({block:"center"});
+  }
+  function refreshIndex(open=false, keep=false, around=false) {
     if (open) toggleIndex(true);
     favorite.setAttribute("aria-pressed",String(stars));
     input.placeholder=stars?"Filtra scaletta · Ctrl+F per tutto":"Cerca luoghi, persone, appunti…";
@@ -200,8 +207,9 @@ function mount(ws) {
       }
     }
     side.append(results);
-    list(keep,keep);
+    list(keep,keep || around);
     if (keep) results.scrollTop=previous;
+    if (around) revealCurrent();
   }
 
   const offsets=()=>[...panel.querySelectorAll(".compare-column .content")].map(node=>node.scrollTop);
@@ -243,13 +251,11 @@ function mount(ws) {
     if (narrow.matches || view==="compare") toggleIndex(false);
     refreshIndex(false,true);
     display();
-    if (query && view==="read") panel.querySelector("mark")?.scrollIntoView({block:"center"});
-    if (!side.hidden) {
-      const current=side.querySelector(".current");
-      const list=byId("results").getBoundingClientRect();
-      const entry=current?.getBoundingClientRect();
-      if (entry && (entry.top<list.top || entry.bottom>list.bottom)) current.scrollIntoView({block:"center"});
+    if (query && view==="read") {
+      const mark=panel.querySelector("mark:not([hidden] *)");
+      (mark??panel.querySelector(".found-original"))?.scrollIntoView({block:"center"});
     }
+    revealCurrent();
     app.changed?.();
   }
   function result(r) {
@@ -347,11 +353,11 @@ function mount(ws) {
   input.oninput=()=>{
     query=input.value.trim();
     limit=80;
-    refreshIndex(true);
+    refreshIndex(true,false,!query);
   };
   input.onkeydown=e=>{
     if (e.key==="Enter") {result(matches()[0]);panel.focus({preventScroll:true});}
-    if (e.key==="Escape") {input.value=query="";input.blur();refreshIndex();e.stopPropagation();}
+    if (e.key==="Escape") {input.value=query="";input.blur();refreshIndex(false,false,true);e.stopPropagation();}
   };
   const bestiary=button("Bestiario",async()=>{
     const base=app.current,term=selectionSearch.dataset.text;

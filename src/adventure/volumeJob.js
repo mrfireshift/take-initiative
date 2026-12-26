@@ -5,6 +5,7 @@ import { inPrintOrder, includesBook } from "./shelves.js";
 import { LANGUAGE_FILE, keepsValues, layoutHash, planVolumes, volumeFor } from "./languageVolumes.js";
 import { checkSettings, readableText } from "./translationRecords.js";
 import { protect, translate } from "./translationCore.js";
+import { diceColumn } from "./italianRules.js";
 
 const unsafe=()=>Error("Traduzione da verificare. Resta il testo originale.");
 const sourceBooks=(ws,key)=>inPrintOrder(ws.state.books.filter(b=>b.enabled && includesBook(b,key)));
@@ -23,10 +24,14 @@ export function volumeCoverage(ws,prefs,key="") {
   return {total,ready,books};
 }
 
-async function part(s,prefs,terms,model,signal) {
+async function part(s,prefs,terms,model,signal,table) {
   signal?.throwIfAborted();
   const raw=s.trim();
   if(!raw || !/\p{L}/u.test(raw) || /^!.*\.(?:png|webp|gif|jpe?g|svg)$/i.test(raw))return s;
+  if(table && prefs.from==="en" && prefs.to==="it"){
+    const label=diceColumn(raw,terms);
+    if(label)return s.replace(raw,()=>label);
+  }
   const prefix=raw.match(/^[A-Z][.)]\s+/)?.[0]??"";
   const mask=protect(raw.slice(prefix.length),terms,{},prefs,true);
   // A code, dice expression or a glossary entry needs no model round trip.
@@ -41,7 +46,8 @@ export async function translateUnit(original,prefs,terms,model,signal) {
   const pieces=original.split(/([|\n])/);
   // Keep the literal table layout, punctuation and empty cells. A single
   // unsafe cell leaves the entire original block intact for a retry.
-  for(let i=0;i<pieces.length;i+=2)pieces[i]=await part(pieces[i],prefs,terms,model,signal);
+  const table=original.includes("|");
+  for(let i=0;i<pieces.length;i+=2)pieces[i]=await part(pieces[i],prefs,terms,model,signal,table);
   const text=pieces.join("");
   if(!readableText(text) || !keepsValues(original,text))throw unsafe();
   return text;
