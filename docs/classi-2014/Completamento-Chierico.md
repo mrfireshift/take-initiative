@@ -67,7 +67,7 @@ Suddividere i lotti in parti verificabili quando una meccanica coinvolge più fl
 | CH6h | Completato | Inganno. Concentrazione e copie di Invocare Duplicato. |
 | CH6i | Completato | Inganno. Movimento e uso delle copie. |
 | CH7a | Completato | Guerra. Sacerdote di Guerra. |
-| CH7b | Aperto | Guerra. Benedizione del Dio della Guerra, Colpo Guidato e Avatar. |
+| CH7b | Completato | Guerra. Benedizione del Dio della Guerra, Colpo Guidato e Avatar. |
 | CH7c | Aperto | Tempesta. Collera, danni e movimento. |
 | CH7d | Aperto | Luce. Reazioni e aure. |
 | CH8 | Aperto | Forgia e Tomba. Potenziamenti, difese, cure e consumo degli effetti al colpo. |
@@ -221,3 +221,9 @@ Nella riga Attive il comando Muovi impegna una sola azione bonus per tutte le co
 In Attacchi, dopo aver registrato almeno un attacco dell’azione Attacco, il Chierico può spendere l’azione bonus per un attacco con arma. Il selettore del turno compare anche per un Chierico della Guerra di 1°. Gli usi dipendono da Saggezza con minimo uno e recupero al riposo lungo. L’attacco spende l’uso anche se manca. La scheda non offre un secondo pulsante per la stessa spesa.
 
 [Prove di Attacco Extra, risorse, riposi e Annulla](../../test/clericWar.test.js), suite e build delle due versioni. Nel VTT verificati attacco mancato, opzione contestuale e blocco della ripetizione.
+
+## CH7b · Benedizione del Dio della Guerra, Colpo Guidato e Avatar della Battaglia
+
+L’avviso per la Benedizione compare prima dell’esito per un altro attaccante alleato entro 9 m. Il Chierico spende reazione e Incanalare Divinità insieme. Il tavolo applica +10 al tiro fisico e può confermare la spesa dalla scheda anche per altri attaccanti. Per Colpo Guidato il totale corretto resta nella console Attacchi. Quando sono presenti correzioni al tiro la sezione si chiama Tiro per colpire, per consentire la scelta dopo aver visto il dado. Sacerdote di Guerra rimanda al selettore del turno. Avatar applica già la resistenza ai danni contundenti, perforanti e taglienti da attacchi non magici dal 17°.
+
+[Prove di riserva condivisa e reazione](../../test/clericWar.test.js), [resistenze](../../test/classFeatureNonmagicalDefenses.test.js), [console](../../test/pcAttackPopover.test.js), suite e build delle due versioni. Nel VTT verificati costo, consumo della reazione, assenza di doppio uso e intestazione del tiro.

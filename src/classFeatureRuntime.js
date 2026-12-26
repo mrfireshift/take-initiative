@@ -19,7 +19,7 @@ import { CONQUERING, CONQUEROR } from "./paladinConquest.js";
 import { ABJURE, ANGEL, abjureNote } from "./paladinVengeance.js";
 import { SENTINEL, VINES, ELDER } from "./paladinAncients.js";
 import { NIMBUS } from "./paladinAura.js";
-import { WAR_PRIEST, MOVE_COPY, DUPLICITY, TRICKSTER, TRICKERY_CLOAK, NATURE_MASTER, CHARM_NATURE, READ_THOUGHTS, VISIONS, visionFocus, PRESERVE_LIFE, DESTROY_UNDEAD } from "./clericOptions.js";
+import { WAR_BLESSING, WAR_PRIEST, MOVE_COPY, DUPLICITY, TRICKSTER, TRICKERY_CLOAK, NATURE_MASTER, CHARM_NATURE, READ_THOUGHTS, VISIONS, visionFocus, PRESERVE_LIFE, DESTROY_UNDEAD } from "./clericOptions.js";
 import { TURN_UNDEAD, turnsCreatures, checkTurnedTargets, paladinSpellDC, oathTargetType } from "./paladinTurning.js";
 import { SACRED_WEAPON, consecrate } from "./sacredWeapon.js";
 import { layOnHandsRemovals } from "./paladinCleanse.js";
@@ -4321,6 +4321,13 @@ export async function activateClassFeature({
   }
   const reaction = classFeatureReactionSpend(backlash ? getClassFeatureDefinition(UNSTABLE) : feature,
     currentById.get(sourceItem.id) || sourceItem, turnState.state, spendReaction);
+  if (feature.id===WAR_BLESSING) {
+    const {creatureCanReact}=await import("./reactionCandidatesCore.js");
+    if (!spendReaction || reaction.alreadyUsed || !creatureCanReact(currentById.get(sourceId)))
+      throw new Error("Benedizione del Dio della Guerra richiede una reazione disponibile.");
+    if (mode==="attack-roll")
+      await resolveTargetIds(sourceId,{targeting:{mode:"single-target",maxTargets:1,rangeMeters:9,excludeSource:true}},targetIds);
+  }
   if (usedDie) {
     const {creatureCanReact}=await import("./reactionCandidatesCore.js");
     const bard=currentById.get(sourceId);

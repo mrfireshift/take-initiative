@@ -1569,7 +1569,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     if(!activationsBox) return;
     if(activationsBox.dataset.activationIds!==options.map(option=>option.id).join("|") || options.some(option=>!draft.activations[option.id])) return renderActivations();
     activationsBox.hidden=!options.length;
-    // On a miss the section caption already says what these are ("Prima del tiro").
+    // On a miss the section already names the roll.
     if(activationsCaption) activationsCaption.hidden=!options.length || draft.outcome==="miss";
     const counted=entry=>!entry.unlimited && entry.current!==null;
     const usesLeft=entry=>`${entry.current}/${entry.maximum ?? "?"}`;
@@ -4121,7 +4121,11 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     reactionsBusy=true;renderTargetReactions();
     try {
       const {activateClassFeature}=await import("./classFeatureRuntime.js");
-      await activateClassFeature({sourceId:candidate.reactorId,featureId:candidate.featureId});
+      const blessing=candidate.reactionId==="war-blessing";
+      if (blessing && (!draft || draft.outcome || draft.targetId!==candidate.protectedId || sourceId!==candidate.targetIds[0]))
+        throw new Error("Attacco cambiato o esito già noto.");
+      await activateClassFeature({sourceId:candidate.reactorId,featureId:candidate.featureId,
+        ...(blessing?{mode:"attack-roll",targetIds:[sourceId]}:{})});
       setStatus(`${candidate.reactorName} · ${candidate.label}: attivata. ${candidate.rule}`,"ok");
     } catch(error) {setStatus(String(error?.message || error),"error");}
     finally {reactionsBusy=false;renderTargetReactions();scheduleRefresh();}
@@ -4751,8 +4755,9 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     // On a miss the section stays only for the activations used on the roll (a bonus to hit); the extras need a hit,
     // or a passed save that still halves an arrow's damage.
     const damaging=hits(draft.outcome) || (!!resolved()?.saveHalf && draft.outcome==="passed");
-    const preRollOnMiss=draft.outcome==="miss" ? activationOptions().some(option=>option.preRoll)
-      : !draft.outcome && activationOptions().some(option=>option.id.endsWith("-fauci-fameliche"));
+    const rollOptions=draft.outcome==="miss" ? activationOptions().filter(option=>option.preRoll) : [];
+    const preRollOnMiss=rollOptions.length>0 || (!draft.outcome && activationOptions().some(option=>option.id.endsWith("-fauci-fameliche")));
+    const rollCaption=rollOptions.some(option=>option.rollBonus) ? "Tiro per colpire" : "Prima del tiro";
     extrasSection.hidden=!damaging && !preRollOnMiss;
     if(!damaging) {if(wovenBox)wovenBox.hidden=true;ridersBox.hidden=true;}
     extrasBox.hidden=!damaging;addExtra.hidden=!damaging;
@@ -4760,7 +4765,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     updateActivations();
     // The title only over something to title: alone, «+ Danno extra» stays on the damage row (pc-attack.html).
     if(extrasCaption){
-      if(!extrasCaptionFused) extrasCaption.textContent=preRollOnMiss?"Prima del tiro":resolved()?.cantrip?.save?"Extra al danno":"Extra al colpo";
+      if(!extrasCaptionFused) extrasCaption.textContent=preRollOnMiss?rollCaption:resolved()?.cantrip?.save?"Extra al danno":"Extra al colpo";
       extrasCaption.hidden=!preRollOnMiss && !draft.extras.length && !riderOptions().length && !wovenOptions().length && !activationOptions().length;
     }
     const view=preview();

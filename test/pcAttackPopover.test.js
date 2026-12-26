@@ -627,12 +627,12 @@ test("Sweeping Attack in the console: pick the second creature, its die and HP i
   assert.deepEqual(f.calls[0].expectedSecondaryDefenses, { immunities: [], resistances: [], vulnerabilities: [] });
 });
 
-test("on a miss the console keeps only the activations used on the roll, under «Prima del tiro»", async () => {
+test("on a miss the console groups roll corrections without requiring a choice before the die", async () => {
   const f = fixture({ attacker: sweepingCard, turnState: ownTurn }); await f.controller.ready;
   await f.select(["ghoul"]);
   await f.outcome("miss").click();
   assert.equal(f.$("pc-attack-extras-section").hidden, false);
-  assert.equal(f.$("pc-attack-extras-caption").textContent, "Prima del tiro");
+  assert.equal(f.$("pc-attack-extras-caption").textContent, "Tiro per colpire");
   assert.equal(f.$("pc-attack-activations-caption").hidden, true, "no second caption");
   assert.equal(activationRow(f, "attacco-con-spazzata").hidden, true);
   const precise = activationRow(f, "attacco-preciso");

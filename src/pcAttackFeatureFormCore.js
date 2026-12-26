@@ -312,6 +312,7 @@ export function pcAttackFeatureForm(feature, state = {}, options = {}) {
 
 // Parry is picked during the unarmed strike.
 export function pcAttackWeaponHint(feature, quickActions) {
+  if (adapterOf(feature)==="war-priest") return "In Attacchi scegli Sacerdote di Guerra dopo l’azione Attacco.";
   if (feature.id===PARRY) return "Scegli l’arma in Attacchi durante il colpo senz’armi.";
   return "";
 }

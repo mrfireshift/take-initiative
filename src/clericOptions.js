@@ -5,6 +5,7 @@ export const extraClericSpells=Object.freeze([
   "tasha-evoca-celestiale","sunbeam","sunburst","phb2014-parola-del-potere-guarire",
 ]);
 
+export const WAR_BLESSING="chierico-dominio-della-guerra-incanalare-divinita-benedizione-del-dio-della-guerra";
 export const WAR_PRIEST="chierico-dominio-della-guerra-sacerdote-di-guerra";
 export const warPriestPool={id:WAR_PRIEST+"-usi",name:"Sacerdote di Guerra",
   owner:{classId:"chierico"},capacity:{type:"formula",expression:"max(1, modificatore_saggezza)",class_id:"chierico"},
@@ -44,6 +45,8 @@ export const VISIONS="chierico-dominio-della-conoscenza-visioni-del-passato";
 export const visionFocus=concentration=>Object.values(concentration || {}).map(row=>row.instanceId || row.spellId || row.name).sort().join("|");
 export const PRESERVE_LIFE="chierico-dominio-della-vita-incanalare-divinita-preservare-vita";
 export function clericFeature(feature) {
+  if (feature.id===WAR_BLESSING) return {...feature,description:"Quando una creatura entro 9 m effettua un tiro per colpire, usa la reazione per darle +10 al tiro. Decidi dopo il lancio del dado e prima dell’esito."};
+  if (feature.id==="chierico-dominio-della-guerra-incanalare-divinita-colpo-guidato") return {...feature,description:"Aggiungi +10 al tuo tiro per colpire dopo aver visto il dado e prima di conoscere l’esito."};
   if (feature.id===WAR_PRIEST) return {...feature,automationLevel:"assistita",quickActionEligible:false,
     runtimeSupport:{status:"implemented",adapter:"war-priest",reason:null},
     description:"Quando usi l’azione Attacco, puoi effettuare un attacco con arma come azione bonus. In Attacchi scegli Sacerdote di Guerra. Usi per riposo lungo pari al modificatore di Saggezza, minimo uno.",
