@@ -1,3 +1,4 @@
+import { majestyAttempt } from "./bardPresence.js";
 import { ID } from "./constants.js";
 import { theftProfile, theftCastingBlock } from "./spellTheft.js";
 import { DAMAGE_TYPES, damageTypeLabel } from "./damageDefensesCore.js";
@@ -66,7 +67,7 @@ export function creatureCastableSpellIds(item) {
 }
 
 // attack: { roll (an attack roll), melee, outcome ("hit", "critical", "miss", "failed", "passed"), damageTypes }.
-export function attackTargetReactions({ target = null, attacker = null, attack = {}, items = [] } = {}) {
+export function attackTargetReactions({ target = null, attacker = null, attack = {}, items = [], turnState = null } = {}) {
   if (!target) return { sanctuary: null, retaliations: [], offers: [] };
   const byId = new Map((Array.isArray(items) ? items : []).filter((item) => item?.id).map((item) => [item.id, item]));
   const outcome = text(attack.outcome);
@@ -141,5 +142,6 @@ export function attackTargetReactions({ target = null, attacker = null, attack =
         text: `Intimorire infernale (reazione): dopo il danno, ${attackerName} tira un TS Destrezza; 2d10 fuoco, metà se lo supera.` });
     }
   }
-  return { sanctuary, retaliations, offers };
+  const majesty=attack.roll ? majestyAttempt(attacker,target,turnState) : null;
+  return { sanctuary, retaliations, offers, ...(majesty?{majesty}:{}) };
 }

@@ -18,6 +18,7 @@ import { emissaryProtects } from "./redemptionEmissary.js";
 import { PROTECTORS } from "./ancestralGuardian.js";
 import { WOLF_TRIP, wolfSizeBlocker } from "./totemWarrior.js";
 import { invocationRuleId } from "./warlockOptions.js";
+import { majestyAttempt } from "./bardPresence.js";
 import { PERFORMANCE } from "./bardSongs.js";
 import { beguileEnds, replaceBrambles, weakenedWeapon } from "./arcaneArrow.js";
 import { markTrigger, renewMark, cavalierOpportunity } from "./cavalier.js";
@@ -1692,7 +1693,9 @@ export function pcAttackPreview({
   const invalidCharge=chargeBlocker(primalCharge,sourceItem,targetItem,turnState,baseAttack,outcome,amounts);
   if (invalidCharge) return {ready:false,blocker:invalidCharge,defenses:[],profileDefenses:{},total:0,hp:null};
   const attack = withPrimalCharge(monkStrike(baseAttack,sourceItem?.metadata?.[META_KEY]?.initiativeCard || {},monkAbility),primalCharge);
-  const castingBlock = turnedActionBlock(sourceItem,turnState) || (attack.cantrip || weaponCantrip) && rageCastingBlock(sourceItem?.metadata?.[META_KEY]);
+  const castingBlock = turnedActionBlock(sourceItem,turnState)
+    || (pcAttackOutcomesFor(attack).includes("hit") && majestyAttempt(sourceItem,targetItem,turnState)?.blocked && "Maestà Inviolabile. Cambia bersaglio o perdi l’attacco.")
+    || (attack.cantrip || weaponCantrip) && rageCastingBlock(sourceItem?.metadata?.[META_KEY]);
   if (castingBlock) return {ready:false,blocker:castingBlock,defenses:[],profileDefenses:{},total:0,hp:null};
   // Stroke of Luck only follows a miss, including after a failed Homing Strike.
   const focusOutcome=stroke?"miss":outcome;
@@ -1965,7 +1968,9 @@ export function buildPcAttackMutation({
   const invalidCharge=chargeBlocker(primalCharge,sourceItem,targetItem,turnState,baseAttack,outcome,componentAmounts);
   if (invalidCharge) throw new Error(invalidCharge);
   const attack = withPrimalCharge(monkStrike(baseAttack, sourceItem.metadata?.[META_KEY]?.initiativeCard || {}, monkAbility),primalCharge);
-  const castingBlock = turnedActionBlock(sourceItem,turnState) || (attack.cantrip || weaponCantrip) && rageCastingBlock(sourceItem.metadata?.[META_KEY]);
+  const castingBlock = turnedActionBlock(sourceItem,turnState)
+    || (pcAttackOutcomesFor(attack).includes("hit") && majestyAttempt(sourceItem,targetItem,turnState)?.blocked && "Maestà Inviolabile. Cambia bersaglio o perdi l’attacco.")
+    || (attack.cantrip || weaponCantrip) && rageCastingBlock(sourceItem.metadata?.[META_KEY]);
   if (castingBlock) throw new Error(castingBlock);
   if (monkAbility && attack === baseAttack) throw new Error("Arti Marziali non disponibili. Verifica equipaggiamento e modificatori.");
   const monk = monkAttackPlan(sourceItem, turnState, attack, monkMode, (useReaction && !["retaliation","giant-killer","soul-vengeance","slayer-counter"].includes(monkMode)) || vigilant || weaponCantrip || attackMode,targetItem.id,targetItem);

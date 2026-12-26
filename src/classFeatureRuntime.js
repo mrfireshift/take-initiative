@@ -3,7 +3,7 @@ import { warlockPact } from "./warlockPact.js";
 import { STROKE, strokeCheck } from "./rogueLuck.js";
 import { PROTECT, INVEST, REBUKE, pactIntervention } from "./warlockLinks.js";
 import { camouflagePill } from "./rangerCamouflage.js";
-import { COMBAT_INSPIRATION, COUNTERCHARM, PERFORMANCE, MAJESTY, silenced } from "./bardSongs.js";
+import { COMBAT_INSPIRATION, COUNTERCHARM, PERFORMANCE, MAJESTY, UNBREAKABLE, silenced } from "./bardSongs.js";
 import { SUPERIOR_INSPIRATION, superiorInspiration } from "./bardInspiration.js";
 import { VIGILANT, WATCHERS_WILL } from "./paladinWatchers.js";
 import { oathCapstone, capstoneUse, legendReaction } from "./paladinCapstone.js";
@@ -3552,6 +3552,7 @@ export async function activateClassFeature({
   if (feature.id===EAGLE_SPIRIT && profile.barbarianEquipment==="heavy") throw new Error("Spirito dell’Aquila non disponibile in armatura pesante.");
   if (feature.id===FANATIC && !getClassFeatureState(sourceItem).instances.some(i=>i.featureId==="barbaro-ira"))
     throw new Error("Concentrazione Fanatica richiede Ira attiva.");
+  if (feature.id===UNBREAKABLE && astralState(sourceItem).blocked) throw new Error("Non puoi attivare Maestà Inviolabile mentre sei incapacitato.");
   if (feature.id===TIDE && astralState(sourceItem).blocked) throw new Error("Non puoi volare mentre sei incapacitato.");
   if (feature.id===ZEALOUS && astralState(sourceItem).blocked) throw new Error("Non puoi gridare mentre sei incapacitato.");
   if (feature.id==="barbaro-ira" && astralState(sourceItem).blocked) throw new Error("Non puoi entrare in Ira mentre sei incapacitato.");
@@ -4365,7 +4366,7 @@ export async function activateClassFeature({
       ...(endsCamouflage?{camouflageAction:{actor:sourceItem.id,pill:endsCamouflage.id}}:{}),
       ...(command?{sceneMetadataPreconditions:command.checks}:{}),
       ...(lastStand?{sceneMetadataPreconditions:lastStand.sceneMetadataPreconditions}:{}),
-      ...(backlash || stone || reckless || presence || actionPatch || (feature.id===TWIST && turnState.turnKey) || ([FORM,HUNT].includes(feature.id) && turnState.turnKey) || (feature.id===PROTECTORS && turnState.turnKey) || (feature.id===WOLF_TRIP && monk) || (autoActivateParentFeatureId && turnState.turnKey) || ([BARDIC_INSPIRATION_FEATURE_ID,"barbaro-ira",ZEALOUS,AIM,STUDY,ELEGANT,GHOST_WALK,PLANAR,ETHEREAL,PREY,TIDE].includes(feature.id) && monk) ? {sceneMetadataPreconditions:["round","current"].map(field=>({key:STATE_KEY,field,value:turnState.state[field]}))}:{}),
+      ...(backlash || stone || reckless || presence || actionPatch || (feature.id===TWIST && turnState.turnKey) || ([FORM,HUNT].includes(feature.id) && turnState.turnKey) || (feature.id===PROTECTORS && turnState.turnKey) || (feature.id===WOLF_TRIP && monk) || (autoActivateParentFeatureId && turnState.turnKey) || ([UNBREAKABLE,BARDIC_INSPIRATION_FEATURE_ID,"barbaro-ira",ZEALOUS,AIM,STUDY,ELEGANT,GHOST_WALK,PLANAR,ETHEREAL,PREY,TIDE].includes(feature.id) && monk) ? {sceneMetadataPreconditions:["round","current"].map(field=>({key:STATE_KEY,field,value:turnState.state[field]}))}:{}),
       targetIds: itemIds,
       metadataPatches,
       sceneEpoch: originEpoch,

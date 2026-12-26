@@ -12,6 +12,7 @@ import { LAST_STAND } from "./classProgression.js";
 import { AVENGER } from "./paladinVengeance.js";
 import { markDisadvantage, vigilantAvailable } from "./cavalier.js";
 import { BEGUILE } from "./classProgression.js";
+import { majestySources, MAJESTY_NOTE } from "./bardPresence.js";
 import { eldritchMarks, STRIKE_NOTE } from "./eldritchStrike.js";
 import { HAND, AMBUSH_NOTE, ambushSources } from "./arcaneTrickster.js";
 import { HANDS, sneakNote, steadyEyeNote } from "./rogueThief.js";
@@ -3925,10 +3926,20 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     if(!reactionsBox) return;
     const attack=typedAttack(),target=!isArea() && draft?.targetId?targetById(draft.targetId):null;
     renderAttackReactions(reactionsBox,{
-      target,attacker:presentation?.item || null,items:[...(presentation?.targets || []),...(presentation?.item?[presentation.item]:[])],
+      target,attacker:presentation?.item || null,turnState:presentation?.turnState,majestyInPreview:true,items:[...(presentation?.targets || []),...(presentation?.item?[presentation.item]:[])],
       attack:{roll:pcAttackOutcomesFor(resolved()).includes("hit"),melee:resolved()?.range==="melee",outcome:draft?.outcome || "",
         damageTypes:(attack?.components || []).map(component=>component.type)},
-    },{busy:busy || reactionsBusy,retaliate:retaliateOnAttacker,cast:castTargetReaction,compact:true});
+    },{busy:busy || reactionsBusy,retaliate:retaliateOnAttacker,cast:castTargetReaction,majesty:resolveMajesty,compact:true});
+  }
+  async function resolveMajesty(row,success) {
+    if(reactionsBusy || busy || row.attackerId!==presentation?.item?.id || row.bardId!==draft?.targetId) return;
+    reactionsBusy=true;renderTargetReactions();
+    try {
+      const {recordMajestySave}=await import("./attackReactionsRuntime.js");
+      const message=await recordMajestySave(row,success);
+      setStatus(success?message:"");
+    } catch(error) {setStatus(String(error?.message || error),"error");}
+    finally {reactionsBusy=false;renderTargetReactions();scheduleRefresh();}
   }
   async function retaliateOnAttacker(row,amount) {
     if(reactionsBusy || !presentation?.item) return;
@@ -4361,6 +4372,8 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     if (ability && (attack.cantrip || (attack.spell && !attack.spell.fromActiveSpell))
       && eldritchMarks(targetById(draft.targetId)).some(i=>i.sourceId===presentation.item.id))
       targetFacts.append(node("span",STRIKE_NOTE,"target-facts-line target-fact influence"));
+    if (ability && (attack.cantrip || attack.spell) && majestySources(targetById(draft.targetId)).includes(presentation.item.id))
+      targetFacts.append(node("span",MAJESTY_NOTE,"target-facts-line target-fact influence"));
     targetFacts.title=facts.title;
   }
   // The focus follows the GM's own click to what is typed next, never a live update: after an outcome that deals
@@ -4761,6 +4774,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
         (attack.cantrip || attack.spell) && nimbusSaveNote(item,presentation.item),pcAttackSave(attack) && greaterSaveNote(item,presentation.item),pcAttackSave(attack) && preySaveNote(item,sourceId),classSaveNote(item,pcAttackSave(attack)),fearHint(item,attack.monster?.onFail)].filter(Boolean).join(" · ");
       const notes=[...(hint?[hint]:[]),...(dodgeSaveAdvantage(item,pcAttackSave(attack))?[DODGE_SAVE_NOTE]:[]),
         ...((attack.cantrip || attack.spell) && ambushSources(item).includes(presentation.item.id)?[AMBUSH_NOTE]:[]),
+        ...((attack.cantrip || attack.spell) && majestySources(item).includes(presentation.item.id)?[MAJESTY_NOTE]:[]),
         ...(attack.cantrip && eldritchMarks(item).some(i=>i.sourceId===presentation.item.id)?[STRIKE_NOTE]:[]),
         ...(attack.components.length && shieldMasterDexSave(item,pcAttackSave(attack))?[SHIELD_MASTER_SAVE_NOTE]:[]),...(pcAttackTargetEvasion(attack,item)?["Elusione"]:[]),
         ...(condition && pcAttackTargetConditionImmune(item,condition,presentation?.item)?[`immune a ${condition.toLowerCase()}`]:[]),

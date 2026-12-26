@@ -1076,10 +1076,20 @@ export function bootBossActions(documentRef=document, overrides={}) {
     const target=targetById(draft.targetId),execution=draft.action.execution;
     const mode=draft.mode || execution.attack?.modes?.[0] || "";
     renderAttackReactions(box,{
-      target,attacker:presentation?.item || null,items:[...targets,...(presentation?.item?[presentation.item]:[])],
+      target,attacker:presentation?.item || null,turnState:turnState,items:[...targets,...(presentation?.item?[presentation.item]:[])],
       attack:{roll:draft.kind==="attack-damage",melee:mode==="melee",outcome:outcomeChoice(),
         damageTypes:bossActionDamageComponents(draft.action).map(component=>component.type)},
-    },{busy:busy || reactionsBusy,retaliate:retaliateOnBoss,cast:castTargetReaction,compact:true});
+    },{busy:busy || reactionsBusy,retaliate:retaliateOnBoss,cast:castTargetReaction,majesty:resolveMajesty,compact:true});
+  }
+  async function resolveMajesty(row,success) {
+    if(reactionsBusy || busy || row.attackerId!==presentation?.item?.id || row.bardId!==draft?.targetId) return;
+    reactionsBusy=true;renderBossTargetReactions();
+    try {
+      const {recordMajestySave}=await import("./attackReactionsRuntime.js");
+      const message=await recordMajestySave(row,success);
+      setStatus(success?message:"");
+    } catch(error) {setStatus(String(error?.message || error));}
+    finally {reactionsBusy=false;renderBossTargetReactions();}
   }
   async function retaliateOnBoss(row,amount) {
     if(reactionsBusy || !presentation?.item) return;

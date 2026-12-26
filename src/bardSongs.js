@@ -2,6 +2,9 @@ import { classSpellDC } from "./abilityModifiersCore.js";
 import { hasEffectiveCondition } from "./conditionRulesCore.js";
 
 export const COMBAT_INSPIRATION="bardo-collegio-del-valore-ispirazione-in-combattimento";
+export const UNBREAKABLE="bardo-collegio-dell-incanto-maesta-inviolabile";
+export const majestyPool={id:UNBREAKABLE+"-usi",name:"Maestà Inviolabile",capacity:{type:"fixed",value:1,class_id:"bardo"},
+  maximumByClassLevel:{"14":1},refresh:[{event:"riposo_breve",amount:"massimo"},{event:"riposo_lungo",amount:"massimo"}]};
 export const MAJESTY="bardo-collegio-dell-incanto-manto-di-maesta";
 export const PERFORMANCE="bardo-collegio-dell-incanto-esibizione-estasiante";
 
@@ -34,6 +37,11 @@ export const countercharmNote="Controfascino · vantaggio al TS se senti il Bard
 export const songDie=level=>level>=17?"d12":level>=13?"d10":level>=9?"d8":"d6";
 
 export function withBardSongs(feature) {
+  if (feature.id===UNBREAKABLE) {
+    const description="Per 1 minuto o finché non sei incapacitato. Chi tenta di attaccarti per la prima volta nel turno deve superare un TS Carisma. Se fallisce cambia bersaglio o perde l’attacco. Se riesce ha svantaggio ai TS contro i tuoi incantesimi nel tuo prossimo turno.";
+    return {...feature,description,effectPlan:{...feature.effectPlan,detail:description},
+      resourceCosts:[{poolId:majestyPool.id,amount:1}],trackedResourcePoolIds:[majestyPool.id]};
+  }
   if (feature.id===MAJESTY) return {...feature,description:"Concentrazione, fino a 1 minuto. Lanci Comando senza slot adesso e puoi ripeterlo con un’azione bonus in ciascun tuo turno. Chi è affascinato da te fallisce automaticamente il TS."};
   if (feature.id===PERFORMANCE) return {...feature,activation:{primary:"1 minuto"},
     description:"Chi fallisce è affascinato per 1 ora. Il fascino termina se subisce danni, se lo attacchi o se ti vede attaccare o danneggiare un alleato. Chi supera il tiro non si accorge del tentativo."};
