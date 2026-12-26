@@ -27,6 +27,7 @@ import { explorerHint, greaterSaveHint } from "./rangerRevised.js";
 import { fearSpellHint, beguilingSpellHint, countercharmSpellHint } from "./rangerHunterDefense.js";
 import { deceitNote } from "./rogueOptions.js";
 import { AMBUSH_NOTE } from "./arcaneTrickster.js";
+import { MAJESTY_NOTE } from "./bardPresence.js";
 import { STRIKE_NOTE } from "./eldritchStrike.js";
 import { DODGE_SAVE_NOTE, SHIELD_MASTER_SAVE_NOTE } from "./attackAdvantagePillsCore.js";
 import { spellTargetMatchesFilters } from "./spellsPanelTargetPicker.js";
@@ -1393,6 +1394,7 @@ export function buildUnifiedPanelViewModel({
       ...(dexSave && candidate.dodging ? [DODGE_SAVE_NOTE] : []),
       ...(dexSave && candidate.shieldMaster ? [SHIELD_MASTER_SAVE_NOTE] : []),
       ...(strikeSave && candidate.ambushSources?.includes(session?.casterId) ? [AMBUSH_NOTE] : []),
+      ...(strikeSave && candidate.majestySources?.includes(session?.casterId) ? [MAJESTY_NOTE] : []),
       ...(strikeSave && candidate.eldritchSources?.includes(session?.casterId) ? [STRIKE_NOTE] : []),
     ];
     return {

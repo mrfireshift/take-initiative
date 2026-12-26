@@ -2,6 +2,8 @@
 // damage on the attacker is a command of its own, with its History entry and the usual post-damage projections;
 // Shield is cast as the spellbook casts it (slot and reaction in its command); the other reactions open the spell
 // panel ready for them.
+import { majestyAttempt, majestySaveOperation } from "./bardPresence.js";
+import { bossConditionAppliedAt } from "./bossActionExecutionCore.js";
 import { announceImpacts } from "./consoleImpacts.js";
 import OBR from "@owlbear-rodeo/sdk";
 import { ID } from "./constants.js";
@@ -16,6 +18,29 @@ const snapshot = (meta, field) => (Object.hasOwn(meta || {}, field) ? { present:
 const newId = () => `attack-reaction:${globalThis.crypto?.randomUUID?.() || `${Date.now().toString(36)}:${Math.random().toString(36).slice(2)}`}`;
 
 // The damage the attacker takes, after its own defense against the type: { ok, damage, message }.
+export async function recordMajestySave(row,success) {
+  const sceneEpoch=currentSceneEpoch();
+  const ids=[row.attackerId,row.bardId];
+  const [items,metadata,{runEffectsMutation,requireAppliedEffectsMutation}]=await Promise.all([
+    OBR.scene.items.getItems(ids),OBR.scene.getMetadata(),import("./effectsMutations.js")]);
+  const turn=metadata?.[ID+"/state"];
+  const [actor,bard]=ids.map(id=>items.find(i=>i.id===id));
+  const live=majestyAttempt(actor,bard,turn);
+  if (!row.key || !live || row.key!==live.key || row.instanceId!==live.instanceId || row.short!==live.short ||
+    !isCurrentSceneEpoch(sceneEpoch)) throw new Error("Turno o Maestà cambiati. Ricontrolla il bersaglio.");
+  const operation=majestySaveOperation(live,success,bossConditionAppliedAt(turn));
+  const label="Maestà Inviolabile · TS "+(success?"superato":"fallito");
+  requireAppliedEffectsMutation(await runEffectsMutation([operation],{
+    sceneEpoch,kind:"class-feature",sourceId:bard.id,targetIds:[actor.id],label,
+    sceneMetadataPreconditions:["round","current","order"].map(field=>({key:ID+"/state",field,value:turn[field]})),
+    metadataPatches:[actor,bard].map(item=>({id:item.id,fields:{
+      conditions:{mode:"assert",expected:snapshot(item.metadata[META_KEY],"conditions")},
+      ...(item===bard?{initiativeCard:{mode:"assert",expected:snapshot(item.metadata[META_KEY],"initiativeCard")}}:{}),
+    }})),
+  }));
+  return success?"TS superato. Puoi attaccare.":"TS fallito. Cambia bersaglio o perdi l’attacco.";
+}
+
 export async function applyRetaliationDamage({ attackerId = "", amount = 0, type = "", label = "Ritorsione", obr = OBR } = {}) {
   const rolled = Math.max(0, Math.floor(Number(amount) || 0));
   if (!rolled) return { ok: false, message: "Inserisci il danno tirato." };

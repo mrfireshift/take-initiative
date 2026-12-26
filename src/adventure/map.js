@@ -1,5 +1,6 @@
 import OBR from "@owlbear-rodeo/sdk";
-import { privateMap, raiseWindow } from "#platform";
+import { privateMap, raiseWindow, windowState } from "#platform";
+import { groupPoint } from "./groupView.js";
 import { ADVENTURE_ID } from "./open.js";
 import { el, row, button, tool, dialog, dismiss, hint, status } from "./ui.js";
 
@@ -18,32 +19,47 @@ export function bindMap(app) {
   const {ws}=app;
   let stop=()=>{}, picking=false, visible=true;
   const cancel=()=>{if (picking) service?.cancel();};
+  const toggle=()=>{
+    visible=!visible;
+    refresh();
+    status(visible?"Indicatori visibili":"Indicatori nascosti · Ctrl+Alt+clic apre ancora la stanza");
+  };
+  const switchPins=tool("pin","Indicatori sulla mappa",toggle,"toggle-pins");
+  if (service) {
+    switchPins.hidden=true;
+    const bar=document.getElementById("bar");
+    bar.insertBefore(switchPins,bar.lastElementChild);
+  }
   window.addEventListener("pagehide",()=>{cancel();stop();},{once:true});
   window.addEventListener("keydown",event=>{if (event.key==="Escape") cancel();});
   function refresh() {
     stop();
-    if (!service || !visible) return;
+    if (!service) return;
     const pins=[];
     for (const [id,card] of Object.entries(ws.state.cards)) {
       const section=ws.rows.get(id);
       if (!section?.book.enabled || section.old) continue;
       for (const point of card.locations ?? []) if (!point.review) pins.push({
         scene:point.scene, floor:point.floor, x:point.x,y:point.y,
-        id, label:section.code || section.title.slice(0,24), active:app.current?.id===id,
+        id, label:visible?(section.code || section.title.slice(0,24)):"", active:app.current?.id===id,
       });
     }
+    switchPins.hidden=!pins.length;
+    switchPins.setAttribute("aria-pressed",String(visible));
+    switchPins.title=(visible?"Nascondi":"Mostra")+" indicatori · Ctrl+Alt+clic apre la stanza";
     stop=service.pins(pins,id=>{
+      if (document.getElementById("modal").open) return;
       if (!id) { status("Nessuna sezione in questa stanza.");return; }
       raiseWindow(ADVENTURE_ID);
       app.navigate(ws.rows.get(id));
     },window);
   }
-  async function point() {
+  async function point(instruction="Fai clic sulla mappa") {
     if (!service) return center();
     if (!service.current()) throw Error("Apri la vista in pianta della scena.");
     const where=service.current();
     picking=true;
-    const bar=el("div","pick",el("span","grow","Fai clic sulla mappa · "+where.level),
+    const bar=el("div","pick",el("span","grow",instruction+" · "+where.level),
       button("Annulla",cancel,"","close","Annulla · Esc"));
     document.querySelector("main").append(bar);
     try {
@@ -53,7 +69,7 @@ export function bindMap(app) {
   }
   async function mark(section,replace=-1,series=false) {
     dismiss();
-    const at=await point();
+    const at=await point("Indica "+(section.code||section.title.slice(0,48))+(series?" · Esc per terminare":""));
     if (!at) {status("Collegamento annullato");return;}
     await app.edit(section.id,c=>{
       const list=c.locations ??= [];
@@ -82,6 +98,14 @@ export function bindMap(app) {
   app.changed=refresh;
   app.pick=point;
   app.where=()=>service?service.current():center();
+  app.revealGroup=async(at,items,trackerId)=>{
+    if (!service) return;
+    if (trackerId && !windowState(trackerId)?.width) await new Promise(resolve=>requestAnimationFrame(resolve));
+    const point=await groupPoint(items,await OBR.scene.grid.getDpi(),p=>OBR.viewport.transformPoint(p),
+      at,service.current(),trackerId?windowState(trackerId):undefined);
+    const current=service.current();
+    if (point && current?.scene===at.scene && current.floor===at.floor) service.focus(point,ADVENTURE_ID);
+  };
   app.map=section=>{
     const saved=ws.state.cards[section.id]?.locations ?? [];
     if (!saved.length && service) return mark(section);
@@ -112,7 +136,7 @@ export function bindMap(app) {
     dialog("Punti · "+section.title,...list,
       row(button(service?(points.length?"Collega altro punto":"Collega punto"):"Collega centro vista",()=>mark(section),"primary","add"),
         service && section.code && button("Continua in serie",()=>mark(section,-1,true)),
-        service && button(visible?"Nascondi indicatori":"Mostra indicatori",()=>{visible=!visible;refresh();dismiss();})),
+        service && button(visible?"Nascondi indicatori":"Mostra indicatori",()=>{dismiss();toggle();})),
       hint(service?"Ctrl+Alt+clic in una stanza apre il testo più vicino fra quelli collegati. In serie, Esc termina dopo l’ultimo punto salvato.":
         "Porta la stanza al centro della mappa prima di collegarla. I punti si richiamano da qui."));
   };

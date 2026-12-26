@@ -161,7 +161,16 @@ test("from the card: the clips start with the feature and end with it", async ()
     ["charm", ENTHRALLING, ["ogre", "chair"], {}], ["charm", MAJESTY, ["charm"], {}], ["charm", UNBREAKABLE, ["charm"], {}],
   ]) {
     events.length = 0;
+    const previous=scene.metadata;
+    if (featureId===MAJESTY || featureId===UNBREAKABLE) {
+      rested("charm");
+      const turn={...previous[ID+"/state"],current:1};
+      scene.metadata={...previous,[ID+"/state"]:turn};
+      const {currentInitiativeTurnKey}=await import("../src/turnBoundaryCore.js");
+      if (featureId===MAJESTY) more.majesty={id:"ogre",word:"fermo",outcome:"passed",active:"",turn:currentInitiativeTurnKey(turn),concentration:"[]"};
+    }
     await activateClassFeature({ sourceId, featureId, targetIds, ...more });
+    scene.metadata=previous;
     await until(() => events.length === 1, featureId);
     assert.deepEqual([events[0].mode, events[0].targetIds], ["start", targetIds], featureId);
     const instance = instances(sourceId).find((entry) => entry.featureId === featureId);
@@ -185,7 +194,11 @@ test("«Dado sottratto» ends the penalty, gives nothing back and plays its clip
   assert.deepEqual(meta("ogre").conditions?.instances || [], []);
   assert.equal(meta("voice").classFeatureState.resources[POOL].current, uses);
   // Only a kept die can be confirmed.
+  rested("charm");
+  const previous=scene.metadata;
+  scene.metadata={...previous,[ID+"/state"]:{...previous[ID+"/state"],current:1}};
   await activateClassFeature({ sourceId: "charm", featureId: UNBREAKABLE });
+  scene.metadata=previous;
   await until(() => events.length === 4);
   await assert.rejects(spendBardicInspirationDie("charm", instances("charm")[0].instanceId), /già terminata/);
 });

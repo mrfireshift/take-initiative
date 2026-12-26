@@ -12,7 +12,7 @@ function element(documentRef, tag, text = "", className = "") {
 // box: the container; context: attackTargetReactions' input; handlers: retaliate(row, amount), cast(offer);
 // buttonClass: the console's own small button; compact: the datum that counts on one line, the whole rule in its tooltip.
 export function renderAttackReactions(box, context = {}, {
-  busy = false, retaliate = null, cast = null, buttonClass = "mini-button", documentRef = globalThis.document, compact = false,
+  busy = false, retaliate = null, cast = null, majesty = null, buttonClass = "mini-button", documentRef = globalThis.document, compact = false,
 } = {}) {
   if (!box) return;
   const model = attackTargetReactions(context);
@@ -27,6 +27,18 @@ export function renderAttackReactions(box, context = {}, {
   };
   const rows = [];
   if (model.sanctuary) rows.push(note(model.sanctuary));
+  if (model.majesty && !(model.majesty.blocked && context.majestyInPreview)) {
+    const row=model.majesty, line=element(documentRef,"div","","attack-reaction");
+    line.append(note(row));
+    if (row.key && majesty) for (const [label,success] of [["Fallito",false],["Superato",true]]) {
+      const button=element(documentRef,"button",label,buttonClass);
+      button.type="button";
+      button.disabled=busy;
+      button.addEventListener("click",()=>void majesty(row,success));
+      line.append(button);
+    }
+    rows.push(line);
+  }
   for (const row of model.retaliations) {
     const line = element(documentRef, "div", "", "attack-reaction");
     // A fixed amount (Armor of Agathys) asks no roll: the button applies it.

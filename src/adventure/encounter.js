@@ -1,5 +1,5 @@
 import { openDataCenter } from "../dataCenterPopover.js";
-import { offerGroups, propose, planStatus, validatePlan, matchesFor } from "./encounterCore.js";
+import { offerGroups, propose, planStatus, planApplies, validatePlan, matchesFor } from "./encounterCore.js";
 import { catalog, labelOf, summaryOf } from "./bestiary.js";
 import { picker, inspect } from "./monsterPicker.js";
 import { decision, linkSections, choose } from "./workspace.js";
@@ -41,15 +41,21 @@ export async function creature(app,section,ref,index) {
   show();
 }
 
-function afterPlacement(base,result) {
+function afterPlacement(app,base,at,result) {
   document.querySelector(".placed")?.remove();
   const add=button("In iniziativa · "+result.count,async()=>{
     add.disabled=true;
     await result.addEnemies();
     bar.remove();
     try {
-      const {openTrackerPopover}=await import("../trackerPopover.js");
+      const {openTrackerPopover,TRACKER_POPOVER_ID}=await import("../trackerPopover.js");
       await openTrackerPopover();
+      // Private camera only. A shared view or a floor change must not turn a
+      // successful addition into a retry, nor move the table to this group.
+      try {
+        const group=(await pieces(at)).filter(i=>result.ids.includes(i.id));
+        if (group.length===result.count) await app.revealGroup(at,group,TRACKER_POPOVER_ID);
+      } catch { /* The GM keeps the current framing. */ }
       status(result.count+" nemici in iniziativa");
     } catch { status("Nemici aggiunti. Apri il tracker per controllare."); }
   },"primary","swords","Aggiungi come nemici e apri il tracker");
@@ -66,7 +72,13 @@ async function showSent(app,base,receipt,back) {
   const [present,ids]=await Promise.all([here(null),here(at)]);
   dialog(receipt.reserve?"Rinforzi già inviati":"Gruppo già inviato",
     hint("Presenti nella scena · "+present.length+" di "+receipt.ids.length+" · Su questo piano · "+ids.length),
-    row(ids.length>0&&button("Seleziona presenti",async()=>{await assertHere(app,at);await selectGroup(ids);dismiss();},"primary","check"),
+    row(ids.length>0&&button("Seleziona presenti",async()=>{
+      await assertHere(app,at);
+      const group=(await pieces(at)).filter(i=>ids.includes(i.id));
+      if (!group.length) return showSent(app,base,receipt,back);
+      await selectGroup(group.map(i=>i.id));dismiss();
+      await app.revealGroup(at,group).catch(()=>status("Pedine selezionate · Inquadratura invariata"));
+    },"primary","check"),
       button("Indietro",back)),
     !present.length && hint("Controlla la cronologia. Sblocca una nuova posa solo se le pedine sono state rimosse o la prima operazione è fallita."),
     !present.length && button("Sblocca nuova posa",async()=>{
@@ -121,7 +133,7 @@ async function confirmDeployment(app,base,section,plan,reserve,models,back,reque
     try {
       const result=await deploy(app,base,section,plan,reserve,at,slots);
       dismiss();app.refresh();
-      afterPlacement(base,result);
+      afterPlacement(app,base,at,result);
     } catch (e) {
       back();
       status(e.message || "Verifica le pedine prima di riprovare.",true);
@@ -224,7 +236,7 @@ export async function encounter(app,base,requested=-1,from=null,selected=null) {
   }
 
   function show() {
-    const previous=plan.digest!==section.digest || plan.source!==section.id || plan.base!==base.digest;
+    const previous=!planApplies(plan,base,section);
     const rows=el("div","members");
     const controls=el("div","encounter-actions");
     const messages=el("div","issues");
@@ -237,7 +249,7 @@ export async function encounter(app,base,requested=-1,from=null,selected=null) {
         row(button("Annulla",show),button("Salva e vedi gruppi",async()=>{await save();open();},"primary","check")));
     },"","link","Confronta le altre bozze e collega lo stesso presidio fra più stanze");
     function totals() {
-      const issues=planStatus(plan,base.digest,section,models);
+      const issues=planStatus(plan,base,section,models);
       const saveBtn=button(!plan.rows.length && saved?"Rimuovi bozza":"Salva bozza",async()=>{
         saveBtn.disabled=true;
         try {await save();dismiss();status(plan.rows.length?"Incontro salvato · Solo GM":"Bozza rimossa · Mappa invariata");} finally {saveBtn.disabled=false;}
@@ -269,7 +281,7 @@ export async function encounter(app,base,requested=-1,from=null,selected=null) {
         }
         if (!pending.length) continue;
         const part=pending.map(i=>available.rows[i]);
-        const check=rows=>planStatus({...plan,rows},base.digest,section,models,reserve);
+        const check=rows=>planStatus({...plan,rows},base,section,models,reserve);
         const send=async slots=>{
           await save();
           await confirmDeployment(app,base,section,plan,reserve,models,show,slots);
@@ -362,6 +374,6 @@ export async function encounter(app,base,requested=-1,from=null,selected=null) {
     modal.className="encounter";
     totals();
   }
-  if (wanted && saved && (requested!==saved.index || selected || saved.digest!==section.digest)) change(wanted,true);
+  if (wanted && saved && (requested!==saved.index || selected || !planApplies(saved,base,section))) change(wanted,true);
   else show();
 }

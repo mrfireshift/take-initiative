@@ -1,4 +1,5 @@
 import { fold } from "./import.js";
+import { accepts } from "./editions.js";
 import { annotations, includesTerm } from "./reading.js";
 
 // Stable relative order across books. Hiding a book must not change its position.
@@ -55,7 +56,7 @@ export function markPassage(card,base,source,index,label) {
   if (base.old || source.old || !Number.isInteger(index) || !source.blocks[index] ||
     typeof label!=="string" || !label.trim() || label.length>100) throw Error("Controlla il paragrafo e il nome del richiamo.");
   const list=card.marks??=[];
-  const old=list.findIndex(m=>m.id===source.id && m.digest===source.digest && m.index===index);
+  const old=list.findIndex(m=>m.id===source.id && accepts(source,m.digest) && m.index===index);
   const item={base:base.digest,id:source.id,digest:source.digest,index,label:label.trim()};
   if (old===-1) list.push(item);
   else list[old]=item;
@@ -65,7 +66,7 @@ export function highlights(ws,base) {
   return (ws.state.cards[base.id]?.marks??[]).map((mark,number)=>{
     const source=ws.rows.get(mark.id);
     const active=!!source?.book.enabled && !source.old && !base.old &&
-      mark.base===base.digest && mark.digest===source.digest && !!source.blocks[mark.index];
+      accepts(base,mark.base) && accepts(source,mark.digest) && !!source.blocks[mark.index];
     return {...mark,number,active,source};
   });
 }

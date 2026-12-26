@@ -1,6 +1,7 @@
 // The notebook owns decisions, never the active encounter or the map. Originals have
 // immutable, content-addressed keys. Derived text, search and backlinks are rebuilt.
 import { parseAdventure, fold, codesIn } from "./import.js";
+import { identity, occurrences, priorEditions, carryEdits, accepts } from "./editions.js";
 import { references } from "./references.js";
 import { validTopics } from "./topicCore.js";
 import { layouts } from "./pdfLayout.js";
@@ -37,17 +38,6 @@ export async function prepareSource(filename, text, options={}) {
   return {filename,name:filename.replace(/\.[^.]+$/,"").slice(0,100),format,...result,digest:await hash(text)};
 }
 
-const identity = row => row.native ? "id:" + row.native : "path:" + JSON.stringify([...row.trail,row.title].map(fold));
-
-function occurrences(rows) {
-  const result = new Map();
-  for (const row of rows) {
-    const key = identity(row);
-    result.set(key, result.has(key) ? null : row);
-  }
-  return result;
-}
-
 export function assignIds(before, after) {
   const was = occurrences(before), now = occurrences(after);
   return after.map(row => {
@@ -64,7 +54,7 @@ export function bookRows(ws, book, digest = book.head) {
   return parts.map((row,i) => ({...row, book, digest, id:version.ids[i], index:i, old:digest !== book.head}));
 }
 
-function index(state, parsed) {
+function index(state, parsed, sources) {
   const rows = new Map(), current = [], targets = new Map(), codes = new Map();
   // Old, unmatched sections stay reachable from annotations and explicit history.
   for (const book of state.books) {
@@ -72,7 +62,9 @@ function index(state, parsed) {
       if (edition.digest === book.head) continue;
       for (const row of bookRows({parsed}, book, edition.digest)) rows.set(row.id, row);
     }
+    const prior=priorEditions(book,parsed,sources);
     for (const row of bookRows({parsed}, book)) {
+      if (prior.has(row.id)) row.prior=prior.get(row.id);
       rows.set(row.id, row);
       row.body = fold(row.blocks.map(b=>b.text).join("\n"));
       row.label = fold(row.title);
@@ -154,7 +146,7 @@ export function decision(ws, base, field) {
   if (!selection) return {status:"base", row:base};
   const row = ws.rows.get(selection.id);
   if (!row?.book.enabled) return {status:"suspended", row:base};
-  if (base.old || row.old || base.digest !== selection.base || row.digest !== selection.digest) return {status:"review", row:base};
+  if (!accepts(base,selection.base) || !accepts(row,selection.digest)) return {status:"review", row:base};
   return {status:"chosen", row};
 }
 
@@ -167,11 +159,15 @@ function validate(state,parsed) {
     valid(uuid(book.id) && !books.has(book.id) && typeof book.name === "string" && book.name.length<=100 && typeof book.enabled === "boolean");
     books.add(book.id);
     valid(Array.isArray(book.editions) && book.editions.some(v=>v.digest === book.head));
+    const earlier=new Map();
     for (const v of book.editions) {
       valid(hex(v.digest) && !digests.has(v.digest) && typeof v.filename === "string" && v.filename.length<=512 &&
         !/[\x00-\x1f\\/:\u202a-\u202e\u2066-\u2069]/u.test(v.filename) &&
         ["md","markdown","txt","json","pdf"].includes(v.format) && v.filename.toLowerCase().endsWith("."+v.format) && Number.isFinite(v.at));
       if (v.format==="pdf") valid(layouts.includes(v.layout) && hex(v.cache));
+      valid(v.parent==null || earlier.has(v.parent));
+      valid(v.carry==null || v.carry===true && v.format!=="pdf" && earlier.get(v.parent)===v.format);
+      earlier.set(v.digest,v.format);
       digests.add(v.digest);
       valid(Array.isArray(v.ids) && v.ids.length && v.ids.length <= 10000 && new Set(v.ids).size === v.ids.length);
       versions.set(v.digest,new Map(v.ids.map((id,i)=>[id,i])));
@@ -243,7 +239,7 @@ async function unpack(state, sources, restoring=false) {
     parsed.set(v.digest, parseAdventure(text, v.format));
   }
   validate(state,parsed);
-  return index(state, parsed);
+  return index(state, parsed, sources);
 }
 
 export async function restoreNotebook(ws, copy) {
@@ -305,15 +301,16 @@ export async function openNotebook(store,campaign="") {
     async edit(change) {
       const next = structuredClone(ws.state);
       change(next);
-      const catalog = JSON.stringify(next.books) === JSON.stringify(ws.state.books) ? null : index(next, ws.parsed);
+      const catalog = JSON.stringify(next.books) === JSON.stringify(ws.state.books) ? null : index(next, ws.parsed, sources);
       await ws.commit(next,{},catalog);
     },
-    async install(source, target = "") {
-      const [book]=await ws.installAll([source],target);
+    async install(source, target = "", carry = false) {
+      const [book]=await ws.installAll([source],target,carry);
       return book;
     },
-    async installAll(documents,target="") {
+    async installAll(documents,target="",carry=false) {
       valid(Array.isArray(documents) && documents.length>0 && (!target || documents.length===1));
+      valid(!carry || !!target);
       const next = structuredClone(ws.state);
       const parsed=new Map(ws.parsed),add=Object.create(null);
       const saved=documents.map(source=>{
@@ -328,7 +325,8 @@ export async function openNotebook(store,campaign="") {
         const before=book.head ? bookRows(ws,book) : [];
         const ids=assignIds(before,source.rows);
         const pdf=format==="pdf"?{layout:source.layout,cache:source.cache}:{};
-        book.editions.push({filename,format,digest,ids,at:Date.now(),...pdf});
+        const lineage=book.head?{parent:book.head,...(carry?{carry:true}:{})}:{};
+        book.editions.push({filename,format,digest,ids,at:Date.now(),...pdf,...lineage});
         book.head=digest;
         book.enabled=true;
         parsed.set(digest,source.rows);
@@ -336,7 +334,9 @@ export async function openNotebook(store,campaign="") {
         return book;
       });
       next.last=saved[0].editions.at(-1).ids[0];
-      await ws.commit(next,add,index(next,parsed));
+      const catalog=index(next,parsed,{...sources,...add});
+      if (carry) carryEdits(next,catalog,saved[0].editions.at(-1).parent);
+      await ws.commit(next,add,catalog);
       return saved;
     },
   };

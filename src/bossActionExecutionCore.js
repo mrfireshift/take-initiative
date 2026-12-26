@@ -1,3 +1,4 @@
+import { majestyAttempt } from "./bardPresence.js";
 import { ID } from "./constants.js";
 import { hunterDefenseOperations } from "./rangerHunterDefense.js";
 import { calculateQuickHPChange, QUICK_HP_MODES } from "./quickHpCore.js";
@@ -359,6 +360,8 @@ export function buildBossActionMutation({
       || !["attack-damage","save-damage"].includes(execution?.kind))
     throw new Error("Questa capacità resta un riferimento manuale.");
   const attack = execution.kind === "attack-damage";
+  if (attack && majestyAttempt(sourceItem,targetItem,turnState)?.blocked)
+    throw new Error("Maestà Inviolabile. Cambia bersaglio o perdi l’attacco.");
   // Frostmaiden's Kiss and an attack with a chosen effect on a hit: their manual text is a follow-up, not a prerequisite.
   if (attack && !execution.drain && !execution.onHit && !action.sequence && action.automation==="PARTIAL" && action.manualText && manualConfirmed!==true)
     throw new Error("Conferma manualmente la restrizione dell’azione prima di risolverla.");
@@ -870,6 +873,8 @@ export function buildBossActionGroupAttackMutation({
   if (!isBossActionCreature(sourceItem)) throw new Error("L’attore deve essere il token reale del boss.");
   if (!actionInstanceId || typeof actionInstanceId !== "string") throw new Error("Identità azione mancante.");
   if (!isBossActionGroupAttack(action)) throw new Error("Questa capacità non è un attacco di gruppo.");
+  if (targetItems.some(t=>majestyAttempt(sourceItem,t,turnState)?.blocked))
+    throw new Error("Maestà Inviolabile. Rimuovi il Bardo dai bersagli di questo attacco.");
   const execution = action.execution;
   if (execution.requiresConfirmation && manualConfirmed !== true) throw new Error("Conferma innesco e Reazione disponibile prima di risolvere l’azione.");
   const sourceMeta = sourceItem.metadata?.[META_KEY] || {};

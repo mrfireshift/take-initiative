@@ -3,6 +3,7 @@ import { noteTarget } from "./references.js";
 import { mentions } from "./topicCore.js";
 import { openTopic } from "./topics.js";
 import { showSource } from "./sources.js";
+import { reviewBlock } from "./editions.js";
 import { candidates, choose, decision, search, linkSections } from "./workspace.js";
 import { passages, reading, contextBefore, availableReadings, joinedReadings } from "./reading.js";
 import { customize, includeDialog } from "./customReading.js";
@@ -115,6 +116,15 @@ export function reminderButton(app,base,mark,quick=false) {
     const block=source?.blocks[index];
     const detail=el("div","card-details");
     if (mark.active) printBlock(app,source,block,detail);
+    const review=!mark.active && source?.book.enabled && reviewBlock(app.ws,source,mark.digest,index);
+    const available=review?.index>=0 && !base.old && !highlights(app.ws,base).some(m=>
+      m.active && m.id===source.id && m.index===review.index);
+    if (review?.old) {
+      detail.append(el("small","origin",source.book.name+" · Edizione del richiamo"),
+        el("div","prose",review.old.text));
+      if (available) detail.append(hint("Un solo paragrafo corrispondente in "+origin(source)+" › "+source.title+
+        " · Paragrafo "+(review.index+1)+". Controlla il contesto prima di ricollegarlo."));
+    }
     const jump=()=>{
       dismiss();
       if (base.id===source.id && decision(app.ws,base,"story").row.id===base.id) app.navigate(base);
@@ -122,8 +132,8 @@ export function reminderButton(app,base,mark,quick=false) {
       else app.navigate(base,"compare",source.id);
       const panel=document.getElementById("panel");
       const col=base.id===source.id ? panel : panel.querySelectorAll(".compare-column")[1];
-      if (mark.active) {
-        const target=col?.querySelector('[data-block="'+index+'"]');
+      if (mark.active || available) {
+        const target=col?.querySelector('[data-block="'+(mark.active?index:review.index)+'"]');
         if (target?.tagName==="DETAILS") target.open=true;
         target?.scrollIntoView({block:"center"});
         target?.classList.add("target");
@@ -132,7 +142,15 @@ export function reminderButton(app,base,mark,quick=false) {
     dialog((quick?(base.code||base.title)+" · ":"")+mark.label,
       mark.active ? el("small","origin",origin(source)+" › "+source.title) :
       hint("Richiamo sospeso. Verifica la fonte e l’edizione."),
-      mark.active && detail,row(
+      (mark.active || !!review?.old) && detail,row(
+        available && button("Ricollega richiamo",async()=>{
+          await app.edit(base.id,c=>{
+            c.marks.splice(mark.number,1);
+            markPassage(c,base,source,review.index,mark.label);
+          });
+          dismiss();
+          status("Richiamo ricollegato");
+        },"primary","link"),
         source?.book.enabled && !source.old && button(mark.active?"Vai al passaggio":"Verifica fonte",jump,"","book"),
         mark.active ? button("Modifica",()=>editMark(app,base,source,index,mark),"","pen") :
           button("Rimuovi",async()=>{await app.edit(base.id,c=>c.marks.splice(mark.number,1));dismiss();})));

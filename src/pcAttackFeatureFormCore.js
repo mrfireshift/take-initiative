@@ -8,7 +8,9 @@ import { companionFeature } from "./rangerCompanionLink.js";
 import { featureChoices } from "./pcAttackFeatureChoices.js";
 import { TRINKETS } from "./phantom.js";
 import { CUTTING, PEERLESS } from "./bardLore.js";
-import { COUNTERCHARM } from "./bardSongs.js";
+import { monkBonusPlan } from "./monkTurn.js";
+import { astralState } from "./monkAstral.js";
+import { COUNTERCHARM, UNBREAKABLE } from "./bardSongs.js";
 import { INSPIRATION, inspirationBlocker, countercharmBlocker } from "./bardInspiration.js";
 import { initiativeFeature } from "./pcAttackInitiativeCore.js";
 import { eventChoices, pactField } from "./pcAttackEventChoices.js";
@@ -277,6 +279,11 @@ export function pcAttackFeatureForm(feature, state = {}, options = {}) {
   if(choice) return choice;
   const spell = pcAttackFeatureSpellForm(feature, options);
   if (feature?.id===MANTLE && options.item) return mantleForm(baseFeatureForm(feature,state,options),options);
+  if (feature?.id===UNBREAKABLE && options.item && !state.active?.[feature.id]?.length) {
+    const form=baseFeatureForm(feature,state,options);
+    return {...form,disabledReason:astralState(options.item).blocked ? "Sei incapacitato." :
+      monkBonusPlan(options.item,options.turnState,UNBREAKABLE)?.reason || form.disabledReason || ""};
+  }
   if (feature?.id===COUNTERCHARM && options.item && !state.active?.[feature.id]?.length) {
     const form=baseFeatureForm(feature,state,options);
     return {...form,disabledReason:countercharmBlocker(options.item,options.turnState) || form.disabledReason || ""};

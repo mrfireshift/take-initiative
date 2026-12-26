@@ -227,12 +227,34 @@ export function sourceFragment(text,section,next) {
     return lines.slice(start,next?.line?next.line-1:undefined).join("\n");
   }
   const json=JSON.parse(text.replace(/^\uFEFF/,""));
+  return JSON.stringify(jsonSection(json,section),null,2);
+}
+
+function jsonSection(json,section) {
   let node=json.adventureData?.[0]?.data ?? json.data ?? json.sections;
   for (const [level,index] of section.pointer.entries()) {
     if (level) node=node.entries ?? node.items ?? node.entry ?? node.text ?? node.blocks;
     node=Array.isArray(node)?node[index]:node;
   }
-  return JSON.stringify(node,null,2);
+  return node;
+}
+
+// Read each document once per edition comparison. Inert tags, unparsed
+// properties and reference destinations matter even if a reader hides them.
+export function fragments(text,format) {
+  if (format==="pdf") return ()=>null;
+  const body=text.replace(/^\uFEFF/,"");
+  if (format==="json") {
+    const root=JSON.parse(body);
+    return row=>row.pointer ? JSON.stringify(jsonSection(root,row)) : null;
+  }
+  const lines=body.split(/\r\n?|\n/);
+  return (row,next)=>{
+    if (!row.line) return null;
+    let end=next?.line?next.line-1:lines.length;
+    while (end>=row.line && lines[end-1]==="") end--;
+    return lines.slice(row.line-1,end).join("\n");
+  };
 }
 
 export function parseAdventure(text, format) {
