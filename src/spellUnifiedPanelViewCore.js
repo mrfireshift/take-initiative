@@ -458,6 +458,7 @@ function hpPreviewFor(
   outcomeMode = "save",
   spellId = "",
   damageInputVisible = true,
+  life = null,
 ) {
   const inputs = presentation?.inputs || {};
   const isHealing = inputs.healing?.visible === true;
@@ -506,6 +507,8 @@ function hpPreviewFor(
     ? spellHpRelationChanges({
       spellId,
       amount: value,
+      life,
+      target: candidates?.find(c=>c.selected && c.key!==asText(session?.casterId)),
       caster: relationCaster ? { hp: relationCaster.hp, hpMax: relationCaster.hpMax, tempHp: relationCaster.tempHp } : {},
     })
     : null;
@@ -555,7 +558,7 @@ function hpPreviewFor(
         }
         const change = calculateQuickHPChange({ mode: QUICK_HP_MODES.HEAL, value: relation.healing,
           factor: QUICK_HP_FACTORS.FULL, hp: beforeHP, hpMax, tempHp: candidate.tempHp });
-        return { ...base, factor: QUICK_HP_FACTORS.FULL, factorLabel: `Recupera il doppio: ${relation.healing} PF`,
+        return { ...base, factor: QUICK_HP_FACTORS.FULL, factorLabel: relation.healing !== relation.roll*2 ? `Cura · ${relation.healing} PF` : `Recupera il doppio: ${relation.healing} PF`,
           afterHP: change.afterHP, delta: change.delta, change };
       }
       const outcome = asText(candidate.outcome?.value).toLocaleLowerCase("it");
@@ -681,7 +684,7 @@ function hpPreviewFor(
       available: true,
       pendingOutcome: false,
       factor: QUICK_HP_FACTORS.FULL,
-      factorLabel: relation.casterChange.afterHP <= 0 ? "Danno al caster, non ridotto: scende a 0 PF" : "Danno al caster, non ridotto",
+      factorLabel: relation.casterChange.blessedHealer ? "Danno e Guaritore Benedetto" : relation.casterChange.afterHP <= 0 ? "Danno al caster, non ridotto: scende a 0 PF" : "Danno al caster, non ridotto",
       afterHP: relation.casterChange.afterHP,
       delta: relation.casterChange.delta,
       change: relation.casterChange,
@@ -1028,7 +1031,9 @@ function normalizeEffectFields(
     if (damageField && spellId==="xanathar-debilitazione" && life?.bonus) {
       damageField.hint = "Recuperi metà dei danni finali +"+life.bonus+" PF.";
     }
-    if (hpRelation && damageField) damageField.hint = "Nulla lo riduce; il bersaglio recupera il doppio del danno subito.";
+    if (hpRelation && damageField) damageField.hint = life?.bonus
+      ? "Cura il doppio del danno +"+life.bonus+" PF."+(life.self ? " Se scendi a 0 PF, risolvi Guaritore Benedetto al tavolo." : "")
+      : "Nulla lo riduce; il bersaglio recupera il doppio del danno subito.";
     // A cast's own hit on its primary target (Ice Knife's shard): its field once the attack hits, with the doubled dice of
     // a critical as the console says them. A miss deals nothing and asks nothing.
     const primaryHit = spellCastPrimaryHit(spellId);
@@ -1359,6 +1364,7 @@ export function buildUnifiedPanelViewModel({
     outcomeMode,
     contract?.spell?.id,
     damageInputVisible,
+    life,
   );
   previewLifeCast(hpPreview,allCandidates,session?.casterId,life);
   if (allCandidates.some(candidate => candidate.sharedHpSourceId) && hpPreview.valid) {

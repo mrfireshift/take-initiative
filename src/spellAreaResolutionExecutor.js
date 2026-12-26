@@ -2655,6 +2655,7 @@ async function buildPlan(command, runtime) {
       amount: command?.hp?.amount,
       caster: itemMeta(caster),
       target: itemMeta(relationTargets[0]),
+      life: lifeCast(lifeDomain(itemMeta(caster).initiativeCard),spell.id,command.spell.slotLevel),
       deathSaveDamage: takesDeathSaveDamage(itemMeta(caster)),
     });
     entries.splice(0, entries.length,
@@ -2675,7 +2676,7 @@ async function buildPlan(command, runtime) {
     effectOperations.push(...stabilize.operations);
     effectSubjectIds.push(...stabilize.subjectIds);
   }
-  if (caster && entries.some(e=>e.change?.mode===QUICK_HP_MODES.HEAL)) {
+  if (caster && !spellHpRelationRule(spell.id) && entries.some(e=>e.change?.mode===QUICK_HP_MODES.HEAL)) {
     const features=lifeDomain(itemMeta(caster).initiativeCard);
     applyLifeCast(entries,caster,itemMeta,lifeCast(features,spell.id,command.spell.slotLevel));
   }
@@ -2764,7 +2765,7 @@ async function buildPlan(command, runtime) {
     ))
     .map((entry) => entry.item.id));
   const damageEndsRemovals = entries
-    .filter((entry) => entry.change?.delta < 0 || entry.change?.transformationReverted === true)
+    .filter((entry) => entry.change?.delta < 0 || entry.change?.blessedHealer > 0 || entry.change?.transformationReverted === true)
     .flatMap((entry) => {
       const meta = itemMeta(entry.item);
       const instances = getConditionInstances(meta.conditions || {});

@@ -52,7 +52,7 @@ test("nel pannello: un bersaglio entro 9 m, 4d8 al 3° e 1d8 in più per slot, n
   assert.equal(SPELL_DAMAGE_TYPE_LEFT_TO_GM[SPELL_ID], "non riducibile");
 });
 
-function view(targetIds, damage = 18) {
+function view(targetIds, damage = 18, lifeDomain = null) {
   const contract = buildSpellUnifiedPanelContract({ spellId: SPELL_ID, phase: "cast", castContext: { slotLevel: 3 } });
   const session = createSpellPanelSession({
     contract,
@@ -66,11 +66,26 @@ function view(targetIds, damage = 18) {
     session,
     casterOptions: [{ value: "sera", label: "Sera" }],
     targetCandidates: [
-      { key: "sera", label: "Sera", subtitle: "Creatura", hp: 40, hpMax: 40 },
+      { key: "sera", label: "Sera", lifeDomain, subtitle: "Creatura", hp: 40, hpMax: 40 },
       { key: "dars", label: "Dars", subtitle: "Creatura", hp: 10, hpMax: 60 },
     ],
   }) };
 }
+
+test("CH5f · i PF condivisi mantengono separati il danno e il recupero", async () => {
+  const {sharedHpIntents} = await import("../src/sharedHpViewCore.js");
+  const change = view(["dars"],4,{disciple:true,healer:true}).view.effects.preview.targets.find(t=>t.key==="sera").change;
+  assert.equal(change.afterHP,40);
+  assert.deepEqual(sharedHpIntents({change}).map(i=>[i.mode,i.amount]),[["damage",4],["heal",5]]);
+});
+
+test("CH5f · anteprima di entrambe le cure e danno intero per la concentrazione", () => {
+  const panel = view(["dars"],18,{disciple:true,healer:true}).view;
+  const rows = new Map(panel.effects.preview.targets.map(row => [row.key,row]));
+  assert.equal(rows.get("dars").afterHP,51);
+  assert.equal(rows.get("sera").change.requested,18);
+  assert.equal(rows.get("sera").afterHP,27);
+});
 
 test("l'anteprima: «Danno al caster · 4d8 necrotici», la cura doppia sul bersaglio e la riga del caster", () => {
   const { contract, view: model } = view(["dars"]);

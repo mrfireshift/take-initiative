@@ -31,6 +31,7 @@ export function spellHpRelationChanges({
   caster = {},
   target = null,
   deathSaveDamage = false,
+  life = null,
 } = {}) {
   const rule = spellHpRelationRule(spellId);
   if (!rule) return null;
@@ -44,7 +45,7 @@ export function spellHpRelationChanges({
     tempHp: caster?.tempHp,
     deathSaveDamage,
   });
-  const healing = spellHpRelationHealing(spellId, casterChange);
+  const healing = spellHpRelationHealing(spellId, casterChange) + (roll > 0 ? life?.bonus || 0 : 0);
   const targetChange = target
     ? calculateQuickHPChange({
       mode: QUICK_HP_MODES.HEAL,
@@ -55,5 +56,16 @@ export function spellHpRelationChanges({
       tempHp: target.tempHp,
     })
     : null;
+  // Keep the entire hit (concentration, effects ending on damage, temporary HP).
+  // At zero the table resolves timing after unconsciousness, death or a ward.
+  if (life?.self && targetChange?.delta > 0 && casterChange.afterHP > 0) {
+    const recovered = Math.min(life.self, Math.max(0, casterChange.hpMax - casterChange.afterHP));
+    if (recovered > 0) {
+      casterChange.blessedHealer = life.self;
+      casterChange.afterHP += recovered;
+      casterChange.hpDelta += recovered;
+      casterChange.delta += recovered;
+    }
+  }
   return { rule, roll, healing, casterChange, targetChange };
 }

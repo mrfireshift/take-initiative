@@ -56,7 +56,7 @@ Suddividere i lotti in parti verificabili quando una meccanica coinvolge più fl
 | CH5c | Completato | Bacche Benefiche e Aura di Vitalità. |
 | CH5d | Completato | Rigenerazione, Spirito Guaritore e Aura di Vita. |
 | CH5e | Completato | Debilitazione e Tocco del Vampiro. |
-| CH5f | Aperto | Trasferimento di Vita. |
+| CH5f | Completato | Trasferimento di Vita. |
 | CH6 | Aperto | Conoscenza, Natura e Inganno. Durate, bersagli, concentrazione e comandi. |
 | CH7 | Aperto | Guerra, Tempesta e Luce. Azioni, reazioni, danni, resistenze e aure. |
 | CH8 | Aperto | Forgia e Tomba. Potenziamenti, difese, cure e consumo degli effetti al colpo. |
@@ -144,3 +144,9 @@ Rigenerazione calcola i benefici del lancio una volta. Per le cure successive il
 Con Debilitazione, al lancio e nelle azioni successive, e con Tocco del Vampiro in console, la cura usa la metà dei danni finali del solo incantesimo, arrotondata per difetto. A una cura positiva Discepolo della Vita aggiunge 2 più il livello dello slot originale. Guarigione Suprema non modifica i dadi di danno. Il lanciatore è l’unico beneficiario.
 
 [Prove di attacco con resistenza](../../test/pcAttackSpells.test.js), [Debilitazione](../../test/clericHealing.test.js), suite e build delle due versioni. Prova VTT con 17 danni da slot di 6° e 16 PF recuperati. Confrontati il pannello e le schede multiclasse.
+
+## CH5f · Trasferimento di Vita
+
+Restano le decisioni R-D1–R-D3. Il lanciatore subisce il danno intero a partire dai PF temporanei. Il bersaglio recupera il doppio più Discepolo della Vita. Se recupera PF e il Chierico resta sopra zero si applica Guaritore Benedetto. La concentrazione considera il danno intero e la riserva condivisa riceve separatamente danno e cura. A zero, gli effetti del danno restano e il DM decide come risolvere la cura personale.
+
+[Prove di esecuzione e Annulla](../../test/capRelationIntegration.test.js), [anteprime](../../test/capRelation.test.js), suite e build delle due versioni. Prova VTT con 17 danni e slot di 3°. Il lanciatore passa da 50 a 38 PF e il bersaglio da 5 a 44. Confrontati il pannello e le schede multiclasse.
