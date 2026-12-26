@@ -67,10 +67,10 @@ export function subclassGrantedSpells(profile) {
     for (const spellId of druidicChoices(profile.rangerTraining))
       if (!spells.some(s=>s.spellId===spellId)) spells.push({spellId,classId:"ranger",source:"Guerriero Druidico",classLevel:2});
   }
-  if (profile?.characterBuild?.some?.(row=>row.classId==="guerriero")) {
+  if (profile?.characterBuild?.some?.(row=>row.classId==="guerriero" || row.subclassId==="chierico-dominio-della-luce")) {
     for (const feature of getEnabledClassFeatures(profile)) {
       if (feature.grantedCantrip && !spells.some(s=>s.spellId===feature.grantedCantrip))
-        spells.push({spellId:feature.grantedCantrip,classId:feature.classId,source:"Arciere Arcano",classLevel:feature.minimumLevel});
+        spells.push({spellId:feature.grantedCantrip,classId:feature.classId,source:feature.classId==="chierico"?"Dominio della Luce":"Arciere Arcano",classLevel:feature.minimumLevel});
     }
   }
   return spells;

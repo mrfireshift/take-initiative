@@ -70,7 +70,7 @@ Suddividere i lotti in parti verificabili quando una meccanica coinvolge più fl
 | CH7b | Completato | Guerra. Benedizione del Dio della Guerra, Colpo Guidato e Avatar. |
 | CH7c | Completato | Tempesta. Collera e danni. |
 | CH7d | Completato | Tempesta. Movimento e volo. |
-| CH7e | Aperto | Luce. Trucchetto Bonus. |
+| CH7e | Completato | Luce. Trucchetto Bonus. |
 | CH7f | Aperto | Luce. Lampo e avvisi delle due console. |
 | CH7g | Aperto | Luce. Fulgore dell’Alba e Corona di Luce. |
 | CH8 | Aperto | Forgia e Tomba. Potenziamenti, difese, cure e consumo degli effetti al colpo. |
@@ -242,3 +242,9 @@ Dopo un colpo entro 1,5 m la console Attacchi offre fulmine o tuono, totale dei 
 Dal 17° il DM attiva All’aperto in Nato dalla Tempesta e termina il beneficio da Attive al coperto o nel sottosuolo. La velocità di volo segue quella a piedi, conserva fonti di volo superiori e non cambia la quota. Nessuna azione o etichetta aggiuntiva. Per Colpo del Tuono e del Fulmine la console richiama la spinta su danno da fulmine. Dimensioni del bersaglio, direzione e spostamento fino a 3 m restano al tavolo.
 
 [Prove di movimento e Annulla](../../test/clericTempest.test.js), [tipo del danno](../../test/pcAttackActivations.test.js), suite e build delle due versioni. Nel VTT verificato il comando solo nella scheda della Tempesta.
+
+## CH7e · Trucchetto Bonus
+
+Il Dominio della Luce concede Luce a partire dal 1° livello. Il libro riunisce le concessioni e le copie già apprese senza eliminare la scelta salvata. Restano 120 incantesimi delle coppie di dominio e si aggiunge questa concessione di livello zero, separata dai trucchetti a scelta.
+
+[Prove di progressione](../../test/clericProgression.test.js), [libro e multiclasse](../../test/clericSpells.test.js), suite e build delle due versioni. Nel VTT verificati elenco dei privilegi, concessione nel libro e assenza di doppioni.

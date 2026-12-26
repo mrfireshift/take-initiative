@@ -52,6 +52,8 @@ export const VISIONS="chierico-dominio-della-conoscenza-visioni-del-passato";
 export const visionFocus=concentration=>Object.values(concentration || {}).map(row=>row.instanceId || row.spellId || row.name).sort().join("|");
 export const PRESERVE_LIFE="chierico-dominio-della-vita-incanalare-divinita-preservare-vita";
 export function clericFeature(feature) {
+  if (feature.id==="chierico-dominio-della-luce-trucchetto-bonus") return {...feature,grantedCantrip:"light",
+    description:"Impari Luce se non la conosci già. Non conta per il tuo limite di trucchetti da Chierico."};
   if (feature.id===STORMBORN) return {...feature,quickActionEligible:false,automationLevel:"assistita",
     runtimeSupport:{status:"implemented",adapter:"stormborn",reason:null},trackingMode:"active",
     effectPlan:{kind:"none"},duration:{rounds:null},

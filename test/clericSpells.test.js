@@ -8,6 +8,20 @@ import {spellbookGroupsForProfile,spellbookPreparation,spellbookRitualCastable} 
 const profile=(level,spellIds=[],subclassId="")=>({
   characterBuild:[{classId:"chierico",level,subclassId}],abilityModifiers:{wis:3},spellbook:{spellIds},
 });
+test("CH7e · Luce è aggiuntiva, una sola volta anche se già sul libro",()=>{
+  for (const known of [[],["light"]]) {
+    const pc=profile(1,["guidance","sacred-flame","thaumaturgy",...known],"chierico-dominio-della-luce");
+    const rows=()=>spellbookGroupsForProfile(pc).flatMap(g=>g.spells).filter(s=>s.id==="light");
+    assert.equal(rows().length,1);
+    assert.ok(rows()[0].granted && rows()[0].prepared);
+    assert.equal(clericSpellStatus(pc).cantrips,3);
+    assert.ok(!clericSpellStatus(pc).choices.includes("light"));
+    pc.characterBuild.push({classId:"guerriero",level:3,subclassId:"guerriero-arciere-arcano"});
+    assert.equal(rows().length,1);
+    pc.characterBuild[0].subclassId="chierico-dominio-della-vita";
+    assert.equal(rows().length,known.length);
+  }
+});
 test("CH6d · Accolito non consuma un posto, anche con una scelta comune alle due liste",async()=>{
   const {acolyteCast}=await import("../src/clericNature.js");
   const pc=profile(1,["guidance","light","sacred-flame"],"chierico-dominio-della-natura");
