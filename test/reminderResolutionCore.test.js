@@ -732,6 +732,34 @@ test("lo scaling dei reminder usa lo slot dell'istanza una sola volta", () => {
   assert.equal(spirit(5).healing.dice, "4d6");
 });
 
+test("CH5d · Spirito Guaritore e Aura di Vita conservano slot, limiti e scelta di ignorare", () => {
+  function heal(level, spirit, hp = 0, outcome = "apply") {
+    const activation = {
+      id: "zone-activation", resolution: "manual-heal", zoneItemId: "zone", instanceId: "spirit-1",
+      spellId: spirit ? "xanathar-spirito-guaritore" : "phb2014-aura-di-vita",
+      healing: spirit ? {dice:"1d6",additionalPerSlotAbove:1,baseSlot:2} : {dice:"1",baseSlot:0,additionalPerSlotAbove:0},
+      resolutionData: spirit ? {} : {requiresHpZero:true,requiresNonHostile:true},
+    };
+    const resolution = buildZoneTriggerReminderResolution({
+      activation, slotLevel: 4, targetId: "target", sourceId: "caster", metadataKey: SPELL_STATIC_ZONE_META_KEY,
+    });
+    const items = sceneItems({hp, hpMax:40, attitude:"pc"});
+    items[1].metadata[META_KEY].initiativeCard.characterBuild = [
+      {classId:"chierico",level,subclassId:"chierico-dominio-della-vita"},
+    ];
+    return buildReminderResolutionPlan({
+      notice:{ activationId:activation.id, targets:[{id:"target"}], resolution },
+      items, outcome, damageRoll:spirit ? 9 : 1,
+    });
+  }
+  assert.deepEqual(heal(7,true).healing, {roll:9,amount:15});
+  assert.deepEqual(heal(17,true).healing, {roll:18,amount:24});
+  assert.equal(heal(17,true,35).hpChange.after,40);
+  assert.equal(heal(17,true,0,"ignore").hpChange,null);
+  assert.equal(heal(17,false).hpChange?.after,7,JSON.stringify(heal(17,false)));
+  assert.equal(heal(17,false,1).status,"unsupported");
+});
+
 test("la cura manuale usa hp canonici, cap, Ignora e consumo una tantum", () => {
   const resolution = buildZoneTriggerReminderResolution({
     activation: {

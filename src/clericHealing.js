@@ -1,5 +1,6 @@
 import { getEnabledClassFeatures } from "./classFeatureCatalog.js";
 import { calculateQuickHPChange, QUICK_HP_MODES } from "./quickHpCore.js";
+import { spellCastHealingDice } from "./spellTemporaryHpRules.js";
 import { spellCastHealingFormula } from "./spellCastResolutionRules.js";
 
 const life="chierico-dominio-della-vita-";
@@ -16,11 +17,11 @@ export function lifeDomain(card) {
 // The normal field remains the physical total, including the caster's modifier.
 // Known dice are maximized in the formula. Neither a spellcasting ability nor an extra item bonus is assumed.
 const minimum={ "healing-word":1,"cure-wounds":1,"prayer-of-healing":2,"mass-healing-word":3,"mass-cure-wounds":5,
-  heal:6,"mass-heal":9,"phb2014-parola-del-potere-guarire":9 };
+  regenerate:7,heal:6,"mass-heal":9,"phb2014-parola-del-potere-guarire":9 };
 export function lifeCast(features,id,slot) {
   if (!features || !Object.hasOwn(minimum,id)) return null;
   const level=Math.min(9,Math.max(minimum[id],Math.trunc(Number(slot)) || 0));
-  const formula=spellCastHealingFormula(id,level);
+  const formula=spellCastHealingDice(id) || spellCastHealingFormula(id,level);
   const max=formula && features.supreme ? formula.replace(/(\d+)d(\d+)/gi,(_,n,d)=>String(Number(n)*Number(d))) : "";
   const bonus=features.disciple ? 2+level : 0;
   const self=features.healer ? 2+level : 0;
@@ -35,6 +36,24 @@ export function lifeRepeat(card,id,slot) {
   const level=Math.min(9,Math.max(berry?1:3,Math.trunc(Number(slot)) || 0));
   const bonus=features.disciple ? 2+level : 0;
   const fixed=berry && bonus ? 1 : !berry && features.supreme ? 12 : null;
+  return bonus || fixed ? {bonus,fixed} : null;
+}
+
+// A turn or an entry into the spirit's area is a new heal, never a new cast.
+export function lifeReminderSpell(resolution) {
+  if (resolution?.mode!=="manual-heal" || resolution.activation?.resolutionData?.temporaryHp) return "";
+  if (resolution.effect?.spellId==="regenerate") return "regenerate";
+  return ["phb2014-aura-di-vita","xanathar-spirito-guaritore"].includes(resolution.activation?.spellId) ? resolution.activation.spellId : "";
+}
+
+export function lifeReminder(card,resolution) {
+  const id=lifeReminderSpell(resolution);
+  const features=id && lifeDomain(card);
+  if (!features) return null;
+  const spirit=id==="xanathar-spirito-guaritore";
+  const level=Math.min(9,Math.max(spirit?2:id==="regenerate"?7:4,Math.trunc(Number(resolution.slotLevel)) || 0));
+  const bonus=features.disciple ? 2+level : 0;
+  const fixed=spirit && features.supreme ? 6*(level-1) : null;
   return bonus || fixed ? {bonus,fixed} : null;
 }
 

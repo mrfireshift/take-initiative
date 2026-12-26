@@ -54,7 +54,7 @@ Suddividere i lotti in parti verificabili quando una meccanica coinvolge più fl
 | CH5a | Completato | Vita. Distribuzione di 30 PF al 6° con un solo Annulla. |
 | CH5b | Completato | Discepolo della Vita, Guaritore Benedetto e Guarigione Suprema al lancio. |
 | CH5c | Completato | Bacche Benefiche e Aura di Vitalità. |
-| CH5d | Aperto | Rigenerazione, Spirito Guaritore e Aura di Vita. |
+| CH5d | Completato | Rigenerazione, Spirito Guaritore e Aura di Vita. |
 | CH5e | Aperto | Cure dipendenti dai danni. |
 | CH6 | Aperto | Conoscenza, Natura e Inganno. Durate, bersagli, concentrazione e comandi. |
 | CH7 | Aperto | Guerra, Tempesta e Luce. Azioni, reazioni, danni, resistenze e aure. |
@@ -131,3 +131,9 @@ Per Parola Guaritrice, Cura Ferite, Preghiera di Guarigione, le due forme di mas
 Discepolo della Vita si applica al consumo di ogni bacca, per 4 PF con uno slot di 1° secondo il [Sage Advice Compendium 2014](https://www.dndbeyond.com/sources/dnd/sac/sage-advice-compendium). Per Aura di Vitalità ogni azione bonus cura 2d6 più il bonus dello slot usato, anche se superiore al 3°. Con Guarigione Suprema il valore dei dadi è già 12. Il totale nell’azione mostra il bonus automatico. Nessuna delle due attivazioni ripete Guaritore Benedetto.
 
 [Prove di risoluzione delle attivazioni](../../test/spellActiveResolutionExecution.test.js), suite e build delle due versioni. Nel VTT l’aura lanciata con slot di 4° porta il bersaglio da 5 a 23 PF. Il lanciatore rimane a 5 PF. Confrontati il comando e le tre schede prima e dopo.
+
+## CH5d · Cure periodiche
+
+Rigenerazione calcola i benefici del lancio una volta. Per le cure successive il promemoria legge il livello dello slot dall’effetto e riconosce l’incantesimo anche sull’istanza principale. A inizio turno applica Discepolo della Vita ai PF correnti, senza ripetere Guaritore Benedetto. Lo stesso criterio vale per Spirito Guaritore e Aura di Vita, con i rispettivi vincoli. Per lo spirito, Guarigione Suprema usa il massimo dei d6 dello slot. Ignora conserva i PF.
+
+[Prove di lancio, turno e Annulla](../../test/tempHpIntegration.test.js) e [promemoria di zona](../../test/reminderResolutionCore.test.js), suite e build delle due versioni. Prova VTT di Rigenerazione di 7° con Guarigione Suprema. Un totale base di 47 porta il bersaglio da 5 a 61 PF e il Chierico da 5 a 14. Verificate le anteprime e le schede multiclasse.

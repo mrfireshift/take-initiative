@@ -733,6 +733,34 @@ test("Alter Self: an action swaps the form, one at a time; the spell and the con
   assert.deepEqual([instancesOf(CASTER), spellOf(CASTER, "alter-self")], [[], undefined], "the swapped form ends with the spell");
 });
 
+test("CH5d · Rigenerazione di 8°, un solo Guaritore Benedetto, turno con PF aggiornati e Annulla", async () => {
+  const initiativeCard = { characterBuild: [{ classId: "chierico", level: 15, subclassId: "chierico-dominio-della-vita" }] };
+  await resetScene([token(CASTER, 5, 30, { initiativeCard }), token("hero", 5, 80)]);
+  await castWith("regenerate", 8, ["hero"], { castHealingValue: 30 });
+  assert.deepEqual([meta("hero").hp, meta(CASTER).hp], [45, 15]);
+  const notice = regenerateNotice();
+  assert.equal(notice.resolution.slotLevel, 8);
+  assert.equal(notice.resolution.effect?.spellId, "regenerate",JSON.stringify(notice.resolution));
+  assert.equal(notice.resolution.source?.id, CASTER,JSON.stringify(notice.resolution));
+  meta("hero").hp = 42;
+  const applied = await resolveReminder({ notice, outcome: "apply", damageRoll: "1", sceneEpoch: currentSceneEpoch() });
+  assert.equal(applied.status, "applied");
+  await convergeDeferredEffectsHistory();
+  assert.deepEqual([meta("hero").hp, meta(CASTER).hp], [53, 15]);
+  assert.equal(regenerateNotice(), null);
+  await undoLast();
+  assert.deepEqual([meta("hero").hp, meta(CASTER).hp], [42, 15]);
+});
+
+test("CH5d · alla rimozione del lancio tornano indietro entrambe le cure", async () => {
+  const initiativeCard = { characterBuild: [{ classId: "chierico", level: 13, subclassId: "chierico-dominio-della-vita" }] };
+  await resetScene([token(CASTER, 5, 30, { initiativeCard }), token("hero", 5, 80)]);
+  await castWith("regenerate", 7, ["hero"], { castHealingValue: 22 });
+  assert.deepEqual([meta("hero").hp, meta(CASTER).hp], [36, 14]);
+  await undoLast();
+  assert.deepEqual([meta("hero").hp, meta(CASTER).hp, instancesOf("hero")], [5, 5, []]);
+});
+
 const regenerateNotice = (itemId = "hero", round = 1) => {
   const state = sceneState.metadata[STATE_KEY];
   const index = state.order.indexOf(itemId);

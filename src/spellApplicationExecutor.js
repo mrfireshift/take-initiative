@@ -55,7 +55,7 @@ import {
   spellDamageTypes,
 } from "./spellDamageDefenseCore.js";
 import { evasionForItem, featResistanceBypassForItem } from "./damageDefensesCore.js";
-import { lifeRepeat } from "./clericHealing.js";
+import { lifeRepeat, lifeCast, lifeDomain, applyLifeCast, healed } from "./clericHealing.js";
 import { spellCastHealingDice, spellCastTemporaryHpAmount, spellCastTemporaryHpRule } from "./spellTemporaryHpRules.js";
 import {
   resolveZeroHPUnconsciousAction,
@@ -630,24 +630,33 @@ async function preparedInstanceIsCurrent(casterId, activeConcentration, spellId)
 // CAP-REPEAT-HEAL: the healing of the cast of a tracked spell (Regenerate), in the command of its pill. The HP write
 // is an hp:set: the coordinator empties the death saves of a PC back above 0 HP and ends its automatic Privo di sensi
 // (a metadata patch left Privo di sensi on).
-async function buildCastHealingMutation({ spell, phase = "", targetIds = [], value = undefined } = {}) {
+async function buildCastHealingMutation({ spell, casterId, slotLevel, phase = "", targetIds = [], value = undefined } = {}) {
   if (!spellCastHealingDice(spell?.id) || phase === "prepare") return { operations: [] };
   const amount = Math.floor(Number(value));
   if (value === undefined || value === "" || !Number.isFinite(amount) || amount < 0) throw new Error("spell-healing-required");
   const ids = Array.from(new Set((targetIds || []).filter(Boolean)));
-  const items = ids.length ? await OBR.scene.items.getItems(ids) : [];
-  const updates = [];
+  const items = ids.length ? await OBR.scene.items.getItems([...new Set([...ids, casterId].filter(Boolean))]) : [];
+  const metaOf = item => item?.metadata?.[`${ID}/meta`] || {};
+  const caster = items.find(item => item.id === casterId);
+  const cast = lifeCast(lifeDomain(metaOf(caster).initiativeCard), spell.id, slotLevel);
+  const entries = [];
   for (const item of items) {
-    const meta = item?.metadata?.[`${ID}/meta`] || {};
+    if (!ids.includes(item.id)) continue;
+    const meta = metaOf(item);
     if (!Object.prototype.hasOwnProperty.call(meta, "hp") || !Object.prototype.hasOwnProperty.call(meta, "hpMax")) continue;
-    const change = calculateQuickHPChange({ mode: QUICK_HP_MODES.HEAL, value: amount, hp: meta.hp, hpMax: meta.hpMax, tempHp: meta.tempHp });
+    entries.push({ item, change: healed(meta, amount) });
+  }
+  applyLifeCast(entries, caster, metaOf, cast);
+  const updates = [];
+  for (const {item, change} of entries) {
+    const meta = metaOf(item);
     if (!change.changed) continue;
     updates.push({
       itemId: item.id,
       hp: change.afterHP,
       hpMax: change.hpMax,
       tempHp: change.afterTempHp,
-      hpIntent: { mode: QUICK_HP_MODES.HEAL, amount, eventId: `cast-healing:${spell.id}:${item.id}` },
+      hpIntent: { mode: QUICK_HP_MODES.HEAL, amount: change.requested, eventId: `cast-healing:${spell.id}:${item.id}` },
       expectedHP: metadataSnapshot(meta, "hp"),
       expectedHPMax: metadataSnapshot(meta, "hpMax"),
     });
@@ -2931,7 +2940,7 @@ export async function executeSpellApplication({
     choiceValue: selectedChoice,
   });
   const castHealing = await buildCastHealingMutation({
-    spell,
+    spell, casterId, slotLevel: intent.persistedCastContext?.slotLevel ?? castContext?.slotLevel,
     phase: applicationPlan.phasePlan?.phase,
     targetIds: intent.subjects,
     value: castHealingValue,
