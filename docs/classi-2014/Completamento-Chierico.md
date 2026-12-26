@@ -80,7 +80,8 @@ Suddividere i lotti in parti verificabili quando una meccanica coinvolge più fl
 | CH8d | Completato | Tomba. Massimo delle cure a 0 PF. |
 | CH8e | Completato | Tomba. Occhi della Tomba. |
 | CH8f | Completato | Tomba. Verso la Tomba sugli attacchi. |
-| CH8g | Aperto | Tomba. Verifica delle magie e delle descrizioni. |
+| CH8g | Completato | Tomba. Incantesimi al lancio. |
+| CH8g2 | Aperto | Tomba. Incantesimi già attivi. |
 | CH8h | Aperto | Tomba. Sentinella alla Porta della Morte. |
 | CH8i | Aperto | Tomba. Custode delle Anime. |
 | CH9 | Aperto | Ordine, Pace e Crepuscolo, compresa la variante del tavolo. |
@@ -311,3 +312,9 @@ L’azione consuma un uso (modificatore di Saggezza, minimo uno, riposo lungo) e
 L’azione di Incanalare richiede un’altra creatura visibile entro 9 m. Accecato la impedisce. La maledizione scade alla fine del prossimo turno del Chierico. Nelle console degli attacchi, il primo colpo del Chierico o di un alleato applica la vulnerabilità ai tipi di danno del colpo, anche su un critico. Il calcolo conserva immunità, resistenze e priorità dei modificatori. L’effetto termina anche se il danno è zero. Un mancato, un TS e un attaccante ostile lo conservano.
 
 [Prove di attacco](../../test/clericPath.test.js), suite e build delle due versioni. Nel VTT verificati 5 danni taglienti diventati 10 e fine dell’effetto.
+
+## CH8g · Verso la Tomba al lancio
+
+Il pannello degli incantesimi e il registro distinguono il colpo diretto dagli effetti ulteriori. Solo la scheggia di Coltello di Ghiaccio ha vulnerabilità, l’esplosione conserva il proprio TS. Freccia Acida mancata conserva la maledizione e dimezza normalmente. Nel pannello la vulnerabilità usa lo stesso controllo delle altre difese. Verificata anche la descrizione di Cerchio di Mortalità.
+
+[Prove di lancio](../../test/clericPath.test.js) e [attacchi dei mostri](../../test/bossActionExecutionCore.test.js), suite e build delle due versioni. Nel VTT verificati anteprima e applicazione di Dardo Tracciante da 18 a 8 PF.

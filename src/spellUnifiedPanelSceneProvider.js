@@ -50,6 +50,8 @@ import { pendingSpellZoneTriggerActivations } from "./spellZoneTriggerCore.js";
 import { turbineSizeFromToken } from "./xanatharTurbineCore.js";
 import { magicMissileTargetGuard } from "./magicMissileCore.js";
 import { magicalDamageDefensesForItem } from "./spellDamageDefenseCore.js";
+import { GRAVE_PATH } from "./clericOptions.js";
+import { graveAttack } from "./damageDefensesCore.js";
 import { hasEmissary, emissaryProtects } from "./redemptionEmissary.js";
 import { evasionForItem, featResistanceBypassForItem } from "./damageDefensesCore.js";
 import { DECEIT } from "./rogueOptions.js";
@@ -394,6 +396,9 @@ async function getAllSpellTargetCandidates(obr, spellId = "") {
   const actor=rangers.find(r=>r.id===getTrackerBaseItemId(currentInitiativeActorId(state)));
   return candidates.map(item=>{
     const row=targetCandidate(item,dpi);
+    const conditions=item.metadata?.[META_KEY]?.conditions;
+    if (row && (Array.isArray(conditions)?conditions:conditions?.instances)?.some(c=>c.effectId===GRAVE_PATH && c.active!==false))
+      row.graveSources=candidates.filter(c=>graveAttack(c,item,META_KEY)).map(c=>c.id);
     if (row && hasEmissary(item)) row.emissarySources=candidates.filter(c=>emissaryProtects(item,c)).map(c=>c.id);
     return actor && explorerAdvantage(actor,item,state)?{...row,uaFirst:actor.id}:row;
   });

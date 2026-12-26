@@ -114,6 +114,19 @@ test("BA7a2 · il boss sotto Protettori Ancestrali dimezza i danni di attacco a 
   assert.equal(plan({sourceItem:actor}).change.afterHP,35);
 });
 
+test("CH8g · il mostro alleato sfrutta Verso la Tomba su entrambi i tipi di danno",()=>{
+  const actor=source(),victim=target();
+  actor.metadata[META].attitude="enemy";
+  victim.metadata[META].conditions={instances:[{id:"curse",active:true,sourceId:"priest",mechanics:{graveSide:"enemy"},
+    effectId:"chierico-dominio-della-tomba-incanalare-divinita-verso-la-tomba"}]};
+  const result=plan({sourceItem:actor,targetItem:victim});
+  assert.equal(result.change.afterHP,10);
+  assert.deepEqual(result.operations.find(op=>op.type==="condition:remove-instances").removals,[{itemId:"dars",instanceId:"curse"}]);
+  const save=plan({sourceItem:actor,targetItem:victim,action:blizzard,outcome:"failed",componentAmounts:{bludgeoning:9,cold:9},manualConfirmed:true});
+  assert.equal(save.change.afterHP,42);
+  assert.ok(!save.operations.some(op=>op.type==="condition:remove-instances"));
+});
+
 import { appendVengeance } from "../src/ancestralVengeance.js";
 import { damageReactionVisuals } from "../src/partyResults.js";
 

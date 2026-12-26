@@ -92,7 +92,7 @@ import {
   spellDamagePartsDefenses,
   spellDamageTypes,
 } from "./spellDamageDefenseCore.js";
-import { evasionFactor, evasionForItem, featResistanceBypassForItem } from "./damageDefensesCore.js";
+import { graveHit, evasionFactor, evasionForItem, featResistanceBypassForItem } from "./damageDefensesCore.js";
 import { planStabilizeTarget, returnFromDeathCondition, STABILIZE_SPELL_ID_SET } from "./stabilizeSpellRules.js";
 import { spellEffectConditionOptions } from "./spellEffectCore.js";
 import {
@@ -487,7 +487,7 @@ function magicMissileHPEntries(command, items, allItems = items) {
 function spellHpDefenseRows(hp, spell, item) {
   return spellDamageDefenseRows({
     types: Array.isArray(hp?.damageTypes) ? hp.damageTypes : spellDamageTypes(spell?.id),
-    defenses: magicalDamageDefensesForItem(item, META_KEY, { source:hp?.damageSource, bypass: hp?.resistanceBypass }),
+    defenses: magicalDamageDefensesForItem(item, META_KEY, { grave:!hp?.gravePrimary && hp?.graveTarget===item.id, source:hp?.damageSource, bypass: hp?.resistanceBypass }),
     ignoredTypes: hp?.ignoredDefenses?.[text(item?.id)],
   });
 }
@@ -513,7 +513,7 @@ function spellHpDamagePartRows(hp, item) {
 function spellPrimaryHitDefenseRows(hp, primaryHit, item) {
   return spellDamageDefenseRows({
     types: Array.isArray(hp?.primaryDamageTypes) ? hp.primaryDamageTypes : spellCastPrimaryHitTypes(primaryHit),
-    defenses: magicalDamageDefensesForItem(item, META_KEY, { source:hp?.damageSource, bypass: hp?.resistanceBypass }),
+    defenses: magicalDamageDefensesForItem(item, META_KEY, { grave:hp?.gravePrimary && hp?.graveTarget===item.id, source:hp?.damageSource, bypass: hp?.resistanceBypass }),
     ignoredTypes: hp?.ignoredDefenses?.[text(item?.id)],
   });
 }
@@ -582,7 +582,7 @@ function hpEntries({ command, items, allItems = items, spell, prismaticSprayPlan
         parts: spellHpDamageParts(hp) || [{ type: reactionTypes[0], amount }],
         factor: factorName,
         defenseFor: (type) => (!spellHpDamageParts(hp) && reactionTypes.length > 1 ? null : spellDamageDefenseApplied(spellDamageDefenseRows({
-          types: [type], defenses: magicalDamageDefensesForItem(item, META_KEY, { source:hp?.damageSource, bypass: hp?.resistanceBypass }), ignoredTypes: hp?.ignoredDefenses?.[targetId] }))),
+          types: [type], defenses: magicalDamageDefensesForItem(item, META_KEY, { grave:!hp?.gravePrimary && hp?.graveTarget===item.id, source:hp?.damageSource, bypass: hp?.resistanceBypass }), ignoredTypes: hp?.ignoredDefenses?.[targetId] }))),
         reactions: (Array.isArray(hp?.damageReactions) ? hp.damageReactions : []).filter((row) => damageReactionAppliesTo(row, targetId)),
       });
       const reactionRecords = reacted ? reacted.records.map((record) => ({ id: targetId, ...record })) : [];
@@ -1532,7 +1532,7 @@ async function buildPlan(command, runtime) {
   // Lot F7-2 of docs/STUDIO_TALENTI.md: the resistances the caster's spells ignore, read from its card (never from the
   // request), for every defense of this cast (hp.resistanceBypass), as the panel's preview counts them.
   if (command?.hp && typeof command.hp === "object") {
-    command = { ...command, hp: { ...command.hp, damageSource:caster ? {id:caster.id,creatureKey:creatureKey(caster)} : null,
+    command = { ...command, hp: { ...command.hp, graveTarget:null, gravePrimary:false, damageSource:caster ? {id:caster.id,creatureKey:creatureKey(caster)} : null,
       resistanceBypass: featResistanceBypassForItem(caster, META_KEY, { spell: true }) } };
   }
   let bossActionProfile = null;
@@ -2612,6 +2612,14 @@ async function buildPlan(command, runtime) {
     command=foe.command;
     effectOperations.push(...foe.operations);
     effectSubjectIds.push(casterId);
+  }
+  // Resolve only the immediate attack. A miss can still deal acid damage and Ice Knife has a separate save.
+  if (command.hp && foeTarget && (primary || attackResolution)) {
+    const spent=graveHit(caster,liveById.get(foeTarget),META_KEY,primary ? command.hp.primaryAttackOutcome : attackResolution.outcome);
+    if (spent.length) {
+      command={...command,hp:{...command.hp,graveTarget:foeTarget,gravePrimary:primary}};
+      effectOperations.push(...spent);
+    }
   }
   const prevented=[];
   const entries = hpEntries({

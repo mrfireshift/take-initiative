@@ -26,6 +26,44 @@ const apply=async(outcome="hit")=>{
   const plan=buildPcAttackMutation({...options(outcome),componentAmounts:{c1:5},attackInstanceId:"grave-"+outcome});
   effects.requireAppliedEffectsMutation(await effects.runEffectsMutation(plan.operations,plan.options));
 };
+const {buildSpellUnifiedPanelContract}=await import("../src/spellUnifiedPanelCore.js");
+const {buildSpellAreaResolutionCommand}=await import("../src/spellAreaResolutionCommandCore.js");
+const {executeSpellAreaResolution}=await import("../src/spellAreaResolutionExecutor.js");
+
+async function cast(spellId,attackOutcome,extra={}) {
+  const contract=buildSpellUnifiedPanelContract({spellId,phase:"cast"});
+  const command=buildSpellAreaResolutionCommand({contract,spellId,phase:"cast",casterId:"a",slotLevel:2,
+    targetIds:["b"],attackOutcome,hpAmount:10,validateSpatial:false,...extra});
+  assert.ok(command.valid,JSON.stringify(command.errors));
+  const result=await executeSpellAreaResolution(command,{isCurrent:()=>true,syncHPVisuals:async()=>{},
+    emitMatchedSpellVisual:async()=>{},getInitiativeActorId:async()=>"a"});
+  assert.equal(result.status,"applied",JSON.stringify(result.errors));
+}
+test("CH8g · Freccia Acida mancata conserva la maledizione, Dardo Tracciante la consuma",async()=>{
+  await setup();
+  await use();
+  await cast("acid-arrow","miss");
+  assert.equal(meta("b").hp,25);
+  assert.ok(marked());
+  await cast("guiding-bolt","hit");
+  assert.equal(meta("b").hp,5);
+  assert.ok(!marked() && !active());
+  await history.undoHistoryThrough((await history.getHistoryEntries()).at(-1).id,{sceneEpoch:currentSceneEpoch()});
+  assert.ok(marked() && active());
+  assert.equal(meta("b").hp,25);
+});
+test("CH8g · Coltello di Ghiaccio, solo il colpo diretto porta la vulnerabilità",async()=>{
+  await setup();
+  await use();
+  const spellId="xanathar-coltello-di-ghiaccio",targetIds=["b","a"];
+  const placement={status:"confirmed",spellId,ruleId:spellId+":cast",casterId:"a",
+    preview:{start:{x:0,y:0},end:{x:3,y:0},gridOrigin:{x:0,y:0},targetIds}};
+  await cast(spellId,"hit",{targetIds,primaryTargetId:"b",primaryDamageAmount:7,
+    placement,outcomes:{b:"failed",a:"failed"}});
+  assert.equal(meta("b").hp,6);
+  assert.equal(meta("a").hp,20);
+  assert.ok(!marked());
+});
 const marked=()=>graveAttack(items[0],items[2],key);
 const active=()=>meta("c").classFeatureState.instances.some(c=>c.featureId===GRAVE_PATH && c.active!==false);
 test("CH8f · solo il primo colpo alleato, con rimozione sulla fonte e Annulla",async()=>{

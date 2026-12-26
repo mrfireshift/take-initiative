@@ -220,6 +220,8 @@ export function graveHit(attacker,target,key,outcome) {
   return removals.length ? [{type:"condition:remove-instances",removals}] : [];
 }
 
+export const GRAVE_VULNERABILITY=Object.freeze({vulnerabilities:Object.freeze(DAMAGE_TYPES.map(t=>t.id))});
+
 export function attackDefensesFor(defenses,attacker,target,metaKey,bypassedPhysical=[],source=attacker) {
   const ward=protectedByAncestors(attacker,target,metaKey) || emissaryProtects(target,source);
   const cursed=graveAttack(attacker,target,metaKey);
@@ -229,7 +231,7 @@ export function attackDefensesFor(defenses,attacker,target,metaKey,bypassedPhysi
   const base=bypassedPhysical.length ? {...defenses,immunities:(defenses.immunities || []).filter(keep),
     resistances:(defenses.resistances || []).filter(keep)} : defenses;
   return mergeDamageDefenses(base,ward ? SPELL_DAMAGE_RESISTANCE : {},
-    cursed ? {vulnerabilities:DAMAGE_TYPES.map(t=>t.id)} : {});
+    cursed ? GRAVE_VULNERABILITY : {});
 }
 
 // The defenses against a spell's damage: a creature that resists spells resists every type, unless it is immune.

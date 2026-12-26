@@ -23,7 +23,8 @@ import {
   spellDamagePartsAfterDefense,
   spellPanelDamageTypes,
 } from "./spellDamageDefenseCore.js";
-import { mergeDamageDefenses, SPELL_DAMAGE_RESISTANCE, evasionFactor, RESISTANCE_VULNERABILITY, withResistanceBypass } from "./damageDefensesCore.js";
+import { getSpellAttackResolution } from "./spellAttackResolutionCore.js";
+import { GRAVE_VULNERABILITY, mergeDamageDefenses, SPELL_DAMAGE_RESISTANCE, evasionFactor, RESISTANCE_VULNERABILITY, withResistanceBypass } from "./damageDefensesCore.js";
 import { PREY_NOTE } from "./rangerSlayerDefense.js";
 import { explorerHint, greaterSaveHint } from "./rangerRevised.js";
 import { fearSpellHint, beguilingSpellHint, countercharmSpellHint } from "./rangerHunterDefense.js";
@@ -337,6 +338,7 @@ function normalizeTargetCandidates(
       tempHp: Math.max(0, Math.floor(Number(candidate?.tempHp) || 0)),
       sharedHpSourceId: asText(candidate?.sharedHpSourceId),
       ...(candidate?.magicMissileGuard ? { magicMissileGuard: clone(candidate.magicMissileGuard) } : {}),
+      ...(candidate?.gravePrimary ? {gravePrimary:true} : {}),
       ...(candidate?.damageDefenses ? { damageDefenses: clone(candidate.damageDefenses) } : {}),
       ...(candidate?.evasion === true ? { evasion: true } : {}),
       ...(candidate?.uaFirst?{uaFirst:candidate.uaFirst}:{}),
@@ -699,7 +701,7 @@ function hpPreviewFor(
 function primaryHitDefenseRows(candidate, session, primaryHit) {
   return spellDamageDefenseRows({
     types: spellCastPrimaryHitTypes(primaryHit),
-    defenses: candidate.damageDefenses,
+    defenses: candidate.gravePrimary ? mergeDamageDefenses(candidate.damageDefenses,GRAVE_VULNERABILITY) : candidate.damageDefenses,
     ignoredTypes: session?.ignoredDefenses?.[candidate.key],
   });
 }
@@ -1276,11 +1278,17 @@ export function buildUnifiedPanelViewModel({
   const casterCandidate = (Array.isArray(targetCandidates) ? targetCandidates : [])
     .find((candidate) => asText(candidate?.key || candidate?.value) === asText(session?.casterId));
   const casterBypass = casterCandidate?.resistanceBypass || [];
-  const bypassedCandidates = Array.isArray(targetCandidates) && (casterBypass.length || targetCandidates.some(c=>c?.emissarySources))
-    ? targetCandidates.map((candidate) => (candidate?.damageDefenses
-      ? { ...candidate, damageDefenses: withResistanceBypass(candidate.emissarySources?.includes(session?.casterId)
-        ? mergeDamageDefenses(candidate.damageDefenses,SPELL_DAMAGE_RESISTANCE) : candidate.damageDefenses, casterBypass) } : candidate))
-    : targetCandidates;
+  const direct=getSpellAttackResolution(contract?.spell,session?.attackOutcome || session?.variant);
+  const bypassedCandidates = Array.isArray(targetCandidates) && (casterBypass.length || targetCandidates.some(c=>c?.emissarySources || c?.graveSources))
+    ? targetCandidates.map(candidate=>{
+      if (!candidate?.damageDefenses) return candidate;
+      const cursed=candidate.graveSources?.includes(session?.casterId);
+      const base=candidate.emissarySources?.includes(session?.casterId)
+        ? mergeDamageDefenses(candidate.damageDefenses,SPELL_DAMAGE_RESISTANCE) : candidate.damageDefenses;
+      return {...candidate,damageDefenses:withResistanceBypass(cursed && direct?.outcome==="hit"
+        ? mergeDamageDefenses(base,GRAVE_VULNERABILITY) : base,casterBypass),
+        ...(cursed && spellCastPrimaryHit(contract?.spell?.id) ? {gravePrimary:true} : {})};
+    }) : targetCandidates;
   const allCandidates = normalizeTargetCandidates(
     bypassedCandidates,
     selectedTargetIds,
