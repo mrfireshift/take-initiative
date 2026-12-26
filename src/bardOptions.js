@@ -3,6 +3,8 @@ import { proficiencyBonusForLevel, totalCharacterLevel } from "./abilityModifier
 export const CREATION="bardo-collegio-della-creazione";
 export const MOTE=CREATION+"-granello-di-potenziale";
 export const CREATE_ITEM=CREATION+"-compimento-della-creazione";
+export const ANIMATE_ITEM=CREATION+"-creazione-animata";
+export const creationMinimum=id=>id===ANIMATE_ITEM?3:2;
 export const CRESCENDO=CREATION+"-crescendo-creativo";
 
 export function creationSlots(slots,minimum=2) {
@@ -19,10 +21,11 @@ export function creationPayment(options,value) {
 
 export function creationUse(feature,card,daily,slots,level,pact) {
   const hours=proficiencyBonusForLevel(totalCharacterLevel(card.characterBuild));
-  const result={...feature,duration:{rounds:600*hours}};
+  const result=feature.id===ANIMATE_ITEM ? feature : {...feature,duration:{rounds:600*hours}};
+  const minimum=creationMinimum(feature.id);
   if (daily && level==null && !pact) return result;
-  const slot=creationSlots(slots).find(s=>s.slotLevel===level && s.slotPact===pact);
-  if (daily || !slot) throw new Error("Controlla l’uso gratuito o scegli uno slot disponibile di almeno 2° livello.");
+  const slot=creationSlots(slots,minimum).find(s=>s.slotLevel===level && s.slotPact===pact);
+  if (daily || !slot) throw new Error("Controlla l’uso gratuito o scegli uno slot disponibile di almeno "+minimum+"° livello.");
   return {...result,resourceCosts:[{poolId:slot.value,amount:1}]};
 }
 

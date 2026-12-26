@@ -212,12 +212,15 @@ test("Creazione Animata acts on the object selected within 9 m, never on the Bar
   await assert.rejects(activateClassFeature({ sourceId: "maker", featureId: ANIMATING, targetIds: ["far"] }), /fuori portata/);
   assert.equal(events.length, 0);
   assert.deepEqual(instances("maker"), []);
+  scene.metadata[ID+"/state"].current = 2;
   selection = ["maker", "chair"];
   await activateClassFeature({ sourceId: "maker", featureId: ANIMATING });
   await until(() => events.length === 1);
   assert.deepEqual([events[0].targetIds, clips(events[0])], [["chair"], ["f-voice-B", "f-animate-B", "f-dance-B"]]);
   assert.deepEqual(meta("chair").conditions.instances.map((entry) => entry.condition), ["Creazione Animata"]);
   assert.deepEqual(meta("maker").conditions?.instances || [], []);
+  scene.metadata[ID+"/state"].current = 3;
+  rested("maker");
 });
 
 test("Virtuosismo Difensivo from the console closes the guard on the Bard, not on the creature hit", async () => {

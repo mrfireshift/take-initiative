@@ -6,7 +6,7 @@ import { SHIELD } from "./monkOptions.js";
 import { sunShieldOff } from "./monkDefenseCore.js";
 import { monkBonusPlan } from "./monkTurn.js";
 import { TIRELESS } from "./rangerOptions.js";
-import { CREATE_ITEM, creationSlots, creationPayment } from "./bardOptions.js";
+import { ANIMATE_ITEM, creationMinimum, CREATE_ITEM, creationSlots, creationPayment } from "./bardOptions.js";
 import { featureVisualHint } from "./featureScores.js";
 import { PRIMEVAL } from "./rangerAwareness.js";
 import { HUNTER_SENSE } from "./rangerHunterSense.js";
@@ -52,11 +52,14 @@ export function featureChoices(feature,state,context) {
     (v,actor,targetIds)=>targetIds.length!==1?invalid(oneTarget)
       :activate(actor,{targetIds,visibleTarget:true,protectedTarget:v.protectedTarget===true}),
     {selectionTargets:true,resetOnTarget:["visibleTarget","protectedTarget"],disabledReason:remaining});
-  if(id===CREATE_ITEM) {
-    const slots=remaining?creationSlots(context.spellSlots || []):[];
-    return choiceForm(remaining?"Spendi lo slot":"Crea",remaining?[selectChoice("creationSlot","Slot",slots.map(s=>[s.value,s.label]))]:[],
-      featureVisualHint(id),(v,actor)=>activate(actor,remaining?creationPayment(slots,v.creationSlot):{}),
-      {disabledReason:remaining && !slots.length?"Nessuno slot disponibile di almeno 2° livello.":""});
+  if(id===CREATE_ITEM || id===ANIMATE_ITEM) {
+    const animate=id===ANIMATE_ITEM, minimum=creationMinimum(id);
+    const slots=remaining?creationSlots(context.spellSlots || [],minimum):[];
+    return choiceForm(remaining?"Spendi lo slot":animate?"Anima":"Crea",remaining?[selectChoice("creationSlot","Slot",slots.map(s=>[s.value,s.label]))]:[],
+      animate?"Seleziona un oggetto non magico entro 9 m, al massimo Grande, non indossato né trasportato.":featureVisualHint(id),
+      (v,actor,ids)=>animate && ids.length!==1?invalid("Seleziona un solo oggetto."):
+        activate(actor,{...(animate?{targetIds:ids}:{}),...(remaining?creationPayment(slots,v.creationSlot):{})}),
+      {selectionTargets:animate,disabledReason:remaining && !slots.length?"Nessuno slot disponibile di almeno "+minimum+"° livello.":""});
   }
   if(id===PRIMEVAL) {
     if(active) {

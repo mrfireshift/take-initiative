@@ -3,7 +3,7 @@ import { warlockPact } from "./warlockPact.js";
 import { STROKE, strokeCheck } from "./rogueLuck.js";
 import { PROTECT, INVEST, REBUKE, pactIntervention } from "./warlockLinks.js";
 import { camouflagePill } from "./rangerCamouflage.js";
-import { CREATE_ITEM, creationUse, MOTE, MAGICAL_INSPIRATION, magicDieNote } from "./bardOptions.js";
+import { ANIMATE_ITEM, CREATE_ITEM, creationUse, MOTE, MAGICAL_INSPIRATION, magicDieNote } from "./bardOptions.js";
 import { WHISPER_MANTLE, shadowCount, shadowPool, TERROR, SHADOW_LORE, WHISPER_BLADES, whisperBladeBlock } from "./bardWhispers.js";
 import { FLOURISH } from "./bardSwords.js";
 import { COMBAT_INSPIRATION, COUNTERCHARM, PERFORMANCE, MAJESTY, UNBREAKABLE, silenced } from "./bardSongs.js";
@@ -3413,6 +3413,13 @@ export async function resolvePactIntervention({ sourceId, featureId, damage, met
 
 // Old sheets may hold multiple uses. Retire only this Ranger’s marks, even
 // when a marked token is gone. The rest command also owns the resource reset.
+function replaceAnimatedItem(state) {
+  const prior=normalizeClassFeatureState(state).instances.filter(i=>i.featureId===ANIMATE_ITEM);
+  for (const i of prior) state=planClassFeatureDeactivation(state,i.instanceId).state;
+  return {state,operations:prior.length?[{type:"condition:remove-parent-effects",conditionTypes:["class-feature"],
+    parentEffectIds:prior.map(i=>i.instanceId)}]:[]};
+}
+
 function endPrey(state) {
   const prior=normalizeClassFeatureState(state).instances.filter(i=>i.featureId===PREY);
   const endPreyIds=prior.map(i=>i.instanceId);
@@ -3520,7 +3527,7 @@ export async function activateClassFeature({
     duration:{rounds:null},effectPlan:{kind:"none"},resourceCosts:[{poolId:shadowPool.id,amount:1}]};
   if (feature.id===WHISPER_MANTLE && !captureShadow && !shadowCount(sourceItem))
     throw new Error("Non hai un’ombra da usare.");
-  if (feature.id===CREATE_ITEM) {
+  if (feature.id===CREATE_ITEM || feature.id===ANIMATE_ITEM) {
     const state=getClassFeatureState(sourceItem);
     feature=creationUse(feature,profile,classFeatureResourceStatus(feature,profile,state).ready,
       spellSlotStatus(profile.characterBuild,state.resources),slotLevel,slotPact);
@@ -3952,7 +3959,7 @@ export async function activateClassFeature({
   }
   if (feature.id===COUNTERCHARM && silenced(conditionInstancesForMeta(sourceItem.metadata?.[META_KEY])))
     throw new Error("Non puoi esibirti nel silenzio.");
-  if (presence || feature.id===CREATE_ITEM || (feature.id===WHISPER_MANTLE && !captureShadow) || feature.id===SHADOW_LORE || feature.id===COUNTERCHARM || (feature.id===GAZE && renewInstanceId) || feature.id===CONQUERING || feature.id===CONQUEROR || feature.id===ANGEL || feature.id===ABJURE || feature.id===ELDER || feature.id===VINES || feature.id===NIMBUS || turnsCreatures(feature.id) || feature.id===WATCHERS_WILL || feature.id===SACRED_WEAPON || feature.id===DIVINE_SENSE || feature.id===TIRELESS || feature.id===HUNTER_SENSE || feature.id===PORTAL || feature.id===PRIMEVAL || feature.id===AWARENESS || feature.id===BOLSTER || feature.id===EYE || feature.id===PANACHE || feature.id===PSYCHIC_WHISPERS || feature.id===VEIL) {
+  if (presence || feature.id===CREATE_ITEM || feature.id===ANIMATE_ITEM || (feature.id===WHISPER_MANTLE && !captureShadow) || feature.id===SHADOW_LORE || feature.id===COUNTERCHARM || (feature.id===GAZE && renewInstanceId) || feature.id===CONQUERING || feature.id===CONQUEROR || feature.id===ANGEL || feature.id===ABJURE || feature.id===ELDER || feature.id===VINES || feature.id===NIMBUS || turnsCreatures(feature.id) || feature.id===WATCHERS_WILL || feature.id===SACRED_WEAPON || feature.id===DIVINE_SENSE || feature.id===TIRELESS || feature.id===HUNTER_SENSE || feature.id===PORTAL || feature.id===PRIMEVAL || feature.id===AWARENESS || feature.id===BOLSTER || feature.id===EYE || feature.id===PANACHE || feature.id===PSYCHIC_WHISPERS || feature.id===VEIL) {
     if (astralState(sourceItem).blocked && !presence) throw new Error("Non puoi agire mentre sei incapacitato.");
     const next=classActionTurn(sourceItem,turnState.state,feature.id);
     if (next) {
@@ -4042,7 +4049,8 @@ export async function activateClassFeature({
   }
   const before = priorPresence || backlash || (restoreCompanionKey && feature.id===RANGER_COMPANION && renewInstanceId) ? planClassFeatureDeactivation(getClassFeatureState(sourceItem),renewInstanceId).state
     : renewalState(sourceItem.metadata?.[META_KEY]?.[CLASS_FEATURE_STATE_FIELD],feature.id,renewInstanceId);
-  const palm = feature.id===PREY ? endPrey(before) : studying && !studyFailed ? replaceStudy(before)
+  const palm = feature.id===ANIMATE_ITEM ? replaceAnimatedItem(before)
+    : feature.id===PREY ? endPrey(before) : studying && !studyFailed ? replaceStudy(before)
     : feature.id===MARK ? renewMark(before,(await OBR.scene.items.getItems(resolvedTargetIds))[0])
     : feature.id===BRAMBLES ? replaceBrambles(before) : feature.id === SHARPEN ? replaceSharpen(before) : replacePalm(before,feature.id,resolvedTargetIds[0]);
   if (oathCapstone(feature.id)) feature=capstoneUse(feature,sourceItem,slotLevel,round);
@@ -4134,6 +4142,14 @@ export async function activateClassFeature({
   }
   const currentItems = await OBR.scene.items.getItems(itemIds);
   const currentById = new Map(currentItems.map((item) => [item.id, item]));
+  if (feature.id===ANIMATE_ITEM) {
+    const object=currentById.get(resolvedTargetIds[0]);
+    const data=object?.metadata?.[META_KEY];
+    const shared=object && await OBR.scene.items.getItems(i=>i.metadata?.[META_KEY]?.sharedHpSourceId===object.id);
+    if (!object || data?.initiativeCard?.characterBuild?.length || data?.sharedHpSourceId || shared.length ||
+      conditionInstancesForMeta(data).some(c=>c.active!==false && c.effectId===ANIMATE_ITEM && c.sourceId!==sourceId))
+      throw new Error("Scegli una pedina libera per l’oggetto da animare.");
+  }
   const rangerReport=feature.id===HUNTER_SENSE
     ? await inspectDefenses(OBR,currentById.get(sourceId),currentById.get(resolvedTargetIds[0]),protectedTarget) : "";
   // Only the feature the GM used: a parent or a child activated along with it spends nothing.

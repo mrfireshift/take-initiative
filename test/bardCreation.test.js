@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {reset,cleanup,token,meta,sdk,history} from "../test-support/sharedHpHarness.js";
 import {currentSceneEpoch} from "../src/sceneEpoch.js";
 import {ID} from "../src/constants.js";
-import {CREATION,CREATE_ITEM,CRESCENDO} from "../src/bardOptions.js";
+import {ANIMATE_ITEM,CREATION,CREATE_ITEM,CRESCENDO} from "../src/bardOptions.js";
 import {spellSlotStatus} from "../src/spellSlotCore.js";
 import {getClassFeatureDefinition} from "../src/classFeatureCatalog.js";
 const {activateClassFeature,shortRestClassFeatureResources,resetClassFeatureResources}=await import("../src/classFeatureRuntime.js");
@@ -12,7 +12,10 @@ test.after(cleanup);
 const turn=(round=1,current=0)=>sdk.scene.setMetadata({[ID+"/state"]:{order:["b","a"],round,current}});
 const setup=async(level=3,other=[])=>{
   const initiativeCard={characterBuild:[{classId:"bardo",subclassId:CREATION,level},...other],abilityModifiers:{cha:3}};
-  await reset([token("b",{initiativeCard,attitude:"pc",inInitiative:true}),token("a",{inInitiative:true})]);
+  await reset([token("b",{initiativeCard,attitude:"pc",inInitiative:true}),token("a",{inInitiative:true}),token("second"),token("extra"),
+    token("group"),token("part",{sharedHpSourceId:"group"})]);
+  sdk.scene.items.getItemBounds=async()=>null;
+  sdk.scene.grid={getDpi:async()=>100,getScale:async()=>({parsed:{multiplier:5,unit:"ft"}})};
   await turn();
 };
 const make=params=>activateClassFeature({sourceId:"b",featureId:CREATE_ITEM,...params});
@@ -20,6 +23,57 @@ const state=()=>meta("b").classFeatureState;
 const pool=CREATE_ITEM+"-usi";
 const slots=()=>spellSlotStatus(meta("b").initiativeCard.characterBuild,state()?.resources);
 const undo=async()=>history.undoHistoryThrough((await history.getHistoryEntries()).at(-1).id,{sceneEpoch:currentSceneEpoch()});
+
+const animate=(id,params)=>activateClassFeature({sourceId:"b",featureId:ANIMATE_ITEM,targetIds:[id],...params});
+const dancing=id=>meta(id).conditions?.instances?.find(i=>i.effectId===ANIMATE_ITEM);
+
+test("BD8d · azione, una sola pedina per un’ora e sostituzione reversibile con slot almeno di 3°",async()=>{
+  await setup(6);
+  await turn(1,1);
+  await assert.rejects(animate("a"),/turno/);
+  await turn();
+  const first=await animate("a");
+  assert.equal(first.instance.expiresRound,600);
+  assert.equal(dancing("a").sourceId,"b");
+  assert.equal(meta("b").pcAttackState.monkTurn.actionFeature,ANIMATE_ITEM);
+  await assert.rejects(animate("second",{slotLevel:3}),/Azione/);
+  await turn(2);
+  await assert.rejects(animate("second",{slotLevel:2}),/3°/);
+  await assert.rejects(animate("second"),/3°/);
+  assert.ok(dancing("a"));
+  await animate("second",{slotLevel:3});
+  assert.equal(state().instances.filter(i=>i.featureId===ANIMATE_ITEM).length,1);
+  assert.ok(dancing("second") && !dancing("a"));
+  assert.equal(slots().find(s=>s.level===3).current,2);
+  await undo();
+  assert.ok(dancing("a") && !dancing("second"));
+  assert.equal(slots().find(s=>s.level===3).current,3);
+  assert.equal(state().resources[ANIMATE_ITEM+"-usi"].current,0);
+  await animate("a",{slotLevel:3});
+  assert.equal(meta("a").conditions.instances.filter(i=>i.effectId===ANIMATE_ITEM).length,1);
+});
+
+test("BD8d · nessuna spesa per personaggi, gruppi di PF o un altro oggetto già animato",async()=>{
+  await setup(6);
+  meta("second").initiativeCard=meta("b").initiativeCard;
+  meta("extra").conditions={version:2,instances:[{id:"old",sourceId:"x",effectId:ANIMATE_ITEM,condition:"Creazione Animata"}]};
+  for (const id of ["second","group","part","extra"])
+    await assert.rejects(animate(id),/pedina libera/);
+  assert.ok(!state()?.resources?.[ANIMATE_ITEM+"-usi"]);
+  await animate("a");
+});
+
+test("BD8d · console con un solo bersaglio e costo separato dal Compimento",async()=>{
+  await setup(6);
+  const form=pcAttackFeatureForm(getClassFeatureDefinition(ANIMATE_ITEM),
+    {resources:{[ANIMATE_ITEM]:[{current:0}]}},{spellSlots:slots(),card:meta("b").initiativeCard});
+  assert.ok(form.selectionTargets);
+  assert.equal(form.fields[0].options.length,2);
+  const params={creationSlot:form.fields[0].options[1].value};
+  assert.ok(form.request(params,"b",["a","second"]).error);
+  assert.deepEqual(form.request(params,"b",["a"]).params,
+    {sourceId:"b",featureId:ANIMATE_ITEM,targetIds:["a"],slotLevel:3,slotPact:false});
+});
 
 test("BD8c · azione nel turno giusto, uso gratuito, sostituzione con slot e Annulla",async()=>{
   await setup();

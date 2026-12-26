@@ -59,7 +59,7 @@ La [prova di progressione](../../test/bardProgression.test.js) verifica l’acce
 | BD8a | Completato | Opzioni di Tasha. Lista ampliata, Ispirazione Magica e Versatilità Bardica. |
 | BD8b | Completato | Creazione. Granello di Potenziale. |
 | BD8c | Completato | Creazione. Compimento e Crescendo Creativo. |
-| BD8d | Aperto | Creazione Animata. Azione, slot, portata e sostituzione. |
+| BD8d | Completato | Creazione Animata. Azione, slot, portata e sostituzione. |
 | BD8e | Aperto | Oggetto Danzante. Statistiche, PF e fine dell’effetto. |
 | BD8f | Aperto | Oggetto Danzante. Iniziativa, ordini e Danza. |
 | BD9 | Aperto | Eloquenza. Conservazione e trasmissione del dado, reazioni, usi e slot. |
@@ -218,3 +218,9 @@ L’azione consuma prima l’uso gratuito per riposo lungo. Dopo la spesa, sched
 Posizione su un sostegno valido entro 3 m, valore, taglia, quantità ed eventuale scelta di quali oggetti far sparire si risolvono al tavolo. Non si aggiungono inventari né si cancellano pedine. L’animazione rimane agganciabile a una pedina selezionata entro 3 m.
 
 [Prove di turno, durata, costi e Annulla](../../test/bardCreation.test.js) e [fine e riavvio degli effetti visivi](../../test/bardCollegesVisual.test.js). Suite e build sulle due versioni. Confronto VTT con Creazione 14, Eloquenza 15/Guerriero 5 e Ladro 11/Mago 9.
+
+## BD8d · Creazione Animata
+
+Il GM sceglie la pedina dell’oggetto non magico entro 9 m. Verifica al tavolo che sia al massimo Grande e che nessuno lo indossi o trasporti. La conferma impegna l’azione e l’uso gratuito per riposo lungo, poi uno slot a scelta dal 3° livello, anche del Patto. Sono esclusi il Bardo, altri personaggi con livelli, gruppi con PF condivisi e gli oggetti già animati da un altro Bardo.
+
+Resta un solo oggetto animato per Bardo, per un’ora. Una nuova animazione chiude la precedente anche cambiando bersaglio. Un unico Annulla ripristina la condizione precedente e il costo. [Prove](../../test/bardCreation.test.js) di azione, selezione, sostituzione, costo e annullamento. Suite e build sulle due versioni. Nel VTT verificati dalla scheda l’oggetto in mappa, la durata, l’azione e gli slot dal 3° al 7° del Bardo di 14°.
