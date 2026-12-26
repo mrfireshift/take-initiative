@@ -75,8 +75,8 @@ import {
 import { areaHitsBounds, buildFootprintEmanationArea, gridFootprintCells } from "./aoeGeometryCore.js";
 import { PC_ATTACK_CANTRIPS, PC_ATTACK_SAVE_LABELS, getPcAttackCantrip, pcAttackCantripDice, pcAttackWeaponCantripDice } from "./pcAttackCantripCatalog.js";
 import { PC_ATTACK_SPELLS, getPcAttackSpell, pcAttackSpellCount, pcAttackSpellDice } from "./pcAttackSpellCatalog.js";
-import { abilityModifier, abilitySaveDC, proficiencyBonusForLevel, totalCharacterLevel, weaponAttackBonusFromDamage } from "./abilityModifiersCore.js";
-import { BLESSED, blessedCantrips } from "./paladinOptions.js";
+import { abilityModifier, abilitySaveDC, classSpellDC, proficiencyBonusForLevel, totalCharacterLevel, weaponAttackBonusFromDamage } from "./abilityModifiersCore.js";
+import { BLESSED, blessedCantrips, clericCantrips } from "./paladinOptions.js";
 import { DRUIDIC_WARRIOR, druidicChoices } from "./rangerOptions.js";
 import { featFeaturesForProfile, featSpellcastingAbility } from "./featCatalog.js";
 import { speciesNaturalWeaponActionId } from "./speciesNaturalWeaponCore.js";
@@ -796,6 +796,24 @@ function attackSpellAbility(attack, card) {
   return featSpellcastingAbility(card, id || attack?.spell?.spellId);
 }
 
+// A shared cantrip without an explicit class is left to the player in a multiclass build.
+function clericOrigin(attack,card) {
+  const id=attack?.cantrip?.spellId;
+  if (!clericCantrips.includes(id) || !card?.characterBuild?.some(c=>c.classId==="chierico")) return false;
+  const book=sanitizeSpellbook(card?.spellbook);
+  const origin=book.classBySpell?.[id];
+  if (origin && card.characterBuild?.some(c=>c.classId===origin)) return origin==="chierico";
+  if (attackSpellAbility(attack,card)) return false;
+  return card.characterBuild?.length===1 && card.characterBuild[0].classId==="chierico" ? true : null;
+}
+
+function potentBonus(card,attack) {
+  const wis=abilityModifier(card.abilityModifiers,"wis");
+  const auto=clericOrigin(attack,card)===true;
+  return {...(wis>0 ? {fixedAmount:wis,auto} : {}),
+    ...(!auto ? {warning:"Spunta se è un trucchetto da Chierico."} : {})};
+}
+
 export function pcAttackSaveDC(attack, card = {}) {
   // A monster's action prints its own DC: never the card's spell save DC.
   if (Number.isInteger(attack?.saveDC)) return attack.saveDC;
@@ -803,6 +821,10 @@ export function pcAttackSaveDC(attack, card = {}) {
   // Dragon Fear's roar (lot F9-4): 8 + proficiency + Charisma.
   if (attack?.breath) return abilitySaveDC(card, attack.breath.featureId === BURST ? "wis" : attack.breath.dragonFear ? "cha" : "con");
   // Decision S3 of docs/STUDIO_TALENTI.md: a spell the character knows only from a feat takes the feat's ability.
+  if (clericOrigin(attack,card)===true) {
+    const dc=classSpellDC(card,"wis");
+    if (dc!==null) return dc;
+  }
   const featAbility = attackSpellAbility(attack, card);
   const featDC = featAbility ? abilitySaveDC(card, featAbility) : null;
   if (Number.isFinite(featDC)) return featDC;
@@ -953,6 +975,14 @@ function riderBlocker(rider, { attack, sourceItem, targetItem, turn, uses, round
   if (requires.targetNotActed && !targetNotActedYet(turnState, targetItem.id)) return "Il bersaglio ha già agito in questo combattimento.";
   // Casters' riders exist only on cantrips (Agonizing Blast only on Eldritch Blast); the others need a weapon.
   if (rider.spellOnly && !attack.cantrip) return "Solo per i trucchetti.";
+  if (rider.potentCleric) {
+    const card=sourceItem.metadata?.[META_KEY]?.initiativeCard || {};
+    if (clericOrigin(attack,card)===false) return "Solo per i trucchetti da Chierico.";
+    const wis=abilityModifier(card.abilityModifiers,"wis");
+    if (wis!==null && wis<=0) return wis<0 ? "Sottrai "+Math.abs(wis)+" dai danni del trucchetto da Chierico." : "Saggezza +0.";
+  }
+  if (rider.divineStrike && (attack.spellAttack || pcAttackSave(attack)))
+    return "Solo per gli attacchi con arma.";
   if (rider.spellIds && !rider.spellIds.includes(attack.cantrip?.spellId)) return rider.spellReason || "Non per questo trucchetto.";
   if ((attack.id === BOLT || attack.cantrip || attack.spell) && !rider.anyAttack && !rider.spellOnly) return "Solo per gli attacchi con arma.";
   if ([SMITE,IMPROVED_SMITE].includes(rider.id) &&
@@ -1042,6 +1072,7 @@ function riderOptionsFor(attack, { favoredFoe = null, sourceItem, targetItem = n
       ...([PLANAR,PREY].includes(rider.id) && !reason ? {mandatory:true,
         ...(rider.id===PLANAR ? {warning:"Tutti i danni del colpo diventano forza."} : {types:weaponTypes.slice(0,1)})} : {}),
       ...(rider.id===DREAD && dreadMode(monkMode) && !reason ? {mandatory:true,types:weaponTypes.slice(0,1)} : {}),
+      ...(rider.potentCleric && !reason ? potentBonus(card,attack) : {}),
       ...(rider.id===DIVINE_FURY ? divineRider(card,!!turn && !reason) : {}),
       ...(rider.id==="barbaro-ira" ? {fixedAmount:Number(pcAttackRiderDice(rider,card)),
         ...(attack.weaponAbility==="str" ? {auto:true} : {warning:"Spunta solo se attacchi con Forza."})} : {}),
@@ -1840,7 +1871,7 @@ export function pcAttackPreview({
       ? divineRollBlocker(option,rider.amount,outcome==="critical") : "Verifica il tipo di Furia Divina.";
     if (rider.id===BITES && validAmount(rider.amount)) return swarmRollError(option,rider.amount,outcome);
     if (rider.id===HUNT && (huntRollError(rider,outcome) || !total)) return huntRollError(rider,outcome) || "Chiamata alla Caccia richiede danni.";
-    if (option.fixedAmount!=null && Number(rider.amount)!==option.fixedAmount) return "Verifica il bonus dell’Ira.";
+    if (option.fixedAmount!=null && Number(rider.amount)!==option.fixedAmount) return rider.id==="barbaro-ira" ? "Verifica il bonus dell’Ira." : "Verifica il modificatore di Saggezza.";
     if (rider.pact && (!option.pactLevel || option.pactLevel!==rider.slotLevel)) return "Verifica il livello dello slot del Patto.";
     if (option.slotLevels && !option.slotLevels.includes(rider.slotLevel)) return `${option.label}: scegli il livello dello slot.`;
     const smiteError=validAmount(rider.amount) && smiteRollError(option,rider,outcome);
@@ -2070,7 +2101,7 @@ export function buildPcAttackMutation({
     const option = options.find((entry) => entry.id === request?.id);
     if (!option) throw new Error("Extra non disponibile per questo attaccante: riapri l'attacco.");
     if (!option.available) throw new Error(`${option.label}: ${option.reason} Riapri l'attacco.`);
-    if (option.fixedAmount!=null && Number(request.amount)!==option.fixedAmount) throw new Error("Verifica il bonus dell’Ira.");
+    if (option.fixedAmount!=null && Number(request.amount)!==option.fixedAmount) throw new Error(request.id==="barbaro-ira" ? "Verifica il bonus dell’Ira." : "Verifica il modificatore di Saggezza.");
     if (!option.types.includes(request.type)) throw new Error(`${option.label}: tipo di danno non valido.`);
     const rollError=swarmRollError(option,request.amount,outcome) || sneakRollError(option,request.amount,outcome) || huntRollError(request,outcome) || divineRollBlocker(option,request.amount,outcome==="critical");
     if (rollError) throw new Error(rollError);
@@ -3207,6 +3238,7 @@ export function buildPcAttackAreaMutation({
     if (!option) throw new Error("Extra non disponibile per questo attaccante: riapri l'attacco.");
     if (!option.available) throw new Error(`${option.label}: ${option.reason} Riapri l'attacco.`);
     if (!option.types.includes(request.type)) throw new Error(`${option.label}: tipo di danno non valido.`);
+    if (option.fixedAmount!=null && Number(request.amount)!==option.fixedAmount) throw new Error("Verifica il modificatore di Saggezza.");
     return { id: option.id, type: request.type, amount: damageAmount(request.amount), option, dice: option.dice };
   });
   const chosenExtras = extraRequests.map((request) => {

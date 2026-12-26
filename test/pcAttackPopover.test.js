@@ -423,6 +423,27 @@ test("a cantrip action: pick the cantrip, its dice follow the character level, n
   assert.equal(f.controller.getDraft().spellId, "shocking-grasp", "the next attack keeps the cantrip (another beam, another target)");
 });
 
+test("CH4a · cambiando trucchetto cambiano anche tipo e bonus visibili",async()=>{
+  const action=sanitizeQuickAction({id:"cantrip",label:"Trucchetto",kind:"attack",
+    source:{kind:"cantrip",spellIds:["fire-bolt","sacred-flame"]}});
+  const initiativeCard={characterBuild:[{classId:"chierico",level:8,subclassId:"chierico-dominio-della-luce"}],
+    abilityModifiers:{wis:3}};
+  const f=fixture({action,attacker:{initiativeCard},turnState:ownTurn});
+  await f.controller.ready;
+  await f.select(["ghoul"]);
+  const picker=f.$("pc-attack-cantrip");
+  picker.value="sacred-flame";
+  await picker.emit("change");
+  await f.outcome("failed").click();
+  const row=riderRow(f,"chierico-dominio-della-luce-incantesimi-potenti");
+  assert.match(textOf(row),/radios/i);
+  assert.ok(riderField(row,"on").checked);
+  assert.equal(riderField(row,"amount").value,"3");
+  picker.value="fire-bolt";
+  await picker.emit("change");
+  assert.ok(!f.controller.getDraft().riders["chierico-dominio-della-luce-incantesimi-potenti"].on);
+});
+
 test("a weapon action shows no cantrip picker", async () => {
   const f = fixture(); await f.controller.ready;
   assert.equal(f.$("pc-attack-cantrip-row").hidden, true);

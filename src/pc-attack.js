@@ -5141,7 +5141,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     draft.amounts=Object.fromEntries((resolved()?.components || []).map(component=>[component.id,""]));
     // From an attack roll to a saving throw (or back): the outcome chosen before no longer exists.
     if(!pcAttackOutcomesFor(resolved()).includes(draft.outcome)) draft.outcome="";
-    renderPicker();renderHeader();renderTarget();renderCantrip();renderOutcomes();renderDamage();updateRiders();updateActivations();renderState();
+    renderPicker();renderHeader();renderTarget();renderCantrip();renderOutcomes();renderDamage();renderRiders();updateActivations();renderState();
   }
   cantripSelect.addEventListener("change",()=>selectSpell(cantripSelect.value));
   pickerSelect?.addEventListener("change",()=>chooseEntry((presentation?.picker || []).find(entry=>entry.key===pickerSelect.value)));

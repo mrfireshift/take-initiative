@@ -49,7 +49,8 @@ Suddividere i lotti in parti verificabili quando una meccanica coinvolge più fl
 | CH2b | Completato | Intervento Divino. |
 | CH3a | Completato | Scacciare Non Morti. TS, durata, danno e reazioni. |
 | CH3b | Completato | Distruggere Non Morti. GS e casi da confermare al tavolo. |
-| CH4 | Aperto | Colpo Divino, Incantesimi Potenti e alternativa di Tasha. Tipo, origine, limiti e multiclasse. |
+| CH4a | Completato | Colpo Divino e Incantesimi Potenti. Tipo, origine, limiti e multiclasse. |
+| CH4b | Aperto | Alternativa di Tasha, bersaglio e limite fino al proprio turno. |
 | CH5 | Aperto | Vita. Distribuire 30 PF al 6° livello con un solo Annulla, poi verificare le cure da incantesimi. |
 | CH6 | Aperto | Conoscenza, Natura e Inganno. Durate, bersagli, concentrazione e comandi. |
 | CH7 | Aperto | Guerra, Tempesta e Luce. Azioni, reazioni, danni, resistenze e aure. |
@@ -96,3 +97,9 @@ Una sola azione e un uso di Incanalare per il gruppo, anche senza fallimenti. Il
 Al 5°, 8°, 11°, 14° e 17° da Chierico il limite di GS è rispettivamente 1/2, 1, 2, 3 e 4. La scheda e la console verificano i fallimenti prima di applicare gli esiti. Il DM conferma esplicitamente la distruzione se tipo o GS sono ignoti. PF e turni vengono ricontrollati. La distruzione porta a Morto senza danni, lascia la pedina sulla mappa e condivide la voce di cronologia con i superstiti scacciati. L’animazione manuale resta disponibile per gli esiti al tavolo.
 
 [Prove di soglie, selezione, spesa e Annulla](../../test/clericTurning.test.js), suite e build delle due versioni. Prova VTT con Chierico 6, scheletro con PF temporanei, secondo bersaglio scacciato e due multiclasse di controllo.
+
+## CH4a · Danni dei domini
+
+Colpo Divino conserva il tipo degli otto domini, la scelta della Natura, il secondo dado al 14° e il limite al proprio turno. La console esclude tiri salvezza e attacchi con incantesimo. Per Conoscenza, Luce, Tomba e Pace, Incantesimi Potenti riconosce i trucchetti da Chierico. La Saggezza positiva viene proposta una volta con il tipo di danno attuale. Se negativa il DM la sottrae al totale fisico. Se manca l’origine in multiclasse il GM può spuntare il bonus. Un’origine diversa lo esclude. Nel libro l’assegnazione al Chierico determina anche la CD.
+
+[Prove dei dodici domini](../../test/clericStrikes.test.js), console, suite e build delle due versioni. Prova VTT su Luce 8/Mago 12, Natura 14 e Ladro 11/Mago 9. Verificato il passaggio da Dardo di Fuoco a Fiamma Sacra e ritorno, compreso il tipo visualizzato sul bonus.
