@@ -1,15 +1,21 @@
 import { fold, codesIn } from "./import.js";
-import { noteTarget } from "./references.js";
+import { isIllustration, noteDestination, sheetTarget } from "./references.js";
+import { nextInWork } from "./shelves.js";
 import { mentions } from "./topicCore.js";
 import { openTopic } from "./topics.js";
 import { showSource } from "./sources.js";
+import { illustrated } from "./figures.js";
+import { suggested } from "./correspondence.js";
+import { statName, statLead, tableLines } from "./readerStats.js";
+import { noteLines, playerTable, tableWarning } from "./readerHints.js";
+import { planApplies } from "./encounterCore.js";
 import { reviewBlock } from "./editions.js";
 import { candidates, choose, decision, search, linkSections, childrenOf, readyReadings } from "./workspace.js";
 import { passages, reading, contextBefore, availableReadings, joinedReadings, priorReadings, adaptable } from "./reading.js";
 import { reviewReadings } from "./readingReview.js";
 import { customize, includeDialog } from "./customReading.js";
 import { setStar, markPassage, highlights } from "./markers.js";
-import { el, button, tool, row, hint, status, dialog, dismiss, guardDraft } from "./ui.js";
+import { el, button, tool, row, hint, status, dialog, dismiss, guardDraft, select } from "./ui.js";
 
 const kinds = {read:"Da leggere", combat:"Incontro", secret:"Segreto · GM", stats:"Statistiche", reference:"Rimando",
   profile:"Personaggio", lore:"Lore", aside:"Nota della fonte", quote:"Citazione", figure:"Figura", table:"Tabella"};
@@ -24,17 +30,89 @@ function marked(node, text, query) {
   node.append(text.slice(at));
 }
 
-function paragraph(app,section,block,raw=block.text,base=section) {
+// An inline action always comes from a link in the source. If a translation
+// inflects or omits its label, keep that action next to the paragraph.
+function linkActions(app,section,block,base,translated) {
+  const {ws}=app,actions=[],used=new Set();
+  const add=(label,target)=>{
+    if(!label)return;
+    const local=translated?app.translations.linkLabel(section,label):label;
+    const name=local===label && translated && target.link && label===target.link.title?
+      app.translations.title(target.link):local;
+    actions.push({...target,label,name});
+  };
+  for (const ref of block.refs??[]) {
+    const link=ws.targets.get(section.book.id+"/"+ref.to);
+    if(link && link.id!==section.id)add(ref.label,{link});
+  }
+  for(const ref of block.links??[]){
+    if(isIllustration(ref))continue;
+    const dest=noteDestination(ws.references,section,ref);
+    add(ref.label,{link:dest?.row,index:dest?.index,term:ref.title});
+  }
+  for(const creature of block.creatures??[])add(creature.label,{creature});
+
+  function action(target,shown,compact=false) {
+    const {link,index,creature}=target;
+    used.add(target);
+    const title=link?app.translations.title(link):creature?"Creatura · "+creature.name:"Cerca rimando · "+(target.term??shown);
+    const inline=button("",()=>{
+      if(inline.closest("dialog[open]")){
+        dismiss();
+        if(creature && app.current?.id!==base.id)app.navigate(base);
+      }
+      if(link && index!=null)app.passage({row:link,index});
+      else if(link)app.navigate(link);
+      else if(creature && app.creature)return app.creature(section,creature,section.blocks.indexOf(block),base);
+      else app.find(target.term??creature?.name??shown);
+    },(compact?"link-action":"inline")+(creature?" creature":""),compact?(creature?"swords":link?"link":"search"):"",title);
+    marked(inline,shown,app.query);
+    return inline;
+  }
+
+  function attach(node) {
+    if(!translated)return;
+    const extra=new Map();
+    const destinations=new Set([...used].filter(a=>a.link && a.index==null).map(a=>a.link.id));
+    for(const a of actions){
+      if(used.has(a))continue;
+      if(a.link && a.index==null && destinations.has(a.link.id))continue;
+      const key=a.creature?JSON.stringify([a.creature.name,a.creature.book]):a.link?a.link.id+":"+a.index:a.term;
+      if(!extra.has(key))extra.set(key,a);
+    }
+    if(!extra.size)return;
+    const buttons=()=>Array.from(extra.values(),a=>action(a,a.name,true));
+    const links=el("div","link-actions");
+    if(extra.size<=2)links.append(...buttons());
+    else {
+      const details=el("details","",el("summary","","Rimandi · "+extra.size));
+      details.ontoggle=()=>{
+        if(details.open && details.childElementCount===1)details.append(row(...buttons()));
+      };
+      links.append(details);
+    }
+    node.append(links);
+  }
+  return {actions,action,attach};
+}
+
+function paragraph(app,section,block,raw=block.text,base=section,shared) {
   const {ws}=app;
   const text=el("div","prose");
+  const links=shared??linkActions(app,section,block,base,raw!==block.text);
   const words=new Map();
-  for (const ref of block.refs ?? []) {
-    const link=ws.targets.get(section.book.id+"/"+ref.to);
-    if (link && link.id!==section.id) words.set(ref.label,{link});
+  for(const target of links.actions){
+    for(const label of new Set([target.name,target.label])){
+      const other=words.get(label);
+      // A repeated label may denote two different places. Never let the
+      // last one silently win the mapping.
+      const collision=other && (other.link!==target.link || other.index!==target.index ||
+        other.creature?.name!==target.creature?.name || other.creature?.book!==target.creature?.book);
+      words.set(label,collision?{term:target.label}:target);
+    }
   }
-  for (const ref of block.links??[]) words.set(ref.label,{link:noteTarget(ws.references,section,ref),term:ref.title});
-  for (const c of block.creatures ?? []) words.set(c.label,{creature:c});
   for (const code of codesIn(raw)) {
+    if(words.has(code))continue;
     const link=ws.codes.get(section.book.id+"/"+code);
     const matches=link ? [link] : ws.references.codes.get(code)??[];
     if (matches.length===1 && matches[0].id!==section.id) words.set(code,{link:matches[0]});
@@ -52,31 +130,33 @@ function paragraph(app,section,block,raw=block.text,base=section) {
   for (const {pos,label,target} of pieces.sort((a,b)=>a.pos-b.pos||b.label.length-a.label.length)) {
     if (pos<offset) continue;
     marked(text,raw.slice(offset,pos),app.query);
-    const {link,creature}=target;
-    const inline=button("",()=>{
-      if (inline.closest("dialog[open]")) {
-        dismiss();
-        if (creature && app.current?.id!==base.id) app.navigate(base);
-      }
-      if (link) app.navigate(link);
-      else if (creature && app.creature) return app.creature(section,creature,section.blocks.indexOf(block),base);
-      else app.find(target.term??creature?.name??label);
-    },creature?"inline creature":"inline","",link?.title ?? (creature?"Creatura · "+creature.name:"Cerca rimando"));
-    marked(inline,label,app.query);
-    text.append(inline);
+    text.append(links.action(target,label));
     offset=pos+label.length;
   }
   marked(text,raw.slice(offset),app.query);
+  if(!shared)links.attach(text);
   return text;
 }
 
-function renderTable(lines,cell) {
+function renderTable(lines,cell,party) {
   const table=el("table");
+  if(party)table.className="party-table";
   let heading=true;
   for (const line of lines) {
     const cells=line.trim().replace(/^\||\|$/g,"").split("|");
     if (cells.every(s=>/^[-:\s]+$/.test(s))) continue;
-    table.append(el("tr","",...cells.map(c=>el(heading?"th":"td","",cell(c.trim())))));
+    table.append(el("tr","",...cells.map((c,i)=>{
+      const size=party?.sizes[i-1];
+      const td=el(heading?"th":"td",size && size===party.current?"party-here":"");
+      if(heading)td.scope="col";
+      if(heading && size && party.canUse(size)){
+        const label="Prepara incontro · "+size+" PG";
+        const b=button(c.trim(),()=>party.open(size),"party-choice","",label);
+        b.setAttribute("aria-label",label);
+        td.append(b);
+      }else td.append(cell(c.trim()));
+      return td;
+    })));
     heading=false;
   }
   return el("div","grid-wrap",table);
@@ -85,17 +165,69 @@ function renderTable(lines,cell) {
 function printBlock(app,section,block,base,text=block.text) {
   const {kind}=block;
   const part=el("div","table-text");
-  const fragment=str=>paragraph(app,section,block,str,base);
+  const links=linkActions(app,section,block,base,text!==block.text);
+  const fragment=str=>paragraph(app,section,block,str,base,links);
+  const gallery=block.links && illustrated(app.ws,section,block,text,fragment);
+  if(gallery){links.attach(gallery);return gallery;}
+  const note=noteLines(block,text);
+  if(note){
+    for(const entry of note){
+      const body=fragment(entry.text);
+      if(entry.kind==="title")body.classList.add("callout-title");
+      if(entry.kind==="excerpt")part.append(el("div","inset-reading",el("strong","tag","Da leggere"),body));
+      else part.append(body);
+    }
+    links.attach(part);
+    return part;
+  }
   if (kind==="table") part.append(renderTable(text.split("\n"),fragment));
-  else if (text.startsWith("|") || text.includes("\n|")) {
+  else if ((kind==="stats" && text.includes("\n")) || text.startsWith("|") || text.includes("\n|")) {
+    const stats=kind==="stats";
+    if(stats)part.classList.add("stat-text");
     let rows=[];
-    const table=()=>{ if (rows.length) part.append(renderTable(rows,fragment)); rows=[]; };
-    for (const line of text.split("\n")) {
-      if (line.startsWith("|")) rows.push(line);
-      else {table();if (line.trim()) part.append(fragment(line));}
+    let start=0;
+    const counts=!base.old && !section.old && app.encounter && playerTable(block,text);
+    const warning=block.groups && tableWarning(block,text);
+    if(warning)part.append(el("div","alert",warning));
+    const table=()=>{
+      if(!rows.length)return;
+      let party;
+      if(counts && start===counts.header && start+rows.length===counts.end){
+        const index=section.blocks.indexOf(block);
+        const saved=app.ws.state.cards[base.id]?.plan;
+        const applies=saved && planApplies(saved,base,section) && saved.index===index;
+        party={sizes:counts.sizes,current:applies?saved.party:app.ws.state.party,
+          canUse:size=>index>=0 && (!saved || applies) && block.groups.some(g=>g.counts[size]>0),
+          open:size=>app.encounter(base,index,section,null,size)};
+      }
+      part.append(renderTable(rows,fragment,party));
+      rows=[];
+    };
+    for (const [n,line] of tableLines(text,stats).entries()) {
+      if (line.startsWith("|")){if(!rows.length)start=n;rows.push(line);continue;}
+      table();
+      if(!line.trim())continue;
+      const body=fragment(line);
+      if(counts && !n && line.length<=140)body.classList.add("callout-title");
+      if(stats){
+        const {heading,label}=statLead(line);
+        if(heading)body.classList.add("stat-heading");
+        // Keep any search marks and inline references intact.
+        const first=body.firstChild;
+        if(label && first?.nodeType===Node.TEXT_NODE && first.data.startsWith(label)){
+          first.data=first.data.slice(label.length);
+          first.before(el("strong","stat-label",label));
+        }
+      }
+      part.append(body);
     }
     table();
-  } else return fragment(text);
+  } else {
+    const line=fragment(text);
+    links.attach(line);
+    return line;
+  }
+  links.attach(part);
   return part;
 }
 
@@ -174,6 +306,7 @@ function reminders(app,base,panel) {
 
 function content(app,section,base,onlyRead=false,compare=false) {
   const node=el("article","content");
+  node.dataset.section=section.id;
   const story=decision(app.ws,base,"story").row;
   const joins=joinedReadings(app.ws,base,story);
   const marks=highlights(app.ws,base).filter(m=>m.active && m.id===section.id);
@@ -208,15 +341,21 @@ function content(app,section,base,onlyRead=false,compare=false) {
     const {text}=block;
     const kind=edit?"read":block.kind;
     if (kind==="heading") {
-      const heading=el("h3","subheading",app.translations.text(section,i));
-      heading.title=text;
+      const heading=app.translations.titleNode(section,i);
       heading.dataset.block=i;
       node.append(heading);continue;
     }
     const part=el(kind==="stats"?"details":"section","block "+kind+(edit?" custom":""));
     part.dataset.block=i;
+    const name=kind==="stats" && statName(block,app.translations.text(section,i));
     if (kinds[kind]) part.append(el(kind==="stats"?"summary":"strong","tag",edit?.skip?"Escluso dalla lettura":
-      edit?"La mia lettura":kinds[kind]));
+      edit?"La mia lettura":block.statRef?"Scheda · "+app.translations.text(section,i):name?
+        el("span","","Statistiche",el("span","stat-collapsed"," · "+name)):kinds[kind]));
+    if(kind==="stats" && block.statRef){
+      const target=sheetTarget(app.ws.references,section,block);
+      if(target)part.append(button("Apri scheda · "+app.translations.title(target),()=>app.navigate(target),"sheet-open","book"));
+      else part.append(hint("Scheda esterna · "+block.statRef.source+" · Nessuna corrispondenza univoca nelle fonti attive."));
+    }
     if (!onlyRead && !base.old && !section.old && !edit && !["figure","reference","read"].includes(kind)) {
       const mark=marks.find(m=>m.index===i);
       part.append(tool("bookmark",mark?"Modifica richiamo":"Fissa un richiamo GM",
@@ -324,10 +463,43 @@ function compare(app,base,other) {
     return head;
   }
   const link=matches.find(m=>m.row.id===target.id);
-  if (matches.length>1 || matches[0] && matches[0].row.id!==target.id) {
+  if(matches.length>5){
+    const shown=matches.findIndex(m=>m.row.id===target.id);
+    const open=(id,focus)=>{
+      if(!id)return;
+      app.navigate(base,"compare",id,false);
+      const picker=document.querySelector(".compare-picker");
+      const button=picker?.querySelector(focus);
+      (button?.disabled?picker.querySelector("select"):button)?.focus({preventScroll:true});
+    };
+    const options=matches.map((m,i)=>[m.row.id,(i+1)+" · "+app.translations.title(m.row)+" · "+origin(app,m.row)]);
+    if(shown===-1)options.unshift(["","Scelta manuale · "+app.translations.title(target)]);
+    const menu=select("Sezione da confrontare",options,shown===-1?"":target.id,id=>open(id,"select"));
+    if(shown===-1)menu.options[0].disabled=true;
+    const prev=tool("prev","Rimando precedente",()=>open(matches[shown-1]?.row.id,".prev"),"prev");
+    const next=tool("next","Rimando successivo",()=>open(matches[shown+1]?.row.id,".next-match"),"next-match");
+    prev.disabled=shown<1;
+    next.disabled=shown===matches.length-1;
+    head.prepend(el("div","compare-picker",prev,menu,next));
+  } else if (matches.length>1 || matches[0] && matches[0].row.id!==target.id) {
     const options=el("div","alternatives");
-    for (const m of matches) options.append(button(app.translations.title(m.row),()=>app.navigate(base,"compare",m.row.id,false),
-      target.id===m.row.id?"active":"","",m.reason+" · "+origin(app,m.row)));
+    const labels=matches.map(m=>app.translations.title(m.row));
+    const counts=new Map();
+    for (const label of labels) counts.set(label,(counts.get(label)??0)+1);
+    for (const [i,m] of matches.entries()) {
+      const active=target.id===m.row.id;
+      const sameName=counts.get(labels[i])>1;
+      const title=sameName?labels[i]+" · "+origin(app,m.row):labels[i];
+      const option=button(title,()=>app.navigate(base,"compare",m.row.id,false),
+        active?"active":"","",m.reason+" · "+origin(app,m.row));
+      option.setAttribute("aria-pressed",String(active));
+      options.append(option);
+    }
+    requestAnimationFrame(()=>{
+      if(!options.isConnected)return;
+      const selected=options.querySelector(".active");
+      if(selected)options.scrollLeft=selected.offsetLeft-options.offsetLeft-8;
+    });
     head.prepend(options);
   }
   const forget=async()=>{
@@ -348,7 +520,7 @@ function compare(app,base,other) {
           if (section!==base) connect(c,state);
           choose(c,key,base,section===base?null:section);
         });
-        status(label+" · "+section.book.name);
+        status(label+" · "+app.translations.bookName(section.book));
       },active?"active":"",active?"check":"","Usa per "+label.toLowerCase());
       pick.setAttribute("aria-pressed",String(active));
       actions.append(pick);
@@ -395,7 +567,7 @@ export function reader(app,panel,base,location) {
   const {ws}=app, card=ws.state.cards[base.id] ?? {};
   const alternatives=candidates(ws,base);
   const edition=base.book.editions.find(v=>v.digest===base.digest);
-  const step=inc=>ws.rows.get(edition.ids[base.index+inc]);
+  const step=inc=>base.old?ws.rows.get(edition.ids[base.index+inc]):nextInWork(ws,base,inc);
   const prev=tool("prev","Sezione precedente",()=>app.navigate(step(-1)));
   const next=tool("next","Sezione successiva",()=>app.navigate(step(1)));
   prev.disabled=!step(-1);next.disabled=!step(1);
@@ -413,6 +585,7 @@ export function reader(app,panel,base,location) {
   const heading=el("div","reader-head",row(button(origin(app,base),()=>showSource(ws,base),"origin grow source-title","book","Vedi fonte originale"),prev,next,star),
     crumbs,app.translations.titleNode(base));
   if (base.old) heading.append(hint("Edizione precedente · verifica il nuovo riferimento."));
+  if (!base.index && base.book.shelf?.note) heading.append(el("aside","shelf-notice",base.book.shelf.note));
   const tabs=el("nav","tabs");
   const tab=(view,text,glyph)=>button(text,()=>app.navigate(base,view),location.view===view?"active":"",glyph);
   tabs.append(tab("read","Leggi","book"));
@@ -449,7 +622,7 @@ export function reader(app,panel,base,location) {
   if (location.view!=="voice" && ws.state.topics?.length) {
     const strip=el("div","reminders related");
     for (const topic of ws.state.topics) {
-      if ([...new Set([base,story.row,combat.row])].some(section=>mentions(ws,section,topic))) {
+      if ([...new Set([base,story.row,combat.row])].some(section=>mentions(ws,section,topic,app.translations.searchIndex()))) {
         strip.append(button(topic.name,()=>openTopic(app,topic),"",topic.kind==="person"?"people":"book"));
       }
     }
@@ -487,8 +660,8 @@ export function reader(app,panel,base,location) {
       panel.append(el("section","block "+key,el("strong","tag",label),body));
     }
   }
-  if (alternatives.length && story.row===base && alternatives[0].row!==combat.row && location.view!=="voice") {
-    const first=alternatives[0];
+  const first=suggested(alternatives);
+  if (first && story.row===base && first.row!==combat.row && location.view!=="voice") {
     panel.append(button(app.translations.bookName(first.row.book)+" · "+app.translations.title(first.row),()=>app.navigate(base,"compare",first.row.id),"suggest","link",first.reason));
   }
   panel.append(content(app,story.row,base,location.view==="voice"));

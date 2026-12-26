@@ -7,10 +7,12 @@ import { fold } from "./import.js";
 import { excerpt, indexRange } from "./reading.js";
 import { itinerary, agendaMatches, highlights, moveStar, placeStar } from "./markers.js";
 import { library } from "./sources.js";
+import { contents, chapterMenu, sourceMenu } from "./shelfView.js";
 import { reader, reminderButton, notebook } from "./reader.js";
 import { recapButton } from "./recapView.js";
 import { translationView } from "./translationView.js";
 import { bindMap } from "./map.js";
+import { readingPlace,restorePlace } from "./navigation.js";
 import { el, button, byId, tool, row, icon, select, hint, run } from "./ui.js";
 
 function mount(ws) {
@@ -33,7 +35,8 @@ function mount(ws) {
   });
   const searchBox=el("label","lookup grow",icon("search"),input);
   const people=tool("people","Personaggi, eventi e lore",()=>topicIndex(app));
-  byId("bar").append(indexButton,back,searchBox,people,favorite);
+  const contentsButton=tool("book","Sommario · Alt+I",()=>contents(app));
+  byId("bar").append(indexButton,back,contentsButton,searchBox,people,favorite);
 
   function toggleIndex(open=side.hidden) {
     side.hidden=!open;
@@ -74,7 +77,7 @@ function mount(ws) {
       results.scrollTop+=results.scrollHeight-previous;
     },"more"));
     for (const [offset,r] of hits.slice(first,limit).entries()) {
-      if (last!==r.book.id && !source && !stars) {
+      if (last!==r.book.id && (!source || source.startsWith("work:")) && !stars) {
         results.append(el("h3","group",app.translations.bookName(r.book)));
         last=r.book.id;
       }
@@ -92,7 +95,7 @@ function mount(ws) {
       if (stars) item.append(el("small","origin",app.translations.bookName(r.book)));
       if (r.old) item.append(el("small","alert","Edizione precedente"));
       else if (query || (stars && card?.note && !card.marks?.length)) {
-        const str=excerpt(ws,r,query,query?app.translations.searchIndex():undefined);
+        const str=excerpt(ws,r,query,query?app.translations.searchIndex():undefined,title.textContent);
         if (str) item.append(el("small","excerpt",str));
       }
       if (!stars || query || !card?.star) {results.append(item);continue;}
@@ -176,7 +179,14 @@ function mount(ws) {
     if (!hits.length) results.append(hint(stars?"Aggiungi alla scaletta con la stella sulla sezione.":"Nessun risultato. Prova un nome o un codice stanza."));
     results.scrollTop=top;
   }
-  function refreshIndex(open=false, keep=false) {
+  function revealCurrent() {
+    if (side.hidden) return;
+    const current=side.querySelector(".current");
+    const bounds=byId("results").getBoundingClientRect();
+    const entry=current?.getBoundingClientRect();
+    if (entry && (entry.top<bounds.top || entry.bottom>bounds.bottom)) current.scrollIntoView({block:"center"});
+  }
+  function refreshIndex(open=false, keep=false, around=false) {
     if (open) toggleIndex(true);
     favorite.setAttribute("aria-pressed",String(stars));
     input.placeholder=stars?"Filtra scaletta · Ctrl+F per tutto":"Cerca luoghi, persone, appunti…";
@@ -187,19 +197,20 @@ function mount(ws) {
     const filters=row(count,tool("add","Aggiungi fonte",()=>sources.pick()));
     side.replaceChildren(filters);
     if (!stars) {
-      const books=ws.state.books.filter(b=>b.enabled).map(b=>[b.id,app.translations.bookName(b)]);
-      side.append(select("Filtra per fonte",[["","Tutte le fonti"],...books],source,v=>{source=v;refreshIndex();}),
+      const menu=sourceMenu(app,source,v=>{source=v;refreshIndex();});
+      if(!menu.value)source="";
+      side.append(menu,
         select("Filtra per contenuto",[["","Tutte le sezioni"],["read","Da leggere"],["combat","Incontri"],["secret","Segreti"],["stats","Statistiche"],["lore","Lore"],["profile","Personaggi"]],
           filter,v=>{filter=v;refreshIndex();}));
       if (!query && !filter && ws.current.length>80) {
-        const chapters=ws.current.filter(r=>r.book.enabled && (!source || r.book.id===source) && r.trail.length===0);
-        if (chapters.length>1) side.append(select("Vai al capitolo",[["","Vai al capitolo…"],
-          ...chapters.map(r=>[r.id,app.translations.title(r)+(books.length>1&&!source?" · "+app.translations.bookName(r.book):"")])],"",v=>{if(v)navigate(ws.rows.get(v));}));
+        const chapters=chapterMenu(app,source,navigate);
+        if(chapters)side.append(chapters);
       }
     }
     side.append(results);
-    list(keep,keep);
+    list(keep,keep || around);
     if (keep) results.scrollTop=previous;
+    if (around) revealCurrent();
   }
 
   const offsets=()=>[...panel.querySelectorAll(".compare-column .content")].map(node=>node.scrollTop);
@@ -230,7 +241,7 @@ function mount(ws) {
   function navigate(r,view="read",other="",push=true) {
     if (!r?.book.enabled) return;
     if (push && location && (location.id!==r.id || view!==location.view || other!==location.other)) {
-      history.push({...location,top:panel.scrollTop,columns:offsets(),source,filter,stars,query,index:!side.hidden});
+      history.push({...location,top:panel.scrollTop,columns:offsets(),place:readingPlace(panel),source,filter,stars,query,index:!side.hidden});
       if (history.length>60) history.shift();
     }
     location={id:r.id,view,other};
@@ -241,13 +252,11 @@ function mount(ws) {
     if (narrow.matches || view==="compare") toggleIndex(false);
     refreshIndex(false,true);
     display();
-    if (query && view==="read") panel.querySelector("mark")?.scrollIntoView({block:"center"});
-    if (!side.hidden) {
-      const current=side.querySelector(".current");
-      const list=byId("results").getBoundingClientRect();
-      const entry=current?.getBoundingClientRect();
-      if (entry && (entry.top<list.top || entry.bottom>list.bottom)) current.scrollIntoView({block:"center"});
+    if (query && view==="read") {
+      const mark=panel.querySelector("mark:not([hidden] *)");
+      (mark??panel.querySelector(".found-original"))?.scrollIntoView({block:"center"});
     }
+    revealCurrent();
     app.changed?.();
   }
   function result(r) {
@@ -278,6 +287,8 @@ function mount(ws) {
     location.positions=item.positions;
     panel.scrollTop=item.top;
     panel.querySelectorAll(".compare-column .content").forEach((node,i)=>{node.scrollTop=item.columns[i]??0;});
+    restorePlace(panel,item.place);
+    revealCurrent();
   }
   function find(term) {
     stars=false;
@@ -327,7 +338,14 @@ function mount(ws) {
     encounter:(...args)=>import("./encounter.js").then(m=>m.encounter(app,...args)),
     get current(){return ws.rows.get(location?.id);},
     get query(){return query;},
-    refresh(keep=true) {refreshIndex(false,true);display(keep?panel.scrollTop:0,keep?offsets():[]); app.changed?.();},
+    refresh(keep=true) {
+      const place=keep?readingPlace(panel):null;
+      refreshIndex(false,true);
+      display(keep?panel.scrollTop:0,keep?offsets():[]);
+      restorePlace(panel,place);
+      revealCurrent();
+      app.changed?.();
+    },
     async edit(id,change,repaint=true) {
       await ws.edit(d=>{
         const card=d.cards[id] ??= {};
@@ -345,11 +363,11 @@ function mount(ws) {
   input.oninput=()=>{
     query=input.value.trim();
     limit=80;
-    refreshIndex(true);
+    refreshIndex(true,false,!query);
   };
   input.onkeydown=e=>{
     if (e.key==="Enter") {result(matches()[0]);panel.focus({preventScroll:true});}
-    if (e.key==="Escape") {input.value=query="";input.blur();refreshIndex();e.stopPropagation();}
+    if (e.key==="Escape") {input.value=query="";input.blur();refreshIndex(false,false,true);e.stopPropagation();}
   };
   const bestiary=button("Bestiario",async()=>{
     const base=app.current,term=selectionSearch.dataset.text;
@@ -391,6 +409,11 @@ function mount(ws) {
       if (selected()) find(selected());
       else if (stars || filter || source) find("");
       else {toggleIndex(true);input.focus();input.select();}
+    } else if (event.altKey && !event.ctrlKey && event.key.toLowerCase()==="t" && byId("bar").querySelector(".switch-language")) {
+      event.preventDefault();
+      if(!event.repeat)byId("bar").querySelector(".switch-language").click();
+    } else if (event.altKey && event.key.toLowerCase()==="i" && app.current) {
+      event.preventDefault();contents(app);
     } else if (event.altKey && event.key==="ArrowLeft") {
       event.preventDefault();goBack();
     } else if (event.key==="Escape" && narrow.matches && !side.hidden) toggleIndex(false);

@@ -1,4 +1,5 @@
 import { sourceHash } from "../sourceHash.js";
+import { rulePhrases } from "./italianRules.js";
 import { decision, childrenOf } from "./workspace.js";
 import { itinerary } from "./markers.js";
 import { reading, priorReadings, joinedReadings, passages } from "./reading.js";
@@ -51,7 +52,15 @@ const units=[
 ];
 const numberPattern="(?:\\d+(?:[.,]\\d+)*|"+small.join("|")+"|(?:"+tens.join("|")+")(?:[ -](?:"+small.slice(1,10).join("|")+"))?)";
 const distance=new RegExp("(?<![\\p{L}\\d_.,])("+numberPattern+")[\\t -]+("+units.flatMap(u=>u[0]).join("|")+")(?![\\p{L}\\d_])","giu");
-function measures(text) {
+const firstIt="zero un due tre quattro cinque sei sette otto nove dieci undici dodici tredici quattordici quindici sedici diciassette diciotto diciannove".split(" ");
+const tensIt="venti trenta quaranta cinquanta sessanta settanta ottanta novanta".split(" ");
+function writtenIt(n,single) {
+  if(n===1 && (single==="libbra" || single==="iarda"))return "una";
+  if(n<20)return firstIt[n];
+  const base=tensIt[Math.floor(n/10)-2],unit=n%10;
+  return (unit===1 || unit===8?base.slice(0,-1):base)+(!unit?"":unit===1?"uno":unit===3?"tré":firstIt[unit]);
+}
+function measures(text,preserveWords) {
   const values=[];
   for(const match of text.matchAll(distance)){
     const [raw,n,unit]=match;
@@ -59,19 +68,21 @@ function measures(text) {
     const [,single,plural]=units.find(u=>u[0].includes(unit.toLowerCase()));
     const end=match.index+raw.length;
     const adjective=/^-(?:wide|high|tall|long|deep|thick|square)\b/i.test(text.slice(end,end+8));
-    values.push({start:match.index,end:end+Number(adjective),space:adjective,value:value+" "+(Number(value)===1?single:plural)});
+    const printed=preserveWords && typeof value==="number"?writtenIt(value,single):value;
+    values.push({start:match.index,end:end+Number(adjective),space:adjective,value:printed+" "+(Number(value)===1?single:plural)});
   }
   return values;
 }
 
-export function protect(text,terms=[],block={},prefs) {
+export function protect(text,terms=[],block={},prefs,preserveWords=false) {
   if(!readableText(text))throw Error("Brano troppo lungo o segnaposto già presenti nel testo.");
-  const matches=prefs?.from==="en" && prefs.to==="it"?measures(text):[];
+  const matches=prefs?.from==="en" && prefs.to==="it"?measures(text,preserveWords):[];
   for(const m of text.matchAll(fixed)){
     matches.push({start:m.index,end:m.index+m[0].length,value:m[0]});
     if(matches.length>4000)throw failure();
   }
   const names=[...terms,...[...block.refs??[],...block.links??[],...block.creatures??[]].map(b=>({label:b.label}))];
+  const customStart=matches.length;
   for(const {label,value} of names){
     if(!label || label.length>160 || /\d/.test(label))continue;
     const hits=passages(text,label,501);
@@ -81,6 +92,11 @@ export function protect(text,terms=[],block={},prefs) {
       matches.push({start,end,value:value??text.slice(start,end)});
       if(matches.length>4000)throw failure();
     }
+  }
+  if(prefs?.from==="en" && prefs.to==="it"){
+    const rules=rulePhrases(text,matches.slice(customStart));
+    if(matches.length+rules.length>8000)throw failure();
+    matches.push(...rules);
   }
   let offset=0,input="";
   const restore=[];
@@ -142,7 +158,7 @@ export async function translate(mask,model,signal) {
   return mask.restore(result);
 }
 
-// Bulk translation is restricted to what the GM chose to read on the itinerary.
+// The itinerary batch is restricted to what the GM chose to read.
 // It uses the same visibility gates as the speaker. Never collect notes or cues.
 export function agendaSegments(ws,prefs,skipped=()=>{}) {
   checkSettings(prefs);

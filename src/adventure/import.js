@@ -1,6 +1,7 @@
 // Private sources are *data*. Never load their links, invoke an HTML parser, evaluate
 // directives or use the resulting strings as markup. The original stays byte-for-byte separate.
 import { fiveToolsPlainText } from "../fiveToolsMonsterCore.js";
+import { noteHints } from "./readerHints.js";
 
 export const MAX_SOURCE = 8 * 1024 * 1024;
 export const fold = value => String(value).normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().trim();
@@ -150,7 +151,8 @@ function markdown(source, out, legacy) {
       if (mark) quoted[0] = quoted[0].slice(mark[0].length);
       const groups = kind === "combat" || kind==="quote" ? groupsOf(quoted.map(plain)) : [];
       if (groups.length) kind="combat";
-      out.block(quoted.join("\n"), kind, {line, ...(groups.length ? {groups} : {})});
+      const note=mark && noteHints(quoted,kind,plain);
+      out.block(quoted.join("\n"), kind, {line, ...(groups.length ? {groups} : {}),...(note?{note}:{})});
       continue;
     }
     if (/^<div\b/i.test(first)) {
@@ -245,10 +247,19 @@ function structured(source, out, legacy) {
       return;
     }
     const separate = !supplemental && title && (depth === 1 || type === "section" || isRoom || (!room && (type === "entries" || node.title && !type)));
-    if (separate) out.section(title, depth, {native, page:number, pointer});
+    // A companion collection can explicitly identify its source document.
+    // Plain headings, similarly named monsters or another edition never bind.
+    const ref=!legacy && ["creature","item","background"].includes(node.tag) &&
+      typeof node.source==="string" && /^[\w-]{1,60}$/.test(node.source) ?
+      {tag:node.tag,source:node.source}:null;
+    if (separate) {
+      const digest=json.sourceDocument;
+      const target=ref && depth===1 && typeof digest==="string" && /^[a-f0-9]{64}$/.test(digest);
+      out.section(title,depth,{native,page:number,pointer,...(target?{cardFor:{digest,...ref}}:{})});
+    }
     else if (title && !legacy && type==="statblock") {
       const creatures=node.tag==="creature" ? [{name:title,book:String(node.source??""),label:title}] : [];
-      out.block(title,"stats",{native,page:number,creatures},supplemental);
+      out.block(title,"stats",{native,page:number,creatures,...(ref?{statRef:ref}:{})},supplemental);
     } else if (title) out.block(title, "heading", {native, page:number}, supplemental);
     const kind = ({__proto__:null,insetReadaloud:"read", inset:"aside", quote:"quote", list:"list", secret:"secret",
       read:"read", combat:"combat", statblock:"stats"})[type] || style;

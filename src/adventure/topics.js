@@ -3,7 +3,7 @@ import {termsOf,authoredTopics,occurrencesOf,topicKinds,mentions} from "./topicC
 import {button,dialog,dismiss,el,hint,row,select,status,tool} from "./ui.js";
 
 const draft=(name="")=>({name,kind:"person",aliases:[],links:[],note:""});
-const origin=section=>[section.book.name,section.page?"p. "+section.page:section.line?"riga "+section.line:"",section.title].filter(Boolean).join(" · ");
+const origin=(app,section)=>[app.translations.bookName(section.book),section.page?"p. "+section.page:section.line?"riga "+section.line:"",app.translations.title(section)].filter(Boolean).join(" · ");
 const type={profile:"Personaggio",lore:"Lore",stats:"Statistiche",read:"Da leggere",combat:"Incontro",secret:"Segreto",note:"Appunti GM",title:"Sezione"};
 
 function edit(app,topic,id,back) {
@@ -52,7 +52,7 @@ export function followText(app,text) {
 export function openTopic(app,topic) {
   const {ws,current}=app;
   const id=ws.state.topics?.indexOf(topic)??-1;
-  const hits=occurrencesOf(ws,topic);
+  const hits=occurrencesOf(ws,topic,app.translations.searchIndex());
   const controls=row(button("Indice",()=>topicIndex(app),"","back"),
     button(id<0?"Segui":"Modifica",()=>edit(app,topic,id,()=>openTopic(app,topic)),id<0?"primary":"","pen"));
   if (id>=0 && current && !current.old) {
@@ -65,8 +65,8 @@ export function openTopic(app,topic) {
       });
       app.refresh();
       openTopic(app,ws.state.topics[id]);
-      status((linked?"Scollegata":"Collegata")+" · "+current.title);
-    },linked?"active":"","link",current.title));
+      status((linked?"Scollegata":"Collegata")+" · "+app.translations.title(current));
+    },linked?"active":"","link",app.translations.title(current)));
   }
   if (topic.kind==="person" && current && !current.old) controls.append(button("Bestiario",()=>{
     dismiss();return app.creature(current,{name:topic.name,book:""},-1);
@@ -86,7 +86,7 @@ export function openTopic(app,topic) {
     for (const hit of matching.slice(offset,offset+40)) {
       const item=button("",()=>{dismiss();app.passage(hit);},"topic-hit");
       const badge=type[hit.kind]??"";
-      item.append(el("small","origin",[hit.linked?"Collegata":"",origin(hit.row),badge].filter(Boolean).join(" · ")));
+      item.append(el("small","origin",[hit.linked?"Collegata":"",origin(app,hit.row),badge].filter(Boolean).join(" · ")));
       if (hit.kind!=="title") {
         const [start,end]=hit.highlight;
         const text=hit.excerpt;
@@ -100,7 +100,7 @@ export function openTopic(app,topic) {
       body.append(next);
     }
   }
-  const filter=books.size>1 && select("Fonte dei passaggi",[["","Tutte le fonti · "+books.size],...[...books.values()].map(b=>[b.id,b.name])],"",
+  const filter=books.size>1 && select("Fonte dei passaggi",[["","Tutte le fonti · "+books.size],...[...books.values()].map(b=>[b.id,app.translations.bookName(b)])],"",
     v=>{source=v;offset=0;paint();});
   const modal=dialog(topic.name,controls,
     id>=0 && el("small","origin",[topicKinds[topic.kind],...topic.aliases].join(" · ")),
@@ -117,9 +117,9 @@ export function topicIndex(app) {
   field.placeholder="Nome, alias, fatto o termine da cercare…";
   field.setAttribute("aria-label","Cerca nei personaggi e nella lore");
   const list=el("div","topic-results");
-  const authored=authoredTopics(ws);
+  const authored=authoredTopics(ws,app.translations.searchIndex());
   const topics=ws.state.topics??[];
-  const active=new Set(current && topics.filter(t=>mentions(ws,current,t)));
+  const active=new Set(current && topics.filter(t=>mentions(ws,current,t,app.translations.searchIndex())));
   function paint() {
     const term=fold(field.value);
     list.replaceChildren();
@@ -135,11 +135,11 @@ export function topicIndex(app) {
         list.append(item);
       }
     }
-    const suggested=authored.filter(t=>!term || fold(t.name+" "+t.row.title).includes(term));
+    const suggested=authored.filter(t=>!term || fold(t.name+" "+app.translations.title(t.row)+" "+t.row.title).includes(term));
     if (suggested.length) list.append(el("h3","group","Dalle fonti · "+suggested.length));
     for (const hit of suggested.slice(0,100)) {
       const item=button("",()=>{dismiss();app.passage(hit);},"topic-hit");
-      item.append(el("strong","",hit.name),el("small","origin",origin(hit.row)));
+      item.append(el("strong","",hit.name),el("small","origin",origin(app,hit.row)));
       list.append(item);
     }
     if (!topics.length && !term) list.prepend(hint("Seleziona un nome nel testo o cercalo qui. Puoi seguirlo tra le fonti e aggiungere i nomi alternativi."));

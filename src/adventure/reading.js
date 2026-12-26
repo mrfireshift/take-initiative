@@ -1,6 +1,7 @@
 // A reading is a GM overlay on a single paragraph in one edition. The book,
 // the comparison columns and the stored original always keep the printed text.
 import { fold, roomCode } from "./import.js";
+import { punctuation } from "./navigation.js";
 import { accepts } from "./editions.js";
 
 export const versionKey = (row,index) => row.digest+":"+index;
@@ -135,6 +136,10 @@ export function indexRange(active,total) {
 export const exactCode=word=>!!word && roomCode(word)===word.toUpperCase();
 
 export function includesTerm(text,word) {
+  if(/['’‘ʼ]/.test(word)){
+    word=punctuation(word);
+    text=punctuation(text);
+  }
   if (!text.includes(word)) return false;
   if (!exactCode(word)) return true;
   return passages(text,word,1).length>0;
@@ -143,10 +148,10 @@ export function includesTerm(text,word) {
 // Literal search, including matches next to punctuation. The user or a source
 // cannot supply an expression. In particular A1 must not link to A13 or A1a.
 export function passages(text,query,limit=60) {
-  const term=fold(query);
+  const term=punctuation(fold(query));
   if (!term || !text) return [];
   const whole=exactCode(term);
-  const normalized=text.normalize("NFD").replace(/\p{M}/gu,"").toLowerCase();
+  const normalized=punctuation(text.normalize("NFD").replace(/\p{M}/gu,"").toLowerCase());
   const result=[];
   let at=0;
   while (result.length<limit) {
@@ -174,9 +179,12 @@ export function passages(text,query,limit=60) {
   return result;
 }
 
-export function excerpt(ws,row,query,translations) {
+export function excerpt(ws,row,query,translations,displayed=row.title) {
   const terms=fold(query).split(/\s+/).slice(0,12);
-  const extra=(translations?.get(row.id)??[]).map(r=>r.target.toUpperCase()+" · "+r.text);
+  const missing=terms.filter(t=>t && !includesTerm(fold(displayed),t));
+  const relevant=text=>missing.some(t=>includesTerm(fold(text),t));
+  const extra=(translations?.get(row.id)??[]).filter(r=>r.index!==-1 || relevant(r.text)).map(r=>r.target.toUpperCase()+" · "+r.text);
+  if(relevant(row.title))extra.push(row.title);
   for (const str of [...annotations(ws,row),...extra,...row.blocks.map(b=>b.text)]) {
     if (!terms[0]) return str.slice(0,110);
     const word=terms.find(t=>includesTerm(fold(str),t));

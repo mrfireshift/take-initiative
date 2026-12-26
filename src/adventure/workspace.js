@@ -2,9 +2,14 @@
 // immutable, content-addressed keys. Derived text, search and backlinks are rebuilt.
 import { parseAdventure, fold, codesIn } from "./import.js";
 import { readStructured } from "./structuredUpgrade.js";
+import { readMarkdown } from "./markdownUpgrade.js";
+import { includesBook, inPrintOrder } from "./shelves.js";
+import { correspondences } from "./correspondence.js";
+import { punctuation, titleRank } from "./navigation.js";
 import { validShelf, languageKeys, readVolumes } from "./languageVolumes.js";
 import { identity, occurrences, priorEditions, carryEdits, accepts } from "./editions.js";
 import { references } from "./references.js";
+import { figureKeys, readFigures } from "./figureStore.js";
 import { validTopics } from "./topicCore.js";
 import { validTranslation } from "./translationRecords.js";
 import { layouts } from "./pdfLayout.js";
@@ -28,6 +33,7 @@ function uid() {
 const empty = () => ({schema:1, books:[], cards:{}, last:"", party:4});
 const hash = async text => crypto.subtle ? bytesHex(new Uint8Array(await crypto.subtle.digest("SHA-256",
   text instanceof Uint8Array?text:new TextEncoder().encode(text)))) : sourceHash(text);
+export { hash as contentDigest };
 const serializedSize=value=>new TextEncoder().encode(JSON.stringify(value)).length;
 const sizeOf=values=>Object.values(values).reduce((sum,value)=>sum+serializedSize(value)+128,0);
 export const MAX_BACKUP=88*1024*1024;
@@ -60,7 +66,7 @@ export function bookRows(ws, book, digest = book.head) {
 function index(state, parsed, sources) {
   const rows = new Map(), current = [], targets = new Map(), codes = new Map();
   // Old, unmatched sections stay reachable from annotations and explicit history.
-  for (const book of state.books) {
+  for (const book of inPrintOrder(state.books)) {
     for (const edition of book.editions) {
       if (edition.digest === book.head) continue;
       for (const row of bookRows({parsed}, book, edition.digest)) rows.set(row.id, row);
@@ -102,11 +108,11 @@ function translatedTerms(entries) {
 }
 
 export function search(ws, query, source = "", kind = "", translations) {
-  const term = fold(query);
+  const term = punctuation(fold(query));
   const words = term.split(/\s+/).slice(0,12);
   const hits = [];
   for (const row of ws.current) {
-    if (!row.book.enabled || source && row.book.id !== source) continue;
+    if (!row.book.enabled || !includesBook(row.book,source)) continue;
     if (kind==="read" && !availableReadings(ws,row).length) continue;
     if (kind==="combat" && !ws.state.cards[row.id]?.plan && !row.blocks.some(b=>b.kind==="combat" || b.creatures?.length)) continue;
     if (kind && kind!=="read" && kind!=="combat" && !row.blocks.some(b => b.kind === kind)) continue;
@@ -115,10 +121,9 @@ export function search(ws, query, source = "", kind = "", translations) {
     const translated=translatedTerms(translations?.get(row.id));
     if (!words.every(w => includesTerm(row.label,w) || includesTerm(row.body,w) || includesTerm(notes,w) ||
       translated && includesTerm(translated.body,w))) continue;
-    const rank = row.label===term || translated?.label===term || row.code===term.toUpperCase() ? 5 :
-      row.label.startsWith(term) || translated?.label.startsWith(term) ? 4 :
-      row.label.includes(term) || translated?.label.includes(term) ? 3 : notes.includes(term) ? 2 :
-      row.body.includes(term) || translated?.body.includes(term) ? 1 : 0;
+    const heading=Math.max(titleRank(row.label,term),titleRank(translated?.label,term));
+    const rank = row.code===term.toUpperCase()?9:heading || (includesTerm(notes,term)?2:
+      includesTerm(row.body,term) || translated && includesTerm(translated.body,term)?1:0);
     hits.push({row,rank});
   }
   return hits.sort((a,b)=>b.rank-a.rank).map(h=>h.row);
@@ -154,21 +159,7 @@ export function linkSections(state,base,other,enabled) {
 }
 
 export function candidates(ws, base) {
-  const results = [];
-  const own = ws.state.cards[base.id] ?? {};
-  for (const row of ws.current) {
-    if (!row.book.enabled || row.id === base.id) continue;
-    const back = ws.state.cards[row.id]?.links?.includes(base.id);
-    const linked = own.links?.includes(row.id) || back;
-    const twin = base.code && base.code === row.code;
-    const direct = row.direct.has(base.code) || base.direct?.has(row.code);
-    const mention = row.mentions.has(base.code) || base.mentions?.has(row.code);
-    const title = row.label === base.label;
-    if (!linked && (row.book.id === base.book.id || !(twin || direct || mention || title) || own.skipped?.includes(row.id))) continue;
-    const reason = linked ? "Collegamento GM" : direct ? "Riferimento diretto" : twin ? "Stesso codice" : title ? "Titolo uguale" : "Citazione nel testo";
-    results.push({row, linked:!!linked, reason, rank:linked ? 5 : direct ? 4 : twin ? 3 : title ? 2 : 1});
-  }
-  return results.sort((a,b)=>b.rank-a.rank);
+  return correspondences(ws,base);
 }
 
 // References include both premises. A new edition never silently changes a GM decision.
@@ -290,6 +281,7 @@ function validate(state,parsed) {
       p.ids.every(token=>typeof token==="string" && token.length>0 && token.length<=200)));
   }
   languageKeys(state,digests);
+  figureKeys(state,digests);
   return digests;
 }
 
@@ -306,10 +298,10 @@ async function unpack(state, sources, restoring=false) {
       continue;
     }
     if (typeof text !== "string" || await hash(text) !== v.digest) throw Error("Verifica di integrità della fonte fallita.");
-    parsed.set(v.digest, v.format==="json"?readStructured(text,v,state):parseAdventure(text,v.format,{legacy:!v.structure}));
+    parsed.set(v.digest, v.format==="json"?readStructured(text,v,state):readMarkdown(text,v,state));
   }
   validate(state,parsed);
-  return {...index(state, parsed, sources),languages:readVolumes(state,sources,parsed)};
+  return {...index(state, parsed, sources),languages:readVolumes(state,sources,parsed),figures:readFigures(state,sources,parsed)};
 }
 
 export async function restoreNotebook(ws, copy) {
@@ -370,6 +362,7 @@ export async function openNotebook(store,campaign="") {
       } finally { ws.saving = false; }
     },
     async edit(change) {
+      if(ws.volumeSave)await ws.volumeSave.catch(()=>{});
       const next = structuredClone(ws.state);
       change(next);
       const catalog = JSON.stringify(next.books) === JSON.stringify(ws.state.books) ? null : index(next, ws.parsed, sources);
@@ -384,6 +377,7 @@ export async function openNotebook(store,campaign="") {
       return book;
     },
     async installAll(documents,target="",carry=false) {
+      if(ws.volumeSave)await ws.volumeSave.catch(()=>{});
       valid(Array.isArray(documents) && documents.length>0 && (!target || documents.length===1));
       valid(!carry || !!target);
       const next = structuredClone(ws.state);

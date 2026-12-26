@@ -12,6 +12,25 @@ const keyOf=(digest,from,to)=>"language/"+from+"/"+to+"/"+digest;
 const keyOfRef=ref=>keyOf(ref.digest,ref.from,ref.to);
 const originals=rows=>rows.map(r=>[r.title,...r.blocks.map(b=>b.text)]);
 const layoutCache=new WeakMap();
+const labelCache=new WeakMap();
+
+// Translated link text is a hint for placement within a sentence. Only the
+// original document can supply the destination (including a creature ID).
+function sourceLabels(rows) {
+  const found=new Set();
+  for (const r of rows)for (const b of r.blocks){
+    for (const l of [...b.creatures??[],...b.refs??[],...b.links??[]]){
+      if(short(l.label,500) && found.size<10000)found.add(l.label);
+    }
+  }
+  return found;
+}
+
+export function volumeLabel(volume,label) {
+  if(!volume?.labels)return;
+  if(!labelCache.has(volume))labelCache.set(volume,new Map(volume.labels));
+  return labelCache.get(volume).get(label);
+}
 
 // The byte digest binds a volume to its exact source. The second digest also
 // covers the parser's section order and paragraph boundaries, including PDFs.
@@ -21,11 +40,11 @@ export function layoutHash(rows) {
 }
 
 export function validShelf(v) {
-  return v==null || (short(v.work) && (v.part==null || short(v.part)) &&
+  return v==null || (short(v.work) && (v.part==null || short(v.part)) && (v.unit==null || v.unit==="volume") &&
     Number.isInteger(v.order) && v.order>=0 && v.order<=100000 && (v.note==null || short(v.note,400)));
 }
 function shelfOf(v) {
-  return {work:v.work,order:v.order,...(v.part?{part:v.part}:{}),...(v.note?{note:v.note}:{})};
+  return {work:v.work,order:v.order,...(v.part?{part:v.part}:{}),...(v.note?{note:v.note}:{}),...(v.unit?{unit:v.unit}:{})};
 }
 
 function settings(pair,prefs=preferences) {
@@ -50,13 +69,17 @@ export function languageKeys(state,digests) {
 // count or a lost plus sign invalidates the file before anything is written.
 const mechanics=/(?:^|(?<![\p{L}\d_]))(?:[+\-−]?(?:\d+)?[dD]\d+|[A-Za-z]{1,4}\d{1,4}[A-Za-z]?\d*)(?![\p{L}\d_])|[+\-−]?\d+/gu;
 function tokens(s) {
-  return (s.match(mechanics)??[]).map(t=>t.replace("−","-").replace(/^DC(?=\d)/,"").replace(/^CD(?=\d)/,"")).join(" ");
+  const signed=s.replace(/([+\-−])[ \t\u00a0\u2000-\u200a\u202f]+(?=\d)/g,"$1");
+  return (signed.match(mechanics)??[]).map(t=>t.replace("−","-").replace(/^DC(?=\d)/,"").replace(/^CD(?=\d)/,"")).join(" ");
 }
-export function keepsValues(before,after) {
+const headingCode=/^\s*([A-Z](?:[A-Z]{0,3}\d{1,4}[A-Za-z]?\d*)?)[.)](?:\s|$)/;
+export function keepsValues(before,after,heading=false) {
   if(before===after)return true;
+  const code=heading && headingCode.exec(before)?.[1];
+  if(code && headingCode.exec(after)?.[1]!==code)return false;
   if(tokens(before)!==tokens(after))return false;
   if(!before.includes("|") && !after.includes("|"))return true;
-  const cells=s=>s.split("\n").filter(l=>l.includes("|")).map(l=>l.split("|").map(tokens));
+  const cells=s=>s.split("\n").filter(l=>l.includes("|")).map(l=>l.split("|").map(c=>c.trim()?tokens(c):null));
   return JSON.stringify(cells(before))===JSON.stringify(cells(after));
 }
 
@@ -65,6 +88,15 @@ function checkRows(parsed,v) {
   ensure(Array.isArray(v.rows) && parsed.length===v.rows.length);
   ensure(v.name==null || short(v.name));
   ensure(v.method==null || short(v.method,160));
+  if(v.labels!=null){
+    const labels=sourceLabels(parsed);
+    ensure(Array.isArray(v.labels) && v.labels.length<=labels.size);
+    for(const entry of v.labels){
+      ensure(Array.isArray(entry) && entry.length===2 && labels.delete(entry[0]) &&
+        (entry[1]===null || (short(entry[1],600) && keepsValues(entry[0],entry[1]))),
+        "Controlla le etichette dei rimandi e i codici di destinazione.");
+    }
+  }
   let total=0,ready=0;
   for(const [i,row] of parsed.entries()){
     const translated=v.rows[i];
@@ -73,7 +105,7 @@ function checkRows(parsed,v) {
       total++;
       if(value===null)continue;
       const original=j?row.blocks[j-1].text:row.title;
-      ensure(readableText(value) && (j || short(value,600)) && keepsValues(original,value),
+      ensure(readableText(value) && (j || short(value,600)) && keepsValues(original,value,!j),
         "Controlla testo, codici, numeri e colonne nella sezione "+(i+1)+(j?", brano "+j: ", titolo")+".");
       ready++;
     }
@@ -115,8 +147,9 @@ export function volumeFile(ws,prefs,source=false) {
     const digest=book.head,parsed=ws.parsed.get(digest),v=volumeFor(ws,digest,prefs);
     if(!source && !v)continue;
     const filename=book.editions.find(e=>e.digest===digest).filename;
-    const data=source?{rows:originals(parsed)}:
-      {name:v.name,method:v.method,rows:structuredClone(v.rows),...(book.shelf?{shelf:shelfOf(book.shelf)}:{})};
+    const data=source?{rows:originals(parsed),labels:Array.from(sourceLabels(parsed),label=>[label,null])}:
+      {name:v.name,method:v.method,rows:structuredClone(v.rows),...(v.labels?{labels:structuredClone(v.labels)}:{}),
+        ...(book.shelf?{shelf:shelfOf(book.shelf)}:{})};
     volumes.push({digest,filename,layout:layoutHash(parsed),...data});
   }
   ensure(volumes.length,source?"Attiva almeno una fonte.":"Nessun volume salvato per questa coppia di lingue.");
@@ -149,16 +182,22 @@ export function planVolumes(ws,file) {
     const shelf=doc.shelf?shelfOf(doc.shelf):undefined;
     if(shelf && JSON.stringify(shelf)!==JSON.stringify(book.shelf))shelves++;
     const volume={from,to,digest,layout,name:name??previous?.name,method:method??previous?.method,rows};
+    const labels=new Map(previous?.labels);
+    for(const [key,value] of doc.labels??[])if(value!==null){
+      if(labels.has(key) && labels.get(key)!==value)changed++;
+      labels.set(key,value);
+    }
+    if(labels.size)volume.labels=[...labels];
     pending.push({shelf,volume,book:book.id,ready:result.ready,total:result.total});
     ready+=result.ready;total+=result.total;
   }
   ensure(ready,"Nessun testo corrisponde alle edizioni attive. Importa o attiva prima le fonti originali.");
   const before=ws.state;
-  async function apply({replace=false,organize=false}={}) {
+  async function apply({replace=false,organize=false,preserveView=false}={}) {
     ensure(ws.state===before,"Il taccuino è cambiato. Riapri il file.");
     ensure(!changed || replace,"Conferma la sostituzione delle traduzioni precedenti.");
     const next=structuredClone(before),add=Object.create(null),languages=new Map(ws.languages);
-    next.translation={prefs,entries:next.translation?.entries??[]};
+    if(!preserveView || !next.translation)next.translation={prefs,entries:next.translation?.entries??[]};
     const refs=new Map((next.volumes??[]).map(r=>[keyOfRef(r),r]));
     for(const {volume,shelf,book} of pending){
       const key=keyOfRef(volume),raw=JSON.stringify(volume),stamp=sourceHash(raw);
