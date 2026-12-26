@@ -109,11 +109,18 @@ export async function mountMonsterModelService() {
           const page = await index.searchSheets(request.query,request.cursor,request.limit);
           return {status:"page",...page};
         }
+        if (request?.type === "verify") {
+          const {modelVersion} = await import("./linkedMonsterModel.js");
+          const rows = new Map((await store.listPersisted(true)).map(r=>{const v=modelVersion(r);return [v.id,v.version];}));
+          return request.versions.every(v=>rows.get(v.id)===v.version) ? {status:"valid"} : {status:"unavailable"};
+        }
         if (request?.type === "resolve" || request?.type === "resolveHit") {
           const row = request.type === "resolve" ? await api.resolveModel(request.id)
             : await (await search()).resolveHit(request.hit);
           if (!row && request.type === "resolveHit") return {status:"expired"};
-          return row ? { status:"found", current:{id:row.id,version:row.version}, name:row.name, card:row.card, text:row.text }
+          const picture = row && request.type === "resolveHit" && request.picture
+            ? await (await import("./monsterModelPlacement.js")).tokenImage(row) : null;
+          return row ? { status:"found", key:row.key, ...(picture ? {picture} : {}), current:{id:row.id,version:row.version}, name:row.name, card:row.card, text:row.text }
             : {status:"missing"};
         }
         if (request?.type === "save") return api.saveModel(request.base,request.draft,request.operationId);
