@@ -24,6 +24,7 @@ export function thoughtSave(card) {
   const dc=classSpellDC(card,"wis");
   return "Una creatura visibile entro 18 m. TS Saggezza"+(dc?" CD "+dc:"")+". Se supera il tiro non puoi riprovare su di lei fino al tuo riposo lungo.";
 }
+export const NATURE_MASTER="chierico-dominio-della-natura-maestro-della-natura";
 export const CHARM_NATURE="chierico-dominio-della-natura-incanalare-divinita-charme-su-animali-e-vegetali";
 export function natureSave(card) {
   const dc=classSpellDC(card,"wis");
@@ -35,6 +36,7 @@ export const PRESERVE_LIFE="chierico-dominio-della-vita-incanalare-divinita-pres
 export function clericFeature(feature) {
   if (feature.id==="chierico-dominio-della-natura-accolito-della-natura") return {...feature,
     description:"Aggiungi dal libro un trucchetto da Druido come trucchetto extra da Chierico. Scegli sulla scheda una competenza tra Addestrare Animali, Natura e Sopravvivenza."};
+  if (feature.id===NATURE_MASTER) return {...feature,description:"Con una sola azione bonus puoi ordinare a ciascuna creatura affascinata dal tuo Charme su Animali e Vegetali cosa fare nel prossimo turno."};
   if (feature.id===CHARM_NATURE) return {...feature,targetRemovalMode:"single",
     description:"Mostra il simbolo sacro e invoca la divinità. Le creature affascinate sono amichevoli verso di te e chi indichi. Il fascino dura un minuto e termina per chi subisce danni."};
   if (feature.id===READ_THOUGHTS) return {...feature,description:"Leggi i pensieri superficiali per un minuto entro 18 m. Da Attive puoi terminare la lettura con un’azione per lanciare Suggestione sullo stesso bersaglio entro 9 m, senza slot. Il TS fallisce automaticamente."};

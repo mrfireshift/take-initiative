@@ -62,7 +62,7 @@ Suddividere i lotti in parti verificabili quando una meccanica coinvolge più fl
 | CH6c | Completato | Passaggio dalla lettura a Suggestione. |
 | CH6d | Completato | Natura. Trucchetto aggiuntivo dell’Accolito. |
 | CH6e | Completato | Natura. Charme su Animali e Vegetali. |
-| CH6f | Aperto | Natura. Maestro della Natura e Mitigare Elementi. |
+| CH6f | Completato | Natura. Maestro della Natura e Mitigare Elementi. |
 | CH6g | Aperto | Inganno. Benedizione, invisibilità e duplicati. |
 | CH7 | Aperto | Guerra, Tempesta e Luce. Azioni, reazioni, danni, resistenze e aure. |
 | CH8 | Aperto | Forgia e Tomba. Potenziamenti, difese, cure e consumo degli effetti al colpo. |
@@ -186,3 +186,9 @@ Il libro del Chierico offre un trucchetto da Druido tramite il selettore abitual
 Il DM indica chi fallisce il TS di Saggezza o conferma che nessuno fallisce. In entrambi i casi si spendono l’azione e un uso di Incanalare Divinità. Il sistema controlla tipo noto, distanza di 9 m, condizioni di vista e immunità. Il tavolo verifica chi vede il Chierico sulla mappa. Il fascino dura un minuto e termina individualmente al danno.
 
 [Prove di gruppo e Annulla](../../test/clericNature.test.js), suite e build delle due versioni. Nel VTT verificati il caso senza fallimenti e le schede di controllo.
+
+## CH6f · Maestro della Natura e Mitigare Elementi
+
+Al 17° l’ordine nella riga del fascino in Attive impegna una sola azione bonus. Richiede che almeno una creatura sia ancora affascinata e possa udire. Ciascun ordine per il turno successivo viene dato a voce. Mitigare Elementi usa la reazione esistente entro 9 m per acido, freddo, fuoco, fulmine e tuono. La scelta relativa ai destinatari dell’avviso è nel registro comune.
+
+[Prove di ordine e Annulla](../../test/clericNature.test.js), [avvisi](../../test/reactionCandidates.test.js) e [danno](../../test/damageReactions.test.js), suite e build delle due versioni. Nel VTT verificati comando, costo ed effetto ancora attivo.

@@ -161,7 +161,7 @@ import { syncRangerCompanion } from "./classFeatureRuntime.js";
 import { UA_AWARE, awarenessPanel } from "./rangerRevisedAwareness.js";
 import { revisedAwarenessReport } from "./classFeatureRuntime.js";
 import { rangerSpellStatus, revisedSpellChange } from "./rangerSpells.js";
-import { CHARM_NATURE, natureSave, READ_THOUGHTS, thoughtSave, VISIONS, visionFocus, PRESERVE_LIFE, CLERIC_HARNESS, INTERVENTION, automaticIntervention } from "./clericOptions.js";
+import { NATURE_MASTER, CHARM_NATURE, natureSave, READ_THOUGHTS, thoughtSave, VISIONS, visionFocus, PRESERVE_LIFE, CLERIC_HARNESS, INTERVENTION, automaticIntervention } from "./clericOptions.js";
 import { clericSpellStatus } from "./clericSpells.js";
 import { bardSpellStatus } from "./bardSpells.js";
 import { paladinSpellStatus } from "./paladinSpells.js";
@@ -201,7 +201,7 @@ import { danceChoice } from "./bardDancingItem.js";
 import { MOTE, ANIMATE_ITEM, creationMinimum, CREATE_ITEM, creationSlots, creationPayment } from "./bardOptions.js";
 import { WHISPER_MANTLE, shadowCount, shadowPool, TERROR, SHADOW_LORE, whisperNote } from "./bardWhispers.js";
 import { GUARD as SWORD_GUARD } from "./bardSwords.js";
-import { bardSpellDC, COMBAT_INSPIRATION, COUNTERCHARM, MANTLE, MAJESTY, UNBREAKABLE, PERFORMANCE, performanceNote } from "./bardSongs.js";
+import { silenced, bardSpellDC, COMBAT_INSPIRATION, COUNTERCHARM, MANTLE, MAJESTY, UNBREAKABLE, PERFORMANCE, performanceNote } from "./bardSongs.js";
 import { countercharmBlocker, inspirationBlocker, SUPERIOR_INSPIRATION, superiorInspiration } from "./bardInspiration.js";
 import { VIGILANT } from "./paladinWatchers.js";
 import { vigilantRebuke, legendReroll } from "./classFeatureRuntime.js";
@@ -258,7 +258,7 @@ import {
   activateClassFeature,
   divineSenseReport,
   primevalReport,
-  commandCompanion, commandDancingItem, applyDancingSpeed,
+  commandNature, commandCompanion, commandDancingItem, applyDancingSpeed,
   magicSchoolsNearby,
   infuseWildWeapon,
   useClassFeatureReaction,
@@ -4051,6 +4051,13 @@ function renderClassFeatures() {
             finally { check.disabled=false; }
           });
           copy.append(check,result);
+        }
+        if (isGM && feature?.id===CHARM_NATURE && enabled.some(f=>f.id===NATURE_MASTER)
+          && !astralState(item).blocked && !silenced(getConditionInstances(currentMeta?.conditions || {}))) {
+          const order=monkBonusPlan(item,featureTurn,NATURE_MASTER);
+          if (order?.next && !order.reason) row.append(classFeatureButton("Ordina · bonus",
+            "Indica al tavolo gli ordini per le creature affascinate.",
+            ()=>commandNature(item.id,order.next.turnKey),"Ordine impartito."));
         }
         if (isGM && feature?.id===READ_THOUGHTS && canSuggest(item,featureTurn)) {
           const focus=visionFocus(currentMeta?.[ID+"/concentration"]);
@@ -8388,7 +8395,7 @@ function subscribeToSceneStateChanges() {
     );
     const next=metadata?.[`${ID}/state`] ?? null;
     const bonusChanged=item && profile?.characterBuild?.some(row=>row.classId==="paladino" || row.classId==="chierico") &&
-      [HARNESS,CLERIC_HARNESS,INSPIRING,LEGEND,MORTAL_BULWARK].some(id=>monkBonusPlan(item,featureTurn,id)?.reason!==monkBonusPlan(item,next,id)?.reason);
+      [HARNESS,CLERIC_HARNESS,NATURE_MASTER,INSPIRING,LEGEND,MORTAL_BULWARK].some(id=>monkBonusPlan(item,featureTurn,id)?.reason!==monkBonusPlan(item,next,id)?.reason);
     const inspirationChanged=item && profile?.characterBuild?.some(row=>row.classId==="bardo") &&
       (dancingOrderPlan(item,featureTurn)?.next.turnKey!==dancingOrderPlan(item,next)?.next.turnKey ||
         inspirationBlocker(item,featureTurn)!==inspirationBlocker(item,next) ||

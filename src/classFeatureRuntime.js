@@ -19,7 +19,7 @@ import { CONQUERING, CONQUEROR } from "./paladinConquest.js";
 import { ABJURE, ANGEL, abjureNote } from "./paladinVengeance.js";
 import { SENTINEL, VINES, ELDER } from "./paladinAncients.js";
 import { NIMBUS } from "./paladinAura.js";
-import { CHARM_NATURE, READ_THOUGHTS, VISIONS, visionFocus, PRESERVE_LIFE, DESTROY_UNDEAD } from "./clericOptions.js";
+import { NATURE_MASTER, CHARM_NATURE, READ_THOUGHTS, VISIONS, visionFocus, PRESERVE_LIFE, DESTROY_UNDEAD } from "./clericOptions.js";
 import { TURN_UNDEAD, turnsCreatures, checkTurnedTargets, paladinSpellDC, oathTargetType } from "./paladinTurning.js";
 import { SACRED_WEAPON, consecrate } from "./sacredWeapon.js";
 import { layOnHandsRemovals } from "./paladinCleanse.js";
@@ -2650,6 +2650,38 @@ export async function applyDancingSpeed(sourceId,instanceId,expectedTurn,meters)
     metadataPatches:subjects.map(i=>({id:i.id,fields:{
       conditions:{mode:"assert",expected:metadataFieldExpectation(i.metadata?.[META_KEY] || {},"conditions")}}}))}));
   await refreshConditionLabels([choice.target.id]);
+}
+
+// One spoken order can cover every creature still affected, including those
+// from other uses. The table decides what each creature will actually do.
+export async function commandNature(sourceId,expectedTurn) {
+  const sceneEpoch=currentSceneEpoch();
+  if (await OBR.player.getRole()!=="GM") throw new Error("Comando riservato al GM.");
+  const [items,turn,{hasEffectiveCondition}]=await Promise.all([
+    OBR.scene.items.getItems(),currentTurnState(),import("./conditionRulesCore.js")]);
+  const source=items.find(i=>i.id===sourceId);
+  const meta=source?.metadata?.[META_KEY];
+  if (!meta || turn.turnKey!==expectedTurn || !getEnabledClassFeatures(getInitiativeCard(source)).some(f=>f.id===NATURE_MASTER))
+    throw new Error("Controlla turno e Maestro della Natura.");
+  const plan=monkBonusPlan(source,turn.state,NATURE_MASTER);
+  if (!plan?.next || plan.reason || astralState(source).blocked || silenced(conditionInstancesForMeta(meta)))
+    throw new Error(plan?.reason || "Non puoi impartire ordini.");
+  const active=activeClassFeatureInstances(getClassFeatureState(source),turn.round).filter(i=>i.featureId===CHARM_NATURE);
+  const recipients=items.filter(item=>{
+    const conditions=conditionInstancesForMeta(item.metadata?.[META_KEY]);
+    return active.some(i=>i.targetIds.includes(item.id) && conditions.some(c=>c.active!==false &&
+      c.effectId===CHARM_NATURE && c.parentEffectId===i.instanceId)) &&
+      !hasEffectiveCondition(conditions,"Assordato") && !silenced(conditions);
+  });
+  if (!recipients.length) throw new Error("Nessuna creatura affascinata può sentirti.");
+  const guard=(data,key)=>({mode:"assert",expected:metadataFieldExpectation(data,key)});
+  const fields={pcAttackState:{mode:"set",expected:metadataFieldExpectation(meta,"pcAttackState"),
+    value:{...meta.pcAttackState,version:1,monkTurn:plan.next}},conditions:guard(meta,"conditions"),
+    initiativeCard:guard(meta,"initiativeCard"),[CLASS_FEATURE_STATE_FIELD]:guard(meta,CLASS_FEATURE_STATE_FIELD)};
+  requireAppliedEffectsMutation(await runEffectsMutation([],{sceneEpoch,kind:"class-feature",sourceId,
+    targetIds:[sourceId,...recipients.map(i=>i.id)],label:"Maestro della Natura · ordine",
+    sceneMetadataPreconditions:["round","current"].map(field=>({key:STATE_KEY,field,value:turn.state[field]})),
+    metadataPatches:[{id:sourceId,fields},...recipients.map(i=>({id:i.id,fields:{conditions:guard(i.metadata[META_KEY],"conditions")}}))]}));
 }
 
 export async function commandDancingItem(sourceId,instanceId,expectedTurn,included) {
