@@ -174,9 +174,10 @@ export function passages(text,query,limit=60) {
   return result;
 }
 
-export function excerpt(ws,row,query) {
+export function excerpt(ws,row,query,translations) {
   const terms=fold(query).split(/\s+/).slice(0,12);
-  for (const str of [...annotations(ws,row),...row.blocks.map(b=>b.text)]) {
+  const extra=(translations?.get(row.id)??[]).map(r=>r.target.toUpperCase()+" · "+r.text);
+  for (const str of [...annotations(ws,row),...row.blocks.map(b=>b.text),...extra]) {
     if (!terms[0]) return str.slice(0,110);
     const word=terms.find(t=>includesTerm(fold(str),t));
     if (!word) continue;

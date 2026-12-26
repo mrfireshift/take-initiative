@@ -1,7 +1,7 @@
 import OBR from "@owlbear-rodeo/sdk";
 import { adventureArchive, platformName } from "#platform";
 import { ADVENTURE_ID } from "./open.js";
-import { decision, openNotebook, search } from "./workspace.js";
+import { decision, openNotebook, search, agendaStop, readyReadings } from "./workspace.js";
 import { topicIndex, followText } from "./topics.js";
 import { fold } from "./import.js";
 import { excerpt, indexRange } from "./reading.js";
@@ -9,6 +9,7 @@ import { itinerary, agendaMatches, highlights, moveStar, placeStar } from "./mar
 import { library } from "./sources.js";
 import { reader, reminderButton, notebook } from "./reader.js";
 import { recapButton } from "./recapView.js";
+import { translationView } from "./translationView.js";
 import { bindMap } from "./map.js";
 import { el, button, byId, tool, row, icon, select, hint, run } from "./ui.js";
 
@@ -39,14 +40,17 @@ function mount(ws) {
     indexButton.setAttribute("aria-pressed",String(open));
   }
   function matches() {
-    if (!stars) return search(ws,query,source,filter);
-    return agendaMatches(ws,query);
+    const translations=query?app.translations.searchIndex():undefined;
+    if (!stars) return search(ws,query,source,filter,translations);
+    return agendaMatches(ws,query,translations,id=>decision(ws,ws.rows.get(id),"story").row.id);
   }
+  const listedId=(hits,r)=>stars?agendaStop(ws,r,hits)?.id:r?.id;
   function list(keep=false,around=false) {
     const results=byId("results");
     const top=keep?results.scrollTop:0;
     const hits=matches();
-    const activeIndex=hits.findIndex(r=>r.id===location?.id);
+    const current=listedId(hits,ws.rows.get(location?.id));
+    const activeIndex=hits.findIndex(r=>r.id===current);
     if (!keep) {first=0;limit=80;}
     if (around && (activeIndex<first || activeIndex>=limit)) {
       const {start,end}=indexRange(activeIndex,hits.length);
@@ -77,18 +81,18 @@ function mount(ws) {
       const parent=r.trail[0] ?? "";
       if (!stars && parent && parent!==lastParent && (query || filter || first)) results.append(el("small","path",parent));
       lastParent=parent||r.title;
-      const active=r.id===location?.id;
+      const active=r.id===current;
       const item=button("",()=>result(r),"entry"+(r.depth===1?" chapter":"")+(active?" current":""));
       const card=ws.state.cards[r.id];
       const title=el("span","entry-title",r.title);
       item.title=[r.book.name,...r.trail,r.title].join(" › ");
       const locate=!r.old && card?.locations?.some(p=>!p.review);
       item.append(row(title,!stars&&card?.star&&icon("star"),(!stars||query)&&locate&&icon("pin")));
-      if (active) item.setAttribute("aria-current","page");
+      if (active) item.setAttribute("aria-current",r.id===location?.id?"page":"location");
       if (stars) item.append(el("small","origin",r.book.name));
       if (r.old) item.append(el("small","alert","Edizione precedente"));
       else if (query || (stars && card?.note && !card.marks?.length)) {
-        const str=excerpt(ws,r,query);
+        const str=excerpt(ws,r,query,query?app.translations.searchIndex():undefined);
         if (str) item.append(el("small","excerpt",str));
       }
       if (!stars || query || !card?.star) {results.append(item);continue;}
@@ -117,6 +121,7 @@ function mount(ws) {
         if (card.links?.some(id=>ws.rows.get(id)?.book.enabled && !ws.rows.get(id)?.old)) {
           actions.append(tool("compare","Confronta · "+label,()=>navigate(r,"compare")));
         }
+        if (readyReadings(ws,r)) actions.append(tool("voice","Solo da leggere · "+label,()=>navigate(r,"voice"),"quick-read"));
         if (card.plan) actions.append(tool("swords","Incontro · "+label,()=>app.encounter(r)));
         if (actions.childElementCount) box.insertBefore(actions,box.lastChild);
         const marks=highlights(ws,r);
@@ -204,6 +209,7 @@ function mount(ws) {
     panel.onscroll=null;
     document.querySelector("header .grow").textContent="";
     const base=ws.rows.get(location?.id);
+    app.translations.begin();
     panel.replaceChildren();
     if (!base) {
       byId("bar").hidden=true;
@@ -217,6 +223,7 @@ function mount(ws) {
     }
     byId("bar").hidden=false;
     reader(app,panel,base,location);
+    app.translations.mount(panel);
     panel.scrollTop=top;
     panel.querySelectorAll(".compare-column .content").forEach((node,i)=>{node.scrollTop=columns[i]??0;});
   }
@@ -227,7 +234,8 @@ function mount(ws) {
       if (history.length>60) history.shift();
     }
     location={id:r.id,view,other};
-    if (push && (query || source || filter || stars) && !matches().some(hit=>hit.id===r.id)) {
+    const filtered=push && (query || source || filter || stars) ? matches() : null;
+    if (filtered && (stars ? !agendaStop(ws,r,filtered) : !filtered.some(hit=>hit.id===r.id))) {
       input.value=query=source=filter="";stars=false;first=0;limit=80;
     }
     if (narrow.matches || view==="compare") toggleIndex(false);
@@ -246,6 +254,10 @@ function mount(ws) {
     if (!r) return;
     const story=decision(ws,r,"story").row;
     const term=fold(query).split(/\s+/)[0];
+    if(term && !r.old && story.id!==r.id && !r.label.includes(term) && !stars){
+      const match=app.translations.searchIndex()?.get(r.id)?.find(v=>fold(v.text).includes(term));
+      if(match){passage({row:r,index:match.index});return;}
+    }
     if (term && !r.old && story.id!==r.id && !r.label.includes(term) && r.body.includes(term)) {
       const index=r.blocks.findIndex(b=>fold(b.text).includes(term));
       if (index!==-1) {passage({row:r,index});return;}
@@ -290,7 +302,7 @@ function mount(ws) {
     location=null;
     const last=ws.rows.get(ws.state.last);
     const r=last?.book.enabled ? last : ws.current.find(s=>s.book.enabled);
-    stars=ws.state.agenda===true && !!itinerary(ws).some(item=>item.id===r?.id);
+    stars=ws.state.agenda===true && !!agendaStop(ws,r,itinerary(ws));
     if (r) {toggleIndex(!narrow.matches);navigate(r);}
     else display();
     app.changed?.();
@@ -325,6 +337,7 @@ function mount(ws) {
       if (repaint) app.refresh();
     },
   };
+  app.translations=translationView(app);
   const recap=recapButton(app);
   people.before(recap.opener);
   const sources=library(app);
@@ -344,9 +357,11 @@ function mount(ws) {
     const {lookupMonster}=await import("./encounter.js");
     await lookupMonster(app,base,term);
   },"","swords","Cerca nei modelli e nei libri locali");
-  const selectionSearch=el("div","selection-search",
-    button("Cerca",()=>find(selectionSearch.dataset.text),"","search"),
-    button("Contesto",()=>followText(app,selectionSearch.dataset.text),"","people"),bestiary);
+  let lookupTranslation;
+  const translate=tool("translate","Traduci selezione",()=>lookupTranslation?.());
+  const lookup=button("Cerca",()=>find(selectionSearch.dataset.text),"","search");
+  const context=button("Contesto",()=>followText(app,selectionSearch.dataset.text),"","people");
+  const selectionSearch=el("div","selection-search",lookup,context,bestiary,translate);
   selectionSearch.hidden=true;
   workspace.append(selectionSearch);
   const selected=()=>{
@@ -357,10 +372,13 @@ function mount(ws) {
   selectionSearch.onpointerdown=e=>e.preventDefault();
   document.addEventListener("selectionchange",()=>{
     const term=byId("modal").open?"":selected();
-    selectionSearch.hidden=!term;
-    bestiary.hidden=!app.current || app.current.old;
+    lookupTranslation=byId("modal").open?undefined:app.translations.selection(window.getSelection());
+    translate.hidden=!lookupTranslation;
+    lookup.hidden=context.hidden=!term;
+    selectionSearch.hidden=!term && !lookupTranslation;
+    bestiary.hidden=!term || !app.current || app.current.old;
     selectionSearch.dataset.text=term;
-    selectionSearch.title="Cerca in tutte le fonti · "+term;
+    selectionSearch.title=term?"Cerca in tutte le fonti · "+term:"Traduci selezione";
   });
   document.addEventListener("keydown",event=>{
     if (byId("modal").open) return;
@@ -377,12 +395,12 @@ function mount(ws) {
       event.preventDefault();goBack();
     } else if (event.key==="Escape" && narrow.matches && !side.hidden) toggleIndex(false);
   });
-  byId("close").onclick=run(async()=>{
+  byId("close").onclick=run(()=>app.translations.close(async()=>{
     if (location && (location.id!==ws.state.last || stars!==!!ws.state.agenda)) {
       await ws.edit(d=>{d.last=location.id;d.agenda=stars;});
     }
     await OBR.popover.close(ADVENTURE_ID);
-  });
+  }));
   start();
   return app;
 }

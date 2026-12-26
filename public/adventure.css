@@ -108,6 +108,10 @@ th {font-size:var(--obrt-type-secondary);color:var(--muted)}
 mark {background:#f5cf7f;color:#191426;border-radius:2px}
 .subheading {margin:16px 0 6px}
 .children,.next {border-top:1px solid var(--edge);margin-top:15px}
+.section-links {display:flex;align-items:center;gap:4px}
+.section-links .jump {flex:1}
+.section-links .quick-read {font-size:var(--obrt-type-secondary);padding:3px 7px;min-height:25px;flex-shrink:0}
+.section-links .quick-read svg {width:14px;height:14px}
 .next {color:var(--bright);padding:12px 5px}
 .compare-top {display:grid;grid-template-columns:minmax(0,1fr);gap:6px;min-width:0;padding:0 0 8px;border-bottom:1px solid var(--edge)}
 .alternatives button {white-space:nowrap;flex-shrink:0;max-width:none}
@@ -212,6 +216,26 @@ dialog.encounter {width:min(640px,96%);grid-template-columns:minmax(0,1fr)}
   .member .review {grid-row:3}
 }
 .field {gap:4px}
+.translation-bar,.translated-tools {font-size:var(--obrt-type-secondary);color:var(--muted);gap:4px}
+.translation-bar {padding:2px 6px 2px 10px;border:1px solid var(--edge);border-radius:8px;margin-bottom:8px;flex-shrink:0}
+.translation-bar .grow,.translated-tools .grow {flex-basis:100px}
+.translation-bar button,.translated-tools button {font-size:inherit;color:var(--bright);background:transparent;min-height:24px;padding:2px 6px}
+.translation-bar button.icon {width:24px;padding:0}
+.translated-tools {margin-top:5px}
+.translated-tools button {border-color:transparent}
+.translated-tools .grow {font-weight:600}
+dialog.translation-options,.translation-fields {grid-template-columns:minmax(0,1fr)}
+.translation-fields {padding:0;margin:0;display:grid;gap:10px;border:0;min-width:0}
+.language-pair {display:grid;grid-template-columns:minmax(0,1fr) 28px minmax(0,1fr);align-items:end;gap:5px}
+.language-pair select {text-overflow:ellipsis}
+.translation-own {display:flex;align-items:center;gap:8px;cursor:pointer}
+.translation-own input {accent-color:var(--focus);width:16px;min-height:16px;margin:0;flex-shrink:0}
+.lexicon {border-block:1px solid var(--edge);padding:10px 0}
+.lexicon summary {font-weight:650;color:var(--bright);cursor:pointer}
+.lexicon .hint {margin:8px 0}
+.lexicon textarea {font:inherit}
+.translation-ready progress {width:100%;height:8px;accent-color:var(--focus)}
+.translation-ready .alert {font-size:var(--obrt-type-secondary)}
 .map-actions {display:inline-flex}
 .map-actions>button:first-child {border-radius:8px 0 0 8px}
 .map-actions .manage-points {border-radius:0 8px 8px 0;border:1px solid var(--edge);border-left:none;
@@ -242,6 +266,7 @@ dialog.review-reading {width:min(580px,96%);grid-template-columns:minmax(0,1fr)}
 .past-copy summary {cursor:pointer;color:var(--muted)}
 .cue {margin-bottom:6px;--tone:var(--note)}
 .selection-search {position:absolute;bottom:10px;right:20px;box-shadow:0 4px 16px #0006;z-index:4;
+  max-width:calc(100% - 32px);flex-wrap:wrap;justify-content:flex-end;
   display:flex;gap:4px;padding:4px;border-radius:10px;color:var(--bright);background:var(--paper);border:1px solid var(--focus)}
 dialog.topics {width:min(580px,95%);grid-template-columns:minmax(0,1fr)}
 .topics .row input {flex:1}
@@ -276,6 +301,8 @@ dialog.topics {width:min(580px,95%);grid-template-columns:minmax(0,1fr)}
 .agenda-tools {display:flex;flex-direction:column;grid-column:2;grid-row:1;color:var(--bright)}
 .agenda-tools button.icon {width:24px;min-height:23px;padding:3px;color:inherit}
 .agenda-tools svg {width:14px;height:14px}
+.agenda-tools:has(:nth-child(4)) {display:grid;grid-template-columns:repeat(2,24px)}
+.agenda-tools button.quick-read,.section-links .quick-read {color:#8ed8cc}
 .agenda-marks {grid-column:1/-1;display:grid;gap:2px;padding:0 6px 6px}
 .agenda-marks button {min-height:23px;font-size:var(--obrt-type-secondary);padding:3px 6px;justify-content:flex-start;
   line-height:1.28;text-align:left;overflow-wrap:anywhere;font-weight:550;color:var(--note);background:#f0cd9109;border-color:transparent}

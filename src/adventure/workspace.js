@@ -4,9 +4,10 @@ import { parseAdventure, fold, codesIn } from "./import.js";
 import { identity, occurrences, priorEditions, carryEdits, accepts } from "./editions.js";
 import { references } from "./references.js";
 import { validTopics } from "./topicCore.js";
+import { validTranslation } from "./translationRecords.js";
 import { layouts } from "./pdfLayout.js";
 import { makePdf, checkPdf, decode } from "./binary.js";
-import { annotations, includesTerm, availableReadings } from "./reading.js";
+import { annotations, includesTerm, availableReadings, priorReadings, joinedReadings } from "./reading.js";
 import { validatePlan } from "./encounterCore.js";
 import { validAlternatives, validSlots } from "./arrivals.js";
 import { sourceHash } from "../sourceHash.js";
@@ -84,7 +85,7 @@ function index(state, parsed, sources) {
   return {rows, current, targets, codes, parsed, references:references(current)};
 }
 
-export function search(ws, query, source = "", kind = "") {
+export function search(ws, query, source = "", kind = "", translations) {
   const term = fold(query);
   const words = term.split(/\s+/).slice(0,12);
   const hits = [];
@@ -94,13 +95,27 @@ export function search(ws, query, source = "", kind = "") {
     if (kind==="combat" && !ws.state.cards[row.id]?.plan && !row.blocks.some(b=>b.kind==="combat" || b.creatures?.length)) continue;
     if (kind && kind!=="read" && kind!=="combat" && !row.blocks.some(b => b.kind === kind)) continue;
     if (!term) {hits.push({row,rank:0});continue;}
-    const notes = fold(annotations(ws,row).join(" "));
+    const notes = fold([...annotations(ws,row),...(translations?.get(row.id)??[]).map(r=>r.text)].join(" "));
     if (!words.every(w => includesTerm(row.label,w) || includesTerm(row.body,w) || includesTerm(notes,w))) continue;
     const rank = !term ? 0 : row.label === term || row.code === term.toUpperCase() ? 5 :
       row.label.startsWith(term) ? 4 : row.label.includes(term) ? 3 : notes.includes(term) ? 2 : row.body.includes(term) ? 1 : 0;
     hits.push({row,rank});
   }
   return hits.sort((a,b)=>b.rank-a.rank).map(h=>h.row);
+}
+
+// Bound a heading by the next sibling/ancestor. Titles may be repeated in
+// different parts of a book, so a path of names is not a unique identifier.
+export function childrenOf(ws,row) {
+  if(row.old || !row.book.enabled)return [];
+  const ids=row.book.editions.find(v=>v.digest===row.digest)?.ids??[];
+  const children=[];
+  for(let n=row.index+1;n<ids.length;n++){
+    const child=ws.rows.get(ids[n]);
+    if(!child || child.trail.length<=row.trail.length)break;
+    if(child.trail.length===row.trail.length+1)children.push(child);
+  }
+  return children;
 }
 
 // Both directions belong to one explicit link. Removing it also cancels a
@@ -150,6 +165,34 @@ export function decision(ws, base, field) {
   return {status:"chosen", row};
 }
 
+// Count only what the voice view can actually show. A suspended decision or
+// pending revision must be visited before a one-click reading is offered.
+export function readyReadings(ws,base) {
+  if (base.old || !base.book.enabled) return 0;
+  const {row,status}=decision(ws,base,"story");
+  if (status==="review" || status==="suspended" || priorReadings(ws,row)?.pending) return 0;
+  return availableReadings(ws,row).length + joinedReadings(ws,base,row).filter(j=>j.active).length +
+    Number(!!ws.state.cards[base.id]?.personal?.trim());
+}
+
+// A subsection belongs to the nearest visible stop, never to a sibling
+// with the same title. Keep this navigation hint out of the stored itinerary.
+export function agendaStop(ws,section,entries) {
+  if (!section || !entries.length) return;
+  const listed=new Map(entries.map(r=>[r.id,r]));
+  if (listed.has(section.id)) return listed.get(section.id);
+  if (section.old || !section.book.enabled || !section.trail.length) return;
+  const ids=section.book.editions.find(v=>v.digest===section.digest)?.ids;
+  let depth=section.trail.length;
+  for (let i=section.index-1;i>=0 && depth;i--) {
+    const parent=ws.rows.get(ids?.[i]);
+    if (!parent || parent.digest!==section.digest) return;
+    if (parent.trail.length>=depth) continue;
+    if (listed.has(parent.id)) return listed.get(parent.id);
+    depth=parent.trail.length;
+  }
+}
+
 function validate(state,parsed) {
   if (state?.schema !== 1) throw Error("Versione del taccuino non supportata. Aggiorna Take Initiative.");
   valid(Array.isArray(state.books) && state.books.length <= 100 && state.cards && typeof state.cards === "object" && !Array.isArray(state.cards));
@@ -183,6 +226,7 @@ function validate(state,parsed) {
   valid(state.last==="" || owned.has(state.last));
   valid(state.agenda==null || typeof state.agenda==="boolean");
   valid(validTopics(state.topics,owned));
+  valid(validTranslation(state.translation,block));
   valid(validAlternatives(state.alternatives,owned));
   valid(state.order==null || Array.isArray(state.order) && new Set(state.order).size===state.order.length &&
     state.order.every(id=>owned.has(id) && state.cards[id]?.star));

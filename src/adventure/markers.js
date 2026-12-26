@@ -10,7 +10,13 @@ function ordered(state) {
 }
 
 export function setStar(state,id,enabled) {
-  (state.cards[id]??={}).star=enabled;
+  if (enabled) (state.cards[id]??={}).star=true;
+  else if (state.cards[id]) {
+    const card=state.cards[id];
+    delete card.star;
+    // Do not turn a removed bookmark into a phantom annotation on reimport.
+    if (!Object.keys(card).length) delete state.cards[id];
+  }
   state.order=ordered(state);
 }
 
@@ -38,12 +44,14 @@ export function itinerary(ws) {
   return [...[...ids].map(id=>ws.rows.get(id)),...detached].filter(r=>r?.book.enabled);
 }
 
-export function agendaMatches(ws,query) {
+export function agendaMatches(ws,query,translations,story) {
   const saved=itinerary(ws), term=fold(query);
   if (!term) return saved;
   const words=term.split(/\s+/).slice(0,12);
   const hits=saved.filter(r=>{
-    const text=fold([r.title,r.body,...annotations(ws,r)].join(" "));
+    const id=translations && story?.(r.id);
+    const extra=[...(translations?.get(r.id)??[]),...(id && id!==r.id?translations.get(id)??[]:[])];
+    const text=fold([r.title,r.body,...annotations(ws,r),...extra.map(v=>v.text)].join(" "));
     return words.every(w=>includesTerm(text,w));
   });
   // Preserve the GM's order except when a room is explicitly requested.
