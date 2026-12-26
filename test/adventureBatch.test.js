@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { sourceFragment } from "../src/adventure/import.js";
 import { inspectFiles } from "../src/adventure/batch.js";
+import { nextInWork, outline, works } from "../src/adventure/shelves.js";
 import { openNotebook, prepareSource, search, restoreNotebook } from "../src/adventure/workspace.js";
 
 const manual=new File(["# Porto\n## A1. Spiaggia\nDa leggere. Onde."],"Volume.md");
@@ -42,6 +43,31 @@ test("importazione multipla · anteprima di tutti i file, singola scrittura, ind
   assert.match(reimport[0].error,/già presente/);
   await assert.rejects(again.installAll(docs,books[0].id),/valido/);
   assert.equal((await s.readVersioned()).rev,1);
+});
+
+test("una sola opera facoltativa, capitoli riapribili, edizioni autonome e aggiunta in coda",async()=>{
+  const s=store(), ws=await openNotebook(s);
+  const docs=(await inspectFiles([guide,manual],ws.parsed,prepareSource)).map(f=>f.source);
+  const [first,second]=await ws.installAll(docs,"",false,"  La costa  ");
+  assert.equal((await s.readVersioned()).rev,1);
+  assert.deepEqual(works(ws.state.books).map(g=>g.name),["La costa"]);
+  assert.deepEqual(outline(ws).map(c=>c.book.id),[first.id,second.id]);
+  assert.deepEqual(ws.state.books.map(b=>b.shelf.order),[1,2]);
+  assert.notEqual(first.head,second.head);
+  assert.equal(ws.original(first.head),await guide.text());
+  const reopened=await openNotebook(s);
+  assert.equal(nextInWork(reopened,reopened.current[1],1).book.id,second.id);
+  const extra=await prepareSource("Faraglione.md","# Scoglio\n\nLa lanterna brilla.");
+  await assert.rejects(reopened.installAll([extra],first.id,false,"Altro"));
+  await assert.rejects(reopened.installAll([extra],"",false,"x".repeat(101)));
+  assert.equal((await s.readVersioned()).rev,1);
+  await reopened.edit(d=>{d.books[1].shelf.order=11;d.books[1].enabled=false;});
+  const [last]=await reopened.installAll([extra],"",false,"La costa");
+  assert.deepEqual(last.shelf,{work:"La costa",order:12,unit:"volume"});
+  const revision=await prepareSource("Guida.md","# Visita\n\nUna nuova corrente.");
+  await reopened.install(revision,first.id);
+  assert.deepEqual(reopened.state.books[0].shelf,first.shelf);
+  assert.deepEqual(outline(reopened).map(c=>c.book.id),[first.id,last.id]);
 });
 
 test("l'anteprima conserva BOM e ritorni a capo e scarta file incompatibili o eccessivi",async()=>{

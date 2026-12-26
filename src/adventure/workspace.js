@@ -3,7 +3,7 @@
 import { parseAdventure, fold, codesIn } from "./import.js";
 import { readStructured } from "./structuredUpgrade.js";
 import { readMarkdown } from "./markdownUpgrade.js";
-import { includesBook, inPrintOrder } from "./shelves.js";
+import { includesBook, inPrintOrder, nextVolumePosition } from "./shelves.js";
 import { correspondences } from "./correspondence.js";
 import { punctuation, titleRank } from "./navigation.js";
 import { validShelf, languageKeys, readVolumes } from "./languageVolumes.js";
@@ -377,10 +377,14 @@ export async function openNotebook(store,campaign="") {
       const [book]=await ws.installAll([source],target,carry);
       return book;
     },
-    async installAll(documents,target="",carry=false) {
+    async installAll(documents,target="",carry=false,work="") {
       if(ws.volumeSave)await ws.volumeSave.catch(()=>{});
       valid(Array.isArray(documents) && documents.length>0 && (!target || documents.length===1));
       valid(!carry || !!target);
+      valid(typeof work==="string" && (!target || !work));
+      work=work.trim();
+      let position=work?nextVolumePosition(ws.state.books,work):1;
+      if(work && !validShelf({work,order:position+documents.length-1}))throw Error("Controlla il titolo dell’opera e le posizioni disponibili dopo l’ultimo capitolo.");
       const next = structuredClone(ws.state);
       const parsed=new Map(ws.parsed),add=Object.create(null);
       const saved=documents.map(source=>{
@@ -390,6 +394,7 @@ export async function openNotebook(store,campaign="") {
         if (!book) {
           valid(!target);
           book={id:uid(),name:source.name,enabled:true,editions:[]};
+          if(work)book.shelf={work,order:position++,unit:"volume"};
           next.books.push(book);
         }
         const before=book.head ? bookRows(ws,book) : [];

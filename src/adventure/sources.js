@@ -1,6 +1,6 @@
 import { prepareSource, restoreNotebook, MAX_BACKUP } from "./workspace.js";
 import { LANGUAGE_FILE, LANGUAGE_LIMIT } from "./languageVolumes.js";
-import { inPrintOrder } from "./shelves.js";
+import { inPrintOrder, nextVolumePosition } from "./shelves.js";
 import { figureList, rasterName } from "./figureStore.js";
 import { figureDialog } from "./figures.js";
 import { arrangeVolume } from "./shelfView.js";
@@ -9,6 +9,8 @@ import { PDF_LIMIT,pdfRows } from "./pdfLayout.js";
 import { MAX_SOURCE, sourceFragment, fold } from "./import.js";
 import { readText, inspectFiles } from "./batch.js";
 import { byId, el, button, row, dialog, dismiss, download, status, run, hint, select } from "./ui.js";
+
+const sectionsLabel=n=>n===1?"1 sezione":n+" sezioni";
 
 export function showSource(ws,section) {
   const version=section.book.editions.find(v=>v.digest===section.digest);
@@ -117,7 +119,7 @@ export function library(app) {
         const anchor=before && ws.rows.get(current);
         if (anchor?.book.enabled && !anchor.old) app.navigate(anchor);
         else app.openBook(saved);
-        status("Importazione completata · "+source.rows.length+" sezioni");
+        status("Importazione completata · "+sectionsLabel(source.rows.length));
       } finally { cancel.disabled=confirm.disabled=false;modal.oncancel=null; }
     },"primary","check");
     dialog(before?"Nuova edizione":"Importa in Avventura",
@@ -149,7 +151,8 @@ export function library(app) {
     }
     function paint() {
       const blocks=source.rows.flatMap(s=>s.blocks);
-      summary.textContent=filename+" · "+source.rows.length+" sezioni · "+blocks.filter(b=>b.kind==="read").length+" paragrafi da leggere";
+      const readings=blocks.filter(b=>b.kind==="read").length;
+      summary.textContent=filename+" · "+sectionsLabel(source.rows.length)+" · "+(readings===1?"1 paragrafo":readings+" paragrafi")+" da leggere";
       if (pdf) {
         const empty=source.text.pages.filter(p=>!p.length).length;
         if (empty) summary.textContent+=" · Pagine senza testo "+empty;
@@ -189,17 +192,37 @@ export function library(app) {
     }
     const list=el("div","sources");
     const items=[];
-    const selected=()=>items.filter(item=>item.tick.checked);
+    const selected=()=>items.filter(item=>item.tick?.checked);
+    const work=el("input");
+    work.maxLength=100;
+    work.placeholder="Lascia vuoto per fonti separate";
+    work.setAttribute("aria-label","Titolo dell’opera");
+    const names=el("datalist");
+    names.id="batch-works";
+    for(const title of new Set(ws.state.books.map(b=>b.shelf?.work).filter(Boolean)))names.append(new Option(title,title));
+    work.setAttribute("list",names.id);
+    const about=hint("");
+    work.oninput=()=>{
+      const title=work.value.trim();
+      const existing=title && ws.state.books.some(b=>b.shelf?.work===title);
+      about.textContent=existing?"Aggiungo i capitoli all’opera esistente dalla posizione "+nextVolumePosition(ws.state.books,title)+".":
+        title?"Nuova opera · Un capitolo per file, nell’ordine qui sotto.":"Con un titolo puoi sfogliare e tradurre i file come un’unica opera.";
+    };
+    work.oninput();
+    const order=select("Ordine dei file",[["input","Come selezionati"],["name","Per nome del file"]],"input",value=>{
+      items.sort((a,b)=>value==="name"?a.filename.localeCompare(b.filename,"it",{numeric:true}):a.index-b.index);
+      list.replaceChildren(...items.map(item=>item.view));
+    });
     const cancel=button("Annulla",dismiss);
     const confirm=button("",async()=>{
       const active=selected();
       cancel.disabled=confirm.disabled=true;
       modal.oncancel=e=>e.preventDefault();
       try {
-        const saved=await ws.installAll(active.map(({name,source})=>({...source,name:name.value.trim()||source.name})));
+        const saved=await ws.installAll(active.map(({name,source})=>({...source,name:name.value.trim()||source.name})),"",false,work.value);
         dismiss();
         app.openBook(saved[0]);
-        status("Importazione completata · "+saved.length+" fonti");
+        status("Importazione completata · "+(saved.length===1?"1 fonte":saved.length+" fonti"));
       } finally {cancel.disabled=false;modal.oncancel=null;count();}
     },"primary");
     const count=()=>{
@@ -207,9 +230,12 @@ export function library(app) {
       confirm.textContent=n===1?"Importa 1 fonte":"Importa "+n+" fonti";
       confirm.disabled=!n||cancel.disabled;
     };
-    for (const {source,error,filename} of rows) {
+    for (const [index,{source,error,filename}] of rows.entries()) {
+      const view=el("section","source");
+      list.append(view);
       if (!source) {
-        list.append(el("section","source",el("strong","",filename),el("small","alert",error)));
+        view.append(el("strong","",filename),el("small","alert",error));
+        items.push({index,filename,view});
         continue;
       }
       const {name,summary,preview}=sample(source);
@@ -219,12 +245,13 @@ export function library(app) {
       tick.onchange=()=>{name.disabled=!tick.checked;count();};
       const details=el("details","",el("summary","","Anteprima"),preview);
       if (source.format==="pdf") details.open=true;
-      items.push({source,name,tick});
-      list.append(el("section","source",row(tick,name),summary,details));
+      items.push({source,name,tick,index,filename,view});
+      view.append(row(tick,name),summary,details);
     }
     count();
-    dialog("Importa fonti",hint("Ogni documento selezionato diventa una fonte distinta. Per sostituire un’edizione usa «Nuova edizione» sulla fonte esistente."),
-      list,row(confirm,cancel)).className="batch";
+    dialog("Importa fonti",hint("Gli originali restano separati. Per sostituire un documento usa «Nuova edizione» in Fonti."),
+      names,row(el("label","field grow","Opera (facoltativa)",work),el("label","field","Ordine",order)),
+      about,list,row(confirm,cancel)).className="batch";
   }
   input.onchange=run(()=>readFiles(Array.from(input.files)));
 
@@ -266,7 +293,7 @@ export function library(app) {
           await ws.edit(d=>{d.books.find(b=>b.id===book.id).enabled=!book.enabled;});
           app.start();
           show();
-        })),hint(current.filename+" · "+current.ids.length+" sezioni"),
+        })),hint(current.filename+" · "+sectionsLabel(current.ids.length)),
         row(book.enabled && button("Apri",()=>{dismiss();app.openBook(book);},"","book"),
           button("Rinomina",()=>rename(book)),button("Organizza",()=>arrangeVolume(app,book,show)),
           button("Nuova edizione",()=>pick(book.id)),button("Originale",()=>download(current.filename,ws.original(current.digest)))));
