@@ -10,6 +10,22 @@ export function matchesFor(member,models) {
   return models.filter(m=>aliases(m).some(alias=>alias && (alias===name || plural(alias)===name)));
 }
 
+// Explicit shelf selection. Do not copy the query (it might be private prose)
+// onto a token, infer a count or combine a reserve and an initial dispatch.
+export function chooseModel(rows,model) {
+  if (rows.some(m=>m.key===model.key)) return "known";
+  const missing=rows.filter(r=>!r.key && (!r.book || fold(r.book)===fold(model.book)) && matchesFor(r,[model]).length);
+  if (missing.length>1) return "ambiguous";
+  const choice={key:model.key,stamp:model.stamp};
+  if (missing.length) {
+    Object.assign(missing[0],choice);
+    return "resolved";
+  }
+  if (rows.length>=64) return "full";
+  rows.push({...choice,name:model.name,book:model.book??"",count:1,reserve:false});
+  return "added";
+}
+
 export function propose(member,models) {
   let matches=matchesFor(member,models);
   if (member.book) matches=matches.filter(m=>fold(m.book)===fold(member.book));
@@ -78,6 +94,12 @@ export function validatePlan(plan) {
 export const planApplies=(plan,base,section)=>plan.source===section.id &&
   accepts(base,plan.base) && accepts(section,plan.digest);
 
+export function modelWarning(row,model) {
+  if (!model) return "Scegli un modello per "+row.name+".";
+  if (model.stamp!==row.stamp) return model.name+" è cambiato in libreria. Verifica la scheda.";
+  return "";
+}
+
 export function planStatus(plan,base,section,models,reserve=null) {
   const messages=[];
   if (!validatePlan(plan)) return ["Controlla quantità e dimensione del gruppo."];
@@ -85,9 +107,8 @@ export function planStatus(plan,base,section,models,reserve=null) {
     messages.push("La fonte o l’edizione è cambiata. Verifica la bozza prima della posa.");
   const members=plan.rows.filter(r=>reserve==null || r.reserve===reserve);
   for (const row of members) {
-    const model=models.find(m=>m.key===row.key);
-    if (!model) messages.push("Scegli un modello per "+row.name+".");
-    else if (model.stamp!==row.stamp) messages.push(model.name+" è cambiato in libreria. Verifica la scheda.");
+    const warning=modelWarning(row,models.find(m=>m.key===row.key));
+    if (warning) messages.push(warning);
     if (!row.count) messages.push("Indica il numero di "+row.name+".");
   }
   if ([true,false].some(part=>members.filter(r=>r.reserve===part).reduce((n,r)=>n+(r.count||0),0)>64))
@@ -103,7 +124,7 @@ export const publicModels = models=>models.map(({key,card})=>({
 
 // A ring of cells around a snapped centre. Compute collisions on the edge of a
 // footprint (the centre of even footprints lies on a corner). Big pieces first.
-export function placement(center,dpi,sizes,occupied=[]) {
+export function placement(center,dpi,sizes,occupied=[],space) {
   if (!Number.isFinite(dpi) || dpi<=0 || !Number.isFinite(center?.x) || !Number.isFinite(center?.y) ||
     !sizes.length || sizes.length>64 || sizes.some(n=>!Number.isInteger(n) || n<1 || n>8)) throw Error("Griglia o taglie non valide.");
   const objects=occupied.filter(p=>Number.isFinite(p.x) && Number.isFinite(p.y));
@@ -112,19 +133,22 @@ export function placement(center,dpi,sizes,occupied=[]) {
     const offset=cells%2===0 ? .5 : 0;
     for (let r=0;r<=40 && !spots[i];r++) {
       const ring=[];
-      for(let dx=-r;dx<=r;dx++) for(let dy=-r;dy<=r;dy++) {
-        if(Math.max(Math.abs(dx),Math.abs(dy))!==r) continue;
-        ring.push({x:center.x+(dx+offset)*dpi,y:center.y+(dy+offset)*dpi});
+      for(let dx=-r;dx<=r;dx++) {
+        const step=Math.abs(dx)===r ? 1 : r*2;
+        for(let dy=-r;dy<=r;dy+=step) {
+          ring.push({x:center.x+(dx+offset)*dpi,y:center.y+(dy+offset)*dpi});
+        }
       }
       const distance=p=>Math.hypot(p.x-center.x,p.y-center.y);
       for (const p of ring.sort((a,b)=>distance(a)-distance(b))) {
         if (objects.some(o=>Math.max(Math.abs(p.x-o.x),Math.abs(p.y-o.y))+.001<(cells+(o.cells||1))*dpi/2)) continue;
+        if (space && !space.fits(p.x,p.y,cells)) continue;
         spots[i]=p;
         objects.push({...p,cells});
         break;
       }
     }
-    if (!spots[i]) throw Error("Spazio insufficiente per questo gruppo.");
+    if (!spots[i]) throw Error("Spazio insufficiente per questo gruppo. Prova un altro punto o scagliona gli arrivi.");
   }
   return spots;
 }

@@ -200,6 +200,9 @@ function validate(state,parsed) {
       [p.name,p.level].every(s=>s==null||typeof s==="string") && Number.isFinite(p.x) && Number.isFinite(p.y) &&
       (p.review==null || typeof p.review==="boolean")));
     valid(card.readings==null || typeof card.readings==="object" && !Array.isArray(card.readings));
+    valid(card.readingChecks==null || Array.isArray(card.readingChecks) &&
+      new Set(card.readingChecks).size===card.readingChecks.length &&
+      card.readingChecks.every(digest=>part(digest,id)!=null));
     for (const [key,value] of Object.entries(card.readings??{})) {
       const [digest,i]=key.split(":");
       valid(key===digest+":"+Number(i) && block(digest,id,Number(i)) && value &&

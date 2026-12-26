@@ -1,3 +1,4 @@
+import { TERROR } from "./bardWhispers.js";
 import { classSpellDC } from "./abilityModifiersCore.js";
 import { hasEffectiveCondition } from "./conditionRulesCore.js";
 
@@ -13,7 +14,7 @@ export function bardSpellDC(profile) {
 }
 
 export function bardRecovery(pool) {
-  return pool.id===PERFORMANCE+"-usi" ? {...pool,refresh:[
+  return [PERFORMANCE+"-usi",TERROR+"-usi"].includes(pool.id) ? {...pool,refresh:[
     {event:"riposo_breve",amount:"massimo"},{event:"riposo_lungo",amount:"massimo"},
   ]} : pool;
 }

@@ -1,6 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { pcAttackWeaponCantripIds } from "../src/pcAttackCore.js";
+import { getSpellDefinition } from "../src/spells-srd.js";
+import {getAvailableClassFeatures,getEnabledClassFeatures} from "../src/classFeatureCatalog.js";
+import {optionalBardFeatures,EXTRA_BARD,extraBardSpells} from "../src/bardOptions.js";
+import {knownBardSpell} from "../src/bardSpells.js";
 import { bardSpells } from "../src/bardSpellIds.js";
 import { activeBardBook, bardSpellStatus } from "../src/bardSpells.js";
 import { sanitizeSpellbook } from "../src/spellbookCore.js";
@@ -26,6 +30,39 @@ test("BD2 · lista PHB e Xanathar, soglie e limiti della classe",()=>{
   assert.equal(bardSpellStatus(pc(4,known)).warnings.length,1);
   assert.equal(bardSpellStatus(pc(1,known,"mago")).count,0);
   assert.equal(bardSpellStatus({characterBuild:[{classId:"mago",level:20}]}),null);
+});
+
+test("BD8a · tre opzioni indipendenti, soglie da Bardo e nessuna attivazione implicita",()=>{
+  for (const [i,f] of optionalBardFeatures.entries()){
+    const minimum=[1,2,4][i];
+    assert.equal(f.minimumLevel,minimum);
+    const card=pc(minimum,{},"guerriero");
+    assert.ok(getAvailableClassFeatures(card.characterBuild).some(x=>x.id===f.id));
+    assert.ok(!getEnabledClassFeatures(card).some(x=>x.id===f.id));
+    card.classFeaturesConfigured=true;
+    card.enabledClassFeatureIds=[f.id];
+    assert.deepEqual(getEnabledClassFeatures(card).filter(x=>optionalBardFeatures.some(y=>y.id===x.id)).map(x=>x.id),[f.id]);
+    if(minimum===1) card.characterBuild.shift();
+    else card.characterBuild[0].level--;
+    assert.ok(!getEnabledClassFeatures(card).some(x=>x.id===f.id));
+  }
+});
+
+test("BD8a · 15 estensioni della lista, senza apprendere magie o usare Segreti",()=>{
+  assert.equal(new Set(extraBardSpells).size,15);
+  assert.deepEqual(extraBardSpells.map(id=>getSpellDefinition(id)?.level),[1,1,2,2,2,3,3,3,4,5,6,7,7,8,9]);
+  const card=pc(20,{spellIds:extraBardSpells});
+  assert.match(bardSpellStatus(card).summary,/Fuori lista/);
+  assert.ok(!knownBardSpell(card,"command"));
+  card.classFeaturesConfigured=true;
+  card.enabledClassFeatureIds=["bardo-incantesimi",EXTRA_BARD];
+  assert.equal(bardSpellStatus(card).summary,"");
+  assert.equal(bardSpellStatus(card).count,15);
+  assert.ok(knownBardSpell(card,"command"));
+  card.spellbook={spellIds:["aid"]};
+  assert.ok(!knownBardSpell(card,"command"));
+  card.characterBuild[0].level=1;
+  assert.match(bardSpellStatus(card).summary,/Oltre il livello/);
 });
 
 test("BD2 · Sapienza e Segreti usano il livello di acquisizione anche con slot multiclasse",()=>{

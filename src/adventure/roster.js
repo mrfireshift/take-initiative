@@ -1,5 +1,23 @@
 import { fold } from "./import.js";
 
+// Receipts identify pieces, not their current position. Read floor assignments
+// again on every click, including when a group has split since deployment.
+export function receiptLocations(receipt,live,at,levels) {
+  if (!at || receipt.scene!==at.scene) return [];
+  const wanted=new Set(receipt.ids);
+  const present=live.filter(token=>wanted.has(token.id));
+  if (!levels) return present.length?[{floor:at.floor,label:at.level,items:present}]:[];
+  return levels.floors.map(({id,name})=>({
+    floor:id,label:name,items:present.filter(i=>(levels.items[i.id]??levels.ground)===id),
+  })).filter(group=>group.items.length).sort((a,b)=>Number(b.floor===at.floor)-Number(a.floor===at.floor));
+}
+
+export function otherLevels(card,at) {
+  if (!at?.floor) return [];
+  const here=card?.locations?.filter(p=>!p.review && p.scene===at.scene)??[];
+  return here.some(p=>p.floor===at.floor) ? [] : [...new Set(here.map(p=>p.level).filter(Boolean))];
+}
+
 // Advisory only. A matching stat block or a translated name is not proof
 // of identity. Never adopt, heal, remove or move the existing piece.
 export function knownPieces(models,items) {

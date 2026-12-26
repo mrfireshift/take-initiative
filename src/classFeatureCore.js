@@ -1,4 +1,5 @@
 import { ALACRITY, alacritySpeed } from "./paladinGlory.js";
+import { CREATE_ITEM, CRESCENDO } from "./bardOptions.js";
 import { BULWARK } from "./psiWarrior.js";
 import { BRAMBLES } from "./classProgression.js";
 import { gridRangeDistance } from "./distance3dCore.js";
@@ -1306,7 +1307,11 @@ export function planClassFeatureActivation({
         ? true
         : (Array.isArray(entry.targetIds) ? entry.targetIds : [])
           .some((id) => requestedTargetIds.has(id)));
-    if (duplicate && feature.id!==BULWARK) {
+    // Crescendo can keep objects from several performances. Each batch expires independently.
+    if (duplicate && feature.id===CREATE_ITEM) {
+      if (!enabledFeatureIds?.includes(CRESCENDO))
+        next.instances=next.instances.filter(entry=>entry.featureId!==CREATE_ITEM);
+    } else if (duplicate && feature.id!==BULWARK) {
       return { ok: false, reason: "feature-already-active" };
     }
   }

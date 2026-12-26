@@ -1,33 +1,49 @@
 import { openDataCenter } from "../dataCenterPopover.js";
-import { offerGroups, propose, planStatus, planApplies, validatePlan, matchesFor } from "./encounterCore.js";
+import { offerGroups, propose, planStatus, planApplies, validatePlan, matchesFor, chooseModel } from "./encounterCore.js";
 import { catalog, labelOf, summaryOf } from "./bestiary.js";
 import { picker, inspect } from "./monsterPicker.js";
 import { decision, linkSections, choose } from "./workspace.js";
-import { deploy, pieces, selectGroup, assertHere, possibleMatches } from "./deploy.js";
-import { reapplyTable } from "./roster.js";
+import { deploy, pieces, selectGroup, assertHere, possibleMatches, previewGroup } from "./deploy.js";
+import { floors } from "#platform";
+import { reapplyTable, receiptLocations, otherLevels } from "./roster.js";
 import { availability, claim, checkRosterEdit } from "./arrivals.js";
 import { countOf, groups, stagger } from "./groups.js";
 import { MONSTER_TOKEN_SIZES, monsterTokenSizeText } from "../tokenSizeCore.js";
-import { button, tool, el, dialog, dismiss, row, hint, status, select } from "./ui.js";
+import { button, tool, el, dialog, subdialog, dismiss, row, hint, status, select, guardDraft } from "./ui.js";
 
 const textOf=section=>section.book.name+" · "+section.title;
 const details=wave=>wave.members.map(m=>(m.count??"?")+" × "+m.name).join(" · ");
 
-export async function creature(app,section,ref,index) {
+// A selection in free prose, GM notes, an alternative or PDF text is just
+// a local query. There is no inferred encounter or change of source.
+export async function lookupMonster(app,base,term) {
+  const active=()=>app.current?.id===base.id && !document.getElementById("modal").open;
+  if (!active()) return;
+  status("Apro il bestiario…");
+  const models=await catalog();
+  status("");
+  if (!active()) return;
+  const choose=m=>{
+    dismiss();
+    return encounter(app,base,-1,null,{m,ref:{name:m.name},manual:true});
+  };
+  picker(models,{name:term},dismiss,choose,catalog,base.code||base.title);
+}
+
+// A monster may come from the right column, a joined passage or a reminder.
+// The open room owns the draft. Changing its combat source requires consent.
+export async function creature(app,section,ref,index,base=section) {
   status("Apro la libreria…");
   const list=await catalog();
-  if (app.current?.id!==section.id && !document.querySelector(".comparison")) {
-    // An alternative story can be read under another page's header.
-    const active=app.current && decision(app.ws,app.current,"story").row;
-    if (active?.id!==section.id) {status("");return;}
-  }
   status("");
+  if (app.current?.id!==base.id || document.getElementById("modal").open) return;
   const found=matchesFor(ref,list);
   const related=()=>{dismiss();app.find(ref.name);};
-  const action={label:"Prepara incontro",run:async m=>{
+  const prepare=m=>{
     dismiss();
-    await encounter(app,section,index,section,{ref,m});
-  }};
+    return encounter(app,base,index,index<0?null:section,m?{ref,m}:null);
+  };
+  const action=!section.old && !base.old && {label:"Prepara incontro",run:prepare};
   function show() {
     dialog(ref.name+(ref.book?" · "+ref.book:""),
       row(button("Cerca nelle fonti",related,"","search"),
@@ -36,7 +52,7 @@ export async function creature(app,section,ref,index) {
         row(el("strong","grow",labelOf(m)),button("Scheda",()=>inspect(m,show,action),"","book")),
         summaryOf(m)&&hint(summaryOf(m)))),
       !found.length && hint("Nessuna corrispondenza esatta nei modelli e nei bestiari locali."),
-      !section.old && button("Prepara incontro",()=>{dismiss();return encounter(app,section,index,section);},"primary","swords"));
+      action && button("Prepara incontro",()=>prepare(),"primary","swords"));
   }
   show();
 }
@@ -68,22 +84,38 @@ async function showSent(app,base,receipt,back) {
   const at=await app.where();
   if (!at || at.scene!==receipt.scene) throw Error("Torna alla scena della posa.");
   await assertHere(app,at);
-  const here=async p=>(await pieces(p)).filter(i=>receipt.ids.includes(i.id)).map(i=>i.id);
-  const [present,ids]=await Promise.all([here(null),here(at)]);
-  dialog(receipt.reserve?"Rinforzi già inviati":"Gruppo già inviato",
-    hint("Presenti nella scena · "+present.length+" di "+receipt.ids.length+" · Su questo piano · "+ids.length),
-    row(ids.length>0&&button("Seleziona presenti",async()=>{
-      await assertHere(app,at);
-      const group=(await pieces(at)).filter(i=>ids.includes(i.id));
-      if (!group.length) return showSent(app,base,receipt,back);
-      await selectGroup(group.map(i=>i.id));dismiss();
-      await app.revealGroup(at,group).catch(()=>status("Pedine selezionate · Inquadratura invariata"));
-    },"primary","check"),
+  const live=async()=>(await pieces(null)).filter(i=>receipt.ids.includes(i.id));
+  const present=await live();
+  const groups=receiptLocations(receipt,present,at,floors());
+  const nearby=groups.find(g=>g.floor===at.floor);
+  const locate=async floor=>{
+    await assertHere(app,at);
+    const group=receiptLocations(receipt,await live(),at,floors()).find(g=>g.floor===floor);
+    if (!group) return showSent(app,base,receipt,back);
+    if (floor!==at.floor) {
+      if (!await app.revealGroup(at,group.items,null,floor)) throw Error("Piano non disponibile. Riapri la ricevuta.");
+      const target={...at,floor};
+      await assertHere(app,target);
+      const moved=receiptLocations(receipt,await live(),target,floors()).find(g=>g.floor===floor);
+      if (!moved) return showSent(app,base,receipt,back);
+      await assertHere(app,target);
+      await selectGroup(moved.items.map(i=>i.id));dismiss();
+      return;
+    }
+    await assertHere(app,at);
+    await selectGroup(group.items.map(i=>i.id));dismiss();
+    await app.revealGroup(at,group.items).catch(()=>status("Pedine selezionate · Inquadratura invariata"));
+  };
+  subdialog(back,receipt.reserve?"Rinforzi già inviati":"Gruppo già inviato",
+    hint("Presenti nella scena · "+present.length+" di "+receipt.ids.length+" · Su questo piano · "+(nearby?.items.length??0)),
+    row(nearby && button("Seleziona presenti",()=>locate(at.floor),"primary","check"),
+      ...groups.filter(g=>g.floor!==at.floor).map(g=>button("Mostra su "+g.label+" · "+g.items.length,
+        ()=>locate(g.floor),nearby?"":"primary","pin","Cambia il piano del GM e seleziona le pedine presenti")),
       button("Indietro",back)),
     !present.length && hint("Controlla la cronologia. Sblocca una nuova posa solo se le pedine sono state rimosse o la prima operazione è fallita."),
     !present.length && button("Sblocca nuova posa",async()=>{
       await assertHere(app,at);
-      if ((await here(null)).length) return showSent(app,base,receipt,back);
+      if ((await live()).length) return showSent(app,base,receipt,back);
       await app.edit(base.id,c=>{
         c.receipts=c.receipts.filter(r=>r.reserve!==receipt.reserve || r.scene!==at.scene ||
           JSON.stringify(r.ids)!==JSON.stringify(receipt.ids));
@@ -95,7 +127,7 @@ async function showSent(app,base,receipt,back) {
 function historyOfGroup(app,base,available,reserve,at,back) {
   const {receipts,pending}=available;
   if (receipts.length===1 && !pending.length) return showSent(app,base,receipts[0],back);
-  const finish=()=>dialog("Chiudere gli arrivi?",
+  const finish=()=>subdialog(back,"Chiudere gli arrivi?",
     hint("Nella scena il gruppo risulterà completo. Le righe rimaste non saranno posate. Le pedine già presenti non cambiano."),
     row(button("Annulla",back),button("Chiudi gli arrivi",async()=>{
       await assertHere(app,at);
@@ -106,7 +138,7 @@ function historyOfGroup(app,base,available,reserve,at,back) {
       },false);
       back();
     },"primary")));
-  dialog(reserve?"Rinforzi inviati":"Arrivi nella scena",
+  subdialog(back,reserve?"Rinforzi inviati":"Arrivi nella scena",
     ...receipts.map((r,i)=>button("Posa "+(i+1)+" · "+r.ids.length+" pedine",()=>showSent(app,base,r,back),"","pin")),
     row(button("Indietro",back),pending.length>0&&button("Chiudi senza le restanti",finish)));
 }
@@ -125,24 +157,50 @@ async function confirmDeployment(app,base,section,plan,reserve,models,back,reque
   const elsewhere=possibleMatches(picked,scene.filter(i=>!floorIds.has(i.id)));
   const visible=namesakes.filter(i=>i.visible);
   const similar=namesakes.length-namesakes.filter(i=>i.exact).length;
+  let preview,clear=()=>{};
+  const cancel=button("Indietro",()=>{clear();back();});
+  const retry=button("Altro punto",()=>{
+    clear();
+    return confirmDeployment(app,base,section,plan,reserve,models,back,requested);
+  },"","pin");
+  if (app.preview) {
+    try {
+      preview=await previewGroup(app,at,members,picked,existing);
+      if (document.getElementById("modal").open) return;
+      clear=app.preview(at,preview.marks);
+    } catch (error) {
+      if (document.getElementById("modal").open) return;
+      dialog("Verifica la disposizione",el("p","alert",error.message),row(cancel,retry));
+      return;
+    }
+  }
+  const selectExisting=visible.length>0 && button("Seleziona le presenti visibili",async()=>{
+    await assertHere(app,at);await selectGroup(visible.map(i=>i.id));clear();dismiss();status("Nessuna nuova pedina");
+  },"","check");
   const send=button("Posa visibile · "+count,async()=>{
     send.disabled=true;
     const modal=document.getElementById("modal");
     modal.oncancel=e=>e.preventDefault();
-    cancel.disabled=true;
+    cancel.disabled=retry.disabled=true;
+    if (selectExisting) selectExisting.disabled=true;
     try {
-      const result=await deploy(app,base,section,plan,reserve,at,slots);
-      dismiss();app.refresh();
+      const result=await deploy(app,base,section,plan,reserve,at,slots,preview);
+      clear();dismiss();app.refresh();
       afterPlacement(app,base,at,result);
     } catch (e) {
-      back();
+      clear();back();
       status(e.message || "Verifica le pedine prima di riprovare.",true);
     }
   },"primary","swords");
-  const cancel=button("Indietro",back);
-  dialog("Conferma la posa visibile",
+  const locations=otherLevels(app.ws.state.cards[base.id],at);
+  const area=preview?.enclosed?"Nella stanza indicata":preview?.walls?"Muri del piano verificati":"Piano senza muri di movimento";
+  const modal=dialog("Conferma la posa visibile",
     el("strong","origin",[at.name,at.level].filter(Boolean).join(" · ") || "Mappa aperta"),
-    ...members.map((m,i)=>el("div","",m.count+" × "+labelOf(picked[i])+(m.size?" · "+monsterTokenSizeText(m.size):""))),
+    locations.length>0 && el("p","alert","Piano diverso dalla stanza · "+(base.code||base.title)+
+      " è collegata a "+locations.join(", ")+". Conferma qui solo se il gruppo si è spostato."),
+    preview && hint("Anteprima solo GM · "+area+". Controlla il terreno sulla mappa."),
+    ...members.map((m,i)=>row(preview && el("span","footprint-number",String(i+1)),
+      el("span","grow",m.count+" × "+labelOf(picked[i])+(m.size?" · "+monsterTokenSizeText(m.size):"")))),
     elsewhere.length>0 && el("p","alert","Possibili corrispondenze su altri piani · "+elsewhere.length+
       " · "+[...new Set(elsewhere.map(i=>i.name))].slice(0,5).join(" · ")),
     namesakes.length>0 && el("section","source",
@@ -150,12 +208,12 @@ async function confirmDeployment(app,base,section,plan,reserve,models,back,reque
       hint("Stessa scheda · "+(namesakes.length-similar)+" · Nome o variante simile · "+similar+
         " · Visibili · "+visible.length+". La posa aggiunge altre pedine."),
       hint([...new Set(namesakes.map(i=>i.name))].slice(0,8).join(" · ")),
-      visible.length>0 && button("Seleziona le presenti visibili",async()=>{
-        await assertHere(app,at);await selectGroup(visible.map(i=>i.id));dismiss();status("Nessuna nuova pedina");
-      },"","check")),
+      selectExisting),
     hint("Giocatori e TV potranno vedere nomi e ritratti. Le statistiche di gioco seguiranno le normali regole delle schede. Appunti, testi e altre ondate restano privati."),
-    hint("Le pedine occuperanno caselle libere attorno al punto scelto. Controlla pareti e terreno dopo la posa."),
-    row(cancel,send));
+    !preview && hint("Le pedine occuperanno caselle libere attorno al punto scelto. Controlla pareti e terreno dopo la posa."),
+    el("div","encounter-actions",cancel,preview && retry,send));
+  modal.oncancel=()=>clear();
+  modal.onclose=()=>{if (!modal.open) clear();};
 }
 
 export async function encounter(app,base,requested=-1,from=null,selected=null) {
@@ -203,10 +261,15 @@ export async function encounter(app,base,requested=-1,from=null,selected=null) {
   }
   const wanted=waves.find(w=>w.index===requested);
   if (!saved) use(wanted ?? (!selected && waves.length===1 ? waves[0] : null),true);
-  if (selected && !plan.rows.some(r=>r.key===selected.m.key)) {
-    plan.rows.push({name:selected.ref.name,book:selected.ref.book??"",key:selected.m.key,
-      stamp:selected.m.stamp,count:1,reserve:false});
-  }
+  let baseline=JSON.stringify(plan);
+  const picked=selected && chooseModel(plan.rows,selected.m);
+  const feedback={
+    known:"Modello già nella bozza. Controlla la quantità.",
+    ambiguous:"Più righe possibili. Scegli il modello sulla riga interessata.",
+    resolved:"Modello scelto per la riga in attesa. Quantità e riserva conservate.",
+    full:"La bozza contiene già 64 righe.",
+    added:"Modello aggiunto alla bozza. Controlla la quantità prima di salvare.",
+  };
 
   function pick(member) {
     const original=member || {name:"",key:""};
@@ -226,11 +289,12 @@ export async function encounter(app,base,requested=-1,from=null,selected=null) {
       else delete card.plan;
       d.party=party;
     });
+    baseline=JSON.stringify(plan);
   }
   function change(wave,keepSelected=false) {
     const apply=()=>{use(wave,keepSelected);show();};
     if (!plan.rows.length) {apply();return;}
-    dialog("Sostituire le righe della bozza?",hint(wave?details(wave):"Prepara un gruppo vuoto."),
+    subdialog(show,"Sostituire le righe della bozza?",hint(wave?details(wave):"Prepara un gruppo vuoto."),
       hint("La mappa non cambia. Le modifiche restano provvisorie fino al salvataggio."),
       row(button("Indietro",show),button("Sostituisci",apply,"primary")));
   }
@@ -245,7 +309,7 @@ export async function encounter(app,base,requested=-1,from=null,selected=null) {
     const other=button("Gruppi",()=>{
       const open=()=>groups(app,base,at,show);
       if (JSON.stringify(plan)===JSON.stringify(ws.state.cards[base.id]?.plan)) return open();
-      dialog("Salvare prima la bozza?",hint("I collegamenti fra stanze usano le quantità e i modelli salvati."),
+      subdialog(show,"Salvare prima la bozza?",hint("I collegamenti fra stanze usano le quantità e i modelli salvati."),
         row(button("Annulla",show),button("Salva e vedi gruppi",async()=>{await save();open();},"primary","check")));
     },"","link","Confronta le altre bozze e collega lo stesso presidio fra più stanze");
     function totals() {
@@ -327,7 +391,7 @@ export async function encounter(app,base,requested=-1,from=null,selected=null) {
       const size=tool("resize","Dimensione sulla mappa · "+member.name,()=>{
         const sizes=[["","Dal modello"],...Object.keys(MONSTER_TOKEN_SIZES).map(s=>[s,monsterTokenSizeText(s)])];
         const choice=select("Dimensione della pedina",sizes,member.size||"",()=>{});
-        dialog("Dimensione · "+member.name,choice,hint("Solo per le nuove pedine di questa riga. La libreria resta invariata."),
+        subdialog(show,"Dimensione · "+member.name,choice,hint("Solo per le nuove pedine di questa riga. La libreria resta invariata."),
           row(button("Annulla",show),button("Conferma dimensione",()=>{
             if (choice.value) member.size=choice.value;
             else delete member.size;
@@ -347,10 +411,11 @@ export async function encounter(app,base,requested=-1,from=null,selected=null) {
       waves=offerGroups(section,party);
       if (!previous && plan.index>=0 && section.blocks[plan.index]?.groups?.length) {
         const next=waves.find(w=>w.index===plan.index);
-        dialog("Aggiorna per "+party+" PG",
+        const cancel=()=>{party=plan.party;waves=offerGroups(section,party);show();};
+        subdialog(cancel,"Aggiorna per "+party+" PG",
           hint(next?details(next):"Nessuna colonna della tabella per questo gruppo. Verifica le quantità a mano."),
           next && hint("La tabella sostituisce le quantità e rimuove le righe aggiunte. Per le righe riconosciute mantiene modelli e riserve."),
-          row(button("Annulla",()=>{party=plan.party;waves=offerGroups(section,party);show();}),
+          row(button("Annulla",cancel),
           button("Mantieni quantità",()=>{plan.party=party;show();}),
           next && button("Usa tabella",()=>{
             const previous=plan.rows;
@@ -372,8 +437,12 @@ export async function encounter(app,base,requested=-1,from=null,selected=null) {
       hint("Bozza privata. Controlla le quantità. Le riserve si posano separatamente. La posa salva la bozza e richiede conferma."),
       footer);
     modal.className="encounter";
+    guardDraft(modal,()=>JSON.stringify(plan)!==baseline);
     totals();
   }
   if (wanted && saved && (requested!==saved.index || selected || !planApplies(saved,base,section))) change(wanted,true);
-  else show();
+  else {
+    show();
+    if (selected?.manual || ["full","ambiguous"].includes(picked)) status(feedback[picked]);
+  }
 }

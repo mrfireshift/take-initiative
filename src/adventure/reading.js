@@ -4,7 +4,66 @@ import { fold, roomCode } from "./import.js";
 import { accepts } from "./editions.js";
 
 export const versionKey = (row,index) => row.digest+":"+index;
+export const adaptable=kind=>["read","quote","story","list"].includes(kind);
+
+// Bound the changed span between two common ends. Only compare the two
+// published paragraphs, never the GM's rendition against the new book.
+export function readingChange(before,after) {
+  if (before===after) return null;
+  const n=Math.min(before.length,after.length);
+  let start=0,tail=0;
+  while (start<n && before[start]===after[start]) start++;
+  if (start>0 && /[\ud800-\udbff]/.test(before[start-1])) start--;
+  while (tail+start<n && before.at(-1-tail)===after.at(-1-tail)) tail++;
+  if (tail && /[\udc00-\udfff]/.test(before.at(-tail))) tail--;
+  return {start,end:after.length-tail,removed:before.slice(start,before.length-tail)};
+}
 export const reading = (ws,row,index) => ws.state.cards[row.id]?.readings?.[versionKey(row,index)];
+
+// Follow only the active edition's lineage, never a sibling branch. Earlier
+// overrides (including a deliberate omission) have no authority over a new
+// paragraph until the GM reviews them. An unrelated, approved reimport must
+// neither resurrect a resolved warning nor bury a pending one.
+export function priorReadings(ws,row) {
+  const card=ws.state.cards[row.id];
+  if (!card?.readings || row.old || row.book.editions.length<2) return null;
+  const editions=new Map(row.book.editions.map(v=>[v.digest,v]));
+  const pending=!card.readingChecks?.includes(row.digest);
+  let version=editions.get(row.digest);
+  while (version?.parent) {
+    version=editions.get(version.parent);
+    if (!version?.ids.includes(row.id)) break;
+    const digest=version.digest;
+    if (!accepts(row,digest)) {
+      const entries=Object.entries(card.readings).filter(([key])=>key.startsWith(digest+":"))
+        .map(([key,value])=>({index:Number(key.split(":")[1]),value})).sort((a,b)=>a.index-b.index);
+      if (entries.length) return {digest,entries,pending,target:row.digest};
+    }
+    if (card.readingChecks?.includes(digest)) break;
+  }
+  return null;
+}
+
+export function confirmReadings(card,row,previous,targets) {
+  if (row.old || previous.target!==row.digest || targets.length!==previous.entries.length)
+    throw Error("Verifica l’edizione della lettura.");
+  const used=new Set();
+  for (const [pos,index] of targets.entries()) {
+    if (index===-1) continue; // consciously keep the current edition
+    const block=row.blocks[index], {value}=previous.entries[pos];
+    if (!Number.isInteger(index) || !block || (value.skip && block.kind!=="read") ||
+      !adaptable(block.kind)) throw Error("Scegli un passaggio adatto.");
+    if (used.has(index)) throw Error("Hai scelto due volte lo stesso passaggio.");
+    if (card.readings?.[versionKey(row,index)]) throw Error("Il passaggio è già stato modificato nella nuova versione.");
+    used.add(index);
+  }
+  for (const [pos,index] of targets.entries()) {
+    const {value}=previous.entries[pos];
+    if (index!==-1) updateReading(card,row,index,value.skip?null:value.text);
+  }
+  const done=card.readingChecks??=[];
+  if (!done.includes(row.digest)) done.push(row.digest);
+}
 
 // A bridge is anchored on both editions and one exact published block. A
 // change of story, a suspended book or a reimport parks it for manual review.

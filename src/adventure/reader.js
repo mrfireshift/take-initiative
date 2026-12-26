@@ -5,10 +5,11 @@ import { openTopic } from "./topics.js";
 import { showSource } from "./sources.js";
 import { reviewBlock } from "./editions.js";
 import { candidates, choose, decision, search, linkSections } from "./workspace.js";
-import { passages, reading, contextBefore, availableReadings, joinedReadings } from "./reading.js";
+import { passages, reading, contextBefore, availableReadings, joinedReadings, priorReadings, adaptable } from "./reading.js";
+import { reviewReadings } from "./readingReview.js";
 import { customize, includeDialog } from "./customReading.js";
 import { setStar, markPassage, highlights } from "./markers.js";
-import { el, button, tool, row, hint, status, dialog, dismiss } from "./ui.js";
+import { el, button, tool, row, hint, status, dialog, dismiss, guardDraft } from "./ui.js";
 
 const kinds = {read:"Da leggere", combat:"Incontro", secret:"Segreto · GM", stats:"Statistiche", reference:"Rimando",
   profile:"Personaggio", lore:"Lore", aside:"Nota della fonte", quote:"Citazione", figure:"Figura", table:"Tabella"};
@@ -23,7 +24,7 @@ function marked(node, text, query) {
   node.append(text.slice(at));
 }
 
-function paragraph(app,section,block,raw=block.text) {
+function paragraph(app,section,block,raw=block.text,base=section) {
   const {ws}=app;
   const text=el("div","prose");
   const words=new Map();
@@ -53,8 +54,12 @@ function paragraph(app,section,block,raw=block.text) {
     marked(text,raw.slice(offset,pos),app.query);
     const {link,creature}=target;
     const inline=button("",()=>{
+      if (inline.closest("dialog[open]")) {
+        dismiss();
+        if (creature && app.current?.id!==base.id) app.navigate(base);
+      }
       if (link) app.navigate(link);
-      else if (creature && app.creature) return app.creature(section,creature,section.blocks.indexOf(block));
+      else if (creature && app.creature) return app.creature(section,creature,section.blocks.indexOf(block),base);
       else app.find(target.term??creature?.name??label);
     },creature?"inline creature":"inline","",link?.title ?? (creature?"Creatura · "+creature.name:"Cerca rimando"));
     marked(inline,label,app.query);
@@ -77,9 +82,9 @@ function renderTable(lines,cell) {
   return el("div","grid-wrap",table);
 }
 
-function printBlock(app,section,block,part) {
+function printBlock(app,section,block,part,base) {
   const {text,kind}=block;
-  const fragment=str=>paragraph(app,section,block,str);
+  const fragment=str=>paragraph(app,section,block,str,base);
   if (kind==="table") part.append(renderTable(text.split("\n"),fragment));
   else if (text.startsWith("|") || text.includes("\n|")) {
     let rows=[];
@@ -104,6 +109,7 @@ function editMark(app,base,source,index,mark) {
     el("div","sample",source.blocks[index].text.slice(0,210)),el("label","field","Titolo breve",field),
     hint("Si apre sopra il testo della sezione. Resta fuori dalla lettura ad alta voce."),
     row(save,mark && button("Rimuovi",async()=>{await app.edit(base.id,c=>c.marks.splice(mark.number,1));dismiss();})));
+  guardDraft(modal);
   modal.onkeydown=e=>{if(e.key==="Enter" && e.target===field){e.preventDefault();save.click();}};
   field.focus();field.select();
 }
@@ -115,7 +121,7 @@ export function reminderButton(app,base,mark,quick=false) {
   const open=()=>{
     const block=source?.blocks[index];
     const detail=el("div","card-details");
-    if (mark.active) printBlock(app,source,block,detail);
+    if (mark.active) printBlock(app,source,block,detail,base);
     const review=!mark.active && source?.book.enabled && reviewBlock(app.ws,source,mark.digest,index);
     const available=review?.index>=0 && !base.old && !highlights(app.ws,base).some(m=>
       m.active && m.id===source.id && m.index===review.index);
@@ -178,7 +184,7 @@ function content(app,section,base,onlyRead=false,compare=false) {
       node.append(el("section","block read joined",row(el("strong","tag grow",tag),
         tool("pen","Cambia collegamento",()=>includeDialog(app,base,story,source,index,join))),
         cue && el("aside","cue",el("strong","tag","Condizione · GM"),el("div","prose",cue)),
-        paragraph(app,source,source.blocks[index])));
+        paragraph(app,source,source.blocks[index],source.blocks[index].text,base)));
     }
   };
   if (!compare) for (const join of joins.filter(j=>!j.active)) {
@@ -211,14 +217,14 @@ function content(app,section,base,onlyRead=false,compare=false) {
       part.append(tool("bookmark",mark?"Modifica richiamo":"Fissa un richiamo GM",
         ()=>editMark(app,base,section,i,mark),"mark-button"+(mark?" saved":"")));
     }
-    if (!compare && !section.old && ["read","quote","story","list"].includes(kind)) {
+    if (!compare && !section.old && adaptable(kind)) {
       part.append(tool("pen",kind==="read"?"Adatta la lettura":"Segna come testo da leggere",()=>customize(app,section,i),"adapt"));
     }
     if (kind==="stats" && app.query && fold(text).includes(fold(app.query))) part.open=true;
     if (edit) {
       if (edit.text) {const own=el("div","prose");marked(own,edit.text,app.query);part.append(own);}
-      if (!onlyRead) part.append(el("details","original",el("summary","","Originale · "+origin(section)),paragraph(app,section,block)));
-    } else printBlock(app,section,block,part);
+      if (!onlyRead) part.append(el("details","original",el("summary","","Originale · "+origin(section)),paragraph(app,section,block,block.text,base)));
+    } else printBlock(app,section,block,part,base);
     if (kind==="read" && compare && section.id!==story.id) {
       const joined=joins.find(j=>j.active && j.id===section.id && j.index===i);
       part.append(button(joined?"Nella lettura":"Aggiungi alla lettura",()=>includeDialog(app,base,story,section,i,joined),
@@ -241,7 +247,7 @@ function content(app,section,base,onlyRead=false,compare=false) {
 const origin = section => section.book.name + (section.page?" · p. "+section.page:section.line?" · riga "+section.line:"") +
   (section.book.editions.length>1?" · ed. "+(section.book.editions.findIndex(v=>v.digest===section.digest)+1):"");
 
-function notebook(app,base) {
+export function notebook(app,base,field="note") {
   const card=app.ws.state.cards[base.id] ?? {};
   const fields=[["note","Nota GM","Cosa ricordare qui"],["personal","Testo personale","La mia descrizione o traduzione"],["fact","Fatti giocati","Cosa è successo al tavolo"]];
   const inputs=fields.map(([name,label,placeholder])=>{
@@ -264,7 +270,10 @@ function notebook(app,base) {
     row(save,hint("Ctrl+Invio · Solo GM")));
   const key=e=>{if ((e.ctrlKey||e.metaKey)&&e.key==="Enter") save.click();};
   pop.onkeydown=key;
-  inputs[0].area.focus();
+  const editor=inputs.find(item=>item.name===field).area;
+  editor.focus();
+  editor.setSelectionRange(editor.value.length,editor.value.length);
+  editor.scrollTop=editor.scrollHeight;
 }
 
 function manualMatch(app,base) {
@@ -291,6 +300,13 @@ function compare(app,base,other) {
   const strip=row(button("Cerca altra sezione",()=>manualMatch(app,base),"","search"));
   const head=el("div","compare-top",strip);
   if (!target?.book.enabled || target.old) {
+    // Keep an explicit way back to the base when the only alternative was
+    // suspended or no longer has a matching section in the newer edition.
+    for (const [key,label] of [["story","Testo"],["combat","Incontro"]]) {
+      if (!["review","suspended"].includes(decision(ws,base,key).status)) continue;
+      head.append(row(hint(label+" · fonte da verificare"),button(label+" · Usa la base",
+        ()=>app.edit(base.id,c=>choose(c,key,base,null)),"","check")));
+    }
     head.append(hint("Nessun rimando sicuro. Puoi scegliere liberamente il secondo testo."));
     return head;
   }
@@ -388,14 +404,15 @@ export function reader(app,panel,base,location) {
   const tab=(view,text,glyph)=>button(text,()=>app.navigate(base,view),location.view===view?"active":"",glyph);
   tabs.append(tab("read","Leggi","book"));
   const story=decision(ws,base,"story");
-  if (availableReadings(ws,story.row).length || card.inserts?.length || card.personal || location.view==="voice") {
+  const past=priorReadings(ws,story.row);
+  if (past?.pending || availableReadings(ws,story.row).length || card.inserts?.length || card.personal || location.view==="voice") {
     const read=location.view==="voice";
     const speak=tool("voice",read?"Mostra tutto":"Solo da leggere",()=>app.navigate(base,read?"read":"voice"),read?"active":"");
     speak.setAttribute("aria-pressed",String(read));
     tabs.append(speak);
   }
   if (!base.old) tabs.append(tab("compare","Confronta"+(alternatives.length?" · "+alternatives.length:""),"compare"));
-  tabs.append(button("Appunti",()=>notebook(app,base),"","pen"));
+  tabs.append(button("Appunti",()=>notebook(app,base),"","pen","Appunti · Ctrl+Invio per i fatti giocati"));
   if (app.map && !base.old) tabs.append(el("span","map-actions",
     button(card.locations?.length ? card.locations.every(p=>p.review)?"Verifica punti":"Localizza" : "Collega mappa",()=>app.map(base),"","pin"),
     tool("more","Gestisci punti · "+(card.locations?.length??0),()=>app.locations(base),"manage-points")));
@@ -428,8 +445,27 @@ export function reader(app,panel,base,location) {
   const same=story.status==="chosen" && combat.status==="chosen" && story.row.id===combat.row.id;
   const choices=location.view==="voice"?[["Testo",story]]:same?[["Testo e incontro",story]]:[["Testo",story],["Incontro",combat]];
   for (const [k,d] of choices) {
-    if (d.status==="review" || d.status==="suspended") panel.append(el("p","alert",k+" · "+(d.status==="review"?"Nuova edizione da verificare.":"Fonte sospesa.")+" Mostro la base."));
+    if (d.status==="review" || d.status==="suspended") panel.append(el("p","alert",k+" · "+(d.status==="review"?"Nuova edizione da verificare.":"Fonte sospesa.")+
+      (location.view==="voice"?" Lettura in pausa.":" Mostro la base.")));
     else if (d.row.id!==base.id) panel.append(button(k+" · "+origin(d.row)+" › "+d.row.title,()=>app.navigate(base,"compare",d.row.id),"choice"));
+  }
+  const active=story.row;
+  const revisit=(section,prior)=>button("Rivedi lettura",()=>reviewReadings(app,base,section,prior),"","book");
+  const suspended=story.status==="review" || story.status==="suspended";
+  if (location.view==="voice" && suspended) {
+    panel.append(button("Verifica la fonte del testo",()=>app.navigate(base,"compare"),"primary","compare"));
+    return;
+  }
+  const review=(section,prior)=>panel.append(el("section","paused reading-check",
+    row(el("strong","grow alert","Lettura da verificare · "+(section.code||section.book.name)),revisit(section,prior)),
+    hint("L’edizione precedente contiene adattamenti o esclusioni. Controlla prima di leggere ad alta voce.")));
+  if (past?.pending) {
+    review(active,past);
+    if (location.view==="voice") return;
+  }
+  if (location.view!=="voice" && active.id!==base.id) {
+    const previous=priorReadings(ws,base);
+    if (previous?.pending) review(base,previous);
   }
   for (const [key,label] of [["note","Nota GM"],["personal","Testo personale"],["fact","Fatti giocati"]]) {
     if (card[key] && (location.view!=="voice" || key==="personal")) {
@@ -443,5 +479,6 @@ export function reader(app,panel,base,location) {
     panel.append(button(first.row.book.name+" · "+first.row.title,()=>app.navigate(base,"compare",first.row.id),"suggest","link",first.reason));
   }
   panel.append(content(app,story.row,base,location.view==="voice"));
+  if (past && !past.pending && location.view==="read") panel.append(revisit(active,past));
   if (step(1)) panel.append(button("Avanti · "+step(1).title,()=>app.navigate(step(1)),"next","next"));
 }

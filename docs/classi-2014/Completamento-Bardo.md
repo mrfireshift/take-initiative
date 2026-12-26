@@ -50,9 +50,18 @@ La [prova di progressione](../../test/bardProgression.test.js) verifica l’acce
 | BD5b | Completato | Incanto. Esibizione Estasiante e interruzioni del fascino. |
 | BD5c | Completato | Incanto. Manto di Maestà, Comando e concentrazione. |
 | BD5d | Completato | Incanto. Maestà Inviolabile e TS di Carisma. |
-| BD6 | Aperto | Spade. Stili, azione Attacco e Virtuosismi. |
-| BD7 | Aperto | Sussurri. Danni, condizioni e informazioni riservate. |
-| BD8 | Aperto | Le tre opzioni di Tasha e il Collegio della Creazione. |
+| BD6a | Completato | Spade. Stili, Attacco Extra e movimento. |
+| BD6b | Completato | Spade. Limite per turno e Virtuosismo del Maestro. |
+| BD6c | Completato | Spade. Virtuosismo Difensivo, Mobile e Tagliente. |
+| BD7a | Completato | Sussurri. Lame Psichiche. |
+| BD7b | Completato | Sussurri. Parole di Terrore e Conoscenze dell’Ombra. |
+| BD7c | Completato | Sussurri. Manto di Sussurri. |
+| BD8a | Completato | Opzioni di Tasha. Lista ampliata, Ispirazione Magica e Versatilità Bardica. |
+| BD8b | Completato | Creazione. Granello di Potenziale. |
+| BD8c | Completato | Creazione. Compimento e Crescendo Creativo. |
+| BD8d | Completato | Creazione Animata. Azione, slot, portata e sostituzione. |
+| BD8e | Aperto | Oggetto Danzante. Statistiche, PF e fine dell’effetto. |
+| BD8f | Aperto | Oggetto Danzante. Iniziativa, ordini e Danza. |
 | BD9 | Aperto | Eloquenza. Conservazione e trasmissione del dado, reazioni, usi e slot. |
 | BD10 | Aperto | Audit esteso, controlli delle due versioni, profili, dubbi e registro comune. |
 
@@ -135,3 +144,83 @@ Al 14° dell’Incanto l’azione bonus attiva la presenza per un minuto, una vo
 Con un fallimento il GM cambia bersaglio o rinuncia all’attacco. Le due console rifiutano di registrare il colpo sul Bardo fino a fine turno. Se il TS riesce la creatura può attaccare e, nel turno successivo del Bardo, la console e il pannello incantesimi segnalano lo svantaggio ai TS contro le sue magie. Il segno resta per l’intero turno, indipendentemente dal numero di TS. I tiri fisici fuori console, gli attacchi simultanei su più bersagli e l’aspetto soprannaturale permanente restano al tavolo.
 
 [Prove di turno, reazione all’attacco, riposo e Annulla](../../test/bardPresence.test.js). Suite e build sulle due versioni. Nel VTT confronto di Incanto 14, Eloquenza 15/Guerriero 5 e Ladro 11/Mago 9. Attivazione dalla scheda, TS Carisma, fallimento e cambio di bersaglio dalla console di un altro PG.
+
+## BD6a · Collegio delle Spade
+
+Al 3° il Bardo sceglie Duellare o Combattere con Due Armi. La scheda controlla doppioni, anche multiclasse, e Attacchi usa lo stile indicato sull’arma. Armature, competenze e focus restano sulla scheda del giocatore.
+
+Nel proprio turno l’azione Attacco dà 3 m in più a piedi anche su un mancato. L’effetto termina a fine turno. Il pulsante della capacità resta disponibile per l’azione risolta al tavolo. Attacco Extra dal 6° e Azione Impetuosa non sommano il bonus. Un attacco isolato non lo concede.
+
+[Prove di stile, azioni, scadenza e Annulla](../../test/bardSwords.test.js). Suite e build sulle due versioni. Confronto nel VTT di Spade 3, Eloquenza 15/Guerriero 5 e Ladro 11/Mago 9. Verificati la console, il mancato e i 3 m a piedi.
+
+## BD6b · Virtuosismo del Maestro
+
+[Spade, Xanathar](https://dnd5e.wikidot.com/bard:swords). La console ammette un Virtuosismo per turno su un colpo con arma dell’azione Attacco del Bardo. Il limite è condiviso fra le tre opzioni, anche con Attacco Extra o Azione Impetuosa. Un’azione bonus, una reazione, un mancato o un colpo senz’armi non consentono di spenderlo.
+
+Dal 14° nelle Spade il dado proposto è 1d6 gratuito. Se rimane Ispirazione si può scegliere il dado ordinario nella stessa riga. Cambiare dado azzera il danno inserito. La conferma ricontrolla il privilegio e la spesa, anche sul Difensivo che crea un effetto personale.
+
+[Prove di turno, spesa e Annulla](../../test/bardSwords.test.js). Suite e build sulle due versioni. Confronto nel VTT di Spade 14, Eloquenza 15/Guerriero 5 e Ladro 11/Mago 9. Verificati cambio del dado, danni e riserva intatta con il Maestro.
+
+## BD6c · Effetti delle Spade
+
+- **Difensivo**. Il dado inserito aumenta anche la CA fino all’inizio del turno seguente. La console ne tiene conto contro il Bardo. La scheda non offre una seconda attivazione.
+- **Tagliente**. Un solo tiro determina il danno aggiuntivo al bersaglio e il danno a un’altra creatura. La console verifica 1,5 m dal Bardo e l’accecamento. Il GM conferma la visibilità scegliendo la creatura, anche in assenza di una misura valida.
+- **Mobile**. Scelta la spinta, la pedina si allontana in linea retta fino a 1,5 m più 30 cm per punto del dado. Le opzioni comprendono le caselle intere e il massimo esatto, con possibilità di spingere a mano. Solo «Segui» spende la reazione. Il giocatore sceglie il percorso entro la velocità a piedi e termina in uno spazio libero entro 1,5 m dal bersaglio.
+
+[Prove di CA e reazione](../../test/bardSwords.test.js) e [prove di spinta, distanza, danni e Annulla](../../test/pcAttackExecutionIntegration.test.js). Suite e build sulle due versioni. Confronto nel VTT di Spade 14, Eloquenza 15/Guerriero 5 e Ladro 11/Mago 9. Verificati la spinta, i PF e «Segui» nel VTT.
+
+## BD7a · Lame Psichiche
+
+[Sussurri, Xanathar](https://dnd5e.wikidot.com/bard:whispers). Sul colpo con arma si spende un’Ispirazione per 2d6, 3d6, 5d6 o 8d6 psichici dal 3°, 5°, 10° e 15° livello da Bardo. La console controlla un uso per round nel proprio turno anche se il Bardo attacca di nuovo o usa una reazione nel frattempo. «Spendi» in Capacità serve al colpo risolto al tavolo. Occupa lo stesso uso senza infliggere di nuovo i danni. Fuori iniziativa il conteggio dei round resta al tavolo.
+
+[Prove di progressione, turni, spesa e Annulla](../../test/bardWhispers.test.js). Suite e build sulle due versioni. Confronto nel VTT di Sussurri 5, Eloquenza 15/Guerriero 5 e Ladro 11/Mago 9. Verificati 3d6, PF, spesa e secondo uso escluso nel VTT.
+
+## BD7b · Parole di Terrore e Conoscenze dell’Ombra
+
+Il GM conferma l’esito del TS Saggezza in scheda o in Capacità. Anche un successo o un’immunità spende l’uso. Solo il fallimento applica la condizione. Sulla mappa e nel tracker dei giocatori resta il nome della condizione. I dettagli restano riservati al GM e le animazioni al GM e al giocatore del Bardo.
+
+- **Parole di Terrore**. Il GM conferma la conversazione privata di almeno un minuto. Il plugin esclude i tipi noti diversi da umanoide. La paura dura un’ora e si interrompe anche su un attacco mancato nelle console o per danni. Chi incute paura e la vista di un attacco o di danni agli alleati restano al tavolo. Recupero breve o lungo.
+- **Conoscenze dell’Ombra**. Azione, 9 m, otto ore, recupero lungo. Il GM conferma la lingua comune. Chi non sente supera il tiro. Un attacco o un danno del Bardo interrompe il fascino. In Attacchi vale anche per gli alleati riconoscibili dalla fazione sul singolo bersaglio. Un semplice TS non basta. Per effetti risolti fuori console, modifiche dirette ai PF o alleanze che la scena non rappresenta, il GM termina l’effetto se c’è motivo. Il Bardo non apprende il segreto.
+
+[Prove di esito, riposo e interruzione](../../test/bardWhispers.test.js) e [riservatezza](../../test/secretFeature.test.js). Suite e build sulle due versioni. Confronto nel VTT di Sussurri 14, Eloquenza 15/Guerriero 5 e Ladro 11/Mago 9. Verificati la CD e il fallimento con un solo bersaglio.
+
+## BD7c · Manto di Sussurri
+
+Con «Cattura ombra» il GM conferma la morte di un umanoide entro 9 m. La reazione e l’uso si spendono insieme. Il riposo breve rende disponibile un’altra cattura. Il riposo lungo ripristina l’uso e rimuove le ombre conservate, anche nel riposo di gruppo.
+
+«Usa ombra» impiega un’azione e consuma una delle ombre per un travestimento di un’ora. Si può terminare nel proprio turno con un’azione bonus. L’identità, i ricordi comuni, la prova contrapposta con +5 e la scelta dell’ombra da usare sono del tavolo. Il token conserva solo il numero necessario a stabilire se l’azione è possibile.
+
+[Prove di riserva, reazione, riposi e Annulla](../../test/bardWhispers.test.js). Suite e build sulle due versioni. Confronto di Sussurri 14, Eloquenza 15/Guerriero 5 e Ladro 11/Mago 9. Verificate cattura e trasformazione dalla scheda nel VTT.
+
+## BD8a · Opzioni di Tasha
+
+Le tre opzioni si abilitano separatamente d’accordo con il GM. I profili esistenti le lasciano disattivate.
+
+- Al 1° la lista ampliata ammette 15 incantesimi aggiuntivi nel libro. Impararli richiede ancora una scelta e rispettare il livello massimo. Il supporto al lancio resta quello della singola magia. Per Magia da Battaglia si riconoscono anche le aggiunte apprese come Bardo.
+- Dal 2° Ispirazione Magica è ricordata sul dado concesso. Si include il risultato fisico nelle cure o nei danni per un solo bersaglio dell’incantesimo lanciato dal destinatario e si conferma «Dado speso». La riserva è già stata pagata. I promemoria di Valore ed Eloquenza restano leggibili entro il limite della condizione.
+- Al 4°, 8°, 12°, 16° e 19° Versatilità Bardica permette di sostituire un trucchetto nel libro o cambiare un’abilità con Maestria sulla scheda personale. Nessuna registrazione separata delle abilità.
+
+[Prove di accesso e lista](../../test/bardSpells.test.js) e [dado del Valore](../../test/bardInspirationTurn.test.js). Suite e build sulle due versioni. Confronto nel VTT con Sapienza 6, Eloquenza 14/Mago 6 e Ladro 11/Mago 9. Verificati Comando e le tre opzioni isolate sul primo personaggio.
+
+## BD8b · Granello di Potenziale
+
+La concessione del dado continua a costare una sola Ispirazione. Il granello è facoltativo. La riga del dado ricevuto permette al GM di confermare la spesa semplice, compreso l’eventuale nuovo tiro sulla prova, o di inserire il risultato fisico per uno dei due effetti.
+
+- Sul TS il destinatario riceve il tiro più il modificatore di Carisma del Bardo in PF temporanei, almeno 1. Si conserva un totale precedente più alto.
+- Sul tiro per colpire, anche se manca, chi usa il dado sceglie quali creature visibili entro 1,5 m dal bersaglio tentano il TS di Costituzione. Il GM seleziona sulla mappa solo chi ha fallito. Il tuono applica il valore del dado e le difese di ciascuno. Se nessuno fallisce basta «Dado speso».
+
+Un solo Annulla ripristina sia il dado sia i PF coinvolti. [Prove](../../test/bardInspirationTurn.test.js) di annullamento, limiti del dado, selezione, resistenza e altri collegi. Suite e build sulle due versioni. Nel VTT confronto della scheda del destinatario e spesa del d8 sul TS con 7 PF temporanei, senza un secondo addebito.
+
+## BD8c · Compimento della Creazione e Crescendo Creativo
+
+L’azione consuma prima l’uso gratuito per riposo lungo. Dopo la spesa, scheda e console offrono gli slot disponibili dal 2° livello, distinguendo il Patto. Il comando verifica nuovamente disponibilità e turno. La durata è in ore di competenza complessiva, comprese le altre classi. Prima di Crescendo un nuovo uso chiude il precedente. Con Crescendo abilitato possono coesistere più scadenze. Il GM termina una creazione in Attive quando sparisce l’ultimo oggetto di quell’uso.
+
+Posizione su un sostegno valido entro 3 m, valore, taglia, quantità ed eventuale scelta di quali oggetti far sparire si risolvono al tavolo. Non si aggiungono inventari né si cancellano pedine. L’animazione rimane agganciabile a una pedina selezionata entro 3 m.
+
+[Prove di turno, durata, costi e Annulla](../../test/bardCreation.test.js) e [fine e riavvio degli effetti visivi](../../test/bardCollegesVisual.test.js). Suite e build sulle due versioni. Confronto VTT con Creazione 14, Eloquenza 15/Guerriero 5 e Ladro 11/Mago 9.
+
+## BD8d · Creazione Animata
+
+Il GM sceglie la pedina dell’oggetto non magico entro 9 m. Verifica al tavolo che sia al massimo Grande e che nessuno lo indossi o trasporti. La conferma impegna l’azione e l’uso gratuito per riposo lungo, poi uno slot a scelta dal 3° livello, anche del Patto. Sono esclusi il Bardo, altri personaggi con livelli, gruppi con PF condivisi e gli oggetti già animati da un altro Bardo.
+
+Resta un solo oggetto animato per Bardo, per un’ora. Una nuova animazione chiude la precedente anche cambiando bersaglio. Un unico Annulla ripristina la condizione precedente e il costo. [Prove](../../test/bardCreation.test.js) di azione, selezione, sostituzione, costo e annullamento. Suite e build sulle due versioni. Nel VTT verificati dalla scheda l’oggetto in mappa, la durata, l’azione e gli slot dal 3° al 7° del Bardo di 14°.

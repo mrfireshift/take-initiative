@@ -49,7 +49,7 @@ const scene = { metadata: { [`${ID}/state`]: { order: ["voice", "charm", "maker"
   bard("blade", 450, `${COLLEGE}delle-spade`, [BLADE, DEFENSIVE, SLASHING, MOBILE]),
   bard("whisper", 900, `${COLLEGE}dei-sussurri`, [PSYCHIC, DREAD, SECRETS]),
   bard("sage", 1050, `${COLLEGE}della-sapienza`, [CUTTING]),
-  token("ogre", 600), token("chair", 750), token("far", 6000),
+  token("ogre", 600), token("chair", 300), token("far", 6000),
 ] };
 let selection = [];
 const channels = new Map();
@@ -212,12 +212,15 @@ test("Creazione Animata acts on the object selected within 9 m, never on the Bar
   await assert.rejects(activateClassFeature({ sourceId: "maker", featureId: ANIMATING, targetIds: ["far"] }), /fuori portata/);
   assert.equal(events.length, 0);
   assert.deepEqual(instances("maker"), []);
+  scene.metadata[ID+"/state"].current = 2;
   selection = ["maker", "chair"];
   await activateClassFeature({ sourceId: "maker", featureId: ANIMATING });
   await until(() => events.length === 1);
   assert.deepEqual([events[0].targetIds, clips(events[0])], [["chair"], ["f-voice-B", "f-animate-B", "f-dance-B"]]);
   assert.deepEqual(meta("chair").conditions.instances.map((entry) => entry.condition), ["Creazione Animata"]);
   assert.deepEqual(meta("maker").conditions?.instances || [], []);
+  scene.metadata[ID+"/state"].current = 3;
+  rested("maker");
 });
 
 test("Virtuosismo Difensivo from the console closes the guard on the Bard, not on the creature hit", async () => {
@@ -228,7 +231,7 @@ test("Virtuosismo Difensivo from the console closes the guard on the Bard, not o
   await strike("miss", { componentAmounts: {}, activations: [] });
   await new Promise((r) => setTimeout(r, 40));
   assert.equal(events.length, 0);
-  await strike("hit", { componentAmounts: { c1: 5 }, activations: [{ id: DEFENSIVE, amount: 4, type: "piercing" }] });
+  await strike("hit", { monkMode:"attack", componentAmounts: { c1: 5 }, activations: [{ id: DEFENSIVE, amount: 4, type: "piercing" }] });
   await until(() => events.length === 1, "guard");
   assert.deepEqual([events[0].casterId, events[0].targetIds, clips(events[0])], ["blade", ["blade"], ["f-guard-B"]]);
 });
@@ -281,6 +284,7 @@ test("Parole di Terrore and Conoscenze dell'Ombra: the GM and the Bard's player 
 });
 
 test("from the card: the two secrets hold and end; the creation lands on the object selected within 3 m, if any", async () => {
+  scene.metadata = { ...scene.metadata, [ID+"/state"]: { ...scene.metadata[ID+"/state"], current: 4 } };
   for (const [featureId, loop] of [[DREAD, "f-dreaded-B"], [SECRETS, "f-secrets-B"]]) {
     events.length = 0;
     await activateClassFeature({ sourceId: "whisper", featureId, targetIds: [featureId === DREAD ? "ogre" : "chair"] });
@@ -291,16 +295,22 @@ test("from the card: the two secrets hold and end; the creation lands on the obj
     await until(() => events.length === 2, featureId);
     assert.deepEqual([events[1].mode, events[1].lifecycleId], ["end", instanceId]);
   }
+  scene.metadata = { ...scene.metadata, [ID+"/state"]: { ...scene.metadata[ID+"/state"], current: 2 } };
+  let previous;
   const pool = `${CREATING}-usi`;
   for (const [picked, targets, shown] of [[["maker", "blade"], ["blade"], ["f-voice-B", "f-create-B"]], [["maker"], [], ["f-voice-B"]], [["far"], [], ["f-voice-B"]]]) {
     events.length = 0;
     selection = picked;
-    await activateClassFeature({ sourceId: "maker", featureId: CREATING });
-    await until(() => events.length === 1, picked.join());
-    assert.deepEqual([events[0].targetIds, clips(events[0])], [targets, shown], picked.join());
+    const { instance } = await activateClassFeature({ sourceId: "maker", featureId: CREATING });
+    await until(() => events.length === (previous ? 2 : 1), picked.join());
+    if (previous) assert.deepEqual(events.filter(e => e.mode === "end").map(e => e.lifecycleId), [previous]);
+    const start = events.find(e => e.mode === "start");
+    assert.deepEqual([start.lifecycleId, start.targetIds, clips(start)], [instance.instanceId, targets, shown], picked.join());
+    previous = instance.instanceId;
     assert.equal(meta("maker").classFeatureState.resources[pool].current, 0, "the use is spent either way");
     rested("maker");
   }
+  scene.metadata[ID+"/state"].current = 3;
 });
 
 test("Cutting Words: on the creature that rolled, once a Bard, from the damage's own command or spent by hand", async () => {
@@ -341,11 +351,13 @@ test("from the console: the psychic blade and the push on the target, the second
     rested(sourceId);
     const { sceneIdentity } = await attacks.getPcAttackPresentation(sourceId, "sword");
     await attacks.executePcAttack({ sourceId, actionId: "sword", targetId: "ogre", sceneIdentity, outcome: "hit", expectedDefenses: {},
-      componentAmounts: { c1: 1 }, activations: [activation], ...more });
+      monkMode:sourceId==="blade"?"attack":"", componentAmounts: { c1: 1 }, activations: [activation], ...more });
     await until(() => impacts.length === 1, activation.id);
     return [impacts[0].featureId, impacts[0].casterId, impacts[0].targetIds, impacts[0].impactIds];
   };
-  assert.deepEqual(await used("whisper", { id: PSYCHIC, amount: 3, type: "psychic" }), [PSYCHIC, "whisper", ["ogre"], ["ogre"]]);
+  scene.metadata = { ...scene.metadata, [ID+"/state"]: { ...scene.metadata[ID+"/state"], current: 4 } };
+  assert.deepEqual(await used("whisper", { id: PSYCHIC, amount: 18, type: "psychic" }), [PSYCHIC, "whisper", ["ogre"], ["ogre"]]);
+  scene.metadata = { ...scene.metadata, [ID+"/state"]: { ...scene.metadata[ID+"/state"], current: 3 } };
   assert.deepEqual(await used("blade", { id: MOBILE, amount: 3, type: "piercing" }), [MOBILE, "blade", ["ogre"], ["ogre"]]);
   assert.deepEqual(await used("blade", { id: SLASHING, amount: 3, type: "piercing", secondaryTargetId: "chair" }, { expectedSecondaryDefenses: {} }),
     [SLASHING, "blade", ["chair"], ["chair"]]);

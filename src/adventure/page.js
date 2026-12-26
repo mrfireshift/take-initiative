@@ -7,7 +7,8 @@ import { fold } from "./import.js";
 import { excerpt, indexRange } from "./reading.js";
 import { itinerary, agendaMatches, highlights, moveStar, placeStar } from "./markers.js";
 import { library } from "./sources.js";
-import { reader, reminderButton } from "./reader.js";
+import { reader, reminderButton, notebook } from "./reader.js";
+import { recapButton } from "./recapView.js";
 import { bindMap } from "./map.js";
 import { el, button, byId, tool, row, icon, select, hint, run } from "./ui.js";
 
@@ -198,6 +199,7 @@ function mount(ws) {
 
   const offsets=()=>[...panel.querySelectorAll(".compare-column .content")].map(node=>node.scrollTop);
   function display(top=0,columns=[]) {
+    recap.refresh();
     back.disabled=!history.length;
     panel.onscroll=null;
     document.querySelector("header .grow").textContent="";
@@ -298,6 +300,7 @@ function mount(ws) {
     if(index>=0 && story.id!==row.id) navigate(row,"compare",story.id);
     else navigate(row);
     const target=index>=0?panel.querySelector('[data-block="'+index+'"]'):
+      kind==="fact"?panel.querySelector(".block.fact"):
       kind==="note"?panel.querySelector(".block.note,.block.fact,.block.personal"):null;
     if (target) {
       if (target.tagName==="DETAILS") target.open=true;
@@ -322,6 +325,8 @@ function mount(ws) {
       if (repaint) app.refresh();
     },
   };
+  const recap=recapButton(app);
+  people.before(recap.opener);
   const sources=library(app);
   bindMap(app);
   input.oninput=()=>{
@@ -333,9 +338,15 @@ function mount(ws) {
     if (e.key==="Enter") {result(matches()[0]);panel.focus({preventScroll:true});}
     if (e.key==="Escape") {input.value=query="";input.blur();refreshIndex();e.stopPropagation();}
   };
+  const bestiary=button("Bestiario",async()=>{
+    const base=app.current,term=selectionSearch.dataset.text;
+    if (!term || !base || base.old) return;
+    const {lookupMonster}=await import("./encounter.js");
+    await lookupMonster(app,base,term);
+  },"","swords","Cerca nei modelli e nei libri locali");
   const selectionSearch=el("div","selection-search",
     button("Cerca",()=>find(selectionSearch.dataset.text),"","search"),
-    button("Contesto",()=>followText(app,selectionSearch.dataset.text),"","people"));
+    button("Contesto",()=>followText(app,selectionSearch.dataset.text),"","people"),bestiary);
   selectionSearch.hidden=true;
   workspace.append(selectionSearch);
   const selected=()=>{
@@ -347,12 +358,17 @@ function mount(ws) {
   document.addEventListener("selectionchange",()=>{
     const term=byId("modal").open?"":selected();
     selectionSearch.hidden=!term;
+    bestiary.hidden=!app.current || app.current.old;
     selectionSearch.dataset.text=term;
     selectionSearch.title="Cerca in tutte le fonti · "+term;
   });
   document.addEventListener("keydown",event=>{
     if (byId("modal").open) return;
-    if ((event.ctrlKey||event.metaKey) && event.key.toLowerCase()==="f") {
+    if ((event.ctrlKey||event.metaKey) && event.key==="Enter" && app.current &&
+        !event.repeat && !event.target.closest?.("input,select,textarea,[contenteditable]")) {
+      event.preventDefault();
+      notebook(app,app.current,"fact");
+    } else if ((event.ctrlKey||event.metaKey) && event.key.toLowerCase()==="f") {
       event.preventDefault();
       if (selected()) find(selected());
       else if (stars || filter || source) find("");

@@ -6,6 +6,7 @@ import { sanitizeCharacterBuild } from "./classFeatureCore.js";
 
 import { KNOWLEDGE } from "./barbarianOptions.js";
 import { CARVER } from "./runeKnight.js";
+import { SWORD_STYLE } from "./bardSwords.js";
 import { RANGER_STYLE } from "./rangerOptions.js";
 import { IRON_MIND } from "./rangerGloom.js";
 import { needsCourtSave } from "./characterDerivedStatsCore.js";
@@ -15,6 +16,7 @@ const DISCIPLINES = "monaco-via-dei-quattro-elementi-discipline-elementali";
 const TOTEM = "barbaro-cammino-del-combattente-totemico";
 const revisedStyle="ranger-revised-stile-di-combattimento";
 const limits = new Map([
+  [SWORD_STYLE,[3]],
   [revisedStyle,[2]],
   ["ranger-revised-conclave-del-cacciatore-preda-del-cacciatore",[3]],
   ["ranger-revised-conclave-del-cacciatore-tattiche-difensive",[7]],
@@ -120,7 +122,7 @@ export function classChoiceStatus(profile) {
       limit=0;
       warnings.splice(0,warnings.length,"Scegli un TS alternativo solo se sei già competente in Saggezza.");
     }
-    if (parent===RANGER_STYLE || parent===revisedStyle) for (const f of chosen) {
+    if (parent===RANGER_STYLE || parent===revisedStyle || parent===SWORD_STYLE) for (const f of chosen) {
       const slug=f.id.slice(parent.length+1);
       const duplicate=[...enabled].some(id=>id!==f.id && id.endsWith("-stile-di-combattimento-"+slug))
         || profile.feats?.some?.(feat=>feat.id==="rudimenti-da-guerriero" && featChosenOptionIds(feat).includes(slug));

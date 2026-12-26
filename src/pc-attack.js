@@ -202,6 +202,7 @@ export function chosenRiders(draft) {
 // those used on the roll itself (Precision Attack, Guided Strike): the others are unticked as unavailable.
 import { ARMS, HARM, BURST, FOCUS, OPEN_HAND, SHADOW_STEP } from "./monkOptions.js";
 import { monkSummary } from "./monkCore.js";
+import { MOBILE_BLADE, SLASH, mobileDistances } from "./bardSwords.js";
 import { WAILS, wailsInRange } from "./phantom.js";
 import { REPELLING } from "./warlockCombat.js";
 export function chosenActivations(draft) {
@@ -209,6 +210,9 @@ export function chosenActivations(draft) {
   return Object.entries(draft.activations || {}).filter(([,activation])=>activation.on).map(([id,activation])=>({id,
     ...(id===MORTAL_BULWARK && activation.nativePlane ? {nativePlane:true} : {}),
     ...(activation.type?{type:activation.type,amount:activation.amount}:{}),...(activation.saveOutcome?{saveOutcome:activation.saveOutcome}:{}),
+    ...(id===MOBILE_BLADE && activation.follow ? {follow:true} : {}),
+    ...(id===MOBILE_BLADE && activation.pushMeters ? {pushMeters:activation.pushMeters} : {}),
+    ...(activation.masterDie ? {masterDie:true} : {}),
     ...(id===WAILS && activation.trinketId?{trinketId:activation.trinketId}:{}),
     ...(id===WAILS && activation.alsoFirst?{alsoFirst:true}:{}),
     ...(activation.secondaryTargetId?{secondaryTargetId:activation.secondaryTargetId}:{}),...(activation.choice?{choice:activation.choice}:{}),
@@ -681,7 +685,8 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     || chosenActivations(draft).find(activation=>activation.secondaryTargetId)?.secondaryTargetId || "";
   function activationOptions() {
     if(isArea()) return [];
-    return pcAttackActivationOptions({action:presentation?.action,monkMode:draft?.monkMode,spellId:draft?.spellId,attackMode:draft?.attackMode || "",sourceItem:presentation?.item,
+    const masterDice=Object.entries(draft?.activations || {}).filter(([,a])=>a.masterDie).map(([id])=>id);
+    return pcAttackActivationOptions({masterDice,action:presentation?.action,monkMode:draft?.monkMode,spellId:draft?.spellId,attackMode:draft?.attackMode || "",sourceItem:presentation?.item,
       targetItem:targetById(draft?.targetId),turnState:presentation?.turnState,riders:chosenRiders(draft),extras:chosenExtras(draft),outcome:draft?.outcome || ""});
   }
   const wovenOptions=()=>pcAttackWeaponCantripOptions(presentation?.action,attackerCard());
@@ -1420,6 +1425,29 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       const reason=node("span","","component-reason");reason.dataset.activationField="reason";
       body.append(title,meta,uses,reason);
       const extra=node("div","","component-options");extra.dataset.activationField="options";
+      if(option.id===MOBILE_BLADE){
+        const distance=node("select","","inline-select");
+        distance.dataset.activationField="distance";
+        distance.setAttribute("aria-label","Spinta del Virtuosismo");
+        distance.addEventListener("change",()=>{state.pushMeters=Number(distance.value);renderState();});
+        const label=node("label","Segui · reazione");
+        label.dataset.activationField="follow";
+        const follow=node("input");follow.type="checkbox";
+        follow.addEventListener("change",()=>{state.follow=follow.checked;renderState();});
+        label.prepend(follow);
+        extra.append(distance,label);
+      }
+      if(option.master) {
+        state.masterDie ??= true;
+        const die=node("select","","inline-select");
+        die.dataset.activationField="master";
+        die.setAttribute("aria-label","Dado del Virtuosismo");
+        for (const [value,label] of [["free","1d6 · Maestro"],["paid",option.paidDice+" · Ispirazione"]]) {
+          const entry=node("option",label);entry.value=value;die.append(entry);
+        }
+        die.addEventListener("change",()=>{state.masterDie=die.value==="free";state.amount="";updateActivations();renderState();});
+        extra.append(die);
+      }
       if(option.types.length>1) {
         const type=typeSelect(option.types,state.type,{format:damageTypeLabel,className:"inline-select"});type.dataset.activationField="type";
         type.setAttribute("aria-label",`Tipo di danno di ${option.label}`);type.addEventListener("change",()=>{state.type=type.value;renderState();});
@@ -1525,7 +1553,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       if(tempHpList) row.append(tempHpList);
       return row;
     }));
-    updateActivations(options);
+    updateActivations(options.some(o=>o.master)?activationOptions():options);
   }
   function updateActivations(options=activationOptions()) {
     if(!activationsBox) return;
@@ -1588,6 +1616,24 @@ export function bootPcAttack(documentRef=document,overrides={}) {
         || (option.id===INFECTION && state.choice!=="psychic")
         || (option.damageOnFailedSave && state.saveOutcome==="passed");field("amount").disabled=busy;
       field("amount").placeholder=option.tempHp?"":amountHint(option.noCriticalDouble?option.dice:critical(option.dice)?.split(" · critico ").at(-1));
+      if(option.id===MOBILE_BLADE){
+        const distance=field("distance"),steps=mobileDistances(Number(state.amount));
+        if(!steps.includes(state.pushMeters)) state.pushMeters=0;
+        distance.replaceChildren(...[0,...steps].map(m=>{
+          const el=node("option",m?"Spingi di "+m.toLocaleString("it-IT")+" m":"Nessuna spinta automatica");
+          el.value=String(m);return el;
+        }));
+        distance.value=String(state.pushMeters);distance.hidden=!steps.length;distance.disabled=busy;
+        const label=field("follow");
+        if(!option.canFollow) state.follow=false;
+        label.hidden=!option.canFollow;
+        label.firstChild.checked=!!state.follow;label.firstChild.disabled=busy;
+      }
+      if(field("master")){
+        field("master").value=state.masterDie?"free":"paid";
+        field("master").disabled=busy || !option.canPay;
+        if(!state.amount)field("amount").value="";
+      }
       if(field("choice")){field("choice").value=state.choice;field("choice").disabled=busy;}
       if(field("push")) field("push").hidden=pushingAttack(option.id)?state.saveOutcome!=="failed":option.id===OPEN_HAND && (state.choice!=="push" || state.saveOutcome!=="failed");
       if(field("save")) field("save").hidden=!save;
@@ -1597,6 +1643,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       if(second) {
         const first=targetById(draft.targetId);
         const others=presentation.targets.filter(item=>item.id!==draft.targetId &&
+          (option.id!==SLASH || !meleeDistance || (meleeDistance(presentation.item,item)??0)<=1.5) &&
           (option.id!==WAILS || !first || !reactionDistance || wailsInRange(first,item,reactionDistance)));
         const payment=field("payment"),both=field("also-first");
         if (payment) {

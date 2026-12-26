@@ -97,14 +97,20 @@ export function bindMap(app) {
   }
   app.changed=refresh;
   app.pick=point;
+  // Optional 1.60 host controls. Older hosts and Owlbear keep the SDK route.
+  if (typeof service?.preview==="function" && typeof service?.space==="function") {
+    app.space=(at,dpi)=>service.space(at,dpi);
+    app.preview=(at,marks)=>service.preview(at,marks,window);
+  }
   app.where=()=>service?service.current():center();
-  app.revealGroup=async(at,items,trackerId)=>{
-    if (!service) return;
+  app.revealGroup=async(at,items,trackerId,floor=at.floor)=>{
+    if (!service) return false;
     if (trackerId && !windowState(trackerId)?.width) await new Promise(resolve=>requestAnimationFrame(resolve));
     const point=await groupPoint(items,await OBR.scene.grid.getDpi(),p=>OBR.viewport.transformPoint(p),
       at,service.current(),trackerId?windowState(trackerId):undefined);
     const current=service.current();
-    if (point && current?.scene===at.scene && current.floor===at.floor) service.focus(point,ADVENTURE_ID);
+    if (!point || current?.scene!==at.scene || current.floor!==at.floor) return false;
+    return service.focus({...point,floor:trackerId?at.floor:floor},ADVENTURE_ID);
   };
   app.map=section=>{
     const saved=ws.state.cards[section.id]?.locations ?? [];

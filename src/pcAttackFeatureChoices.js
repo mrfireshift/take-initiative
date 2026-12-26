@@ -1,3 +1,4 @@
+import { WHISPER_MANTLE, shadowCount, TERROR, SHADOW_LORE, whisperNote } from "./bardWhispers.js";
 import { majestyForm } from "./bardMajesty.js";
 import { MAJESTY, PERFORMANCE, performanceNote } from "./bardSongs.js";
 import { COLOSSUS, GIANT, STONE, STORM, runeActive } from "./runeKnight.js";
@@ -5,6 +6,8 @@ import { SHIELD } from "./monkOptions.js";
 import { sunShieldOff } from "./monkDefenseCore.js";
 import { monkBonusPlan } from "./monkTurn.js";
 import { TIRELESS } from "./rangerOptions.js";
+import { ANIMATE_ITEM, creationMinimum, CREATE_ITEM, creationSlots, creationPayment } from "./bardOptions.js";
+import { featureVisualHint } from "./featureScores.js";
 import { PRIMEVAL } from "./rangerAwareness.js";
 import { HUNTER_SENSE } from "./rangerHunterSense.js";
 import { rangerTrainingView, terrains } from "./rangerTraining.js";
@@ -49,6 +52,15 @@ export function featureChoices(feature,state,context) {
     (v,actor,targetIds)=>targetIds.length!==1?invalid(oneTarget)
       :activate(actor,{targetIds,visibleTarget:true,protectedTarget:v.protectedTarget===true}),
     {selectionTargets:true,resetOnTarget:["visibleTarget","protectedTarget"],disabledReason:remaining});
+  if(id===CREATE_ITEM || id===ANIMATE_ITEM) {
+    const animate=id===ANIMATE_ITEM, minimum=creationMinimum(id);
+    const slots=remaining?creationSlots(context.spellSlots || [],minimum):[];
+    return choiceForm(remaining?"Spendi lo slot":animate?"Anima":"Crea",remaining?[selectChoice("creationSlot","Slot",slots.map(s=>[s.value,s.label]))]:[],
+      animate?"Seleziona un oggetto non magico entro 9 m, al massimo Grande, non indossato né trasportato.":featureVisualHint(id),
+      (v,actor,ids)=>animate && ids.length!==1?invalid("Seleziona un solo oggetto."):
+        activate(actor,{...(animate?{targetIds:ids}:{}),...(remaining?creationPayment(slots,v.creationSlot):{})}),
+      {selectionTargets:animate,disabledReason:remaining && !slots.length?"Nessuno slot disponibile di almeno "+minimum+"° livello.":""});
+  }
   if(id===PRIMEVAL) {
     if(active) {
       const training=rangerTrainingView(card,(state.enabledIds || []).map(id=>({id})));
@@ -105,6 +117,29 @@ export function featureChoices(feature,state,context) {
       },{selectionTargets:react,targetLabel:react?"Attaccante":"Su di sé",disabledReason:react?blocked:bonus || ""});
   }
   if(id===MAJESTY && context.item) return majestyForm(state,context);
+  if(id===WHISPER_MANTLE && context.item){
+    const choices=[];
+    if(!remaining && !reactionBlock(reaction)) choices.push(["capture","Cattura ombra · reazione"]);
+    if(active) choices.push(["end","Termina · bonus"]);
+    else if(shadowCount(context.item)) choices.push(["use","Usa ombra · azione"]);
+    if(!choices.length) return {kind:"reference",fields:[],note:remaining || reactionBlock(reaction)};
+    const only=choices.length===1;
+    return choiceForm(only?choices[0][1]:"Conferma",only?[]:[selectChoice("mode","Manto",choices)],
+      "Cattura alla morte di un umanoide entro 9 m. L’ombra resta fino all’uso o al riposo lungo.",
+      (v,actor)=>{
+        const mode=only?choices[0][0]:v.mode;
+        return mode==="end"?{fn:"deactivateClassFeature",args:[actor,active.instanceId,{voluntary:true}]}:activate(actor,{mode});
+      });
+  }
+  if([TERROR,SHADOW_LORE].includes(id)){
+    if(active) return endForm(active);
+    const passed=context.values?.mode==="no-targets";
+    return choiceForm("Conferma TS",[selectChoice("mode","Esito del TS",[
+      ["failed-targets","Fallito"],["no-targets","Superato o immune"]])],whisperNote(id,card),
+      ({mode},actor,ids)=>mode!=="no-targets" && ids.length!==1 ? invalid(oneTarget) :
+        activate(actor,{mode,targetIds:mode==="no-targets"?[]:ids}),
+      {selectionTargets:!passed,resetOnTarget:["mode"],disabledReason:remaining});
+  }
   if(turning.has(id) || id===PERFORMANCE) {
     const adapter=feature.runtimeSupport?.adapter;
     if(id!==PERFORMANCE && !["turn-creatures","turn-undead"].includes(adapter))

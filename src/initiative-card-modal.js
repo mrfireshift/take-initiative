@@ -194,7 +194,10 @@ import { companionSave, COMPANION as RANGER_COMPANION, TRAINING as BEAST_TRAININ
 import { monkBonusPlan } from "./monkTurn.js";
 import { creatureCanReact } from "./reactionCandidatesCore.js";
 import { oathCapstone, fifthSlot, legendReaction } from "./paladinCapstone.js";
-import { COMBAT_INSPIRATION, COUNTERCHARM, MANTLE, MAJESTY, UNBREAKABLE, PERFORMANCE, performanceNote } from "./bardSongs.js";
+import { MOTE, ANIMATE_ITEM, creationMinimum, CREATE_ITEM, creationSlots, creationPayment } from "./bardOptions.js";
+import { WHISPER_MANTLE, shadowCount, shadowPool, TERROR, SHADOW_LORE, whisperNote } from "./bardWhispers.js";
+import { GUARD as SWORD_GUARD } from "./bardSwords.js";
+import { bardSpellDC, COMBAT_INSPIRATION, COUNTERCHARM, MANTLE, MAJESTY, UNBREAKABLE, PERFORMANCE, performanceNote } from "./bardSongs.js";
 import { countercharmBlocker, inspirationBlocker, SUPERIOR_INSPIRATION, superiorInspiration } from "./bardInspiration.js";
 import { VIGILANT } from "./paladinWatchers.js";
 import { vigilantRebuke, legendReroll } from "./classFeatureRuntime.js";
@@ -3348,13 +3351,15 @@ function buildTurnCreaturesControls(feature, { legacyTurnUndead = false } = {}) 
     ? "Dopo aver risolto al tavolo i TS Saggezza e Distruggere Non Morti, seleziona soltanto i fallimenti non distrutti. Tipo, vista, udito, GS e danni restano manuali."
     : turningNote(feature.id,profile) || "Seleziona le creature che hanno fallito il TS Saggezza.";
   if (feature.id===PERFORMANCE) note.textContent=performanceNote(profile);
+  const whisper=[TERROR,SHADOW_LORE].includes(feature.id);
+  if (whisper) note.textContent=whisperNote(feature.id,profile);
   if (feature.id===CONQUERING) {
     const dc=paladinSpellDC(profile);
     note.textContent="Creature visibili entro 9 m. TS Saggezza"+(dc?" CD "+dc:"")+". Seleziona solo i fallimenti. Ripetono a fine turno.";
   }
 
   const failedTargets = classFeatureButton(
-    legacyTurnUndead ? "Marca fallimenti" : "Applica ai fallimenti selezionati",
+    whisper ? "TS fallito" : legacyTurnUndead ? "Marca fallimenti" : "Applica ai fallimenti selezionati",
     `Consuma un uso e applica ${feature.name} ai token selezionati`,
     async () => {
       const targetIds = await classFeatureSelectionTargetIds(feature);
@@ -3369,7 +3374,7 @@ function buildTurnCreaturesControls(feature, { legacyTurnUndead = false } = {}) 
     remaining === 0,
   );
   const noTargets = classFeatureButton(
-    legacyTurnUndead ? "Nessun bersaglio da marcare" : "Nessun fallimento",
+    whisper ? "TS superato o immune" : legacyTurnUndead ? "Nessun bersaglio da marcare" : "Nessun fallimento",
     `Consuma l'uso di ${feature.name} senza creare etichette`,
     () => activateClassFeature({
       sourceId: item.id,
@@ -4031,6 +4036,9 @@ function renderClassFeatures() {
         if (isGM && feature?.id===ETHEREAL)
           row.append(classFeatureButton("Rientra · azione","Termina la forma prima della fine del turno",
             ()=>deactivateClassFeature(item.id,instance.instanceId,{voluntary:true}),"Passo Etereo terminato."));
+        if (isGM && feature?.id===WHISPER_MANTLE)
+          row.append(classFeatureButton("Termina · bonus","Termina il travestimento nel tuo turno",
+            ()=>deactivateClassFeature(item.id,instance.instanceId,{voluntary:true}),"Travestimento terminato."));
         if (isGM && feature?.id===GHOST_WALK)
           row.append(classFeatureButton("Fine Cammino · bonus","Termina la forma nel tuo turno",
             ()=>deactivateClassFeature(item.id,instance.instanceId,{voluntary:true}),"Cammino Fantasma terminato."));
@@ -4119,8 +4127,30 @@ function renderClassFeatures() {
           spent.className = "class-feature-spent";
           spent.textContent = spentLabel;
           spent.disabled = classFeatureMutating;
+          let moteRequest=null;
+          if (feature.id===BARDIC_INSPIRATION_FEATURE_ID && enabled.some(f=>f.id===MOTE)) {
+            const controls=document.createElement("div");
+            controls.className="class-feature-special-controls";
+            const mode=selectControl([["","Solo dado"],["save","TS · PF temporanei"],["attack","Attacco · tuono"]]);
+            mode.setAttribute("aria-label","Granello di Potenziale");
+            const roll=document.createElement("input");
+            roll.type="number";roll.min="1";roll.placeholder=bardicInspirationDie;
+            roll.setAttribute("aria-label","Risultato del dado");
+            roll.style.width="62px";
+            const note=document.createElement("small");
+            const refresh=()=>{
+              roll.hidden=!mode.value;
+              note.hidden=mode.value!=="attack";
+              note.textContent="TS Costituzione CD "+(bardSpellDC(profile)??"da verificare")+". Seleziona i fallimenti tra il bersaglio e le creature visibili scelte entro 1,5 m da lui.";
+              spent.textContent=mode.value?"Applica":"Dado speso";
+            };
+            mode.addEventListener("change",refresh);refresh();
+            controls.append(mode,roll,note);copy.appendChild(controls);
+            moteRequest=async()=>mode.value ? {mode:mode.value,roll:Number(roll.value),
+              targetIds:mode.value==="attack"?await OBR.player.getSelection():[]} : null;
+          }
           spent.addEventListener("click", () => void runClassFeatureMutation(
-            () => spendBardicInspirationDie(item.id, instance.instanceId),
+            async () => spendBardicInspirationDie(item.id, instance.instanceId,{mote:await moteRequest?.()}),
             `${spentLabel}.`,
           ));
           row.appendChild(spent);
@@ -4569,6 +4599,22 @@ function renderClassFeatures() {
           };
           appendFeatureControl(scan);
           appendFeatureControl(report);
+        } else if (isGM && (feature.id===CREATE_ITEM || feature.id===ANIMATE_ITEM)) {
+          const animate=feature.id===ANIMATE_ITEM;
+          const label=animate?"Anima":"Crea";
+          const daily=classFeatureResourceRemaining(feature,state)>0;
+          const slots=daily?[]:creationSlots(spellSlotStatus(profile.characterBuild,state.resources),creationMinimum(feature.id));
+          const slot=document.createElement("select");
+          if (slots.length) {
+            slot.setAttribute("aria-label","Slot per "+feature.name);
+            for (const row of slots) slot.add(new Option(row.label,row.value));
+            appendFeatureControl(slot);
+          }
+          if (daily || slots.length) appendFeatureControl(classFeatureButton(daily?label:label+" · spendi lo slot",
+            animate?"Seleziona un oggetto non magico entro 9 m, al massimo Grande, non indossato né trasportato.":
+              "Crea entro 3 m. La durata dipende dal bonus di competenza.",
+            ()=>activateClassFeature({sourceId:item.id,featureId:feature.id,...creationPayment(slots,slot.value)}),
+            "Creazione attiva."));
         } else if (isGM && feature.id===PRIMEVAL) {
           const slot=document.createElement("select");
           slot.setAttribute("aria-label","Slot per Consapevolezza Primordiale");
@@ -4626,6 +4672,13 @@ function renderClassFeatures() {
             appendFeatureControl(knackControls(profile,(psiCheck,total)=>classFeatureButton("Spendi un dado",
               "Conferma la riuscita della prova e spendi un dado psionico.",
               ()=>activateClassFeature({sourceId:item.id,featureId:KNACK,psiCheck}),"Abilità Psicorinforzata · totale "+total+".")));
+        } else if (isGM && feature.id===WHISPER_MANTLE) {
+          if (state.resources?.[shadowPool.id]?.current!==0 && creatureCanReact(item))
+            appendFeatureControl(classFeatureButton("Cattura ombra · reazione","Conferma la morte di un umanoide entro 9 m.",
+              ()=>activateClassFeature({sourceId:item.id,featureId:WHISPER_MANTLE,mode:"capture"}),"Ombra catturata."));
+          if (shadowCount(item) && !active.some(i=>i.featureId===WHISPER_MANTLE))
+            appendFeatureControl(classFeatureButton("Usa ombra · azione","Assumi l’aspetto dell’umanoide.",
+              ()=>activateClassFeature({sourceId:item.id,featureId:WHISPER_MANTLE,mode:"use"}),"Travestimento attivo."));
         } else if (isGM && feature.id===GHOST_WALK) {
           const spent=state?.resources?.[ghostPool.id]?.current===0;
           const tokens=soulTrinkets(item.metadata?.[META_KEY]);
@@ -4655,7 +4708,7 @@ function renderClassFeatures() {
             appendFeatureControl(buildUnsettlingWordsControls(feature));
           } else if (adapter === "turn-undead") {
             appendFeatureControl(buildTurnUndeadControls(feature));
-          } else if (adapter === "turn-creatures" || [CONQUERING,PERFORMANCE].includes(feature.id)) {
+          } else if (adapter === "turn-creatures" || [CONQUERING,PERFORMANCE,TERROR,SHADOW_LORE].includes(feature.id)) {
             appendFeatureControl(buildTurnCreaturesControls(feature));
           } else if (adapter === "universal-speech") {
             appendFeatureControl(buildUniversalSpeechControls(feature));
@@ -4704,6 +4757,8 @@ function renderClassFeatures() {
             appendFeatureControl(classFeatureButton("Affila","Tocca l’arma. Il bonus dura un minuto e sostituisce il precedente.",
               ()=>activateClassFeature({sourceId:item.id,featureId:feature.id,weaponId:weapon.value,value:Number(cost.value)}),
               "Lama affilata.",!weapon.value || !cost.value));
+          } else if (feature.id===SWORD_GUARD) {
+            // Si risolve sul colpo con arma in Attacchi.
           } else if (feature.id === PARRY) {
             const note=document.createElement("small");
             note.textContent="Scegli l’arma impugnata nella console durante il colpo senz’armi. Se la lasci, termina la Parata.";

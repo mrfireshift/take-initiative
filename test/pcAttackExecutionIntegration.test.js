@@ -489,13 +489,63 @@ test("a self pill from an activation: the attacker's pill is applied and its lab
   Object.assign(meta("aria").initiativeCard, { characterBuild: [{ classId: "bardo", level: 6, subclassId: "bardo-collegio-delle-spade" }],
     abilityModifiers: { str: 0, dex: 3, con: 1, int: 0, wis: 0, cha: 4 }, classFeaturesConfigured: true,
     enabledClassFeatureIds: ["bardo-collegio-delle-spade-virtuosismo-della-lama", "bardo-collegio-delle-spade-virtuosismo-della-lama-virtuosismo-difensivo"] });
-  await attack({ attackInstanceId: "flourish", activations: [{ id: "bardo-collegio-delle-spade-virtuosismo-della-lama-virtuosismo-difensivo",
+  await attack({ attackInstanceId: "flourish", monkMode:"attack", activations: [{ id: "bardo-collegio-delle-spade-virtuosismo-della-lama-virtuosismo-difensivo",
     type: "slashing", amount: 5 }] });
   const pills = (id) => (meta(id).conditions?.instances || meta(id).conditions || []).map((instance) => instance.condition);
   assert.ok(pills("aria").includes("Virtuosismo Difensivo"));
   assert.equal(pills("ghoul").includes("Virtuosismo Difensivo"), false);
   assert.equal(meta("aria").classFeatureState.resources["bardo-ispirazione-bardica-usi"].current, 3);
   assert.deepEqual(refreshed, ["aria"]);
+});
+
+test("BD6c · Mobile controlla la spinta in piedi e registra la reazione nello stesso Annulla",async()=>{
+  const {SWORDS,MOBILE_BLADE}=await import("../src/bardSwords.js");
+  const {hasReactionUsed}=await import("../src/reactionTrackerCore.js");
+  meta("aria").initiativeCard.characterBuild=[{classId:"bardo",level:14,subclassId:SWORDS}];
+  meta("aria").initiativeCard.abilityModifiers={cha:3};
+  sceneItems[1].position={x:100,y:0};
+  const move=(pushMeters,follow=true)=>attack({monkMode:"attack",activations:[{id:MOBILE_BLADE,type:"slashing",
+    masterDie:true,amount:4,follow,pushMeters}]});
+  await assert.rejects(move(3),/Spinta/);
+  assert.equal(meta("ghoul").hp,30);
+  // In partita il gestore delle zone statiche conferma la sospensione prima del ripristino.
+  const channel="com.thebigpicture.initiative/history-control";
+  const stop=sdk.broadcast.onMessage(channel,async({data})=>{
+    if(data.type==="suppress-history-undo" && data.requestId)
+      await sdk.broadcast.sendMessage(channel+"-ack",{type:"suppress-history-undo-ack",requestId:data.requestId});
+  });
+  await move(2.7);
+  const position=()=>sceneItems.find(i=>i.id==="ghoul").position;
+  assert.equal(position().x,280);
+  assert.equal(meta("ghoul").hp,9);
+  assert.ok(hasReactionUsed(meta("aria").conditions));
+  await history.undoHistoryThrough((await attackEntry()).id,{sceneEpoch:currentSceneEpoch()});
+  stop();
+  assert.equal(position().x,100);
+  assert.equal(meta("ghoul").hp,30);
+  assert.equal(hasReactionUsed(meta("aria").conditions),false);
+  await move(1.5,false);
+  assert.equal(position().x,200);
+  assert.equal(hasReactionUsed(meta("aria").conditions),false);
+});
+
+test("BD6c · Tagliente misura dalla posizione del Bardo e ricontrolla alla conferma",async()=>{
+  const {SWORDS,SLASH}=await import("../src/bardSwords.js");
+  meta("aria").initiativeCard.characterBuild=[{classId:"bardo",level:14,subclassId:SWORDS}];
+  meta("aria").initiativeCard.abilityModifiers={cha:3};
+  sceneItems[1].position={x:100,y:0};
+  sceneItems.push({...clone(sceneItems[1]),id:"other",position:{x:200,y:0}});
+  const slash=()=>attack({monkMode:"attack",expectedSecondaryDefenses:{},activations:[{id:SLASH,type:"slashing",
+    masterDie:true,amount:4,secondaryTargetId:"other"}]});
+  await assert.rejects(slash(),/1,5 m dal Bardo/);
+  assert.equal(meta("ghoul").hp,30);
+  sceneItems[2].position.x=-100;
+  await slash();
+  assert.equal(meta("ghoul").hp,9);
+  assert.equal(meta("other").hp,26);
+  await history.undoHistoryThrough((await attackEntry()).id,{sceneEpoch:currentSceneEpoch()});
+  assert.equal(meta("ghoul").hp,30);
+  assert.equal(meta("other").hp,30);
 });
 
 test("Sweeping Attack: the target, the second creature and the die in one History entry; one Undo restores all three", async () => {

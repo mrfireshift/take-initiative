@@ -1,7 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { openNotebook,prepareSource,restoreNotebook,decision,choose,linkSections,search } from "../src/adventure/workspace.js";
-import { updateReading,reading,insertReading,joinedReadings } from "../src/adventure/reading.js";
+import { updateReading,reading,insertReading,joinedReadings,priorReadings,confirmReadings,readingChange } from "../src/adventure/reading.js";
+import { sessionRecap } from "../src/adventure/recap.js";
 import { markPassage,highlights } from "../src/adventure/markers.js";
 import { planStatus } from "../src/adventure/encounterCore.js";
 import { firstChange,reviewBlock } from "../src/adventure/editions.js";
@@ -22,6 +23,82 @@ const guide="# Città\n## Piazzale\nDa leggere. Luce.\n\nSegreto. Campana.\n## M
 const extra=s=>"\n## Appendice "+s+"\nAltre note.";
 const text=(raw,name="guida.md")=>prepareSource(name,raw);
 const place={scene:"porto",floor:"a"};
+
+test("differenza sul testo pubblicato · aggiunta finale, taglio, più parole e coppie surrogate",()=>{
+  assert.equal(readingChange("Riva","Riva"),null);
+  for (const [before,after,old,next] of [
+    ["Luci.","Luci. Porto.",""," Porto."],["Blu e oro.","Blu."," e oro",""],
+    ["Il sole si alza","Il mare si calma","sole si alz","mare si calm"],
+    ["Nuovo 🌒 giorno","Nuovo 🌖 giorno","🌒","🌖"],
+  ]) {
+    const {start,end,removed}=readingChange(before,after);
+    assert.equal(after.slice(start,end),next);
+    assert.equal(removed,old);
+  }
+});
+
+test("al cambio di edizione un taglio e una descrizione precedente restano da rivedere anche se spostati",async()=>{
+  const ws=await openNotebook(memory(),"locale/porto");
+  const initial="# G8. Scalo\n> [!read] Sera.\n\n> [!read] Luce.";
+  const book=await ws.install(await text(initial));
+  const base=ws.current[0];
+  await ws.edit(d=>{
+    const card=d.cards[base.id]={};
+    updateReading(card,base,0,"Musica.");
+    updateReading(card,base,1,null);
+  });
+  assert.equal(priorReadings(ws,base),null);
+  await ws.install(await text(initial+extra("una")),book.id,true);
+  const one=ws.current[0];
+  assert.equal(priorReadings(ws,one),null);
+  await ws.install(await text(initial.replace("> [!read] Sera.","Se è tardi.\n\n> [!read] Notte.")),book.id,true);
+  const next=ws.current[0];
+  const previous=priorReadings(ws,next);
+  assert.equal(previous.pending,true);
+  assert.equal(previous.digest,one.digest);
+  assert.equal(previous.entries.length,2);
+  assert.equal(previous.entries[1].value.skip,true);
+  assert.equal(reviewBlock(ws,next,previous.digest,1).index,2);
+  assert.equal(reviewBlock(ws,next,previous.digest,0).index,-1);
+  assert.equal(reading(ws,next,2),undefined);
+  assert.match(sessionRecap(ws).review[0].issues.join(" "),/lettura/i);
+  for (const choices of [[1],[1,1],[9,0],[1,0],[1,7],[1,1.5]]) {
+    await assert.rejects(ws.edit(s=>confirmReadings(s.cards[next.id],next,previous,choices)));
+  }
+  assert.equal(reading(ws,next,1),undefined);
+  await ws.edit(s=>confirmReadings(s.cards[next.id],next,previous,[1,2]));
+  assert.equal(reading(ws,next,1).text,"Musica.");
+  assert.equal(reading(ws,next,2).skip,true);
+  assert.equal(priorReadings(ws,next).pending,false);
+  assert.equal(sessionRecap(ws).review.length,0);
+  assert.equal(ws.original(base.digest),initial);
+  const reopened=await openNotebook(memory(),"locale/porto");
+  await restoreNotebook(reopened,ws.export());
+  assert.equal(priorReadings(reopened,reopened.current[0]).pending,false);
+  await reopened.edit(s=>{s.books[0].head=base.digest;});
+  assert.equal(reading(reopened,reopened.current[0],0).text,"Musica.");
+  assert.equal(reading(reopened,reopened.current[0],1).skip,true);
+  for(const key of ["estraneo",null,next.digest]) {
+    const broken=ws.export();
+    broken.state.cards[next.id].readingChecks.push(key);
+    await assert.rejects(restoreNotebook(await openNotebook(memory()),broken),/valido/);
+  }
+});
+
+test("recupero · riesame ancora necessario dopo un'altra edizione uguale, rispetto delle correzioni già fatte",async()=>{
+  const {ws,book,a}=await prepared();
+  await ws.install(await text(manual+extra("prima")),book.id,false);
+  await ws.install(await text(manual+extra("dopo")),book.id,true);
+  const read=ws.rows.get(a.id);
+  assert.equal(priorReadings(ws,read).pending,true);
+  await ws.edit(d=>updateReading(d.cards[a.id],read,0,"Nuovo testo."));
+  await assert.rejects(ws.edit(d=>confirmReadings(d.cards[a.id],read,priorReadings(ws,read),[0])),/modificato/);
+  await ws.edit(d=>confirmReadings(d.cards[a.id],read,priorReadings(ws,read),[-1]));
+  assert.equal(reading(ws,read,0).text,"Nuovo testo.");
+  await ws.install(await text(manual+extra("terza")),book.id,true);
+  assert.notEqual(priorReadings(ws,ws.rows.get(a.id))?.pending,true);
+  assert.equal(reading(ws,ws.rows.get(a.id),0).text,"Nuovo testo.");
+});
 const models=[{key:"f",stamp:"rev"}];
 async function prepared() {
   const store=memory();

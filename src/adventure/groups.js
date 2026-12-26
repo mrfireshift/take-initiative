@@ -1,7 +1,7 @@
 // The link expresses a GM's choice between two published descriptions.
 // It never rewrites another roster. Only receipts on this scene close a choice.
 import { availability, groupRows, pairGroups, unpair, alternative } from "./arrivals.js";
-import { button, el, dialog, dismiss, row, hint, select } from "./ui.js";
+import { button, el, subdialog, dismiss, row, hint, select } from "./ui.js";
 
 export const countOf=rows=>rows.reduce((n,r)=>n+(r.count||0),0);
 const kind=reserve=>reserve?"Rinforzi":"Iniziale";
@@ -21,7 +21,7 @@ export function groups(app,base,at,back,reserve=false) {
   const peer=here.peer;
   const describe=rows=>rows.map(m=>(m.count??"?")+" × "+m.name).join(" · ");
   const current={id:base.id,reserve};
-  const link=other=>dialog("Stesso presidio?",
+  const link=other=>subdialog(refresh,"Stesso presidio?",
     hint("Dopo la prima posa, anche parziale, l’altra opzione resterà bloccata nella scena. Le due bozze e le loro quantità restano distinte."),
     ...[current,other].map(({id,reserve})=>el("section","source",
       el("strong","",title(id)+" · "+kind(reserve)),hint(describe(groupRows(state.cards[id]?.plan,reserve))))),
@@ -55,7 +55,7 @@ export function groups(app,base,at,back,reserve=false) {
     for (const r of [false,true]) if (groupRows(c.plan,r).length && !(peer?.id===id && peer.reserve===r))
       others.push(entry({id,reserve:r}));
   }
-  dialog("Gruppi · "+(base.code||base.title),
+  subdialog(back,"Gruppi · "+(base.code||base.title),
     row(button("Indietro",back,"","back"),
       select("Gruppo da collegare",options.map(r=>[String(r),kind(r)]),String(reserve),r=>groups(app,base,at,back,r==="true"))),
     hint(describe(here.rows)||"Questa bozza non ha più il gruppo collegato."),
@@ -100,6 +100,6 @@ export function stagger(available,reserve,models,check,send,back) {
     return choice;
   });
   update();
-  dialog("Arrivi · "+kind(reserve),hint("Scegli le righe che entrano ora. Le altre resteranno in attesa."),
+  subdialog(back,"Arrivi · "+kind(reserve),hint("Scegli le righe che entrano ora. Le altre resteranno in attesa."),
     ...choices,summary,row(button("Indietro",back),go));
 }

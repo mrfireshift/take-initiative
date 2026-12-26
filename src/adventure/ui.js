@@ -79,6 +79,30 @@ export const run = fn => async (...args) => {
 };
 export const hint = text => el("p","hint",text);
 export const row = (...items) => el("div","row",...items);
+// Escape and the title-bar close button take the same path. Never silently
+// store, discard or copy a GM draft to another place (including localStorage).
+export function guardDraft(modal,changed) {
+  const fields=[...modal.querySelectorAll("input,textarea,select")];
+  const initial=fields.map(f=>f.value);
+  const edited=()=>fields.find((f,i)=>f.value!==initial[i]);
+  let prompt;
+  modal.oncancel=event=>{
+    if (!(changed?changed():edited())) return;
+    event.preventDefault();
+    if (!prompt?.isConnected) {
+      const resume=button("Continua",()=>{
+        prompt.remove();
+        (edited()??fields[0])?.focus();
+      },"primary");
+      prompt=row(el("strong","grow alert","Modifiche non salvate"),resume,button("Scarta modifiche",dismiss));
+      prompt.classList.add("draft-warning");
+      prompt.setAttribute("role","alert");
+      modal.append(prompt);
+    }
+    prompt.scrollIntoView({block:"nearest"});
+    prompt.querySelector("button").focus();
+  };
+}
 export function dialog(title, ...children) {
   const modal=byId("modal");
   modal.className="";
@@ -91,10 +115,18 @@ export function dialog(title, ...children) {
     if (modal.dispatchEvent(new Event("cancel",{cancelable:true}))) modal.close();
   })),...children.filter(item=>item!=null && item!==false));
   if (!modal.open) modal.showModal();
+  if (modal.querySelector("textarea:not([readonly])")) guardDraft(modal);
   modal.scrollTop=0;
   return modal;
 }
 export const dismiss = ()=>byId("modal").close();
+// The browser uses one native dialog for every level. Esc and the title
+// bar go back one level so that an underlying draft stays alive.
+export function subdialog(back,title,...children) {
+  const modal=dialog(title,...children);
+  modal.oncancel=event=>{event.preventDefault();run(back)();};
+  return modal;
+}
 export function download(filename,text) {
   const href=URL.createObjectURL(new Blob([text],{type:"application/octet-stream"}));
   const link=el("a");

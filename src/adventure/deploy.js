@@ -69,17 +69,43 @@ function initiativeAction(app,at,items) {
   };
 }
 
+async function resolveRow(model,size) {
+  const resolved=await resolveModel(model);
+  if (!size) return resolved;
+  return {...resolved,card:{...resolved.card,monster:{...resolved.card.monster,tokenSize:size}}};
+}
+
+async function layout(models,counts,at,app,existing) {
+  const dpi=await OBR.scene.grid.getDpi();
+  const centre=await OBR.scene.grid.snapPosition({x:at.x,y:at.y},1,false,true);
+  const occupied=(existing??await pieces(at)).map(item=>({...item.position,cells:tokenCells(item)||1}));
+  const indices=counts.flatMap((count,index)=>Array(count).fill(index));
+  const sizes=indices.map(index=>MONSTER_TOKEN_SIZES[models[index].card.monster?.tokenSize]?.cells || 1);
+  const space=app?.space?.(at,dpi);
+  const positions=placement(centre,dpi,sizes,occupied,space);
+  const marks=positions.map((p,i)=>({...p,width:sizes[i]*dpi,group:indices[i]+1}));
+  return {indices,sizes,positions,marks,walls:!!space?.walls,enclosed:!!space?.enclosed};
+}
+
+// No token images, IDs, receipts or scene calls that write. Only send the
+// numeric footprints to the GM's local layer, never model or source fields.
+export async function previewGroup(app,at,group,picked,existing) {
+  await assertHere(app,at);
+  const models=await Promise.all(group.map((m,i)=>resolveRow(picked[i],m.size)));
+  const {marks,walls,enclosed}=await layout(models,group.map(m=>m.count),at,app,existing);
+  await assertHere(app,at);
+  return {marks,walls,enclosed};
+}
+
 // Prepare the whole group through the same validated builder as the Dock.
 // Attaching the result to fresh SDK images takes one addItems and no partial
 // card saves. There is deliberately no call into the initiative's mutation code.
-export async function buildGroup(models,counts,at) {
+export async function buildGroup(models,counts,at,app,preview) {
   const pictures=await Promise.all(models.map(tokenImage));
-  const dpi=await OBR.scene.grid.getDpi();
-  const centre=await OBR.scene.grid.snapPosition({x:at.x,y:at.y},1,false,true);
-  const occupied=(await pieces(at)).map(item=>({...item.position,cells:tokenCells(item)||1}));
-  const indices=counts.flatMap((count,index)=>Array(count).fill(index));
-  const sizes=indices.map(index=>MONSTER_TOKEN_SIZES[models[index].card.monster?.tokenSize]?.cells || 1);
-  const positions=placement(centre,dpi,sizes,occupied);
+  const {indices,sizes,positions,marks}=await layout(models,counts,at,app);
+  if (preview && JSON.stringify(marks)!==JSON.stringify(preview.marks)) {
+    throw Error("La disposizione è cambiata. Scegli di nuovo il punto e controlla l’anteprima.");
+  }
   const images=indices.map((index,i)=>{
     const image=pictures[index], name=models[index].name;
     const item=buildImage({url:image.url,width:image.width,height:image.height,mime:image.mime},{
@@ -99,7 +125,7 @@ export async function buildGroup(models,counts,at) {
   return images;
 }
 
-export async function deploy(app,base,section,plan,reserve,at,requested) {
+export async function deploy(app,base,section,plan,reserve,at,requested,preview) {
   await assertHere(app,at);
   const state=app.ws?.state??{cards:{[base.id]:{plan}}};
   const selection=claim(state,base.id,plan,reserve,at,requested);
@@ -107,12 +133,8 @@ export async function deploy(app,base,section,plan,reserve,at,requested) {
   const list=await catalog();
   const problems=planStatus({...plan,rows:group},base,section,list,reserve);
   if (problems.length) throw Error(problems[0]);
-  const models=await Promise.all(group.map(async r=>{
-    const model=await resolveModel(list.find(m=>m.key===r.key));
-    if (!r.size) return model;
-    return {...model,card:{...model.card,monster:{...model.card.monster,tokenSize:r.size}}};
-  }));
-  const items=await buildGroup(models,group.map(r=>r.count),at);
+  const models=await Promise.all(group.map(r=>resolveRow(list.find(m=>m.key===r.key),r.size)));
+  const items=await buildGroup(models,group.map(r=>r.count),at,app,preview);
   await assertHere(app,at);
   const ids=items.map(i=>i.id);
   // Reserve the generated IDs with a revision check *before* public placement.
