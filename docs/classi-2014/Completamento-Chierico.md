@@ -1,0 +1,57 @@
+# Chierico 2014 · audit e piano CH0–CH10
+
+[Indice](README.md) · [Registro comune](Registro-revisione.md)
+
+## CH0 · confronto iniziale
+
+Il riferimento è il [Chierico 2014](https://dnd5e.wikidot.com/cleric), con i domini di Xanathar e Tasha e le [opzioni di Tasha](https://www.nerdsandscoundrels.com/tashas-cauldron-of-everything-cleric/). Le regole 2024 restano fuori dal confronto. Il Santuario alternativo del tavolo è un’opzione indipendente, disattivata all’origine. Conservare il comportamento di entrambi i Santuari.
+
+| Fonte | Domini | Voci importate | Incantesimi di dominio |
+|---|---:|---:|---:|
+| PHB | 7 | 47 | 70 |
+| Xanathar | 2 | 12 | 20 |
+| Tasha | 3 | 19 | 30 |
+| Totale | 12 | 78 | 120 |
+
+Le voci includono gruppi e opzioni. Le 120 concessioni contano le coppie ai livelli 1, 3, 5, 7 e 9 per ogni dominio, anche se un incantesimo ricorre in più domini. La [prova di progressione](../../test/clericProgression.test.js) verifica 240 combinazioni di dominio e livello con eventuali livelli residui da Guerriero. Controlla separatamente la variante del tavolo.
+
+Il catalogo contiene i dodici domini. Il confronto dei nomi individua una concessione errata su 120. Al 3° livello il Dominio della Tomba dà Raggio di Infermità di 1° al posto di Raggio di Affaticamento di 2°. L’anomalia è presente nella tabella sorgente di Xanathar e nel catalogo generato. Il confronto per solo numero di voci non la rileva.
+
+La riserva di Incanalare Divinità tiene già conto del Paladino multiclasse. Controllare recupero breve e lungo, azione e modalità. Scacciare registra i fallimenti, mentre il GM esclude manualmente le vittime di Distruggere. Le quattro opzioni di Tasha da verificare separatamente sono lista aggiuntiva, recupero di slot con Incanalare, sostituzione di un trucchetto e alternativa a Colpo Divino o Incantesimi Potenti. Intervento Divino richiede una decisione del GM sull’aiuto ricevuto e una distinzione fra successo e fallimento.
+
+### Domini e verifiche da svolgere
+
+| Dominio | Riscontro iniziale e verifica |
+|---|---|
+| [Conoscenza](https://dnd5e.wikidot.com/cleric:knowledge) | Incanalare registra competenze temporanee o lettura. Controllare durata, TS e passaggio a Suggestione. Lingue e visioni al tavolo. |
+| [Guerra](https://dnd5e.wikidot.com/cleric:war) | Colpo Guidato disponibile prima dell’esito. Controllare attacco bonus, beneficio al tiro di un alleato e resistenze dell’Avatar. |
+| [Inganno](https://dnd5e.wikidot.com/cleric:trickery) | Benedizione e duplicato hanno effetti attivi. Verificare concentrazione, origine del lancio, numero di duplicati e interruzione dell’invisibilità. |
+| [Luce](https://dnd5e.wikidot.com/cleric:light) | Verificare trucchetto, reazione su sé e alleati, danni del Fulgore e svantaggio ai TS nella Corona. |
+| [Natura](https://dnd5e.wikidot.com/cleric:nature) | Controllare trucchetto da Druido, tipi, charme, ordini, reazione elementale e tipo di Colpo Divino. |
+| [Tempesta](https://dnd5e.wikidot.com/cleric:tempest) | Collera ha un innesco. Verificare TS, danni massimizzati, spinta per fulmine e limiti del volo. |
+| [Vita](https://dnd5e.wikidot.com/cleric:life) | Preservare Vita è collegato alla riserva, ma nella prova della scheda il comando risulta indisponibile. Mancano distribuzione fino a metà dei PF, controlli delle cure aggiuntive e massimizzazione dei dadi. |
+| [Forgia](https://dnd5e.wikidot.com/cleric:forge) | Benedizioni con riserva. Verificare oggetto, durata, CA, danni e resistenze legate all’equipaggiamento. Costruzione al tavolo. |
+| [Tomba](https://dnd5e.wikidot.com/cleric:grave) | Correggere il raggio. Verificare cure a 0 PF, trucchetto, percezione dei non morti, vulnerabilità al colpo, critici e cura alla morte. |
+| [Ordine](https://dnd5e.wikidot.com/cleric:order) | Verificare attacco di reazione, TS, costo dell’incantesimo accelerato, Ira e danni del prossimo alleato. |
+| [Pace](https://dnd5e.wikidot.com/cleric:peace) | Legame e movimento del Balsamo esistono. Controllare portata fra membri, dado, cure, reazione, teletrasporto e resistenza. |
+| [Crepuscolo](https://dnd5e.wikidot.com/cleric:twilight) | Verificare scurovisione condivisa, iniziativa, aura a fine turno, PF temporanei o rimozione dell’effetto, volo e mezza copertura. |
+
+## Piano
+
+Suddividere i lotti in parti verificabili quando una meccanica coinvolge più flussi. Prima di ogni commit eseguire le prove mirate, le due suite e le due build. Confrontare le schermate nel VTT con un personaggio multiclasse e uno estraneo. Registrare nel [documento unico](Registro-revisione.md) le scelte dubbie.
+
+| Lotto | Stato | Criterio di verifica |
+|---|---|---|
+| CH0 | Completato | Dodici domini, 240 profili, confronto delle 120 concessioni e variante locale. |
+| CH1 | Aperto | Correggere la Tomba e verificare libro, rituali, preparazione ed estensione della lista. |
+| CH2 | Aperto | Riserva condivisa, recuperi, opzione per lo slot e Intervento Divino. |
+| CH3 | Aperto | Scacciare e Distruggere Non Morti. GS, TS, durata, danni, reazioni e casi da confermare al tavolo. |
+| CH4 | Aperto | Colpo Divino, Incantesimi Potenti e alternativa di Tasha. Tipo, origine, limiti e multiclasse. |
+| CH5 | Aperto | Vita. Distribuire 30 PF al 6° livello con un solo Annulla, poi verificare le cure da incantesimi. |
+| CH6 | Aperto | Conoscenza, Natura e Inganno. Durate, bersagli, concentrazione e comandi. |
+| CH7 | Aperto | Guerra, Tempesta e Luce. Azioni, reazioni, danni, resistenze e aure. |
+| CH8 | Aperto | Forgia e Tomba. Potenziamenti, difese, cure e consumo degli effetti al colpo. |
+| CH9 | Aperto | Ordine, Pace e Crepuscolo, compresa la variante del tavolo. |
+| CH10 | Aperto | Audit trasversale dei domini, opzioni, importazione, riposi e dubbi residui. |
+
+CH0 nel VTT confronta Vita 6, Crepuscolo 17/Paladino 3 e Ladro 11/Mago 9. L’audit per fonte parte da 31 voci dei supplementi ancora da classificare. Le classificazioni PHB preesistenti saranno riesaminate durante i lotti.
