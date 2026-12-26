@@ -4,10 +4,10 @@ import { ADVENTURE_ID } from "./open.js";
 import { decision, openNotebook, search } from "./workspace.js";
 import { topicIndex, followText } from "./topics.js";
 import { fold } from "./import.js";
-import { excerpt, indexRange, annotations } from "./reading.js";
-import { itinerary, moveStar, placeStar } from "./markers.js";
+import { excerpt, indexRange } from "./reading.js";
+import { itinerary, agendaMatches, highlights, moveStar, placeStar } from "./markers.js";
 import { library } from "./sources.js";
-import { reader } from "./reader.js";
+import { reader, reminderButton } from "./reader.js";
 import { bindMap } from "./map.js";
 import { el, button, byId, tool, row, icon, select, hint, run } from "./ui.js";
 
@@ -39,8 +39,7 @@ function mount(ws) {
   }
   function matches() {
     if (!stars) return search(ws,query,source,filter);
-    const saved=itinerary(ws);
-    return saved.filter(r=>!query || fold([r.title,r.body,...annotations(ws,r)].join(" ")).includes(fold(query)));
+    return agendaMatches(ws,query);
   }
   function list(keep=false,around=false) {
     const results=byId("results");
@@ -82,11 +81,11 @@ function mount(ws) {
       const card=ws.state.cards[r.id];
       const title=el("span","entry-title",r.title);
       item.title=[r.book.name,...r.trail,r.title].join(" › ");
-      item.append(row(title,card?.star&&icon("star"),card?.locations?.length>0&&icon("pin")));
+      item.append(row(title,!stars&&card?.star&&icon("star"),card?.locations?.length>0&&icon("pin")));
       if (active) item.setAttribute("aria-current","page");
       if (stars) item.append(el("small","origin",r.book.name));
       if (r.old) item.append(el("small","alert","Edizione precedente"));
-      else if (query || (stars && card.note)) {
+      else if (query || (stars && card?.note && !card.marks?.length)) {
         const str=excerpt(ws,r,query);
         if (str) item.append(el("small","excerpt",str));
       }
@@ -106,6 +105,23 @@ function mount(ws) {
       };
       const up=shift(-1,"up","Anticipa nella scaletta"),down=shift(1,"down","Posticipa nella scaletta");
       const box=el("div","agenda-item",item,el("span","shift",up,down));
+      if (!r.old) {
+        const label=r.code||r.title;
+        const actions=el("div","agenda-tools");
+        if (card.links?.some(id=>ws.rows.get(id)?.book.enabled && !ws.rows.get(id)?.old)) {
+          actions.append(tool("compare","Confronta · "+label,()=>navigate(r,"compare")));
+        }
+        if (card.plan) actions.append(tool("swords","Incontro · "+label,()=>app.encounter(r)));
+        if (actions.childElementCount) box.insertBefore(actions,box.lastChild);
+        const marks=highlights(ws,r);
+        if (marks.length) {
+          const quick=el("div","agenda-marks");
+          // Keep the index usable even with a large number of saved passages.
+          for (const mark of marks.slice(0,4)) quick.append(reminderButton(app,r,mark,true));
+          if (marks.length>4) quick.append(button("Tutti · "+marks.length,()=>navigate(r)));
+          box.append(quick);
+        }
+      }
       item.draggable=true;
       item.title+=" · Trascina o usa Alt+↑/↓";
       item.onkeydown=run(async e=>{
@@ -117,6 +133,8 @@ function mount(ws) {
         if (e.key==="End") await insert(r.id,hits.findLast(h=>ws.state.cards[h.id]?.star).id,true);
       });
       item.ondragstart=e=>{
+        // The fallback drag handle cancels every other drag on the popover.
+        e.stopPropagation();
         dragged=r.id;
         // Only a constant type marker leaves the frame, never a title or ID.
         e.dataTransfer.effectAllowed="move";
@@ -150,6 +168,8 @@ function mount(ws) {
   function refreshIndex(open=false, keep=false) {
     if (open) toggleIndex(true);
     favorite.setAttribute("aria-pressed",String(stars));
+    input.placeholder=stars?"Filtra scaletta · Ctrl+F per tutto":"Cerca luoghi, persone, appunti…";
+    input.setAttribute("aria-label",stars?"Filtra scaletta":"Cerca nell’avventura");
     const previous=byId("results")?.scrollTop ?? 0;
     const count=el("strong","grow"); count.id="count";
     const results=el("div","results"); results.id="results";
@@ -174,6 +194,8 @@ function mount(ws) {
   const offsets=()=>[...panel.querySelectorAll(".compare-column .content")].map(node=>node.scrollTop);
   function display(top=0,columns=[]) {
     back.disabled=!history.length;
+    panel.onscroll=null;
+    document.querySelector("header .grow").textContent="";
     const base=ws.rows.get(location?.id);
     panel.replaceChildren();
     if (!base) {
@@ -234,6 +256,7 @@ function mount(ws) {
     input.value=query=item.query;source=item.source;filter=item.filter;stars=item.stars;
     toggleIndex(item.index);
     navigate(ws.rows.get(item.id),item.view,item.other,false);
+    location.positions=item.positions;
     panel.scrollTop=item.top;
     panel.querySelectorAll(".compare-column .content").forEach((node,i)=>{node.scrollTop=item.columns[i]??0;});
   }
@@ -260,6 +283,7 @@ function mount(ws) {
     location=null;
     const last=ws.rows.get(ws.state.last);
     const r=last?.book.enabled ? last : ws.current.find(s=>s.book.enabled);
+    stars=ws.state.agenda===true && !!itinerary(ws).some(item=>item.id===r?.id);
     if (r) {toggleIndex(!narrow.matches);navigate(r);}
     else display();
     app.changed?.();
@@ -326,13 +350,16 @@ function mount(ws) {
     if ((event.ctrlKey||event.metaKey) && event.key.toLowerCase()==="f") {
       event.preventDefault();
       if (selected()) find(selected());
+      else if (stars || filter || source) find("");
       else {toggleIndex(true);input.focus();input.select();}
     } else if (event.altKey && event.key==="ArrowLeft") {
       event.preventDefault();goBack();
     } else if (event.key==="Escape" && narrow.matches && !side.hidden) toggleIndex(false);
   });
   byId("close").onclick=run(async()=>{
-    if (location && location.id!==ws.state.last) await ws.edit(d=>{d.last=location.id;});
+    if (location && (location.id!==ws.state.last || stars!==!!ws.state.agenda)) {
+      await ws.edit(d=>{d.last=location.id;d.agenda=stars;});
+    }
     await OBR.popover.close(ADVENTURE_ID);
   });
   start();

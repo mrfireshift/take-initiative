@@ -1,3 +1,6 @@
+import { fold } from "./import.js";
+import { annotations, includesTerm } from "./reading.js";
+
 // Stable relative order across books. Hiding a book must not change its position.
 function ordered(state) {
   const saved=Object.keys(state.cards).filter(id=>state.cards[id].star);
@@ -32,6 +35,18 @@ export function itinerary(ws) {
   const ids=new Set(ordered(ws.state));
   const detached=[...ws.rows.values()].filter(r=>r.old && ws.state.cards[r.id] && !ids.has(r.id));
   return [...[...ids].map(id=>ws.rows.get(id)),...detached].filter(r=>r?.book.enabled);
+}
+
+export function agendaMatches(ws,query) {
+  const saved=itinerary(ws), term=fold(query);
+  if (!term) return saved;
+  const words=term.split(/\s+/).slice(0,12);
+  const hits=saved.filter(r=>{
+    const text=fold([r.title,r.body,...annotations(ws,r)].join(" "));
+    return words.every(w=>includesTerm(text,w));
+  });
+  // Preserve the GM's order except when a room is explicitly requested.
+  return hits.sort((a,b)=>Number(b.code===term.toUpperCase())-Number(a.code===term.toUpperCase()));
 }
 
 // Unlike a reading this is never part of the spoken text. Its destination
