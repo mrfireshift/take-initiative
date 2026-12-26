@@ -6,6 +6,7 @@
 //   visualTargetIds: the creature the reaction answers, for its clips alone.
 // - planReactionFeatureSpend (R3b, decision E3): the same reaction and resource as operations for the attack's own
 //   command, read again at the commit, so that one Undo gives back the damage, the reaction and the resource.
+import { WARDING_FLARE, TEMPEST_WRATH } from "./clericOptions.js";
 import { classFeatureResourceStatus, getClassFeatureDefinition, getClassFeatureResourcePool, getEnabledClassFeatures } from "./classFeatureCatalog.js";
 import { GLORIOUS } from "./paladinGlory.js";
 import { TAIL } from "./beastForm.js";
@@ -53,7 +54,7 @@ export async function useRedirect(candidate,api) {
   return useReactionFeature({sourceId:reactorId,featureId,visualTargetIds:cloud?[attackerId,from,redirectId]:[redirectId]});
 }
 
-export async function useReactionFeature({ sourceId = "", featureId = "", stormChoice = "", stormSave = "", violentSave, violentDamage, tailRoll, tailTotal, glory, runtime = null, monster = false, label = "", visualTargetIds = null } = {}) {
+export async function useReactionFeature({ sourceId = "", featureId = "", stormChoice = "", stormSave = "", wrath, protectedId, violentSave, violentDamage, tailRoll, tailTotal, glory, runtime = null, monster = false, label = "", visualTargetIds = null } = {}) {
   // Lot R4: a monster's reaction from its stat block: only its "Reazione usata".
   if (monster) return useMonsterReaction({ sourceId, label });
   const feature = getClassFeatureDefinition(text(featureId));
@@ -61,9 +62,11 @@ export async function useReactionFeature({ sourceId = "", featureId = "", stormC
   const api = runtime || await import("./classFeatureRuntime.js");
   const cost = (Array.isArray(feature.resourceCosts) ? feature.resourceCosts : []).find((entry) => text(entry?.poolId));
   try {
-    if (feature.id==="chierico-dominio-della-tempesta-collera-della-tempesta") {
-      await api.useClassFeatureReaction({sourceId,featureId,visualTargetIds});
-      return {ok:true,feature,message:"Collera della Tempesta · reazione e uso segnati."};
+    if (feature.id===TEMPEST_WRATH && wrath)
+      return {ok:true,feature,message:await api.tempestWrath(sourceId,visualTargetIds?.[0],wrath)};
+    if ([WARDING_FLARE,TEMPEST_WRATH].includes(feature.id)) {
+      await api.useClassFeatureReaction({sourceId,featureId,visualTargetIds,protectedId});
+      return {ok:true,feature,message:feature.name+" · reazione e uso segnati."};
     }
     if (feature.id===GLORIOUS && glory)
       return {ok:true,feature,...await api.gloriousDefense(sourceId,glory)};
@@ -230,7 +233,7 @@ export function planReactionFeatureSpend({ spiritContext=null, damageRecords=nul
     const amount = cost.variable === true ? 1 : Math.max(1, Math.floor(Number(cost.amount) || 1));
     operations.push({ type: "class-feature:adjust-resource", operationId: `${opId}:resource`, sourceId: reactorItem.id, pool,
       characterBuild: card.characterBuild, abilityModifiers: card.abilityModifiers || null, adjustment: { delta: -amount },
-      ...(["stone-endurance","hadozee-dodge","protective-field","magic-users-nemesis","swarming-dispersal","rebuke-the-violent","wrath-of-the-storm"].includes(entry.id)?{requireAvailable:true}:{}) });
+      ...(["stone-endurance","hadozee-dodge","protective-field","magic-users-nemesis","swarming-dispersal","rebuke-the-violent","wrath-of-the-storm","warding-flare"].includes(entry.id)?{requireAvailable:true}:{}) });
   }
   return { ok: true, operations, message: "" };
 }

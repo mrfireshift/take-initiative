@@ -37,7 +37,9 @@ import { spellSlotChoices } from "./spellSlotSpendCore.js";
 import { spellSlotStatus } from "./spellSlotCore.js";
 import { quickActionUsesLeft, sanitizeQuickAction } from "./quickActionsCore.js";
 import { playerMemoryKeyOfItem } from "./playerAssignmentMemoryCore.js";
-import { damageTypeLabel } from "./damageDefensesCore.js";
+import { MONSTER_PROFILE_FIELD } from "./monsterProfileCore.js";
+import { IMPROVED_FLARE } from "./clericOptions.js";
+import { creatureConditionImmunities, damageTypeLabel } from "./damageDefensesCore.js";
 import { REACTION_TRIGGER_CATALOG, REACTION_TRIGGER_OPTION, REACTION_TRIGGERS, reactionTriggerEntriesFor } from "./reactionTriggerCatalog.js";
 import { isReactionPromptMuted, normalizeReactionPromptOptions } from "./reactionPromptOptionsCore.js";
 import { getSpellDefinition } from "./spells-srd.js";
@@ -222,6 +224,15 @@ function hasEnabledFeature(item, featureIds) {
 
 // The creatures of an attack the reactor protects with this entry (one candidate each).
 function protectedTargets(entry, reactor, attacker, targets, distance) {
+  if (entry.id==="warding-flare") {
+    if (!attacker || !hostile(reactor,attacker) || !canSeeForDodge(reactor) ||
+        within(distance,reactor,attacker,entry.attackerRangeMeters)!==true) return [];
+    const meta=metaOf(attacker),card=meta.initiativeCard;
+    const immunities=[card?.[MONSTER_PROFILE_FIELD]?.conditionImmunities,activeTransformation(meta)?.form?.conditionImmunities,
+      creatureConditionImmunities(card)].flat();
+    if (immunities.some(i=>/^accecato$|^blinded$/i.test(i))) return [];
+    return targets.filter(t=>t===reactor || (friendly(reactor,t) && hasEnabledFeature(reactor,[IMPROVED_FLARE]))).slice(0,1);
+  }
   if (entry.id==="wrath-of-the-storm" && (!canSeeForDodge(reactor) || !attacker)) return [];
   if (entry.id==="war-blessing") {
     return attacker && friendly(reactor,attacker) && within(distance,reactor,attacker,entry.attackerRangeMeters)===true

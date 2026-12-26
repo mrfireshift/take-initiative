@@ -4162,12 +4162,6 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     reactionsBusy=true;renderTargetReactions();
     try {
       const {useReactionFeature,useRedirect}=await import("./reactionFeatureRuntime.js");
-      if (candidate.reactionId==="wrath-of-the-storm") {
-        const {tempestWrath}=await import("./classFeatureRuntime.js");
-        const message=await tempestWrath(candidate.reactorId,candidate.targetIds[0],candidate.wrath);
-        setStatus(message,"ok");
-        return;
-      }
       const cloud=candidate.reactionId==="cloud-rune";
       const misdirect=candidate.reactionId==="misdirection";
       const tide=candidate.reactionId==="stand-against-the-tide";
@@ -4205,6 +4199,8 @@ export function bootPcAttack(documentRef=document,overrides={}) {
         }
         setStatus("Deviazione · spesi 1 ki e reazione. Registra il colpo sul nuovo bersaglio.","ok");return;
       }
+      if (candidate.reactionId==="warding-flare" && (!draft || draft.targetId!==candidate.protectedId || draft.outcome || sourceId!==candidate.targetIds[0]))
+        throw new Error("Bersaglio cambiato o esito già noto.");
       if (candidate.reactionId==="shadowy-dodge" && (!draft || draft.targetId!==candidate.reactorId || draft.outcome))
         throw new Error("Bersaglio cambiato o esito già noto.");
       const pendingAttack=draft;
@@ -4216,6 +4212,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
         ...(defense?{glory:{protectedId:candidate.protectedId,attackerId:sourceId,total:candidate.attackTotal ?? null,
           ignoreCover:candidate.ignoreCover===true}}:{}),
         tailRoll:candidate.tailRoll,tailTotal:draft?.outcome==="critical"?null:candidate.tailTotal,
+        wrath:candidate.wrath,protectedId:candidate.protectedId,
         stormChoice:candidate.stormChoice,stormSave:candidate.stormSave,
         violentDamage:candidate.violentDamage,violentSave:candidate.violentSave});
       if(!result.ok){setStatus(result.message,"error");return;}
@@ -4235,7 +4232,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       if(downgrade){if(draft.assassin)draft.assassin.negated=true;draft.outcome="hit";renderOutcomes();renderDamage();updateWoven();updateRiders();updateActivations();renderState();}
       // After the damage or the miss (lot R3c): the rule, its dice and save are rolled at the table.
       if (defense) {setStatus(candidate.reactorName+" · "+result.message,"ok");return;}
-      const said=candidate.tailRoll || candidate.stormChoice || candidate.violentSave?result.message:downgrade?"Il critico diventa Colpito.":candidate.timing==="after"?candidate.rule:`${reactionPromptEffectText(candidate,reactionPromptContext().items)}.`;
+      const said=candidate.wrath || candidate.tailRoll || candidate.stormChoice || candidate.violentSave?result.message:downgrade?"Il critico diventa Colpito.":candidate.timing==="after"?candidate.rule:`${reactionPromptEffectText(candidate,reactionPromptContext().items)}.`;
       setStatus(`${candidate.reactorName} · ${candidate.label}: reazione segnata. ${said}`,"ok");
     } catch(error) {setStatus(String(error?.message || error),"error");}
     finally {reactionsBusy=false;renderTargetReactions();scheduleRefresh();}

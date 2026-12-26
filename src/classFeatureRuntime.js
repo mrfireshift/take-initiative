@@ -19,7 +19,7 @@ import { CONQUERING, CONQUEROR } from "./paladinConquest.js";
 import { ABJURE, ANGEL, abjureNote } from "./paladinVengeance.js";
 import { SENTINEL, VINES, ELDER } from "./paladinAncients.js";
 import { NIMBUS } from "./paladinAura.js";
-import { TEMPEST_WRATH, DESTRUCTIVE_WRATH, CLERIC_CHANNEL, WAR_BLESSING, WAR_PRIEST, MOVE_COPY, DUPLICITY, TRICKSTER, TRICKERY_CLOAK, NATURE_MASTER, CHARM_NATURE, READ_THOUGHTS, VISIONS, visionFocus, PRESERVE_LIFE, DESTROY_UNDEAD } from "./clericOptions.js";
+import { WARDING_FLARE, IMPROVED_FLARE, TEMPEST_WRATH, DESTRUCTIVE_WRATH, CLERIC_CHANNEL, WAR_BLESSING, WAR_PRIEST, MOVE_COPY, DUPLICITY, TRICKSTER, TRICKERY_CLOAK, NATURE_MASTER, CHARM_NATURE, READ_THOUGHTS, VISIONS, visionFocus, PRESERVE_LIFE, DESTROY_UNDEAD } from "./clericOptions.js";
 import { TURN_UNDEAD, turnsCreatures, checkTurnedTargets, paladinSpellDC, oathTargetType } from "./paladinTurning.js";
 import { SACRED_WEAPON, consecrate } from "./sacredWeapon.js";
 import { layOnHandsRemovals } from "./paladinCleanse.js";
@@ -5136,13 +5136,13 @@ function activeFeatureVariant(sourceItem, featureId) {
 // Missiles) marks only "Reazione usata", undoable; in combat only, and never twice.
 // visualTargetIds: the creature its clips answer, from the reaction prompt; without them, the one selected on the map.
 // element: the damage type chosen, for the clips that tell them apart.
-async function tempestCost(source,state,eventId) {
+async function clericReactionCost(source,state,eventId,featureId) {
   const [{creatureCanReact},{planReactionFeatureSpend},{canSeeForDodge}]=await Promise.all([
     import("./reactionCandidatesCore.js"),import("./reactionFeatureRuntime.js"),import("./tokenSensesCore.js")]);
   if (!state?.order?.length || !creatureCanReact(source) || !canSeeForDodge(source))
     throw new Error("Serve una reazione disponibile e devi vedere l’attaccante.");
   const cost=planReactionFeatureSpend({reactorItem:source,initiativeState:state,operationId:eventId,
-    reaction:{featureId:TEMPEST_WRATH,reactionId:"wrath-of-the-storm",reactorId:source.id}});
+    reaction:{featureId,reactionId:featureId===TEMPEST_WRATH?"wrath-of-the-storm":"warding-flare",reactorId:source.id}});
   if (!cost.ok) throw new Error(cost.message);
   return cost.operations;
 }
@@ -5157,7 +5157,7 @@ export async function tempestWrath(sourceId,targetId,{element,save,roll,maximize
   if (!source || !target || sourceId===targetId || target.layer!=="CHARACTER" || target.attachedTo ||
       !(await idsWithinMetersOf(sourceId,[targetId],1.5,true)).length) throw new Error("Serve un attaccante entro 1,5 m.");
   const eventId=classFeatureStateOperationId("wrath");
-  const operations=await tempestCost(source,state,eventId);
+  const operations=await clericReactionCost(source,state,eventId,TEMPEST_WRATH);
   const card=getInitiativeCard(source);
   if (maximize===true) {
     if (!getEnabledClassFeatures(card).some(f=>f.id===DESTRUCTIVE_WRATH)) throw new Error("Collera Distruttiva non disponibile.");
@@ -5180,7 +5180,7 @@ export async function tempestWrath(sourceId,targetId,{element,save,roll,maximize
   return label;
 }
 
-export async function useClassFeatureReaction({ sourceId, featureId, visualTargetIds = null, element = "",
+export async function useClassFeatureReaction({ sourceId, featureId, visualTargetIds = null, element = "", protectedId,
   instanceId,trigger,choiceId,value,wildDice } = {}) {
   if (featureId===UNSTABLE) return activateClassFeature({sourceId,featureId:WILD_SURGE,choiceId,value,wildDice,
     backlash:{instanceId,trigger}});
@@ -5201,7 +5201,18 @@ export async function useClassFeatureReaction({ sourceId, featureId, visualTarge
   const reaction = classFeatureReactionSpend(feature, sourceItem, state);
   if (!reaction.applies) throw new Error("Fuori dal combattimento: nessuna reazione da segnare.");
   if (reaction.alreadyUsed) throw new Error(reaction.message);
-  const operations=featureId===TEMPEST_WRATH ? await tempestCost(sourceItem,state,classFeatureStateOperationId("wrath")) : reaction.operations;
+  if (featureId===WARDING_FLARE && protectedId) {
+    if (protectedId!==sourceId && !getEnabledClassFeatures(getInitiativeCard(sourceItem)).some(f=>f.id===IMPROVED_FLARE))
+      throw new Error("Serve Lampo Migliorato.");
+    const id=visualTargetIds?.[0];
+    const [attacker]=id ? await OBR.scene.items.getItems([id]) : [];
+    const {pcAttackTargetConditionImmune}=await import("./pcAttackCore.js");
+    if (!attacker || !(await idsWithinMetersOf(sourceId,[id],9,true)).length ||
+        pcAttackTargetConditionImmune(attacker,"Accecato",sourceItem))
+      throw new Error("Verifica distanza dell’attaccante e immunità all’accecamento.");
+  }
+  const operations=[TEMPEST_WRATH,WARDING_FLARE].includes(featureId)
+    ? await clericReactionCost(sourceItem,state,classFeatureStateOperationId("reaction"),featureId) : reaction.operations;
   const mutation = await runEffectsMutation(operations, {
     kind: "class-feature",
     label: `Reazione: ${feature.name}`,

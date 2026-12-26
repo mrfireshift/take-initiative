@@ -961,7 +961,11 @@ export function bootBossActions(documentRef=document, overrides={}) {
     reactionsBusy=true;renderBossTargetReactions();
     try {
       const {activateClassFeature}=await import("./classFeatureRuntime.js");
-      await activateClassFeature({sourceId:candidate.reactorId,featureId:candidate.featureId});
+      const blessing=candidate.reactionId==="war-blessing";
+      if (blessing && (!draft || outcomeChoice() || draft.targetId!==candidate.protectedId || sourceId!==candidate.targetIds[0]))
+        throw new Error("Attacco cambiato o esito già noto.");
+      await activateClassFeature({sourceId:candidate.reactorId,featureId:candidate.featureId,
+        ...(blessing?{mode:"attack-roll",targetIds:[sourceId]}:{})});
       targets=bossActionTargets(await api.scene.items.getItems(),sourceId);
       setStatus(`${candidate.reactorName} · ${candidate.label}: attivata. ${candidate.rule}`);
     } catch(error) {setStatus(String(error?.message || error));}
@@ -1031,6 +1035,8 @@ export function bootBossActions(documentRef=document, overrides={}) {
         }
         setStatus("Deviazione · spesi 1 ki e reazione. Registra il colpo sul nuovo bersaglio.","ok");return;
       }
+      if (candidate.reactionId==="warding-flare" && (!draft || draft.targetId!==candidate.protectedId || outcomeChoice() || sourceId!==candidate.targetIds[0]))
+        throw new Error("Bersaglio cambiato o esito già noto.");
       if (candidate.reactionId==="shadowy-dodge" && (!draft || draft.targetId!==candidate.reactorId || outcomeChoice()))
         throw new Error("Bersaglio cambiato o esito già noto.");
       const pendingAttack=draft;
@@ -1042,6 +1048,7 @@ export function bootBossActions(documentRef=document, overrides={}) {
         ...(defense?{glory:{protectedId:candidate.protectedId,attackerId:sourceId,total:candidate.attackTotal ?? null,
           ignoreCover:candidate.ignoreCover===true}}:{}),
         tailRoll:candidate.tailRoll,tailTotal:outcomeChoice()==="critical"?null:candidate.tailTotal,
+        wrath:candidate.wrath,protectedId:candidate.protectedId,
         stormChoice:candidate.stormChoice,stormSave:candidate.stormSave,
         violentDamage:candidate.violentDamage,violentSave:candidate.violentSave});
       if(!result.ok){setStatus(result.message,"error");return;}
@@ -1062,7 +1069,7 @@ export function bootBossActions(documentRef=document, overrides={}) {
       targets=bossActionTargets(await api.scene.items.getItems(),sourceId);
       // After the damage or the miss (lot R3c): the rule, its dice and save are rolled at the table.
       if (defense) {setStatus(candidate.reactorName+" · "+result.message,"ok");return;}
-      const said=candidate.tailRoll || candidate.stormChoice || candidate.violentSave?result.message:downgrade?"Il critico diventa Colpito.":candidate.timing==="after"?candidate.rule
+      const said=candidate.wrath || candidate.tailRoll || candidate.stormChoice || candidate.violentSave?result.message:downgrade?"Il critico diventa Colpito.":candidate.timing==="after"?candidate.rule
         :`${reactionPromptEffectText(candidate,[...targets,...(presentation?.item?[presentation.item]:[])])}.`;
       setStatus(`${candidate.reactorName} · ${candidate.label}: reazione segnata. ${said}`,"ok");
     } catch(error) {setStatus(String(error?.message || error),"error");}

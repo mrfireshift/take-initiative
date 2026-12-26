@@ -16,6 +16,9 @@ export const warPriestPool={id:WAR_PRIEST+"-usi",name:"Sacerdote di Guerra",
   owner:{classId:"chierico"},capacity:{type:"formula",expression:"max(1, modificatore_saggezza)",class_id:"chierico"},
   refresh:[{event:"riposo_lungo",amount:"massimo"}]};
 
+export const WARDING_FLARE="chierico-dominio-della-luce-lampo-di-interdizione";
+export const IMPROVED_FLARE="chierico-dominio-della-luce-lampo-migliorato";
+export const flarePool={...warPriestPool,id:WARDING_FLARE+"-usi",name:"Lampo di Interdizione"};
 export const wrathPool={...warPriestPool,id:TEMPEST_WRATH+"-usi",name:"Collera della Tempesta"};
 
 export const INTERVENTION="chierico-intervento-divino";
@@ -60,6 +63,10 @@ export function clericFeature(feature) {
     description:"All’aperto voli alla tua attuale velocità a piedi. Termina il beneficio quando entri in un edificio o nel sottosuolo."};
   if (feature.id==="chierico-dominio-della-tempesta-colpo-del-tuono-e-del-fulmine") return {...feature,
     description:"Quando infliggi danni da fulmine a una creatura di taglia Grande o inferiore puoi spingerla fino a 3 m lontano da te."};
+  if (feature.id===WARDING_FLARE) return {...feature,quickActionEligible:false,
+    description:"Imponi svantaggio prima dell’esito a chi ti attacca, se lo vedi entro 9 m e può essere accecato. Usi pari al modificatore di Saggezza, minimo uno per riposo lungo.",
+    trackedResourcePoolIds:[flarePool.id],resourceCosts:[{poolId:flarePool.id,amount:1}]};
+  if (feature.id===IMPROVED_FLARE) return {...feature,description:"Puoi usare Lampo di Interdizione anche per proteggere un’altra creatura. Misura i 9 m da te all’attaccante."};
   if (feature.id===TEMPEST_WRATH) return {...feature,quickActionEligible:false,
     description:"Quando una creatura visibile entro 1,5 m ti colpisce, puoi reagire infliggendole 2d8 danni da fulmine o tuono. TS Destrezza per dimezzare. Usi pari al modificatore di Saggezza, minimo uno per riposo lungo.",
     trackedResourcePoolIds:[wrathPool.id],resourceCosts:[{poolId:wrathPool.id,amount:1}]};

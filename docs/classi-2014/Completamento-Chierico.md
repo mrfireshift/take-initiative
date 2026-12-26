@@ -71,7 +71,7 @@ Suddividere i lotti in parti verificabili quando una meccanica coinvolge più fl
 | CH7c | Completato | Tempesta. Collera e danni. |
 | CH7d | Completato | Tempesta. Movimento e volo. |
 | CH7e | Completato | Luce. Trucchetto Bonus. |
-| CH7f | Aperto | Luce. Lampo e avvisi delle due console. |
+| CH7f | Completato | Luce. Lampo e avvisi delle due console. |
 | CH7g | Aperto | Luce. Fulgore dell’Alba e Corona di Luce. |
 | CH8 | Aperto | Forgia e Tomba. Potenziamenti, difese, cure e consumo degli effetti al colpo. |
 | CH9 | Aperto | Ordine, Pace e Crepuscolo, compresa la variante del tavolo. |
@@ -248,3 +248,9 @@ Dal 17° il DM attiva All’aperto in Nato dalla Tempesta e termina il beneficio
 Il Dominio della Luce concede Luce a partire dal 1° livello. Il libro riunisce le concessioni e le copie già apprese senza eliminare la scelta salvata. Restano 120 incantesimi delle coppie di dominio e si aggiunge questa concessione di livello zero, separata dai trucchetti a scelta.
 
 [Prove di progressione](../../test/clericProgression.test.js), [libro e multiclasse](../../test/clericSpells.test.js), suite e build delle due versioni. Nel VTT verificati elenco dei privilegi, concessione nel libro e assenza di doppioni.
+
+## CH7f · Lampo di Interdizione e Lampo Migliorato
+
+Le due console propongono la reazione prima dell’esito se il Chierico vede l’attaccante entro 9 m e questi può essere accecato. Dal 6° livello protegge anche altre creature. Il DM applica lo svantaggio al tiro fisico. La conferma rivaluta i requisiti e spende reazione e un uso giornaliero. La console dei mostri usa la stessa risoluzione della Tempesta e verifica anche la portata della Benedizione della Guerra.
+
+[Prove di reazione](../../test/clericLight.test.js), suite e build delle due versioni. Nel VTT verificati avviso, consumo singolo e assenza di controlli sulle altre classi.
