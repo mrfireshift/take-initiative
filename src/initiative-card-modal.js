@@ -191,7 +191,7 @@ import { primalForms } from "./rangerPrimalBeast.js";
 import { primalDead } from "./rangerPrimalDeath.js";
 import { companionOrdersFor, autonomousCompanion } from "./rangerCommands.js";
 import { companionSave, COMPANION as RANGER_COMPANION, TRAINING as BEAST_TRAINING, FURY as BEAST_FURY } from "./rangerCompanion.js";
-import { monkBonusPlan } from "./monkTurn.js";
+import { dancingOrderPlan, monkBonusPlan } from "./monkTurn.js";
 import { creatureCanReact } from "./reactionCandidatesCore.js";
 import { oathCapstone, fifthSlot, legendReaction } from "./paladinCapstone.js";
 import { MOTE, ANIMATE_ITEM, creationMinimum, CREATE_ITEM, creationSlots, creationPayment } from "./bardOptions.js";
@@ -253,7 +253,7 @@ import {
   activateClassFeature,
   divineSenseReport,
   primevalReport,
-  commandCompanion,
+  commandCompanion, commandDancingItem,
   magicSchoolsNearby,
   infuseWildWeapon,
   useClassFeatureReaction,
@@ -4017,6 +4017,12 @@ function renderClassFeatures() {
         if (isGM && feature?.id===ETHEREAL)
           row.append(classFeatureButton("Rientra · azione","Termina la forma prima della fine del turno",
             ()=>deactivateClassFeature(item.id,instance.instanceId,{voluntary:true}),"Passo Etereo terminato."));
+        if (isGM && feature?.id===ANIMATE_ITEM && !astralState(item).blocked) {
+          const order=dancingOrderPlan(item,featureTurn);
+          if (order) row.append(classFeatureButton(order.included?"Ordina · Ispirazione":"Ordina · bonus",
+            "L’oggetto può effettuare un’azione diversa da Schivata nel suo turno.",
+            ()=>commandDancingItem(item.id,instance.instanceId,order.next.turnKey,order.included),"Ordine impartito."));
+        }
         if (isGM && feature?.id===WHISPER_MANTLE)
           row.append(classFeatureButton("Termina · bonus","Termina il travestimento nel tuo turno",
             ()=>deactivateClassFeature(item.id,instance.instanceId,{voluntary:true}),"Travestimento terminato."));
@@ -8294,7 +8300,8 @@ function subscribeToSceneStateChanges() {
     const bonusChanged=item && profile?.characterBuild?.some(row=>row.classId==="paladino") &&
       [HARNESS,INSPIRING,LEGEND,MORTAL_BULWARK].some(id=>monkBonusPlan(item,featureTurn,id)?.reason!==monkBonusPlan(item,next,id)?.reason);
     const inspirationChanged=item && profile?.characterBuild?.some(row=>row.classId==="bardo") &&
-      (inspirationBlocker(item,featureTurn)!==inspirationBlocker(item,next) ||
+      (dancingOrderPlan(item,featureTurn)?.next.turnKey!==dancingOrderPlan(item,next)?.next.turnKey ||
+        inspirationBlocker(item,featureTurn)!==inspirationBlocker(item,next) ||
         countercharmBlocker(item,featureTurn)!==countercharmBlocker(item,next));
     featureTurn=next;
     if (nextRound === currentRoundValue && !bonusChanged && !inspirationChanged) return;

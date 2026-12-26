@@ -62,7 +62,7 @@ La [prova di progressione](../../test/bardProgression.test.js) verifica l’acce
 | BD8d | Completato | Creazione Animata. Azione, slot, portata e sostituzione. |
 | BD8e | Completato | Oggetto Danzante. Statistiche, PF e fine dell’effetto. |
 | BD8f | Completato | Oggetto Danzante. Iniziativa subito dopo il Bardo. |
-| BD8g | Aperto | Oggetto Danzante. Ordini e Schivata. |
+| BD8g | Completato | Oggetto Danzante. Ordini e Schivata. |
 | BD8h | Aperto | Oggetto Danzante. Danza. |
 | BD9 | Aperto | Eloquenza. Conservazione e trasmissione del dado, reazioni, usi e slot. |
 | BD10 | Aperto | Audit esteso, controlli delle due versioni, profili, dubbi e registro comune. |
@@ -240,3 +240,9 @@ Usare una pedina libera con PF e massimo iniziali impostati e identità distinta
 Finché il Bardo è in iniziativa, la condizione fa comparire l’oggetto al suo stesso valore subito dopo di lui, anche in parità. Si conserva l’ordine relativo delle altre creature. Il tracker usa il normale aggiornamento dell’ordine e mantiene il turno in corso. L’azione resta spesa anche se l’oggetto era già prima del Bardo e lo spostamento cambia l’indice del turno. In assenza dell’effetto tornano a valere le impostazioni originali della pedina.
 
 [Prove di ordine](../../test/bardDancingOrder.test.js), parità, varianti Paragon, rimozione durante il turno e aggiornamento locale dei PF. Suite e build sulle due versioni. Nel VTT verificati il tracker prima e dopo l’animazione, il mantenimento del turno e i due personaggi a iniziativa 16.
+
+## BD8g · Ordini e Schivata
+
+In Attive sulla scheda del Bardo compare Ordina nel suo turno. Consuma l’azione bonus, oppure si unisce a Ispirazione Bardica appena concessa. La scelta dell’azione si fa nel turno dell’oggetto. Non occorre anticipare i bersagli. Una conferma fuori turno o con costo cambiato viene respinta.
+
+Senza ordini al proprio turno l’oggetto usa Schivata. Il richiamo esistente informa sugli attacchi e sui TS di Destrezza. La console blocca un altro attacco ordinario o un’altra azione. Restano movimento e reazione. Il Bardo incapacitato lascia agire l’oggetto liberamente. [Prove](../../test/bardCreation.test.js) di turni, spesa condivisa, recupero di Schivata e Annulla. Suite e build sulle due versioni. Prova di due turni nel tracker VTT.

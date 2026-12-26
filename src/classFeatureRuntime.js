@@ -43,7 +43,7 @@ import { ARMS, VISAGE, AWAKENED, astralForm, ULTIMATE, SHIELD, LIGHT_OFF, SHARPE
 import { wholenessAmount, tranquilityRest, replacePalm } from "./monkHandCore.js";
 import { HUNTER_SENSE, inspectDefenses } from "./rangerHunterSense.js";
 import { PLANAR, ETHEREAL, PREY, PORTAL, DISTANT, RETURN as ETHEREAL_RETURN } from "./rangerHorizon.js";
-import { classActionTurn, arcaneChargeTurn, distantStepTurn, flurryTechnique, monkBonusPlan, quickHealing } from "./monkTurn.js";
+import { dancingOrderPlan, classActionTurn, arcaneChargeTurn, distantStepTurn, flurryTechnique, monkBonusPlan, quickHealing } from "./monkTurn.js";
 import { KI_POOL } from "./monkCore.js";
 import { PANACHE, panacheContest, panacheChoice } from "./roguePanache.js";
 import { SOUL_POWER, SOUL_DICE, SOUL_RECOVER, KNACK, psiBoost, PSYCHIC_WHISPERS, VEIL, soulPowerUse, PSI_TELEPORT, psychicDestination } from "./soulknife.js";
@@ -2636,6 +2636,30 @@ export async function recallCompanion(sourceId,expected) {
   } else {
     await activateClassFeature({sourceId,featureId,targetIds:[beastId],restoreCompanionKey:companionKey,sceneEpoch});
   }
+}
+
+export async function commandDancingItem(sourceId,instanceId,expectedTurn,included) {
+  const sceneEpoch=currentSceneEpoch();
+  if (await OBR.player.getRole()!=="GM") throw new Error("Comando riservato al GM.");
+  const [turn,[bard]]=await Promise.all([currentTurnState(),OBR.scene.items.getItems([sourceId])]);
+  const active=bard && activeClassFeatureInstances(getClassFeatureState(bard),turn.round)
+    .find(i=>i.featureId===ANIMATE_ITEM && i.instanceId===instanceId);
+  const plan=active && dancingOrderPlan(bard,turn.state);
+  if (!plan || plan.included!==included || !turn.turnKey || turn.turnKey!==expectedTurn)
+    throw new Error("Verifica turno, ordine e azione bonus del Bardo.");
+  const [object]=await OBR.scene.items.getItems(active.targetIds);
+  const meta=bard.metadata[META_KEY],data=object?.metadata?.[META_KEY];
+  const {hasEffectiveCondition}=await import("./conditionRulesCore.js");
+  if (hasEffectiveCondition(conditionInstancesForMeta(meta),"Incapacitato") ||
+      !conditionInstancesForMeta(data).some(c=>c.active!==false && c.effectId===ANIMATE_ITEM && c.parentEffectId===instanceId))
+    throw new Error("Ordine non disponibile.");
+  const fields={pcAttackState:{mode:"set",expected:metadataFieldExpectation(meta,"pcAttackState"),
+    value:{...meta.pcAttackState,version:1,monkTurn:plan.next}},
+    conditions:{mode:"assert",expected:metadataFieldExpectation(meta,"conditions")}};
+  requireAppliedEffectsMutation(await runEffectsMutation([],{sceneEpoch,kind:"class-feature",sourceId,
+    targetIds:[sourceId,object.id],label:"Oggetto Danzante · ordine"+(included?" con Ispirazione Bardica":""),
+    sceneMetadataPreconditions:["round","current"].map(field=>({key:STATE_KEY,field,value:turn.state[field]})),
+    metadataPatches:[{id:sourceId,fields},{id:object.id,fields:{conditions:{mode:"assert",expected:metadataFieldExpectation(data,"conditions")}}}]}));
 }
 
 export async function commandCompanion(sourceId,request) {

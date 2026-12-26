@@ -9,7 +9,7 @@ import {ID} from "../src/constants.js";
 import {ANIMATE_ITEM,CREATION,CREATE_ITEM,CRESCENDO} from "../src/bardOptions.js";
 import {spellSlotStatus} from "../src/spellSlotCore.js";
 import {getClassFeatureDefinition} from "../src/classFeatureCatalog.js";
-const {activateClassFeature,shortRestClassFeatureResources,resetClassFeatureResources}=await import("../src/classFeatureRuntime.js");
+const {activateClassFeature,commandDancingItem,shortRestClassFeatureResources,resetClassFeatureResources}=await import("../src/classFeatureRuntime.js");
 const {pcAttackFeatureForm}=await import("../src/pcAttackFeatureFormCore.js");
 test.after(cleanup);
 const turn=(round=1,current=0)=>sdk.scene.setMetadata({[ID+"/state"]:{order:["b","a"],round,current}});
@@ -29,6 +29,66 @@ const undo=async()=>history.undoHistoryThrough((await history.getHistoryEntries(
 
 const animate=(id,params)=>activateClassFeature({sourceId:"b",featureId:ANIMATE_ITEM,targetIds:[id],...params});
 const dancing=id=>meta(id).conditions?.instances?.find(i=>i.effectId===ANIMATE_ITEM);
+
+const startObject=async(n=1)=>{
+  await turn(n,1);
+  const event={phase:"start",turnKey:n+":1:a",actorId:"a"};
+  const result=await apply([{type:"effects:tick-boundaries",targetIds:["a","b"],boundaries:[event]}],
+    {kind:"effects:tick-boundaries",targetIds:["a","b"],commandId:"start-"+n});
+  assert.equal(result.status,"applied",result.reason);
+};
+const dodges=()=>meta("a").conditions?.instances?.some(c=>c.condition==="Schivata");
+
+test("BD8g · Schivata automatica senza ordini, tiro salvezza e azione, reazione libera",async()=>{
+  await setup(6);
+  await animate("a");
+  await startObject();
+  assert.ok(dodges());
+  const {dodgeSaveAdvantage}=await import("../src/attackAdvantagePillsCore.js");
+  const {monkAttackPlan}=await import("../src/monkTurn.js");
+  const {pcTurnActionBlocker}=await import("../src/pcAttackTurnActionCore.js");
+  const item=items.find(i=>i.id==="a"),state=(await sdk.scene.getMetadata())[ID+"/state"];
+  assert.ok(dodgeSaveAdvantage(item,"dex"));
+  assert.match(pcTurnActionBlocker({kind:"dash",sourceItem:item,turnState:state}),/Schivata/);
+  const [slam]=spellGrantedActionsForItem(item);
+  assert.match(monkAttackPlan(item,state,slam,"").reason,/Schivata/);
+  assert.ok(!monkAttackPlan(item,state,slam,"",true)?.reason);
+  await turn(2);
+  await commandDancingItem("b",dancing("a").parentEffectId,"2:0:b",false);
+  await startObject(2);
+  assert.ok(!dodges());
+});
+
+test("BD8g · ordine con bonus o insieme a Ispirazione, conferma obsoleta e Annulla",async()=>{
+  for (const included of [false,true]) {
+    await setup(6);
+    await animate("a");
+    if (included) await activateClassFeature({sourceId:"b",featureId:"bardo-ispirazione-bardica",targetIds:["second"]});
+    const id=dancing("a").parentEffectId;
+    const order=(key="1:0:b",free=included)=>commandDancingItem("b",id,key,free);
+    await assert.rejects(order("2:0:b"),/turno/);
+    await assert.rejects(order("1:0:b",!included),/turno/);
+    await order();
+    assert.equal(meta("b").pcAttackState.monkTurn.bonus,"dance");
+    await assert.rejects(order(),/turno/);
+    await undo();
+    assert.equal(meta("b").pcAttackState.monkTurn.bonus,included?"inspiration":undefined);
+    await order();
+    await startObject();
+    assert.ok(!dodges());
+    await startObject(2);
+    assert.ok(dodges());
+  }
+});
+
+test("BD8g · azione libera se il Bardo è incapacitato",async()=>{
+  await setup(6);
+  await animate("a");
+  await apply([{type:"condition:add",targetIds:["b"],conditionName:"Stordito"}]);
+  await assert.rejects(commandDancingItem("b",dancing("a").parentEffectId,"1:0:b",false),/non disponibile/);
+  await startObject();
+  assert.ok(!dodges());
+});
 
 test("BD8e · una copia della stessa identità non spende azione o uso",async()=>{
   await setup(6);

@@ -1,6 +1,28 @@
 import { abilityModifier, proficiencyBonusForLevel, totalCharacterLevel } from "./abilityModifiersCore.js";
-import { ANIMATE_ITEM } from "./bardOptions.js";
+import { ID } from "./constants.js";
+import { hasEffectiveCondition } from "./conditionRulesCore.js";
+import { ANIMATE_ITEM, DANCING_DODGE, dancingSource } from "./bardOptions.js";
 import { activeTransformation, transformationPillParts } from "./transformationFormsCore.js";
+
+const meta=item=>item?.metadata?.[ID+"/meta"];
+const unable=item=>hasEffectiveCondition(meta(item)?.conditions?.instances ?? meta(item)?.conditions ?? [],"Incapacitato");
+
+export function dancingDodgeAtStart(items,start) {
+  if (start?.phase!=="start" || !start.turnKey) return null;
+  const object=items.find(i=>i.id===start.actorId);
+  const owner=dancingSource(meta(object));
+  if (!owner || unable(object)) return null;
+  const bard=items.find(i=>i.id===owner);
+  if (!bard || unable(bard)) return null;
+  const order=meta(bard)?.pcAttackState?.monkTurn;
+  if (order?.bonus==="dance" && order.turnKey?.split(":")[0]===start.turnKey.split(":")[0]
+      && order.turnKey.split(":").slice(2).join(":")===owner) return null;
+  return {type:"condition:add",targetIds:[object.id],conditionName:"Schivata",
+    instanceIds:{[object.id]:"dance:"+start.turnKey},options:{type:"automatic",manualRemoval:true,
+      effectId:DANCING_DODGE,sourceId:object.id,sourceName:object.name,
+      effectDetail:"Oggetto Danzante senza ordini.",
+      expiry:{mode:"turn-start",actor:"target",actorId:object.id,remaining:1}}};
+}
 
 // Keep the token, its appearance and its card. The existing form restores the object's own HP on exit.
 export function animateObject(pill,profile,data) {

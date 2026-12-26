@@ -1,4 +1,4 @@
-import { ANIMATE_ITEM } from "./bardOptions.js";
+import { ANIMATE_ITEM, dancingDodgeActive } from "./bardOptions.js";
 import { ATHLETE, INSPIRING, LEGEND, MORTAL_BULWARK } from "./paladinGlory.js";
 import { HARNESS } from "./paladinOptions.js";
 import { PEACE } from "./paladinRedemption.js";
@@ -255,6 +255,12 @@ function bonusBlocker(state, bonus) {
 
 // The sheet and the action console reserve the same bonus action. A Flurry paid
 // here leaves two unarmed strikes available. Outside combat the GM keeps manual control.
+export function dancingOrderPlan(item,turnState) {
+  const {own,state}=turnInfo(item,turnState);
+  if (!own || (state.bonus && state.bonus!=="inspiration")) return null;
+  return {included:state.bonus==="inspiration",next:{...state,bonus:"dance",immediate:false}};
+}
+
 export function monkBonusPlan(item, turnState, featureId) {
   if (featureId === QUICK_HEAL) {
     const next = kiActionTurn(item,turnState);
@@ -296,6 +302,7 @@ export function luckAvailable(item) {
 
 export function monkAttackPlan(item, turnState, attack, mode, outside = false, targetId = "", targetItem = null) {
   const {meta,card,own,state} = turnInfo(item,turnState);
+  if (own && !outside && dancingDodgeActive(meta)) return {reason:"Senza ordini l’oggetto usa Schivata."};
   if (isBlade(attack?.id)) {
     if (!has(card,BLADES) || outside) return {reason:"Serve un attacco con Lama Psichica nel tuo turno."};
     if (!state.turnKey && !isSecondBlade(attack.id) && (!mode || mode==="attack")) return {label:"Lama Psichica · fuori iniziativa"};
