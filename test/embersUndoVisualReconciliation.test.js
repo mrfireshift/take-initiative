@@ -136,6 +136,10 @@ const {
 } = await import("../src/embersMatchedVisualRenderer.js");
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+async function waitForLoop(id) {
+  const deadline=Date.now()+2000;
+  while (!local.items.some(item=>item.metadata?.[LOCAL_META]?.lifecycleId===id) && Date.now()<deadline) await sleep(10);
+}
 
 test("extractUndoVisualReconciliation classifies removed vs restored spells, concentrations and zone side effects", () => {
   const endUndone = extractUndoVisualReconciliation({
@@ -335,7 +339,7 @@ test("VFX-D3: Native host Undo restoring a deleted spell zone rehydrates its loo
   for (const listener of itemChangeListeners) {
     listener(sceneItems.map(clone), { origin: "undo", diff: { added: [zone.id], changed: [], removed: [] } });
   }
-  await sleep(120);
+  await waitForLoop("silence-host-undo");
 
   assert.deepEqual(
     local.items
@@ -517,7 +521,7 @@ test("End without explicit outro fades opacity smoothly to 0 and Undo mid-fade s
       commandId: "undo-sg-fade-restore-1",
       changes: [{ id: "cleric", before: { spells: [], concentrations: {} }, after: { spells: [sgSpell], concentrations: sgConc } }],
     }, { undo: true });
-    await sleep(60);
+    await waitForLoop("sg-fade-1");
     assert.equal(local.items.length, 1, "loop restored");
     const beforeMidUndoId = local.items[0].id;
 
