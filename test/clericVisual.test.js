@@ -279,7 +279,9 @@ test("a player who reloads finds the loops of somebody else's Cleric, whose feat
   for (const [sourceId, featureId, targetIds, mode] of [["light", TURN, ["ogre", "wolf"], "failed-targets"], ["dusk", SANCTUARY, ["dusk"]], ["order", WRATH, ["ogre"]], ["trick", DUPLICATE, ["trick"]]]) {
     rested(sourceId); selection = featureId === DUPLICATE ? ["copy1"] : [];
     events.length = 0;
+    if (featureId===DUPLICATE) scene.metadata[ID+"/state"].current=scene.metadata[ID+"/state"].order.indexOf("trick");
     await activateClassFeature({ sourceId, featureId, targetIds, mode });
+    if (featureId===DUPLICATE) scene.metadata[ID+"/state"].current=0;
     await until(() => events.length === 1, featureId);
     const [instance] = instances(sourceId);
     const others = structuredClone(scene.items);
@@ -301,6 +303,8 @@ test("a player who reloads finds the loops of somebody else's Cleric, whose feat
 test("Invoke Duplicity: the copies selected wear the same clips, are found after a reload and vanish alone", async () => {
   const active = () => activeMatchedVisualLifecycles(scene.items, { isFeatureVisual: (featureId) => featureId === DUPLICATE });
   events.length = 0;
+  rested("trick");
+  scene.metadata[ID+"/state"].current=scene.metadata[ID+"/state"].order.indexOf("trick");
   selection = ["trick", "copy1", "copy2", "far"];
   await activateClassFeature({ sourceId: "trick", featureId: DUPLICATE });
   await until(() => events.length === 1);
@@ -325,6 +329,15 @@ test("Invoke Duplicity: the copies selected wear the same clips, are found after
     await deactivateClassFeature("trick", instances("trick")[0].instanceId);
     await until(() => events.length === 2);
   }
+  rested("trick");
+  edit("trick",m=>{m.initiativeCard.characterBuild[0].level=16;});
+  events.length=0; selection=["copy1","copy2"];
+  await activateClassFeature({sourceId:"trick",featureId:DUPLICATE});
+  await until(()=>events.length===1);
+  assert.deepEqual(events[0].targetIds,["copy1"]);
+  await deactivateClassFeature("trick", instances("trick")[0].instanceId);
+  await until(()=>events.length===2);
+  scene.metadata[ID+"/state"].current=0;
 });
 
 test("Radiance of the Dawn from the card: who is selected within 9 m, and the darkness in reach", async () => {

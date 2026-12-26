@@ -64,7 +64,7 @@ Suddividere i lotti in parti verificabili quando una meccanica coinvolge più fl
 | CH6e | Completato | Natura. Charme su Animali e Vegetali. |
 | CH6f | Completato | Natura. Maestro della Natura e Mitigare Elementi. |
 | CH6g | Completato | Inganno. Benedizione e Manto di Ombre. |
-| CH6h | Aperto | Inganno. Concentrazione e copie di Invocare Duplicato. |
+| CH6h | Completato | Inganno. Concentrazione e copie di Invocare Duplicato. |
 | CH6i | Aperto | Inganno. Movimento e uso delle copie. |
 | CH7 | Aperto | Guerra, Tempesta e Luce. Azioni, reazioni, danni, resistenze e aure. |
 | CH8 | Aperto | Forgia e Tomba. Potenziamenti, difese, cure e consumo degli effetti al colpo. |
@@ -200,3 +200,9 @@ Al 17° l’ordine nella riga del fascino in Attive impegna una sola azione bonu
 La Benedizione si applica con un’azione a un’altra creatura a contatto (1,5 m). Il DM verifica il consenso. Il vantaggio a Furtività dura un’ora o termina al riuso. Annulla ripristina la benedizione precedente. Il Manto costa un’azione e un uso di Incanalare Divinità. L’invisibilità termina alla fine del prossimo turno, al primo attacco o al lancio di un incantesimo, anche innocuo, dal pannello unificato.
 
 [Prove di sostituzione e lancio](../../test/clericTrickery.test.js), [attacchi](../../test/classInvisibilityEndsOnAttack.test.js), suite e build delle due versioni. Nel VTT verificati invisibilità, uso e azione sulla scheda di Inganno.
+
+## CH6h · Invocare Duplicato
+
+Azione, Incanalare Divinità e concentrazione condividono la stessa attivazione di dieci round. Se necessario il DM conferma la sostituzione della concentrazione. Chiudere il duplicato libera la concentrazione e interromperla chiude il duplicato. L’animazione usa le pedine selezionate entro 9 m, una fino al 16° e fino a quattro dal 17°. Il tavolo verifica che gli spazi siano liberi e visibili. Le copie facoltative sulla mappa rimangono sotto il controllo del DM.
+
+[Prove di interruzione e Annulla](../../test/clericTrickery.test.js), [limiti delle copie](../../test/clericVisual.test.js), suite e build delle due versioni. Nel VTT verificati concentrazione, azione e singola spesa di Incanalare.

@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import {reset,cleanup,token,apply,meta,items,sdk,history} from "../test-support/sharedHpHarness.js";
 import {currentSceneEpoch} from "../src/sceneEpoch.js";
 import {ID} from "../src/constants.js";
-import {CLERIC_CHANNEL,TRICKSTER,TRICKERY_CLOAK} from "../src/clericOptions.js";
-const {activateClassFeature}=await import("../src/classFeatureRuntime.js");
+import {CLERIC_CHANNEL,DUPLICITY,TRICKSTER,TRICKERY_CLOAK} from "../src/clericOptions.js";
+const {activateClassFeature,deactivateClassFeature}=await import("../src/classFeatureRuntime.js");
 test.after(cleanup);
 const card={characterBuild:[{classId:"chierico",level:17,subclassId:"chierico-dominio-dell-inganno"}],abilityModifiers:{wis:3}};
 const turn=(round=1)=>sdk.scene.setMetadata({[ID+"/state"]:{order:["c","a","b"],round,current:0}});
@@ -15,6 +15,30 @@ async function setup(){
   sdk.scene.grid={getDpi:async()=>100,getScale:async()=>({parsed:{multiplier:5,unit:"ft"}})};
   await turn();
 }
+const conc=ID+"/concentration";
+test("CH6h · il duplicato occupa la concentrazione e termina quando si spezza",async()=>{
+  await setup();
+  await assert.rejects(activateClassFeature({sourceId:"c",featureId:DUPLICITY,duplicateFocus:"old"}),/concentrazione/);
+  const {instance}=await cast(DUPLICITY);
+  assert.equal(instance.expiresRound,10);
+  assert.equal(meta("c").pcAttackState.monkTurn.actionFeature,DUPLICITY);
+  assert.equal(meta("c").classFeatureState.resources[CLERIC_CHANNEL].current,1);
+  assert.equal(Object.values(meta("c")[conc])[0].instanceId,instance.instanceId);
+  await apply([{type:"concentration:break",casterIds:["c"]}],{operationId:"broken"});
+  assert.ok(!active("c",DUPLICITY));
+  assert.equal(meta("c").classFeatureState.instances.length,0);
+  await undo();
+  assert.ok(active("c",DUPLICITY));
+  assert.equal(Object.values(meta("c")[conc])[0].instanceId,instance.instanceId);
+});
+test("CH6h · chiudere il duplicato libera la concentrazione",async()=>{
+  await setup();
+  const {instance}=await cast(DUPLICITY);
+  await deactivateClassFeature("c",instance.instanceId);
+  assert.equal(Object.keys(meta("c")[conc] || {}).length,0);
+  assert.ok(!active("c",DUPLICITY));
+});
+
 const {monkCastEnds}=await import("../src/monkHandCore.js");
 const cast=(featureId,id="c")=>activateClassFeature({sourceId:"c",featureId,targetIds:[id]});
 const active=(id,f)=>meta(id).conditions?.instances?.find(c=>c.effectId===f && c.active!==false);

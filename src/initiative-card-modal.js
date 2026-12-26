@@ -161,7 +161,7 @@ import { syncRangerCompanion } from "./classFeatureRuntime.js";
 import { UA_AWARE, awarenessPanel } from "./rangerRevisedAwareness.js";
 import { revisedAwarenessReport } from "./classFeatureRuntime.js";
 import { rangerSpellStatus, revisedSpellChange } from "./rangerSpells.js";
-import { NATURE_MASTER, CHARM_NATURE, natureSave, READ_THOUGHTS, thoughtSave, VISIONS, visionFocus, PRESERVE_LIFE, CLERIC_HARNESS, INTERVENTION, automaticIntervention } from "./clericOptions.js";
+import { DUPLICITY, NATURE_MASTER, CHARM_NATURE, natureSave, READ_THOUGHTS, thoughtSave, VISIONS, visionFocus, PRESERVE_LIFE, CLERIC_HARNESS, INTERVENTION, automaticIntervention } from "./clericOptions.js";
 import { clericSpellStatus } from "./clericSpells.js";
 import { bardSpellStatus } from "./bardSpells.js";
 import { paladinSpellStatus } from "./paladinSpells.js";
@@ -4767,7 +4767,18 @@ function renderClassFeatures() {
           for (const id of spiritSpells) appendFeatureControl(buildSpeciesSpellControls(consultation(feature,id),state));
         } else if (isGM && !referenceOnly && ![DIAMOND,BOLT,BURST,SHIELD,COMPANION].includes(feature.id)) {
           const adapter = String(feature.runtimeSupport?.adapter || "").trim();
-          if (feature.id===VISIONS) {
+          if (feature.id===DUPLICITY) {
+            if (classFeatureResourceRemaining(feature,state)>0 &&
+                !hasEffectiveCondition(getConditionInstances(currentMeta?.conditions || {}),"Incapacitato")) {
+              const duplicateFocus=visionFocus(currentMeta?.[ID+"/concentration"]);
+              const sourceId=item.id;
+              appendFeatureControl(classFeatureButton("Attiva","Invocare Duplicato",async()=>{
+                if (duplicateFocus && await askValue({title:feature.name,subject:"Termini la concentrazione attuale.",action:"Attiva"})===null)
+                  throw {cancelled:true};
+                return activateClassFeature({sourceId,featureId:DUPLICITY,duplicateFocus});
+              },"Duplicato evocato."));
+            }
+          } else if (feature.id===VISIONS) {
             if (classFeatureResourceRemaining(feature,state)>0 &&
                 !hasEffectiveCondition(getConditionInstances(currentMeta?.conditions || {}),"Incapacitato")) {
               const focus=visionFocus(currentMeta?.[ID+"/concentration"]);

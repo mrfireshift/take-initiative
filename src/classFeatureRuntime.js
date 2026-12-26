@@ -19,7 +19,7 @@ import { CONQUERING, CONQUEROR } from "./paladinConquest.js";
 import { ABJURE, ANGEL, abjureNote } from "./paladinVengeance.js";
 import { SENTINEL, VINES, ELDER } from "./paladinAncients.js";
 import { NIMBUS } from "./paladinAura.js";
-import { TRICKSTER, TRICKERY_CLOAK, NATURE_MASTER, CHARM_NATURE, READ_THOUGHTS, VISIONS, visionFocus, PRESERVE_LIFE, DESTROY_UNDEAD } from "./clericOptions.js";
+import { DUPLICITY, TRICKSTER, TRICKERY_CLOAK, NATURE_MASTER, CHARM_NATURE, READ_THOUGHTS, VISIONS, visionFocus, PRESERVE_LIFE, DESTROY_UNDEAD } from "./clericOptions.js";
 import { TURN_UNDEAD, turnsCreatures, checkTurnedTargets, paladinSpellDC, oathTargetType } from "./paladinTurning.js";
 import { SACRED_WEAPON, consecrate } from "./sacredWeapon.js";
 import { layOnHandsRemovals } from "./paladinCleanse.js";
@@ -664,6 +664,10 @@ async function emitActivationVisual({ featureId, sourceId, targetIds, instanceId
   const shown = [...new Set([...(from && from !== sourceId ? [from] : []), ...selected, ...gained])];
   if (!isCurrentSceneEpoch(sceneEpoch)) return;
   if (score.copies && shown.length) {
+    const [caster]=await OBR.scene.items.getItems([sourceId]);
+    const level=getInitiativeCard(caster)?.characterBuild?.find(row=>row.classId==="chierico")?.level || 0;
+    if (level<17) shown.splice(1);
+    if (!isCurrentSceneEpoch(sceneEpoch) || !getClassFeatureState(caster).instances.some(i=>i.instanceId===instanceId)) return;
     await OBR.scene.items.updateItems(shown, (drafts) => {
       for (const draft of drafts) draft.metadata[FEATURE_COPY_META_KEY] = { instanceId, sourceId };
     });
@@ -3516,6 +3520,7 @@ export async function activateClassFeature({
   undead = null,
   majesty = null,
   meditation = null,
+  duplicateFocus = "",
   animalConfig = null,
   restoreCompanionKey = "",
   visibleTarget = false,
@@ -4088,7 +4093,7 @@ export async function activateClassFeature({
   }
   if (feature.id===COUNTERCHARM && silenced(conditionInstancesForMeta(sourceItem.metadata?.[META_KEY])))
     throw new Error("Non puoi esibirti nel silenzio.");
-  if (presence || feature.id===TRICKSTER || feature.id===TRICKERY_CLOAK || feature.id===CHARM_NATURE || feature.id===READ_THOUGHTS || feature.id===PRESERVE_LIFE || feature.id===INTERVENTION || feature.id===SPEECH || feature.id===CREATE_ITEM || feature.id===ANIMATE_ITEM || (feature.id===WHISPER_MANTLE && !captureShadow) || feature.id===SHADOW_LORE || feature.id===COUNTERCHARM || (feature.id===GAZE && renewInstanceId) || feature.id===CONQUERING || feature.id===CONQUEROR || feature.id===ANGEL || feature.id===ABJURE || feature.id===ELDER || feature.id===VINES || feature.id===NIMBUS || turnsCreatures(feature.id) || feature.id===WATCHERS_WILL || feature.id===SACRED_WEAPON || feature.id===DIVINE_SENSE || feature.id===TIRELESS || feature.id===HUNTER_SENSE || feature.id===PORTAL || feature.id===PRIMEVAL || feature.id===AWARENESS || feature.id===BOLSTER || feature.id===EYE || feature.id===PANACHE || feature.id===PSYCHIC_WHISPERS || feature.id===VEIL) {
+  if (presence || feature.id===DUPLICITY || feature.id===TRICKSTER || feature.id===TRICKERY_CLOAK || feature.id===CHARM_NATURE || feature.id===READ_THOUGHTS || feature.id===PRESERVE_LIFE || feature.id===INTERVENTION || feature.id===SPEECH || feature.id===CREATE_ITEM || feature.id===ANIMATE_ITEM || (feature.id===WHISPER_MANTLE && !captureShadow) || feature.id===SHADOW_LORE || feature.id===COUNTERCHARM || (feature.id===GAZE && renewInstanceId) || feature.id===CONQUERING || feature.id===CONQUEROR || feature.id===ANGEL || feature.id===ABJURE || feature.id===ELDER || feature.id===VINES || feature.id===NIMBUS || turnsCreatures(feature.id) || feature.id===WATCHERS_WILL || feature.id===SACRED_WEAPON || feature.id===DIVINE_SENSE || feature.id===TIRELESS || feature.id===HUNTER_SENSE || feature.id===PORTAL || feature.id===PRIMEVAL || feature.id===AWARENESS || feature.id===BOLSTER || feature.id===EYE || feature.id===PANACHE || feature.id===PSYCHIC_WHISPERS || feature.id===VEIL) {
     if (astralState(sourceItem).blocked && !presence) throw new Error("Non puoi agire mentre sei incapacitato.");
     const next=classActionTurn(sourceItem,turnState.state,feature.id);
     if (next) {
@@ -4530,19 +4535,20 @@ export async function activateClassFeature({
     metadataPatches.push({id:target.id,fields:Object.fromEntries(["actorProfileId","initiativeCard"].map(field=>
       [field,{mode:"assert",expected:metadataFieldExpectation(targetMeta,field)}]))});
   }
-  if (feature.id===VISIONS) {
+  if (feature.id===VISIONS || feature.id===DUPLICITY) {
     const meta=sourceItem.metadata[META_KEY];
-    const minutes=meditation?.minutes;
+    const vision=feature.id===VISIONS;
+    const minutes=vision ? meditation?.minutes : 1;
     if (!Number.isInteger(minutes) || minutes<1 || minutes>30) throw new Error("Indica i minuti di meditazione, al massimo pari a Saggezza.");
     const {hasEffectiveCondition}=await import("./conditionRulesCore.js");
-    if (meditation.focus!==visionFocus(meta[CONC_META_KEY])) throw new Error("La concentrazione è cambiata.");
+    if ((vision?meditation.focus:duplicateFocus)!==visionFocus(meta[CONC_META_KEY])) throw new Error("La concentrazione è cambiata.");
     if (hasEffectiveCondition(conditionInstancesForMeta(meta),"Incapacitato")) throw new Error("Non puoi concentrarti.");
     const {spellLifecycleOperations}=await import("./spellLifecycleOperationsCore.js");
     const {bossConditionAppliedAt}=await import("./bossActionExecutionCore.js");
     for (const key of [CONC_META_KEY,"conditions","initiativeCard"])
       metadataPatches[0].fields[key]={mode:"assert",expected:metadataFieldExpectation(meta,key)};
     activationOperations.push(...spellLifecycleOperations({casterId:sourceItem.id,targetIds:[sourceItem.id],
-      spellId:VISIONS,name:feature.name,concentration:true,turns:minutes*10,instanceId,appliedAt:bossConditionAppliedAt(turnState.state)}));
+      spellId:feature.id,name:feature.name,concentration:true,turns:minutes*10,instanceId,appliedAt:bossConditionAppliedAt(turnState.state)}));
   }
   if (feature.id===PRESERVE_LIFE) {
     const {preserveAllocations}=await import("./clericLife.js");
@@ -4872,7 +4878,7 @@ export async function deactivateClassFeature(sourceId, instanceId, { automatic =
     conditionTypes: ["class-feature", "class-feature-area"],
   }];
   for (const entry of removedEntries) {
-    if (entry.featureId===MAJESTY) operations.push({type:"concentration:break",casterIds:[sourceId],reference:entry.instanceId});
+    if (entry.featureId===MAJESTY || entry.featureId===DUPLICITY) operations.push({type:"concentration:break",casterIds:[sourceId],reference:entry.instanceId});
   }
   if (thought) operations.push(...thought.operations);
   if (moteUpdates.length) operations.push({type:"hp:set",updates:moteUpdates});
