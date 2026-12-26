@@ -8,6 +8,8 @@ import { illustrated } from "./figures.js";
 import { suggested } from "./correspondence.js";
 import { statName, statLead, tableLines } from "./readerStats.js";
 import { noteLines, playerTable, tableWarning } from "./readerHints.js";
+import { previewMember } from "./encounterSheets.js";
+import { revealPassage } from "./navigation.js";
 import { planApplies } from "./encounterCore.js";
 import { reviewBlock } from "./editions.js";
 import { candidates, choose, decision, search, linkSections, childrenOf, readyReadings } from "./workspace.js";
@@ -141,7 +143,7 @@ function paragraph(app,section,block,raw=block.text,base=section,shared) {
 function renderTable(lines,cell,party) {
   const table=el("table");
   if(party)table.className="party-table";
-  let heading=true;
+  let heading=true,member=0;
   for (const line of lines) {
     const cells=line.trim().replace(/^\||\|$/g,"").split("|");
     if (cells.every(s=>/^[-:\s]+$/.test(s))) continue;
@@ -154,7 +156,8 @@ function renderTable(lines,cell,party) {
         const b=button(c.trim(),()=>party.open(size),"party-choice","",label);
         b.setAttribute("aria-label",label);
         td.append(b);
-      }else td.append(cell(c.trim()));
+      }else if(!heading && i===0 && party?.creature)td.append(party.creature(member++,c.trim()));
+      else td.append(cell(c.trim()));
       return td;
     })));
     heading=false;
@@ -196,9 +199,25 @@ function printBlock(app,section,block,base,text=block.text) {
         const index=section.blocks.indexOf(block);
         const saved=app.ws.state.cards[base.id]?.plan;
         const applies=saved && planApplies(saved,base,section) && saved.index===index;
+        // A reminder can show the same table over a different room.
+        const activate=fn=>{
+          if(part.closest("dialog[open]")){
+            dismiss();
+            if(app.current?.id!==base.id)app.navigate(base);
+          }
+          return fn();
+        };
         party={sizes:counts.sizes,current:applies?saved.party:app.ws.state.party,
           canUse:size=>index>=0 && (!saved || applies) && block.groups.some(g=>g.counts[size]>0),
-          open:size=>app.encounter(base,index,section,null,size)};
+          open:size=>activate(()=>app.encounter(base,index,section,null,size)),
+          creature:app.creature && ((n,label)=>{
+            const name=block.groups[n].name;
+            const open=()=>activate(()=>previewMember(app,base,section,index,name,label,origin,
+              (row,b,value)=>printBlock(app,row,b,row,value)));
+            const b=button("",open,"inline creature table-member","","Statistiche e bestiario · "+label);
+            marked(b,label,app.query);
+            return el("div","prose",b);
+          })};
       }
       part.append(renderTable(rows,fragment,party));
       rows=[];
@@ -275,8 +294,7 @@ export function reminderButton(app,base,mark,quick=false) {
       if (mark.active || available) {
         const target=col?.querySelector('[data-block="'+(mark.active?index:review.index)+'"]');
         if (target?.tagName==="DETAILS") target.open=true;
-        target?.scrollIntoView({block:"center"});
-        target?.classList.add("target");
+        if(target)revealPassage(panel,target);
       }
     };
     dialog((quick?(base.code||app.translations.title(base))+" · ":"")+mark.label,

@@ -12,7 +12,7 @@ import { reader, reminderButton, notebook } from "./reader.js";
 import { recapButton } from "./recapView.js";
 import { translationView } from "./translationView.js";
 import { bindMap } from "./map.js";
-import { readingPlace,restorePlace } from "./navigation.js";
+import { readingPlace,restorePlace,revealPassage } from "./navigation.js";
 import { el, button, byId, tool, row, icon, select, hint, run } from "./ui.js";
 
 function mount(ws) {
@@ -329,8 +329,7 @@ function mount(ws) {
       if (target.tagName==="DETAILS") target.open=true;
       const original=target.querySelector("details.original");
       if(original) original.open=true;
-      target.scrollIntoView({block:"center"});
-      target.classList.add("target");
+      revealPassage(panel,target);
     } else panel.scrollTop=0;
   }
   const app={ws,start,navigate,openBook,find,passage,
