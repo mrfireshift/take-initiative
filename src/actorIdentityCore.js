@@ -130,6 +130,7 @@ export function bareActorRelinkIds(items = [], remembered = new Map()) {
 // shared hit points) stays one, as a character does. card: the card being saved or read (default: the token's).
 // A card with «PNG ricorrente» on (FOLLOWS_CHARACTER_FIELD) is one too, with its stat block.
 export function isActorIdentityCandidate(item, card = item?.metadata?.[ACTOR_META_KEY]?.initiativeCard) {
+  if (item?.metadata?.[ACTOR_META_KEY]?.sceneClone) return false;
   const attitude = String(item?.metadata?.[ACTOR_META_KEY]?.attitude || "").trim().toLowerCase();
   return attitude === "pc" || card?.[FOLLOWS_CHARACTER_FIELD] === true || !isMonsterProfileCard(card);
 }

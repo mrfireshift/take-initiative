@@ -49,6 +49,7 @@ function resolvedRoomCardAliasTarget(registry, entry) {
 }
 
 export function initiativeCardRegistryKeys(item) {
+  if (item?.metadata?.[ACTOR_META_KEY]?.sceneClone) return [];
   if (item?.metadata?.[ACTOR_META_KEY]?.campaignActor) {
     const id=actorProfileIdFromItem(item);
     return id?["campaign-actor:"+id]:[];
@@ -380,6 +381,7 @@ function registryEntryFitsItem(entry, item) {
 }
 
 export function findInitiativeCardRegistryEntry(registry, item) {
+  if (item?.metadata?.[ACTOR_META_KEY]?.sceneClone) return null;
   const actorProfileId = actorProfileIdFromItem(item);
   if (actorProfileId) {
     let actorWinner = null;
@@ -417,6 +419,7 @@ function registryEntryFingerprint(entry) {
  * può assegnare un ID soltanto durante una migrazione esplicita.
  */
 export function resolveInitiativeCardActorMatch(registry, item) {
+  if (item?.metadata?.[ACTOR_META_KEY]?.sceneClone) return {status:"none",matches:[]};
   const candidates = [];
   const keys = item?.metadata?.[ACTOR_META_KEY]?.assetMonster === true ? [] : legacyActorIdentityKeys(item);
   for (const key of keys) {

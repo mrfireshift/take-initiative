@@ -20,6 +20,7 @@ const plainObject = (value) => !!value && typeof value === "object" && !Array.is
 export function copyRefused(item) {
   const meta = item?.metadata?.[ACTOR_META_KEY];
   if (!plainObject(meta)) return false;
+  if (meta.sceneClone) return true;
   if (String(meta.attitude || "").trim().toLowerCase() === "pc") return true;
   if (meta.assignedPlayer) return true;
   if (meta.initiativeCard?.[FOLLOWS_CHARACTER_FIELD] === true) return true;

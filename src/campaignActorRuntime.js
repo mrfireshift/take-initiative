@@ -9,6 +9,7 @@ import {maxHpBaseValues} from "./maxHpModifierCore.js";
 import {transformationHpPill} from "./transformationHpCore.js";
 import {getEffectsMutationSceneContext,runEffectsMutation,requireAppliedEffectsMutation} from "./effectsMutations.js";
 import {editModel} from "./monsterModelEditor.js";
+import {prepareSceneClone} from "./sceneActorClone.js";
 
 const archive=createActorArchiveStore({versioned:true});
 const actors=campaignSheetActors(archive);
@@ -73,6 +74,12 @@ export async function campaignActorRequest(request) {
   const room=OBR.room.id;
   if (!room || await OBR.player.getRole()!=="GM") return null;
   if (request.action==="list") return {status:"actors",rows:await actors.listActors(room)};
+  if (request.action==="clone") {
+    const [item]=await OBR.scene.items.getItems([request.id]);
+    if (!currentRoom(room) || !item) return null;
+    const clone=prepareSceneClone(item,request.tokenId,room,request.attitude);
+    return {status:"clone",meta:clone.metadata[K]};
+  }
   if (request.action==="promote") {
     const [item]=await OBR.scene.items.getItems([request.tokenId]);
     const meta=item?.metadata?.[K];
