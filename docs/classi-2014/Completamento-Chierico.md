@@ -63,7 +63,9 @@ Suddividere i lotti in parti verificabili quando una meccanica coinvolge più fl
 | CH6d | Completato | Natura. Trucchetto aggiuntivo dell’Accolito. |
 | CH6e | Completato | Natura. Charme su Animali e Vegetali. |
 | CH6f | Completato | Natura. Maestro della Natura e Mitigare Elementi. |
-| CH6g | Aperto | Inganno. Benedizione, invisibilità e duplicati. |
+| CH6g | Completato | Inganno. Benedizione e Manto di Ombre. |
+| CH6h | Aperto | Inganno. Concentrazione e copie di Invocare Duplicato. |
+| CH6i | Aperto | Inganno. Movimento e uso delle copie. |
 | CH7 | Aperto | Guerra, Tempesta e Luce. Azioni, reazioni, danni, resistenze e aure. |
 | CH8 | Aperto | Forgia e Tomba. Potenziamenti, difese, cure e consumo degli effetti al colpo. |
 | CH9 | Aperto | Ordine, Pace e Crepuscolo, compresa la variante del tavolo. |
@@ -192,3 +194,9 @@ Il DM indica chi fallisce il TS di Saggezza o conferma che nessuno fallisce. In 
 Al 17° l’ordine nella riga del fascino in Attive impegna una sola azione bonus. Richiede che almeno una creatura sia ancora affascinata e possa udire. Ciascun ordine per il turno successivo viene dato a voce. Mitigare Elementi usa la reazione esistente entro 9 m per acido, freddo, fuoco, fulmine e tuono. La scelta relativa ai destinatari dell’avviso è nel registro comune.
 
 [Prove di ordine e Annulla](../../test/clericNature.test.js), [avvisi](../../test/reactionCandidates.test.js) e [danno](../../test/damageReactions.test.js), suite e build delle due versioni. Nel VTT verificati comando, costo ed effetto ancora attivo.
+
+## CH6g · Benedizione dell’Ingannatore e Manto di Ombre
+
+La Benedizione si applica con un’azione a un’altra creatura a contatto (1,5 m). Il DM verifica il consenso. Il vantaggio a Furtività dura un’ora o termina al riuso. Annulla ripristina la benedizione precedente. Il Manto costa un’azione e un uso di Incanalare Divinità. L’invisibilità termina alla fine del prossimo turno, al primo attacco o al lancio di un incantesimo, anche innocuo, dal pannello unificato.
+
+[Prove di sostituzione e lancio](../../test/clericTrickery.test.js), [attacchi](../../test/classInvisibilityEndsOnAttack.test.js), suite e build delle due versioni. Nel VTT verificati invisibilità, uso e azione sulla scheda di Inganno.

@@ -25,6 +25,8 @@ export function thoughtSave(card) {
   return "Una creatura visibile entro 18 m. TS Saggezza"+(dc?" CD "+dc:"")+". Se supera il tiro non puoi riprovare su di lei fino al tuo riposo lungo.";
 }
 export const NATURE_MASTER="chierico-dominio-della-natura-maestro-della-natura";
+export const TRICKSTER="chierico-dominio-dell-inganno-benedizione-dell-ingannatore";
+export const TRICKERY_CLOAK="chierico-dominio-dell-inganno-incanalare-divinita-manto-di-ombre";
 export const CHARM_NATURE="chierico-dominio-della-natura-incanalare-divinita-charme-su-animali-e-vegetali";
 export function natureSave(card) {
   const dc=classSpellDC(card,"wis");
@@ -34,6 +36,9 @@ export const VISIONS="chierico-dominio-della-conoscenza-visioni-del-passato";
 export const visionFocus=concentration=>Object.values(concentration || {}).map(row=>row.instanceId || row.spellId || row.name).sort().join("|");
 export const PRESERVE_LIFE="chierico-dominio-della-vita-incanalare-divinita-preservare-vita";
 export function clericFeature(feature) {
+  if (feature.id===TRICKSTER) return {...feature,targeting:{...feature.targeting,rangeMeters:1.5},
+    description:"Tocca un’altra creatura consenziente. Ha vantaggio alle prove di Destrezza (Furtività) per un’ora o fino alla prossima Benedizione dell’Ingannatore."};
+  if (feature.id===TRICKERY_CLOAK) return {...feature,description:"Diventi invisibile fino alla fine del tuo prossimo turno. L’effetto termina prima se attacchi o lanci un incantesimo."};
   if (feature.id==="chierico-dominio-della-natura-accolito-della-natura") return {...feature,
     description:"Aggiungi dal libro un trucchetto da Druido come trucchetto extra da Chierico. Scegli sulla scheda una competenza tra Addestrare Animali, Natura e Sopravvivenza."};
   if (feature.id===NATURE_MASTER) return {...feature,description:"Con una sola azione bonus puoi ordinare a ciascuna creatura affascinata dal tuo Charme su Animali e Vegetali cosa fare nel prossimo turno."};
