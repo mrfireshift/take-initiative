@@ -14,5 +14,9 @@ test("L20: l'aggiornamento live della console attacchi ridisegna anche l'intesta
   const header = console.slice(console.indexOf("function renderHeader() {"), console.indexOf("function renderMirrorImage() {"));
   assert.match(header, /pcAttackMonsterTags\(attack,presentation\?\.item\?\.metadata\?\.\[META_KEY\]\?\.classFeatureState\?\.resources \|\| \{\}\)/,
     "the header reads the uses and recharge from the live resources");
-  assert.doesNotMatch(header, /\.value\s*=|replaceChildren/, "it writes text only: no field the GM is typing in");
+  // The weapon strip rebuilds just the read-only subtitle. No live editor may be replaced.
+  assert.match(header, /const subtitleEl=\$\("pc-attack-subtitle"\);/);
+  const editors = header.replace('subtitleEl.replaceChildren(node("span",plainLabel(action.label),"weapon-strip-name"),...(meta.children.length?[meta]:[]));', "");
+  assert.doesNotMatch(editors, /\.value\s*=|replaceChildren|node\("(?:input|select|textarea)"/,
+    "the header must leave the fields the GM is typing in alone");
 });
