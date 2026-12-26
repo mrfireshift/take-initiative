@@ -20,7 +20,7 @@ Confrontare il catalogo con PHB 2014, Xanathar e Tasha distinguendo opzioni, ver
 | Ranger | [R0–R12](Completamento-Ranger.md) conclusi. Verificati 7 archetipi, 84 voci e 140 profili. |
 | Paladino | [P0–P10](Completamento-Paladino.md) conclusi. Sette giuramenti, 62 voci, 70 concessioni di incantesimi e 140 profili verificati. |
 | Bardo | [BD0–BD10](Completamento-Bardo.md) conclusi. Sette collegi, 49 voci e 140 profili verificati. |
-| Chierico | [CH0–CH1b](Completamento-Chierico.md) conclusi. Dodici domini, 78 voci, 240 profili e una variante locale. Corrette le concessioni della Tomba. Verificati libro e rituali. Prossimo lotto CH2a, riserva e recupero di slot. |
+| Chierico | [CH0–CH2a](Completamento-Chierico.md) conclusi. Dodici domini, 78 voci, 240 profili e una variante locale. Corrette le concessioni della Tomba. Verificati libro e rituali. Verificati Incanalare e recupero di slot. Prossimo lotto CH2b, Intervento Divino. |
 | Druido | Verificare Forma Selvatica, circoli e recuperi. |
 | Stregone | Verificare conversioni di slot e varianti di Metamagia al lancio. |
 | Mago | Verificare libro, scuole, Portento e Recupero Arcano. |
@@ -28,6 +28,8 @@ Confrontare il catalogo con PHB 2014, Xanathar e Tasha distinguendo opzioni, ver
 Le righe indicano da dove partire. Per ciascuna classe estendere il controllo a tutti i suoi privilegi e sottoclassi.
 
 ## Dubbi da risolvere insieme a fine revisione
+
+- **Chierico, CH2a · Sfruttare il Potere Divino in multiclasse**. Chierico e Paladino hanno una riserva comune di Incanalare, ma livelli diversi per gli usi giornalieri dell’opzione. Si può applicare il solo limite più alto o conservare i due limiti di classe. Raccomando i limiti separati con Incanalare condiviso. Il secondo può essere usato dopo un riposo breve se il primo è esaurito. Si riutilizzano i comandi dei rispettivi privilegi.
 
 - **Bardo, BD8e · PF dell’Oggetto Danzante**. Terminata l’animazione a 0 PF, il testo non indica danni residui sull’oggetto inerte. Si possono sottrarre gli eccessi come per Metamorfosi o ripristinare i PF iniziali. Raccomando il ripristino, lasciando al GM l’eventuale distruzione dell’oggetto. Non serve un nuovo comando. Per scambiare i PF la pedina deve già avere PF e massimo, come per le altre forme.
 

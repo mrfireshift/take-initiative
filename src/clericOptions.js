@@ -5,6 +5,15 @@ export const extraClericSpells=Object.freeze([
   "tasha-evoca-celestiale","sunbeam","sunburst","phb2014-parola-del-potere-guarire",
 ]);
 
+export const CLERIC_HARNESS="chierico-sfruttare-il-potere-divino";
+export const CLERIC_CHANNEL="chierico-incanalare-divinita-usi";
+export const clericHarnessPool={
+  id:CLERIC_HARNESS+"-usi",name:"Sfruttare il Potere Divino",owner:{classId:"chierico"},
+  capacity:{type:"by_level",class_id:"chierico"},
+  maximumByClassLevel:Object.fromEntries(Array.from({length:19},(_,i)=>[i+2,i>=16?3:i>=4?2:1])),
+  refresh:[{event:"riposo_lungo",amount:"massimo"}],
+};
+
 const optional={
   classId:"chierico",subclassId:"",collection:"privilegi",source:"tasha",
   sourceLabel:"Calderone Omnicomprensivo di Tasha · opzionale",defaultEnabled:false,
@@ -13,6 +22,12 @@ const optional={
   trackedResourcePoolIds:[],resourceCosts:[],
 };
 export const optionalClericFeatures=[
+  {...optional,id:CLERIC_HARNESS,minimumLevel:2,name:clericHarnessPool.name,activation:{primary:"azione_bonus"},
+    description:"Tocca il simbolo sacro e recita una preghiera. Spendi un uso di Incanalare Divinità per recuperare uno slot fino a metà del bonus di competenza, arrotondata per eccesso. Recuperi gli usi di questa opzione con il riposo lungo.",
+    targeting:{mode:"self",rangeMeters:null,maxTargets:1,excludeSource:false},
+    automationLevel:"assistita",runtimeSupport:{status:"implemented",adapter:"harness",reason:null},
+    trackedResourcePoolIds:[clericHarnessPool.id,CLERIC_CHANNEL],
+    resourceCosts:[{poolId:clericHarnessPool.id,amount:1},{poolId:CLERIC_CHANNEL,amount:1}]},
   {...optional,id:EXTRA_CLERIC,minimumLevel:1,name:"Incantesimi del Chierico aggiuntivi",
     description:"La lista del Chierico include gli otto incantesimi aggiuntivi di Tasha. Per usarli devi prepararli."},
   {...optional,id:CLERIC_VERSATILITY,minimumLevel:4,name:"Versatilità dei Trucchetti",

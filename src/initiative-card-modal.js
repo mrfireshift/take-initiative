@@ -161,6 +161,7 @@ import { syncRangerCompanion } from "./classFeatureRuntime.js";
 import { UA_AWARE, awarenessPanel } from "./rangerRevisedAwareness.js";
 import { revisedAwarenessReport } from "./classFeatureRuntime.js";
 import { rangerSpellStatus, revisedSpellChange } from "./rangerSpells.js";
+import { CLERIC_HARNESS } from "./clericOptions.js";
 import { clericSpellStatus } from "./clericSpells.js";
 import { bardSpellStatus } from "./bardSpells.js";
 import { paladinSpellStatus } from "./paladinSpells.js";
@@ -4787,11 +4788,11 @@ function renderClassFeatures() {
               appendFeatureControl(classFeatureButton("Registra uso al tavolo","Dopo i danni di Punizione Divina. Spendi l’azione bonus e un uso di Incanalare Divinità.",
                 ()=>activateClassFeature({sourceId:item.id,featureId:INSPIRING}),"Punizione Ispiratrice registrata."));
             }
-          } else if (feature.id===HARNESS) {
+          } else if (feature.id===HARNESS || feature.id===CLERIC_HARNESS) {
             const slots=recoverableSlots(profile.characterBuild,state.resources);
             const pools=classFeatureResourceEntries(state,[feature],CLASS_FEATURE_RESOURCE_POOL_BY_ID,profile.characterBuild);
             const available=feature.resourceCosts.every(cost=>pools.some(r=>r.pool.id===cost.poolId && r.current>0));
-            if (available && slots.length && !monkBonusPlan(item,featureTurn,HARNESS)?.reason &&
+            if (available && slots.length && !monkBonusPlan(item,featureTurn,feature.id)?.reason &&
                 !hasEffectiveCondition(getConditionInstances(currentMeta?.conditions || {}),"Incapacitato")) {
               const select=document.createElement("select");
               select.setAttribute("aria-label","Slot da recuperare");
@@ -4800,7 +4801,7 @@ function renderClassFeatures() {
               const label=slots.length===1?"Recupera "+select.options[0].text.toLowerCase():"Recupera slot";
               appendFeatureControl(classFeatureButton(label,"Spendi un uso di Incanalare Divinità",()=>{
                 const slot=slots.find(s=>s.poolId===select.value);
-                return activateClassFeature({sourceId:item.id,featureId:HARNESS,slotLevel:slot.level,slotPact:slot.pact});
+                return activateClassFeature({sourceId:item.id,featureId:feature.id,slotLevel:slot.level,slotPact:slot.pact});
               },"Slot recuperato."));
             }
           } else if (feature.id===BOLSTER) {
@@ -8301,8 +8302,8 @@ function subscribeToSceneStateChanges() {
       Math.floor(Number(metadata?.[`${ID}/state`]?.round) || 1)
     );
     const next=metadata?.[`${ID}/state`] ?? null;
-    const bonusChanged=item && profile?.characterBuild?.some(row=>row.classId==="paladino") &&
-      [HARNESS,INSPIRING,LEGEND,MORTAL_BULWARK].some(id=>monkBonusPlan(item,featureTurn,id)?.reason!==monkBonusPlan(item,next,id)?.reason);
+    const bonusChanged=item && profile?.characterBuild?.some(row=>row.classId==="paladino" || row.classId==="chierico") &&
+      [HARNESS,CLERIC_HARNESS,INSPIRING,LEGEND,MORTAL_BULWARK].some(id=>monkBonusPlan(item,featureTurn,id)?.reason!==monkBonusPlan(item,next,id)?.reason);
     const inspirationChanged=item && profile?.characterBuild?.some(row=>row.classId==="bardo") &&
       (dancingOrderPlan(item,featureTurn)?.next.turnKey!==dancingOrderPlan(item,next)?.next.turnKey ||
         inspirationBlocker(item,featureTurn)!==inspirationBlocker(item,next) ||
