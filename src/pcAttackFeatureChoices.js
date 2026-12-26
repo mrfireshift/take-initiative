@@ -1,4 +1,4 @@
-import { TERROR, SHADOW_LORE, whisperNote } from "./bardWhispers.js";
+import { WHISPER_MANTLE, shadowCount, TERROR, SHADOW_LORE, whisperNote } from "./bardWhispers.js";
 import { majestyForm } from "./bardMajesty.js";
 import { MAJESTY, PERFORMANCE, performanceNote } from "./bardSongs.js";
 import { COLOSSUS, GIANT, STONE, STORM, runeActive } from "./runeKnight.js";
@@ -106,6 +106,20 @@ export function featureChoices(feature,state,context) {
       },{selectionTargets:react,targetLabel:react?"Attaccante":"Su di sé",disabledReason:react?blocked:bonus || ""});
   }
   if(id===MAJESTY && context.item) return majestyForm(state,context);
+  if(id===WHISPER_MANTLE && context.item){
+    const choices=[];
+    if(!remaining && !reactionBlock(reaction)) choices.push(["capture","Cattura ombra · reazione"]);
+    if(active) choices.push(["end","Termina · bonus"]);
+    else if(shadowCount(context.item)) choices.push(["use","Usa ombra · azione"]);
+    if(!choices.length) return {kind:"reference",fields:[],note:remaining || reactionBlock(reaction)};
+    const only=choices.length===1;
+    return choiceForm(only?choices[0][1]:"Conferma",only?[]:[selectChoice("mode","Manto",choices)],
+      "Cattura alla morte di un umanoide entro 9 m. L’ombra resta fino all’uso o al riposo lungo.",
+      (v,actor)=>{
+        const mode=only?choices[0][0]:v.mode;
+        return mode==="end"?{fn:"deactivateClassFeature",args:[actor,active.instanceId,{voluntary:true}]}:activate(actor,{mode});
+      });
+  }
   if([TERROR,SHADOW_LORE].includes(id)){
     if(active) return endForm(active);
     const passed=context.values?.mode==="no-targets";

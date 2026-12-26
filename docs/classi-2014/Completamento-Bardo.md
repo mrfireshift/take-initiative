@@ -55,7 +55,7 @@ La [prova di progressione](../../test/bardProgression.test.js) verifica l’acce
 | BD6c | Completato | Spade. Virtuosismo Difensivo, Mobile e Tagliente. |
 | BD7a | Completato | Sussurri. Lame Psichiche. |
 | BD7b | Completato | Sussurri. Parole di Terrore e Conoscenze dell’Ombra. |
-| BD7c | Aperto | Sussurri. Manto di Sussurri. |
+| BD7c | Completato | Sussurri. Manto di Sussurri. |
 | BD8 | Aperto | Le tre opzioni di Tasha e il Collegio della Creazione. |
 | BD9 | Aperto | Eloquenza. Conservazione e trasmissione del dado, reazioni, usi e slot. |
 | BD10 | Aperto | Audit esteso, controlli delle due versioni, profili, dubbi e registro comune. |
@@ -178,3 +178,11 @@ Il GM conferma l’esito del TS Saggezza in scheda o in Capacità. Anche un succ
 - **Conoscenze dell’Ombra**. Azione, 9 m, otto ore, recupero lungo. Il GM conferma la lingua comune. Chi non sente supera il tiro. Un attacco o un danno del Bardo interrompe il fascino. In Attacchi vale anche per gli alleati riconoscibili dalla fazione sul singolo bersaglio. Un semplice TS non basta. Per effetti risolti fuori console, modifiche dirette ai PF o alleanze che la scena non rappresenta, il GM termina l’effetto se c’è motivo. Il Bardo non apprende il segreto.
 
 [Prove di esito, riposo e interruzione](../../test/bardWhispers.test.js) e [riservatezza](../../test/secretFeature.test.js). Suite e build sulle due versioni. Confronto nel VTT di Sussurri 14, Eloquenza 15/Guerriero 5 e Ladro 11/Mago 9. Verificati la CD e il fallimento con un solo bersaglio.
+
+## BD7c · Manto di Sussurri
+
+Con «Cattura ombra» il GM conferma la morte di un umanoide entro 9 m. La reazione e l’uso si spendono insieme. Il riposo breve rende disponibile un’altra cattura. Il riposo lungo ripristina l’uso e rimuove le ombre conservate, anche nel riposo di gruppo.
+
+«Usa ombra» impiega un’azione e consuma una delle ombre per un travestimento di un’ora. Si può terminare nel proprio turno con un’azione bonus. L’identità, i ricordi comuni, la prova contrapposta con +5 e la scelta dell’ombra da usare sono del tavolo. Il token conserva solo il numero necessario a stabilire se l’azione è possibile.
+
+[Prove di riserva, reazione, riposi e Annulla](../../test/bardWhispers.test.js). Suite e build sulle due versioni. Confronto di Sussurri 14, Eloquenza 15/Guerriero 5 e Ladro 11/Mago 9. Verificate cattura e trasformazione dalla scheda nel VTT.

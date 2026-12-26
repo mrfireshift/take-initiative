@@ -3,7 +3,7 @@ import { warlockPact } from "./warlockPact.js";
 import { STROKE, strokeCheck } from "./rogueLuck.js";
 import { PROTECT, INVEST, REBUKE, pactIntervention } from "./warlockLinks.js";
 import { camouflagePill } from "./rangerCamouflage.js";
-import { TERROR, SHADOW_LORE, WHISPER_BLADES, whisperBladeBlock } from "./bardWhispers.js";
+import { WHISPER_MANTLE, shadowCount, shadowPool, TERROR, SHADOW_LORE, WHISPER_BLADES, whisperBladeBlock } from "./bardWhispers.js";
 import { FLOURISH } from "./bardSwords.js";
 import { COMBAT_INSPIRATION, COUNTERCHARM, PERFORMANCE, MAJESTY, UNBREAKABLE, silenced } from "./bardSongs.js";
 import { SUPERIOR_INSPIRATION, superiorInspiration } from "./bardInspiration.js";
@@ -3519,6 +3519,11 @@ export async function activateClassFeature({
     };
   }
   let { sourceItem, profile } = await loadEnabledClassFeatureSource(sourceId, feature);
+  const captureShadow=feature.id===WHISPER_MANTLE && mode==="capture";
+  if (captureShadow) feature={...feature,name:"Cattura dell’ombra",activation:{primary:"reazione"},trackingMode:"instant",
+    duration:{rounds:null},effectPlan:{kind:"none"},resourceCosts:[{poolId:shadowPool.id,amount:1}]};
+  if (feature.id===WHISPER_MANTLE && !captureShadow && !shadowCount(sourceItem))
+    throw new Error("Non hai un’ombra da usare.");
   if (feature.id===PRIMEVAL) feature=primevalUse(feature,profile,getClassFeatureState(sourceItem),slotLevel,slotPact);
   if (feature.id===PSYCHIC_WHISPERS || feature.id===VEIL) {
     const {hasEffectiveCondition}=await import("./conditionRulesCore.js");
@@ -3946,7 +3951,7 @@ export async function activateClassFeature({
   }
   if (feature.id===COUNTERCHARM && silenced(conditionInstancesForMeta(sourceItem.metadata?.[META_KEY])))
     throw new Error("Non puoi esibirti nel silenzio.");
-  if (presence || feature.id===SHADOW_LORE || feature.id===COUNTERCHARM || (feature.id===GAZE && renewInstanceId) || feature.id===CONQUERING || feature.id===CONQUEROR || feature.id===ANGEL || feature.id===ABJURE || feature.id===ELDER || feature.id===VINES || feature.id===NIMBUS || turnsCreatures(feature.id) || feature.id===WATCHERS_WILL || feature.id===SACRED_WEAPON || feature.id===DIVINE_SENSE || feature.id===TIRELESS || feature.id===HUNTER_SENSE || feature.id===PORTAL || feature.id===PRIMEVAL || feature.id===AWARENESS || feature.id===BOLSTER || feature.id===EYE || feature.id===PANACHE || feature.id===PSYCHIC_WHISPERS || feature.id===VEIL) {
+  if (presence || (feature.id===WHISPER_MANTLE && !captureShadow) || feature.id===SHADOW_LORE || feature.id===COUNTERCHARM || (feature.id===GAZE && renewInstanceId) || feature.id===CONQUERING || feature.id===CONQUEROR || feature.id===ANGEL || feature.id===ABJURE || feature.id===ELDER || feature.id===VINES || feature.id===NIMBUS || turnsCreatures(feature.id) || feature.id===WATCHERS_WILL || feature.id===SACRED_WEAPON || feature.id===DIVINE_SENSE || feature.id===TIRELESS || feature.id===HUNTER_SENSE || feature.id===PORTAL || feature.id===PRIMEVAL || feature.id===AWARENESS || feature.id===BOLSTER || feature.id===EYE || feature.id===PANACHE || feature.id===PSYCHIC_WHISPERS || feature.id===VEIL) {
     if (astralState(sourceItem).blocked && !presence) throw new Error("Non puoi agire mentre sei incapacitato.");
     const next=classActionTurn(sourceItem,turnState.state,feature.id);
     if (next) {
@@ -4137,6 +4142,11 @@ export async function activateClassFeature({
   }
   const reaction = classFeatureReactionSpend(backlash ? getClassFeatureDefinition(UNSTABLE) : feature,
     currentById.get(sourceItem.id) || sourceItem, turnState.state, spendReaction);
+  if (captureShadow) {
+    const {creatureCanReact}=await import("./reactionCandidatesCore.js");
+    if (!spendReaction || reaction.alreadyUsed || !creatureCanReact(currentById.get(sourceId)))
+      throw new Error("Serve una reazione disponibile per catturare l’ombra.");
+  }
   if (feature.id===GLORIOUS) {
     const {creatureCanReact}=await import("./reactionCandidatesCore.js");
     if (!spendReaction || reaction.alreadyUsed || !creatureCanReact(currentById.get(sourceId)))
@@ -4217,6 +4227,12 @@ export async function activateClassFeature({
     instancesByTarget[id].push(companionDodge(bond));
     metadataPatches.push({id,fields:Object.fromEntries(["hpMax","initiativeCard","actorProfileId","conditions","creatureType","challengeRating"].map(field=>
       [field,{mode:"assert",expected:metadataFieldExpectation(meta,field)}]))});
+  }
+  if (feature.id===WHISPER_MANTLE) {
+    const meta=sourceItem.metadata[META_KEY];
+    metadataPatches[0].fields.whisperShadows={mode:"set",expected:metadataFieldExpectation(meta,"whisperShadows"),
+      value:shadowCount(sourceItem)+(captureShadow?1:-1)};
+    if (captureShadow) metadataPatches[0].fields.conditions={mode:"assert",expected:metadataFieldExpectation(meta,"conditions")};
   }
   if (remainingTrinkets) Object.assign(metadataPatches[0].fields,trinketPatch(sourceItem,remainingTrinkets).fields);
   if (actionPatch) metadataPatches[0].fields.pcAttackState=actionPatch;
@@ -4384,7 +4400,7 @@ export async function activateClassFeature({
       ...(endsCamouflage?{camouflageAction:{actor:sourceItem.id,pill:endsCamouflage.id}}:{}),
       ...(command?{sceneMetadataPreconditions:command.checks}:{}),
       ...(lastStand?{sceneMetadataPreconditions:lastStand.sceneMetadataPreconditions}:{}),
-      ...(backlash || stone || reckless || presence || actionPatch || (feature.id===TWIST && turnState.turnKey) || ([FORM,HUNT].includes(feature.id) && turnState.turnKey) || (feature.id===PROTECTORS && turnState.turnKey) || (feature.id===WOLF_TRIP && monk) || (autoActivateParentFeatureId && turnState.turnKey) || ([UNBREAKABLE,BARDIC_INSPIRATION_FEATURE_ID,"barbaro-ira",ZEALOUS,AIM,STUDY,ELEGANT,GHOST_WALK,PLANAR,ETHEREAL,PREY,TIDE].includes(feature.id) && monk) ? {sceneMetadataPreconditions:["round","current"].map(field=>({key:STATE_KEY,field,value:turnState.state[field]}))}:{}),
+      ...(backlash || stone || reckless || presence || (captureShadow && turnState.turnKey) || actionPatch || (feature.id===TWIST && turnState.turnKey) || ([FORM,HUNT].includes(feature.id) && turnState.turnKey) || (feature.id===PROTECTORS && turnState.turnKey) || (feature.id===WOLF_TRIP && monk) || (autoActivateParentFeatureId && turnState.turnKey) || ([UNBREAKABLE,BARDIC_INSPIRATION_FEATURE_ID,"barbaro-ira",ZEALOUS,AIM,STUDY,ELEGANT,GHOST_WALK,PLANAR,ETHEREAL,PREY,TIDE].includes(feature.id) && monk) ? {sceneMetadataPreconditions:["round","current"].map(field=>({key:STATE_KEY,field,value:turnState.state[field]}))}:{}),
       targetIds: itemIds,
       metadataPatches,
       sceneEpoch: originEpoch,
@@ -4521,13 +4537,13 @@ export async function deactivateClassFeature(sourceId, instanceId, { automatic =
   let bonus = null, turn;
   if (voluntary) {
     const id=removedEntries.find(i=>i.instanceId===instanceId)?.featureId;
-    if (!["barbaro-ira",GHOST_WALK,ETHEREAL].includes(id)) throw new Error("Capacità non attiva.");
+    if (!["barbaro-ira",GHOST_WALK,ETHEREAL,WHISPER_MANTLE].includes(id)) throw new Error("Capacità non attiva.");
     turn = (await currentTurnState()).state;
     if (id===ETHEREAL) {
       if (astralState(sourceItem).blocked) throw new Error("Non puoi agire mentre sei incapacitato.");
       const next=classActionTurn(sourceItem,turn,id);
       if (next) bonus={next};
-    } else bonus = monkBonusPlan(sourceItem,turn,id);
+    } else bonus = monkBonusPlan(sourceItem,turn,id===WHISPER_MANTLE?id+"-end":id);
     if (bonus?.reason) throw new Error(bonus.reason);
   }
   let armor=null;
@@ -4965,6 +4981,12 @@ function trinketPatch(item,tokens) {
   }};
 }
 
+function shadowRest(item,longRest) {
+  if (!longRest || !shadowCount(item)) return [];
+  return [{id:item.id,fields:{whisperShadows:{mode:"set",value:0,
+    expected:metadataFieldExpectation(item.metadata[META_KEY],"whisperShadows")}}}];
+}
+
 function companionRest(item,profile,longRest) {
   if (!longRest || soulTrinkets(item.metadata?.[META_KEY]).length) return [];
   const enabled=getEnabledClassFeatures(profile);
@@ -5072,7 +5094,7 @@ async function resetCharacterResources(sourceId, { shortRest = false, meditated,
   // A short rest restores the pools that come back with it at the character's level (Pact Magic, ki, Channel
   // Divinity...); the long rest, every pool.
   const pools = restPools(sourceItem, profile, shortRest, meditated);
-  const metadataPatches=[...resetRageSave(sourceItem),...companionRest(sourceItem,profile,!shortRest),...primalRest(sourceItem,longRest),...redemptionRest(sourceItem,longRest)];
+  const metadataPatches=[...resetRageSave(sourceItem),...companionRest(sourceItem,profile,!shortRest),...shadowRest(sourceItem,longRest),...primalRest(sourceItem,longRest),...redemptionRest(sourceItem,longRest)];
   const prey=endPrey(getClassFeatureState(sourceItem));
   const reset=pools.length || prey.endPreyIds.length;
   const endSoul=[...soulRest(sourceItem),...prey.operations,...(shortRest?tirelessRest(sourceItem,profile,metadataPatches):[])];
@@ -5115,7 +5137,7 @@ export async function takeGroupRest({ sourceIds = [], longRest = false, recovere
     if (!groupRestBenefits(member, longRest)) continue;
     const item = itemsById.get(member.id);
     const profile = getInitiativeCard(item);
-    metadataPatches.push(...resetRageSave(item),...companionRest(item,profile,longRest),...primalRest(item,longRest),...redemptionRest(item,longRest));
+    metadataPatches.push(...resetRageSave(item),...companionRest(item,profile,longRest),...shadowRest(item,longRest),...primalRest(item,longRest),...redemptionRest(item,longRest));
     const prey=endPrey(getClassFeatureState(item));
     wards.push(...soulRest(item),...prey.operations);
     if (!longRest) wards.push(...tirelessRest(item,profile,metadataPatches));

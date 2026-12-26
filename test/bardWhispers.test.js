@@ -3,10 +3,10 @@ import assert from "node:assert/strict";
 import {reset,cleanup,token,apply,damage,meta,items,sdk,history} from "../test-support/sharedHpHarness.js";
 import {currentSceneEpoch} from "../src/sceneEpoch.js";
 import {ID} from "../src/constants.js";
-import {WHISPERS_COLLEGE,WHISPER_BLADES,TERROR,SHADOW_LORE} from "../src/bardWhispers.js";
+import {WHISPERS_COLLEGE,WHISPER_BLADES,TERROR,SHADOW_LORE,WHISPER_MANTLE,shadowCount,shadowPool} from "../src/bardWhispers.js";
 import {getClassFeatureDefinition} from "../src/classFeatureCatalog.js";
 const {pcAttackFeatureForm,pcAttackFeatureRequest}=await import("../src/pcAttackFeatureFormCore.js");
-const {activateClassFeature,shortRestClassFeatureResources,resetClassFeatureResources,adjustClassFeatureResource}=await import("../src/classFeatureRuntime.js");
+const {activateClassFeature,deactivateClassFeature,takeGroupRest,shortRestClassFeatureResources,resetClassFeatureResources,adjustClassFeatureResource}=await import("../src/classFeatureRuntime.js");
 const {pcAttackLinkEnds,buildPcAttackMutation,pcAttackActivationOptions}=await import("../src/pcAttackCore.js");
 const {runEffectsMutation,requireAppliedEffectsMutation}=await import("../src/effectsMutations.js");
 test.after(cleanup);
@@ -98,6 +98,63 @@ test("BD7b · Conoscenze finisce per attacchi e danni del Bardo o di un alleato,
   assert.ok(!ends(token("e",{attitude:"enemy"}),{attackRoll:true,damaged:true}));
   requireAppliedEffectsMutation(await apply([damage("a",1)]));
   assert.ok(effect(SHADOW_LORE));
+});
+
+const mantle=mode=>activateClassFeature({sourceId:"b",featureId:WHISPER_MANTLE,mode});
+const reserve=()=>meta("b").classFeatureState?.resources?.[shadowPool.id]?.current??1;
+const disguise=()=>meta("b").classFeatureState?.instances?.find(i=>i.featureId===WHISPER_MANTLE);
+const available=()=>shadowCount(items[0]);
+
+test("BD7c · cattura e travestimento in momenti diversi. Annulla ricostruisce ombra, uso e reazione",async()=>{
+  const {hasReactionUsed}=await import("../src/reactionTrackerCore.js");
+  await setup(6);
+  await assert.rejects(mantle("use"),/ombra/);
+  const feature=getClassFeatureDefinition(WHISPER_MANTLE);
+  const form=pcAttackFeatureForm(feature,{},{item:items[0],card:profile(6),turnState:turn});
+  assert.match(form.label,/Cattura/);
+  const request=pcAttackFeatureRequest(feature,form,{},{sourceId:"b"});
+  await activateClassFeature(request.params);
+  assert.deepEqual([reserve(),available(),!!disguise(),hasReactionUsed(meta("b").conditions)],[0,1,false,true]);
+  await assert.rejects(mantle("capture"));
+  await mantle("use");
+  assert.deepEqual([reserve(),available(),!!disguise(),meta("b").pcAttackState?.monkTurn?.actionFeature],[0,0,true,WHISPER_MANTLE]);
+  const instance=meta("b").conditions.instances.find(c=>c.effectId===WHISPER_MANTLE);
+  assert.equal(instance.expiry.remaining,600);
+  await deactivateClassFeature("b",disguise().instanceId,{voluntary:true});
+  assert.equal(meta("b").pcAttackState.monkTurn.bonus,"endShadow");
+  assert.ok(!disguise());
+  await undo();
+  assert.ok(disguise());
+  await undo();
+  assert.deepEqual([reserve(),available(),!!disguise()],[0,1,false]);
+  await undo();
+  assert.deepEqual([reserve(),available(),hasReactionUsed(meta("b").conditions)],[1,0,false]);
+});
+
+test("BD7c · cattura fuori turno, una per riposo, conserva le ombre fino al riposo lungo",async()=>{
+  await setup(6);
+  await sdk.scene.setMetadata({[ID+"/state"]:{...turn,current:1}});
+  await mantle("capture");
+  await assert.rejects(mantle("use"),/turno/);
+  await shortRestClassFeatureResources("b");
+  assert.deepEqual([reserve(),available()],[1,1]);
+  await assert.rejects(mantle("capture"),/reazione/);
+  await sdk.scene.setMetadata({[ID+"/state"]:{order:[],round:1,current:0}});
+  requireAppliedEffectsMutation(await apply([{type:"effects:tick-boundaries",targetIds:["b"],
+    boundaries:[{phase:"start",actorId:"b",turnKey:"3:0:b"}]}]));
+  await mantle("capture");
+  assert.deepEqual([reserve(),available()],[0,2]);
+  await mantle("use");
+  assert.equal(available(),1);
+  await resetClassFeatureResources("b",{longRest:true});
+  assert.deepEqual([reserve(),available()],[1,0]);
+});
+
+test("BD7c · il riposo lungo del gruppo elimina l’ombra inutilizzata",async()=>{
+  await setup(6);
+  await mantle("capture");
+  await takeGroupRest({sourceIds:["b"],longRest:true});
+  assert.deepEqual([reserve(),available()],[1,0]);
 });
 
 test("BD7a · progressione delle Lame, bersaglio e turno del Bardo",async()=>{

@@ -194,7 +194,7 @@ import { companionSave, COMPANION as RANGER_COMPANION, TRAINING as BEAST_TRAININ
 import { monkBonusPlan } from "./monkTurn.js";
 import { creatureCanReact } from "./reactionCandidatesCore.js";
 import { oathCapstone, fifthSlot, legendReaction } from "./paladinCapstone.js";
-import { TERROR, SHADOW_LORE, whisperNote } from "./bardWhispers.js";
+import { WHISPER_MANTLE, shadowCount, shadowPool, TERROR, SHADOW_LORE, whisperNote } from "./bardWhispers.js";
 import { GUARD as SWORD_GUARD } from "./bardSwords.js";
 import { COMBAT_INSPIRATION, COUNTERCHARM, MANTLE, MAJESTY, UNBREAKABLE, PERFORMANCE, performanceNote } from "./bardSongs.js";
 import { countercharmBlocker, inspirationBlocker, SUPERIOR_INSPIRATION, superiorInspiration } from "./bardInspiration.js";
@@ -4016,6 +4016,9 @@ function renderClassFeatures() {
         if (isGM && feature?.id===ETHEREAL)
           row.append(classFeatureButton("Rientra · azione","Termina la forma prima della fine del turno",
             ()=>deactivateClassFeature(item.id,instance.instanceId,{voluntary:true}),"Passo Etereo terminato."));
+        if (isGM && feature?.id===WHISPER_MANTLE)
+          row.append(classFeatureButton("Termina · bonus","Termina il travestimento nel tuo turno",
+            ()=>deactivateClassFeature(item.id,instance.instanceId,{voluntary:true}),"Travestimento terminato."));
         if (isGM && feature?.id===GHOST_WALK)
           row.append(classFeatureButton("Fine Cammino · bonus","Termina la forma nel tuo turno",
             ()=>deactivateClassFeature(item.id,instance.instanceId,{voluntary:true}),"Cammino Fantasma terminato."));
@@ -4611,6 +4614,13 @@ function renderClassFeatures() {
             appendFeatureControl(knackControls(profile,(psiCheck,total)=>classFeatureButton("Spendi un dado",
               "Conferma la riuscita della prova e spendi un dado psionico.",
               ()=>activateClassFeature({sourceId:item.id,featureId:KNACK,psiCheck}),"Abilità Psicorinforzata · totale "+total+".")));
+        } else if (isGM && feature.id===WHISPER_MANTLE) {
+          if (state.resources?.[shadowPool.id]?.current!==0 && creatureCanReact(item))
+            appendFeatureControl(classFeatureButton("Cattura ombra · reazione","Conferma la morte di un umanoide entro 9 m.",
+              ()=>activateClassFeature({sourceId:item.id,featureId:WHISPER_MANTLE,mode:"capture"}),"Ombra catturata."));
+          if (shadowCount(item) && !active.some(i=>i.featureId===WHISPER_MANTLE))
+            appendFeatureControl(classFeatureButton("Usa ombra · azione","Assumi l’aspetto dell’umanoide.",
+              ()=>activateClassFeature({sourceId:item.id,featureId:WHISPER_MANTLE,mode:"use"}),"Travestimento attivo."));
         } else if (isGM && feature.id===GHOST_WALK) {
           const spent=state?.resources?.[ghostPool.id]?.current===0;
           const tokens=soulTrinkets(item.metadata?.[META_KEY]);

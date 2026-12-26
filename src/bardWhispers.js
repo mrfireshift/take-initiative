@@ -5,6 +5,13 @@ import { initiativeTurnCreatureId } from "./reactionTrackerCore.js";
 export const WHISPERS_COLLEGE="bardo-collegio-dei-sussurri";
 export const WHISPER_BLADES=WHISPERS_COLLEGE+"-lame-psichiche";
 
+export const WHISPER_MANTLE=WHISPERS_COLLEGE+"-manto-di-sussurri";
+export const shadowPool={id:WHISPER_MANTLE+"-usi",name:"Cattura dell’ombra",capacity:{type:"fixed",value:1,class_id:"bardo"},
+  maximumByClassLevel:{"6":1},refresh:[{event:"riposo_breve",amount:"massimo"},{event:"riposo_lungo",amount:"massimo"}]};
+export const shadowCount=item=>{
+  const n=item?.metadata?.[ID+"/meta"]?.whisperShadows;
+  return Number.isSafeInteger(n) && n>0 ? n : 0;
+};
 export const TERROR=WHISPERS_COLLEGE+"-parole-di-terrore";
 export const SHADOW_LORE=WHISPERS_COLLEGE+"-conoscenze-dell-ombra";
 
@@ -26,6 +33,11 @@ export function whisperEnds(target,attacker,{attackRoll=false,damaged=false,alli
 }
 
 export function whisperFeature(feature) {
+  if (feature.id===WHISPER_MANTLE) {
+    const detail="Per 1 ora assumi le sembianze dell’umanoide e accedi ai suoi ricordi comuni. Inganno +5 contro Intuizione. Puoi terminare con un’azione bonus.";
+    return {...feature,trackedResourcePoolIds:[shadowPool.id],effectPlan:{...feature.effectPlan,detail},
+      description:"Cattura con la reazione l’ombra di un umanoide che muore entro 9 m. La conservi fino all’uso o al riposo lungo. "+detail};
+  }
   if (feature.id===TERROR) return {...feature,activation:{primary:"1 minuto"},
     description:"Per 1 ora teme te o una creatura che scegli. La paura finisce se viene attaccato o danneggiato o se vede accadere lo stesso a un alleato.",
     effectPlan:{...feature.effectPlan,mechanics:{...feature.effectPlan.mechanics,endsOnDamage:true}}};
