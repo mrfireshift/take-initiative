@@ -3,6 +3,7 @@ import { warlockPact } from "./warlockPact.js";
 import { STROKE, strokeCheck } from "./rogueLuck.js";
 import { PROTECT, INVEST, REBUKE, pactIntervention } from "./warlockLinks.js";
 import { camouflagePill } from "./rangerCamouflage.js";
+import { MAGICAL_INSPIRATION, magicDieNote } from "./bardOptions.js";
 import { WHISPER_MANTLE, shadowCount, shadowPool, TERROR, SHADOW_LORE, WHISPER_BLADES, whisperBladeBlock } from "./bardWhispers.js";
 import { FLOURISH } from "./bardSwords.js";
 import { COMBAT_INSPIRATION, COUNTERCHARM, PERFORMANCE, MAJESTY, UNBREAKABLE, silenced } from "./bardSongs.js";
@@ -2097,24 +2098,17 @@ function featureWithEloquenceInfallibleReminder(feature, profile) {
   ].includes(String(feature?.id || "").trim())) {
     return feature;
   }
-  if (feature.id===BARDIC_INSPIRATION_FEATURE_ID && getEnabledClassFeatures(profile).some(f=>f.id===COMBAT_INSPIRATION)) {
-    return {...feature,effectPlan:{...feature.effectPlan,
-      detail:feature.effectPlan.detail+" Puoi usare il dado anche sui danni di un’arma o, con la tua reazione, sulla CA contro un attacco."}};
-  }
-  if (!eloquenceInfallibleEnabled(profile)) return feature;
-  const basePlan = feature?.effectPlan && typeof feature.effectPlan === "object"
-    ? feature.effectPlan
-    : {};
-  const reminder = "Se il tiro fallisce, conserva il dado; rimuovi l'etichetta soltanto quando il dado è consumato con successo o scade.";
-  const baseDetail = String(basePlan.detail || feature?.name || "").trim();
-  if (baseDetail.includes(reminder)) return feature;
-  return {
-    ...feature,
-    effectPlan: {
-      ...basePlan,
-      detail: `Ispirazione Bardica d6/d8/d10/d12: usa dopo il d20 e prima dell'esito su prova, attacco o TS. ${reminder}`,
-    },
-  };
+  const enabled=getEnabledClassFeatures(profile);
+  const magic=enabled.some(f=>f.id===MAGICAL_INSPIRATION);
+  const valor=feature.id===BARDIC_INSPIRATION_FEATURE_ID && enabled.some(f=>f.id===COMBAT_INSPIRATION);
+  const keep=eloquenceInfallibleEnabled(profile);
+  if (!magic && !valor && !keep) return feature;
+  // The condition detail is limited to 240 characters, including optional uses.
+  const detail=["Dopo il d20 e prima dell’esito di prova, attacco o TS.",
+    keep && "Se il tiro fallisce conserva il dado.",
+    valor && "Anche sui danni di un’arma o, con reazione, sulla CA contro un attacco.",
+    magic && magicDieNote].filter(Boolean).join(" ");
+  return {...feature,effectPlan:{...feature.effectPlan,detail}};
 }
 
 async function preflightBardicInspirationTarget(feature, targetIds, characterBuild = []) {

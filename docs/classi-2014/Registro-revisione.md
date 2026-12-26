@@ -19,7 +19,7 @@ Confrontare il catalogo con PHB 2014, Xanathar e Tasha distinguendo opzioni, ver
 | Ladro | [L0–L10](Completamento-Ladro.md) conclusi. Nove archetipi e 180 profili verificati. |
 | Ranger | [R0–R12](Completamento-Ranger.md) conclusi. Verificati 7 archetipi, 84 voci e 140 profili. |
 | Paladino | [P0–P10](Completamento-Paladino.md) conclusi. Sette giuramenti, 62 voci, 70 concessioni di incantesimi e 140 profili verificati. |
-| Bardo | [BD0–BD7c](Completamento-Bardo.md) conclusi. Verificati privilegi comuni, Sapienza, Valore, Incanto, Spade e Sussurri. Prossimo lotto BD8, opzioni di Tasha e Creazione. |
+| Bardo | [BD0–BD8a](Completamento-Bardo.md) conclusi. Verificati privilegi comuni, Sapienza, Valore, Incanto, Spade, Sussurri e opzioni di Tasha. Prossimo lotto BD8b, Granello di Potenziale. |
 | Chierico | Verificare domini, Incanalare Divinità, distruzione dei non morti e riposi. |
 | Druido | Verificare Forma Selvatica, circoli e recuperi. |
 | Stregone | Verificare conversioni di slot e varianti di Metamagia al lancio. |

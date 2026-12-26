@@ -27,6 +27,22 @@ const uses=()=>meta("b").classFeatureState?.resources?.[pool]?.current;
 const undo=async()=>history.undoHistoryThrough((await history.getHistoryEntries()).at(-1).id,{sceneEpoch:currentSceneEpoch()});
 const condition=(id,name)=>{meta(id).conditions={instances:name?[{condition:name,id:"status",active:true}]:[]};};
 
+test("BD8a · Ispirazione Magica sul dado consegnato, senza duplicare la risorsa del Valore",async()=>{
+  for(const on of [false,true]){
+    await setup(6);
+    const card=meta("b").initiativeCard;
+    card.characterBuild[0].subclassId="bardo-collegio-del-valore";
+    card.classFeaturesConfigured=true;
+    card.enabledClassFeatureIds=[die,"bardo-collegio-del-valore-ispirazione-in-combattimento",...(on?["bardo-ispirazione-magica"]:[])];
+    await grant("a");
+    const instances=meta("a").conditions.instances.filter(c=>c.effectId===die);
+    assert.equal(instances.length,1);
+    assert.equal(instances[0].effectDetail.includes("un solo bersaglio"),on);
+    assert.ok(instances[0].effectDetail.includes("CA contro un attacco"));
+    assert.equal(uses(),2);
+  }
+});
+
 test("BD1 · turno, capacità di agire, udito e distanza prima della spesa",async()=>{
   await setup(5,1);
   await assert.rejects(grant("a"),/turno/);

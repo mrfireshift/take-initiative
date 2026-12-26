@@ -56,7 +56,10 @@ La [prova di progressione](../../test/bardProgression.test.js) verifica l’acce
 | BD7a | Completato | Sussurri. Lame Psichiche. |
 | BD7b | Completato | Sussurri. Parole di Terrore e Conoscenze dell’Ombra. |
 | BD7c | Completato | Sussurri. Manto di Sussurri. |
-| BD8 | Aperto | Le tre opzioni di Tasha e il Collegio della Creazione. |
+| BD8a | Completato | Opzioni di Tasha. Lista ampliata, Ispirazione Magica e Versatilità Bardica. |
+| BD8b | Aperto | Creazione. Granello di Potenziale. |
+| BD8c | Aperto | Creazione. Compimento e Crescendo Creativo. |
+| BD8d | Aperto | Creazione Animata. Slot, durata e comando. |
 | BD9 | Aperto | Eloquenza. Conservazione e trasmissione del dado, reazioni, usi e slot. |
 | BD10 | Aperto | Audit esteso, controlli delle due versioni, profili, dubbi e registro comune. |
 
@@ -186,3 +189,13 @@ Con «Cattura ombra» il GM conferma la morte di un umanoide entro 9 m. La reazi
 «Usa ombra» impiega un’azione e consuma una delle ombre per un travestimento di un’ora. Si può terminare nel proprio turno con un’azione bonus. L’identità, i ricordi comuni, la prova contrapposta con +5 e la scelta dell’ombra da usare sono del tavolo. Il token conserva solo il numero necessario a stabilire se l’azione è possibile.
 
 [Prove di riserva, reazione, riposi e Annulla](../../test/bardWhispers.test.js). Suite e build sulle due versioni. Confronto di Sussurri 14, Eloquenza 15/Guerriero 5 e Ladro 11/Mago 9. Verificate cattura e trasformazione dalla scheda nel VTT.
+
+## BD8a · Opzioni di Tasha
+
+Le tre opzioni si abilitano separatamente d’accordo con il GM. I profili esistenti le lasciano disattivate.
+
+- Al 1° la lista ampliata ammette 15 incantesimi aggiuntivi nel libro. Impararli richiede ancora una scelta e rispettare il livello massimo. Il supporto al lancio resta quello della singola magia. Per Magia da Battaglia si riconoscono anche le aggiunte apprese come Bardo.
+- Dal 2° Ispirazione Magica è ricordata sul dado concesso. Si include il risultato fisico nelle cure o nei danni per un solo bersaglio dell’incantesimo lanciato dal destinatario e si conferma «Dado speso». La riserva è già stata pagata. I promemoria di Valore ed Eloquenza restano leggibili entro il limite della condizione.
+- Al 4°, 8°, 12°, 16° e 19° Versatilità Bardica permette di sostituire un trucchetto nel libro o cambiare un’abilità con Maestria sulla scheda personale. Nessuna registrazione separata delle abilità.
+
+[Prove di accesso e lista](../../test/bardSpells.test.js) e [dado del Valore](../../test/bardInspirationTurn.test.js). Suite e build sulle due versioni. Confronto nel VTT con Sapienza 6, Eloquenza 14/Mago 6 e Ladro 11/Mago 9. Verificati Comando e le tre opzioni isolate sul primo personaggio.

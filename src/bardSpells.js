@@ -2,6 +2,7 @@ import { getEnabledClassFeatures } from "./classFeatureCatalog.js";
 import { getSpellDefinition } from "./spells-srd.js";
 import { sanitizeSpellbook } from "./spellbookCore.js";
 import { spellbookCasters } from "./spellSlotCore.js";
+import { EXTRA_BARD, extraBardSpells } from "./bardOptions.js";
 import { bardSpells } from "./bardSpellIds.js";
 
 const known=[0,4,5,6,7,8,9,10,11,12,14,15,15,16,18,19,19,20,22,22,22];
@@ -14,7 +15,8 @@ export function knownBardSpell(profile,id) {
   const origin=book.classBySpell?.[id];
   if (origin) return origin==="bardo";
   // A shared book with unknown provenance can still be confirmed at the table.
-  return spellbookCasters(profile.characterBuild).length===1 && !book.manualIds?.includes(id) && bardSpells.includes(id);
+  return spellbookCasters(profile.characterBuild).length===1 && !book.manualIds?.includes(id) &&
+    (bardSpells.includes(id) || extraBardSpells.includes(id) && access(profile)?.extra===true);
 }
 
 const lore="bardo-collegio-della-sapienza-segreti-magici-aggiuntivi";
@@ -27,7 +29,7 @@ function access(profile) {
   if (!level) return null;
   const enabled=new Set(getEnabledClassFeatures(profile).map(f=>f.id));
   if (!enabled.has("bardo-incantesimi")) return null;
-  return {level,tiers:[6,10,14,18].filter(n=>level>=n && enabled.has(n===6?lore:secrets))};
+  return {level,extra:enabled.has(EXTRA_BARD),tiers:[6,10,14,18].filter(n=>level>=n && enabled.has(n===6?lore:secrets))};
 }
 
 function secretChoices(book,tiers) {
@@ -70,7 +72,7 @@ export function bardSpellStatus(profile) {
     if (((shared || book.classBySpell?.[id]) && book.classBySpell?.[id]!=="bardo") || book.manualIds?.includes(id)) continue;
     if (spell.level===0) cantrips++;
     else count++;
-    if (!bardSpells.includes(id)) outside.push(spell.displayName);
+    if (!bardSpells.includes(id) && !(bard.extra && extraBardSpells.includes(id))) outside.push(spell.displayName);
     if (spell.level>maximum(level)) tooHigh.push(spell.displayName);
   }
   if (cantrips>(level>=10?4:level>=4?3:2)) warnings.push("Troppi trucchetti da Bardo.");
