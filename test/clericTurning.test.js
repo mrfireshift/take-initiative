@@ -8,6 +8,101 @@ import {CLERIC_CHANNEL} from "../src/clericOptions.js";
 const {activateClassFeature}=await import("../src/classFeatureRuntime.js");
 const {creatureCanReact}=await import("../src/reactionCandidatesCore.js");
 test.after(cleanup);
+
+const {inspectUndead}=await import("../src/classFeatureRuntime.js");
+const {destroyLimit}=await import("../src/clericOptions.js");
+const {getClassFeatureDefinition}=await import("../src/classFeatureCatalog.js");
+const {pcAttackFeatureForm,pcAttackFeatureRequest}=await import("../src/pcAttackFeatureFormCore.js");
+const confirmed=(preview,targetIds=["a","b"],values={})=>activateClassFeature({sourceId:"c",featureId:TURN_UNDEAD,
+  mode:"failed-targets",targetIds,undead:{preview,values}});
+test("CH3b · il limite segue il Chierico anche multiclasse",()=>{
+  for (const [level,limit] of [[4,null],[5,.5],[7,.5],[8,1],[10,1],[11,2],[13,2],[14,3],[16,3],[17,4],[20,4]]) {
+    assert.equal(destroyLimit({characterBuild:[{classId:"mago",level:20-level},{classId:"chierico",level}]}),limit);
+  }
+});
+test("CH3b · distruzione senza danni, superstite scacciato, una sola spesa e Annulla",async()=>{
+  await setup();
+  meta("a").initiativeCard={monster:{cr:"1/2"}};
+  meta("a").tempHp=12;
+  meta("b").challengeRating=1;
+  const previous=(await history.getHistoryEntries()).length;
+  const preview=await inspectUndead("c",["a","b"]);
+  assert.deepEqual(preview.rows.map(r=>r.outcome),["destroy","turn"]);
+  assert.equal(preview.choices.length,0);
+  assert.ok(!meta("c").pcAttackState);
+  const {instance}=await confirmed(preview);
+  assert.equal(meta("a").hp,0);
+  assert.equal(meta("a").hpMax,400);
+  assert.ok(!meta("a").tempHp);
+  assert.ok(!turned("a") && turned("b"));
+  assert.deepEqual(instance.targetIds,["b"]);
+  assert.ok(meta("a").conditions?.instances?.some(c=>c.condition==="Morto"),JSON.stringify(meta("a").conditions));
+  assert.equal(meta("c").classFeatureState.resources[CLERIC_CHANNEL].current,1);
+  assert.equal((await history.getHistoryEntries()).length,previous+1);
+  assert.equal(meta("c").pcAttackState.monkTurn.actionFeature,TURN_UNDEAD);
+  await undo();
+  assert.equal(meta("a").hp,300);
+  assert.equal(meta("a").tempHp,12);
+  assert.ok(!turned("b") && !meta("c").pcAttackState);
+});
+
+test("CH3b · console, GS mancante e conferma esplicita, nessun effetto residuo se tutti distrutti",async()=>{
+  await setup();
+  meta("b").challengeRating=0;
+  const feature=getClassFeatureDefinition(TURN_UNDEAD);
+  const values={mode:"failed-targets"};
+  const context={card:meta("c").initiativeCard,values};
+  const targets={sourceId:"c",targetIds:["a","b"]};
+  const request=()=>pcAttackFeatureRequest(feature,pcAttackFeatureForm(feature,{},{...context}),values,targets);
+  const scan=request();
+  assert.equal(scan.fn,"inspectUndead");
+  context.inspection=await inspectUndead(...scan.args);
+  assert.equal(context.inspection.choices.length,1);
+  values.destroy0=true;
+  await activateClassFeature(request().params);
+  assert.equal(meta("a").hp,0);
+  assert.equal(meta("b").hp,0);
+  assert.ok(!meta("c").classFeatureState.instances?.some(i=>i.featureId===TURN_UNDEAD) && !turned("c") && !turned("a"));
+  await undo();
+  await confirmed(await inspectUndead("c",["a","b"]));
+  assert.ok(turned("a") && meta("a").hp===300);
+});
+
+test("CH3b · selezione, GS, PF, turno e collegamenti obsoleti non spendono nulla",async()=>{
+  await setup();
+  meta("a").challengeRating=0;
+  const preview=await inspectUndead("c",["a","b"]);
+  await assert.rejects(confirmed(preview,["a"]),/verifica/);
+  meta("a").challengeRating=1;
+  await assert.rejects(confirmed(preview),/verifica/);
+  meta("a").challengeRating=0;
+  meta("a").hp=12;
+  await assert.rejects(confirmed(preview),/verifica/);
+  meta("a").hp=300;
+  meta("other").sharedHpSourceId="a";
+  await assert.rejects(confirmed(preview),/condivisi/);
+  delete meta("other").sharedHpSourceId;
+  await sdk.scene.setMetadata({[ID+"/state"]:{...turnState,round:2}});
+  await assert.rejects(confirmed(preview),/verifica/);
+  assert.equal(meta("a").hp,300);
+  assert.ok(!meta("c").pcAttackState && !turned("b"));
+});
+
+test("CH3b · PG, tipo ignoto e opzione disattivata",async()=>{
+  await setup();
+  meta("a").attitude="pc";
+  meta("a").challengeRating=0;
+  delete meta("b").creatureType;
+  meta("b").challengeRating=0;
+  const preview=await inspectUndead("c",["a","b"]);
+  assert.deepEqual(preview.rows.map(r=>r.outcome),["turn","ask"]);
+  Object.assign(meta("c").initiativeCard,{classFeaturesConfigured:true,enabledClassFeatureIds:[TURN_UNDEAD]});
+  await assert.rejects(confirmed(preview),/Distruggere/);
+  assert.equal(meta("a").hp,300);
+  await setup(4);
+  await assert.rejects(inspectUndead("c",["a"]),/Distruggere/);
+});
+
 const turnState={order:["c","a","b"],current:0,round:1};
 const setup=async(level=6)=>{
   const initiativeCard={characterBuild:[{classId:"chierico",level}],abilityModifiers:{wis:3,cha:0}};

@@ -210,6 +210,7 @@ import { BLESSED, blessedCantrips, clericCantrips, HARNESS, recoverableSlots } f
 import { CONQUERING } from "./paladinConquest.js";
 import { ABJURE } from "./paladinVengeance.js";
 import { VINES } from "./paladinAncients.js";
+import { DESTROY_UNDEAD } from "./clericOptions.js";
 import { turningNote, paladinSpellDC } from "./paladinTurning.js";
 import { TABLE_WEAPON, sacredWeaponOptions } from "./sacredWeapon.js";
 import { protectedSave } from "./paladinAura.js";
@@ -3394,6 +3395,39 @@ function buildTurnCreaturesControls(feature, { legacyTurnUndead = false } = {}) 
     `Uso di ${feature.name} consumato senza etichette.`,
     remaining === 0,
   );
+  if (legacyTurnUndead && getEnabledClassFeatures(profile).some(f=>f.id===DESTROY_UNDEAD)) {
+    const scan=document.createElement("button");
+    scan.type="button";
+    scan.textContent="Verifica fallimenti";
+    scan.disabled=classFeatureMutating || remaining===0;
+    scan.onclick=async()=>{
+      scan.disabled=true;
+      controls.replaceChildren(note,scan,noTargets);
+      try {
+        const {inspectUndead}=await import("./classFeatureRuntime.js");
+        const preview=await inspectUndead(item.id,await classFeatureSelectionTargetIds(feature));
+        note.textContent=preview.label;
+        const inputs=preview.choices.map(choice=>{
+          const box=document.createElement("input"),label=document.createElement("label");
+          box.type="checkbox";
+          label.append(box,choice.label);
+          controls.insertBefore(label,scan);
+          return [choice.id,box];
+        });
+        const confirm=classFeatureButton("Conferma esiti","Spendi un uso di Incanalare Divinità",async()=>{
+          const values=Object.fromEntries(inputs.map(([key,box])=>[key,box.checked]));
+          return activateClassFeature({sourceId:item.id,featureId:feature.id,mode:"failed-targets",
+            targetIds:await classFeatureSelectionTargetIds(feature),undead:{preview,values}});
+        },"Esiti di Scacciare Non Morti applicati.");
+        controls.insertBefore(confirm,scan);
+        scan.textContent="Verifica di nuovo";
+        noTargets.remove();
+      } catch (error) {note.textContent=error.message;}
+      finally {scan.disabled=false;}
+    };
+    controls.append(note,scan,noTargets);
+    return controls;
+  }
   controls.append(note, failedTargets, noTargets);
   return controls;
 }

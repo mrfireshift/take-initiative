@@ -404,7 +404,10 @@ for(const [index,row] of audit.filter(r=>r.lot==="B3").entries()) test("B3 · "+
     {sourceId:"pg",featureId:row.featureId,mode:"failed-targets",targetIds:["a","b","c"]});
   assert.deepEqual(send("no-targets",["a"]).params,{sourceId:"pg",featureId:row.featureId,mode:"no-targets"});
   assert.ok(pcAttackFeatureForm(ready,{resources:{[row.featureId]:[{current:0}]}},{card}).disabledReason);
-  if(!index) assert.match(form.note,/distrutti/);
+  if(!index) {
+    assert.match(form.note,/Saggezza.*vedono o ti sentono/);
+    assert.doesNotMatch(form.note,/Escludi quelli distrutti/);
+  }
 });
 
 test("B4 · Potenza offre Enorme solo con Colosso Runico e termina l’istanza attiva",async()=>{

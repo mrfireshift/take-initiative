@@ -7,7 +7,8 @@ import { sunShieldOff } from "./monkDefenseCore.js";
 import { monkBonusPlan } from "./monkTurn.js";
 import { TIRELESS } from "./rangerOptions.js";
 import { TURN_UNDEAD,turningNote } from "./paladinTurning.js";
-import { INTERVENTION, automaticIntervention } from "./clericOptions.js";
+import { getEnabledClassFeatures } from "./classFeatureCatalog.js";
+import { DESTROY_UNDEAD, INTERVENTION, automaticIntervention } from "./clericOptions.js";
 import { CONTAGIOUS, SPEECH, ANIMATE_ITEM, creationMinimum, CREATE_ITEM, creationSlots, creationPayment } from "./bardOptions.js";
 import { featureVisualHint } from "./featureScores.js";
 import { PRIMEVAL } from "./rangerAwareness.js";
@@ -169,12 +170,18 @@ export function featureChoices(feature,state,context) {
     if(id!==PERFORMANCE && !["turn-creatures","turn-undead"].includes(adapter))
       return {kind:"reference",fields:[],note:"Questa versione del giuramento non gestisce ancora i TS di gruppo."};
     const none=context.values?.mode==="no-targets";
-    return choiceForm(none?"Spendi un uso":"Marca fallimenti",
+    const review=!none && id===TURN_UNDEAD && getEnabledClassFeatures(card).some(f=>f.id===DESTROY_UNDEAD);
+    if (review && inspection?.turnUndead) return choiceForm("Conferma esiti",inspection.choices,inspection.label,
+      (values,actor,targetIds)=>activate(actor,{mode:"failed-targets",targetIds,undead:{preview:inspection,values:
+        Object.fromEntries(inspection.choices.map(c=>[c.id,values[c.id]===true]))}}),
+      {selectionTargets:true,targetLabel:"Fallimenti selezionati",resetOnTarget:["effectPreview"],resetOnTurn:["effectPreview"],disabledReason:remaining});
+    return choiceForm(none?"Spendi un uso":review?"Verifica fallimenti":"Marca fallimenti",
       [selectChoice("mode","Esito dei TS",[["failed-targets","Applica ai fallimenti selezionati"],["no-targets","Nessun fallimento"]])],
       id===PERFORMANCE?performanceNote(card):id===TURN_UNDEAD?turningNote(id,card):"TS Saggezza entro 9 m. "+turning.get(id)+" Un uso per l’intero gruppo.",
       ({mode},actor,targetIds)=>{
         if(mode==="no-targets") return {...activate(actor,{mode}),done:"Un uso consumato, nessun fallimento."};
         if(!targetIds.length) return invalid("Seleziona i fallimenti o conferma «Nessun fallimento».");
+        if (review) return {fn:"inspectUndead",args:[actor,targetIds],preview:true};
         return activate(actor,{mode,targetIds});
       },{selectionTargets:!none,targetLabel:none?"Nessun bersaglio":"Fallimenti selezionati",disabledReason:remaining});
   }

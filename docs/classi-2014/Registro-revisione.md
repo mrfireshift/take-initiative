@@ -20,7 +20,7 @@ Confrontare il catalogo con PHB 2014, Xanathar e Tasha distinguendo opzioni, ver
 | Ranger | [R0–R12](Completamento-Ranger.md) conclusi. Verificati 7 archetipi, 84 voci e 140 profili. |
 | Paladino | [P0–P10](Completamento-Paladino.md) conclusi. Sette giuramenti, 62 voci, 70 concessioni di incantesimi e 140 profili verificati. |
 | Bardo | [BD0–BD10](Completamento-Bardo.md) conclusi. Sette collegi, 49 voci e 140 profili verificati. |
-| Chierico | [CH0–CH3a](Completamento-Chierico.md) conclusi. Verificati domini e concessioni iniziali, libro, rituali, Incanalare, recupero di slot, Intervento Divino e Scacciare Non Morti. Prossimo lotto CH3b, Distruggere Non Morti. |
+| Chierico | [CH0–CH3b](Completamento-Chierico.md) conclusi. Verificati domini e concessioni iniziali, libro, rituali, Incanalare, recupero di slot, Intervento Divino, Scacciare e Distruggere Non Morti. Prossimo lotto CH4, privilegi di danno dell’8° livello. |
 | Druido | Verificare Forma Selvatica, circoli e recuperi. |
 | Stregone | Verificare conversioni di slot e varianti di Metamagia al lancio. |
 | Mago | Verificare libro, scuole, Portento e Recupero Arcano. |
@@ -28,6 +28,8 @@ Confrontare il catalogo con PHB 2014, Xanathar e Tasha distinguendo opzioni, ver
 Le righe indicano da dove partire. Per ciascuna classe estendere il controllo a tutti i suoi privilegi e sottoclassi.
 
 ## Dubbi da risolvere insieme a fine revisione
+
+- **Chierico, CH3b · Distruggere Non Morti.** Una creatura trasformata, un PG o un gruppo con PF condivisi può perdere anche PF di un’altra forma o pedina. Si potrebbe azzerare l’intera riserva o lasciare la distruzione al DM. Raccomando il secondo comportamento adottato. I gruppi collegati vanno risolti separatamente. Per forme, PG e PF assenti resta lo scacciare con avviso alla conferma. Nessuna nuova impostazione in scheda.
 
 - **Chierico, CH2a · Sfruttare il Potere Divino in multiclasse**. Chierico e Paladino hanno una riserva comune di Incanalare, ma livelli diversi per gli usi giornalieri dell’opzione. Si può applicare il solo limite più alto o conservare i due limiti di classe. Raccomando i limiti separati con Incanalare condiviso. Il secondo può essere usato dopo un riposo breve se il primo è esaurito. Si riutilizzano i comandi dei rispettivi privilegi.
 

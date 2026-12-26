@@ -19,7 +19,8 @@ import { CONQUERING, CONQUEROR } from "./paladinConquest.js";
 import { ABJURE, ANGEL, abjureNote } from "./paladinVengeance.js";
 import { SENTINEL, VINES, ELDER } from "./paladinAncients.js";
 import { NIMBUS } from "./paladinAura.js";
-import { turnsCreatures, checkTurnedTargets, paladinSpellDC, oathTargetType } from "./paladinTurning.js";
+import { DESTROY_UNDEAD } from "./clericOptions.js";
+import { TURN_UNDEAD, turnsCreatures, checkTurnedTargets, paladinSpellDC, oathTargetType } from "./paladinTurning.js";
 import { SACRED_WEAPON, consecrate } from "./sacredWeapon.js";
 import { layOnHandsRemovals } from "./paladinCleanse.js";
 import { DIVINE_SENSE, divinePresence, paladinTargetType } from "./paladinSense.js";
@@ -3465,7 +3466,17 @@ function endPrey(state) {
   return {state,operations,endPreyIds};
 }
 
+export async function inspectUndead(sourceId,targetIds) {
+  const feature=getClassFeatureDefinition(TURN_UNDEAD);
+  const {profile}=await loadEnabledClassFeatureSource(sourceId,feature);
+  if (!getEnabledClassFeatures(profile).some(f=>f.id===DESTROY_UNDEAD)) throw new Error("Distruggere Non Morti non disponibile.");
+  const ids=await resolveTargetIds(sourceId,feature,targetIds,profile.characterBuild);
+  const {inspectFailures}=await import("./clericTurning.js");
+  return inspectFailures(OBR,profile,ids,(await currentTurnState()).turnKey);
+}
+
 export async function activateClassFeature({
+  undead = null,
   majesty = null,
   animalConfig = null,
   restoreCompanionKey = "",
@@ -3796,6 +3807,7 @@ export async function activateClassFeature({
         mode,
       });
     const result = await activateClassFeature({
+      undead,
       sourceId: sourceItem.id,
       featureId: feature.id,
       targetIds,
@@ -3857,12 +3869,24 @@ export async function activateClassFeature({
     targetIds=[stoneTarget];
     if (runeSave==="passed") feature={...feature,effectPlan:null,trackingMode:"instant",duration:{rounds:null}};
   }
-  const resolvedTargetIds = speciesChoiceTargetIds(feature, choiceId, sourceItem.id, await resolveTargetIds(
+  let resolvedTargetIds = speciesChoiceTargetIds(feature, choiceId, sourceItem.id, await resolveTargetIds(
     sourceItem.id,
     feature,
     targetIds,
     profile.characterBuild,
   ));
+  let destroyed=[],undeadGuards=[];
+  const snapshots=new Map();
+  if (undead) {
+    if (feature.id!==TURN_UNDEAD || choiceId!=="failed-targets" ||
+      !getEnabledClassFeatures(profile).some(f=>f.id===DESTROY_UNDEAD)) throw new Error("Verifica Distruggere Non Morti.");
+    const rules=await import("./clericTurning.js");
+    const live=await rules.inspectFailures(OBR,profile,resolvedTargetIds,(await currentTurnState()).turnKey,snapshots);
+    destroyed=rules.destructionIds(live,undead);
+    undeadGuards=rules.undeadGuards;
+    resolvedTargetIds=resolvedTargetIds.filter(id=>!destroyed.includes(id));
+    if (!resolvedTargetIds.length) feature={...feature,trackingMode:"instant",effectPlan:{kind:"none"}};
+  }
   if (feature.id===SPEECH && resolvedTargetIds.length>1) {
     const cha=abilityModifier(profile.abilityModifiers,"cha");
     if (cha==null) throw new Error("Indica il modificatore di Carisma per scegliere più di una creatura.");
@@ -3954,7 +3978,8 @@ export async function activateClassFeature({
   }
   const instanceId = createInstanceId();
   let activation = null;
-  const itemIds = Array.from(new Set([sourceItem.id, ...resolvedTargetIds]));
+  if (undead && turnState.turnKey!==undead.preview.turnKey) throw new Error("Turno cambiato. Ripeti la verifica.");
+  const itemIds = Array.from(new Set([sourceItem.id, ...resolvedTargetIds,...destroyed]));
   let usedDie=null;
   if (feature.id===CONTAGIOUS) {
     usedDie=activeClassFeatureInstances(getClassFeatureState(sourceItem),round)
@@ -4431,6 +4456,18 @@ export async function activateClassFeature({
   const activationOperations = Object.keys(instancesByTarget).length
     ? [{ type: "condition:add-instances", instancesByTarget }]
     : [];
+  if (undead) {
+    metadataPatches[0].fields.initiativeCard={mode:"assert",expected:metadataFieldExpectation(sourceItem.metadata[META_KEY],"initiativeCard")};
+    for (const [id,meta] of snapshots) metadataPatches.push({id,fields:Object.fromEntries(undeadGuards.map(field=>
+      [field,{mode:"assert",expected:metadataFieldExpectation(meta,field)}]))});
+    if (destroyed.length) activationOperations.push({type:"hp:set",updates:destroyed.map(itemId=>{
+      const meta=snapshots.get(itemId);
+      return {itemId,hp:0,hpMax:meta.hpMax,tempHp:0,
+        hpIntent:{mode:QUICK_HP_MODES.DAMAGE,amount:0,instantDeath:true,requireIndependentHp:true,
+          deathDetail:"Distruggere Non Morti",eventId:instanceId},
+        expectedHP:metadataFieldExpectation(meta,"hp"),expectedHPMax:metadataFieldExpectation(meta,"hpMax")};
+    })});
+  }
   if (command) {
     Object.assign(metadataPatches[0].fields,command.sourceFields);
     metadataPatches.push(command.targetPatch);
@@ -4516,7 +4553,11 @@ export async function activateClassFeature({
       [{itemId:sourceId,damage:Number(damage)}],{sceneEpoch:originEpoch,eventId:instanceId}
     ).catch(error=>console.warn("[samurai] concentrazione",error));
   }
-  const showRogue = (feature.id!==INTERVENTION || mode==="success") && !panacheFailed && !studyFailed && (feature.id !== SPELL_THIEF || feature.trackingMode === "active");
+  if (destroyed.length && !classFeatureMutation.duplicate) void emitMatchedClassFeatureVisual({
+    featureId:DESTROY_UNDEAD,casterId:sourceId,targetIds:destroyed,eventId:instanceId+"-destroy",
+    lifecycleId:instanceId+"-destroy",sceneEpoch:originEpoch,
+  }).catch(error=>console.warn("[chierico] distruzione",error));
+  const showRogue = (!destroyed.length || resolvedTargetIds.length) && (feature.id!==INTERVENTION || mode==="success") && !panacheFailed && !studyFailed && (feature.id !== SPELL_THIEF || feature.trackingMode === "active");
   if (!classFeatureMutation.duplicate && showRogue && !resistedTwist && !escapedVines && !immuneAbjuration && !([CONQUERING,PERFORMANCE,TERROR,SHADOW_LORE].includes(feature.id) && choiceId==="no-targets") && isMatchedClassFeatureVisual(feature.id) && !isSilentFeatureChoice(feature.id, activation.instance?.choiceId || choiceId)) {
     void emitActivationVisual({
       featureId: feature.id,

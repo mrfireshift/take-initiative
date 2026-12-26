@@ -31,9 +31,9 @@ Le istruzioni di interfaccia nei resoconti precedenti descrivono le prove di que
 
 Una meccanica può coprire solo parte della regola. Per esempio il pannello può registrare un lancio e spendere le risorse mentre il GM risolve gli effetti. Le 54 voci del Warlock nel PHB e le 54 suppliche disponibili sommando i tre manuali sono due conteggi diversi. Le suppliche sono 32 del PHB, 14 di Xanathar e 8 di Tasha.
 
-### Chierico · CH0–CH3a completati
+### Chierico · CH0–CH3b completati
 
-L’[audit e piano CH0–CH10](Completamento-Chierico.md) confronta dodici domini e 120 concessioni. CH1a corregge il raggio del Dominio della Tomba. CH1b verifica 113 incantesimi base e otto facoltativi. CH2a collega il recupero dello slot a Incanalare e all’azione bonus. CH2b distingue i due esiti di Intervento Divino. CH3a collega lo scacciare a danni e reazioni. Il Santuario alternativo del tavolo è contato a parte.
+L’[audit e piano CH0–CH10](Completamento-Chierico.md) confronta dodici domini e 120 concessioni. CH1a corregge il raggio del Dominio della Tomba. CH1b verifica 113 incantesimi base e otto facoltativi. CH2a collega il recupero dello slot a Incanalare e all’azione bonus. CH2b distingue i due esiti di Intervento Divino. CH3a collega lo scacciare a danni e reazioni. CH3b distingue i bersagli distrutti e quelli scacciati. Il Santuario alternativo del tavolo è contato a parte.
 
 ### Bardo · BD0–BD10 completati
 

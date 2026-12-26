@@ -33,7 +33,7 @@ export function turningNote(featureId,profile) {
   if (!valid) return "";
   if (featureId===TURN_UNDEAD) {
     const dc=classSpellDC(profile,"wis");
-    return "TS Saggezza"+(dc?" CD "+dc:"")+" · 9 m. Seleziona i non morti che ti vedono o ti sentono e hanno fallito. Escludi quelli distrutti. Il danno libera il singolo bersaglio.";
+    return "TS Saggezza"+(dc?" CD "+dc:"")+" · 9 m. Seleziona i non morti che ti vedono o ti sentono e hanno fallito. Il danno libera il singolo bersaglio.";
   }
   const dc=paladinSpellDC(profile);
   return "TS Saggezza"+(dc?" CD "+dc:"")+" · 9 m · "+valid.map(id=>CREATURE_TYPES[id]).join(", ")+

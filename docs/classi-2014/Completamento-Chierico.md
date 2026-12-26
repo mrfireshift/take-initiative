@@ -48,7 +48,7 @@ Suddividere i lotti in parti verificabili quando una meccanica coinvolge più fl
 | CH2a | Completato | Riserva condivisa, recuperi e opzione per lo slot. |
 | CH2b | Completato | Intervento Divino. |
 | CH3a | Completato | Scacciare Non Morti. TS, durata, danno e reazioni. |
-| CH3b | Aperto | Distruggere Non Morti. GS e casi da confermare al tavolo. |
+| CH3b | Completato | Distruggere Non Morti. GS e casi da confermare al tavolo. |
 | CH4 | Aperto | Colpo Divino, Incantesimi Potenti e alternativa di Tasha. Tipo, origine, limiti e multiclasse. |
 | CH5 | Aperto | Vita. Distribuire 30 PF al 6° livello con un solo Annulla, poi verificare le cure da incantesimi. |
 | CH6 | Aperto | Conoscenza, Natura e Inganno. Durate, bersagli, concentrazione e comandi. |
@@ -90,3 +90,9 @@ Il GM indica l’esito fisico quando è richiesta l’azione. Al 20° da Chieric
 Una sola azione e un uso di Incanalare per il gruppo, anche senza fallimenti. Il DM indica i non morti che hanno fallito il TS fisico su Saggezza. Basta vedere o sentire il Chierico. La console controlla tipo, portata e impedimenti conosciuti, mostra la CD e limita le azioni. La fuga e la direzione restano al tavolo. Il primo danno libera il singolo bersaglio e gli restituisce la possibilità di reagire.
 
 [Prove di selezione, reazioni, durata e Annulla](../../test/clericTurning.test.js), console, suite e build delle due versioni. Prova VTT su Vita, Crepuscolo/Paladino e Ladro/Mago con controllo della spesa e della condizione.
+
+## CH3b · Distruggere Non Morti
+
+Al 5°, 8°, 11°, 14° e 17° da Chierico il limite di GS è rispettivamente 1/2, 1, 2, 3 e 4. La scheda e la console verificano i fallimenti prima di applicare gli esiti. Il DM conferma esplicitamente la distruzione se tipo o GS sono ignoti. PF e turni vengono ricontrollati. La distruzione porta a Morto senza danni, lascia la pedina sulla mappa e condivide la voce di cronologia con i superstiti scacciati. L’animazione manuale resta disponibile per gli esiti al tavolo.
+
+[Prove di soglie, selezione, spesa e Annulla](../../test/clericTurning.test.js), suite e build delle due versioni. Prova VTT con Chierico 6, scheletro con PF temporanei, secondo bersaglio scacciato e due multiclasse di controllo.

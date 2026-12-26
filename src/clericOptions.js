@@ -11,7 +11,15 @@ export const interventionPool={id:INTERVENTION+"-usi",name:"Intervento Divino",
   refresh:[{event:"riposo_lungo",amount:"massimo"}]};
 export const automaticIntervention=card=>card?.characterBuild?.some(c=>c.classId==="chierico" && c.level>=20);
 
+export const DESTROY_UNDEAD="chierico-distruggere-non-morti";
+export function destroyLimit(card) {
+  const level=card?.characterBuild?.find(row=>row.classId==="chierico")?.level;
+  return level>=17 ? 4 : level>=14 ? 3 : level>=11 ? 2 : level>=8 ? 1 : level>=5 ? 0.5 : null;
+}
+
 export function clericFeature(feature) {
+  if (feature.id===DESTROY_UNDEAD) return {...feature,
+    description:"Se un non morto fallisce il TS contro Scacciare Non Morti viene distrutto se il suo GS non supera 1/2. Il limite sale a 1 all’8°, 2 all’11°, 3 al 14° e 4 al 17° da Chierico."};
   if (feature.id!==INTERVENTION) return feature;
   return {...feature,automationLevel:"assistita",runtimeSupport:{status:"implemented",adapter:"intervention",reason:null},
     description:"Chiedi aiuto alla divinità. Se il d100 non supera il livello da Chierico, il DM decide come interviene. Al 20° il successo è automatico. Riprova dopo sette giorni se riesci, dopo un riposo lungo se fallisci.",
