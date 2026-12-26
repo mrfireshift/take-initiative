@@ -52,7 +52,7 @@ Suddividere i lotti in parti verificabili quando una meccanica coinvolge più fl
 | CH4a | Completato | Colpo Divino e Incantesimi Potenti. Tipo, origine, limiti e multiclasse. |
 | CH4b | Completato | Alternativa di Tasha, bersaglio e limite fino al proprio turno. |
 | CH5a | Completato | Vita. Distribuzione di 30 PF al 6° con un solo Annulla. |
-| CH5b | Aperto | Discepolo della Vita, Guaritore Benedetto e Guarigione Suprema al lancio. |
+| CH5b | Completato | Discepolo della Vita, Guaritore Benedetto e Guarigione Suprema al lancio. |
 | CH5c | Aperto | Cure differite, ripetute e dipendenti dai danni. |
 | CH6 | Aperto | Conoscenza, Natura e Inganno. Durate, bersagli, concentrazione e comandi. |
 | CH7 | Aperto | Guerra, Tempesta e Luce. Azioni, reazioni, danni, resistenze e aure. |
@@ -117,3 +117,9 @@ L’opzione di Tasha sostituisce il privilegio di danno del dominio all’8°. I
 Dalla scheda si apre la console sulla capacità. Sulla selezione entro 9 m si distribuiscono fino a cinque PF per livello da Chierico. Sono ammessi il Chierico e chi si trova a zero PF. Ogni destinatario può arrivare al massimo a metà dei suoi PF massimi, arrotondando per difetto. Costrutti e non morti identificati vengono esclusi. Se il tipo è ignoto lo verifica il DM. Le cure lasciano intatti i PF temporanei e richiedono un solo destinatario per riserva condivisa. La risoluzione verifica di nuovo i PF.
 
 [Prove di distribuzione, massimi e Annulla](../../test/clericLife.test.js), console, suite e build delle due versioni. Prova VTT dalla scheda di Vita 6 alla distribuzione di 15 PF ciascuno a due multiclasse, con un uso di Incanalare e una sola azione.
+
+## CH5b · Cure al lancio
+
+Per Parola Guaritrice, Cura Ferite, Preghiera di Guarigione, le due forme di massa, Guarigione, Guarigione di Massa e Parola del Potere Guarire, il pannello considera lo slot e i privilegi attivi. Discepolo della Vita aggiunge 2 più il livello dello slot alla cura di ogni destinatario. Guaritore Benedetto cura il lanciatore una sola volta se almeno un altro recupera PF. Il beneficio si somma alla sua quota nelle cure di gruppo. Guarigione Suprema mostra il massimo dei dadi nella formula. Il DM indica il totale di base con eventuali modificatori, anche in multiclasse.
+
+[Prove di anteprima e risoluzione](../../test/clericHealing.test.js), suite e build di entrambe le versioni. Nel VTT Parola Guaritrice di 2° con totale base 11 porta il bersaglio da 5 a 20 e il Chierico da 5 a 9 PF. Confrontate le schede di Vita, di un altro dominio e di un multiclasse.

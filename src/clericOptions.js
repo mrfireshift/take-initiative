@@ -19,6 +19,12 @@ export function destroyLimit(card) {
 
 export const PRESERVE_LIFE="chierico-dominio-della-vita-incanalare-divinita-preservare-vita";
 export function clericFeature(feature) {
+  if (feature.id==="chierico-dominio-della-vita-discepolo-della-vita") return {...feature,
+    description:"Quando un incantesimo di almeno 1° livello ripristina PF, ogni creatura curata recupera anche 2 PF più il livello dell’incantesimo."};
+  if (feature.id==="chierico-dominio-della-vita-guaritore-benedetto") return {...feature,
+    description:"Quando lanci un incantesimo di almeno 1° livello che ripristina PF a un’altra creatura, recuperi 2 PF più il livello dell’incantesimo."};
+  if (feature.id==="chierico-dominio-della-vita-guarigione-suprema") return {...feature,
+    description:"Quando tiri dadi per ripristinare PF con un incantesimo, usa il valore massimo di ciascun dado."};
   if (feature.id===PRESERVE_LIFE) return {...feature,quickActionEligible:false,
     description:"Distribuisci fino a 5 PF per livello da Chierico entro 9 m. Nessuno può superare metà dei PF massimi. Escludi costrutti e non morti.",
     runtimeSupport:{status:"implemented",adapter:"preserve-life",reason:null},targetMode:"selection",

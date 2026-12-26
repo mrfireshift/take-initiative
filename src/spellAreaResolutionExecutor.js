@@ -151,6 +151,7 @@ import {
   spellBoardTokenPlacementPosition,
 } from "./spellBoardTokenCore.js";
 import { getEnabledClassFeatures } from "./classFeatureCatalog.js";
+import { applyLifeCast, lifeCast, lifeDomain } from "./clericHealing.js";
 import { MISTY_WANDERER } from "./rangerFeyMagic.js";
 import { feyStepArrival } from "./rangerFeyStep.js";
 import {
@@ -2673,6 +2674,10 @@ async function buildPlan(command, runtime) {
     applyStabilizeTallies(entries, stabilize.tallies);
     effectOperations.push(...stabilize.operations);
     effectSubjectIds.push(...stabilize.subjectIds);
+  }
+  if (caster && entries.some(e=>e.change?.mode===QUICK_HP_MODES.HEAL)) {
+    const features=lifeDomain(itemMeta(caster).initiativeCard);
+    applyLifeCast(entries,caster,itemMeta,lifeCast(features,spell.id,command.spell.slotLevel));
   }
   const casterHealingRatio = Number(getSpellCastResolutionRule(spell.id)?.casterHealingFromAppliedDamage) || 0;
   const damagePreview = casterHealingRatio > 0 ? buildSharedHpPreview(allItems, entries, command.sharedHp || {}) : null;

@@ -1,3 +1,4 @@
+import { healingLabel, lifeCast, previewLifeCast } from "./clericHealing.js";
 import { warriorSpellIds } from "./zealot.js";
 import {
   buildSpellPanelViewModel,
@@ -959,6 +960,7 @@ function normalizeEffectFields(
   validation,
   spellId = "",
   damageInputVisible = true,
+  life=null,
 ) {
   const inputs = presentation?.inputs || {};
   const hpValues = session?.hpValues || {};
@@ -1047,10 +1049,10 @@ function normalizeEffectFields(
     fields.push({
       id: "healing",
       type: "number",
-      label: asText(inputs.healing.dice) || spellCastHealingFormula(spellId, session?.slotLevel)
+      label: healingLabel(asText(inputs.healing.dice) || spellCastHealingFormula(spellId, session?.slotLevel)
         ? `Cura · ${asText(inputs.healing.dice) || spellCastHealingFormula(spellId, session?.slotLevel)}`
-        : "Cura",
-      hint: "",
+        : "Cura",life),
+      hint: life?.self ? "Guaritore Benedetto · +"+life.self+" PF a te se curi altri." : "",
       min: 0,
       value: hpValues.healing ?? "",
       invalid: validation.firstInvalidField === "healing",
@@ -1333,12 +1335,14 @@ export function buildUnifiedPanelViewModel({
     ? asText(session?.primaryTargetId) ? "secondary" : "primary"
     : null;
   const damageInputVisible = workflow.controls.includes("damage");
+  const life=lifeCast(casterCandidate?.lifeDomain,contract?.spell?.id,session?.slotLevel);
   const effectFields = normalizeEffectFields(
     presentation,
     session,
     workflow.validation,
     contract?.spell?.id,
     damageInputVisible,
+    life,
   );
   const manualControlsVisible = manualCapability.available === true && effectFields.length > 0;
   const automationVisible = Boolean(
@@ -1353,6 +1357,7 @@ export function buildUnifiedPanelViewModel({
     contract?.spell?.id,
     damageInputVisible,
   );
+  previewLifeCast(hpPreview,allCandidates,session?.casterId,life);
   if (allCandidates.some(candidate => candidate.sharedHpSourceId) && hpPreview.valid) {
     const items = allCandidates.map(candidate => ({ id: candidate.key, name: candidate.label,
       layer: candidate.layer || "CHARACTER", metadata: { [`${ID}/meta`]: {

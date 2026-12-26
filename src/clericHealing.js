@@ -1,0 +1,78 @@
+import { getEnabledClassFeatures } from "./classFeatureCatalog.js";
+import { calculateQuickHPChange, QUICK_HP_MODES } from "./quickHpCore.js";
+import { spellCastHealingFormula } from "./spellCastResolutionRules.js";
+
+const life="chierico-dominio-della-vita-";
+export const DISCIPLE=life+"discepolo-della-vita";
+export const HEALER=life+"guaritore-benedetto";
+export const SUPREME=life+"guarigione-suprema";
+
+export function lifeDomain(card) {
+  if (!card?.characterBuild?.some(c=>c.subclassId==="chierico-dominio-della-vita")) return null;
+  const ids=new Set(getEnabledClassFeatures(card).map(f=>f.id));
+  return {disciple:ids.has(DISCIPLE),healer:ids.has(HEALER),supreme:ids.has(SUPREME)};
+}
+
+// The normal field remains the physical total, including the caster's modifier.
+// Known dice are maximized in the formula. Neither a spellcasting ability nor an extra item bonus is assumed.
+const minimum={ "healing-word":1,"cure-wounds":1,"prayer-of-healing":2,"mass-healing-word":3,"mass-cure-wounds":5,
+  heal:6,"mass-heal":9,"phb2014-parola-del-potere-guarire":9 };
+export function lifeCast(features,id,slot) {
+  if (!features || !Object.hasOwn(minimum,id)) return null;
+  const level=Math.min(9,Math.max(minimum[id],Math.trunc(Number(slot)) || 0));
+  const formula=spellCastHealingFormula(id,level);
+  const max=formula && features.supreme ? formula.replace(/(\d+)d(\d+)/gi,(_,n,d)=>String(Number(n)*Number(d))) : "";
+  const bonus=features.disciple ? 2+level : 0;
+  const self=features.healer ? 2+level : 0;
+  return {bonus,self,max,formula};
+}
+
+export function healingLabel(base,cast) {
+  if (!cast?.formula) return base;
+  return "Cura · "+(cast.max || cast.formula)+(cast.bonus?" · +"+cast.bonus+" automatici":"");
+}
+
+export function healed(meta,amount) {
+  return calculateQuickHPChange({mode:QUICK_HP_MODES.HEAL,value:amount,hp:meta.hp,hpMax:meta.hpMax,tempHp:meta.tempHp});
+}
+
+export function applyLifeCast(entries,caster,metaOf,cast) {
+  if (!cast || !caster) return;
+  let other=false;
+  for (const entry of entries) {
+    const {change,item}=entry;
+    if (change?.mode!==QUICK_HP_MODES.HEAL || change.requested<=0) continue;
+    if (cast.bonus) {
+      const updated=healed({...metaOf(item),hpMax:change.hpMax},change.requested+cast.bonus);
+      entry.change={...change,...updated,changed:updated.changed || change.changed};
+    }
+    if (caster.id!==item.id && entry.change.delta>0) other=true;
+  }
+  if (!other || !cast.self) return;
+  const meta=metaOf(caster);
+  if (!Number.isFinite(meta.hp) || !Number.isFinite(meta.hpMax)) return;
+  const own=entries.find(e=>e.item.id===caster.id);
+  if (own && own.change.mode!==QUICK_HP_MODES.HEAL) return;
+  const change=healed({...meta,hpMax:own?.change.hpMax ?? meta.hpMax},(own?.change.requested || 0)+cast.self);
+  if (!change.changed) return;
+  if (own) own.change={...own.change,...change};
+  else entries.push({item:caster,outcome:"healing",change});
+}
+
+export function previewLifeCast(preview,candidates,casterId,cast) {
+  if (!cast || !preview.valid || preview.mode!=="heal") return;
+  const byId=new Map(candidates.map(c=>[c.key,{...c,id:c.key}]));
+  const caster=byId.get(casterId);
+  if (!caster) return;
+  const entries=preview.targets.filter(t=>t.change && byId.has(t.key)).map(t=>({item:byId.get(t.key),change:t.change}));
+  applyLifeCast(entries,caster,item=>item,cast);
+  for (const {item,change} of entries) {
+    let row=preview.targets.find(t=>t.key===item.key);
+    if (!row) {
+      row={key:item.key,label:item.label,beforeHP:item.hp,hpMax:item.hpMax,available:true,
+        pendingOutcome:false,factor:change.factor,factorLabel:"Guaritore Benedetto"};
+      preview.targets.push(row);
+    } else if (row.change!==change) row.factorLabel="Cura · "+change.requested+" PF";
+    Object.assign(row,{afterHP:change.afterHP,delta:change.delta,change});
+  }
+}
