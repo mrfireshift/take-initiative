@@ -184,7 +184,11 @@ dialog.encounter {width:min(640px,96%);grid-template-columns:minmax(0,1fr)}
 .member {border-top:1px solid var(--edge);padding-top:6px;display:grid;align-items:center;
   grid-template-columns:54px minmax(0,1fr) 28px 28px auto 28px;gap:5px}
 .member input {padding:4px;text-align:center;font-size:var(--obrt-type-card-title)}
-.member .pick-model {max-width:100%;text-align:left}
+.member .pick-model {max-width:100%;text-align:left;overflow-wrap:anywhere}
+.token-info {display:flex;flex:1;align-items:center;gap:8px;min-width:0;overflow-wrap:anywhere}
+.token-face {width:34px;height:34px;flex:none;object-fit:contain;filter:drop-shadow(0 1px 2px #0005);font-size:0}
+.token-info .portrait-status {color:var(--note)}
+.card-details .token-face {width:48px;height:48px}
 .member small {padding-left:4px;margin-top:3px}
 .member .missing {color:var(--note)}
 .member .review {grid-column:2/-1}
@@ -201,6 +205,8 @@ dialog.encounter {width:min(640px,96%);grid-template-columns:minmax(0,1fr)}
   border:1px dashed #fff8df;background:#44251d;color:#fff8df;border-radius:50%;font-weight:750}
 @media (max-width:460px) {
   .member {grid-template-columns:42px minmax(0,1fr) 28px 28px 28px}
+  .member .token-info {gap:4px}
+  .member .token-face {width:24px;height:24px}
   .member>button[aria-pressed] {grid-row:2;grid-column:2;width:fit-content}
   .member>button:last-of-type {grid-row:1;grid-column:5}
   .member .review {grid-row:3}
