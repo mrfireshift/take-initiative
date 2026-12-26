@@ -3,6 +3,7 @@
 // Xanathar, Tasha) and checked by test/pcAttackRiderCatalog.test.js against the catalog ids.
 // Pure: no SDK, DOM or runtime state.
 import { spellSlotMaximums } from "./spellSlotCore.js";
+import { BLESSED_STRIKES } from "./clericOptions.js";
 import { SWARM, BITES, MIGHTY } from "./rangerSwarm.js";
 import { invocationRuleId } from "./warlockOptions.js";
 import { getClassFeatureDefinition, getEnabledClassFeatures } from "./classFeatureCatalog.js";
@@ -30,6 +31,8 @@ const colossusSlayer = (id) => Object.freeze({
 
 export const PC_ATTACK_RIDERS = Object.freeze([
   Object.freeze({ id: "ladro-attacco-furtivo", label: "Attacco Furtivo", dice: Object.freeze({ catalog: true }), type: "weapon", limit: ONCE_PER_TURN }),
+  Object.freeze({id:BLESSED_STRIKES,label:"Colpi Benedetti",dice:Object.freeze({fixed:"1d8"}),
+    type:"radiant",anyAttack:true,limit:Object.freeze({per:"next-own-turn",scope:"attacker"})}),
   divineStrike("dominio-della-guerra", "weapon"),
   divineStrike("dominio-dell-inganno", "poison"),
   divineStrike("dominio-della-natura", Object.freeze({ choice: Object.freeze(["cold", "fire", "lightning"]) })),

@@ -50,7 +50,7 @@ Suddividere i lotti in parti verificabili quando una meccanica coinvolge più fl
 | CH3a | Completato | Scacciare Non Morti. TS, durata, danno e reazioni. |
 | CH3b | Completato | Distruggere Non Morti. GS e casi da confermare al tavolo. |
 | CH4a | Completato | Colpo Divino e Incantesimi Potenti. Tipo, origine, limiti e multiclasse. |
-| CH4b | Aperto | Alternativa di Tasha, bersaglio e limite fino al proprio turno. |
+| CH4b | Completato | Alternativa di Tasha, bersaglio e limite fino al proprio turno. |
 | CH5 | Aperto | Vita. Distribuire 30 PF al 6° livello con un solo Annulla, poi verificare le cure da incantesimi. |
 | CH6 | Aperto | Conoscenza, Natura e Inganno. Durate, bersagli, concentrazione e comandi. |
 | CH7 | Aperto | Guerra, Tempesta e Luce. Azioni, reazioni, danni, resistenze e aure. |
@@ -103,3 +103,9 @@ Al 5°, 8°, 11°, 14° e 17° da Chierico il limite di GS è rispettivamente 1/
 Colpo Divino conserva il tipo degli otto domini, la scelta della Natura, il secondo dado al 14° e il limite al proprio turno. La console esclude tiri salvezza e attacchi con incantesimo. Per Conoscenza, Luce, Tomba e Pace, Incantesimi Potenti riconosce i trucchetti da Chierico. La Saggezza positiva viene proposta una volta con il tipo di danno attuale. Se negativa il DM la sottrae al totale fisico. Se manca l’origine in multiclasse il GM può spuntare il bonus. Un’origine diversa lo esclude. Nel libro l’assegnazione al Chierico determina anche la CD.
 
 [Prove dei dodici domini](../../test/clericStrikes.test.js), console, suite e build delle due versioni. Prova VTT su Luce 8/Mago 12, Natura 14 e Ladro 11/Mago 9. Verificato il passaggio da Dardo di Fuoco a Fiamma Sacra e ritorno, compreso il tipo visualizzato sul bonus.
+
+## CH4b · Colpi Benedetti
+
+L’opzione di Tasha sostituisce il privilegio di danno del dominio all’8°. Il d8 radioso è facoltativo sul danno di un trucchetto anche di un’altra classe o di un attacco con arma. Il suo limite dura fino all’inizio del prossimo turno del Chierico anche se usato come reazione. Su un’area, il DM sceglie uno solo fra più bersagli che hanno fallito. Se ne resta uno solo la console lo assegna direttamente. La difesa del singolo bersaglio si applica al danno del suo tipo.
+
+[Prove di sostituzione, reazione, critico e area](../../test/clericStrikes.test.js), console, suite e build delle due versioni. Prova VTT con Parola Radiosa su due creature. Verificati 3 e 7 danni, il limite sul Chierico e l’assenza di modifiche sulle altre schede.

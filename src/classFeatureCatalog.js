@@ -37,7 +37,7 @@ import { FEATS, FEATS_FIELD, FEAT_FEATURES, FEAT_RESOURCE_POOLS, FEAT_THEME, fea
   featFeaturesForProfile, sanitizeFeats } from "./featCatalog.js";
 import { SPELL_SLOT_RESOURCE_POOLS } from "./spellSlotCore.js";
 import { LAND_CHOICE, LAND_CIRCLE, landSpellsByLevel } from "./landCircleSpells.js";
-import { optionalClericFeatures, clericHarnessPool, clericFeature, interventionPool } from "./clericOptions.js";
+import { clericReplacement, optionalClericFeatures, clericHarnessPool, clericFeature, interventionPool } from "./clericOptions.js";
 import { creationFeature, optionalBardFeatures } from "./bardOptions.js";
 import { whisperFeature, shadowPool } from "./bardWhispers.js";
 import { swordFeature } from "./bardSwords.js";
@@ -294,9 +294,10 @@ export function classFeatureAvailableForBuild(feature, characterBuild) {
 }
 
 export function getAvailableClassFeatures(characterBuild) {
-  return [...CLASS_FEATURES,...TECHNIQUES].filter((feature) =>
+  const available=[...CLASS_FEATURES,...TECHNIQUES].filter((feature) =>
     classFeatureAvailableForBuild(feature, characterBuild)
   ).map(feature => withArcanumLevels(feature, characterBuild));
+  return clericReplacement(available);
 }
 
 export function getEnabledClassFeatures(profile) {

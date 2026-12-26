@@ -1,3 +1,4 @@
+import { BLESSED_STRIKES } from "./clericOptions.js";
 import { MANTLE, mantleSummary } from "./bardSongs.js";
 import { COUNTER_CHANNEL, counterButton, counterTarget } from "./rangerCounter.js";
 import { elderMagicNote } from "./paladinAncients.js";
@@ -671,7 +672,8 @@ export function bootPcAttack(documentRef=document,overrides={}) {
   };
   // 3C: an area attack (area cantrip, Piercing Arrow): the creatures ticked with their save outcomes, one damage roll.
   const isArea=()=>!!resolved()?.area;
-  const areaRiders=()=>Object.entries(draft?.riders || {}).filter(([,rider])=>rider.on).map(([id,rider])=>({id,type:rider.type,amount:rider.amount}));
+  const areaRiders=()=>Object.entries(draft?.riders || {}).filter(([,rider])=>rider.on)
+    .map(([id,rider])=>({id,type:rider.type,amount:rider.amount,...(id===BLESSED_STRIKES?{targetId:rider.targetId}:{})}));
   const areaMembers=()=>Object.entries(draft?.area?.members || {}).filter(([,member])=>member.on)
     .map(([id,member])=>({item:targetById(id),outcome:member.outcome})).filter(member=>member.item);
   function areaPreview() {
@@ -1291,6 +1293,13 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       meta.append(dice,type);
       const reason=node("span","","component-reason");reason.dataset.riderField="reason";
       body.append(title,meta,reason);
+      if (option.id===BLESSED_STRIKES && isArea()) {
+        const recipient=node("select","","inline-select");
+        recipient.dataset.riderField="recipient";
+        recipient.setAttribute("aria-label","Bersaglio dei Colpi Benedetti");
+        recipient.addEventListener("change",()=>{state.targetId=recipient.value;renderState();});
+        body.append(recipient);
+      }
       // Smites: the slot level (spent with the attack; each level shows what is left), the undead/fiend bonus, the on-hit pill.
       if(option.slotLevels || option.onHit) {
         const extra=node("div","","component-options");extra.dataset.riderField="options";
@@ -4807,6 +4816,24 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     const bare=!attack?.components?.length && !draft.extras.length;
     if(extrasCaption){extrasCaption.textContent="Extra al danno";extrasCaption.hidden=!draft.extras.length && !riderOptions().length;}
     defensesBox.replaceChildren();
+    const recipient=ridersBox.querySelector('[data-rider-field="recipient"]');
+    if (recipient) {
+      const bonus=draft.riders[BLESSED_STRIKES];
+      const choices=areaMembers().filter(m=>m.outcome==="failed");
+      if (!choices.some(m=>m.item.id===bonus.targetId)) bonus.targetId=choices.length===1 ? choices[0].item.id : "";
+      recipient.hidden=!bonus.on || choices.length<2;
+      if (!recipient.hidden) {
+        const prompt=node("option","Scegli una creatura");
+        prompt.value="";
+        recipient.replaceChildren(prompt,...choices.map(({item})=>{
+          const option=node("option",item.name || item.id);
+          option.value=item.id;
+          return option;
+        }));
+        recipient.value=bonus.targetId;
+        recipient.disabled=busy;
+      }
+    }
     const view=areaPreview();
     const condition=attack?.monster?.onFail?.condition || "";
     // The total says only the sum: each creature's row says what it takes; under it, its advantage on a Dexterity save in

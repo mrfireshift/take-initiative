@@ -42,7 +42,17 @@ const optional={
   automationLevel:"riferimento",runtimeSupport:{status:"not-automated",adapter:null,reason:"passive"},
   trackedResourcePoolIds:[],resourceCosts:[],
 };
+export const BLESSED_STRIKES="chierico-colpi-benedetti";
+export function clericReplacement(available) {
+  const domain=available.find(f=>f.classId==="chierico" && f.subclassId &&
+    (f.id.endsWith("-colpo-divino") || f.id.endsWith("-incantesimi-potenti")));
+  return available.flatMap(f=>f.id!==BLESSED_STRIKES ? [f] : domain ?
+    [{...f,replacesFeatureId:domain.id,description:"Sostituisce "+domain.name+". "+f.description}] : []);
+}
+
 export const optionalClericFeatures=[
+  {...optional,id:BLESSED_STRIKES,minimumLevel:8,name:"Colpi Benedetti",
+    description:"Quando una creatura subisce danni da un tuo trucchetto o attacco con arma, puoi infliggerle 1d8 danni radiosi extra. Puoi usarlo di nuovo all’inizio del tuo prossimo turno."},
   {...optional,id:CLERIC_HARNESS,minimumLevel:2,name:clericHarnessPool.name,activation:{primary:"azione_bonus"},
     description:"Tocca il simbolo sacro e recita una preghiera. Spendi un uso di Incanalare Divinità per recuperare uno slot fino a metà del bonus di competenza, arrotondata per eccesso. Recuperi gli usi di questa opzione con il riposo lungo.",
     targeting:{mode:"self",rangeMeters:null,maxTargets:1,excludeSource:false},

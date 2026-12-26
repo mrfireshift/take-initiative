@@ -1,3 +1,6 @@
+import {BLESSED_STRIKES} from "../src/clericOptions.js";
+import {getAvailableClassFeatures,getEnabledClassFeatures} from "../src/classFeatureCatalog.js";
+import {pcAttackAreaPreview,pcAttackPreview} from "../src/pcAttackCore.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {ID} from "../src/constants.js";
@@ -74,4 +77,84 @@ test("CH4a · origine esplicita, condivisa e del Tomo. CD di Saggezza in multicl
   card.enabledClassFeatureIds=["chierico-dominio-della-luce-incantesimi-potenti","warlock-dono-del-patto-patto-del-tomo"];
   card.spellbook={spellIds:[],pact:{cantrips:[id]}};
   assert.ok(!potent(c,id).available);
+});
+const blessed=(domain="della-vita",level=14)=>{
+  const c=cleric(domain,level);
+  const card=c.metadata[key].initiativeCard;
+  card.classFeaturesConfigured=true;
+  card.enabledClassFeatureIds=getAvailableClassFeatures(card.characterBuild).filter(f=>
+    f.id===BLESSED_STRIKES || f.id.endsWith("-colpo-divino") || f.id.endsWith("-incantesimi-potenti")).map(f=>f.id);
+  return c;
+};
+const roll={id:BLESSED_STRIKES,type:"radiant",amount:5};
+const bonus=(c,state=turnState)=>options(c,"",weapon,state).find(o=>o.id===BLESSED_STRIKES);
+const strike=(c,state=turnState,overrides={})=>buildPcAttackMutation({...base,sourceItem:c,action:weapon,
+  outcome:"hit",spellId:"",riders:[roll],turnState:state,...overrides});
+const applyStrike=(c,plan)=>{c.metadata[key].pcAttackState=plan.options.metadataPatches[0].fields.pcAttackState.value;};
+
+test("CH4b · l’alternativa di Tasha sostituisce entrambi i privilegi, solo dall’8°",()=>{
+  assert.ok(!bonus(blessed("della-luce",7)));
+  assert.ok(!bonus(cleric("della-vita")));
+  for (const domain of ["della-vita","della-luce","dell-ordine","della-pace"]) {
+    const c=blessed(domain,8);
+    const features=getEnabledClassFeatures(c.metadata[key].initiativeCard);
+    assert.deepEqual(features.map(f=>f.id),[BLESSED_STRIKES]);
+    assert.match(features[0].description,/Sostituisce/);
+    const b=bonus(c);
+    assert.ok(b.available);
+    assert.deepEqual([b.dice,b.types],["1d8",["radiant"]]);
+    assert.ok(options(c,"fire-bolt").some(o=>o.id===BLESSED_STRIKES && o.available));
+    assert.ok(!options(c,"",{...weapon,spellAttack:true}).find(o=>o.id===BLESSED_STRIKES).available);
+  }
+});
+
+test("CH4b · uso fuori turno, altra azione intermedia e inizio del prossimo turno",()=>{
+  const c=blessed();
+  const order=["a","c","b"];
+  const state=(current,round=1)=>({order,current,round});
+  const result=strike(c,state(0));
+  assert.equal(result.change.afterHP,19);
+  applyStrike(c,result);
+  assert.ok(!bonus(c,state(0)).available);
+  assert.ok(bonus(c,state(1)).available);
+  applyStrike(c,strike(c,state(1)));
+  assert.ok(!bonus(c,state(2)).available);
+  applyStrike(c,strike(c,state(2),{riders:[]}));
+  assert.ok(!bonus(c,state(0,2)).available);
+  assert.throws(()=>strike(c,state(0,2)),/prossimo turno/);
+  assert.ok(bonus(c,state(1,2)).available);
+  assert.ok(bonus(c,{order:["c","b"],round:2,current:0}).available);
+});
+
+test("CH4b · dado sul colpo, critico, danno necessario e anteprima",()=>{
+  const c=blessed();
+  assert.throws(()=>strike(c,turnState,{componentAmounts:{c1:0}}),/richiede danni/);
+  assert.throws(()=>strike(c,turnState,{riders:[{...roll,amount:9}]}),/1d8/);
+  const crit=strike(c,turnState,{outcome:"critical",riders:[{...roll,amount:16}]});
+  assert.equal(crit.change.afterHP,8);
+  const view=pcAttackPreview({...base,sourceItem:c,amounts:{c1:6},riders:[roll]});
+  assert.ok(view.ready,view.blocker);
+  assert.equal(view.total,11);
+  const result=buildPcAttackMutation({...base,sourceItem:c,riders:[roll]});
+  assert.equal(result.change.afterHP,19);
+  applyStrike(c,result);
+  assert.ok(!bonus(c).available);
+});
+
+test("CH4b · un solo bersaglio dell’area, esiti diversi, verifica prima di applicare",()=>{
+  const c=blessed("della-luce");
+  const area={...base,sourceItem:c,spellId:"xanathar-parola-radiosa",amounts:{c1:6},
+    members:[{item:targetItem,outcome:"failed"},{item:item("b"),outcome:"failed"},{item:item("other"),outcome:"passed"}],
+    expectedDefenses:{}};
+  const plan=targetId=>({...area,riders:[{...roll,targetId}]});
+  assert.throws(()=>buildPcAttackAreaMutation(plan("")),/Scegli/);
+  assert.throws(()=>buildPcAttackAreaMutation(plan("other")),/richiede danni/);
+  const view=pcAttackAreaPreview(plan("b"));
+  assert.ok(view.ready,view.blocker);
+  assert.deepEqual(view.rows.map(r=>r.total),[6,11,0]);
+  const result=buildPcAttackAreaMutation(plan("b"));
+  const hp=Object.fromEntries(result.operations.filter(o=>o.type==="hp:set").flatMap(o=>o.updates.map(u=>[u.itemId,u.hp])));
+  assert.deepEqual(hp,{a:24,b:19});
+  applyStrike(c,result);
+  assert.ok(!bonus(c,{...turnState,current:1}).available);
 });
