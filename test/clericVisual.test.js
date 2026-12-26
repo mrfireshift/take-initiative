@@ -262,12 +262,14 @@ test("from the sheet: each feature starts and ends with its clips; the two sente
     assert.deepEqual(instances(sourceId), [], featureId);
   }
   events.length = 0;
+  scene.metadata[ID+"/state"].round++;
   await activateClassFeature({ sourceId: "light", featureId: TURN, mode: "no-targets" });
   await until(() => events.length === 1);
   assert.deepEqual(clips(events[0]), ["f-rebuke-A"], "every save passed: the sign alone");
 });
 
 test("a player who reloads finds the loops of somebody else's Cleric, whose feature state the VTT does not send", async () => {
+  scene.metadata[ID+"/state"].round++;
   const loops = (items, featureId) => activeMatchedVisualLifecycles(items, { isFeatureVisual: (value) => value === featureId })
     .map((entry) => [entry.lifecycleId, entry.featureId, entry.casterId, [...entry.targetIds].sort()]);
   for (const [sourceId, featureId, targetIds, mode] of [["light", TURN, ["ogre", "wolf"], "failed-targets"], ["dusk", SANCTUARY, ["dusk"]], ["order", WRATH, ["ogre"]], ["trick", DUPLICATE, ["trick"]]]) {

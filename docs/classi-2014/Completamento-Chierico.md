@@ -47,7 +47,8 @@ Suddividere i lotti in parti verificabili quando una meccanica coinvolge più fl
 | CH1b | Completato | Libro, rituali, preparazione e lista facoltativa. |
 | CH2a | Completato | Riserva condivisa, recuperi e opzione per lo slot. |
 | CH2b | Completato | Intervento Divino. |
-| CH3 | Aperto | Scacciare e Distruggere Non Morti. GS, TS, durata, danni, reazioni e casi da confermare al tavolo. |
+| CH3a | Completato | Scacciare Non Morti. TS, durata, danno e reazioni. |
+| CH3b | Aperto | Distruggere Non Morti. GS e casi da confermare al tavolo. |
 | CH4 | Aperto | Colpo Divino, Incantesimi Potenti e alternativa di Tasha. Tipo, origine, limiti e multiclasse. |
 | CH5 | Aperto | Vita. Distribuire 30 PF al 6° livello con un solo Annulla, poi verificare le cure da incantesimi. |
 | CH6 | Aperto | Conoscenza, Natura e Inganno. Durate, bersagli, concentrazione e comandi. |
@@ -83,3 +84,9 @@ L’opzione di Tasha dal 2° usa la stessa scelta di slot del Paladino. Compare 
 Il GM indica l’esito fisico quando è richiesta l’azione. Al 20° da Chierico il successo è automatico. Il fallimento consuma l’uso fino al riposo lungo. Il successo attiva un’attesa in Attive che il GM termina al passaggio di sette giorni di gioco. Il tempo della campagna non è desumibile dal numero di riposi. La natura dell’aiuto resta al tavolo.
 
 [Prove di esito, riposi e Annulla](../../test/clericIntervention.test.js), console, suite e build delle due versioni. Prova VTT con Vita 20, Crepuscolo 17/Paladino 3 e Ladro 11/Mago 9. Verificati successo automatico, entrambi gli esiti al 17° e durata manuale.
+
+## CH3a · Scacciare Non Morti
+
+Una sola azione e un uso di Incanalare per il gruppo, anche senza fallimenti. Il DM indica i non morti che hanno fallito il TS fisico su Saggezza. Basta vedere o sentire il Chierico. La console controlla tipo, portata e impedimenti conosciuti, mostra la CD e limita le azioni. La fuga e la direzione restano al tavolo. Il primo danno libera il singolo bersaglio e gli restituisce la possibilità di reagire.
+
+[Prove di selezione, reazioni, durata e Annulla](../../test/clericTurning.test.js), console, suite e build delle due versioni. Prova VTT su Vita, Crepuscolo/Paladino e Ladro/Mago con controllo della spesa e della condizione.

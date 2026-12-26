@@ -14,6 +14,7 @@ test("B3 · tre fallimenti o nessuno, un solo uso e un solo Annulla",async()=>{
   const ids=["a","b","c"];
   await reset([token("pg",{hp:24,hpMax:24,initiativeCard:card,inInitiative:true}),
     ...ids.map(id=>token(id,{hp:10,hpMax:10,creatureType:"undead",inInitiative:true}))]);
+  await sdk.scene.setMetadata({"com.thebigpicture.initiative/state":{order:["pg",...ids],current:0,round:1}});
   sdk.scene.grid={getDpi:async()=>100,getScale:async()=>({parsed:{multiplier:5,unit:"ft"}})};
   sdk.scene.items.getItemBounds=async()=>null;
   const uses=()=>meta("pg").classFeatureState?.resources?.[pool]?.current ?? 1;

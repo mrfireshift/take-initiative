@@ -3359,9 +3359,7 @@ function buildTurnCreaturesControls(feature, { legacyTurnUndead = false } = {}) 
   const remaining = classFeatureResourceRemaining(feature);
 
   const note = document.createElement("small");
-  note.textContent = legacyTurnUndead
-    ? "Dopo aver risolto al tavolo i TS Saggezza e Distruggere Non Morti, seleziona soltanto i fallimenti non distrutti. Tipo, vista, udito, GS e danni restano manuali."
-    : turningNote(feature.id,profile) || "Seleziona le creature che hanno fallito il TS Saggezza.";
+  note.textContent = turningNote(feature.id,profile) || "Seleziona le creature che hanno fallito il TS Saggezza.";
   if (feature.id===PERFORMANCE) note.textContent=performanceNote(profile);
   const whisper=[TERROR,SHADOW_LORE].includes(feature.id);
   if (whisper) note.textContent=whisperNote(feature.id,profile);

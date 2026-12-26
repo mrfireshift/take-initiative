@@ -6,6 +6,7 @@ import { SHIELD } from "./monkOptions.js";
 import { sunShieldOff } from "./monkDefenseCore.js";
 import { monkBonusPlan } from "./monkTurn.js";
 import { TIRELESS } from "./rangerOptions.js";
+import { TURN_UNDEAD,turningNote } from "./paladinTurning.js";
 import { INTERVENTION, automaticIntervention } from "./clericOptions.js";
 import { CONTAGIOUS, SPEECH, ANIMATE_ITEM, creationMinimum, CREATE_ITEM, creationSlots, creationPayment } from "./bardOptions.js";
 import { featureVisualHint } from "./featureScores.js";
@@ -24,7 +25,7 @@ const VINES="paladino-giuramento-degli-antichi-incanalare-divinita-collera-della
 const ABJURE="paladino-giuramento-di-vendetta-incanalare-divinita-abiurare-nemico";
 
 const turning=new Map([
-  ["chierico-incanalare-divinita-scacciare-non-morti","Escludi i non morti già distrutti. Verifica vista o udito."],
+  [TURN_UNDEAD,""],
   ["paladino-giuramento-di-devozione-incanalare-divinita-scacciare-i-sacrileghi","Immondi e non morti che ti vedono o ti sentono."],
   ["paladino-giuramento-degli-antichi-incanalare-divinita-scacciare-gli-infedeli","Folletti e immondi che ti sentono. Rivela la vera forma se celata."],
   ["paladino-giuramento-delle-sentinelle-incanalare-divinita-abiurare-creature-extraplanari","Aberrazioni, celestiali, elementali, folletti e immondi che ti sentono."]
@@ -170,7 +171,7 @@ export function featureChoices(feature,state,context) {
     const none=context.values?.mode==="no-targets";
     return choiceForm(none?"Spendi un uso":"Marca fallimenti",
       [selectChoice("mode","Esito dei TS",[["failed-targets","Applica ai fallimenti selezionati"],["no-targets","Nessun fallimento"]])],
-      id===PERFORMANCE?performanceNote(card):"TS Saggezza entro 9 m. "+turning.get(id)+" Un uso per l’intero gruppo.",
+      id===PERFORMANCE?performanceNote(card):id===TURN_UNDEAD?turningNote(id,card):"TS Saggezza entro 9 m. "+turning.get(id)+" Un uso per l’intero gruppo.",
       ({mode},actor,targetIds)=>{
         if(mode==="no-targets") return {...activate(actor,{mode}),done:"Un uso consumato, nessun fallimento."};
         if(!targetIds.length) return invalid("Seleziona i fallimenti o conferma «Nessun fallimento».");
