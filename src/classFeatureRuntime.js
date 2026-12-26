@@ -19,7 +19,8 @@ import { CONQUERING, CONQUEROR } from "./paladinConquest.js";
 import { ABJURE, ANGEL, abjureNote } from "./paladinVengeance.js";
 import { SENTINEL, VINES, ELDER } from "./paladinAncients.js";
 import { NIMBUS } from "./paladinAura.js";
-import { CORONA, DAWN, WARDING_FLARE, IMPROVED_FLARE, TEMPEST_WRATH, DESTRUCTIVE_WRATH, CLERIC_CHANNEL, WAR_BLESSING, WAR_PRIEST, MOVE_COPY, DUPLICITY, TRICKSTER, TRICKERY_CLOAK, NATURE_MASTER, CHARM_NATURE, READ_THOUGHTS, VISIONS, visionFocus, PRESERVE_LIFE, DESTROY_UNDEAD } from "./clericOptions.js";
+import { forgeApplying, forgeEnding } from "./clericForge.js";
+import { FORGE_BLESSING, CORONA, DAWN, WARDING_FLARE, IMPROVED_FLARE, TEMPEST_WRATH, DESTRUCTIVE_WRATH, CLERIC_CHANNEL, WAR_BLESSING, WAR_PRIEST, MOVE_COPY, DUPLICITY, TRICKSTER, TRICKERY_CLOAK, NATURE_MASTER, CHARM_NATURE, READ_THOUGHTS, VISIONS, visionFocus, PRESERVE_LIFE, DESTROY_UNDEAD } from "./clericOptions.js";
 import { TURN_UNDEAD, turnsCreatures, checkTurnedTargets, paladinSpellDC, oathTargetType } from "./paladinTurning.js";
 import { SACRED_WEAPON, consecrate } from "./sacredWeapon.js";
 import { layOnHandsRemovals } from "./paladinCleanse.js";
@@ -3941,6 +3942,10 @@ export async function activateClassFeature({
     targetIds=[stoneTarget];
     if (runeSave==="passed") feature={...feature,effectPlan:null,trackingMode:"instant",duration:{rounds:null}};
   }
+  if (feature.id===FORGE_BLESSING && choiceId) {
+    if (targetIds?.length!==1) throw new Error("Scegli il portatore dell’oggetto.");
+    feature={...feature,targeting:{mode:"single-target",maxTargets:1,rangeMeters:1.5,excludeSource:false}};
+  }
   let resolvedTargetIds = speciesChoiceTargetIds(feature, choiceId, sourceItem.id, await resolveTargetIds(
     sourceItem.id,
     feature,
@@ -4662,6 +4667,16 @@ export async function activateClassFeature({
     if (!reaction.applies || reaction.alreadyUsed) throw new Error(reaction.message || "Serve la reazione del Samurai.");
     Object.assign(metadataPatches[0].fields,lastStand.fields);
     activationOperations.push(...lastStand.operations);
+  }
+  if (feature.id===FORGE_BLESSING && choiceId) {
+    const target=currentById.get(resolvedTargetIds[0]);
+    if (conditionInstancesForMeta(sourceItem.metadata[META_KEY]).some(c=>c.active!==false && c.condition==="Morto"))
+      throw new Error("Il Chierico è morto.");
+    const guards=actor=>Object.fromEntries(["initiativeCard","conditions"].map(field=>[field,
+      {mode:"assert",expected:metadataFieldExpectation(actor.metadata?.[META_KEY] || {},field)}]));
+    activationOperations.push(...forgeApplying(sourceItem,target,choiceId));
+    Object.assign(metadataPatches[0].fields,guards(sourceItem));
+    if (target.id!==sourceId) metadataPatches.push({id:target.id,fields:guards(target)});
   }
   activationOperations.push(...reaction.operations);
   const endsCamouflage=["azione","azione_bonus","reazione"].includes(feature.activation?.primary)
@@ -5498,7 +5513,8 @@ async function resetCharacterResources(sourceId, { shortRest = false, meditated,
   const metadataPatches=[...resetRageSave(sourceItem),...companionRest(sourceItem,profile,!shortRest),...shadowRest(sourceItem,longRest),...primalRest(sourceItem,longRest),...redemptionRest(sourceItem,longRest),...thoughtRest(sourceItem,longRest)];
   const prey=endPrey(getClassFeatureState(sourceItem));
   const reset=pools.length || prey.endPreyIds.length;
-  const endSoul=[...soulRest(sourceItem),...prey.operations,...(shortRest?tirelessRest(sourceItem,profile,metadataPatches):[])];
+  const blessing=longRest ? forgeEnding(await OBR.scene.items.getItems(),sourceId) : [];
+  const endSoul=[...blessing,...soulRest(sourceItem),...prey.operations,...(shortRest?tirelessRest(sourceItem,profile,metadataPatches):[])];
   if (!reset && !metadataPatches.length && !endSoul.length) return null;
   const operationId = classFeatureStateOperationId(shortRest ? "short-rest" : "reset-resources");
   const mutation = await runEffectsMutation([...endSoul,...(reset ? [{
@@ -5541,6 +5557,7 @@ export async function takeGroupRest({ sourceIds = [], longRest = false, recovere
     metadataPatches.push(...resetRageSave(item),...companionRest(item,profile,longRest),...shadowRest(item,longRest),...primalRest(item,longRest),...redemptionRest(item,longRest),...thoughtRest(item,longRest));
     const prey=endPrey(getClassFeatureState(item));
     wards.push(...soulRest(item),...prey.operations);
+    if (longRest) wards.push(...forgeEnding(sceneItems,member.id));
     if (!longRest) wards.push(...tirelessRest(item,profile,metadataPatches));
     const pools = restPools(item, profile, !longRest, meditated.has(member.id));
     if (longRest) wards.push(...tranquilityRest(member.id, item.metadata?.[META_KEY]?.conditions,

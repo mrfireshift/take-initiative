@@ -161,7 +161,8 @@ import { syncRangerCompanion } from "./classFeatureRuntime.js";
 import { UA_AWARE, awarenessPanel } from "./rangerRevisedAwareness.js";
 import { revisedAwarenessReport } from "./classFeatureRuntime.js";
 import { rangerSpellStatus, revisedSpellChange } from "./rangerSpells.js";
-import { FORGE_SAINT, CORONA, DAWN, WAR_PRIEST, MOVE_COPY, DUPLICITY, NATURE_MASTER, CHARM_NATURE, natureSave, READ_THOUGHTS, thoughtSave, VISIONS, visionFocus, PRESERVE_LIFE, CLERIC_HARNESS, INTERVENTION, automaticIntervention } from "./clericOptions.js";
+import { forgeOptions } from "./clericForge.js";
+import { FORGE_BLESSING, FORGE_SAINT, CORONA, DAWN, WAR_PRIEST, MOVE_COPY, DUPLICITY, NATURE_MASTER, CHARM_NATURE, natureSave, READ_THOUGHTS, thoughtSave, VISIONS, visionFocus, PRESERVE_LIFE, CLERIC_HARNESS, INTERVENTION, automaticIntervention } from "./clericOptions.js";
 import { clericSpellStatus } from "./clericSpells.js";
 import { bardSpellStatus } from "./bardSpells.js";
 import { paladinSpellStatus } from "./paladinSpells.js";
@@ -3217,7 +3218,47 @@ function buildTransformationConsoleControl(feature) {
   );
 }
 
+function forgeControl(feature) {
+  const box=document.createElement("div");
+  box.className="class-feature-special-controls";
+  const start=document.createElement("button");
+  start.type="button";
+  start.textContent="Benedici";
+  start.disabled=classFeatureMutating || classFeatureResourceRemaining(feature)===0;
+  box.append(start);
+  const selected=async()=>{
+    const ids=await OBR.player.getSelection();
+    if (ids?.length>1) throw new Error("Seleziona un solo portatore.");
+    return ids?.[0] || item.id;
+  };
+  start.addEventListener("click",async()=>{
+    start.disabled=true;
+    try {
+      const id=await selected();
+      const [target]=await OBR.scene.items.getItems([id]);
+      if (!start.isConnected) return;
+      if (!target || target.layer!=="CHARACTER" || target.attachedTo) throw new Error("Scegli il portatore sulla mappa.");
+      const pick=document.createElement("select");
+      pick.setAttribute("aria-label","Oggetto da benedire");
+      pick.add(new Option(target.name+" · oggetto",""));
+      for (const option of forgeOptions(target)) pick.add(new Option(option.label,option.id));
+      const confirm=classFeatureButton("Conferma","L’oggetto deve essere non magico. Non includere il +1 nei valori di base.",
+        async()=>{
+          if (await selected()!==id) throw new Error("Il portatore è cambiato.");
+          return activateClassFeature({sourceId:item.id,featureId:FORGE_BLESSING,targetIds:[id],choiceId:pick.value});
+        },"Benedizione confermata.",true);
+      pick.addEventListener("change",()=>{confirm.disabled=!pick.value;});
+      box.replaceChildren(pick,confirm);
+    } catch (error) {
+      start.disabled=false;
+      $("classFeatureRunStatus").textContent=error.message;
+    }
+  });
+  return box;
+}
+
 function buildResourceOnlyControls(feature) {
+  if (feature.id===FORGE_BLESSING) return forgeControl(feature);
   if (feature.id===GLORIOUS) {
     if (!creatureCanReact(item) || !(classFeatureResourceRemaining(feature)>0)) return null;
     return classFeatureButton("Registra uso al tavolo","Spendi la reazione e un uso di Difesa Gloriosa.",

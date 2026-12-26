@@ -75,7 +75,7 @@ Suddividere i lotti in parti verificabili quando una meccanica coinvolge più fl
 | CH7g | Completato | Luce. Fulgore dell’Alba. |
 | CH7h | Completato | Luce. Corona di Luce. |
 | CH8a | Completato | Forgia. Difese, armatura e Benedizione dell’Artigiano. |
-| CH8b | Aperto | Forgia. Benedizione della Forgia e oggetto del portatore. |
+| CH8b | Completato | Forgia. Benedizione della Forgia e oggetto del portatore. |
 | CH8c | Aperto | Tomba. Cure, privilegi a 0 PF, percezione e reazioni. |
 | CH9 | Aperto | Ordine, Pace e Crepuscolo, compresa la variante del tavolo. |
 | CH10 | Aperto | Audit trasversale dei domini, opzioni, importazione, riposi e dubbi residui. |
@@ -275,3 +275,9 @@ Attivare o congedare l’aura dalla scheda costa un’azione. La scadenza dopo d
 Dal 6° livello resistenza al fuoco, dal 17° immunità indipendente dall’equipaggiamento. La riduzione dei danni fisici degli attacchi non magici al 17° richiede armatura pesante. Il controllo esistente di equipaggiamento compare anche in presenza di Santo. I profili senza indicazione conservano l’immunità al fuoco. Occorre indicare l’armatura pesante per attivare la resistenza fisica. La CA totale digitata comprende l’eventuale +1 di Anima della Forgia. La realizzazione dell’oggetto e le competenze restano al tavolo. Benedizione dell’Artigiano registra Incanalare al termine del rituale di un’ora.
 
 [Prove di difesa](../../test/classFeatureNonmagicalDefenses.test.js), [Artigiano](../../test/clericForge.test.js), suite e build delle due versioni. Nel VTT verificati salvataggio dell’armatura, CA invariata e assenza di comandi aggiuntivi nelle altre classi.
+
+## CH8b · Benedizione della Forgia
+
+Il DM conferma la fine del riposo lungo e l’idoneità dell’oggetto. Seleziona un portatore a contatto o usa la scheda del Chierico senza selezione. Per l’armatura la CA effettiva guadagna +1. Per un’arma in scheda la console applica +1 al tiro e ai danni e la considera magica. I valori permanenti restano identici. Per un oggetto gestito al tavolo si registra solo la risorsa. Il riposo lungo o la morte del Chierico concludono il beneficio sulla scena anche quando il portatore è un alleato. La perdita di sensi e il riposo del solo alleato lo conservano.
+
+[Prove di risoluzione e Annulla](../../test/clericForge.test.js), suite e build delle due versioni. Nel VTT verificati scelta della spada alleata e passaggio da +6 a +7 al tiro e da 5 a 6 danni.

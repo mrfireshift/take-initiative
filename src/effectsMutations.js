@@ -7,6 +7,7 @@ import { panacheBreaks, panachePairs } from "./roguePanache.js";
 import { presencePairs } from "./berserker.js";
 import { hasPurity, wardSource } from "./paladinWard.js";
 import { ENMITY } from "./paladinVengeance.js";
+import { forgeEnding } from "./clericForge.js";
 import { SACRED_WEAPON } from "./sacredWeapon.js";
 import { hasEffectiveCondition } from "./conditionRulesCore.js";
 import { checkRageActivity, rageActivityFields, rageEnds } from "./barbarianRage.js";
@@ -2403,6 +2404,9 @@ export async function prepareEffectsMutation(operations = [], {
     if (change.fields?.conditions) affected.set(change.id,change.after.conditions);
   }
   for (const [itemId,pills] of affected) {
+    if (hasEffectiveCondition(pills,"Morto")) {
+      for (const ending of forgeEnding(sceneItems,itemId)) endedOaths.push(...ending.removals);
+    }
     if (!pills.some(c=>c.effectId===SACRED_WEAPON || c.effectId===ENMITY)) continue;
     const unconscious=hasEffectiveCondition(pills,"Privo di sensi") || hasEffectiveCondition(pills,"Morto");
     for (const c of pills) {

@@ -16,6 +16,7 @@ export const warPriestPool={id:WAR_PRIEST+"-usi",name:"Sacerdote di Guerra",
   owner:{classId:"chierico"},capacity:{type:"formula",expression:"max(1, modificatore_saggezza)",class_id:"chierico"},
   refresh:[{event:"riposo_lungo",amount:"massimo"}]};
 
+export const FORGE_BLESSING="chierico-dominio-della-forgia-benedizione-della-forgia";
 export const FORGE_SOUL="chierico-dominio-della-forgia-anima-della-forgia";
 export const FORGE_SAINT="chierico-dominio-della-forgia-santo-della-forgia-e-del-fuoco";
 export const ARTISAN="chierico-dominio-della-forgia-incanalare-divinita-benedizione-dell-artigiano";
@@ -76,6 +77,8 @@ export function clericFeature(feature) {
     description:"All’aperto voli alla tua attuale velocità a piedi. Termina il beneficio quando entri in un edificio o nel sottosuolo."};
   if (feature.id==="chierico-dominio-della-tempesta-colpo-del-tuono-e-del-fulmine") return {...feature,
     description:"Quando infliggi danni da fulmine a una creatura di taglia Grande o inferiore puoi spingerla fino a 3 m lontano da te."};
+  if (feature.id===FORGE_BLESSING) return {...feature,quickActionEligible:false,
+    description:"Al termine del riposo lungo tocca un’armatura o un’arma semplice o da guerra non magica. Seleziona il portatore, oppure te stesso senza selezione. L’oggetto diventa magico fino al tuo prossimo riposo lungo o alla tua morte."};
   if (feature.id===FORGE_SOUL) return {...feature,description:"Resistenza al fuoco. Se indossi un’armatura pesante, includi +1 nella CA della scheda."};
   if (feature.id===FORGE_SAINT) return {...feature,description:"Immunità al fuoco. Con armatura pesante hai resistenza ai danni contundenti, perforanti e taglienti da attacchi non magici."};
   if (feature.id===ARTISAN) return {...feature,quickActionEligible:false,activation:{...feature.activation,primary:"rituale_di_1_ora"},

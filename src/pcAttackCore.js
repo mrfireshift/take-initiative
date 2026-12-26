@@ -92,6 +92,7 @@ import { animalMulti, animalStats } from "./revisedBond.js";
 import { companionSave, companionStrike } from "./rangerCompanion.js";
 import { hasPurity, wardNote, wardBlocks, wardSource } from "./paladinWard.js";
 import { turnedActionBlock, extraplanarTypes, oathTargetType, paladinSpellDC } from "./paladinTurning.js";
+import { forgeBonus } from "./clericForge.js";
 import { sacredWeaponBenefit } from "./sacredWeapon.js";
 import { protectedSave, auraImmunities } from "./paladinAura.js";
 import { frostBonus } from "./runeKnight.js";
@@ -1687,7 +1688,7 @@ export function pcAttackMagicArrow(action,card) {
 function withPactMagic(action, sourceItem, round) {
   action = fireSnakeStrike(action, sourceItem, round);
   const card = sourceItem?.metadata?.[META_KEY]?.initiativeCard;
-  return sacredWeaponBenefit(sourceItem,action,round) || pcAttackPactWeapon(action, card) || pcAttackKiWeapon(action, card) || pcAttackMagicArrow(action,card) ? { ...action, magical: true } : action;
+  return forgeBonus(sourceItem,action) || sacredWeaponBenefit(sourceItem,action,round) || pcAttackPactWeapon(action, card) || pcAttackKiWeapon(action, card) || pcAttackMagicArrow(action,card) ? { ...action, magical: true } : action;
 }
 
 export function pcAttackKiWeapon(action, card) {
@@ -1761,6 +1762,7 @@ export function pcAttackPreview({
   const focusOutcome=stroke?"miss":outcome;
   const aim = attackFocus(sourceItem,targetItem,focus,focusOutcome,pcAttackOutcomesFor(attack).includes("miss"),attack);
   const kensei = kenseiAttack(sourceItem,attack,turnState,monkMode,outcome,{shotRoll,parryId,accuracy});
+  const forge=forgeBonus(sourceItem,attack);
   const style = fightingStyleDamage(sourceItem?.metadata?.[META_KEY]?.initiativeCard,attack);
   const command=commandDamage(sourceItem,turnState,attack,outcome,commandRoll);
   const foe=foeView(sourceItem,targetItem,turnState,favoredFoe);
@@ -1811,8 +1813,8 @@ export function pcAttackPreview({
   };
   const weaponId = attack.components[0]?.id;
   const revisedBonus=revisedWeaponBonus(sourceItem,targetItem,attack);
-  if (!miss && (revisedBonus || attack.companionBonus || slayer.added || monk.markBonus || command.added || style.bonus || kensei.added || kensei.bonus) && validAmount(allAmounts[weaponId])) {
-    allAmounts[weaponId] = Math.max(0,Number(allAmounts[weaponId]) + revisedBonus + (monk.markBonus || 0) + (command.added || 0) + kensei.added + kensei.bonus + style.bonus + (slayer.added || 0) + (attack.companionBonus || 0));
+  if (!miss && (forge || revisedBonus || attack.companionBonus || slayer.added || monk.markBonus || command.added || style.bonus || kensei.added || kensei.bonus) && validAmount(allAmounts[weaponId])) {
+    allAmounts[weaponId] = Math.max(0,Number(allAmounts[weaponId]) + revisedBonus + (monk.markBonus || 0) + (command.added || 0) + kensei.added + kensei.bonus + forge + style.bonus + (slayer.added || 0) + (attack.companionBonus || 0));
   }
   if (ambush.double) doubleHit(allAmounts);
   const profileDefenses = targetItem ? damageDefensesForItem(targetItem, META_KEY) : {};
@@ -2049,6 +2051,7 @@ export function buildPcAttackMutation({
     group.center=volleyPoint(group.center,volleyCenter);
   }
   const kensei = kenseiAttack(sourceItem,attack,turnState,monkMode,outcome,{shotRoll,parryId,accuracy});
+  const forge=forgeBonus(sourceItem,attack);
   const style = fightingStyleDamage(sourceItem.metadata?.[META_KEY]?.initiativeCard,attack);
   const command=commandDamage(sourceItem,turnState,attack,outcome,commandRoll);
   const foe=foeView(sourceItem,targetItem,turnState,favoredFoe);
@@ -2240,9 +2243,9 @@ export function buildPcAttackMutation({
   ]);
   // A monster's hit effect (fase 5, lotto 4): its save's damage joins the attack's, its conditions the attack's command.
   const revisedBonus=revisedWeaponBonus(sourceItem,targetItem,attack);
-  if (!miss && (revisedBonus || attack.companionBonus || slayer.added || monk.markBonus || command.added || style.bonus || kensei.added || kensei.bonus)) {
+  if (!miss && (forge || revisedBonus || attack.companionBonus || slayer.added || monk.markBonus || command.added || style.bonus || kensei.added || kensei.bonus)) {
     const id=attack.components[0].id;
-    inputs[id]=Math.max(0,Number(inputs[id]) + revisedBonus + (monk.markBonus || 0) + (command.added || 0) + kensei.added + kensei.bonus + style.bonus + (slayer.added || 0) + (attack.companionBonus || 0));
+    inputs[id]=Math.max(0,Number(inputs[id]) + revisedBonus + (monk.markBonus || 0) + (command.added || 0) + kensei.added + kensei.bonus + forge + style.bonus + (slayer.added || 0) + (attack.companionBonus || 0));
   }
   if (ambush.double) doubleHit(inputs);
   const hitPlan = pcAttackHitEffectPlan({ attack, outcome, hitEffect, targetItem, sourceItem, attackInstanceId, turnState });
@@ -2408,6 +2411,7 @@ export function buildPcAttackMutation({
     ...(slayer.record?{foeSlayer:slayer.record}:{}),
     ...(command.instanceId?{commandRoll:command.added}:{}),
     ...(!miss && style.bonus ? {fightingStyle:{id:attack.fightingStyle,bonus:style.bonus}} : {}),
+    ...(!miss && forge ? {forge} : {}),
     ...(kensei.added || kensei.bonus || parryId || accuracy ? {kensei:{shotRoll,bonus:kensei.bonus,parryId,accuracy}} : {}),
     ...(ambush.record ? {assassin:ambush.record} : {}),
     ...(duelist ? {duelist:{from:"miss",to:stroke?"miss":outcome,advantage:true}} : {}),
