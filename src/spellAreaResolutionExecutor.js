@@ -151,7 +151,8 @@ import {
   spellBoardTokenPlacementPosition,
 } from "./spellBoardTokenCore.js";
 import { getEnabledClassFeatures } from "./classFeatureCatalog.js";
-import { applyLifeCast, drainBonus, lifeCast, lifeDomain } from "./clericHealing.js";
+import { circleOfMortality } from "./clericGrave.js";
+import { graveHealing, applyGraveHealing, applyLifeCast, drainBonus, lifeCast, lifeDomain } from "./clericHealing.js";
 import { MISTY_WANDERER } from "./rangerFeyMagic.js";
 import { feyStepArrival } from "./rangerFeyStep.js";
 import {
@@ -2677,7 +2678,12 @@ async function buildPlan(command, runtime) {
     effectSubjectIds.push(...stabilize.subjectIds);
   }
   if (caster && !spellHpRelationRule(spell.id) && entries.some(e=>e.change?.mode===QUICK_HP_MODES.HEAL)) {
-    const features=lifeDomain(itemMeta(caster).initiativeCard);
+    const card=itemMeta(caster).initiativeCard;
+    const grave=graveHealing(circleOfMortality(card),spell.id,command.spell.slotLevel,
+      entries.filter(e=>e.change?.mode===QUICK_HP_MODES.HEAL).map(e=>itemMeta(e.item)));
+    if (grave?.mixed && !applyGraveHealing(entries,itemMeta,command.hp?.graveHealing))
+      return {valid:false,errors:[{code:"grave-healing",message:"Indica anche la cura massima per i bersagli a 0 PF."}]};
+    const features=lifeDomain(card);
     applyLifeCast(entries,caster,itemMeta,lifeCast(features,spell.id,command.spell.slotLevel));
   }
   const casterHealingRatio = Number(getSpellCastResolutionRule(spell.id)?.casterHealingFromAppliedDamage) || 0;

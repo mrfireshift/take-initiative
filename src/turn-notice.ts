@@ -848,10 +848,13 @@ function buildResolutionControls(line: HTMLElement, row: any) {
     const healerId = row.resolution?.source?.id;
     if (healerId && lifeReminderSpell(row.resolution)) {
       const field = damageInput;
-      void OBR.scene.items.getItems([healerId]).then(([source]) => {
+      const recipient=row.resolution?.target?.id;
+      void OBR.scene.items.getItems([...new Set([healerId,...(recipient?[recipient]:[])])]).then(items => {
+        const source=items.find(item=>item.id===healerId);
+        const healed=items.find(item=>item.id===recipient)?.metadata?.[`${ID}/meta`] as {hp?:number}|undefined;
         if (!field.isConnected) return;
         const meta = source?.metadata?.[`${ID}/meta`] as { initiativeCard?: unknown } | undefined;
-        const life = lifeReminder(meta?.initiativeCard, row.resolution);
+        const life = lifeReminder(meta?.initiativeCard, row.resolution, healed?.hp);
         if (!life) return;
         if (life.fixed != null) {
           field.readOnly = true;

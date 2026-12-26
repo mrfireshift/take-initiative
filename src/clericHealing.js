@@ -1,3 +1,4 @@
+import { circleOfMortality } from "./clericGrave.js";
 import { getEnabledClassFeatures } from "./classFeatureCatalog.js";
 import { calculateQuickHPChange, QUICK_HP_MODES } from "./quickHpCore.js";
 import { spellCastHealingDice } from "./spellTemporaryHpRules.js";
@@ -29,7 +30,8 @@ export function lifeCast(features,id,slot) {
 }
 
 // The berry or the later bonus action heals now. Neither is another casting.
-export function lifeRepeat(card,id,slot) {
+export function lifeRepeat(card,id,slot,hp=null) {
+  if (hp===0 && id==="phb2014-aura-di-vitalita" && circleOfMortality(card)) return {bonus:0,fixed:12};
   const features=lifeDomain(card);
   const berry=id==="goodberry";
   if (!features || (!berry && id!=="phb2014-aura-di-vitalita")) return null;
@@ -46,8 +48,12 @@ export function lifeReminderSpell(resolution) {
   return ["phb2014-aura-di-vita","xanathar-spirito-guaritore"].includes(resolution.activation?.spellId) ? resolution.activation.spellId : "";
 }
 
-export function lifeReminder(card,resolution) {
+export function lifeReminder(card,resolution,hp=null) {
   const id=lifeReminderSpell(resolution);
+  if (hp===0 && id==="xanathar-spirito-guaritore" && circleOfMortality(card)) {
+    const level=Math.min(9,Math.max(2,Math.trunc(Number(resolution.slotLevel)) || 0));
+    return {bonus:0,fixed:6*(level-1)};
+  }
   const features=id && lifeDomain(card);
   if (!features) return null;
   const spirit=id==="xanathar-spirito-guaritore";
@@ -70,6 +76,24 @@ export function healingLabel(base,cast) {
 
 export function healed(meta,amount) {
   return calculateQuickHPChange({mode:QUICK_HP_MODES.HEAL,value:amount,hp:meta.hp,hpMax:meta.hpMax,tempHp:meta.tempHp});
+}
+
+// Circle of Mortality changes only rolled spell healing. Read HP again when the cast resolves.
+export function graveHealing(enabled,id,slot,targets) {
+  if (!enabled || !targets.some(t=>t.hp===0)) return null;
+  const cast=lifeCast({supreme:true},id,slot);
+  if (!cast?.max || cast.formula===cast.max) return null;
+  return {max:cast.max,mixed:targets.some(t=>t.hp>0)};
+}
+
+export function applyGraveHealing(entries,metaOf,total) {
+  if (!Number.isInteger(total) || total<0) return false;
+  for (const entry of entries) {
+    const meta=metaOf(entry.item);
+    if (meta.hp!==0 || entry.change?.mode!==QUICK_HP_MODES.HEAL) continue;
+    entry.change={...entry.change,...healed({...meta,hpMax:entry.change.hpMax},total)};
+  }
+  return true;
 }
 
 export function applyLifeCast(entries,caster,metaOf,cast) {
@@ -95,12 +119,13 @@ export function applyLifeCast(entries,caster,metaOf,cast) {
   else entries.push({item:caster,outcome:"healing",change});
 }
 
-export function previewLifeCast(preview,candidates,casterId,cast) {
-  if (!cast || !preview.valid || preview.mode!=="heal") return;
+export function previewLifeCast(preview,candidates,casterId,cast,graveTotal=null) {
+  if ((!cast && graveTotal===null) || !preview.valid || preview.mode!=="heal") return;
   const byId=new Map(candidates.map(c=>[c.key,{...c,id:c.key}]));
   const caster=byId.get(casterId);
   if (!caster) return;
   const entries=preview.targets.filter(t=>t.change && byId.has(t.key)).map(t=>({item:byId.get(t.key),change:t.change}));
+  if (graveTotal!==null) applyGraveHealing(entries,item=>item,graveTotal);
   applyLifeCast(entries,caster,item=>item,cast);
   for (const {item,change} of entries) {
     let row=preview.targets.find(t=>t.key===item.key);

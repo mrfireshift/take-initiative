@@ -2032,7 +2032,7 @@ export async function executeSpellActiveResolution({
       });
       if (!healing.valid) throw new Error("active-resolution-healing-invalid");
       const source=sharedHpSceneItems.find(i=>i.id===payload.casterId);
-      const life=lifeRepeat(source?.metadata?.[`${ID}/meta`]?.initiativeCard,payload.spellId,payload.slotLevel);
+      const life=lifeRepeat(source?.metadata?.[`${ID}/meta`]?.initiativeCard,payload.spellId,payload.slotLevel,meta?.hp);
       if (life) {
         if (life.fixed===null && (!Number.isInteger(Number(damageRoll)) || healing.roll<2 || healing.roll>12))
           throw new Error("Aura di Vitalità · inserisci il totale di 2d6.");

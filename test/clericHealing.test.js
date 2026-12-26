@@ -29,7 +29,7 @@ const token = (id, hp, { hpMax = 30, ...extra } = {}) => ({
   metadata: { [META_KEY]: { hp, hpMax, inInitiative: true, ...extra } },
 });
 
-function command(spellId, { slotLevel, targetIds = ["target"], outcomes = {}, amount, targetContexts, placement } = {}) {
+function command(spellId, { graveHealing, slotLevel, targetIds = ["target"], outcomes = {}, amount, targetContexts, placement } = {}) {
   return buildSpellAreaResolutionCommand({
     contract: buildSpellUnifiedPanelContract({ spellId, phase: "cast", castContext: { slotLevel } }),
     spellId,
@@ -41,6 +41,7 @@ function command(spellId, { slotLevel, targetIds = ["target"], outcomes = {}, am
     candidateTargetIds: targetIds,
     outcomes,
     hpAmount: amount,
+    ...(graveHealing!=null?{hp:{amount,mode:"heal",graveHealing}}:{}),
     ...(targetContexts ? { targetContexts } : {}),
     ...(placement ? { placement } : {}),
     targetLocked: true,
@@ -89,6 +90,46 @@ test("CH5e · Debilitazione di 6° cura della metà per difetto più 8, senza ma
 });
 
 const resultHp=result=>Object.fromEntries(result.entries.map(e=>[e.item.id,e.change.afterHP]));
+const grave={characterBuild:[{classId:"chierico",level:9,subclassId:"chierico-dominio-della-tomba"}]};
+test("CH8d · le cure di gruppo distinguono i bersagli a zero. Il tiro comune resta per gli altri",async()=>{
+  for (const [id,slotLevel,maximum] of [["mass-cure-wounds",5,27],["prayer-of-healing",2,19],["mass-healing-word",3,7]]) {
+    const targets=[token("caster",5,{initiativeCard:grave}),token("a",0),token("b",5)];
+    const placement=id==="mass-cure-wounds"?{status:"confirmed",spellId:id,ruleId:id+":cast",casterId:"caster",sceneEpoch:3,
+      preview:{start:{x:0,y:0},end:{x:3,y:0},gridOrigin:{x:0,y:0},targetIds:["a","b"]}}:null;
+    const cast=graveHealing=>plan(command(id,{slotLevel,targetIds:["a","b"],amount:4,graveHealing,placement}),targets);
+    const missing=await cast();
+    assert.equal(missing.errors?.[0]?.code,"grave-healing",id);
+    const p=await cast(maximum);
+    assert.ok(p.valid,JSON.stringify(p.errors));
+    assert.deepEqual(resultHp(p),{a:maximum,b:9});
+    targets[1].metadata[META_KEY].hp=1;
+    assert.deepEqual(resultHp(await cast(maximum)),{a:5,b:9});
+  }
+});
+test("CH8d · un solo campo se tutti a zero, due soltanto nel gruppo misto",()=>{
+  const contract=buildSpellUnifiedPanelContract({spellId:"mass-cure-wounds",phase:"cast",castContext:{slotLevel:5}});
+  const model=(hp,graveHealing,mortality=true)=>{
+    const session=createSpellPanelSession({contract,casterId:"caster",slotLevel:5,targetIds:["a","b"],hpValues:{healing:10,graveHealing}});
+    return buildUnifiedPanelViewModel({contract,session,targetCandidates:[
+      {key:"caster",label:"Chierico",hp:5,hpMax:70,mortality},{key:"a",label:"A",hp:0,hpMax:40},{key:"b",label:"B",hp,hpMax:40}]});
+  };
+  assert.match(model(0).effects.fields.find(f=>f.id==="healing").label,/24 \+ mod/);
+  assert.ok(!model(0).effects.fields.some(f=>f.id==="graveHealing"));
+  assert.ok(!model(3,27,false).effects.fields.some(f=>f.id==="graveHealing"));
+  assert.ok(model(3,null).workflow.disabled);
+  const view=model(3,27);
+  assert.match(view.effects.fields.find(f=>f.id==="graveHealing").label,/0 PF.*24 \+ mod/);
+  assert.deepEqual(view.effects.preview.targets.map(t=>t.afterHP),[27,13]);
+});
+test("CH8d · Aura di Vitalità e Spirito Guaritore leggono i PF al momento della cura",async()=>{
+  const {lifeReminder}=await import("../src/clericHealing.js");
+  const spirit={mode:"manual-heal",activation:{spellId:"xanathar-spirito-guaritore"},slotLevel:4};
+  assert.equal(lifeRepeat(grave,"phb2014-aura-di-vitalita",3,0).fixed,12);
+  assert.equal(lifeRepeat(grave,"phb2014-aura-di-vitalita",3,1),null);
+  assert.equal(lifeReminder(grave,spirit,0).fixed,18);
+  assert.equal(lifeReminder(grave,spirit,1),null);
+  assert.equal(lifeRepeat(grave,"goodberry",1,0),null);
+});
 test("CH5b · Cura Ferite con slot superiore, nessun bonus a Guaritore Benedetto prima del 6° o su di sé",async()=>{
   for (const [level,expected] of [[5,{target:20}],[6,{target:20,caster:10}]]) {
     const result=await plan(command("cure-wounds",{slotLevel:3,amount:10}),[caster(level),token("target",5)]);

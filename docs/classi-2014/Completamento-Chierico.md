@@ -77,7 +77,7 @@ Suddividere i lotti in parti verificabili quando una meccanica coinvolge più fl
 | CH8a | Completato | Forgia. Difese, armatura e Benedizione dell’Artigiano. |
 | CH8b | Completato | Forgia. Benedizione della Forgia e oggetto del portatore. |
 | CH8c | Completato | Tomba. Salvare i Morenti. |
-| CH8d | Aperto | Tomba. Massimo delle cure a 0 PF. |
+| CH8d | Completato | Tomba. Massimo delle cure a 0 PF. |
 | CH8e | Aperto | Tomba. Occhi della Tomba, reazioni e colpi. |
 | CH9 | Aperto | Ordine, Pace e Crepuscolo, compresa la variante del tavolo. |
 | CH10 | Aperto | Audit trasversale dei domini, opzioni, importazione, riposi e dubbi residui. |
@@ -289,3 +289,9 @@ Il DM conferma la fine del riposo lungo e l’idoneità dell’oggetto. Selezion
 Il libro concede il trucchetto al 1° livello senza occupare un posto. Il pannello ne estende la portata a 9 m e offre il lancio come azione bonus. La stessa conferma verifica il turno e l’azione rimasta, stabilizza e applica il limite di lancio alle altre magie del turno. Il lancio ordinario rimane disponibile. Nessun comando di attivazione separato sulla scheda.
 
 [Prove di distanza e turno](../../test/clericGrave.test.js), [libro](../../test/clericSpells.test.js), suite e build delle due versioni. Nel VTT verificati portata, azione bonus, condizione Stabile e permanenza a 0 PF.
+
+## CH8d · Cerchio di Mortalità e cure
+
+Il pannello sostituisce i dadi con il massimo nel titolo della cura a 0 PF. Il totale include i modificatori fisici del giocatore. Solo se la stessa magia cura anche altre creature con PF positivi compare il secondo totale per chi è a 0. Anteprima e risoluzione separano i destinatari. Aura di Vitalità e Spirito Guaritore hanno dadi senza modificatori e usano direttamente il massimo a 0 PF. Le cure fisse e i danni convertiti in PF restano invariati.
+
+[Prove di cura](../../test/clericHealing.test.js), suite e build delle due versioni. Nel VTT verificati Parola Guaritrice di Massa, anteprime e recuperi distinti di 5 e 7 PF.

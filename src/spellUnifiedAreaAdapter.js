@@ -227,6 +227,7 @@ function hpInput(contract, session) {
     return {
       mode: "heal",
       amount: session?.hpValues?.healing,
+      ...(session?.hpValues?.graveHealing!=null?{graveHealing:session.hpValues.graveHealing}:{}),
     };
   }
   if (inputs.damage?.required === true) {

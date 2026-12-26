@@ -2010,6 +2010,8 @@ function normalizedHpValues(value = {}, overrides = {}) {
     damage: inputValue(overrides.damage !== undefined ? overrides.damage : source.damage),
     healing: inputValue(overrides.healing !== undefined ? overrides.healing : source.healing),
   };
+  if (overrides.graveHealing !== undefined || source.graveHealing !== undefined)
+    normalized.graveHealing = inputValue(overrides.graveHealing !== undefined ? overrides.graveHealing : source.graveHealing);
   if (overrides.primaryDamage !== undefined || source.primaryDamage !== undefined) {
     normalized.primaryDamage = inputValue(
       overrides.primaryDamage !== undefined ? overrides.primaryDamage : source.primaryDamage,

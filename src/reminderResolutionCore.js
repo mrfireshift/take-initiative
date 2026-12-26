@@ -1952,7 +1952,7 @@ export function buildReminderResolutionPlan({
     spellDamageDefenseApplied(damageDefenses),
     evasion,
   );
-  const life = lifeReminder(itemsById.get(sourceId)?.metadata?.[META_KEY]?.initiativeCard, resolution);
+  const life = lifeReminder(itemsById.get(sourceId)?.metadata?.[META_KEY]?.initiativeCard, resolution, meta.hp);
   const healingRoll = resolution.healing && normalizedOutcome === "apply"
     ? (damageRoll === "" || damageRoll === null || damageRoll === undefined
       ? null

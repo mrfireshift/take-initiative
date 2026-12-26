@@ -55,6 +55,7 @@ import { evasionForItem, featResistanceBypassForItem } from "./damageDefensesCor
 import { DECEIT } from "./rogueOptions.js";
 import { getEnabledClassFeatures } from "./classFeatureCatalog.js";
 import { ambushSources } from "./arcaneTrickster.js";
+import { circleOfMortality } from "./clericGrave.js";
 import { lifeDomain } from "./clericHealing.js";
 import { majestySources } from "./bardPresence.js";
 import { eldritchMarks } from "./eldritchStrike.js";
@@ -307,6 +308,7 @@ function targetCandidate(item, dpi = 150) {
     ...(beguiling(meta)?{beguiling:true}:{}),
     ...(hearsCountercharm(meta)?{countercharm:true}:{}),
     majestySources: majestySources(item),
+    ...(circleOfMortality(meta.initiativeCard)?{mortality:true}:{}),
     lifeDomain: lifeDomain(meta.initiativeCard),
     eldritchSources: eldritchMarks(item).map(i=>i.sourceId),
     dodging: isDodging(item),

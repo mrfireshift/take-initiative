@@ -1656,7 +1656,7 @@ async function renderSingleHeal() {
     slotLevel: payload?.slotLevel,
   }).scaledFormula;
   const source=sceneItems.find(i=>i.id===payload?.casterId);
-  const life=lifeRepeat(source?.metadata?.[META_KEY]?.initiativeCard,payload?.spellId,payload?.slotLevel);
+  const life=lifeRepeat(source?.metadata?.[META_KEY]?.initiativeCard,payload?.spellId,payload?.slotLevel,selectedEntry?.metadata?.[META_KEY]?.hp);
   const formula=life?.fixed==null ? baseFormula : String(life.fixed);
   const healingFormula=life?.bonus ? formula+" · +"+life.bonus+" automatici" : formula;
   renderAmountLabel($("healAmountLabel"), "cura", healingFormula);

@@ -1033,6 +1033,8 @@ function normalizeHp(
       ? parts.reduce((sum, part) => sum + part.amount, 0)
       : effectiveAmount === null ? null : Math.floor(effectiveAmount),
     ...(parts ? { parts } : {}),
+    ...(validMode==="heal" && Number.isInteger(rawHp.graveHealing) && rawHp.graveHealing>=0
+      ? {graveHealing:rawHp.graveHealing} : {}),
     ...(Object.keys(ignoredDefenses).length ? { ignoredDefenses } : {}),
     ...(damageReactions.length ? { damageReactions } : {}),
     ...(Array.isArray(rawHp.damageTypes) ? { damageTypes: uniqueIds(rawHp.damageTypes) } : {}),

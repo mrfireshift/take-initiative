@@ -1,4 +1,4 @@
-import { healingLabel, lifeCast, previewLifeCast } from "./clericHealing.js";
+import { graveHealing, healingLabel, lifeCast, previewLifeCast } from "./clericHealing.js";
 import { warriorSpellIds } from "./zealot.js";
 import {
   buildSpellPanelViewModel,
@@ -1354,6 +1354,15 @@ export function buildUnifiedPanelViewModel({
     damageInputVisible,
     life,
   );
+  const healingField=effectFields.find(f=>f.id==="healing");
+  const grave=healingField && graveHealing(casterCandidate?.mortality,contract?.spell?.id,session?.slotLevel,
+    allCandidates.filter(c=>selectedTargetIds.includes(c.key)));
+  const graveTotal=grave?.mixed && session.hpValues?.graveHealing!=null && session.hpValues.graveHealing!=="" ? numberOrNull(session.hpValues.graveHealing) : null;
+  if (grave?.mixed) {
+    healingField.label=healingField.label.replace("Cura ·","Feriti ·");
+    const invalid=!Number.isInteger(graveTotal) || graveTotal<0;
+    effectFields.push({...healingField,id:"graveHealing",label:"A 0 PF · "+grave.max,value:session.hpValues?.graveHealing ?? "",invalid});
+  } else if (grave) healingField.label="Cura a 0 PF · "+grave.max;
   const manualControlsVisible = manualCapability.available === true && effectFields.length > 0;
   const automationVisible = Boolean(
     inputs.automation?.visible === true
@@ -1368,7 +1377,8 @@ export function buildUnifiedPanelViewModel({
     damageInputVisible,
     life,
   );
-  previewLifeCast(hpPreview,allCandidates,session?.casterId,life);
+  if (grave?.mixed && (!Number.isInteger(graveTotal) || graveTotal<0)) hpPreview.valid=false;
+  previewLifeCast(hpPreview,allCandidates,session?.casterId,life,graveTotal);
   if (allCandidates.some(candidate => candidate.sharedHpSourceId) && hpPreview.valid) {
     const items = allCandidates.map(candidate => ({ id: candidate.key, name: candidate.label,
       layer: candidate.layer || "CHARACTER", metadata: { [`${ID}/meta`]: {
@@ -1496,7 +1506,7 @@ export function buildUnifiedPanelViewModel({
       level: workflow.spell?.level ?? null,
       concentration: workflow.spell?.concentration === true,
     },
-    workflow,
+    workflow:effectFields.some(field=>field.id==="graveHealing" && field.invalid)?{...workflow,disabled:true}:workflow,
     teleportStep: teleportStepView,
     catalog: {
       ...buildCatalogViewModel({
