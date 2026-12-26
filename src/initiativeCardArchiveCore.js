@@ -6,6 +6,7 @@
 // - an entry without one (a monster's stat block, a card never linked) goes into a record of its own, by its key.
 // Pure: reading and writing the store is initiativeCards.js.
 import { ACTOR_ARCHIVE_KIND_ACTOR, ACTOR_ARCHIVE_KIND_CARD_KEY } from "./actorArchiveCore.js";
+import { campaignActorKey,sheetKindOf } from "./campaignSheetActor.js";
 import { actorProfileIdFromRegistryEntry } from "./actorIdentityCore.js";
 
 // The keys an actor's record remembers, newest first: its images and names over time.
@@ -99,10 +100,14 @@ export function initiativeCardArchiveWrites(previous, next, { archiveRegistry = 
       kind: ACTOR_ARCHIVE_KIND_ACTOR,
       id: actorProfileId,
       name: String(write.entry.name || ""),
-      update: (current) => ({
-        entry: write.entry,
-        keys: [...new Set([...write.keys, ...keptKeys(current, actorProfileId)])].slice(0, MAX_ACTOR_KEYS),
-      }),
+      update: (current) => {
+        const kind=sheetKindOf(write.entry) || sheetKindOf(current?.entry);
+        const stable=kind ? [campaignActorKey(actorProfileId)] : [];
+        return {
+          entry:kind ? {...write.entry,sheetKind:kind} : write.entry,
+          keys:[...new Set([...stable,...write.keys,...keptKeys(current, actorProfileId)])].slice(0, MAX_ACTOR_KEYS),
+        };
+      },
     });
   }
   for (const actorProfileId of removedByActor.keys()) {
@@ -114,6 +119,7 @@ export function initiativeCardArchiveWrites(previous, next, { archiveRegistry = 
       update: (current) => {
         if (!isEntry(current)) return null;
         const kept = keptKeys(current, actorProfileId);
+        if (!kept.length && sheetKindOf(current.entry)) kept.push(campaignActorKey(actorProfileId));
         return kept.length ? { ...current, keys: kept } : null;
       },
     });
