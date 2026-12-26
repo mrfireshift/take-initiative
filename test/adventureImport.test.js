@@ -55,6 +55,37 @@ test("fonte strutturata, ordine, riquadri, riferimenti e origini", () => {
   assert.equal(rows[2].native, "next");
 });
 
+test("riquadri e riferimenti usano le parole stampate, senza indici e codici editoriali", () => {
+  const original = {name:"D8. Loggia",entries:[
+    {type:"insetReadaloud", entries:[
+      "Resta {@quickref Ambiente|LIB|6|1|una foschia}. {@quickref Vento||9}.",
+      "Carta {@card Alba|Mazzo rosso|HB} e {@card La Spada|Mazzo rosso|HB|Lama}.",
+    ]},
+    "Consulta {@book Le Maree|LIB|8|Porti} e {@adventure Nebbia|ISL|3}. {@area B1|nord|x}",
+    "{@b Nel {@i porto}} ci sono {@creature Fox|LIB|volpi}.",
+  ]};
+  const raw=JSON.stringify({data:[original]});
+  const [a]=parseAdventure(raw,"json");
+  assert.deepEqual(a.blocks.map(b=>b.text),[
+    "Resta una foschia. Vento.","Carta Alba e Lama.",
+    "Consulta Le Maree e Nebbia. B1","Nel porto ci sono volpi.",
+  ]);
+  assert.deepEqual(a.blocks.map(b=>b.kind),["read","read","story","story"]);
+  assert.deepEqual(a.blocks[2].refs,[{label:"B1",to:"nord"}]);
+  assert.deepEqual(a.blocks[3].creatures,[{name:"Fox",book:"LIB",label:"volpi"}]);
+  assert.deepEqual(JSON.parse(sourceFragment(raw,a)),original);
+});
+
+test("il lettore preserva probabilità, bonus e dadi nella forma leggibile delle schede", () => {
+  const raw=JSON.stringify({data:[{name:"Porto",entries:[
+    "{@chance 40} oppure {@chance 30|tre su dieci|Tiro}, {@dice 1d8|un dado} e {@damage 2d6}.",
+    "{@atk mw} {@hit 3}, {@hit -2}. {@h}{@dc 11}. {@recharge 5}",
+  ]}]});
+  const [a]=parseAdventure(raw,"json");
+  assert.equal(a.blocks[0].text,"40 percent oppure tre su dieci, un dado e 2d6.");
+  assert.equal(a.blocks[1].text,"Melee Weapon Attack: +3, -2. Hit: CD 11. (Recharge 5–6)");
+});
+
 test("Markdown misto, HTML inerte, scena esplicita, varianti per numero giocatori", () => {
   const rows = parseAdventure([
     "# X1. Visita", "## Nel cortile", '<span class="citation"><em>Scene in Area B12a.</em></span>',

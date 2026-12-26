@@ -1,5 +1,7 @@
 // Private sources are *data*. Never load their links, invoke an HTML parser, evaluate
 // directives or use the resulting strings as markup. The original stays byte-for-byte separate.
+import { fiveToolsPlainText } from "../fiveToolsMonsterCore.js";
+
 export const MAX_SOURCE = 8 * 1024 * 1024;
 export const fold = value => String(value).normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().trim();
 export const roomCode = title => /^([a-z]{1,4}\d{1,4}[a-z]?)\b/i.exec(title)?.[1].toUpperCase() ?? "";
@@ -159,16 +161,21 @@ function rich(raw) {
   const refs = [], creatures = [];
   let value = String(raw);
   for (let i = 0; i < 6 && value.includes("{@"); i++) {
-    value = value.replace(/\{@(\w+) ([^{}]+)\}/g, (_, tag, fields) => {
-      const [name, book, display] = fields.split("|");
-      if (tag === "area" || tag === "adventure") {
+    value = value.replace(/\{@(\w+)(?: ([^{}]+))?\}/g, (token, tag, fields) => {
+      if (!fields && tag!=="h" && tag!=="recharge") return token;
+      const [name, book, display, cardLabel] = (fields ?? "").split("|");
+      // Book links and cards store a chapter or deck source in the third
+      // field. Only a card's fourth field can override its printed name.
+      if (tag === "area" || tag === "adventure" || tag === "book") {
         if (book && tag === "area") refs.push({label:name, to:book});
         return name;
       }
+      if (tag === "card") return cardLabel || name;
       if (tag === "creature") creatures.push({name, book:book || "", label:display || name});
       if (tag === "dc") return "CD " + name;
-      if (tag === "dice" || tag === "damage" || tag === "chance") return book || name;
-      return display || name;
+      if (tag === "dice" || tag === "damage") return book || name;
+      const label=fiveToolsPlainText(token);
+      return tag==="h" ? label+" " : label;
     });
   }
   return {value, refs, creatures};
