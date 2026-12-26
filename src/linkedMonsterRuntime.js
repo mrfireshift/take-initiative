@@ -1,6 +1,6 @@
 import OBR from "@owlbear-rodeo/sdk";
 import {ACTOR_META_KEY as K} from "./actorIdentityCore.js";
-import {planModelRefresh} from "./linkedMonsterSync.js";
+import {planModelRefresh,refreshSignature as signature} from "./linkedMonsterSync.js";
 import {modelVersion} from "./linkedMonsterModel.js";
 import {onMonsterModelsChanged} from "./monsterModelStore.js";
 
@@ -26,10 +26,6 @@ export async function publishRefresh(plan,context,assign=false) {
 export function mountLinkedMonsterRefresh(store) {
   let epoch=0,stopped=false,running=false,queued=false,timer,attempts=0,last="";
   const eligible=items=>items.filter(item=>item.metadata?.[K]?.linkedMonster);
-  const signature=items=>JSON.stringify(eligible(items).map(i=>{
-    const m=i.metadata[K];
-    return [i.id,m.linkedMonster,...(m.sheetPending?[m.conditions,m.hpMax,m.classFeatureState,m.sharedHpSourceId]:[])];
-  }));
   async function refreshSceneModels(scene) {
     if (!await OBR.scene.isReady() || await OBR.player.getRole()!=="GM") return;
     const items=await OBR.scene.items.getItems();

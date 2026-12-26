@@ -10,6 +10,19 @@ function guard(id,extra={}) {
     initiativeCard:{...structuredClone(model.card),actorProfileId:id,armorClass:14,exhaustion:2},...extra}}};
 }
 const targets=items=>items.map(i=>({id:i.id}));
+test("SC-16 · una cura sblocca il ricalcolo sospeso del massimo",async()=>{
+  const {refreshSignature}=await import("../src/linkedMonsterSync.js");
+  const items=[guard("a",{sheetPending:true})];
+  const next=structuredClone(model);
+  next.card.monster.hitPoints.value=14;
+  assert.equal(planModelRefresh(next,targets(items),items).conflicts[0].reason,"would-drop");
+  const pending=refreshSignature(items);
+  items[0].metadata[K].hp=10;
+  assert.notEqual(refreshSignature(items),pending);
+  const fields=planModelRefresh(next,targets(items),items).updates[0].fields;
+  assert.equal(fields.hp.value,4);
+  assert.equal(fields.sheetPending.mode,"delete");
+});
 test("SC-09 · base aggiornata, ferite e risorse preservate",()=>{
   const variant=guard("d",{linkedMonster:{id:"model:variant",version:"other"},initiativeCard:{armorClass:18}});
   const items=[guard("a"),guard("b"),variant];

@@ -65,7 +65,11 @@ export async function saveCampaignActor(initial,draft,operationId) {
     notifyActorArchiveDirty("card");
     const actor=await actors.resolveActor(room,result.current.id);
     if (!actor) throw Error("Personaggio non disponibile.");
-    await applyToScene(room,actor);
+    try {await applyToScene(room,actor);}
+    catch(error) {
+      console.warn("[schede] Aggiornamento della pedina sospeso",error);
+      await OBR.notification.show("Scheda salvata nella campagna. Controlla la pedina di "+actor.name+" e riapri la scena.","WARNING");
+    }
   }
   return result;
 }

@@ -1,4 +1,4 @@
-import {withLocalActorArchiveSection} from "./actorArchiveCore.js";
+import {stableJson,withLocalActorArchiveSection} from "./actorArchiveCore.js";
 import {campaignActorKey,sheetKindOf} from "./campaignSheetActor.js";
 import {ACTOR_PROFILE_ID_PREFIX} from "./actorIdentityCore.js";
 
@@ -22,7 +22,8 @@ export function campaignActorEditor(store) {
       const updatedAt=Math.max(Date.now(),Number(previous?.updatedAt||0)+1);
       const profile={...previous?.profile,...structuredClone(draft.card),actorProfileId:id,updatedAt,
         followsCharacter:draft.kind==="recurring"};
-      const entry={...previous,name,actorProfileId:id,profile,updatedAt,operationId,sheetKind:draft.kind};
+      const entry={...previous,name,actorProfileId:id,profile,updatedAt,operationId,sheetKind:draft.kind,
+        operationInitialHp:draft.initialHp??null};
       const keys=[...new Set([campaignActorKey(id),...section?.value?.keys ?? []])];
       let next=withLocalActorArchiveSection(current,"card",{entry,keys},{name}).record;
       if (!base && !current.sections.vitals && Number.isSafeInteger(draft.initialHp) && draft.initialHp>0 && draft.initialHp<=9999) {
@@ -34,7 +35,14 @@ export function campaignActorEditor(store) {
     });
     const section=record?.sections?.card;
     if (!section) return {status:"missing"};
-    return {status:section.value?.entry?.operationId===operationId?"saved":"conflict",current:{id,version:String(section.at)}};
+    // The editor can remain open after an ambiguous acknowledgement. Never
+    // acknowledge different input just because it has the same retry token.
+    const stored=section.value?.entry;
+    const same=stored?.operationId===operationId && stored.name===name && stored.sheetKind===draft.kind &&
+      stored.operationInitialHp===(draft.initialHp??null) &&
+      stableJson(stored.profile)===stableJson({...stored.profile,...draft.card,actorProfileId:id,
+        updatedAt:stored.updatedAt,followsCharacter:draft.kind==="recurring"});
+    return {status:same?"saved":"conflict",current:{id,version:String(section.at)}};
   }
   return {saveActorCard};
 }

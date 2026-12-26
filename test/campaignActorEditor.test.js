@@ -23,6 +23,8 @@ test("SC-12 · importare la scheda durante un danno",async()=>{
   assert.equal(card.value.entry.profile.armorClass,15);
   assert.equal(records.size,1);
   assert.equal((await api.saveActorCard("room",current,first,"op3")).status,"conflict");
+  assert.equal((await api.saveActorCard("room",current,{...first,card:{level:7}},"op2")).status,"conflict");
+  assert.equal(records.get(id).sections.card.value.entry.profile.level,5);
 });
 
 

@@ -9,6 +9,13 @@ import { MONSTER_STATBLOCK_FIELDS, monsterStatblockOf } from "./monsterStatblock
 import { quickActionResourcePools } from "./quickActionsCore.js";
 import { monsterLegendaryOf } from "./monsterLegendaryCore.js";
 
+export function refreshSignature(items) {
+  return JSON.stringify(items.filter(i=>i.metadata?.[K]?.linkedMonster).map(i=>{
+    const m=i.metadata[K];
+    return [i.id,m.linkedMonster,...(m.sheetPending?[m.conditions,m.hp,m.hpMax,m.classFeatureState,m.sharedHpSourceId]:[])];
+  }));
+}
+
 export function planModelRefresh(model,targets,items,{assign=false,now=Date.now()}={}) {
   const updates=[], excluded=[], conflicts=[];
   const byId=new Map(items.map(item=>[item.id,item]));
