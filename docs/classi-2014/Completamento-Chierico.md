@@ -81,7 +81,7 @@ Suddividere i lotti in parti verificabili quando una meccanica coinvolge più fl
 | CH8e | Completato | Tomba. Occhi della Tomba. |
 | CH8f | Completato | Tomba. Verso la Tomba sugli attacchi. |
 | CH8g | Completato | Tomba. Incantesimi al lancio. |
-| CH8g2 | Aperto | Tomba. Incantesimi già attivi. |
+| CH8g2 | Completato | Tomba. Incantesimi già attivi. |
 | CH8h | Aperto | Tomba. Sentinella alla Porta della Morte. |
 | CH8i | Aperto | Tomba. Custode delle Anime. |
 | CH9 | Aperto | Ordine, Pace e Crepuscolo, compresa la variante del tavolo. |
@@ -318,3 +318,9 @@ L’azione di Incanalare richiede un’altra creatura visibile entro 9 m. Acceca
 Il pannello degli incantesimi e il registro distinguono il colpo diretto dagli effetti ulteriori. Solo la scheggia di Coltello di Ghiaccio ha vulnerabilità, l’esplosione conserva il proprio TS. Freccia Acida mancata conserva la maledizione e dimezza normalmente. Nel pannello la vulnerabilità usa lo stesso controllo delle altre difese. Verificata anche la descrizione di Cerchio di Mortalità.
 
 [Prove di lancio](../../test/clericPath.test.js) e [attacchi dei mostri](../../test/bossActionExecutionCore.test.js), suite e build delle due versioni. Nel VTT verificati anteprima e applicazione di Dardo Tracciante da 18 a 8 PF.
+
+## CH8g2 · Verso la Tomba negli incantesimi attivi
+
+La finestra di risoluzione e l’applicazione delle magie attive usano la maledizione sul primo colpo a segno per bersaglio. Un mancato della Lama del Disastro la lascia disponibile per il secondo colpo. L’operazione comprende anche la rimozione dell’effetto per consentire Annulla.
+
+[Prove di attacco](../../test/clericPath.test.js), suite e build delle due versioni. Nel VTT verificati 5 danni da forza diventati 10 con Arma Spirituale.

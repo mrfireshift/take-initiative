@@ -54,7 +54,7 @@ import {
   spellDamagePartsDefenses,
   spellDamageTypes,
 } from "./spellDamageDefenseCore.js";
-import { evasionForItem, featResistanceBypassForItem } from "./damageDefensesCore.js";
+import { graveHit, evasionForItem, featResistanceBypassForItem } from "./damageDefensesCore.js";
 import { lifeRepeat, drainBonus, lifeCast, lifeDomain, applyLifeCast, healed } from "./clericHealing.js";
 import { spellCastHealingDice, spellCastTemporaryHpAmount, spellCastTemporaryHpRule } from "./spellTemporaryHpRules.js";
 import {
@@ -760,9 +760,11 @@ async function buildPreparedInitialDamageMutation({
     }
     const current = currentHpById.get(targetId) || { hp: meta.hp, tempHp: meta.tempHp };
     const currentHp = current.hp;
+    const spent=graveHit(source,item,`${ID}/meta`,attackOutcome);
+    operations.push(...spent);
     const defenses = spellDamageDefenseRows({
       types: damageTypes,
-      defenses: magicalDamageDefensesForItem(item, `${ID}/meta`, { source, bypass:featResistanceBypassForItem(source, `${ID}/meta`, { spell:true }) }),
+      defenses: magicalDamageDefensesForItem(item, `${ID}/meta`, { source, grave:spent.length>0, bypass:featResistanceBypassForItem(source, `${ID}/meta`, { spell:true }) }),
       ignoredTypes: ignoredDefenses?.[targetId],
     });
     const taken = spellDamageAfterDefense(damage, "full", spellDamageDefenseApplied(defenses));
@@ -2090,6 +2092,7 @@ export async function executeSpellActiveResolution({
         ...(directHitEntry ? [{ ...directHitEntry, directHit: true }] : []),
       ];
       const currentHpById = new Map();
+      const consumed=new Set();
       for (const entry of resolutionEntries) {
         const targetId = entry.targetId;
         const item = byId.get(targetId);
@@ -2129,9 +2132,15 @@ export async function executeSpellActiveResolution({
           }
         }
         // The creature's defense against this damage, the same as the popup's preview.
+        const options=await casterDefenseOptions();
+        const spent=attack && !consumed.has(targetId) ? graveHit(options.source,item,`${ID}/meta`,outcome) : [];
+        if (spent.length) {
+          consumed.add(targetId);
+          operations.push(...spent);
+        }
         const defenses = spellDamageDefenseRows({
           types: spellActionDamageTypes(damageAction),
-          defenses: magicalDamageDefensesForItem(item, `${ID}/meta`, await casterDefenseOptions()),
+          defenses: magicalDamageDefensesForItem(item, `${ID}/meta`, {...options,grave:spent.length>0}),
           ignoredTypes: ignoredDefenses?.[targetId],
         });
         const damage = direct

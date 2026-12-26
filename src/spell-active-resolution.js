@@ -74,7 +74,7 @@ import {
   spellStructureNounWords,
   spellStructureSegmentMiddle,
 } from "./spellStructureCore.js";
-import { DAMAGE_TYPES, evasionForItem, featResistanceBypassForItem } from "./damageDefensesCore.js";
+import { graveAttack, DAMAGE_TYPES, evasionForItem, featResistanceBypassForItem } from "./damageDefensesCore.js";
 import { dodgeSaveAdvantage, SHIELD_MASTER_SAVE_NOTE, SHIELD_MASTER_SAVE_TITLE, shieldMasterDexSave } from "./attackAdvantagePillsCore.js";
 import { SPELL_BOARD_TOKEN_META_KEY } from "./spellBoardTokenCore.js";
 import { wallOfLightTargetWithinRange } from "./wallOfLightActiveCore.js";
@@ -1297,7 +1297,7 @@ function renderSummary(missing = "", label = "", amount = null, extra = []) {
 function subjectDamage(subject) {
   const written = String(subject?.roll ?? "").trim() !== "" && Number.isFinite(Number(subject?.roll));
   if (!subject?.outcome || !written) return null;
-  const rows = targetDefenseRows(subject.item, subject.direct ? directHitTypes() : undefined);
+  const rows = targetDefenseRows(subject.item, subject.direct ? directHitTypes() : undefined,subject);
   const resolved = resolvedDamage(subject.outcome, subject.roll, spellDamageDefenseApplied(rows), subject.direct === true, subject.item);
   return resolved?.valid ? resolved.amount : null;
 }
@@ -1881,12 +1881,15 @@ async function renderStorm() {
   } else if (multi) {
     const chosen = attackEntries.filter((entry) => entry.targetId);
     const done = chosen.filter(attackEntryComplete);
+    const struck=new Set();
     renderSummary(!chosen.length ? "Manca almeno un attacco."
       : done.length < chosen.length ? "Manca l'esito o il danno di un attacco." : "",
       "Danni",
       done.reduce((sum, entry) => {
         const item = entries.find((candidate) => candidate.item.id === entry.targetId)?.item;
-        return sum + (subjectDamage({ item, outcome: entry.attackOutcome, roll: attackEntryRoll(entry) }) ?? 0);
+        const repeated=struck.has(entry.targetId);
+        if (["hit","critical"].includes(entry.attackOutcome)) struck.add(entry.targetId);
+        return sum + (subjectDamage({ item, repeated, outcome: entry.attackOutcome, roll: attackEntryRoll(entry) }) ?? 0);
       }, 0));
   }
   // The boxes are drawn again with every answer of the scene: the field being written keeps the cursor.
@@ -2521,10 +2524,14 @@ function renderTargetLine(targetName = "", emptyText = "", item = null) {
   line.hidden = !shown;
 }
 
-function targetDefenseRows(item, types = popupDamageTypes()) {
+function targetDefenseRows(item, types = popupDamageTypes(), subject=null) {
+  const options=casterDefenseOptions();
+  const attack=subject?.direct || payload?.action?.resolutionKind==="single-attack" || isPreparedResolution();
+  const grave=attack && !subject?.repeated && ["hit","critical"].includes(subject?.outcome)
+    && graveAttack(options.source,item,META_KEY);
   return spellDamageDefenseRows({
     types,
-    defenses: magicalDamageDefensesForItem(item, META_KEY, casterDefenseOptions()),
+    defenses: magicalDamageDefensesForItem(item, META_KEY, {...options,grave}),
     ignoredTypes: [...(ignoredDefenses.get(item?.id) || [])],
   });
 }
@@ -2589,7 +2596,7 @@ function renderDamageDefenseChips() {
   if (!box) return;
   const subjects = popupDamageTypes().length ? damageDefenseSubjects() : [];
   const chips = subjects.flatMap(({ item, outcome, roll, direct = false }) => {
-    const rows = targetDefenseRows(item, direct ? directHitTypes() : undefined);
+    const rows = targetDefenseRows(item, direct ? directHitTypes() : undefined,{outcome,direct});
     const written = String(roll ?? "").trim() !== "" && Number.isFinite(Number(roll));
     const resolve = (defense) => (outcome && written ? resolvedDamage(outcome, roll, defense, direct, item) : null);
     return rows.map((row) => {

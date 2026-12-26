@@ -64,6 +64,51 @@ test("CH8g · Coltello di Ghiaccio, solo il colpo diretto porta la vulnerabilit�
   assert.equal(meta("a").hp,20);
   assert.ok(!marked());
 });
+const {buildSpellActiveResolutionPayload}=await import("../src/spellActiveResolutionCore.js");
+const {executeSpellActiveResolution}=await import("../src/spellApplicationExecutor.js");
+const {getSpellDefinition}=await import("../src/spells-srd.js");
+
+async function activeSpell(blade=false) {
+  await setup();
+  await use();
+  const spellId=blade?"tasha-lama-del-disastro":"spiritual-weapon";
+  const spell=getSpellDefinition(spellId),instanceId="parent";
+  const parent={spellId,instanceId,casterId:"a",name:spell.displayName,conc:blade,turns:10,
+    castContext:{slotLevel:blade?9:2,boardToken:true}};
+  meta("a")[ID+"/spells"]=[parent];
+  if (blade) meta("a")[ID+"/concentration"]={blade:{...parent,targets:["a"]}};
+  const root=token("weapon");
+  root.layer="PROP";
+  root.position={x:50,y:50};
+  items[2].position={x:150,y:50};
+  root.metadata[ID+"/spellBoardToken"]={kind:"spell-board-token",spellId,instanceId,casterId:"a"};
+  items.push(root);
+  sdk.scene.grid={getDpi:async()=>100,getScale:async()=>({parsed:{multiplier:1.5,unit:"m"}})};
+  sdk.scene.items.getItemBounds=async([id])=>{
+    const x=id==="weapon"?0:100;
+    return {min:{x,y:0},max:{x:x+100,y:100},center:{x:x+50,y:50},width:100,height:100};
+  };
+  return {...buildSpellActiveResolutionPayload({spell,action:spell.activeActions.find(a=>a.resolutionKind==="single-attack"),
+    group:{...parent,casterName:"Alleato"},sceneEpoch:currentSceneEpoch()}),zoneItemId:"weapon"};
+}
+test("CH8g2 · critico dell’Arma Spirituale, Annulla restituisce la maledizione",async()=>{
+  const payload=await activeSpell();
+  await executeSpellActiveResolution({payload,targetIds:["b"],attackOutcome:"critical",damageRoll:10});
+  assert.equal(meta("b").hp,10);
+  assert.ok(!marked() && !active());
+  await history.undoHistoryThrough((await history.getHistoryEntries()).at(-1).id,{sceneEpoch:currentSceneEpoch()});
+  assert.ok(marked() && active());
+  assert.equal(meta("b").hp,30);
+});
+test("CH8g2 · Lama del Disastro, solo il primo attacco a segno sullo stesso bersaglio",async()=>{
+  for (const [first,left] of [["hit",15],["miss",16]]) {
+    const payload=await activeSpell(true);
+    const attacks=[{targetId:"b",attackOutcome:first,damageRoll:first==="hit"?4:0},{targetId:"b",attackOutcome:"hit",damageRoll:7}];
+    await executeSpellActiveResolution({payload,targetIds:["b"],attacks});
+    assert.equal(meta("b").hp,left);
+    assert.ok(!marked() && !active());
+  }
+});
 const marked=()=>graveAttack(items[0],items[2],key);
 const active=()=>meta("c").classFeatureState.instances.some(c=>c.featureId===GRAVE_PATH && c.active!==false);
 test("CH8f · solo il primo colpo alleato, con rimozione sulla fonte e Annulla",async()=>{
