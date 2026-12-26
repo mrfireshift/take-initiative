@@ -10,7 +10,13 @@ function ordered(state) {
 }
 
 export function setStar(state,id,enabled) {
-  (state.cards[id]??={}).star=enabled;
+  if (enabled) (state.cards[id]??={}).star=true;
+  else if (state.cards[id]) {
+    const card=state.cards[id];
+    delete card.star;
+    // Do not turn a removed bookmark into a phantom annotation on reimport.
+    if (!Object.keys(card).length) delete state.cards[id];
+  }
   state.order=ordered(state);
 }
 

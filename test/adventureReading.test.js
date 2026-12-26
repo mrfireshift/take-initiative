@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { openNotebook, prepareSource, search, candidates, linkSections, choose, decision, restoreNotebook } from "../src/adventure/workspace.js";
+import { openNotebook, prepareSource, search, candidates, linkSections, choose, decision, restoreNotebook, readyReadings, agendaStop } from "../src/adventure/workspace.js";
 import { versionKey, reading, updateReading, availableReadings, contextBefore, excerpt, indexRange, passages, insertReading, joinedReadings } from "../src/adventure/reading.js";
 import { markPassage, highlights, itinerary, setStar, moveStar } from "../src/adventure/markers.js";
 
@@ -18,6 +18,54 @@ async function notebook() {
 }
 const sample="# C1. Soglia\nSe è notte, leggi.\n\n> [!read] Un lampo.\n\n> [!read] E poi buio.\n\nLa galleria conduce a C10.\n## C10. Pozzo\nUna lanterna.";
 const add=(ws,text=sample,target)=>prepareSource("Rocca.md",text).then(s=>ws.install(s,target));
+
+test("aggiungere e poi togliere la stella non crea una scheda da verificare alla prossima edizione",()=>{
+  const d={cards:{b:{note:"Tieni la porta chiusa."},c:{readings:{p:{skip:true}}}}};
+  for (const id of ["a","b","c"]){setStar(d,id,true);setStar(d,id,false);}
+  assert.deepEqual(d.cards,{b:{note:"Tieni la porta chiusa."},c:{readings:{p:{skip:true}}}});
+  assert.deepEqual(d.order,[]);
+});
+
+test("scorciatoia di lettura coerente con riquadri esclusi, note, fonte scelta e brani collegati",async()=>{
+  const ws=await notebook(),book=await add(ws);
+  const [a,b]=ws.current;
+  assert.equal(readyReadings(ws,a),2);
+  assert.equal(readyReadings(ws,b),0);
+  await ws.edit(d=>{
+    const c=d.cards[a.id]={note:"Segreto.",fact:"Già successo."};
+    updateReading(c,a,1,null);
+    updateReading(c,a,2,null);
+  });
+  assert.equal(readyReadings(ws,a),0);
+  const other=await add(ws,"# Alternativa\n\n> [!read] Le vele si tendono.");
+  const source=ws.current.at(-1);
+  await ws.edit(d=>{
+    linkSections(d,a,source,true);
+    choose(d.cards[a.id],"story",a,source);
+    insertReading(d.cards[b.id]={personal:"Lettura del GM."},b,b,-1,source,0,"Solo di notte.");
+  });
+  assert.equal(readyReadings(ws,a),1);
+  assert.equal(readyReadings(ws,b),2);
+  await ws.edit(d=>{d.books.find(x=>x.id===other.id).enabled=false;});
+  assert.equal(readyReadings(ws,a),0);
+  assert.equal(readyReadings(ws,b),1);
+  await ws.edit(d=>{delete d.cards[a.id].story;});
+  await add(ws,sample.replace("Un lampo","Un tuono"),book.id);
+  assert.equal(readyReadings(ws,ws.rows.get(a.id)),0,"attende la revisione esplicita");
+});
+
+test("dalla sottosezione la scaletta conserva la tappa più vicina per edizione, senza dedurla dal titolo",async()=>{
+  const ws=await notebook();
+  await add(ws,"# Torre\n## Ingresso\n### Nicchia\nUna conca.\n## Rampa\nScale.\n# Torre\n## Ingresso\nUn arco.");
+  const [tower,door,niche,stairs,other,extra]=ws.current;
+  assert.equal(agendaStop(ws,niche,[other,tower,door]),door);
+  assert.equal(agendaStop(ws,niche,[tower,door,niche]),niche);
+  assert.equal(agendaStop(ws,stairs,[door,tower]),tower);
+  assert.equal(agendaStop(ws,extra,[door,tower]),undefined);
+  assert.equal(agendaStop(ws,extra,[tower,other]),other);
+  assert.equal(agendaStop(ws,undefined,[door]),undefined);
+  assert.equal(agendaStop(ws,{...niche,old:true},[door]),undefined);
+});
 
 test("un riquadro ha una versione di lettura locale, cercabile e legata all’edizione",async()=>{
   const ws=await notebook(),book=await add(ws);

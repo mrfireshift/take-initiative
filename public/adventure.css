@@ -108,6 +108,10 @@ th {font-size:var(--obrt-type-secondary);color:var(--muted)}
 mark {background:#f5cf7f;color:#191426;border-radius:2px}
 .subheading {margin:16px 0 6px}
 .children,.next {border-top:1px solid var(--edge);margin-top:15px}
+.section-links {display:flex;align-items:center;gap:4px}
+.section-links .jump {flex:1}
+.section-links .quick-read {font-size:var(--obrt-type-secondary);padding:3px 7px;min-height:25px;flex-shrink:0}
+.section-links .quick-read svg {width:14px;height:14px}
 .next {color:var(--bright);padding:12px 5px}
 .compare-top {display:grid;grid-template-columns:minmax(0,1fr);gap:6px;min-width:0;padding:0 0 8px;border-bottom:1px solid var(--edge)}
 .alternatives button {white-space:nowrap;flex-shrink:0;max-width:none}
@@ -297,6 +301,8 @@ dialog.topics {width:min(580px,95%);grid-template-columns:minmax(0,1fr)}
 .agenda-tools {display:flex;flex-direction:column;grid-column:2;grid-row:1;color:var(--bright)}
 .agenda-tools button.icon {width:24px;min-height:23px;padding:3px;color:inherit}
 .agenda-tools svg {width:14px;height:14px}
+.agenda-tools:has(:nth-child(4)) {display:grid;grid-template-columns:repeat(2,24px)}
+.agenda-tools button.quick-read,.section-links .quick-read {color:#8ed8cc}
 .agenda-marks {grid-column:1/-1;display:grid;gap:2px;padding:0 6px 6px}
 .agenda-marks button {min-height:23px;font-size:var(--obrt-type-secondary);padding:3px 6px;justify-content:flex-start;
   line-height:1.28;text-align:left;overflow-wrap:anywhere;font-weight:550;color:var(--note);background:#f0cd9109;border-color:transparent}

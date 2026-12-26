@@ -7,7 +7,7 @@ import { validTopics } from "./topicCore.js";
 import { validTranslation } from "./translationRecords.js";
 import { layouts } from "./pdfLayout.js";
 import { makePdf, checkPdf, decode } from "./binary.js";
-import { annotations, includesTerm, availableReadings } from "./reading.js";
+import { annotations, includesTerm, availableReadings, priorReadings, joinedReadings } from "./reading.js";
 import { validatePlan } from "./encounterCore.js";
 import { validAlternatives, validSlots } from "./arrivals.js";
 import { sourceHash } from "../sourceHash.js";
@@ -163,6 +163,34 @@ export function decision(ws, base, field) {
   if (!row?.book.enabled) return {status:"suspended", row:base};
   if (!accepts(base,selection.base) || !accepts(row,selection.digest)) return {status:"review", row:base};
   return {status:"chosen", row};
+}
+
+// Count only what the voice view can actually show. A suspended decision or
+// pending revision must be visited before a one-click reading is offered.
+export function readyReadings(ws,base) {
+  if (base.old || !base.book.enabled) return 0;
+  const {row,status}=decision(ws,base,"story");
+  if (status==="review" || status==="suspended" || priorReadings(ws,row)?.pending) return 0;
+  return availableReadings(ws,row).length + joinedReadings(ws,base,row).filter(j=>j.active).length +
+    Number(!!ws.state.cards[base.id]?.personal?.trim());
+}
+
+// A subsection belongs to the nearest visible stop, never to a sibling
+// with the same title. Keep this navigation hint out of the stored itinerary.
+export function agendaStop(ws,section,entries) {
+  if (!section || !entries.length) return;
+  const listed=new Map(entries.map(r=>[r.id,r]));
+  if (listed.has(section.id)) return listed.get(section.id);
+  if (section.old || !section.book.enabled || !section.trail.length) return;
+  const ids=section.book.editions.find(v=>v.digest===section.digest)?.ids;
+  let depth=section.trail.length;
+  for (let i=section.index-1;i>=0 && depth;i--) {
+    const parent=ws.rows.get(ids?.[i]);
+    if (!parent || parent.digest!==section.digest) return;
+    if (parent.trail.length>=depth) continue;
+    if (listed.has(parent.id)) return listed.get(parent.id);
+    depth=parent.trail.length;
+  }
 }
 
 function validate(state,parsed) {

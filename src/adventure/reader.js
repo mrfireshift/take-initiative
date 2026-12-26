@@ -4,7 +4,7 @@ import { mentions } from "./topicCore.js";
 import { openTopic } from "./topics.js";
 import { showSource } from "./sources.js";
 import { reviewBlock } from "./editions.js";
-import { candidates, choose, decision, search, linkSections, childrenOf } from "./workspace.js";
+import { candidates, choose, decision, search, linkSections, childrenOf, readyReadings } from "./workspace.js";
 import { passages, reading, contextBefore, availableReadings, joinedReadings, priorReadings, adaptable } from "./reading.js";
 import { reviewReadings } from "./readingReview.js";
 import { customize, includeDialog } from "./customReading.js";
@@ -240,7 +240,15 @@ function content(app,section,base,onlyRead=false,compare=false) {
   if (!onlyRead && !section.old) {
     const children=childrenOf(app.ws,section);
     if (children.length) node.append(el("nav","children",el("h3","subheading","In questa sezione"),
-      ...children.map(r=>button(r.title,()=>app.navigate(r),"jump"))));
+      ...children.map(r=>{
+        const link=button(r.title,()=>app.navigate(r),"jump");
+        const count=readyReadings(app.ws,r);
+        if (!count) return link;
+        const label=count===1?"1 brano":count+" brani";
+        const voice=button(label,()=>app.navigate(r,"voice"),"quick-read","voice","Solo da leggere · "+r.title);
+        voice.setAttribute("aria-label",voice.title+" · "+label);
+        return el("div","section-links",link,voice);
+      })));
   }
   if (!node.childElementCount) node.append(hint(onlyRead?"Nessun riquadro riconosciuto.":"Sezione senza testo."));
   return node;

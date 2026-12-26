@@ -1,7 +1,7 @@
 import OBR from "@owlbear-rodeo/sdk";
 import { adventureArchive, platformName } from "#platform";
 import { ADVENTURE_ID } from "./open.js";
-import { decision, openNotebook, search } from "./workspace.js";
+import { decision, openNotebook, search, agendaStop, readyReadings } from "./workspace.js";
 import { topicIndex, followText } from "./topics.js";
 import { fold } from "./import.js";
 import { excerpt, indexRange } from "./reading.js";
@@ -44,11 +44,13 @@ function mount(ws) {
     if (!stars) return search(ws,query,source,filter,translations);
     return agendaMatches(ws,query,translations,id=>decision(ws,ws.rows.get(id),"story").row.id);
   }
+  const listedId=(hits,r)=>stars?agendaStop(ws,r,hits)?.id:r?.id;
   function list(keep=false,around=false) {
     const results=byId("results");
     const top=keep?results.scrollTop:0;
     const hits=matches();
-    const activeIndex=hits.findIndex(r=>r.id===location?.id);
+    const current=listedId(hits,ws.rows.get(location?.id));
+    const activeIndex=hits.findIndex(r=>r.id===current);
     if (!keep) {first=0;limit=80;}
     if (around && (activeIndex<first || activeIndex>=limit)) {
       const {start,end}=indexRange(activeIndex,hits.length);
@@ -79,14 +81,14 @@ function mount(ws) {
       const parent=r.trail[0] ?? "";
       if (!stars && parent && parent!==lastParent && (query || filter || first)) results.append(el("small","path",parent));
       lastParent=parent||r.title;
-      const active=r.id===location?.id;
+      const active=r.id===current;
       const item=button("",()=>result(r),"entry"+(r.depth===1?" chapter":"")+(active?" current":""));
       const card=ws.state.cards[r.id];
       const title=el("span","entry-title",r.title);
       item.title=[r.book.name,...r.trail,r.title].join(" › ");
       const locate=!r.old && card?.locations?.some(p=>!p.review);
       item.append(row(title,!stars&&card?.star&&icon("star"),(!stars||query)&&locate&&icon("pin")));
-      if (active) item.setAttribute("aria-current","page");
+      if (active) item.setAttribute("aria-current",r.id===location?.id?"page":"location");
       if (stars) item.append(el("small","origin",r.book.name));
       if (r.old) item.append(el("small","alert","Edizione precedente"));
       else if (query || (stars && card?.note && !card.marks?.length)) {
@@ -119,6 +121,7 @@ function mount(ws) {
         if (card.links?.some(id=>ws.rows.get(id)?.book.enabled && !ws.rows.get(id)?.old)) {
           actions.append(tool("compare","Confronta · "+label,()=>navigate(r,"compare")));
         }
+        if (readyReadings(ws,r)) actions.append(tool("voice","Solo da leggere · "+label,()=>navigate(r,"voice"),"quick-read"));
         if (card.plan) actions.append(tool("swords","Incontro · "+label,()=>app.encounter(r)));
         if (actions.childElementCount) box.insertBefore(actions,box.lastChild);
         const marks=highlights(ws,r);
@@ -231,7 +234,8 @@ function mount(ws) {
       if (history.length>60) history.shift();
     }
     location={id:r.id,view,other};
-    if (push && (query || source || filter || stars) && !matches().some(hit=>hit.id===r.id)) {
+    const filtered=push && (query || source || filter || stars) ? matches() : null;
+    if (filtered && (stars ? !agendaStop(ws,r,filtered) : !filtered.some(hit=>hit.id===r.id))) {
       input.value=query=source=filter="";stars=false;first=0;limit=80;
     }
     if (narrow.matches || view==="compare") toggleIndex(false);
@@ -298,7 +302,7 @@ function mount(ws) {
     location=null;
     const last=ws.rows.get(ws.state.last);
     const r=last?.book.enabled ? last : ws.current.find(s=>s.book.enabled);
-    stars=ws.state.agenda===true && !!itinerary(ws).some(item=>item.id===r?.id);
+    stars=ws.state.agenda===true && !!agendaStop(ws,r,itinerary(ws));
     if (r) {toggleIndex(!narrow.matches);navigate(r);}
     else display();
     app.changed?.();
