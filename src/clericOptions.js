@@ -5,6 +5,11 @@ export const extraClericSpells=Object.freeze([
   "tasha-evoca-celestiale","sunbeam","sunburst","phb2014-parola-del-potere-guarire",
 ]);
 
+export const WAR_PRIEST="chierico-dominio-della-guerra-sacerdote-di-guerra";
+export const warPriestPool={id:WAR_PRIEST+"-usi",name:"Sacerdote di Guerra",
+  owner:{classId:"chierico"},capacity:{type:"formula",expression:"max(1, modificatore_saggezza)",class_id:"chierico"},
+  refresh:[{event:"riposo_lungo",amount:"massimo"}]};
+
 export const INTERVENTION="chierico-intervento-divino";
 export const interventionPool={id:INTERVENTION+"-usi",name:"Intervento Divino",
   owner:{classId:"chierico"},capacity:{type:"fixed",value:1,class_id:"chierico"},
@@ -39,6 +44,10 @@ export const VISIONS="chierico-dominio-della-conoscenza-visioni-del-passato";
 export const visionFocus=concentration=>Object.values(concentration || {}).map(row=>row.instanceId || row.spellId || row.name).sort().join("|");
 export const PRESERVE_LIFE="chierico-dominio-della-vita-incanalare-divinita-preservare-vita";
 export function clericFeature(feature) {
+  if (feature.id===WAR_PRIEST) return {...feature,automationLevel:"assistita",quickActionEligible:false,
+    runtimeSupport:{status:"implemented",adapter:"war-priest",reason:null},
+    description:"Quando usi l’azione Attacco, puoi effettuare un attacco con arma come azione bonus. In Attacchi scegli Sacerdote di Guerra. Usi per riposo lungo pari al modificatore di Saggezza, minimo uno.",
+    trackedResourcePoolIds:[warPriestPool.id],resourceCosts:[{poolId:warPriestPool.id,amount:1}]};
   if (feature.id===DUPLICITY) return {...feature,quickActionEligible:false,
     description:"Seleziona le copie per animarle entro 9 m in spazi liberi visibili. Concentrazione 1 minuto. Muovi di 9 m entro 36 m come bonus. Lancia dalla copia con i tuoi sensi. Vantaggio se il bersaglio la vede ed è entro 1,5 m da entrambi."};
   if (feature.id===IMPROVED_DUPLICITY) return {...feature,description:"Crea fino a quattro copie. Una sola azione bonus permette di muoverne quante vuoi di 9 m ciascuna, entro 36 m da te."};

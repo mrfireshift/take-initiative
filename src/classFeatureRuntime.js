@@ -19,7 +19,7 @@ import { CONQUERING, CONQUEROR } from "./paladinConquest.js";
 import { ABJURE, ANGEL, abjureNote } from "./paladinVengeance.js";
 import { SENTINEL, VINES, ELDER } from "./paladinAncients.js";
 import { NIMBUS } from "./paladinAura.js";
-import { MOVE_COPY, DUPLICITY, TRICKSTER, TRICKERY_CLOAK, NATURE_MASTER, CHARM_NATURE, READ_THOUGHTS, VISIONS, visionFocus, PRESERVE_LIFE, DESTROY_UNDEAD } from "./clericOptions.js";
+import { WAR_PRIEST, MOVE_COPY, DUPLICITY, TRICKSTER, TRICKERY_CLOAK, NATURE_MASTER, CHARM_NATURE, READ_THOUGHTS, VISIONS, visionFocus, PRESERVE_LIFE, DESTROY_UNDEAD } from "./clericOptions.js";
 import { TURN_UNDEAD, turnsCreatures, checkTurnedTargets, paladinSpellDC, oathTargetType } from "./paladinTurning.js";
 import { SACRED_WEAPON, consecrate } from "./sacredWeapon.js";
 import { layOnHandsRemovals } from "./paladinCleanse.js";
@@ -3634,6 +3634,7 @@ export async function activateClassFeature({
     };
   }
   let { sourceItem, profile } = await loadEnabledClassFeatureSource(sourceId, feature);
+  if (feature.id===WAR_PRIEST) throw new Error("Usa Sacerdote di Guerra in Attacchi.");
   if (feature.id===INTERVENTION) {
     const state=getClassFeatureState(sourceItem);
     if (state.instances.some(i=>i.featureId===INTERVENTION)) throw new Error("Devono passare sette giorni dall’intervento.");

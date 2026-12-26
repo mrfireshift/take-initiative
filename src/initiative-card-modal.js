@@ -161,7 +161,7 @@ import { syncRangerCompanion } from "./classFeatureRuntime.js";
 import { UA_AWARE, awarenessPanel } from "./rangerRevisedAwareness.js";
 import { revisedAwarenessReport } from "./classFeatureRuntime.js";
 import { rangerSpellStatus, revisedSpellChange } from "./rangerSpells.js";
-import { MOVE_COPY, DUPLICITY, NATURE_MASTER, CHARM_NATURE, natureSave, READ_THOUGHTS, thoughtSave, VISIONS, visionFocus, PRESERVE_LIFE, CLERIC_HARNESS, INTERVENTION, automaticIntervention } from "./clericOptions.js";
+import { WAR_PRIEST, MOVE_COPY, DUPLICITY, NATURE_MASTER, CHARM_NATURE, natureSave, READ_THOUGHTS, thoughtSave, VISIONS, visionFocus, PRESERVE_LIFE, CLERIC_HARNESS, INTERVENTION, automaticIntervention } from "./clericOptions.js";
 import { clericSpellStatus } from "./clericSpells.js";
 import { bardSpellStatus } from "./bardSpells.js";
 import { paladinSpellStatus } from "./paladinSpells.js";
@@ -4773,7 +4773,7 @@ function renderClassFeatures() {
           appendTrinketControls(item,profile,appendFeatureControl);
         } else if (isGM && feature.id===CONSULT) {
           for (const id of spiritSpells) appendFeatureControl(buildSpeciesSpellControls(consultation(feature,id),state));
-        } else if (isGM && !referenceOnly && ![DIAMOND,BOLT,BURST,SHIELD,COMPANION].includes(feature.id)) {
+        } else if (isGM && !referenceOnly && ![DIAMOND,BOLT,BURST,SHIELD,COMPANION,WAR_PRIEST].includes(feature.id)) {
           const adapter = String(feature.runtimeSupport?.adapter || "").trim();
           if (feature.id===DUPLICITY) {
             if (classFeatureResourceRemaining(feature,state)>0 &&

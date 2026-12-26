@@ -1,6 +1,6 @@
 import { UNSETTLING, ANIMATE_ITEM, dancingDodgeActive } from "./bardOptions.js";
 import { ATHLETE, INSPIRING, LEGEND, MORTAL_BULWARK } from "./paladinGlory.js";
-import { MOVE_COPY, NATURE_MASTER, CLERIC_HARNESS } from "./clericOptions.js";
+import { WAR_PRIEST, MOVE_COPY, NATURE_MASTER, CLERIC_HARNESS } from "./clericOptions.js";
 import { HARNESS } from "./paladinOptions.js";
 import { PEACE } from "./paladinRedemption.js";
 import { invincibleConqueror } from "./paladinConquest.js";
@@ -35,7 +35,7 @@ import { STUDY } from "./rogueInquisitive.js";
 import { ID } from "./constants.js";
 import { abilityModifier, proficiencyBonusForLevel, totalCharacterLevel } from "./abilityModifiersCore.js";
 import { classFeatureConditionInstance, characterClassLevel } from "./classFeatureCore.js";
-import { getClassFeatureDefinition, getEnabledClassFeatures } from "./classFeatureCatalog.js";
+import { classFeatureResourceStatus, getClassFeatureDefinition, getEnabledClassFeatures } from "./classFeatureCatalog.js";
 import { initiativeTurnCreatureId, reactionBlocked, hasReactionUsed } from "./reactionTrackerCore.js";
 import { currentInitiativeTurnKey } from "./turnBoundaryCore.js";
 import { targetArmorClassEffects, targetEffectiveArmorClass } from "./pcAttackTargetFactsCore.js";
@@ -111,7 +111,7 @@ export function attackFocus(item,target,focus,outcome,rollsToHit,attack=null) {
 
 export function canCountAttacks(card) {
   return !!card?.characterBuild?.some(c=>["monaco","guerriero","paladino"].includes(c.classId)) || monkAttackLimit(card)>1
-    || has(card,"ranger-revised-conclave-della-bestia-attacco-coordinato")
+    || has(card,WAR_PRIEST) || has(card,"ranger-revised-conclave-della-bestia-attacco-coordinato")
     || card?.characterBuild?.some(c=>c.classId==="bardo" && c.level>=3) && has(card,FLOURISH) || suddenStrike(card) || has(card,BLADES) || has(card,PRIMAL_BEAST)
     || deepFeature(card,SCOUT)
     || !!card?.characterBuild?.some(c=>c.subclassId===GLOOM) && (has(card,DREAD) || has(card,STALKER))
@@ -439,6 +439,15 @@ export function monkAttackPlan(item, turnState, attack, mode, outside = false, t
     if (state.bonus) return {reason:"Azione bonus già usata."};
     return {label:"Telecinesi · attacco bonus",next:{...state,bonus:"telekinesis",immediate:false}};
   }
+  if (mode==="priest") {
+    if (!attack || attack.spellAttack || attack.breath || attack.id===BOLT || !has(card,WAR_PRIEST))
+      return {reason:"Sacerdote di Guerra richiede un attacco con arma."};
+    if (!state.attacks && !state.surgeAttacks) return {reason:"Serve prima l’azione Attacco."};
+    if (state.bonus) return {reason:"Azione bonus già usata."};
+    const uses=classFeatureResourceStatus(getClassFeatureDefinition(WAR_PRIEST),card,meta.classFeatureState).entries[0];
+    if (!uses?.current) return {reason:uses?.current===0?"Sacerdote di Guerra esaurito.":"Verifica il modificatore di Saggezza."};
+    return {label:"Sacerdote di Guerra · azione bonus",next:{...state,bonus:mode,immediate:false}};
+  }
   if (mode==="war" || mode==="war-table") {
     const improved=has(card,IMPROVED_MAGIC);
     const valor=hasValor(card);
@@ -532,7 +541,7 @@ export function spiritAdvantage(item,attack,mode) {
 }
 
 export function monkAttackChoices(item, turnState, attack, targetItem = null) {
-  return [coordinated,storm,"companion","with-companion","attack","blade","claws","surge","rapid","rapid-surge","rapid-extra","bonus","flurry","fueled","sun","war","war-table","telekinesis","curve","mark","mark-table",...hunterModes,"horde","ua-scout","ua-surge","ua-flurry","dread","dread-surge","stalker","distant","distant-surge","sudden","frenzy","giant-killer","soul-vengeance","slayer-counter","retaliation"].flatMap(id => {
+  return [coordinated,storm,"companion","with-companion","attack","blade","claws","surge","rapid","rapid-surge","rapid-extra","bonus","flurry","fueled","sun","priest","war","war-table","telekinesis","curve","mark","mark-table",...hunterModes,"horde","ua-scout","ua-surge","ua-flurry","dread","dread-surge","stalker","distant","distant-surge","sudden","frenzy","giant-killer","soul-vengeance","slayer-counter","retaliation"].flatMap(id => {
     const plan = monkAttackPlan(item,turnState,attack,id,false,targetItem?.id,targetItem);
     return plan.reason ? [] : [{id,label:plan.label}];
   });

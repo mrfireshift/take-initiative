@@ -78,7 +78,7 @@ import { PC_ATTACK_CANTRIPS, PC_ATTACK_SAVE_LABELS, getPcAttackCantrip, pcAttack
 import { PC_ATTACK_SPELLS, getPcAttackSpell, pcAttackSpellCount, pcAttackSpellDice } from "./pcAttackSpellCatalog.js";
 import { abilityModifier, abilitySaveDC, classSpellDC, proficiencyBonusForLevel, totalCharacterLevel, weaponAttackBonusFromDamage } from "./abilityModifiersCore.js";
 import { acolyteCast } from "./clericNature.js";
-import { BLESSED_STRIKES } from "./clericOptions.js";
+import { warPriestPool, BLESSED_STRIKES } from "./clericOptions.js";
 import { blessedState,blessedSpent,blessedComponents,blessedRollError,blessedDamageError } from "./clericStrikes.js";
 import { BLESSED, blessedCantrips, clericCantrips } from "./paladinOptions.js";
 import { DRUIDIC_WARRIOR, druidicChoices } from "./rangerOptions.js";
@@ -2194,7 +2194,7 @@ export function buildPcAttackMutation({
   if (soulError) throw new Error(soulError);
   const guidedHit=!!aim.bladeRoll && focusOutcome==="hit";
   const planar=chosenRiders.some(r=>r.id===PLANAR) && planarBond(sourceMeta,targetItem.id,turn);
-  const featureStateChanged = !!foe.marking || !!planar || guidedHit || !!duelist || (!!stroke && !stroke.legend) || activationPlan.stateChanged || monsterSpend.changed || kiCost > 0 || !!monk.markBonus;
+  const featureStateChanged = monkMode==="priest" || !!foe.marking || !!planar || guidedHit || !!duelist || (!!stroke && !stroke.legend) || activationPlan.stateChanged || monsterSpend.changed || kiCost > 0 || !!monk.markBonus;
   let featureState = monsterSpend.changed ? monsterSpend.state : activationPlan.state;
   if (kiCost) {
     const card = sourceMeta.initiativeCard;
@@ -2202,6 +2202,11 @@ export function buildPcAttackMutation({
     if ((monkSummary(card,before)?.current || 0) < kiCost) throw new Error("Ki insufficiente per le capacità scelte.");
     featureState = planClassFeatureResourceAdjustment(before, getClassFeatureResourcePool(KI_POOL),
       card.characterBuild, {delta:-kiCost}, card.abilityModifiers).state;
+  }
+  if (monkMode==="priest") {
+    const card=sourceMeta.initiativeCard;
+    featureState=planClassFeatureResourceAdjustment(featureState,warPriestPool,
+      card.characterBuild,{delta:-1},card.abilityModifiers).state;
   }
   if (guidedHit) {
     const card=sourceMeta.initiativeCard;

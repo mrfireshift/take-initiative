@@ -66,7 +66,10 @@ Suddividere i lotti in parti verificabili quando una meccanica coinvolge più fl
 | CH6g | Completato | Inganno. Benedizione e Manto di Ombre. |
 | CH6h | Completato | Inganno. Concentrazione e copie di Invocare Duplicato. |
 | CH6i | Completato | Inganno. Movimento e uso delle copie. |
-| CH7 | Aperto | Guerra, Tempesta e Luce. Azioni, reazioni, danni, resistenze e aure. |
+| CH7a | Completato | Guerra. Sacerdote di Guerra. |
+| CH7b | Aperto | Guerra. Benedizione del Dio della Guerra, Colpo Guidato e Avatar. |
+| CH7c | Aperto | Tempesta. Collera, danni e movimento. |
+| CH7d | Aperto | Luce. Reazioni e aure. |
 | CH8 | Aperto | Forgia e Tomba. Potenziamenti, difese, cure e consumo degli effetti al colpo. |
 | CH9 | Aperto | Ordine, Pace e Crepuscolo, compresa la variante del tavolo. |
 | CH10 | Aperto | Audit trasversale dei domini, opzioni, importazione, riposi e dubbi residui. |
@@ -212,3 +215,9 @@ Azione, Incanalare Divinità e concentrazione condividono la stessa attivazione 
 Nella riga Attive il comando Muovi impegna una sola azione bonus per tutte le copie, sul turno del Chierico con la concentrazione ancora valida. Il DM sposta le pedine fino a 9 m ciascuna in spazi visibili entro 36 m. Il tavolo verifica se il bersaglio vede una copia entro 1,5 m ed è anche entro 1,5 m dal Chierico per il vantaggio al tiro fisico. Per lanciare dalla copia si usano i sensi del Chierico, con verifica al tavolo della gittata e dell’area. Il pannello permette di ammettere bersagli fuori gittata quando serve.
 
 [Prove di turno e Annulla](../../test/clericTrickery.test.js), suite e build delle due versioni. Nel VTT verificati il comando contestuale e la conservazione del duplicato.
+
+## CH7a · Sacerdote di Guerra
+
+In Attacchi, dopo aver registrato almeno un attacco dell’azione Attacco, il Chierico può spendere l’azione bonus per un attacco con arma. Il selettore del turno compare anche per un Chierico della Guerra di 1°. Gli usi dipendono da Saggezza con minimo uno e recupero al riposo lungo. L’attacco spende l’uso anche se manca. La scheda non offre un secondo pulsante per la stessa spesa.
+
+[Prove di Attacco Extra, risorse, riposi e Annulla](../../test/clericWar.test.js), suite e build delle due versioni. Nel VTT verificati attacco mancato, opzione contestuale e blocco della ripetizione.

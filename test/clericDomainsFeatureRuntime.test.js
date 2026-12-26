@@ -152,7 +152,6 @@ test("le capacità con usi legati alla Saggezza restano carte descrittive", () =
   for (const id of [
     "chierico-dominio-della-tempesta-collera-della-tempesta",
     "chierico-dominio-della-luce-lampo-di-interdizione",
-    "chierico-dominio-della-guerra-sacerdote-di-guerra",
     "chierico-dominio-della-tomba-sentinella-alla-porta-della-morte",
   ]) {
     assert.equal(classFeatureIsReferenceOnly(feature(id)), true, id);
