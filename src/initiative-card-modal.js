@@ -161,7 +161,7 @@ import { syncRangerCompanion } from "./classFeatureRuntime.js";
 import { UA_AWARE, awarenessPanel } from "./rangerRevisedAwareness.js";
 import { revisedAwarenessReport } from "./classFeatureRuntime.js";
 import { rangerSpellStatus, revisedSpellChange } from "./rangerSpells.js";
-import { CLERIC_HARNESS, INTERVENTION, automaticIntervention } from "./clericOptions.js";
+import { PRESERVE_LIFE, CLERIC_HARNESS, INTERVENTION, automaticIntervention } from "./clericOptions.js";
 import { clericSpellStatus } from "./clericSpells.js";
 import { bardSpellStatus } from "./bardSpells.js";
 import { paladinSpellStatus } from "./paladinSpells.js";
@@ -4649,6 +4649,10 @@ function renderClassFeatures() {
         } else if (isGM && feature.id===MAJESTY) {
           appendFeatureControl(classFeatureButton("Comando","Scegli l’ordine nella console.",
             ()=>openPcAttackConsoleOnEntry(item.id,"feature::"+feature.id),"Scegli l’ordine nella console."));
+        } else if (isGM && feature.id===PRESERVE_LIFE) {
+          appendFeatureControl(classFeatureButton("Distribuisci PF","Scegli le cure in Attacchi.",
+            ()=>openPcAttackConsoleOnEntry(item.id,"feature::"+feature.id),"Scegli i destinatari nella console.",
+            classFeatureResourceRemaining(feature)===0));
         } else if (isGM && feature.id===MANTLE) {
           appendFeatureControl(classFeatureButton("Concedi PF temporanei","Apri il Manto in Attacchi per scegliere i destinatari.",
             ()=>openPcAttackConsoleOnEntry(item.id,"feature::"+feature.id),"Scegli chi si muove nella console."));

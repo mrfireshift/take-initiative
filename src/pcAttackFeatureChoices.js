@@ -8,7 +8,8 @@ import { monkBonusPlan } from "./monkTurn.js";
 import { TIRELESS } from "./rangerOptions.js";
 import { TURN_UNDEAD,turningNote } from "./paladinTurning.js";
 import { getEnabledClassFeatures } from "./classFeatureCatalog.js";
-import { DESTROY_UNDEAD, INTERVENTION, automaticIntervention } from "./clericOptions.js";
+import { preserveForm } from "./clericLife.js";
+import { PRESERVE_LIFE, DESTROY_UNDEAD, INTERVENTION, automaticIntervention } from "./clericOptions.js";
 import { CONTAGIOUS, SPEECH, ANIMATE_ITEM, creationMinimum, CREATE_ITEM, creationSlots, creationPayment } from "./bardOptions.js";
 import { featureVisualHint } from "./featureScores.js";
 import { PRIMEVAL } from "./rangerAwareness.js";
@@ -45,6 +46,7 @@ export function featureChoices(feature,state,context) {
   const remaining=spentPool(state,id);
   const dc=ability=>abilitySaveDC(card,ability) ?? "da verificare";
   const activate=(actor,params)=>({fn:"activateClassFeature",params:{sourceId:actor,featureId:id,...params}});
+  if(id===PRESERVE_LIFE) return preserveForm(context,remaining);
   if(id===TIRELESS) return choiceForm("Ottieni PF temporanei",[totalField("value","Risultato di 1d8",1,8)],
     "Inserisci il dado. Il modificatore di Saggezza viene aggiunto automaticamente.",
     (v,actor)=>activate(actor,{value:Number(v.value)}),{disabledReason:remaining});

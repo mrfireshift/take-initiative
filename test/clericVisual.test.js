@@ -342,11 +342,11 @@ test("Preserve Life: the sign when its use is spent, the healing on who is selec
   const { CLASS_FEATURE_BY_ID } = await import("../src/classFeatureCatalog.js");
   const feature = CLASS_FEATURE_BY_ID.get(PRESERVE);
   const form = pcAttackFeatureForm(feature);
-  assert.match(form.note, /seleziona chi recupera punti ferita, entro 9 m/);
-  const { fn, args } = pcAttackFeatureRequest(feature, form, {}, { sourceId: "life" });
+  assert.match(form.note, /entro 9 m/);
+  assert.equal(form.selectionTargets,true);
   for (const [picked, targets] of [[["life", "ogre", "far"], ["life", "ogre"]], [[], []]]) {
     events.length = 0; selection = picked;
-    await runtime[fn](...args);
+    await runtime.adjustClassFeatureResource("life",feature.resourceCosts[0].poolId,{delta:-1},{featureId:PRESERVE});
     await until(() => events.length === 1, picked.join());
     assert.deepEqual([[...events[0].targetIds].sort(), clips(events[0])], [[...targets].sort(), ["f-channel-life-A", ...targets.map(() => "f-mend-A")]]);
   }

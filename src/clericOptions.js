@@ -17,7 +17,12 @@ export function destroyLimit(card) {
   return level>=17 ? 4 : level>=14 ? 3 : level>=11 ? 2 : level>=8 ? 1 : level>=5 ? 0.5 : null;
 }
 
+export const PRESERVE_LIFE="chierico-dominio-della-vita-incanalare-divinita-preservare-vita";
 export function clericFeature(feature) {
+  if (feature.id===PRESERVE_LIFE) return {...feature,quickActionEligible:false,
+    description:"Distribuisci fino a 5 PF per livello da Chierico entro 9 m. Nessuno può superare metà dei PF massimi. Escludi costrutti e non morti.",
+    runtimeSupport:{status:"implemented",adapter:"preserve-life",reason:null},targetMode:"selection",
+    targeting:{mode:"single-target",maxTargets:null,rangeMeters:9,excludeSource:false}};
   if (feature.id===DESTROY_UNDEAD) return {...feature,
     description:"Se un non morto fallisce il TS contro Scacciare Non Morti viene distrutto se il suo GS non supera 1/2. Il limite sale a 1 all’8°, 2 all’11°, 3 al 14° e 4 al 17° da Chierico."};
   if (feature.id!==INTERVENTION) return feature;

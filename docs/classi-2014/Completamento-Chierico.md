@@ -51,7 +51,9 @@ Suddividere i lotti in parti verificabili quando una meccanica coinvolge più fl
 | CH3b | Completato | Distruggere Non Morti. GS e casi da confermare al tavolo. |
 | CH4a | Completato | Colpo Divino e Incantesimi Potenti. Tipo, origine, limiti e multiclasse. |
 | CH4b | Completato | Alternativa di Tasha, bersaglio e limite fino al proprio turno. |
-| CH5 | Aperto | Vita. Distribuire 30 PF al 6° livello con un solo Annulla, poi verificare le cure da incantesimi. |
+| CH5a | Completato | Vita. Distribuzione di 30 PF al 6° con un solo Annulla. |
+| CH5b | Aperto | Discepolo della Vita, Guaritore Benedetto e Guarigione Suprema al lancio. |
+| CH5c | Aperto | Cure differite, ripetute e dipendenti dai danni. |
 | CH6 | Aperto | Conoscenza, Natura e Inganno. Durate, bersagli, concentrazione e comandi. |
 | CH7 | Aperto | Guerra, Tempesta e Luce. Azioni, reazioni, danni, resistenze e aure. |
 | CH8 | Aperto | Forgia e Tomba. Potenziamenti, difese, cure e consumo degli effetti al colpo. |
@@ -109,3 +111,9 @@ Colpo Divino conserva il tipo degli otto domini, la scelta della Natura, il seco
 L’opzione di Tasha sostituisce il privilegio di danno del dominio all’8°. Il d8 radioso è facoltativo sul danno di un trucchetto anche di un’altra classe o di un attacco con arma. Il suo limite dura fino all’inizio del prossimo turno del Chierico anche se usato come reazione. Su un’area, il DM sceglie uno solo fra più bersagli che hanno fallito. Se ne resta uno solo la console lo assegna direttamente. La difesa del singolo bersaglio si applica al danno del suo tipo.
 
 [Prove di sostituzione, reazione, critico e area](../../test/clericStrikes.test.js), console, suite e build delle due versioni. Prova VTT con Parola Radiosa su due creature. Verificati 3 e 7 danni, il limite sul Chierico e l’assenza di modifiche sulle altre schede.
+
+## CH5a · Preservare Vita
+
+Dalla scheda si apre la console sulla capacità. Sulla selezione entro 9 m si distribuiscono fino a cinque PF per livello da Chierico. Sono ammessi il Chierico e chi si trova a zero PF. Ogni destinatario può arrivare al massimo a metà dei suoi PF massimi, arrotondando per difetto. Costrutti e non morti identificati vengono esclusi. Se il tipo è ignoto lo verifica il DM. Le cure lasciano intatti i PF temporanei e richiedono un solo destinatario per riserva condivisa. La risoluzione verifica di nuovo i PF.
+
+[Prove di distribuzione, massimi e Annulla](../../test/clericLife.test.js), console, suite e build delle due versioni. Prova VTT dalla scheda di Vita 6 alla distribuzione di 15 PF ciascuno a due multiclasse, con un uso di Incanalare e una sola azione.

@@ -19,7 +19,7 @@ import { CONQUERING, CONQUEROR } from "./paladinConquest.js";
 import { ABJURE, ANGEL, abjureNote } from "./paladinVengeance.js";
 import { SENTINEL, VINES, ELDER } from "./paladinAncients.js";
 import { NIMBUS } from "./paladinAura.js";
-import { DESTROY_UNDEAD } from "./clericOptions.js";
+import { PRESERVE_LIFE, DESTROY_UNDEAD } from "./clericOptions.js";
 import { TURN_UNDEAD, turnsCreatures, checkTurnedTargets, paladinSpellDC, oathTargetType } from "./paladinTurning.js";
 import { SACRED_WEAPON, consecrate } from "./sacredWeapon.js";
 import { layOnHandsRemovals } from "./paladinCleanse.js";
@@ -560,7 +560,7 @@ async function resolveTargetIds(sourceId, feature, requestedTargetIds, character
     throw classFeatureError("target-too-many", "", targeting.maxTargets);
   }
 
-  if((feature.id===SPEECH || feature.id===PERFORMANCE || feature.id===WATCHERS_WILL || feature.id===PSYCHIC_WHISPERS || ["turn-undead","turn-creatures"].includes(feature.runtimeSupport?.adapter))
+  if((feature.id===PRESERVE_LIFE || feature.id===SPEECH || feature.id===PERFORMANCE || feature.id===WATCHERS_WILL || feature.id===PSYCHIC_WHISPERS || ["turn-undead","turn-creatures"].includes(feature.runtimeSupport?.adapter))
     && resolvedIds.some(id=>!valid.includes(id))) throw new Error("Un bersaglio non è più disponibile. Ricontrolla la selezione.");
   if (targeting.rangeMeters) {
     const [dpiValue, scale, sourceBounds, targetBounds] = await Promise.all([
@@ -651,7 +651,7 @@ async function emitActivationVisual({ featureId, sourceId, targetIds, instanceId
   if (featureId === wizard.text) return closeWizardMind(sourceId, instanceId, sceneEpoch);
   // No point, target or confirmed outcome is implicit in a wizard resource counter.
   if (score.visualOnly || (score.muted && enabledIds.includes(score.muted))) return;
-  const { targetIds: selected, facts: guarded } = await guardedVisual(score, sourceId, score.optionalTargetMeters ? await visualSelectionIds(sourceId, featureId) : targetIds);
+  const { targetIds: selected, facts: guarded } = await guardedVisual(score, sourceId, score.optionalTargetMeters && featureId!==PRESERVE_LIFE ? await visualSelectionIds(sourceId, featureId) : targetIds);
   // grows: whether the token has room to (Giant's Might); the GM's background then does it (transformationTokenSize.js).
   const grown = score.grows ? await tokenHasRoom(sourceId,choiceId==="huge") : null;
   const shape = score.shapes ? await shapeFacts(featureId, sourceId, form) : null;
@@ -3476,6 +3476,7 @@ export async function inspectUndead(sourceId,targetIds) {
 }
 
 export async function activateClassFeature({
+  healing = null,
   undead = null,
   majesty = null,
   animalConfig = null,
@@ -4031,7 +4032,7 @@ export async function activateClassFeature({
   }
   if (feature.id===COUNTERCHARM && silenced(conditionInstancesForMeta(sourceItem.metadata?.[META_KEY])))
     throw new Error("Non puoi esibirti nel silenzio.");
-  if (presence || feature.id===INTERVENTION || feature.id===SPEECH || feature.id===CREATE_ITEM || feature.id===ANIMATE_ITEM || (feature.id===WHISPER_MANTLE && !captureShadow) || feature.id===SHADOW_LORE || feature.id===COUNTERCHARM || (feature.id===GAZE && renewInstanceId) || feature.id===CONQUERING || feature.id===CONQUEROR || feature.id===ANGEL || feature.id===ABJURE || feature.id===ELDER || feature.id===VINES || feature.id===NIMBUS || turnsCreatures(feature.id) || feature.id===WATCHERS_WILL || feature.id===SACRED_WEAPON || feature.id===DIVINE_SENSE || feature.id===TIRELESS || feature.id===HUNTER_SENSE || feature.id===PORTAL || feature.id===PRIMEVAL || feature.id===AWARENESS || feature.id===BOLSTER || feature.id===EYE || feature.id===PANACHE || feature.id===PSYCHIC_WHISPERS || feature.id===VEIL) {
+  if (presence || feature.id===PRESERVE_LIFE || feature.id===INTERVENTION || feature.id===SPEECH || feature.id===CREATE_ITEM || feature.id===ANIMATE_ITEM || (feature.id===WHISPER_MANTLE && !captureShadow) || feature.id===SHADOW_LORE || feature.id===COUNTERCHARM || (feature.id===GAZE && renewInstanceId) || feature.id===CONQUERING || feature.id===CONQUEROR || feature.id===ANGEL || feature.id===ABJURE || feature.id===ELDER || feature.id===VINES || feature.id===NIMBUS || turnsCreatures(feature.id) || feature.id===WATCHERS_WILL || feature.id===SACRED_WEAPON || feature.id===DIVINE_SENSE || feature.id===TIRELESS || feature.id===HUNTER_SENSE || feature.id===PORTAL || feature.id===PRIMEVAL || feature.id===AWARENESS || feature.id===BOLSTER || feature.id===EYE || feature.id===PANACHE || feature.id===PSYCHIC_WHISPERS || feature.id===VEIL) {
     if (astralState(sourceItem).blocked && !presence) throw new Error("Non puoi agire mentre sei incapacitato.");
     const next=classActionTurn(sourceItem,turnState.state,feature.id);
     if (next) {
@@ -4456,6 +4457,24 @@ export async function activateClassFeature({
   const activationOperations = Object.keys(instancesByTarget).length
     ? [{ type: "condition:add-instances", instancesByTarget }]
     : [];
+  if (feature.id===PRESERVE_LIFE) {
+    const {preserveAllocations}=await import("./clericLife.js");
+    const recipients=resolvedTargetIds.map(id=>currentById.get(id));
+    const allocations=preserveAllocations(profile,recipients,healing);
+    metadataPatches[0].fields.initiativeCard={mode:"assert",expected:metadataFieldExpectation(sourceItem.metadata[META_KEY],"initiativeCard")};
+    const updates=allocations.map(({id,amount})=>{
+      const meta=currentById.get(id).metadata[META_KEY];
+      const change=calculateQuickHPChange({mode:QUICK_HP_MODES.HEAL,value:amount,hp:meta.hp,hpMax:meta.hpMax,tempHp:meta.tempHp});
+      const guards=["conditions","tempHp","sharedHpSourceId","creatureType","creatureTypeLabel","creatureTypeName"];
+      if (id!==sourceId) guards.push("initiativeCard");
+      metadataPatches.push({id,fields:Object.fromEntries(guards.map(field=>
+        [field,{mode:"assert",expected:metadataFieldExpectation(meta,field)}]))});
+      return {itemId:id,hp:change.afterHP,hpMax:change.hpMax,tempHp:change.afterTempHp,
+        hpIntent:{mode:QUICK_HP_MODES.HEAL,amount,eventId:instanceId},
+        expectedHP:metadataFieldExpectation(meta,"hp"),expectedHPMax:metadataFieldExpectation(meta,"hpMax")};
+    });
+    activationOperations.push({type:"hp:set",updates});
+  }
   if (undead) {
     metadataPatches[0].fields.initiativeCard={mode:"assert",expected:metadataFieldExpectation(sourceItem.metadata[META_KEY],"initiativeCard")};
     for (const [id,meta] of snapshots) metadataPatches.push({id,fields:Object.fromEntries(undeadGuards.map(field=>

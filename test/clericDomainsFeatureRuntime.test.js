@@ -157,6 +157,5 @@ test("le capacità con usi legati alla Saggezza restano carte descrittive", () =
   ]) {
     assert.equal(classFeatureIsReferenceOnly(feature(id)), true, id);
   }
-  // Preservare Vita e Balsamo della Pace aspettano la primitiva value-input.
-  assert.equal(classFeatureRuntimeSupport(feature("chierico-dominio-della-vita-incanalare-divinita-preservare-vita")).ready, false);
+  assert.equal(classFeatureRuntimeSupport(feature("chierico-dominio-della-vita-incanalare-divinita-preservare-vita")).ready, true);
 });
