@@ -55,6 +55,7 @@ const specific={
   "ranger-archetipo-ranger": ["Scelta", "Accesso alla sottoclasse tramite il profilo.", "classFeatureCatalog"],
   "stregone-origine-stregonesca": ["Scelta", "Accesso alla sottoclasse tramite il profilo.", "classFeatureCatalog"],
   "warlock-patrono-ultraterreno": ["Scelta", "Accesso alla sottoclasse tramite il profilo.", "classFeatureCatalog"],
+  "bardo-ispirazione-superiore": ["Meccanica","Quando tiri l’iniziativa a riserva vuota recuperi un uso di Ispirazione Bardica.","bardInspiration"],
   "bardo-fonte-di-ispirazione": ["Meccanica", "Dal 5° livello il dado si recupera anche con un riposo breve.", "classFeatureCore"],
   "druido-circolo-della-luna-forme-del-circolo": ["Meccanica", "Limite di GS del Circolo della Luna nel selettore di forme.", "transformationFormsCore"],
   "druido-arcidruido": ["Meccanica", "Forme illimitate al 20°. Verificare a parte le componenti degli incantesimi.", "classFeatureCore"],

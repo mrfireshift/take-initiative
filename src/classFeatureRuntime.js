@@ -3,6 +3,7 @@ import { warlockPact } from "./warlockPact.js";
 import { STROKE, strokeCheck } from "./rogueLuck.js";
 import { PROTECT, INVEST, REBUKE, pactIntervention } from "./warlockLinks.js";
 import { camouflagePill } from "./rangerCamouflage.js";
+import { SUPERIOR_INSPIRATION, superiorInspiration } from "./bardInspiration.js";
 import { VIGILANT, WATCHERS_WILL } from "./paladinWatchers.js";
 import { oathCapstone, capstoneUse, legendReaction } from "./paladinCapstone.js";
 import { INSPIRING, ATHLETE, GLORIOUS } from "./paladinGlory.js";
@@ -539,6 +540,9 @@ async function resolveTargetIds(sourceId, feature, requestedTargetIds, character
       && !entry.attachedTo
       && (!targeting.excludeSource || entry.id !== sourceId)
     ));
+  if (feature.id===BARDIC_INSPIRATION_FEATURE_ID && validItems.some(item=>
+    conditionInstancesForMeta(item.metadata?.[META_KEY]).some(c=>c.active!==false && c.condition==="Assordato")))
+    throw new Error("Scegli una creatura che possa sentirti.");
   if (feature.id===ZEALOUS && validItems.some(item=>conditionInstancesForMeta(item.metadata?.[META_KEY])
     .some(c=>c.active!==false && c.condition==="Assordato")))
     throw new Error("Escludi chi è Assordato e chi non può sentirti.");
@@ -3123,7 +3127,7 @@ async function initiativeRecoveryOptions(actor,expected) {
 export async function regainSuperiority(sourceId,featureId,expected) {
   const sceneEpoch=currentSceneEpoch();
   const [actor]=await OBR.scene.items.getItems([sourceId]);
-  const operation=relentlessOperation(actor,featureId);
+  const operation=featureId===SUPERIOR_INSPIRATION?superiorInspiration(actor):relentlessOperation(actor,featureId);
   if (!operation || !isCurrentSceneEpoch(sceneEpoch)) throw new Error("Servono il tiro di iniziativa e la riserva vuota.");
   requireAppliedEffectsMutation(await runEffectsMutation([operation],{
     ...await initiativeRecoveryOptions(actor,expected),
@@ -4192,6 +4196,8 @@ export async function activateClassFeature({
     temporaryHpApplications.push({targetId:sourceItem.id,amount:level>=15 ? 15 : level>=10 ? 10 : 5});
   }
   // Activating the spirit grants Dash. Only the Dash itself costs a bonus action.
+  if (feature.id===BARDIC_INSPIRATION_FEATURE_ID && astralState(sourceItem).blocked)
+    throw new Error("Non puoi ispirare mentre sei incapacitato.");
   const monk = feature.id===EAGLE_SPIRIT ? null : monkBonusPlan(sourceItem, turnState.state, feature.id);
   if (monk?.reason) throw new Error(monk.reason);
   if (feature.id===ELEGANT && (!monk || !turnState.turnKey)) throw new Error("Manovra Elegante richiede il tuo turno.");
@@ -4307,7 +4313,7 @@ export async function activateClassFeature({
       label: resistedTwist ? "Scambio Seducente · TS superato o immunità" : panacheFailed ? "Spavalderia · nessun effetto" : studyFailed ? "Combattimento Intuitivo · prova fallita" : backlash ? "Reazione Instabile · "+(backlash.trigger==="damage"?"danno subito":"TS fallito") : `Capacità: ${feature.name}`,
       ...(endsCamouflage?{camouflageAction:{actor:sourceItem.id,pill:endsCamouflage.id}}:{}),
       ...(lastStand?{sceneMetadataPreconditions:lastStand.sceneMetadataPreconditions}:{}),
-      ...(backlash || stone || reckless || presence || actionPatch || (feature.id===TWIST && turnState.turnKey) || ([FORM,HUNT].includes(feature.id) && turnState.turnKey) || (feature.id===PROTECTORS && turnState.turnKey) || (feature.id===WOLF_TRIP && monk) || (autoActivateParentFeatureId && turnState.turnKey) || (["barbaro-ira",ZEALOUS,AIM,STUDY,ELEGANT,GHOST_WALK,PLANAR,ETHEREAL,PREY,TIDE].includes(feature.id) && monk) ? {sceneMetadataPreconditions:["round","current"].map(field=>({key:STATE_KEY,field,value:turnState.state[field]}))}:{}),
+      ...(backlash || stone || reckless || presence || actionPatch || (feature.id===TWIST && turnState.turnKey) || ([FORM,HUNT].includes(feature.id) && turnState.turnKey) || (feature.id===PROTECTORS && turnState.turnKey) || (feature.id===WOLF_TRIP && monk) || (autoActivateParentFeatureId && turnState.turnKey) || ([BARDIC_INSPIRATION_FEATURE_ID,"barbaro-ira",ZEALOUS,AIM,STUDY,ELEGANT,GHOST_WALK,PLANAR,ETHEREAL,PREY,TIDE].includes(feature.id) && monk) ? {sceneMetadataPreconditions:["round","current"].map(field=>({key:STATE_KEY,field,value:turnState.state[field]}))}:{}),
       targetIds: itemIds,
       metadataPatches,
       sceneEpoch: originEpoch,

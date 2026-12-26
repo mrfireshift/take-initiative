@@ -40,7 +40,7 @@ La [prova di progressione](../../test/bardProgression.test.js) verifica l’acce
 | Lotto | Stato | Criteri di verifica |
 | --- | --- | --- |
 | BD0 | Completato | Fonti, catalogo, accesso e livelli dei sette collegi. |
-| BD1 | Aperto | Ispirazione, Fonte e Superiore. Verificare anche multiclasse, assordamento, scadenza, riposi e Annulla. |
+| BD1 | Completato | Ispirazione, Fonte e Superiore. Verificare anche multiclasse, assordamento, scadenza, riposi e Annulla. |
 | BD2 | Aperto | Libro, rituali e Segreti Magici della classe e della Sapienza. Verificare apprendimento, limiti e accesso dopo importazione. |
 | BD3 | Aperto | Canto di Riposo, Controfascino, Factotum e interazioni con le capacità comuni. |
 | BD4 | Aperto | Sapienza e Valore. Reazioni, modifiche del tiro e Magia da Battaglia. |
@@ -50,3 +50,11 @@ La [prova di progressione](../../test/bardProgression.test.js) verifica l’acce
 | BD8 | Aperto | Le tre opzioni di Tasha e il Collegio della Creazione. |
 | BD9 | Aperto | Eloquenza. Conservazione e trasmissione del dado, reazioni, usi e slot. |
 | BD10 | Aperto | Audit esteso, controlli delle due versioni, profili, dubbi e registro comune. |
+
+## BD1 · Ispirazione
+
+La scheda e la console verificano la disponibilità dell’azione bonus in combattimento. Al momento della concessione si ricontrollano turno, incapacità, bersaglio diverso dal Bardo, distanza entro 18 m, assordamento e dado già presente. L’udibilità effettiva oltre le condizioni note resta al tavolo. Il dado dura dieci minuti, si spende sul destinatario e Annulla ripristina anche la disponibilità dell’azione. Fonte ripristina gli usi con un riposo breve dal 5° livello.
+
+Al 20° il GM può confermare un nuovo tiro di iniziativa a riserva vuota dalla capacità o dalla console. Si recupera un solo uso. La proposta della console decade se l’iniziativa cambia. Avanzare il turno non dà usi.
+
+[Prove di turno, spesa, riposi e iniziativa](../../test/bardInspirationTurn.test.js). Verificate entrambe le build e le suite dei due host. Nel VTT, confronto prima e dopo su Sapienza 5, Eloquenza 20 e Ladro 11/Mago 9. Verificati concessione, azione bonus, recupero e assenza di comandi estranei.

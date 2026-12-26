@@ -193,6 +193,7 @@ import { companionSave, COMPANION as RANGER_COMPANION, TRAINING as BEAST_TRAININ
 import { monkBonusPlan } from "./monkTurn.js";
 import { creatureCanReact } from "./reactionCandidatesCore.js";
 import { oathCapstone, fifthSlot, legendReaction } from "./paladinCapstone.js";
+import { inspirationBlocker, SUPERIOR_INSPIRATION, superiorInspiration } from "./bardInspiration.js";
 import { VIGILANT } from "./paladinWatchers.js";
 import { vigilantRebuke, legendReroll } from "./classFeatureRuntime.js";
 import { INSPIRING, ALACRITY, ATHLETE, GLORIOUS, LEGEND, MORTAL_BULWARK } from "./paladinGlory.js";
@@ -4358,6 +4359,10 @@ function renderClassFeatures() {
               ()=>resolveRelentlessRage(item.id,choice,dc),choice!=="passed" && beyondDeath(currentMeta)
                 ? "Ira Imperitura · resti cosciente a 0 PF." : message));
         }
+        if (isGM && feature.id===SUPERIOR_INSPIRATION && superiorInspiration(item)) {
+          appendFeatureControl(classFeatureButton("Ho tirato iniziativa · +1 uso","Solo a riserva vuota",
+            ()=>regainSuperiority(item.id,SUPERIOR_INSPIRATION),"Recuperato un uso di Ispirazione Bardica."));
+        }
         if (isGM && feature.id===TIRELESS) {
           appendFeatureControl(classFeatureButton("Ho tirato iniziativa · +1 Spirito Combattivo","Solo a riserva vuota",
             ()=>regainSuperiority(item.id,TIRELESS),"Recuperato un uso di Spirito Combattivo.",!relentlessOperation(item,TIRELESS)));
@@ -5061,7 +5066,8 @@ function renderClassFeatures() {
                 : `${feature.name} attivata.`,
           ));
           // Some reviewed actions are resolved only by another console.
-          if (!automaticOath && !revisedNote && (runtimeSupport.ready || (!barbarianExpansionCoverage(feature) && !rangerExpansionCoverage(feature))))
+          const canInspire=feature.id!==BARDIC_INSPIRATION_FEATURE_ID || !inspirationBlocker(item,featureTurn);
+          if (canInspire && !automaticOath && !revisedNote && (runtimeSupport.ready || (!barbarianExpansionCoverage(feature) && !rangerExpansionCoverage(feature))))
             appendFeatureControl(activate);
           }
         }
@@ -8191,8 +8197,10 @@ function subscribeToSceneStateChanges() {
     const next=metadata?.[`${ID}/state`] ?? null;
     const bonusChanged=item && profile?.characterBuild?.some(row=>row.classId==="paladino") &&
       [HARNESS,INSPIRING,LEGEND,MORTAL_BULWARK].some(id=>monkBonusPlan(item,featureTurn,id)?.reason!==monkBonusPlan(item,next,id)?.reason);
+    const inspirationChanged=item && profile?.characterBuild?.some(row=>row.classId==="bardo") &&
+      inspirationBlocker(item,featureTurn)!==inspirationBlocker(item,next);
     featureTurn=next;
-    if (nextRound === currentRoundValue && !bonusChanged) return;
+    if (nextRound === currentRoundValue && !bonusChanged && !inspirationChanged) return;
     currentRoundValue = nextRound;
     if (editing || classFeatureMutating || quickActionLaunching) return;
     renderView();

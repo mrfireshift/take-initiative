@@ -1,3 +1,4 @@
+import { SUPERIOR_INSPIRATION, superiorInspiration } from "./bardInspiration.js";
 import { ID } from "./constants.js";
 import { EVER_READY, TIRELESS } from "./classProgression.js";
 import { RELENTLESS, relentlessOperation } from "./battleMaster.js";
@@ -8,9 +9,9 @@ import { initiativeTurnCreatureId } from "./reactionTrackerCore.js";
 import { currentInitiativeTurnKey } from "./turnBoundaryCore.js";
 
 const meta=item=>item?.metadata?.[ID+"/meta"] || {};
-const recoveries=[EVER_READY,TIRELESS,RELENTLESS,PERFECT];
+const recoveries=[EVER_READY,TIRELESS,RELENTLESS,PERFECT,SUPERIOR_INSPIRATION];
 export const initiativeFeature=id=>recoveries.includes(id) || id===MIND;
-export const recoveryOperation=(item,id)=>id===PERFECT?monkHighLevelOperation(item,id):relentlessOperation(item,id);
+export const recoveryOperation=(item,id)=>id===SUPERIOR_INSPIRATION?superiorInspiration(item):id===PERFECT?monkHighLevelOperation(item,id):relentlessOperation(item,id);
 
 // Only an explicit edit can propose an initiative roll. A correction still requires GM confirmation.
 // Keep this separate from round transitions, seeded initiatives and virtual turns.
