@@ -194,7 +194,8 @@ import { companionSave, COMPANION as RANGER_COMPANION, TRAINING as BEAST_TRAININ
 import { monkBonusPlan } from "./monkTurn.js";
 import { creatureCanReact } from "./reactionCandidatesCore.js";
 import { oathCapstone, fifthSlot, legendReaction } from "./paladinCapstone.js";
-import { inspirationBlocker, SUPERIOR_INSPIRATION, superiorInspiration } from "./bardInspiration.js";
+import { COMBAT_INSPIRATION, COUNTERCHARM } from "./bardSongs.js";
+import { countercharmBlocker, inspirationBlocker, SUPERIOR_INSPIRATION, superiorInspiration } from "./bardInspiration.js";
 import { VIGILANT } from "./paladinWatchers.js";
 import { vigilantRebuke, legendReroll } from "./classFeatureRuntime.js";
 import { INSPIRING, ALACRITY, ATHLETE, GLORIOUS, LEGEND, MORTAL_BULWARK } from "./paladinGlory.js";
@@ -4122,6 +4123,20 @@ function renderClassFeatures() {
             `${spentLabel}.`,
           ));
           row.appendChild(spent);
+          if (feature.id===BARDIC_INSPIRATION_FEATURE_ID && enabled.some(f=>f.id===COMBAT_INSPIRATION) && featureTurn?.order?.length) {
+            spent.title="Dado usato per il d20 o i danni di un’arma";
+            const bardId=item.id;
+            const armor=classFeatureButton("+ CA","Spendi il dado e la reazione del destinatario prima dell’esito dell’attacco.",
+              ()=>spendBardicInspirationDie(bardId,instance.instanceId,{combatArmor:true}),"Dado e reazione spesi.");
+            armor.className="class-feature-spent";
+            armor.hidden=true;
+            row.appendChild(armor);
+            void OBR.scene.items.getItems(instance.targetIds).then(([target])=>{
+              if (!armor.isConnected || !target) return;
+              if (target.name) detail.textContent=durationLabel+" · "+target.name;
+              if (creatureCanReact(target)) armor.hidden=false;
+            }).catch(()=>{});
+          }
         }
         if (isGM) {
           const end = document.createElement("button");
@@ -5087,7 +5102,8 @@ function renderClassFeatures() {
           ));
           // Some reviewed actions are resolved only by another console.
           const canInspire=feature.id!==BARDIC_INSPIRATION_FEATURE_ID || !inspirationBlocker(item,featureTurn);
-          if (canInspire && !automaticOath && !revisedNote && (runtimeSupport.ready || (!barbarianExpansionCoverage(feature) && !rangerExpansionCoverage(feature))))
+          const canPerform=feature.id!==COUNTERCHARM || alreadyActive || !countercharmBlocker(item,featureTurn);
+          if (canPerform && canInspire && !automaticOath && !revisedNote && (runtimeSupport.ready || (!barbarianExpansionCoverage(feature) && !rangerExpansionCoverage(feature))))
             appendFeatureControl(activate);
           }
         }
@@ -8276,7 +8292,8 @@ function subscribeToSceneStateChanges() {
     const bonusChanged=item && profile?.characterBuild?.some(row=>row.classId==="paladino") &&
       [HARNESS,INSPIRING,LEGEND,MORTAL_BULWARK].some(id=>monkBonusPlan(item,featureTurn,id)?.reason!==monkBonusPlan(item,next,id)?.reason);
     const inspirationChanged=item && profile?.characterBuild?.some(row=>row.classId==="bardo") &&
-      inspirationBlocker(item,featureTurn)!==inspirationBlocker(item,next);
+      (inspirationBlocker(item,featureTurn)!==inspirationBlocker(item,next) ||
+        countercharmBlocker(item,featureTurn)!==countercharmBlocker(item,next));
     featureTurn=next;
     if (nextRound === currentRoundValue && !bonusChanged && !inspirationChanged) return;
     currentRoundValue = nextRound;

@@ -71,6 +71,7 @@ import { featSpellcastingAbility } from "./featCatalog.js";
 import { abilitySaveDC } from "./abilityModifiersCore.js";
 import { fitPopoverToContent } from "./popoverFit.js";
 import { planSpellReactionSpend } from "./spellReactionCore.js";
+import { bardCastPatch } from "./bardCast.js";
 import { elderOffer, elderSpend, elderCastBlock } from "./elderCast.js";
 import { readiedHoldName } from "./reactionTrackerCore.js";
 import { isCounterspell } from "./counterspellCore.js";
@@ -816,7 +817,11 @@ export function bootSpellUnifiedPanel(
     return {
       extraOperations: [cost.operation, cost.slotOperation, cost.counterOperation, targetOperation, ...ends, ...reaction.operations].filter(Boolean),
       ...(companionId?{companionId}:{}),
-      elderCast,
+      // Reuse the guarded cast-time patch transported to all three executors.
+      elderCast:elderCast || bardCastPatch(caster,sceneMetadata?.[ID+"/state"],spell,{
+        phase:state.session.phase,actionId:quickActionId,innate:!!speciesCast,
+        readied:state.session.castContext?.readied,ritual:state.session.castContext?.ritual || (state.slotSource==="none" && spell?.level>0),
+      }),
       spellCost: [cost.spent,elderChoice && "azione bonus"].filter(Boolean).join(" · "),
       slotLevel: cost.slotLevel,
       ...(cost.castContext?{castContext:cost.castContext}:{}),

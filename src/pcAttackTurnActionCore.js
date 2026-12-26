@@ -31,7 +31,8 @@ import { DETAILS } from "./rogueOptions.js";
 import { HANDS } from "./rogueThief.js";
 import { elusive, ELUSIVE_NOTE } from "./rogueDefenses.js";
 import { ID } from "./constants.js";
-import { fearHint, steelWill, fearSpellHint, beguiling, beguilingSpellHint } from "./rangerHunterDefense.js";
+import { hearsCountercharm } from "./bardSongs.js";
+import { fearHint, countercharmSpellHint, steelWill, fearSpellHint, beguiling, beguilingSpellHint } from "./rangerHunterDefense.js";
 import { classSaveNote, recklessNotes } from "./barbarianCore.js";
 import { rageCastingBlock } from "./barbarianRage.js";
 import { theftCastingBlock } from "./spellTheft.js";
@@ -407,6 +408,7 @@ export function pcAttackTargetNotes({ distance = null, attack = null, targetItem
     if ((attack.cantrip || attack.spell) && ambushSources(targetItem).includes(sourceItem?.id)) notes.push(AMBUSH_NOTE);
     const fear=fearHint(targetItem,attack.monster?.onFail) ||
       (beguiling(targetItem.metadata?.[META_KEY]) && beguilingSpellHint(attack.spell?.spellId || attack.cantrip?.spellId)) ||
+      (hearsCountercharm(targetItem.metadata?.[META_KEY]) && countercharmSpellHint(attack.spell?.spellId || attack.cantrip?.spellId)) ||
       (steelWill(targetItem.metadata?.[META_KEY]) && fearSpellHint(attack.spell?.spellId || attack.cantrip?.spellId));
     if (fear) notes.push(fear);
     const greater=greaterSaveNote(targetItem,sourceItem);

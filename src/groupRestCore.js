@@ -1,3 +1,5 @@
+import { SONG, songDie } from "./bardSongs.js";
+import { getEnabledClassFeatures } from "./classFeatureCatalog.js";
 import { primalDead } from "./rangerPrimalDeath.js";
 import { companionFeature, companionOf } from "./rangerCompanionLink.js";
 import { ID } from "./constants.js";
@@ -211,6 +213,12 @@ export function groupRestFeatNotes(items = []) {
       const con = abilityModifier(card.abilityModifiers, "con");
       byId[item.id] = con === null ? "Tenace: almeno 2 × Costituzione PF per Dado Vita (minimo 2)."
         : `Tenace: almeno ${Math.max(2, 2 * con)} PF per Dado Vita.`;
+    }
+    const bard=card.characterBuild?.find?.(c=>c.classId==="bardo" && c.level>=2);
+    if (bard && getEnabledClassFeatures(card).some(f=>f.id===SONG)) {
+      const die=songDie(bard.level);
+      party.push({id:item.id,song:Number(die.slice(1)),
+        note:"Canto di Riposo ("+(text(item.name) || "Bardo")+") · chi lo sente e spende Dadi Vita include 1"+die+" PF in più nel totale."});
     }
     if (feats.has("cuoco")) {
       const proficiency = proficiencyBonusForLevel(totalCharacterLevel(card.characterBuild));

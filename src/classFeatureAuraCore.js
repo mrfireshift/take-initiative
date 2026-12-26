@@ -17,6 +17,7 @@ import {
   areaMembershipPlan,
   areaMembershipTargetIds,
 } from "./spellAreaMembershipCore.js";
+import { COUNTERCHARM, silenced } from "./bardSongs.js";
 import { hasEffectiveCondition, getEffectiveConditionInstances, conditionKey } from "./conditionRulesCore.js";
 
 export const CLASS_FEATURE_AURA_META_KEY = `${ID}/classFeatureAura`;
@@ -40,6 +41,7 @@ export function classFeatureAuraEndsOnSourceCondition(
   aura = null,
   conditionInstances = [],
 ) {
+  if (aura?.featureId===COUNTERCHARM && silenced(conditionInstances)) return true;
   const endConditions = Array.isArray(aura?.feature?.duration?.endConditions)
     ? aura.feature.duration.endConditions
     : [];
@@ -189,6 +191,15 @@ export function classFeatureAuraTargetIds({
     centreHeight,
     multiplier,
   });
+  if (aura.featureId===COUNTERCHARM) {
+    const deaf=new Set();
+    for (const {item} of candidates) {
+      const state=item?.metadata?.[metaKey]?.conditions;
+      const effects=state?.instances ?? state;
+      if (hasEffectiveCondition(effects,"Assordato") || silenced(effects)) deaf.add(item.id);
+    }
+    return ids.filter(id=>!deaf.has(id));
+  }
   if (aura.featureId===CONQUEST) {
     const afraid=new Set();
     for (const {item} of candidates) {

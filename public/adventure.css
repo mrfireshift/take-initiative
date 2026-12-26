@@ -129,6 +129,15 @@ dialog h2 {font-size:var(--obrt-type-panel-title)}
 .source .row>small {min-width:100px}
 .sources:empty {display:none}
 .sample {display:grid;gap:4px}
+.pdf-options {display:grid;grid-template-columns:1.55fr 1fr;gap:5px}
+.pdf-excerpt {display:grid;gap:6px;padding:8px;max-height:34vh;overflow:auto;line-height:1.55}
+.pdf-excerpt strong {color:var(--bright)}
+dialog.pdf-source {width:97%;max-height:96%;padding:10px;grid-template-columns:minmax(0,1fr)}
+.pdf-viewport {position:relative;overflow:auto;max-height:65vh;min-height:120px;background:var(--soft);border-radius:8px}
+.pdf-paper {position:relative;width:max-content;margin:auto}
+.pdf-paper canvas {display:block}
+.pdf-locator {position:absolute;background:#fdcb3540;outline:2px solid #c37216;border-radius:4px}
+progress {width:100%;accent-color:var(--focus)}
 .manual {overflow:auto;max-height:56vh}
 .manual .row {flex-wrap:nowrap}
 .card-details {display:grid;gap:8px;max-height:64vh;overflow:auto;min-width:0}

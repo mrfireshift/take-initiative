@@ -42,8 +42,10 @@ La [prova di progressione](../../test/bardProgression.test.js) verifica l’acce
 | BD0 | Completato | Fonti, catalogo, accesso e livelli dei sette collegi. |
 | BD1 | Completato | Ispirazione, Fonte e Superiore. Verificare anche multiclasse, assordamento, scadenza, riposi e Annulla. |
 | BD2 | Completato | Libro, rituali e Segreti Magici della classe e della Sapienza. Verificare apprendimento, limiti e accesso dopo importazione. |
-| BD3 | Aperto | Canto di Riposo, Controfascino, Factotum e interazioni con le capacità comuni. |
-| BD4 | Aperto | Sapienza e Valore. Reazioni, modifiche del tiro e Magia da Battaglia. |
+| BD3 | Completato | Canto di Riposo, Controfascino, Factotum e interazioni con le capacità comuni. |
+| BD4a | Completato | Sapienza. Parole Taglienti e Abilità Impareggiabile. |
+| BD4b | Completato | Valore. Ispirazione in Combattimento e Attacco Extra. |
+| BD4c | Completato | Valore. Magia da Battaglia dopo il lancio da Bardo. |
 | BD5 | Aperto | Incanto. Risolvere i PF temporanei e separare le reazioni facoltative dei beneficiari. |
 | BD6 | Aperto | Spade. Stili, azione Attacco e Virtuosismi. |
 | BD7 | Aperto | Sussurri. Danni, condizioni e informazioni riservate. |
@@ -68,3 +70,33 @@ Nel libro in modifica, scegli il Segreto nella provenienza dell’incantesimo. S
 La provenienza esplicita impedisce che i conosciuti del Bardo consumino preparazioni del Mago. Nei libri condivisi il Bardo può lanciare come rituali gli incantesimi attribuiti alla sua classe. Gli altri privilegi rituali rimangono indipendenti. L’import legge per ogni incantesimo `classId` e, per il Bardo, `bardSecretLevel` numerico. I vecchi libri non vengono riassegnati automaticamente.
 
 [Prove di accesso, importazione, preparazione e attacchi](../../test/bardSpells.test.js). Build e suite su entrambe le versioni. Nel VTT confronto dell’editor prima e dopo su Sapienza 6, Eloquenza 14/Mago 6 e Ladro 11/Mago 9, incluso salvataggio di Allarme come Segreto della Sapienza.
+
+## BD3 · Riposo, Controfascino e privilegi comuni
+
+**Canto di Riposo**. In Riposo del gruppo il promemoria già usato per Cuoco indica il dado del Bardo selezionato. Il d6 diventa d8 al 9°, d10 al 13° e d12 al 17°. Il tavolo verifica chi ha ascoltato l’esibizione e speso Dadi Vita, poi include il tiro nel totale dei PF recuperati. Con più Bardi selezionati compare solo il dado maggiore. Il comando di cura e la sua cronologia restano invariati.
+
+**Controfascino**. L’attivazione richiede l’azione nel proprio turno durante il combattimento. L’esibizione dura fino alla fine del turno successivo. Si può interrompere, termina per incapacità o silenzio della sorgente e riguarda chi sente il Bardo entro 9 m. La sorgente usa il suo effetto e gli alleati l’effetto dell’area. Assordato impedisce il beneficio, anche al Bardo, senza impedire l’esibizione. Attacchi, incantesimi e nuovi TS segnalano il vantaggio contro Affascinato e Spaventato quando l’effetto è identificato. Condizioni di ascolto non rilevabili e varianti degli incantesimi restano al tavolo.
+
+**Factotum e Maestria**. La mezza competenza arrotondata per difetto si applica al modificatore d’iniziativa quando il plugin lo propone. Non si aggiunge una seconda volta con Atleta Straordinario o competenza piena. Le prove fisiche e le scelte di abilità restano al giocatore. Gli aumenti di caratteristica seguono la progressione condivisa.
+
+[Prove di aura, turno e riposo](../../test/bardSongs.test.js), [Factotum](../../test/champion.test.js) e [Maestria](../../test/rogueSkills.test.js). Suite e build per le due piattaforme. Confronto nel VTT di Sapienza 6, Eloquenza 17/Guerriero 3 e Ladro 11/Mago 9, inclusa la selezione del gruppo al riposo.
+
+## BD4a · Sapienza
+
+**Parole Taglienti**. Il tiro dei danni può essere ridotto anche se il Bardo è il solo bersaglio. Un tiro comune riceve una sola sottrazione prima di applicare i TS. Conta la distanza da chi tira, che può essere anche un alleato. La proposta esclude sordità, silenzio, immunità al fascino, indisponibilità di reazione e riserva esaurita. Il GM conferma la visibilità e l’udito effettivi. Per un tiro per colpire o una prova al tavolo, in Attacchi si spende il dado con la reazione prima di conoscere l’esito. Se si seleziona chi tira, il comando ne ricontrolla la portata e le condizioni.
+
+**Abilità Impareggiabile**. Dal 14° il Bardo può spendere il dado sulla propria prova prima dell’esito, anche fuori dal turno e senza consumare la reazione. Le tre competenze restano sulla scheda personale. Segreti Magici Aggiuntivi è in BD2.
+
+[Prove di accesso, reazione, dado e Annulla](../../test/bardLoreActions.test.js). Suite e build per le due versioni. Nel VTT confronto della console e delle schede di Sapienza, Eloquenza/Guerriero e Ladro/Mago.
+
+## BD4b · Valore
+
+Il dado si paga soltanto quando il Bardo lo concede. Sui danni di un’arma il giocatore include il tiro nel totale e il GM conferma la spesa sul dado già assegnato. Per la CA, prima di stabilire se l’attacco colpisce, il GM usa **+ CA** sullo stesso dado. Si consuma la reazione di chi l’ha ricevuto e si rimuove il dado con un solo Annulla. Il bonus riguarda quell’attacco, senza modificare la CA permanente. Al 6° Attacco Extra usa il conteggio condiviso e non si somma a un secondo Attacco Extra. Le competenze si risolvono sulla scheda personale.
+
+[Prove di spesa, reazione, Annulla e progressione](../../test/bardValor.test.js). Build e suite su entrambe le versioni. Prova e confronto nel VTT con Valore 6, Eloquenza 14/Guerriero 6 e Ladro 11/Mago 9.
+
+## BD4c · Magia da Battaglia
+
+Dal 14° del Valore un incantesimo da Bardo lanciato con l’azione nel proprio turno consente un solo attacco con arma come azione bonus. Lo stesso controllo vale per un trucchetto mancato e per i Segreti Magici. Il libro condiviso distingue la provenienza da altre classi. Se il lancio viene risolto al tavolo o manca la provenienza, il GM sceglie **Magia da Battaglia · lancio al tavolo** nel campo Turno per confermare l’azione e registrare l’attacco bonus insieme. Il comando rispetta le azioni già spese.
+
+[Prove di provenienza, turno e Annulla](../../test/bardBattleMagic.test.js). Suite e build sulle due versioni. Confronto della console Attacchi e delle schede nel VTT con Valore 14, Eloquenza 14/Guerriero 6 e Ladro 11/Mago 9.

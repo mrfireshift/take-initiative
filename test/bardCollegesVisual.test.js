@@ -348,7 +348,7 @@ test("from the console: the psychic blade and the push on the target, the second
 test("the sheet and the console say when the clips need a token selected", async () => {
   const { pcAttackFeatureForm } = await import("../src/pcAttackFeatureFormCore.js");
   const { CLASS_FEATURE_BY_ID } = await import("../src/classFeatureCatalog.js");
-  assert.match(pcAttackFeatureForm(CLASS_FEATURE_BY_ID.get(CUTTING)).note, /scala solo la risorsa\. .*seleziona sulla mappa la creatura bersaglio/);
+  assert.match(pcAttackFeatureForm(CLASS_FEATURE_BY_ID.get(CUTTING)).note, /Reazione .*seleziona sulla mappa la creatura bersaglio/);
   assert.match(pcAttackFeatureForm(CLASS_FEATURE_BY_ID.get(CREATING)).note, /pedina dell'oggetto creato, entro 3 m/);
   assert.equal(pcAttackFeatureForm(CLASS_FEATURE_BY_ID.get(MAJESTY)).note, undefined);
 });

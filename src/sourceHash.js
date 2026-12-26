@@ -11,7 +11,7 @@ const SHA256_K = [
 
 // Synchronous SHA-256 lets the local store verify full source integrity without reparsing HTML.
 export function sourceHash(text) {
-  const bytes = new TextEncoder().encode(text);
+  const bytes = text instanceof Uint8Array ? text : new TextEncoder().encode(text);
   const padded = new Uint8Array(Math.ceil((bytes.length + 9) / 64) * 64);
   padded.set(bytes);
   padded[bytes.length] = 0x80;

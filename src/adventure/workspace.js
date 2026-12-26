@@ -3,6 +3,8 @@
 import { parseAdventure, fold, codesIn } from "./import.js";
 import { references } from "./references.js";
 import { validTopics } from "./topicCore.js";
+import { layouts } from "./pdfLayout.js";
+import { makePdf, checkPdf, decode } from "./binary.js";
 import { annotations, includesTerm, availableReadings } from "./reading.js";
 import { validatePlan } from "./encounterCore.js";
 import { sourceHash } from "../sourceHash.js";
@@ -19,15 +21,19 @@ function uid() {
   return [s.slice(0,8),s.slice(8,12),s.slice(12,16),s.slice(16,20),s.slice(20)].join("-");
 }
 const empty = () => ({schema:1, books:[], cards:{}, last:"", party:4});
-const hash = async text => crypto.subtle ? bytesHex(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)))) : sourceHash(text);
+const hash = async text => crypto.subtle ? bytesHex(new Uint8Array(await crypto.subtle.digest("SHA-256",
+  text instanceof Uint8Array?text:new TextEncoder().encode(text)))) : sourceHash(text);
+const serializedSize=value=>new TextEncoder().encode(JSON.stringify(value)).length;
+const sizeOf=values=>Object.values(values).reduce((sum,value)=>sum+serializedSize(value)+128,0);
+export const MAX_BACKUP=88*1024*1024;
 const uuid = value => typeof value === "string" && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(value);
 const hex = value => typeof value === "string" && /^[a-f0-9]{64}$/.test(value);
 const valid = ok => { if (!ok) throw Error("Taccuino non valido o incompleto."); };
 
-export async function prepareSource(filename, text) {
+export async function prepareSource(filename, text, options={}) {
   const format = filename.split(".").at(-1).toLowerCase();
-  const rows = parseAdventure(text, format);
-  return {filename, name:filename.replace(/\.[^.]+$/, "").slice(0,100), format, text, rows, digest:await hash(text)};
+  const result=format==="pdf" ? await makePdf(text,options) : {text,rows:parseAdventure(text,format)};
+  return {filename,name:filename.replace(/\.[^.]+$/,"").slice(0,100),format,...result,digest:await hash(text)};
 }
 
 const identity = row => row.native ? "id:" + row.native : "path:" + JSON.stringify([...row.trail,row.title].map(fold));
@@ -163,7 +169,8 @@ function validate(state,parsed) {
     for (const v of book.editions) {
       valid(hex(v.digest) && !digests.has(v.digest) && typeof v.filename === "string" && v.filename.length<=512 &&
         !/[\x00-\x1f\\/:\u202a-\u202e\u2066-\u2069]/u.test(v.filename) &&
-        ["md","markdown","txt","json"].includes(v.format) && v.filename.toLowerCase().endsWith("."+v.format) && Number.isFinite(v.at));
+        ["md","markdown","txt","json","pdf"].includes(v.format) && v.filename.toLowerCase().endsWith("."+v.format) && Number.isFinite(v.at));
+      if (v.format==="pdf") valid(layouts.includes(v.layout) && hex(v.cache));
       digests.add(v.digest);
       valid(Array.isArray(v.ids) && v.ids.length && v.ids.length <= 10000 && new Set(v.ids).size === v.ids.length);
       versions.set(v.digest,new Map(v.ids.map((id,i)=>[id,i])));
@@ -217,12 +224,18 @@ function validate(state,parsed) {
   return digests;
 }
 
-async function unpack(state, sources) {
+async function unpack(state, sources, restoring=false) {
   const wanted = validate(state);
   valid(sources && Object.keys(sources).length === wanted.size);
   const parsed = new Map();
   for (const book of state.books) for (const v of book.editions) {
     const text = sources[v.digest];
+    if (v.format==="pdf") {
+      const pdf=await checkPdf(text,v,hash,restoring);
+      if (restoring) sources[v.digest]=pdf.text;
+      parsed.set(v.digest,pdf.rows);
+      continue;
+    }
     if (typeof text !== "string" || await hash(text) !== v.digest) throw Error("Verifica di integrità della fonte fallita.");
     parsed.set(v.digest, parseAdventure(text, v.format));
   }
@@ -234,7 +247,8 @@ export async function restoreNotebook(ws, copy) {
   if (ws.state.books.length) throw Error("Ripristino solo in un taccuino vuoto.");
   valid(copy?.type === "ti-notebook");
   const state=structuredClone(copy.state);
-  const next = await unpack(state, copy.sources);
+  const sources={...copy.sources};
+  const next = await unpack(state,sources,true);
   if (!ws.owns(copy)) {
     // Two unrelated tables can both have a "main" scene. No token ID from
     // a foreign game is usable and each map point needs an explicit check.
@@ -243,7 +257,7 @@ export async function restoreNotebook(ws, copy) {
       for (const p of card.locations??[]) p.review=true;
     }
   }
-  return ws.commit(state, copy.sources, next);
+  return ws.commit(state,sources,next);
 }
 
 export async function openNotebook(store,campaign="") {
@@ -253,21 +267,31 @@ export async function openNotebook(store,campaign="") {
   const state = data.has("notebook") ? data.get("notebook") : empty();
   data.delete("notebook");
   const sources = Object.fromEntries(data);
+  let bytes=sizeOf(sources);
   const ws = {
     state, ...await unpack(state, sources),
     owns(copy) { return !!scope && copy?.scope===scope; },
-    export() { return {type:"ti-notebook", scope, state:structuredClone(ws.state), sources:{...sources}}; },
-    original(digest) { return sources[digest]; },
+    export() { return {type:"ti-notebook",scope,state:structuredClone(ws.state),
+      sources:Object.fromEntries(Object.entries(sources).map(([key,value])=>[key,typeof value==="string"?value:value.data]))}; },
+    original(digest) {
+      const content=sources[digest];
+      return typeof content==="string"?content:decode(content.data);
+    },
     async commit(next, add, catalog) {
       validate(next,catalog?.parsed??ws.parsed);
       if (ws.saving) throw Error("Salvataggio in corso. Riprova tra un istante.");
       ws.saving = true;
       try {
         const changes = Object.entries(add).map(([key,value])=>({key,value}));
+        const added=sizeOf(add);
+        const notebookBytes=serializedSize(next);
+        if (notebookBytes>8*1024*1024) throw Error("Taccuino troppo grande. Esporta la copia privata e riduci le note.");
+        if (added && bytes+added>MAX_BACKUP-9*1024*1024) throw Error("Limite delle fonti raggiunto. Usa documenti più brevi o un’altra campagna.");
         changes.push({key:"notebook",value:next});
         const result = await store.compareWrite(rev,changes);
         if (result.status !== "ok") throw Error("Taccuino cambiato altrove. Copia eventuali appunti e riapri Avventura.");
         rev = result.rev;
+        bytes+=added;
         ws.state = next;
         Object.assign(sources, add);
         Object.assign(ws, catalog);
@@ -291,7 +315,8 @@ export async function openNotebook(store,campaign="") {
       const before = book.head ? bookRows(ws,book) : [];
       const ids = assignIds(before, source.rows);
       const {filename, format, digest} = source;
-      book.editions.push({filename, format, digest, ids, at:Date.now()});
+      const pdf=format==="pdf"?{layout:source.layout,cache:source.cache}:{};
+      book.editions.push({filename,format,digest,ids,at:Date.now(),...pdf});
       book.head = digest;
       book.enabled = true;
       next.last = ids[0];

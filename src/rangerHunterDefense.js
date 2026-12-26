@@ -1,3 +1,4 @@
+import { hearsCountercharm, countercharmNote } from "./bardSongs.js";
 import { HUNTER, UA_HUNTER, hunterId } from "./rangerHunterIds.js";
 import { ID } from "./constants.js";
 import { getEnabledClassFeatures } from "./classFeatureCatalog.js";
@@ -25,6 +26,7 @@ const twistNote="Scambio Seducente · vantaggio al TS contro Affascinato o Spave
 export function fearHint(item,effect) {
   const conditions=Array.isArray(effect)?effect.map(e=>e.condition):[effect?.condition,...(effect?.also || [])];
   if (conditions.some(c=>c==="Affascinato" || c==="Spaventato") && beguiling(item?.metadata?.[key])) return twistNote;
+  if (conditions.some(c=>c==="Affascinato" || c==="Spaventato") && hearsCountercharm(item?.metadata?.[key])) return countercharmNote;
   return conditions.includes("Spaventato") && steelWill(item?.metadata?.[key]) ? steelNote : "";
 }
 export function fearSpellHint(id) {
@@ -35,6 +37,9 @@ export function beguilingSpellHint(id) {
   if (["charm-person","xanathar-charme-sui-mostri","hypnotic-pattern","dominate-person","dominate-beast",
     "dominate-monster","animal-friendship","modify-memory","geas","phb2014-corona-di-follia"].includes(id)) return twistNote;
   return fearSpellHint(id).replace(steelNote,twistNote);
+}
+export function countercharmSpellHint(id) {
+  return beguilingSpellHint(id).replace(twistNote,countercharmNote);
 }
 const defense=HUNTER+"-tattiche-difensive-difesa-dal-multiattacco";
 
