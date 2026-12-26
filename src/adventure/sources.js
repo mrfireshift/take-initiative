@@ -28,7 +28,7 @@ export function showSource(ws,section) {
   append();
   const location=section.page?"p. "+section.page:section.line?"riga "+section.line:"";
   dialog(section.title,el("small","origin",[version.filename,location,section.native && "ID "+section.native].filter(Boolean).join(" · ")),
-    hint((version.format==="json"?"Dati della sezione con rientri":"Testo della sezione")+" · SHA-256 "+version.digest.slice(0,12)+"…"),
+    hint((version.format==="canvas"?"Scheda e collegamenti":version.format==="json"?"Dati della sezione con rientri":"Testo della sezione")+" · SHA-256 "+version.digest.slice(0,12)+"…"),
     preview,row(more,button("Scarica originale",()=>download(version.filename,original),"","book"),button("Torna al testo",dismiss)));
 }
 
@@ -42,7 +42,7 @@ export function library(app) {
     restore=backup;
     input.value="";
     input.multiple=!backup && !book;
-    input.accept=backup?".json":".md,.markdown,.txt,.json,.pdf";
+    input.accept=backup?".json":".md,.markdown,.txt,.json,.pdf,.canvas";
     input.click();
   }
 
@@ -303,7 +303,7 @@ export function library(app) {
       row(button("Aggiungi fonte",()=>pick(),"primary","add"),button("Incolla testo",paste),
         figureList(ws).size>0 && button("Collega figure",()=>figureDialog(app),"","link"),
         ws.state.books.length?backup:button("Ripristina copia",()=>pick("",true))),
-      hint("Markdown, testo o JSON di avventura · UTF-8, max 8 MiB. PDF testuale · max 16 MiB e 360 pagine. La copia contiene testi, appunti e figure. Conservala in privato."));
+      hint("Markdown, testo, JSON di avventura o Canvas di testo · UTF-8, max 8 MiB. PDF testuale · max 16 MiB e 360 pagine. La copia contiene testi, appunti e figure. Conservala in privato."));
     pop.classList.add("library-dialog");
     filter.hidden=catalog.length<5;
   }

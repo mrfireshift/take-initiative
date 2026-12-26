@@ -136,6 +136,21 @@ mark {background:#f5cf7f;color:#191426;border-radius:2px}
 .section-links .quick-read {font-size:var(--obrt-type-secondary);padding:3px 7px;min-height:25px;flex-shrink:0}
 .section-links .quick-read svg {width:14px;height:14px}
 .next {color:var(--bright);padding:12px 5px}
+.plot-links {margin:14px 0}
+.plot-links .subheading {color:var(--bright);margin:14px 0 5px}
+.plot-links section>.subheading[data-block] {font-size:var(--obrt-type-body);color:var(--ink);margin:8px 0 3px}
+.plot-links section>small {margin-top:8px;overflow-wrap:anywhere}
+.plot-jump {text-align:left;width:100%;margin-bottom:4px;padding:8px;gap:7px}
+.plot-jump span {overflow-wrap:anywhere;flex:1}
+.plot-jump svg {color:var(--bright)}
+.plot-out .plot-jump {background:var(--active);border-color:transparent}
+.plot-out .plot-jump:hover {border-color:var(--focus)}
+.plot-in .plot-jump:not(:hover) {background:transparent}
+.plot-in .subheading {color:var(--muted)}
+.plot-references {margin:9px 0;color:var(--bright)}
+.plot-reference {color:var(--bright);background:var(--soft);line-height:1.45}
+.plot-references summary {cursor:pointer;padding:7px 0}
+.plot-references details .plot-reference {margin:2px 0}
 .compare-top {display:grid;grid-template-columns:minmax(0,1fr);gap:6px;min-width:0;padding:0 0 8px;border-bottom:1px solid var(--edge)}
 .alternatives button {white-space:nowrap;flex-shrink:0;max-width:none}
 .compare-picker {display:grid;align-items:center;gap:4px;grid-template-columns:28px minmax(0,1fr) 28px}

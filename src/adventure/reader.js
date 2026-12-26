@@ -10,6 +10,7 @@ import { statName, statLead, tableLines } from "./readerStats.js";
 import { noteLines, playerTable, tableWarning } from "./readerHints.js";
 import { previewMember } from "./encounterSheets.js";
 import { variationButton } from "./valueVariants.js";
+import { plotNavigation } from "./plotView.js";
 import { revealPassage } from "./navigation.js";
 import { planApplies } from "./encounterCore.js";
 import { reviewBlock } from "./editions.js";
@@ -371,6 +372,7 @@ function content(app,section,base,onlyRead=false,compare=false) {
     const {text}=block;
     const kind=edit?"read":block.kind;
     if (kind==="heading") {
+      if(block.edgeLabel && section.plot && !section.old && section.book.enabled)continue;
       const heading=app.translations.titleNode(section,i);
       heading.dataset.block=i;
       node.append(heading);continue;
@@ -413,6 +415,7 @@ function content(app,section,base,onlyRead=false,compare=false) {
     node.append(part);
   }
   additions(section.blocks.length-1);
+  if(!onlyRead && section.plot && !section.old && section.book.enabled)node.append(plotNavigation(app,section));
   if (!onlyRead && !section.old) {
     const children=childrenOf(app.ws,section);
     if (children.length) node.append(el("nav","children",el("h3","subheading","In questa sezione"),
@@ -694,11 +697,21 @@ export function reader(app,panel,base,location) {
       panel.append(el("section","block "+key,el("strong","tag",label),body));
     }
   }
-  const first=suggested(alternatives);
+  const linkedPlot=m=>m.linked && (base.plot || m.row.plot);
+  const routes=alternatives.filter(linkedPlot);
+  if(routes.length && location.view==="read"){
+    const open=({row:r})=>button(app.translations.title(r),()=>app.navigate(r),"jump plot-reference","book",origin(app,r));
+    const linked=el("nav","plot-references");
+    linked.setAttribute("aria-label","Passaggi collegati allo schema");
+    if(routes.length===1)linked.append(open(routes[0]));
+    else linked.append(el("details","",el("summary","",base.plot?"Passaggi collegati · "+routes.length:"Nello schema · "+routes.length),...routes.map(open)));
+    panel.append(linked);
+  }
+  const first=suggested(routes.length?alternatives.filter(m=>!linkedPlot(m)):alternatives);
   if (first && story.row===base && first.row!==combat.row && location.view!=="voice") {
     panel.append(button(app.translations.bookName(first.row.book)+" · "+app.translations.title(first.row),()=>app.navigate(base,"compare",first.row.id),"suggest","link",first.reason));
   }
   panel.append(content(app,story.row,base,location.view==="voice"));
   if (past && !past.pending && location.view==="read") panel.append(revisit(active,past));
-  if (step(1)) panel.append(button("Avanti · "+app.translations.title(step(1)),()=>app.navigate(step(1)),"next","next"));
+  if (!active.plot && step(1)) panel.append(button("Avanti · "+app.translations.title(step(1)),()=>app.navigate(step(1)),"next","next"));
 }

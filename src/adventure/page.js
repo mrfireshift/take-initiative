@@ -42,6 +42,18 @@ function mount(ws) {
     side.hidden=!open;
     indexButton.setAttribute("aria-pressed",String(open));
   }
+  // When the two columns become an overlay, keep the current passage
+  // readable. Leave the index open during an explicit search.
+  let reopenIndex=false;
+  narrow.addEventListener("change",event=>{
+    if(event.matches){
+      reopenIndex=!side.hidden;
+      if(document.activeElement!==input && !side.contains(document.activeElement))toggleIndex(false);
+    }else if(reopenIndex && location && location.view!=="compare"){
+      toggleIndex(true);
+      revealCurrent();
+    }
+  });
   function matches() {
     const translations=query?app.translations.searchIndex():undefined;
     if (!stars) return search(ws,query,source,filter,translations);
@@ -229,7 +241,7 @@ function mount(ws) {
         hint(ws.state.books.length?"Le fonti sono sospese. Riattivale per riprendere la lettura.":"Apri un documento o trascinalo qui. Potrai cercare subito nel testo e aggiungere i tuoi appunti durante il gioco."),
         row(button(ws.state.books.length?"Gestisci fonti":"Importa documento",()=>ws.state.books.length?sources.show():sources.pick(),"primary","add"),
           !ws.state.books.length && button("Incolla testo",sources.paste),!ws.state.books.length && button("Ripristina copia",()=>sources.pick("",true))),
-        hint("Markdown · TXT · JSON di avventura · PDF testuale")));
+        hint("Markdown · TXT · JSON di avventura · Canvas di testo · PDF testuale")));
       return;
     }
     byId("bar").hidden=false;
