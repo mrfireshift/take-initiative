@@ -81,7 +81,8 @@ function mount(ws) {
       const card=ws.state.cards[r.id];
       const title=el("span","entry-title",r.title);
       item.title=[r.book.name,...r.trail,r.title].join(" › ");
-      item.append(row(title,!stars&&card?.star&&icon("star"),card?.locations?.length>0&&icon("pin")));
+      const locate=!r.old && card?.locations?.some(p=>!p.review);
+      item.append(row(title,!stars&&card?.star&&icon("star"),(!stars||query)&&locate&&icon("pin")));
       if (active) item.setAttribute("aria-current","page");
       if (stars) item.append(el("small","origin",r.book.name));
       if (r.old) item.append(el("small","alert","Edizione precedente"));
@@ -108,6 +109,10 @@ function mount(ws) {
       if (!r.old) {
         const label=r.code||r.title;
         const actions=el("div","agenda-tools");
+        if (locate) actions.append(tool("pin","Localizza · "+label,()=>{
+          navigate(r);
+          return app.map(r);
+        }));
         if (card.links?.some(id=>ws.rows.get(id)?.book.enabled && !ws.rows.get(id)?.old)) {
           actions.append(tool("compare","Confronta · "+label,()=>navigate(r,"compare")));
         }

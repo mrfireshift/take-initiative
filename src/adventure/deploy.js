@@ -127,5 +127,5 @@ export async function deploy(app,base,section,plan,reserve,at,requested) {
   await OBR.scene.items.addItems(items);
   await assertHere(app,at);
   const selected=await selectGroup(ids).then(()=>true,()=>false);
-  return {count:ids.length,selected,addEnemies:initiativeAction(app,at,items)};
+  return {count:ids.length,ids,selected,addEnemies:initiativeAction(app,at,items)};
 }
