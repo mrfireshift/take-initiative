@@ -1,3 +1,5 @@
+import { MANTLE } from "./bardSongs.js";
+import { mantleForm } from "./bardMantle.js";
 import { pcAttackFeatureSpellForm } from "./pcAttackFeatureSpellCore.js";
 import { STILLNESS, TOUCH } from "./monkOptions.js";
 import { powerClass } from "./pcAttackPowerChoices.js";
@@ -274,6 +276,7 @@ export function pcAttackFeatureForm(feature, state = {}, options = {}) {
   const choice=feature && (sheetFeature(feature,options) || companionChoices(feature.id,state,options) || activeChoices(feature,state,options) || eventChoices(feature,state,options) || hpChoices(feature,state,options) || featureChoices(feature,state,options));
   if(choice) return choice;
   const spell = pcAttackFeatureSpellForm(feature, options);
+  if (feature?.id===MANTLE && options.item) return mantleForm(baseFeatureForm(feature,state,options),options);
   if (feature?.id===COUNTERCHARM && options.item && !state.active?.[feature.id]?.length) {
     const form=baseFeatureForm(feature,state,options);
     return {...form,disabledReason:countercharmBlocker(options.item,options.turnState) || form.disabledReason || ""};
@@ -626,7 +629,12 @@ export function pcAttackFeatureRequest(feature, form, values = {}, { sourceId = 
   // Lot T4b: the console's command for a movement without opportunity attacks; the Mantle's creatures from the map.
   if (form.call === "no-opportunity") {
     const ids = [...new Set((Array.isArray(targetIds) ? targetIds : []).filter(Boolean))];
-    if (form.selectionTargets && !ids.length) return { error: "Seleziona sulla mappa le creature che si muovono." };
+    if (form.selectionTargets && !ids.length) return { error: "Seleziona sulla mappa le creature a cui dare PF temporanei." };
+    if (feature.id===MANTLE && form.selection) {
+      if (form.selection.length!==ids.length || ids.some(id=>!form.selection.includes(id))) return {error:"Selezione cambiata. Verifica i destinatari."};
+      const movingIds=ids.filter(id=>values["move:"+id]===true && form.fields.some(field=>field.id==="move:"+id));
+      return {noOpportunity:{via:feature.id,targetIds:ids,movingIds}};
+    }
     return { noOpportunity: { via: feature.id, targetIds: form.selectionTargets ? ids : [] } };
   }
   if (form.call === "reaction") {

@@ -46,7 +46,10 @@ La [prova di progressione](../../test/bardProgression.test.js) verifica l’acce
 | BD4a | Completato | Sapienza. Parole Taglienti e Abilità Impareggiabile. |
 | BD4b | Completato | Valore. Ispirazione in Combattimento e Attacco Extra. |
 | BD4c | Completato | Valore. Magia da Battaglia dopo il lancio da Bardo. |
-| BD5 | Aperto | Incanto. Risolvere i PF temporanei e separare le reazioni facoltative dei beneficiari. |
+| BD5a | Completato | Incanto. Manto di Ispirazione, PF temporanei e reazioni facoltative. |
+| BD5b | Aperto | Incanto. Esibizione Estasiante e interruzioni del fascino. |
+| BD5c | Aperto | Incanto. Manto di Maestà, Comando e concentrazione. |
+| BD5d | Aperto | Incanto. Maestà Inviolabile e TS di Carisma. |
 | BD6 | Aperto | Spade. Stili, azione Attacco e Virtuosismi. |
 | BD7 | Aperto | Sussurri. Danni, condizioni e informazioni riservate. |
 | BD8 | Aperto | Le tre opzioni di Tasha e il Collegio della Creazione. |
@@ -99,4 +102,12 @@ Il dado si paga soltanto quando il Bardo lo concede. Sui danni di un’arma il g
 
 Dal 14° del Valore un incantesimo da Bardo lanciato con l’azione nel proprio turno consente un solo attacco con arma come azione bonus. Lo stesso controllo vale per un trucchetto mancato e per i Segreti Magici. Il libro condiviso distingue la provenienza da altre classi. Se il lancio viene risolto al tavolo o manca la provenienza, il GM sceglie **Magia da Battaglia · lancio al tavolo** nel campo Turno per confermare l’azione e registrare l’attacco bonus insieme. Il comando rispetta le azioni già spese.
 
-[Prove di provenienza, turno e Annulla](../../test/bardBattleMagic.test.js). Suite e build sulle due versioni. Confronto della console Attacchi e delle schede nel VTT con Valore 14, Eloquenza 14/Guerriero 6 e Ladro 11/Mago 9.
+[Prove di provenienza, turno e Annulla](../../test/bardBattleMagic.test.js). Suite e build sulle due versioni. Confronto della console Attacchi e delle schede nel VTT con Valore 14, Eloquenza 15/Guerriero 5 e Ladro 11/Mago 9.
+
+## BD5a · Manto di Ispirazione
+
+In Attacchi, seleziona sulla mappa fino al modificatore di Carisma in creature, minimo una, entro 18 m. Il tavolo verifica che vedano il Bardo e che il Bardo le veda. A differenza di Esibizione Estasiante, il Manto non richiede udito. I PF temporanei sono 5, 8, 11 e 14 dal 3°, 5°, 10° e 15° livello da Bardo. Si conservano i PF temporanei già pari o superiori e quelli vincolati a una forma.
+
+Se il beneficiario riceve i nuovi PF può usare subito la reazione per muoversi fino alla sua velocità. Il GM indica solo chi si sposta. Il comando spende un’unica Ispirazione, registra l’azione bonus, applica i PF e segna reazione e protezione dagli attacchi di opportunità soltanto a chi si muove. Il tavolo sposta le pedine e verifica la distanza percorsa. La protezione scade alla fine del turno. Senza iniziativa si concedono i PF e si spende il dado, il movimento resta al tavolo.
+
+[Prove di selezione, reazioni, spesa, concorrenza e Annulla](../../test/bardMantle.test.js). Build e suite su entrambe le versioni. Confronto della console e delle schede nel VTT con Incanto 10, Eloquenza 15/Guerriero 5 e Ladro 11/Mago 9.

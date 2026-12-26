@@ -1,3 +1,4 @@
+import { MANTLE, mantleSummary } from "./bardSongs.js";
 import { COUNTER_CHANNEL, counterButton, counterTarget } from "./rangerCounter.js";
 import { elderMagicNote } from "./paladinAncients.js";
 import { MORTAL_BULWARK } from "./paladinGlory.js";
@@ -316,6 +317,7 @@ export function turnActionSummary(result,actor="") {
   if(action.kind==="hide") return `Registrato: ${name} di ${self}${Number.isFinite(action.stealth)?`, Furtività ${action.stealth}`:""}; attaccando si rivela.${after}`;
   if(action.kind==="ready") return `Registrato: ${name} di ${self}, fino all'inizio del suo prossimo turno; si innesca dal menu della card.`;
   // Lot T4b: a movement without opportunity attacks granted by a feature, on the character or the creatures chosen.
+  if(action.mantle) return action.via.name+" · "+mantleSummary(action);
   if(action.kind==="no-opportunity") {
     const movers=Array.isArray(action.movers) && action.movers.length?action.movers:[holder];
     return `Registrato: ${action.via?.name || "Capacità"} di ${actor || holder}${action.via?.spent?` (${action.via.spent})`:""}: ${movers.join(", ")} ${
@@ -2539,7 +2541,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     // Lot T4b: a movement without opportunity attacks, in combat; on the creature's own turn for an action or a bonus action.
     const disabledReason=form.disabledReason
       || (form.weapon && weaponTurnBlocker(presentation.item,presentation.turnState,entry.featureId))
-      || (form.kind==="turn-action" || (form.kind==="no-opportunity" && form.ownTurn)
+      || (form.allowOutside ? "" : form.kind==="turn-action" || (form.kind==="no-opportunity" && form.ownTurn)
         ?pcTurnActionTurnBlocker({sourceItem:presentation?.item,turnState:presentation?.turnState})
         :form.kind==="no-opportunity" && !(presentation?.turnState?.order || []).filter(Boolean).length?"Solo in combattimento, con un ordine di iniziativa.":"");
     return {
@@ -3708,6 +3710,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
         showUndo(result);
         setStatus([turnActionSummary(result,actorName()),...(result.warnings || [])].join("\n"),"ok");
         turnActionId=newAttackId();
+        if(entry.featureId===MANTLE) featureValues.delete(MANTLE);
         rememberEntry(entry.key);
         await refresh(operation);
       } catch(error) {
@@ -4997,6 +5000,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       selectedItems=(Array.isArray(items)?items:[]).filter(item=>item?.id);
       if(selectedItems.length!==selectedBefore.length || selectedItems.some(i=>!selectedBefore.includes(i.id))) {
         visibilityOverride="";
+        featureValues.delete(MANTLE);
         if(choiceReport?.targeted) {
           if(status.textContent===choiceReport.text) setStatus("");
           choiceReport=null;

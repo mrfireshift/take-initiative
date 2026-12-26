@@ -19,7 +19,7 @@ Confrontare il catalogo con PHB 2014, Xanathar e Tasha distinguendo opzioni, ver
 | Ladro | [L0–L10](Completamento-Ladro.md) conclusi. Nove archetipi e 180 profili verificati. |
 | Ranger | [R0–R12](Completamento-Ranger.md) conclusi. Verificati 7 archetipi, 84 voci e 140 profili. |
 | Paladino | [P0–P10](Completamento-Paladino.md) conclusi. Sette giuramenti, 62 voci, 70 concessioni di incantesimi e 140 profili verificati. |
-| Bardo | [BD0–BD4c](Completamento-Bardo.md) conclusi. Verificati privilegi comuni, Sapienza e Valore. Prossimo lotto BD5, Incanto. |
+| Bardo | [BD0–BD5a](Completamento-Bardo.md) conclusi. Verificati privilegi comuni, Sapienza, Valore e Manto di Ispirazione. Prossimo lotto BD5b, Esibizione Estasiante. |
 | Chierico | Verificare domini, Incanalare Divinità, distruzione dei non morti e riposi. |
 | Druido | Verificare Forma Selvatica, circoli e recuperi. |
 | Stregone | Verificare conversioni di slot e varianti di Metamagia al lancio. |
@@ -143,6 +143,8 @@ Le righe indicano da dove partire. Per ciascuna classe estendere il controllo a 
 - **Barbaro, BA8** · Confrontare i nomi Conoscenza Primordiale e Balzo Istintivo con l’edizione italiana. Il movimento aggiuntivo segue la modalità corrente e resta disponibile nel conteggio del turno. Il tavolo conferma che lo spostamento avvenga all’ingresso in Ira.
 
 - **Barbaro, BA7c3** · Con Ira Imperitura al terzo fallimento si fermano i TS e la sola stabilizzazione non cancella la morte sospesa. Serve almeno 1 PF prima della fine dell’Ira. Confermare la lettura al tavolo.
+
+- **Bardo, BD5a · Manto di Ispirazione**. Quando la creatura ha già PF temporanei almeno pari a quelli offerti, accettare quelli nuovi per muoversi può far perdere una protezione legata ai precedenti. Si può aggiungere una scelta per sostituirli o mantenere il criterio comune di conservare i PF più alti. Raccomando il secondo per evitare sostituzioni accidentali e un altro controllo per bersaglio. Chi sceglie volontariamente la sostituzione deve prima rimuovere i precedenti e risolvere al tavolo le conseguenze sulla fonte.
 
 - **Trasversale, BA7b1** · Nel VTT di prova due token sintetici con la stessa immagine hanno mostrato i PF dello stesso profilo e il bersaglio è tornato al valore iniziale dopo il danno. Con immagini distinte il danno persiste. Verificare a fine revisione l’associazione dei profili per copie identiche usate come creature indipendenti.
 
