@@ -151,6 +151,7 @@ import {
   spellBoardTokenPlacementPosition,
 } from "./spellBoardTokenCore.js";
 import { getEnabledClassFeatures } from "./classFeatureCatalog.js";
+import { applyLifeCast, drainBonus, lifeCast, lifeDomain } from "./clericHealing.js";
 import { MISTY_WANDERER } from "./rangerFeyMagic.js";
 import { feyStepArrival } from "./rangerFeyStep.js";
 import {
@@ -385,12 +386,12 @@ function normalizeFactor(value) {
   return value === "half" ? QUICK_HP_FACTORS.HALF : QUICK_HP_FACTORS.FULL;
 }
 
-function casterHealingEntryFromAppliedDamage({ entries = [], caster = null, ratio = 0 } = {}) {
+function casterHealingEntryFromAppliedDamage({ entries = [], caster = null, ratio = 0, bonus = 0 } = {}) {
   if (!trackedHP(caster)) return null;
   const meta = itemMeta(caster);
   const change = spellCasterHealingChange({
     damageChanges: (Array.isArray(entries) ? entries : []).map((entry) => entry?.change),
-    ratio,
+    ratio, bonus,
     hp: meta.hp,
     hpMax: meta.hpMax,
     tempHp: meta.tempHp,
@@ -2654,6 +2655,7 @@ async function buildPlan(command, runtime) {
       amount: command?.hp?.amount,
       caster: itemMeta(caster),
       target: itemMeta(relationTargets[0]),
+      life: lifeCast(lifeDomain(itemMeta(caster).initiativeCard),spell.id,command.spell.slotLevel),
       deathSaveDamage: takesDeathSaveDamage(itemMeta(caster)),
     });
     entries.splice(0, entries.length,
@@ -2674,6 +2676,10 @@ async function buildPlan(command, runtime) {
     effectOperations.push(...stabilize.operations);
     effectSubjectIds.push(...stabilize.subjectIds);
   }
+  if (caster && !spellHpRelationRule(spell.id) && entries.some(e=>e.change?.mode===QUICK_HP_MODES.HEAL)) {
+    const features=lifeDomain(itemMeta(caster).initiativeCard);
+    applyLifeCast(entries,caster,itemMeta,lifeCast(features,spell.id,command.spell.slotLevel));
+  }
   const casterHealingRatio = Number(getSpellCastResolutionRule(spell.id)?.casterHealingFromAppliedDamage) || 0;
   const damagePreview = casterHealingRatio > 0 ? buildSharedHpPreview(allItems, entries, command.sharedHp || {}) : null;
   if (damagePreview?.conflicts.length) return { valid: false,
@@ -2682,6 +2688,7 @@ async function buildPlan(command, runtime) {
     entries: damagePreview?.groups.length ? sharedHpDamageEntries(entries, damagePreview.groups) : entries,
     caster,
     ratio: casterHealingRatio,
+    bonus: casterHealingRatio ? drainBonus(itemMeta(caster).initiativeCard,spell.id,command.spell.slotLevel) : 0,
   });
   if (casterHealingEntry && !entries.some((entry) => entry.item?.id === casterHealingEntry.item?.id)) {
     entries.push(casterHealingEntry);
@@ -2758,7 +2765,7 @@ async function buildPlan(command, runtime) {
     ))
     .map((entry) => entry.item.id));
   const damageEndsRemovals = entries
-    .filter((entry) => entry.change?.delta < 0 || entry.change?.transformationReverted === true)
+    .filter((entry) => entry.change?.delta < 0 || entry.change?.blessedHealer > 0 || entry.change?.transformationReverted === true)
     .flatMap((entry) => {
       const meta = itemMeta(entry.item);
       const instances = getConditionInstances(meta.conditions || {});

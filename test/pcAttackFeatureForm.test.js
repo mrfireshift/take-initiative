@@ -135,7 +135,7 @@ test("Font of Magic creates or converts a slot; Sorcerous Restoration takes its 
   assert.equal(pcAttackFeatureRequest(feature("stregone-ripristino-stregonesco"), restoration, {}, { sourceId: "sor" }).fn, "applySorcerousRestoration");
 });
 
-test("the bard's Eloquence: Unsettling Words takes the die rolled, Universal Speech its payment, Contagious Inspiration the generic path", () => {
+test("the bard's Eloquence: Unsettling Words takes the die rolled, Universal Speech its payment, Contagious Inspiration requires a granted die", () => {
   const bard = { characterBuild: [{ classId: "bardo", level: 14, subclassId: "bardo-collegio-dell-eloquenza" }], abilityModifiers: { cha: 4 } };
   const words = form("bardo-collegio-dell-eloquenza-parole-inquietanti", bard);
   assert.deepEqual([words.fields[0].id, words.fields[0].max], ["value", 10], "a d10 at the 14th level");
@@ -144,10 +144,11 @@ test("the bard's Eloquence: Unsettling Words takes the die rolled, Universal Spe
     { sourceId: "bar", featureId: "bardo-collegio-dell-eloquenza-parole-inquietanti", targetIds: ["gob"], value: "7" });
   const speech = form("bardo-collegio-dell-eloquenza-linguaggio-universale", bard);
   assert.equal(speech.includeSource, true, "the bard may be one of the creatures");
-  assert.deepEqual(speech.fields[1].showWhen, { field: "mode", value: "slot" });
-  assert.deepEqual(pcAttackFeatureRequest(feature("bardo-collegio-dell-eloquenza-linguaggio-universale"), speech, { mode: "slot", slotConfirmed: true }, { sourceId: "bar" }).params,
-    { sourceId: "bar", featureId: "bardo-collegio-dell-eloquenza-linguaggio-universale", mode: "slot", slotConfirmed: true });
-  assert.equal(form("bardo-collegio-dell-eloquenza-ispirazione-contagiosa", bard).kind, "activate");
+  assert.deepEqual(speech.fields, []);
+  const id="bardo-collegio-dell-eloquenza-linguaggio-universale";
+  assert.deepEqual(pcAttackFeatureRequest(feature(id), speech, {}, {sourceId:"bar",targetIds:["bar","ally"]}).params,
+    {sourceId:"bar",featureId:id,targetIds:["bar","ally"]});
+  assert.equal(form("bardo-collegio-dell-eloquenza-ispirazione-contagiosa", bard).kind, "reference");
   const wild = { characterBuild: [{ classId: "stregone", level: 1, subclassId: "stregone-magia-selvaggia" }] };
   assert.equal(form("stregone-magia-selvaggia-onde-di-caos", wild).kind, "activate", "Tides of Chaos: its use from the console");
 });

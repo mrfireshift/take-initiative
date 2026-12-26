@@ -41,6 +41,7 @@ import { ID } from "./constants.js";
 import { calculateQuickHPChange, QUICK_HP_MODES } from "./quickHpCore.js";
 import { guardianDamage, adjustForDamageReactions, damageReactionAppliesTo } from "./damageReactionCore.js";
 import { takesDeathSaveDamage } from "./deathSaveCore.js";
+import { drainBonus } from "./clericHealing.js";
 import { spellCasterHealingChange } from "./spellDamageHealingCore.js";
 import { sanitizeQuickAction, sanitizeQuickActions, QUICK_ACTION_ATTACK_DAMAGE_TYPES, QUICK_ACTION_VERSION, quickActionRechargeState,
   quickActionUsesLeft } from "./quickActionsCore.js";
@@ -75,8 +76,11 @@ import {
 import { areaHitsBounds, buildFootprintEmanationArea, gridFootprintCells } from "./aoeGeometryCore.js";
 import { PC_ATTACK_CANTRIPS, PC_ATTACK_SAVE_LABELS, getPcAttackCantrip, pcAttackCantripDice, pcAttackWeaponCantripDice } from "./pcAttackCantripCatalog.js";
 import { PC_ATTACK_SPELLS, getPcAttackSpell, pcAttackSpellCount, pcAttackSpellDice } from "./pcAttackSpellCatalog.js";
-import { abilityModifier, abilitySaveDC, proficiencyBonusForLevel, totalCharacterLevel, weaponAttackBonusFromDamage } from "./abilityModifiersCore.js";
-import { BLESSED, blessedCantrips } from "./paladinOptions.js";
+import { abilityModifier, abilitySaveDC, classSpellDC, proficiencyBonusForLevel, totalCharacterLevel, weaponAttackBonusFromDamage } from "./abilityModifiersCore.js";
+import { acolyteCast } from "./clericNature.js";
+import { warPriestPool, BLESSED_STRIKES } from "./clericOptions.js";
+import { blessedState,blessedSpent,blessedComponents,blessedRollError,blessedDamageError } from "./clericStrikes.js";
+import { BLESSED, blessedCantrips, clericCantrips } from "./paladinOptions.js";
 import { DRUIDIC_WARRIOR, druidicChoices } from "./rangerOptions.js";
 import { featFeaturesForProfile, featSpellcastingAbility } from "./featCatalog.js";
 import { speciesNaturalWeaponActionId } from "./speciesNaturalWeaponCore.js";
@@ -789,11 +793,30 @@ export function pcAttackSaveLabel(attack, card = {}) {
 
 function attackSpellAbility(attack, card) {
   const id = attack?.cantrip?.spellId;
+  if (acolyteCast(card,id)) return "wis";
   if (id && sanitizeSpellbook(card?.spellbook).pact?.cantrips?.includes(id)
     && getEnabledClassFeatureIds(card).has("warlock-dono-del-patto-patto-del-tomo")) return "cha";
   if (id && blessedCantrips(card?.blessedCantrips).includes(id) && getEnabledClassFeatureIds(card).has(BLESSED)) return "cha";
   if (id && druidicChoices(card?.rangerTraining).includes(id) && getEnabledClassFeatureIds(card).has(DRUIDIC_WARRIOR)) return "wis";
   return featSpellcastingAbility(card, id || attack?.spell?.spellId);
+}
+
+// A shared cantrip without an explicit class is left to the player in a multiclass build.
+function clericOrigin(attack,card) {
+  const id=attack?.cantrip?.spellId;
+  if (!clericCantrips.includes(id) || !card?.characterBuild?.some(c=>c.classId==="chierico")) return false;
+  const book=sanitizeSpellbook(card?.spellbook);
+  const origin=book.classBySpell?.[id];
+  if (origin && card.characterBuild?.some(c=>c.classId===origin)) return origin==="chierico";
+  if (attackSpellAbility(attack,card)) return false;
+  return card.characterBuild?.length===1 && card.characterBuild[0].classId==="chierico" ? true : null;
+}
+
+function potentBonus(card,attack) {
+  const wis=abilityModifier(card.abilityModifiers,"wis");
+  const auto=clericOrigin(attack,card)===true;
+  return {...(wis>0 ? {fixedAmount:wis,auto} : {}),
+    ...(!auto ? {warning:"Spunta se è un trucchetto da Chierico."} : {})};
 }
 
 export function pcAttackSaveDC(attack, card = {}) {
@@ -803,6 +826,10 @@ export function pcAttackSaveDC(attack, card = {}) {
   // Dragon Fear's roar (lot F9-4): 8 + proficiency + Charisma.
   if (attack?.breath) return abilitySaveDC(card, attack.breath.featureId === BURST ? "wis" : attack.breath.dragonFear ? "cha" : "con");
   // Decision S3 of docs/STUDIO_TALENTI.md: a spell the character knows only from a feat takes the feat's ability.
+  if (clericOrigin(attack,card)===true) {
+    const dc=classSpellDC(card,"wis");
+    if (dc!==null) return dc;
+  }
   const featAbility = attackSpellAbility(attack, card);
   const featDC = featAbility ? abilitySaveDC(card, featAbility) : null;
   if (Number.isFinite(featDC)) return featDC;
@@ -953,6 +980,19 @@ function riderBlocker(rider, { attack, sourceItem, targetItem, turn, uses, round
   if (requires.targetNotActed && !targetNotActedYet(turnState, targetItem.id)) return "Il bersaglio ha già agito in questo combattimento.";
   // Casters' riders exist only on cantrips (Agonizing Blast only on Eldritch Blast); the others need a weapon.
   if (rider.spellOnly && !attack.cantrip) return "Solo per i trucchetti.";
+  if (rider.potentCleric) {
+    const card=sourceItem.metadata?.[META_KEY]?.initiativeCard || {};
+    if (clericOrigin(attack,card)===false) return "Solo per i trucchetti da Chierico.";
+    const wis=abilityModifier(card.abilityModifiers,"wis");
+    if (wis!==null && wis<=0) return wis<0 ? "Sottrai "+Math.abs(wis)+" dai danni del trucchetto da Chierico." : "Saggezza +0.";
+  }
+  if (rider.id===BLESSED_STRIKES) {
+    if (!attack.cantrip && (attack.id===BOLT || attack.spellAttack || attack.spell || pcAttackSave(attack)))
+      return "Solo per gli attacchi con arma o i trucchetti.";
+    if (blessedSpent(sourceItem.metadata?.[META_KEY],sourceItem.id,turnState)) return "Disponibile all’inizio del tuo prossimo turno.";
+  }
+  if (rider.divineStrike && (attack.spellAttack || pcAttackSave(attack)))
+    return "Solo per gli attacchi con arma.";
   if (rider.spellIds && !rider.spellIds.includes(attack.cantrip?.spellId)) return rider.spellReason || "Non per questo trucchetto.";
   if ((attack.id === BOLT || attack.cantrip || attack.spell) && !rider.anyAttack && !rider.spellOnly) return "Solo per gli attacchi con arma.";
   if ([SMITE,IMPROVED_SMITE].includes(rider.id) &&
@@ -1042,6 +1082,7 @@ function riderOptionsFor(attack, { favoredFoe = null, sourceItem, targetItem = n
       ...([PLANAR,PREY].includes(rider.id) && !reason ? {mandatory:true,
         ...(rider.id===PLANAR ? {warning:"Tutti i danni del colpo diventano forza."} : {types:weaponTypes.slice(0,1)})} : {}),
       ...(rider.id===DREAD && dreadMode(monkMode) && !reason ? {mandatory:true,types:weaponTypes.slice(0,1)} : {}),
+      ...(rider.potentCleric && !reason ? potentBonus(card,attack) : {}),
       ...(rider.id===DIVINE_FURY ? divineRider(card,!!turn && !reason) : {}),
       ...(rider.id==="barbaro-ira" ? {fixedAmount:Number(pcAttackRiderDice(rider,card)),
         ...(attack.weaponAbility==="str" ? {auto:true} : {warning:"Spunta solo se attacchi con Forza."})} : {}),
@@ -1835,13 +1876,19 @@ export function pcAttackPreview({
     const option = options.find((entry) => entry.id === rider.id);
     if (!option) return "Extra non disponibile per questo attaccante.";
     if (!option.available) return `${option.label}: ${option.reason}`;
+    if (rider.id===BLESSED_STRIKES) {
+      const base=components.filter(c=>c.source?.kind==="weapon" || c.source?.kind==="cantrip");
+      if (!targetItem || !bossDefendedDamage(base,defendedAmounts,"hit",attackDefenses,appliedIgnored,false,false,damageReactions))
+        return blessedDamageError;
+      return blessedRollError(rider.amount,outcome==="critical");
+    }
     if (rider.id===SNEAK && validAmount(rider.amount) && sneakRollError(option,rider.amount,outcome))
       return sneakRollError(option,rider.amount,outcome);
     if (option.rollBonus!=null && validAmount(rider.amount)) return option.types.includes(rider.type)
       ? divineRollBlocker(option,rider.amount,outcome==="critical") : "Verifica il tipo di Furia Divina.";
     if (rider.id===BITES && validAmount(rider.amount)) return swarmRollError(option,rider.amount,outcome);
     if (rider.id===HUNT && (huntRollError(rider,outcome) || !total)) return huntRollError(rider,outcome) || "Chiamata alla Caccia richiede danni.";
-    if (option.fixedAmount!=null && Number(rider.amount)!==option.fixedAmount) return "Verifica il bonus dell’Ira.";
+    if (option.fixedAmount!=null && Number(rider.amount)!==option.fixedAmount) return rider.id==="barbaro-ira" ? "Verifica il bonus dell’Ira." : "Verifica il modificatore di Saggezza.";
     if (rider.pact && (!option.pactLevel || option.pactLevel!==rider.slotLevel)) return "Verifica il livello dello slot del Patto.";
     if (option.slotLevels && !option.slotLevels.includes(rider.slotLevel)) return `${option.label}: scegli il livello dello slot.`;
     const smiteError=validAmount(rider.amount) && smiteRollError(option,rider,outcome);
@@ -1919,7 +1966,8 @@ export function pcAttackPreview({
   const spellDamage = spellPlan?.ok && attack.spell.casterHealRatio && targetItem && outcome && !miss && validAmount(amounts?.c1)
     ? bossDefendedDamage([attack.components[0]], { c1: amounts.c1 }, "hit", profileDefenses, appliedIgnored) : 0;
   const casterHeal = spellDamage > 0 && Number.isFinite(sourceMeta.hp) && Number.isFinite(sourceMeta.hpMax)
-    ? spellCasterHealingChange({ damageChanges: [{ requested: spellDamage }], ratio: attack.spell.casterHealRatio, hp: sourceMeta.hp, hpMax: sourceMeta.hpMax, tempHp: sourceMeta.tempHp })
+    ? spellCasterHealingChange({ damageChanges: [{ requested: spellDamage }], ratio: attack.spell.casterHealRatio,
+      bonus: drainBonus(sourceMeta.initiativeCard,attack.spell.spellId,spellPlan.slotLevel), hp: sourceMeta.hp, hpMax: sourceMeta.hpMax, tempHp: sourceMeta.tempHp })
     : null;
   const naturalHeal=biteHealing(attack,sourceItem,attackTurn(turnState),!miss && total);
   const spellBlocker = attack.spell && !spellPlan ? "Scegli l'attaccante." : spellPlan && !spellPlan.ok ? spellPlan.reason : "";
@@ -2071,9 +2119,10 @@ export function buildPcAttackMutation({
     const option = options.find((entry) => entry.id === request?.id);
     if (!option) throw new Error("Extra non disponibile per questo attaccante: riapri l'attacco.");
     if (!option.available) throw new Error(`${option.label}: ${option.reason} Riapri l'attacco.`);
-    if (option.fixedAmount!=null && Number(request.amount)!==option.fixedAmount) throw new Error("Verifica il bonus dell’Ira.");
+    if (option.fixedAmount!=null && Number(request.amount)!==option.fixedAmount) throw new Error(request.id==="barbaro-ira" ? "Verifica il bonus dell’Ira." : "Verifica il modificatore di Saggezza.");
     if (!option.types.includes(request.type)) throw new Error(`${option.label}: tipo di danno non valido.`);
-    const rollError=swarmRollError(option,request.amount,outcome) || sneakRollError(option,request.amount,outcome) || huntRollError(request,outcome) || divineRollBlocker(option,request.amount,outcome==="critical");
+    const rollError=(request.id===BLESSED_STRIKES && blessedRollError(request.amount,outcome==="critical")) ||
+      swarmRollError(option,request.amount,outcome) || sneakRollError(option,request.amount,outcome) || huntRollError(request,outcome) || divineRollBlocker(option,request.amount,outcome==="critical");
     if (rollError) throw new Error(rollError);
     // A smite needs one of its slot levels; the bonus and the on-hit effect exist only where the rider has them.
     const slotLevel = option.slotLevels ? request.slotLevel : null;
@@ -2146,7 +2195,7 @@ export function buildPcAttackMutation({
   if (soulError) throw new Error(soulError);
   const guidedHit=!!aim.bladeRoll && focusOutcome==="hit";
   const planar=chosenRiders.some(r=>r.id===PLANAR) && planarBond(sourceMeta,targetItem.id,turn);
-  const featureStateChanged = !!foe.marking || !!planar || guidedHit || !!duelist || (!!stroke && !stroke.legend) || activationPlan.stateChanged || monsterSpend.changed || kiCost > 0 || !!monk.markBonus;
+  const featureStateChanged = monkMode==="priest" || !!foe.marking || !!planar || guidedHit || !!duelist || (!!stroke && !stroke.legend) || activationPlan.stateChanged || monsterSpend.changed || kiCost > 0 || !!monk.markBonus;
   let featureState = monsterSpend.changed ? monsterSpend.state : activationPlan.state;
   if (kiCost) {
     const card = sourceMeta.initiativeCard;
@@ -2154,6 +2203,11 @@ export function buildPcAttackMutation({
     if ((monkSummary(card,before)?.current || 0) < kiCost) throw new Error("Ki insufficiente per le capacità scelte.");
     featureState = planClassFeatureResourceAdjustment(before, getClassFeatureResourcePool(KI_POOL),
       card.characterBuild, {delta:-kiCost}, card.abilityModifiers).state;
+  }
+  if (monkMode==="priest") {
+    const card=sourceMeta.initiativeCard;
+    featureState=planClassFeatureResourceAdjustment(featureState,warPriestPool,
+      card.characterBuild,{delta:-1},card.abilityModifiers).state;
   }
   if (guidedHit) {
     const card=sourceMeta.initiativeCard;
@@ -2206,6 +2260,8 @@ export function buildPcAttackMutation({
     protectedHit ? ignoredDefenses : [...ignoredDefenses,...bypassedPhysical],
     expectedDefenses, false, { source:sourceItem, attacker:attackSource, bypassedPhysical, spell: pcAttackSpellDamage(attack), reactions: reactionsOnTarget,
       bypass: pcAttackResistanceBypass(sourceItem, pcAttackSpellDamage(attack)), kept: reappliedDefenses }), ...hitPlan.components];
+  if (chosenRiders.some(r=>r.id===BLESSED_STRIKES) &&
+    !damageComponents.some(c=>["weapon","cantrip"].includes(c.source?.kind) && c.amount>0)) throw new Error(blessedDamageError);
   if (activationPlan.chosen.some(a=>a.id===REND) && !damageComponents.some(c=>c.id==="r:"+SNEAK && c.amount>0))
     throw new Error("Squarciare la Mente richiede i danni del Furtivo.");
   if (activationPlan.secondary?.id===WAILS && !damageComponents.some(c=>c.id==="r:"+SNEAK && c.amount>0))
@@ -2263,7 +2319,8 @@ export function buildPcAttackMutation({
   const biteHeal = (bite?.effect?.kind === "caster-heal" ? biteDamage : 0)+naturalHeal;
   if (naturalHeal) activationPlan.notes.push("Morso · recuperi "+naturalHeal+" PF.");
   const casterHealChange = spellNecrotic > 0 && Number.isFinite(sourceHpMeta.hp) && Number.isFinite(sourceHpMeta.hpMax)
-    ? spellCasterHealingChange({ damageChanges: [{ requested: spellNecrotic }], ratio: attack.spell.casterHealRatio, hp: sourceHpMeta.hp, hpMax: sourceHpMeta.hpMax, tempHp: sourceHpMeta.tempHp })
+    ? spellCasterHealingChange({ damageChanges: [{ requested: spellNecrotic }], ratio: attack.spell.casterHealRatio,
+      bonus: drainBonus(sourceHpMeta.initiativeCard,attack.spell.spellId,spellPlan.slotLevel), hp: sourceHpMeta.hp, hpMax: sourceHpMeta.hpMax, tempHp: sourceHpMeta.tempHp })
     : biteHeal > 0 && Number.isFinite(sourceHpMeta.hp) && Number.isFinite(sourceHpMeta.hpMax)
       ? spellCasterHealingChange({ damageChanges: [{ requested: biteHeal }], ratio: 1, hp: sourceHpMeta.hp, hpMax: sourceHpMeta.hpMax, tempHp: sourceHpMeta.tempHp })
       : null;
@@ -2322,6 +2379,7 @@ export function buildPcAttackMutation({
       ...(attack.spell ? { spellId: attack.spell.spellId } : {}), ...(turn ? { round: turn.round, turnKey: turn.turnKey } : {}),
     },
     ...carryTurn(sourceMeta,turn,monk.next),
+    ...blessedState(sourceMeta,sourceItem.id,turnState,chosenRiders),
     ...(slayer.record?{monkTurn:{...(monk.next || (sourceMeta.pcAttackState?.monkTurn?.turnKey===slayer.turnKey
       ?sourceMeta.pcAttackState.monkTurn:{turnKey:slayer.turnKey,attacks:0})),foeSlayer:true}}:{}),
     ...(turn && activationPlan.chosen.some(a=>a.id===WHISPER_BLADES)?{whisperBladesRound:turn.round}:{}),
@@ -3113,11 +3171,14 @@ export function pcAttackAreaPreview({
   const breathOption = attack.breath && sourceItem
     ? breathOptionFor(attack, card, normalizeClassFeatureState(sourceItem.metadata?.[META_KEY]?.[CLASS_FEATURE_STATE_FIELD])) : null;
   const chosenExtras = extras.map((extra) => ({ ...extra, label: extraLabel(extra.label) }));
-  const components = areaComponents(attack, riders, chosenExtras, modeOption);
+  const sharedComponents = areaComponents(attack, riders, chosenExtras, modeOption);
+  const blessed=riders.find(r=>r.id===BLESSED_STRIKES);
+  let blessedHit=false;
   const inputs = areaInputs(attack, { amounts, riders, extras: chosenExtras, modeOption, modeAmount });
   const amountsReady = Object.values(inputs).every(validAmount);
   const outcomes = pcAttackAreaOutcomes(attack);
   const rows = chosen.map((member) => {
+    const components=blessedComponents(sharedComponents,blessed,member.item.id);
     const evasion = pcAttackTargetEvasion(attack, member.item);
     const factor = areaFactor(attack, member.outcome, card, evasion);
     const meta = member.item.metadata?.[META_KEY] || {};
@@ -3127,6 +3188,10 @@ export function pcAttackAreaPreview({
       pcAttackResistanceBypass(sourceItem, pcAttackSpellDamage(attack)));
     const magicTypes = emissaryProtects(member.item,sourceItem) ? [] : pcAttackAreaMagicIgnored(attack, member.item);
     const memberReactions = (Array.isArray(damageReactions) ? damageReactions : []).filter((reaction) => damageReactionAppliesTo(reaction, member.item.id));
+    if (blessed?.targetId===member.item.id && member.outcome && factor!=="zero" && amountsReady) {
+      blessedHit=bossDefendedDamage(components.filter(c=>c.source?.kind==="weapon"),inputs,
+        factor==="half"?"passed":"hit",memberDefenses,magicTypes,false,false,memberReactions)>0;
+    }
     const total = member.outcome && factor !== "zero" && amountsReady
       ? bossDefendedDamage(components, inputs, factor === "half" ? "passed" : "hit", memberDefenses, magicTypes, false, false, memberReactions) : 0;
     const hp = Number.isFinite(meta.hp) && Number.isFinite(meta.hpMax)
@@ -3145,6 +3210,8 @@ export function pcAttackAreaPreview({
     const option = options.find((entry) => entry.id === rider.id);
     if (!option) return "Extra non disponibile per questo attaccante.";
     if (!option.available) return `${option.label}: ${option.reason}`;
+    if (rider.id===BLESSED_STRIKES && option.types.includes(rider.type)) return !blessed?.targetId ? "Scegli una creatura per Colpi Benedetti." :
+      blessedRollError(rider.amount) || (amountsReady && !blessedHit ? blessedDamageError : "");
     return option.types.includes(rider.type) ? "" : `${option.label}: scegli il tipo di danno.`;
   }).find(Boolean) || "";
   const usesBlocker = sourceItem ? monsterUsesBlocker(action, sourceItem) : "";
@@ -3208,7 +3275,14 @@ export function buildPcAttackAreaMutation({
     if (!option) throw new Error("Extra non disponibile per questo attaccante: riapri l'attacco.");
     if (!option.available) throw new Error(`${option.label}: ${option.reason} Riapri l'attacco.`);
     if (!option.types.includes(request.type)) throw new Error(`${option.label}: tipo di danno non valido.`);
-    return { id: option.id, type: request.type, amount: damageAmount(request.amount), option, dice: option.dice };
+    if (option.fixedAmount!=null && Number(request.amount)!==option.fixedAmount) throw new Error("Verifica il modificatore di Saggezza.");
+    if (request.id===BLESSED_STRIKES) {
+      if (!list.some(m=>m.item.id===request.targetId)) throw new Error("Scegli una creatura per Colpi Benedetti.");
+      const error=blessedRollError(request.amount);
+      if (error) throw new Error(error);
+    }
+    return { id: option.id, type: request.type, amount: damageAmount(request.amount), option, dice: option.dice,
+      ...(request.id===BLESSED_STRIKES?{targetId:request.targetId}:{}) };
   });
   const chosenExtras = extraRequests.map((request) => {
     if (!damageTypeSet.has(request?.type)) throw new Error("Tipo di danno non valido in una componente extra.");
@@ -3219,7 +3293,8 @@ export function buildPcAttackAreaMutation({
   const spend = attack.mode ? planModeSpend({ attack, sourceItem, turnState, turn, state: originalState }) : null;
   const breathSpend = attack.breath ? planBreathSpend({ attack, card, state: originalState }) : null;
   const modeOption = spend ? { ...spend.option } : null;
-  const components = areaComponents(attack, chosenRiders, chosenExtras, modeOption);
+  const sharedComponents = areaComponents(attack, chosenRiders, chosenExtras, modeOption);
+  const blessed=chosenRiders.find(r=>r.id===BLESSED_STRIKES);
   const amounts = componentAmounts && typeof componentAmounts === "object" ? componentAmounts : {};
   // Every creature immune (a monster's action, fase 5, lotto 2): no damage to roll.
   const allImmune = list.every((member) => member.outcome === "immune");
@@ -3238,9 +3313,12 @@ export function buildPcAttackAreaMutation({
     const factor = areaFactor(attack, member.outcome, card, evasion);
     const memberReactions = factor === "zero" ? []
       : (Array.isArray(damageReactions) ? damageReactions : []).filter((reaction) => damageReactionAppliesTo(reaction, member.item.id));
+    const components=blessedComponents(sharedComponents,blessed,member.item.id);
     const damageComponents = defendedComponents(components, inputs, factor, member.item, emissaryProtects(member.item,sourceItem) ? [] : pcAttackAreaMagicIgnored(attack, member.item),
       expectedDefenses?.[member.item.id], false, { source:sourceItem, bypassedPhysical:pcAttackAreaMagicIgnored(attack,member.item), spell: pcAttackSpellDamage(attack), reactions: memberReactions,
         bypass: pcAttackResistanceBypass(sourceItem, pcAttackSpellDamage(attack)) });
+    if (blessed?.targetId===member.item.id && !damageComponents.some(c=>c.source?.kind==="weapon" && c.amount>0))
+      throw new Error(blessedDamageError);
     const requested = damageComponents.reduce((sum, component) => sum + component.amount, 0);
     const reactionRecords = memberReactions.length
       ? adjustForDamageReactions({ components, inputs, factor, reactions: memberReactions }).records.map((record) => ({ id: member.item.id, ...record })) : [];
@@ -3266,6 +3344,7 @@ export function buildPcAttackAreaMutation({
     lastAttack: { attackInstanceId, quickActionId: attack.id, targetIds: rows.map((row) => row.item.id), outcome: "area",
       ...(attack.cantrip ? { spellId: attack.cantrip.spellId } : {}), ...(turn ? { round: turn.round, turnKey: turn.turnKey } : {}) },
     ...carryTurn(sourceMeta,turn,areaTurn && {...areaTurn, immediate:false}),
+    ...blessedState(sourceMeta,sourceItem.id,turnState,chosenRiders),
     ...([...currentRiderUses(sourceMeta, turn?.turnKey), ...newUses].length ? { riderUses: [...currentRiderUses(sourceMeta, turn?.turnKey), ...newUses] } : {}),
   };
   const sourceName = sourceItem.name || sourceItem.id;

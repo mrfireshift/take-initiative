@@ -1,4 +1,5 @@
 import { ID } from "./constants.js";
+import { lifeReminder } from "./clericHealing.js";
 import { calculateQuickHPChange, QUICK_HP_MODES, quickHPTempHpPatchField } from "./quickHpCore.js";
 import {
   resolveDamageEndsConditionRemovals,
@@ -472,6 +473,7 @@ export function buildEffectSaveReminderResolution({
     const fixedHealing = Number(reminder.fixedHealing) || 0;
     return normalizeReminderResolution({
       mode: "manual-heal",
+      ...(fixedHealing ? { slotLevel: slotLevel ?? instance?.slotLevel } : {}),
       healing: { dice: fixedHealing ? String(fixedHealing) : "mod. incantatore", additionalPerSlotAbove: 0, baseSlot: 0 },
       target: { id: targetId },
       source: { id: sourceId },
@@ -1950,10 +1952,11 @@ export function buildReminderResolutionPlan({
     spellDamageDefenseApplied(damageDefenses),
     evasion,
   );
+  const life = lifeReminder(itemsById.get(sourceId)?.metadata?.[META_KEY]?.initiativeCard, resolution);
   const healingRoll = resolution.healing && normalizedOutcome === "apply"
     ? (damageRoll === "" || damageRoll === null || damageRoll === undefined
       ? null
-      : Number(damageRoll))
+      : (life?.fixed ?? Number(damageRoll)))
     : 0;
   if (
     manualHeal
@@ -2002,7 +2005,7 @@ export function buildReminderResolutionPlan({
         0,
         Math.min(
           Number.isFinite(hpMax) ? Math.floor(hpMax) : 0,
-          Number.isFinite(hpBefore) ? Math.floor(hpBefore) + Math.floor(Number(healingRoll) || 0) : 0,
+          Number.isFinite(hpBefore) ? Math.floor(hpBefore) + Math.floor(Number(healingRoll) || 0) + (healingRoll > 0 ? life?.bonus || 0 : 0) : 0,
         ) - (Number.isFinite(hpBefore) ? Math.floor(hpBefore) : 0),
       ),
     }

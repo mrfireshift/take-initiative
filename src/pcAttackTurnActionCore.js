@@ -20,6 +20,7 @@ import { preySaveNote } from "./rangerSlayerDefense.js";
 // Pure: no SDK, DOM or runtime state.
 import { explorerAdvantage, explorerHint, greaterSaveNote } from "./rangerRevised.js";
 import { assassinView } from "./rogueAssassin.js";
+import { dancingDodgeActive } from "./bardOptions.js";
 import { companionOf, PRIMAL_BEAST } from "./rangerCompanionLink.js";
 import { canCamouflage, revisedHide } from "./rangerCamouflage.js";
 import { etherealNote } from "./rangerHorizon.js";
@@ -173,6 +174,8 @@ export function pcTurnActionTurnBlocker({ sourceItem = null, turnState = null } 
 export function pcTurnActionBlocker({ commanderId = "", kind = "", sourceItem = null, turnState = null, targetItem = null, mode = "", stealth = null, camouflage = false,
   fortitude = null } = {}) {
   if (!LABELS[kind]) return "Azione non valida.";
+  if (dancingDodgeActive(sourceItem?.metadata?.[META_KEY]) && turnState?.order?.length)
+    return "Senza ordini l’oggetto usa Schivata.";
   const turned=turnedActionBlock(sourceItem,turnState,kind);
   if (turned) return turned;
   const turn = pcTurnActionTurnBlocker({ sourceItem, turnState });

@@ -6,7 +6,11 @@ import { SHIELD } from "./monkOptions.js";
 import { sunShieldOff } from "./monkDefenseCore.js";
 import { monkBonusPlan } from "./monkTurn.js";
 import { TIRELESS } from "./rangerOptions.js";
-import { ANIMATE_ITEM, creationMinimum, CREATE_ITEM, creationSlots, creationPayment } from "./bardOptions.js";
+import { TURN_UNDEAD,turningNote } from "./paladinTurning.js";
+import { getEnabledClassFeatures } from "./classFeatureCatalog.js";
+import { preserveForm } from "./clericLife.js";
+import { CHARM_NATURE, natureSave, READ_THOUGHTS, thoughtSave, PRESERVE_LIFE, DESTROY_UNDEAD, INTERVENTION, automaticIntervention } from "./clericOptions.js";
+import { CONTAGIOUS, SPEECH, ANIMATE_ITEM, creationMinimum, CREATE_ITEM, creationSlots, creationPayment } from "./bardOptions.js";
 import { featureVisualHint } from "./featureScores.js";
 import { PRIMEVAL } from "./rangerAwareness.js";
 import { HUNTER_SENSE } from "./rangerHunterSense.js";
@@ -23,7 +27,7 @@ const VINES="paladino-giuramento-degli-antichi-incanalare-divinita-collera-della
 const ABJURE="paladino-giuramento-di-vendetta-incanalare-divinita-abiurare-nemico";
 
 const turning=new Map([
-  ["chierico-incanalare-divinita-scacciare-non-morti","Escludi i non morti già distrutti. Verifica vista o udito."],
+  [TURN_UNDEAD,""],
   ["paladino-giuramento-di-devozione-incanalare-divinita-scacciare-i-sacrileghi","Immondi e non morti che ti vedono o ti sentono."],
   ["paladino-giuramento-degli-antichi-incanalare-divinita-scacciare-gli-infedeli","Folletti e immondi che ti sentono. Rivela la vera forma se celata."],
   ["paladino-giuramento-delle-sentinelle-incanalare-divinita-abiurare-creature-extraplanari","Aberrazioni, celestiali, elementali, folletti e immondi che ti sentono."]
@@ -42,6 +46,7 @@ export function featureChoices(feature,state,context) {
   const remaining=spentPool(state,id);
   const dc=ability=>abilitySaveDC(card,ability) ?? "da verificare";
   const activate=(actor,params)=>({fn:"activateClassFeature",params:{sourceId:actor,featureId:id,...params}});
+  if(id===PRESERVE_LIFE) return preserveForm(context,remaining);
   if(id===TIRELESS) return choiceForm("Ottieni PF temporanei",[totalField("value","Risultato di 1d8",1,8)],
     "Inserisci il dado. Il modificatore di Saggezza viene aggiunto automaticamente.",
     (v,actor)=>activate(actor,{value:Number(v.value)}),{disabledReason:remaining});
@@ -52,6 +57,28 @@ export function featureChoices(feature,state,context) {
     (v,actor,targetIds)=>targetIds.length!==1?invalid(oneTarget)
       :activate(actor,{targetIds,visibleTarget:true,protectedTarget:v.protectedTarget===true}),
     {selectionTargets:true,resetOnTarget:["visibleTarget","protectedTarget"],disabledReason:remaining});
+  if(id===INTERVENTION) {
+    if (active || remaining) return {kind:"reference",fields:[],label:"",
+      note:active?"Attendi sette giorni di gioco.":"Serve un riposo lungo."};
+    const automatic=automaticIntervention(card);
+    return choiceForm("Intervento",automatic?[]:[selectChoice("result","Esito",[["success","Successo"],["failure","Fallimento"]])],
+      automatic?"Successo automatico.":"Successo se il d100 non supera il livello da Chierico.",
+      (v,actor)=>activate(actor,{mode:automatic?"success":v.result}));
+  }
+  if(id===CONTAGIOUS) {
+    const dice=active || state.active?.["bardo-ispirazione-bardica"]?.length;
+    const blocked=remaining || reactionBlock(reaction) || (!dice && "Serve un dado di Ispirazione già concesso.");
+    return blocked ? {kind:"reference",fields:[],label:"",note:blocked} :
+      {kind:"sheet",configureFeatureId:id,label:"Apri nella scheda",fields:[],note:"Dopo il successo scegli Trasmetti sul dado usato."};
+  }
+  if(id===SPEECH) {
+    const slots=remaining?creationSlots(context.spellSlots || [],1):[];
+    return choiceForm(remaining?"Spendi lo slot":"Usa",remaining?[selectChoice("slot","Slot",slots.map(s=>[s.value,s.label]))]:[],
+      "Seleziona le creature entro 18 m.",
+      (v,actor,targetIds)=>!targetIds.length?invalid("Seleziona almeno una creatura."):
+        activate(actor,{targetIds,...creationPayment(slots,v.slot)}),
+      {selectionTargets:true,includeSource:true,disabledReason:remaining && !slots.length?"Nessuno slot disponibile.":""});
+  }
   if(id===CREATE_ITEM || id===ANIMATE_ITEM) {
     const animate=id===ANIMATE_ITEM, minimum=creationMinimum(id);
     const slots=remaining?creationSlots(context.spellSlots || [],minimum):[];
@@ -131,6 +158,12 @@ export function featureChoices(feature,state,context) {
         return mode==="end"?{fn:"deactivateClassFeature",args:[actor,active.instanceId,{voluntary:true}]}:activate(actor,{mode});
       });
   }
+  if(id===READ_THOUGHTS){
+    return choiceForm("Conferma TS",[selectChoice("mode","Esito del TS",[
+      ["failed","Fallito"],["passed","Superato"]])],thoughtSave(card),
+      ({mode},actor,ids)=>ids.length!==1 ? invalid(oneTarget) : activate(actor,{mode,targetIds:ids}),
+      {selectionTargets:true,resetOnTarget:["mode"],disabledReason:remaining});
+  }
   if([TERROR,SHADOW_LORE].includes(id)){
     if(active) return endForm(active);
     const passed=context.values?.mode==="no-targets";
@@ -140,17 +173,23 @@ export function featureChoices(feature,state,context) {
         activate(actor,{mode,targetIds:mode==="no-targets"?[]:ids}),
       {selectionTargets:!passed,resetOnTarget:["mode"],disabledReason:remaining});
   }
-  if(turning.has(id) || id===PERFORMANCE) {
+  if(turning.has(id) || id===PERFORMANCE || id===CHARM_NATURE) {
     const adapter=feature.runtimeSupport?.adapter;
-    if(id!==PERFORMANCE && !["turn-creatures","turn-undead"].includes(adapter))
+    if(id!==PERFORMANCE && id!==CHARM_NATURE && !["turn-creatures","turn-undead"].includes(adapter))
       return {kind:"reference",fields:[],note:"Questa versione del giuramento non gestisce ancora i TS di gruppo."};
     const none=context.values?.mode==="no-targets";
-    return choiceForm(none?"Spendi un uso":"Marca fallimenti",
+    const review=!none && id===TURN_UNDEAD && getEnabledClassFeatures(card).some(f=>f.id===DESTROY_UNDEAD);
+    if (review && inspection?.turnUndead) return choiceForm("Conferma esiti",inspection.choices,inspection.label,
+      (values,actor,targetIds)=>activate(actor,{mode:"failed-targets",targetIds,undead:{preview:inspection,values:
+        Object.fromEntries(inspection.choices.map(c=>[c.id,values[c.id]===true]))}}),
+      {selectionTargets:true,targetLabel:"Fallimenti selezionati",resetOnTarget:["effectPreview"],resetOnTurn:["effectPreview"],disabledReason:remaining});
+    return choiceForm(none?"Spendi un uso":review?"Verifica fallimenti":"Marca fallimenti",
       [selectChoice("mode","Esito dei TS",[["failed-targets","Applica ai fallimenti selezionati"],["no-targets","Nessun fallimento"]])],
-      id===PERFORMANCE?performanceNote(card):"TS Saggezza entro 9 m. "+turning.get(id)+" Un uso per l’intero gruppo.",
+      id===CHARM_NATURE?natureSave(card):id===PERFORMANCE?performanceNote(card):id===TURN_UNDEAD?turningNote(id,card):"TS Saggezza entro 9 m. "+turning.get(id)+" Un uso per l’intero gruppo.",
       ({mode},actor,targetIds)=>{
         if(mode==="no-targets") return {...activate(actor,{mode}),done:"Un uso consumato, nessun fallimento."};
         if(!targetIds.length) return invalid("Seleziona i fallimenti o conferma «Nessun fallimento».");
+        if (review) return {fn:"inspectUndead",args:[actor,targetIds],preview:true};
         return activate(actor,{mode,targetIds});
       },{selectionTargets:!none,targetLabel:none?"Nessun bersaglio":"Fallimenti selezionati",disabledReason:remaining});
   }

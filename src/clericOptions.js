@@ -1,0 +1,121 @@
+export const EXTRA_CLERIC="chierico-incantesimi-aggiuntivi";
+export const CLERIC_VERSATILITY="chierico-versatilita-dei-trucchetti";
+export const extraClericSpells=Object.freeze([
+  "phb2014-aura-di-vitalita","tasha-sudario-spirituale","phb2014-aura-di-vita","phb2014-aura-di-purezza",
+  "tasha-evoca-celestiale","sunbeam","sunburst","phb2014-parola-del-potere-guarire",
+]);
+
+export const WAR_PRIEST="chierico-dominio-della-guerra-sacerdote-di-guerra";
+export const warPriestPool={id:WAR_PRIEST+"-usi",name:"Sacerdote di Guerra",
+  owner:{classId:"chierico"},capacity:{type:"formula",expression:"max(1, modificatore_saggezza)",class_id:"chierico"},
+  refresh:[{event:"riposo_lungo",amount:"massimo"}]};
+
+export const INTERVENTION="chierico-intervento-divino";
+export const interventionPool={id:INTERVENTION+"-usi",name:"Intervento Divino",
+  owner:{classId:"chierico"},capacity:{type:"fixed",value:1,class_id:"chierico"},
+  refresh:[{event:"riposo_lungo",amount:"massimo"}]};
+export const automaticIntervention=card=>card?.characterBuild?.some(c=>c.classId==="chierico" && c.level>=20);
+
+export const DESTROY_UNDEAD="chierico-distruggere-non-morti";
+export function destroyLimit(card) {
+  const level=card?.characterBuild?.find(row=>row.classId==="chierico")?.level;
+  return level>=17 ? 4 : level>=14 ? 3 : level>=11 ? 2 : level>=8 ? 1 : level>=5 ? 0.5 : null;
+}
+
+import { classSpellDC } from "./abilityModifiersCore.js";
+
+export const READ_THOUGHTS="chierico-dominio-della-conoscenza-incanalare-divinita-lettura-del-pensiero";
+export function thoughtSave(card) {
+  const dc=classSpellDC(card,"wis");
+  return "Una creatura visibile entro 18 m. TS Saggezza"+(dc?" CD "+dc:"")+". Se supera il tiro non puoi riprovare su di lei fino al tuo riposo lungo.";
+}
+export const NATURE_MASTER="chierico-dominio-della-natura-maestro-della-natura";
+export const DUPLICITY="chierico-dominio-dell-inganno-incanalare-divinita-invocare-duplicato";
+export const MOVE_COPY=DUPLICITY+"-move";
+export const IMPROVED_DUPLICITY="chierico-dominio-dell-inganno-duplicato-migliorato";
+export const TRICKSTER="chierico-dominio-dell-inganno-benedizione-dell-ingannatore";
+export const TRICKERY_CLOAK="chierico-dominio-dell-inganno-incanalare-divinita-manto-di-ombre";
+export const CHARM_NATURE="chierico-dominio-della-natura-incanalare-divinita-charme-su-animali-e-vegetali";
+export function natureSave(card) {
+  const dc=classSpellDC(card,"wis");
+  return "Bestie e vegetali entro 9 m che ti vedono. TS Saggezza"+(dc?" CD "+dc:"")+". Seleziona chi fallisce.";
+}
+export const VISIONS="chierico-dominio-della-conoscenza-visioni-del-passato";
+export const visionFocus=concentration=>Object.values(concentration || {}).map(row=>row.instanceId || row.spellId || row.name).sort().join("|");
+export const PRESERVE_LIFE="chierico-dominio-della-vita-incanalare-divinita-preservare-vita";
+export function clericFeature(feature) {
+  if (feature.id===WAR_PRIEST) return {...feature,automationLevel:"assistita",quickActionEligible:false,
+    runtimeSupport:{status:"implemented",adapter:"war-priest",reason:null},
+    description:"Quando usi l’azione Attacco, puoi effettuare un attacco con arma come azione bonus. In Attacchi scegli Sacerdote di Guerra. Usi per riposo lungo pari al modificatore di Saggezza, minimo uno.",
+    trackedResourcePoolIds:[warPriestPool.id],resourceCosts:[{poolId:warPriestPool.id,amount:1}]};
+  if (feature.id===DUPLICITY) return {...feature,quickActionEligible:false,
+    description:"Seleziona le copie per animarle entro 9 m in spazi liberi visibili. Concentrazione 1 minuto. Muovi di 9 m entro 36 m come bonus. Lancia dalla copia con i tuoi sensi. Vantaggio se il bersaglio la vede ed è entro 1,5 m da entrambi."};
+  if (feature.id===IMPROVED_DUPLICITY) return {...feature,description:"Crea fino a quattro copie. Una sola azione bonus permette di muoverne quante vuoi di 9 m ciascuna, entro 36 m da te."};
+  if (feature.id===TRICKSTER) return {...feature,targeting:{...feature.targeting,rangeMeters:1.5},
+    description:"Tocca un’altra creatura consenziente. Ha vantaggio alle prove di Destrezza (Furtività) per un’ora o fino alla prossima Benedizione dell’Ingannatore."};
+  if (feature.id===TRICKERY_CLOAK) return {...feature,description:"Diventi invisibile fino alla fine del tuo prossimo turno. L’effetto termina prima se attacchi o lanci un incantesimo."};
+  if (feature.id==="chierico-dominio-della-natura-accolito-della-natura") return {...feature,
+    description:"Aggiungi dal libro un trucchetto da Druido come trucchetto extra da Chierico. Scegli sulla scheda una competenza tra Addestrare Animali, Natura e Sopravvivenza."};
+  if (feature.id===NATURE_MASTER) return {...feature,description:"Con una sola azione bonus puoi ordinare a ciascuna creatura affascinata dal tuo Charme su Animali e Vegetali cosa fare nel prossimo turno."};
+  if (feature.id===CHARM_NATURE) return {...feature,targetRemovalMode:"single",
+    description:"Mostra il simbolo sacro e invoca la divinità. Le creature affascinate sono amichevoli verso di te e chi indichi. Il fascino dura un minuto e termina per chi subisce danni."};
+  if (feature.id===READ_THOUGHTS) return {...feature,description:"Leggi i pensieri superficiali per un minuto entro 18 m. Da Attive puoi terminare la lettura con un’azione per lanciare Suggestione sullo stesso bersaglio entro 9 m, senza slot. Il TS fallisce automaticamente."};
+  if (feature.id===VISIONS) return {...feature,activation:{primary:"meditazione"},automationLevel:"assistita",trackingMode:"instant",duration:{rounds:null},
+    runtimeSupport:{status:"implemented",adapter:"visions",reason:null},
+    description:"Medita su un oggetto o sul luogo in cui ti trovi. Concentrati per almeno un minuto e fino a un numero di minuti pari al tuo punteggio di Saggezza. Il DM descrive le visioni."};
+  if (feature.id==="chierico-dominio-della-vita-discepolo-della-vita") return {...feature,
+    description:"Quando un incantesimo di almeno 1° livello ripristina PF, ogni creatura curata recupera anche 2 PF più il livello dell’incantesimo."};
+  if (feature.id==="chierico-dominio-della-vita-guaritore-benedetto") return {...feature,
+    description:"Quando lanci un incantesimo di almeno 1° livello che ripristina PF a un’altra creatura, recuperi 2 PF più il livello dell’incantesimo."};
+  if (feature.id==="chierico-dominio-della-vita-guarigione-suprema") return {...feature,
+    description:"Quando tiri dadi per ripristinare PF con un incantesimo, usa il valore massimo di ciascun dado."};
+  if (feature.id===PRESERVE_LIFE) return {...feature,quickActionEligible:false,
+    description:"Distribuisci fino a 5 PF per livello da Chierico entro 9 m. Nessuno può superare metà dei PF massimi. Escludi costrutti e non morti.",
+    runtimeSupport:{status:"implemented",adapter:"preserve-life",reason:null},targetMode:"selection",
+    targeting:{mode:"single-target",maxTargets:null,rangeMeters:9,excludeSource:false}};
+  if (feature.id===DESTROY_UNDEAD) return {...feature,
+    description:"Se un non morto fallisce il TS contro Scacciare Non Morti viene distrutto se il suo GS non supera 1/2. Il limite sale a 1 all’8°, 2 all’11°, 3 al 14° e 4 al 17° da Chierico."};
+  if (feature.id!==INTERVENTION) return feature;
+  return {...feature,automationLevel:"assistita",runtimeSupport:{status:"implemented",adapter:"intervention",reason:null},
+    description:"Chiedi aiuto alla divinità. Se il d100 non supera il livello da Chierico, il DM decide come interviene. Al 20° il successo è automatico. Riprova dopo sette giorni se riesci, dopo un riposo lungo se fallisci.",
+    trackedResourcePoolIds:[interventionPool.id],resourceCosts:[{poolId:interventionPool.id,amount:1}]};
+}
+
+export const CLERIC_HARNESS="chierico-sfruttare-il-potere-divino";
+export const CLERIC_CHANNEL="chierico-incanalare-divinita-usi";
+export const clericHarnessPool={
+  id:CLERIC_HARNESS+"-usi",name:"Sfruttare il Potere Divino",owner:{classId:"chierico"},
+  capacity:{type:"by_level",class_id:"chierico"},
+  maximumByClassLevel:Object.fromEntries(Array.from({length:19},(_,i)=>[i+2,i>=16?3:i>=4?2:1])),
+  refresh:[{event:"riposo_lungo",amount:"massimo"}],
+};
+
+const optional={
+  classId:"chierico",subclassId:"",collection:"privilegi",source:"tasha",
+  sourceLabel:"Calderone Omnicomprensivo di Tasha · opzionale",defaultEnabled:false,
+  quickActionEligible:false,activation:{primary:"passiva"},trackingMode:"instant",targetMode:"self",
+  automationLevel:"riferimento",runtimeSupport:{status:"not-automated",adapter:null,reason:"passive"},
+  trackedResourcePoolIds:[],resourceCosts:[],
+};
+export const BLESSED_STRIKES="chierico-colpi-benedetti";
+export function clericReplacement(available) {
+  const domain=available.find(f=>f.classId==="chierico" && f.subclassId &&
+    (f.id.endsWith("-colpo-divino") || f.id.endsWith("-incantesimi-potenti")));
+  return available.flatMap(f=>f.id!==BLESSED_STRIKES ? [f] : domain ?
+    [{...f,replacesFeatureId:domain.id,description:"Sostituisce "+domain.name+". "+f.description}] : []);
+}
+
+export const optionalClericFeatures=[
+  {...optional,id:BLESSED_STRIKES,minimumLevel:8,name:"Colpi Benedetti",
+    description:"Quando una creatura subisce danni da un tuo trucchetto o attacco con arma, puoi infliggerle 1d8 danni radiosi extra. Puoi usarlo di nuovo all’inizio del tuo prossimo turno."},
+  {...optional,id:CLERIC_HARNESS,minimumLevel:2,name:clericHarnessPool.name,activation:{primary:"azione_bonus"},
+    description:"Tocca il simbolo sacro e recita una preghiera. Spendi un uso di Incanalare Divinità per recuperare uno slot fino a metà del bonus di competenza, arrotondata per eccesso. Recuperi gli usi di questa opzione con il riposo lungo.",
+    targeting:{mode:"self",rangeMeters:null,maxTargets:1,excludeSource:false},
+    automationLevel:"assistita",runtimeSupport:{status:"implemented",adapter:"harness",reason:null},
+    trackedResourcePoolIds:[clericHarnessPool.id,CLERIC_CHANNEL],
+    resourceCosts:[{poolId:clericHarnessPool.id,amount:1},{poolId:CLERIC_CHANNEL,amount:1}]},
+  {...optional,id:EXTRA_CLERIC,minimumLevel:1,name:"Incantesimi del Chierico aggiuntivi",
+    description:"La lista del Chierico include gli otto incantesimi aggiuntivi di Tasha. Per usarli devi prepararli."},
+  {...optional,id:CLERIC_VERSATILITY,minimumLevel:4,name:"Versatilità dei Trucchetti",
+    description:"Al 4°, 8°, 12°, 16° e 19° da Chierico puoi sostituire un trucchetto appreso con Incantesimi di questa classe con un altro della lista del Chierico."},
+];

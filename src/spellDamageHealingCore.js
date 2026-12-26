@@ -14,6 +14,7 @@ export function spellCasterHealingAmount(appliedDamage = 0, ratio = 0) {
 export function spellCasterHealingChange({
   damageChanges = [],
   ratio = 0,
+  bonus = 0,
   hp = 0,
   hpMax = 0,
   tempHp = 0,
@@ -30,7 +31,7 @@ export function spellCasterHealingChange({
   const healing = spellCasterHealingAmount(appliedDamage, ratio);
   return calculateQuickHPChange({
     mode: QUICK_HP_MODES.HEAL,
-    value: healing,
+    value: healing > 0 ? healing + bonus : 0,
     factor: QUICK_HP_FACTORS.FULL,
     hp,
     hpMax,

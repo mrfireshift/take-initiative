@@ -13,7 +13,7 @@ test("every rider is a class feature of the catalog with a valid damage type and
     const types = rider.type === "weapon" ? [] : rider.type?.choice || [rider.type];
     for (const type of types) assert.ok(QUICK_ACTION_ATTACK_DAMAGE_TYPES.includes(type), `${rider.id}: ${type}`);
     if (rider.limit) {
-      assert.ok(["turn", "own-turn"].includes(rider.limit.per), rider.id);
+      assert.ok(["turn", "own-turn", "next-own-turn"].includes(rider.limit.per), rider.id);
       assert.ok(["attacker", "target"].includes(rider.limit.scope), rider.id);
     }
   }

@@ -162,6 +162,7 @@ export function planSharedHpMutation({ items, operations = [], metadataPatches =
       continue; // Preserve legacy validation for unrelated targets.
     }
     if (group.memberIds.length <= 1) continue;
+    if (update.hpIntent?.requireIndependentHp) return conflict(update.itemId,"shared-hp-incompatible-values");
     if (!validHP(metaOf(group.source, metadataKey))) return conflict(update.itemId, "shared-hp-broken-link");
     if (!bySource.has(group.sourceId)) bySource.set(group.sourceId, { ...group, contributions: [] });
     bySource.get(group.sourceId).contributions.push(update);

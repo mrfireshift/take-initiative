@@ -134,7 +134,7 @@ export function sortByInitiative(entries, state, {
   const order = Array.isArray(state?.order) ? state.order : [];
   const positions = new Map(order.map((id, index) => [id, index]));
 
-  return [...entries].sort((left, right) => {
+  const sorted=[...entries].sort((left, right) => {
     const leftInitiative = Number(left.initiative) || 0;
     const rightInitiative = Number(right.initiative) || 0;
     if (rightInitiative !== leftInitiative) return rightInitiative - leftInitiative;
@@ -158,6 +158,15 @@ export function sortByInitiative(entries, state, {
     if (leftPosition !== rightPosition) return leftPosition - rightPosition;
     return left.id < right.id ? -1 : left.id > right.id ? 1 : 0;
   });
+  // Put the object after its owner without moving the other ties or cloning virtual turns.
+  for (const object of entries) {
+    if (!object.dancingAfter || object.id===object.dancingAfter) continue;
+    const owner=sorted.find(e=>e.id===object.dancingAfter);
+    if (!owner || owner.dancingAfter) continue;
+    sorted.splice(sorted.indexOf(object),1);
+    sorted.splice(sorted.indexOf(owner)+1,0,object);
+  }
+  return sorted;
 }
 
 export function sanitizeState(state, byId) {

@@ -6,16 +6,19 @@ import { reading } from "./reading.js";
 import { translationOptions } from "./translationOptions.js";
 import { translatedSearch } from "./translationTransfer.js";
 import { previewTranslations } from "./translationFile.js";
+import { hasVolumes,volumeText,volumeFor } from "./languageVolumes.js";
 import { button,el,hint,row,tool,dialog,dismiss,status,run } from "./ui.js";
 
 function revise(item,entry,commit) {
   const box=el("textarea");
-  box.rows=7;box.maxLength=30000;box.lang=item.ref.target;
+  const heading=item.ref.index===-1;
+  box.rows=heading?2:7;box.maxLength=heading?600:30000;box.lang=item.ref.target;
   box.value=entry?.text??"";
   const send=button("Salva correzione",async()=>{
     if(send.disabled)return;
     const text=box.value.trim();
     if(!readableText(text))throw Error("Inserisci una traduzione valida, senza segnaposto.");
+    if(heading && /[\r\n]/.test(text))throw Error("Scrivi il titolo su una sola riga.");
     send.disabled=true;
     try{
       await commit(text);
@@ -45,6 +48,8 @@ export function translationView(app) {
   const cached=item=>{
     const saved=savedFor(ws.state.translation,item);
     if(saved?.edited)return saved;
+    const text=!item.ref.own && volumeText(ws,item.section,item.ref.index,{from:item.ref.source,to:item.ref.target,scope:"all"});
+    if(text)return {...item.ref,volume:true,text};
     const fresh=pending.get(translationKey(item.ref));
     return fresh?.terms===item.ref.terms?fresh:saved;
   };
@@ -72,7 +77,7 @@ export function translationView(app) {
     const output=entry?render(entry.text):null;
     const tag=el("span","grow",entry?
       label(prefs)+(entry.edited?(entry.loaded?" · Rivista da file":" · Rivista dal GM"):
-        pending.has(translationKey(item.ref))?" · Automatica":entry.loaded?" · Automatica da file":" · Automatica salvata"):
+        entry.volume?" · Volume":pending.has(translationKey(item.ref))?" · Automatica":entry.loaded?" · Automatica da file":" · Automatica salvata"):
       "Traduzione da verificare · Originale");
     if(output){
       output.lang=item.ref.target;
@@ -93,6 +98,10 @@ export function translationView(app) {
     }));
     const tools=row(tag,output && toggle,edit);
     tools.classList.add("translated-tools");
+    if(entry?.volume || (!item.ref.own && volumeText(ws,item.section,item.ref.index,prefs))){
+      tools.classList.add("volume-tools");
+      source.parentNode.classList.add("with-volume");
+    }
     (output||source).after(tools);
   }
 
@@ -100,7 +109,7 @@ export function translationView(app) {
     let omitted=0;
     const all=agendaSegments(ws,options,()=>omitted++);
     if(!all.length)throw Error("Nessuna lettura attiva nella scaletta con queste impostazioni.");
-    const jobs=all.filter(item=>!savedFor(ws.state.translation,item));
+    const jobs=all.filter(item=>!savedFor(ws.state.translation,item) && (item.ref.own || !volumeText(ws,item.section,item.ref.index,options)));
     const entries=[];
     let failed=0;
     for(const [i,item] of jobs.entries()){
@@ -123,8 +132,9 @@ export function translationView(app) {
     if(ws.state.translation && !ws.state.translation.hidden)await ws.edit(d=>{d.translation.hidden=true;});
     stop();enabled=false;app.refresh();
   };
-  const accept=async(options,entries)=>{
-    await store(options,entries);
+  const accept=async(options,entries,apply)=>{
+    if(apply)await apply();
+    else await store(options,entries);
     stop();prefs=options;enabled=true;app.refresh();
   };
   const open=()=>translationOptions({
@@ -132,7 +142,7 @@ export function translationView(app) {
     hasAgenda:Object.values(ws.state.cards).some(c=>c.star),
     hide,accept,
     showSaved(options){
-      if(!ws.state.translation.entries.some(r=>r.source===options.from && r.target===options.to)){
+      if(!hasVolumes(ws,options) && !ws.state.translation.entries.some(r=>r.source===options.from && r.target===options.to)){
         throw Error("Nessuna traduzione salvata per questa coppia di lingue.");
       }
       return accept(options,[]);
@@ -171,10 +181,11 @@ export function translationView(app) {
   function register(part,section,index,personal,render) {
     if(section.old || !section.book.enabled)return;
     const block=section.blocks[index];
-    const source=part.querySelector(":scope > .prose");
-    if(!source || (personal!=null?!prefs.personal:!canTranslate(block,"all")))return;
+    const source=part.querySelector(":scope > .prose,:scope > .table-text");
+    const stored=enabled && personal==null && entryFor(section,index);
+    if(!source || (personal!=null?!prefs.personal:!stored && !canTranslate(block,"all")))return;
     paragraphs.set(source,{section,index});
-    if(enabled && (personal!=null || canTranslate(block,prefs.scope))){
+    if(enabled && (stored || personal!=null || canTranslate(block,prefs.scope))){
       visible.push({source,render,section,index,personal,read:personal!=null||block.kind==="read"});
     }
   }
@@ -210,7 +221,10 @@ export function translationView(app) {
     const trigger=tool("translate","Traduci",open,"translate-open");
     trigger.setAttribute("aria-pressed",String(enabled));
     panel.querySelector(".source-title").after(trigger);
-    if(!enabled)return;
+    if(!enabled){
+      if(hasVolumes(ws,prefs))trigger.after(button(label(prefs),()=>accept(prefs,[]),"switch-language","","Mostra traduzione salvata"));
+      return;
+    }
     const tabs=panel.querySelector(".tabs");
     const line=el("span","grow");
     line.setAttribute("aria-live","polite");
@@ -228,7 +242,8 @@ export function translationView(app) {
       }finally{save.disabled=false;}
     },"","", "Salva tutte le traduzioni in memoria nel taccuino privato");
     const finish=button("Traduci",open);
-    const halt=tool("close","Mostra originali",hide);
+    const bulk=hasVolumes(ws,prefs);
+    const halt=bulk?button(prefs.from.toUpperCase(),hide,"switch-language","swap","Mostra originali"):tool("close","Mostra originali",hide);
     const strip=row(line,finish,save,halt);
     strip.classList.add("translation-bar");
     tabs.after(strip);
@@ -310,6 +325,29 @@ export function translationView(app) {
     }
     return index;
   }
-  return {begin(){cancel();visible=[];},register,mount,close,reset,searchIndex,selection,
+  function entryFor(section,n) {
+    if(!enabled || section.old || !section.book.enabled)return;
+    return searchIndex()?.get(section.id)?.find(v=>v.index===n && !v.own);
+  }
+  const title=section=>entryFor(section,-1)?.text??section.title;
+  const bookName=book=>enabled && prefs.scope==="all" && volumeFor(ws,book.head,prefs)?.name || book.name;
+  const text=(section,n)=>entryFor(section,n)?.text??section.blocks[n]?.text;
+  function titleNode(section) {
+    const entry=entryFor(section,-1);
+    const node=el("h2","",entry?.text??section.title);
+    if(entry){
+      node.lang=prefs.to;
+      node.title=section.title;
+      node.append(tool("pen","Correggi titolo tradotto",()=>{
+        const item=segment(section,-1,prefs,ws.state.topics);
+        revise(item,entry,async value=>{
+          await store(prefs,[{...item.ref,edited:true,text:value}]);
+          app.refresh();
+        });
+      },"edit-title"));
+    }
+    return node;
+  }
+  return {begin(){cancel();visible=[];},register,mount,close,reset,searchIndex,selection,titleNode,title,bookName,text,
     addFile:(data,name)=>previewTranslations(ws,accept,data,name)};
 }

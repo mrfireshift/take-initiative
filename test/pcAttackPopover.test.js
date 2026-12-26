@@ -423,6 +423,27 @@ test("a cantrip action: pick the cantrip, its dice follow the character level, n
   assert.equal(f.controller.getDraft().spellId, "shocking-grasp", "the next attack keeps the cantrip (another beam, another target)");
 });
 
+test("CH4a · cambiando trucchetto cambiano anche tipo e bonus visibili",async()=>{
+  const action=sanitizeQuickAction({id:"cantrip",label:"Trucchetto",kind:"attack",
+    source:{kind:"cantrip",spellIds:["fire-bolt","sacred-flame"]}});
+  const initiativeCard={characterBuild:[{classId:"chierico",level:8,subclassId:"chierico-dominio-della-luce"}],
+    abilityModifiers:{wis:3}};
+  const f=fixture({action,attacker:{initiativeCard},turnState:ownTurn});
+  await f.controller.ready;
+  await f.select(["ghoul"]);
+  const picker=f.$("pc-attack-cantrip");
+  picker.value="sacred-flame";
+  await picker.emit("change");
+  await f.outcome("failed").click();
+  const row=riderRow(f,"chierico-dominio-della-luce-incantesimi-potenti");
+  assert.match(textOf(row),/radios/i);
+  assert.ok(riderField(row,"on").checked);
+  assert.equal(riderField(row,"amount").value,"3");
+  picker.value="fire-bolt";
+  await picker.emit("change");
+  assert.ok(!f.controller.getDraft().riders["chierico-dominio-della-luce-incantesimi-potenti"].on);
+});
+
 test("a weapon action shows no cantrip picker", async () => {
   const f = fixture(); await f.controller.ready;
   assert.equal(f.$("pc-attack-cantrip-row").hidden, true);
@@ -1921,7 +1942,7 @@ test("Spendi: a bard's Psychic Blades spends one Bardic Inspiration by hand", as
   assert.match(f.$("pc-attack-status").textContent, /Risorsa spesa: Ispirazione Bardica −1 \(Lame Psichiche\)\./);
 });
 
-test("Font of Magic creates a slot from the console; Universal Speech shows the slot confirmation only for a slot", async () => {
+test("Font of Magic creates a slot from the console; Universal Speech starts with a free use and no manual slot confirmation", async () => {
   const sorcerer = { characterBuild: [{ classId: "stregone", level: 5 }], quickActions: [sword] };
   const runtime = fakeFeatureRuntime();
   const f = fixture({ card: sorcerer, attacker: { initiativeCard: sorcerer }, featureState: { enabledIds: [], active: {}, activeFeatureIds: [], resources: {} }, featureRuntime: runtime.runtime });
@@ -1936,11 +1957,8 @@ test("Font of Magic creates a slot from the console; Universal Speech shows the 
   const g = fixture({ card: bard, attacker: { initiativeCard: bard }, featureState: { enabledIds: [], active: {}, activeFeatureIds: [], resources: {} }, featureRuntime: runtime.runtime });
   await g.controller.ready; await tick(); await openFeatures(g);
   await featureRow(g, /Linguaggio Universale/).click(); await tick();
-  const confirmation = g.$("pc-attack-launch").querySelectorAll(".feature-check")[0];
-  assert.equal(confirmation.hidden, true, "the free use: no confirmation");
-  const mode = g.$("pc-attack-launch").querySelector("select");
-  mode.value = "slot"; await mode.emit("change");
-  assert.equal(confirmation.hidden, false);
+  assert.equal(g.$("pc-attack-launch").querySelectorAll(".feature-check").length,0);
+  assert.equal(g.$("pc-attack-launch").querySelectorAll("select").length,0);
 });
 
 test("a feature used with a reaction: the console warns when it is already used, asks before Usa, and says when it marks it", async () => {

@@ -40,14 +40,16 @@ export function checkSettings(prefs) {
 
 export const translationKey=r=>[r.digest,r.id,r.index,r.own,r.input,r.source,r.target].join("/");
 
-export function validTranslation(state,block) {
+export function validTranslation(state,block,title=()=>false) {
   if(state==null)return true;
   try {checkSettings(state.prefs);} catch {return false;}
   const keys=new Set();
   return (state.hidden==null || typeof state.hidden==="boolean") &&
     Array.isArray(state.entries) && state.entries.length<=10000 && state.entries.every(r=>{
     if(!r || r.engine!=="browser-1" || !pair(r.source,r.target) || !hex(r.input) || !hex(r.terms) ||
-      !hex(r.digest) || typeof r.id!=="string" || !block(r.digest,r.id,r.index) ||
+      !hex(r.digest) || typeof r.id!=="string" ||
+      !(r.index===-1 ? r.heading===true && r.edited && !r.own && title(r.digest,r.id) && r.text?.length<=600 && !/[\n\r]/.test(r.text) :
+        r.heading==null && block(r.digest,r.id,r.index)) ||
       typeof r.own!=="boolean" || typeof r.edited!=="boolean" || (r.loaded!=null && r.loaded!==true) || !readableText(r.text))return false;
     const key=translationKey(r);
     if(keys.has(key))return false;

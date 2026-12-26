@@ -19,6 +19,12 @@ export function countercharmBlocker(item,turn) {
   return "";
 }
 
+export function unsettlingBlocker(item,turn) {
+  const {conditions}=data(item);
+  if (hasEffectiveCondition(conditions?.instances ?? conditions,"Accecato")) return "Devi vedere il bersaglio.";
+  return inspirationBlocker(item,turn);
+}
+
 export function inspirationBlocker(item,turn) {
   const {conditions,classFeatureState}=data(item);
   if (hasEffectiveCondition(conditions?.instances ?? conditions,"Incapacitato")) return "Non puoi ispirare mentre sei incapacitato.";

@@ -15,6 +15,7 @@ import { GIANT, runeActive } from "./runeKnight.js";
 
 // The players roll. A hazard can be seen even when its caster is hidden, or vice versa.
 import { beastHas, BEAST_DEFENSE, abilities as beastAbilities } from "./revisedBond.js";
+import { unsettlingPenalty } from "./bardOptions.js";
 export function classSaveHints(meta) {
   const hints = {};
   const card = meta?.initiativeCard;
@@ -42,6 +43,9 @@ export function classSaveHints(meta) {
   }
   if (beastHas(meta,BEAST_DEFENSE) && !hasEffectiveCondition(meta?.conditions?.instances ?? meta?.conditions,"Accecato"))
     for (const ability of beastAbilities) hints[ability]=[hints[ability],"Difesa della Bestia · vantaggio se vedi il Ranger"].filter(Boolean).join(" · ");
+  const penalty=unsettlingPenalty(meta);
+  if (penalty) for (const ability of ["str","dex","con","int","wis","cha"])
+    hints[ability]=[hints[ability],"−"+penalty+" al prossimo TS (Parole Inquietanti)"].filter(Boolean).join(" · ");
   return hints;
 }
 

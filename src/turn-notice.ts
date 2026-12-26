@@ -1,3 +1,4 @@
+import { lifeReminder, lifeReminderSpell } from "./clericHealing.js";
 import { INDOMITABLE } from "./classProgression.js";
 import { legendReaction, oathActive } from "./paladinCapstone.js";
 import { LEGEND } from "./paladinGlory.js";
@@ -844,6 +845,26 @@ function buildResolutionControls(line: HTMLElement, row: any) {
       renderBonusHint();
     });
     damageLabel.appendChild(damageInput);
+    const healerId = row.resolution?.source?.id;
+    if (healerId && lifeReminderSpell(row.resolution)) {
+      const field = damageInput;
+      void OBR.scene.items.getItems([healerId]).then(([source]) => {
+        if (!field.isConnected) return;
+        const meta = source?.metadata?.[`${ID}/meta`] as { initiativeCard?: unknown } | undefined;
+        const life = lifeReminder(meta?.initiativeCard, row.resolution);
+        if (!life) return;
+        if (life.fixed != null) {
+          field.readOnly = true;
+          field.value = draft.damageRoll = String(life.fixed);
+        }
+        if (life.bonus) {
+          const hint = document.createElement("span");
+          hint.textContent = "+" + life.bonus;
+          hint.title = "Discepolo della Vita · bonus automatico";
+          damageLabel.appendChild(hint);
+        }
+      }).catch(() => {});
+    }
     if (bonusHint) {
       renderBonusHint();
       damageLabel.appendChild(bonusHint);

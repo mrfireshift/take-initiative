@@ -1,0 +1,223 @@
+# Chierico 2014 · audit e piano CH0–CH10
+
+[Indice](README.md) · [Registro comune](Registro-revisione.md)
+
+## CH0 · confronto iniziale
+
+Il riferimento è il [Chierico 2014](https://dnd5e.wikidot.com/cleric), con i domini di Xanathar e Tasha e le [opzioni di Tasha](https://www.nerdsandscoundrels.com/tashas-cauldron-of-everything-cleric/). Le regole 2024 restano fuori dal confronto. Il Santuario alternativo del tavolo è un’opzione indipendente, disattivata all’origine. Conservare il comportamento di entrambi i Santuari.
+
+| Fonte | Domini | Voci importate | Incantesimi di dominio |
+|---|---:|---:|---:|
+| PHB | 7 | 47 | 70 |
+| Xanathar | 2 | 12 | 20 |
+| Tasha | 3 | 19 | 30 |
+| Totale | 12 | 78 | 120 |
+
+Le voci includono gruppi e opzioni. Le 120 concessioni contano le coppie ai livelli 1, 3, 5, 7 e 9 per ogni dominio, anche se un incantesimo ricorre in più domini. La [prova di progressione](../../test/clericProgression.test.js) verifica 240 combinazioni di dominio e livello con eventuali livelli residui da Guerriero. Controlla separatamente la variante del tavolo.
+
+Il catalogo contiene i dodici domini. Il confronto dei nomi individua una concessione errata su 120. Al 3° livello il Dominio della Tomba dà Raggio di Infermità di 1° al posto di Raggio di Affaticamento di 2°. L’anomalia è presente nella tabella sorgente di Xanathar e nel catalogo generato. Il confronto per solo numero di voci non la rileva.
+
+La riserva di Incanalare Divinità tiene già conto del Paladino multiclasse. Controllare recupero breve e lungo, azione e modalità. Scacciare registra i fallimenti, mentre il GM esclude manualmente le vittime di Distruggere. Le quattro opzioni di Tasha da verificare separatamente sono lista aggiuntiva, recupero di slot con Incanalare, sostituzione di un trucchetto e alternativa a Colpo Divino o Incantesimi Potenti. Intervento Divino richiede una decisione del GM sull’aiuto ricevuto e una distinzione fra successo e fallimento.
+
+### Domini e verifiche da svolgere
+
+| Dominio | Riscontro iniziale e verifica |
+|---|---|
+| [Conoscenza](https://dnd5e.wikidot.com/cleric:knowledge) | Incanalare registra competenze temporanee o lettura. Controllare durata, TS e passaggio a Suggestione. Lingue e visioni al tavolo. |
+| [Guerra](https://dnd5e.wikidot.com/cleric:war) | Colpo Guidato disponibile prima dell’esito. Controllare attacco bonus, beneficio al tiro di un alleato e resistenze dell’Avatar. |
+| [Inganno](https://dnd5e.wikidot.com/cleric:trickery) | Benedizione e duplicato hanno effetti attivi. Verificare concentrazione, origine del lancio, numero di duplicati e interruzione dell’invisibilità. |
+| [Luce](https://dnd5e.wikidot.com/cleric:light) | Verificare trucchetto, reazione su sé e alleati, danni del Fulgore e svantaggio ai TS nella Corona. |
+| [Natura](https://dnd5e.wikidot.com/cleric:nature) | Controllare trucchetto da Druido, tipi, charme, ordini, reazione elementale e tipo di Colpo Divino. |
+| [Tempesta](https://dnd5e.wikidot.com/cleric:tempest) | Collera ha un innesco. Verificare TS, danni massimizzati, spinta per fulmine e limiti del volo. |
+| [Vita](https://dnd5e.wikidot.com/cleric:life) | Preservare Vita è collegato alla riserva, ma nella prova della scheda il comando risulta indisponibile. Mancano distribuzione fino a metà dei PF, controlli delle cure aggiuntive e massimizzazione dei dadi. |
+| [Forgia](https://dnd5e.wikidot.com/cleric:forge) | Benedizioni con riserva. Verificare oggetto, durata, CA, danni e resistenze legate all’equipaggiamento. Costruzione al tavolo. |
+| [Tomba](https://dnd5e.wikidot.com/cleric:grave) | Correggere il raggio. Verificare cure a 0 PF, trucchetto, percezione dei non morti, vulnerabilità al colpo, critici e cura alla morte. |
+| [Ordine](https://dnd5e.wikidot.com/cleric:order) | Verificare attacco di reazione, TS, costo dell’incantesimo accelerato, Ira e danni del prossimo alleato. |
+| [Pace](https://dnd5e.wikidot.com/cleric:peace) | Legame e movimento del Balsamo esistono. Controllare portata fra membri, dado, cure, reazione, teletrasporto e resistenza. |
+| [Crepuscolo](https://dnd5e.wikidot.com/cleric:twilight) | Verificare scurovisione condivisa, iniziativa, aura a fine turno, PF temporanei o rimozione dell’effetto, volo e mezza copertura. |
+
+## Piano
+
+Suddividere i lotti in parti verificabili quando una meccanica coinvolge più flussi. Prima di ogni commit eseguire le prove mirate, le due suite e le due build. Confrontare le schermate nel VTT con un personaggio multiclasse e uno estraneo. Registrare nel [documento unico](Registro-revisione.md) le scelte dubbie.
+
+| Lotto | Stato | Criterio di verifica |
+|---|---|---|
+| CH0 | Completato | Dodici domini, 240 profili, confronto delle 120 concessioni e variante locale. |
+| CH1a | Completato | Correggere il raggio della Tomba e verificare le 120 concessioni. |
+| CH1b | Completato | Libro, rituali, preparazione e lista facoltativa. |
+| CH2a | Completato | Riserva condivisa, recuperi e opzione per lo slot. |
+| CH2b | Completato | Intervento Divino. |
+| CH3a | Completato | Scacciare Non Morti. TS, durata, danno e reazioni. |
+| CH3b | Completato | Distruggere Non Morti. GS e casi da confermare al tavolo. |
+| CH4a | Completato | Colpo Divino e Incantesimi Potenti. Tipo, origine, limiti e multiclasse. |
+| CH4b | Completato | Alternativa di Tasha, bersaglio e limite fino al proprio turno. |
+| CH5a | Completato | Vita. Distribuzione di 30 PF al 6° con un solo Annulla. |
+| CH5b | Completato | Discepolo della Vita, Guaritore Benedetto e Guarigione Suprema al lancio. |
+| CH5c | Completato | Bacche Benefiche e Aura di Vitalità. |
+| CH5d | Completato | Rigenerazione, Spirito Guaritore e Aura di Vita. |
+| CH5e | Completato | Debilitazione e Tocco del Vampiro. |
+| CH5f | Completato | Trasferimento di Vita. |
+| CH6a | Completato | Conoscenze Secolari e Visioni del Passato. |
+| CH6b | Completato | Lettura del Pensiero, TS e immunità. |
+| CH6c | Completato | Passaggio dalla lettura a Suggestione. |
+| CH6d | Completato | Natura. Trucchetto aggiuntivo dell’Accolito. |
+| CH6e | Completato | Natura. Charme su Animali e Vegetali. |
+| CH6f | Completato | Natura. Maestro della Natura e Mitigare Elementi. |
+| CH6g | Completato | Inganno. Benedizione e Manto di Ombre. |
+| CH6h | Completato | Inganno. Concentrazione e copie di Invocare Duplicato. |
+| CH6i | Completato | Inganno. Movimento e uso delle copie. |
+| CH7a | Completato | Guerra. Sacerdote di Guerra. |
+| CH7b | Aperto | Guerra. Benedizione del Dio della Guerra, Colpo Guidato e Avatar. |
+| CH7c | Aperto | Tempesta. Collera, danni e movimento. |
+| CH7d | Aperto | Luce. Reazioni e aure. |
+| CH8 | Aperto | Forgia e Tomba. Potenziamenti, difese, cure e consumo degli effetti al colpo. |
+| CH9 | Aperto | Ordine, Pace e Crepuscolo, compresa la variante del tavolo. |
+| CH10 | Aperto | Audit trasversale dei domini, opzioni, importazione, riposi e dubbi residui. |
+
+CH0 nel VTT confronta Vita 6, Crepuscolo 17/Paladino 3 e Ladro 11/Mago 9. L’audit per fonte parte da 31 voci dei supplementi ancora da classificare. Le classificazioni PHB preesistenti saranno riesaminate durante i lotti.
+
+## CH1a · Dominio della Tomba
+
+Corretto il dato di Xanathar e rigenerato il catalogo con `npm run generate:class-features`. Nel [Dominio della Tomba](https://dnd5e.wikidot.com/cleric:grave), dal 3° livello, il libro concede Riposo Inviolato e Raggio di Affaticamento (`ray-of-enfeeblement`). La modifica riguarda le concessioni derivate e lascia intatte le altre fonti di Raggio di Infermità e le scelte salvate.
+
+La prova sulle dodici progressioni richiede ora la corrispondenza di tutte le coppie per ID e livello. VTT prima e dopo con Tomba 3, Crepuscolo 17/Paladino 3 e Ladro 11/Mago 9, oltre alle due build e suite.
+
+## CH1b · Preparazione e rituali
+
+La [lista base del Chierico](https://dnd5e.wikidot.com/spells:cleric-core) è limitata qui ai 106 incantesimi PHB e ai 7 di Xanathar, inclusi i 9 trucchetti. Gli [otto di Tasha](https://www.nerdsandscoundrels.com/tashas-cauldron-of-everything-cleric/) si aggiungono soltanto attivando l’opzione. Versatilità dei Trucchetti resta un riferimento indipendente dal 4° livello. La selezione del libro assegna l’origine di classe, utile anche per la preparazione in multiclasse.
+
+Il limite di preparazione deriva da livello da Chierico e Saggezza, minimo uno. Concessioni e trucchetti non occupano posti. Il livello massimo accessibile deriva dalla singola classe. Il libro segnala le anomalie mantenendo le eccezioni manuali. Un rituale attribuito al Chierico deve essere preparato. Gli incantesimi di dominio contano come preparati anche per il lancio rituale.
+
+[Prove di lista, preparazione e multiclasse](../../test/clericSpells.test.js), suite e build delle due versioni. VTT con Tomba 3, Crepuscolo 17/Paladino 3 e Ladro 11/Mago 9. Verificati soglie, concessioni escluse dalla scelta, salvataggio della provenienza e confronto visivo.
+
+## CH2a · Incanalare Divinità e Sfruttare il Potere Divino
+
+L’opzione di Tasha dal 2° usa la stessa scelta di slot del Paladino. Compare quando uno slot speso è recuperabile entro metà della competenza totale arrotondata per eccesso. Se ne manca uno solo, il pulsante lo indica direttamente. Si spendono l’azione bonus, un uso di Incanalare e uno dell’opzione. Le due riserve del Chierico hanno uno, due e tre usi al 2°, 6° e 18° livello. Solo Incanalare torna anche al riposo breve.
+
+[Prove di riserve, Annulla, riposi e Patto](../../test/clericChannel.test.js), build e suite delle due versioni. Prova VTT con Vita 6, Crepuscolo 17/Paladino 3 e Ladro 11/Mago 9. Verificati slot recuperato, spesa e assenza di comandi sulle schede senza opzione.
+
+## CH2b · Intervento Divino
+
+Il GM indica l’esito fisico quando è richiesta l’azione. Al 20° da Chierico il successo è automatico. Il fallimento consuma l’uso fino al riposo lungo. Il successo attiva un’attesa in Attive che il GM termina al passaggio di sette giorni di gioco. Il tempo della campagna non è desumibile dal numero di riposi. La natura dell’aiuto resta al tavolo.
+
+[Prove di esito, riposi e Annulla](../../test/clericIntervention.test.js), console, suite e build delle due versioni. Prova VTT con Vita 20, Crepuscolo 17/Paladino 3 e Ladro 11/Mago 9. Verificati successo automatico, entrambi gli esiti al 17° e durata manuale.
+
+## CH3a · Scacciare Non Morti
+
+Una sola azione e un uso di Incanalare per il gruppo, anche senza fallimenti. Il DM indica i non morti che hanno fallito il TS fisico su Saggezza. Basta vedere o sentire il Chierico. La console controlla tipo, portata e impedimenti conosciuti, mostra la CD e limita le azioni. La fuga e la direzione restano al tavolo. Il primo danno libera il singolo bersaglio e gli restituisce la possibilità di reagire.
+
+[Prove di selezione, reazioni, durata e Annulla](../../test/clericTurning.test.js), console, suite e build delle due versioni. Prova VTT su Vita, Crepuscolo/Paladino e Ladro/Mago con controllo della spesa e della condizione.
+
+## CH3b · Distruggere Non Morti
+
+Al 5°, 8°, 11°, 14° e 17° da Chierico il limite di GS è rispettivamente 1/2, 1, 2, 3 e 4. La scheda e la console verificano i fallimenti prima di applicare gli esiti. Il DM conferma esplicitamente la distruzione se tipo o GS sono ignoti. PF e turni vengono ricontrollati. La distruzione porta a Morto senza danni, lascia la pedina sulla mappa e condivide la voce di cronologia con i superstiti scacciati. L’animazione manuale resta disponibile per gli esiti al tavolo.
+
+[Prove di soglie, selezione, spesa e Annulla](../../test/clericTurning.test.js), suite e build delle due versioni. Prova VTT con Chierico 6, scheletro con PF temporanei, secondo bersaglio scacciato e due multiclasse di controllo.
+
+## CH4a · Danni dei domini
+
+Colpo Divino conserva il tipo degli otto domini, la scelta della Natura, il secondo dado al 14° e il limite al proprio turno. La console esclude tiri salvezza e attacchi con incantesimo. Per Conoscenza, Luce, Tomba e Pace, Incantesimi Potenti riconosce i trucchetti da Chierico. La Saggezza positiva viene proposta una volta con il tipo di danno attuale. Se negativa il DM la sottrae al totale fisico. Se manca l’origine in multiclasse il GM può spuntare il bonus. Un’origine diversa lo esclude. Nel libro l’assegnazione al Chierico determina anche la CD.
+
+[Prove dei dodici domini](../../test/clericStrikes.test.js), console, suite e build delle due versioni. Prova VTT su Luce 8/Mago 12, Natura 14 e Ladro 11/Mago 9. Verificato il passaggio da Dardo di Fuoco a Fiamma Sacra e ritorno, compreso il tipo visualizzato sul bonus.
+
+## CH4b · Colpi Benedetti
+
+L’opzione di Tasha sostituisce il privilegio di danno del dominio all’8°. Il d8 radioso è facoltativo sul danno di un trucchetto anche di un’altra classe o di un attacco con arma. Il suo limite dura fino all’inizio del prossimo turno del Chierico anche se usato come reazione. Su un’area, il DM sceglie uno solo fra più bersagli che hanno fallito. Se ne resta uno solo la console lo assegna direttamente. La difesa del singolo bersaglio si applica al danno del suo tipo.
+
+[Prove di sostituzione, reazione, critico e area](../../test/clericStrikes.test.js), console, suite e build delle due versioni. Prova VTT con Parola Radiosa su due creature. Verificati 3 e 7 danni, il limite sul Chierico e l’assenza di modifiche sulle altre schede.
+
+## CH5a · Preservare Vita
+
+Dalla scheda si apre la console sulla capacità. Sulla selezione entro 9 m si distribuiscono fino a cinque PF per livello da Chierico. Sono ammessi il Chierico e chi si trova a zero PF. Ogni destinatario può arrivare al massimo a metà dei suoi PF massimi, arrotondando per difetto. Costrutti e non morti identificati vengono esclusi. Se il tipo è ignoto lo verifica il DM. Le cure lasciano intatti i PF temporanei e richiedono un solo destinatario per riserva condivisa. La risoluzione verifica di nuovo i PF.
+
+[Prove di distribuzione, massimi e Annulla](../../test/clericLife.test.js), console, suite e build delle due versioni. Prova VTT dalla scheda di Vita 6 alla distribuzione di 15 PF ciascuno a due multiclasse, con un uso di Incanalare e una sola azione.
+
+## CH5b · Cure al lancio
+
+Per Parola Guaritrice, Cura Ferite, Preghiera di Guarigione, le due forme di massa, Guarigione, Guarigione di Massa e Parola del Potere Guarire, il pannello considera lo slot e i privilegi attivi. Discepolo della Vita aggiunge 2 più il livello dello slot alla cura di ogni destinatario. Guaritore Benedetto cura il lanciatore una sola volta se almeno un altro recupera PF. Il beneficio si somma alla sua quota nelle cure di gruppo. Guarigione Suprema mostra il massimo dei dadi nella formula. Il DM indica il totale di base con eventuali modificatori, anche in multiclasse.
+
+[Prove di anteprima e risoluzione](../../test/clericHealing.test.js), suite e build di entrambe le versioni. Nel VTT Parola Guaritrice di 2° con totale base 11 porta il bersaglio da 5 a 20 e il Chierico da 5 a 9 PF. Confrontate le schede di Vita, di un altro dominio e di un multiclasse.
+
+## CH5c · Bacche e Aura di Vitalità
+
+Discepolo della Vita si applica al consumo di ogni bacca, per 4 PF con uno slot di 1° secondo il [Sage Advice Compendium 2014](https://www.dndbeyond.com/sources/dnd/sac/sage-advice-compendium). Per Aura di Vitalità ogni azione bonus cura 2d6 più il bonus dello slot usato, anche se superiore al 3°. Con Guarigione Suprema il valore dei dadi è già 12. Il totale nell’azione mostra il bonus automatico. Nessuna delle due attivazioni ripete Guaritore Benedetto.
+
+[Prove di risoluzione delle attivazioni](../../test/spellActiveResolutionExecution.test.js), suite e build delle due versioni. Nel VTT l’aura lanciata con slot di 4° porta il bersaglio da 5 a 23 PF. Il lanciatore rimane a 5 PF. Confrontati il comando e le tre schede prima e dopo.
+
+## CH5d · Cure periodiche
+
+Rigenerazione calcola i benefici del lancio una volta. Per le cure successive il promemoria legge il livello dello slot dall’effetto e riconosce l’incantesimo anche sull’istanza principale. A inizio turno applica Discepolo della Vita ai PF correnti, senza ripetere Guaritore Benedetto. Lo stesso criterio vale per Spirito Guaritore e Aura di Vita, con i rispettivi vincoli. Per lo spirito, Guarigione Suprema usa il massimo dei d6 dello slot. Ignora conserva i PF.
+
+[Prove di lancio, turno e Annulla](../../test/tempHpIntegration.test.js) e [promemoria di zona](../../test/reminderResolutionCore.test.js), suite e build delle due versioni. Prova VTT di Rigenerazione di 7° con Guarigione Suprema. Un totale base di 47 porta il bersaglio da 5 a 61 PF e il Chierico da 5 a 14. Verificate le anteprime e le schede multiclasse.
+
+## CH5e · Cure da danni necrotici
+
+Con Debilitazione, al lancio e nelle azioni successive, e con Tocco del Vampiro in console, la cura usa la metà dei danni finali del solo incantesimo, arrotondata per difetto. A una cura positiva Discepolo della Vita aggiunge 2 più il livello dello slot originale. Guarigione Suprema non modifica i dadi di danno. Il lanciatore è l’unico beneficiario.
+
+[Prove di attacco con resistenza](../../test/pcAttackSpells.test.js), [Debilitazione](../../test/clericHealing.test.js), suite e build delle due versioni. Prova VTT con 17 danni da slot di 6° e 16 PF recuperati. Confrontati il pannello e le schede multiclasse.
+
+## CH5f · Trasferimento di Vita
+
+Restano le decisioni R-D1–R-D3. Il lanciatore subisce il danno intero a partire dai PF temporanei. Il bersaglio recupera il doppio più Discepolo della Vita. Se recupera PF e il Chierico resta sopra zero si applica Guaritore Benedetto. La concentrazione considera il danno intero e la riserva condivisa riceve separatamente danno e cura. A zero, gli effetti del danno restano e il DM decide come risolvere la cura personale.
+
+[Prove di esecuzione e Annulla](../../test/capRelationIntegration.test.js), [anteprime](../../test/capRelation.test.js), suite e build delle due versioni. Prova VTT con 17 danni e slot di 3°. Il lanciatore passa da 50 a 38 PF e il bersaglio da 5 a 44. Confrontati il pannello e le schede multiclasse.
+
+## CH6a · Conoscenze Secolari e Visioni del Passato
+
+Benedizioni della Conoscenza rimane sulla scheda del giocatore. Conoscenze Secolari consuma un uso di Incanalare per 100 round. Quale competenza usare è una scelta del tavolo. Per Visioni del Passato si indicano i minuti di meditazione, al massimo pari al punteggio di Saggezza che il giocatore verifica sulla propria scheda. Il numero stabilisce la durata della concentrazione. In caso di sostituzione si vede un avviso e il comando ricontrolla la concentrazione prima di consumare la risorsa. Il riposo breve o lungo ripristina l’uso.
+
+[Prove di durata, spesa, riposo e Annulla](../../test/clericKnowledge.test.js), suite e build delle due versioni. Prova VTT di tre minuti di meditazione, 30 round di concentrazione e un uso. Controllate anche le schede multiclasse di Crepuscolo e Ladro.
+
+## CH6b · Lettura del Pensiero
+
+Dalla scheda o dalla console si indica l’esito del TS Saggezza su una creatura visibile entro 18 m. Il DM verifica la linea di vista. Entrambi gli esiti consumano l’azione e un uso di Incanalare Divinità. Un fallimento attiva la lettura per dieci round. Se il bersaglio supera il tiro il Chierico non può ripetere il tentativo su quella creatura fino al proprio riposo lungo. L’esclusione usa l’identità del personaggio se presente, altrimenti il token. Il contenuto dei pensieri rimane al tavolo.
+
+[Prove di archivio, Annulla e riposi individuali e di gruppo](../../test/clericKnowledge.test.js), suite e build di entrambe le versioni. Prova VTT del TS superato con conferma di azione, costo e blocco. Confrontate le tre schede.
+
+## CH6c · Suggestione da Lettura del Pensiero
+
+Dalla lettura attiva, il Chierico usa un’azione per lanciare [Suggestione](https://dnd5e.wikidot.com/spell:suggestion) sullo stesso bersaglio entro 9 m. Non occorrono slot, un altro uso di Incanalare o un secondo tiro salvezza. Il comando verifica azione, durata, portata, percezione e immunità note e avvisa se occorre sostituire la concentrazione. Comprensione, ragionevolezza, completamento e danni causati dal gruppo rimangono al tavolo come nel lancio ordinario. La scheda indica anche la meditazione per Visioni del Passato.
+
+[Prove di portata, costo, scadenza, sordità e Annulla](../../test/clericKnowledge.test.js), suite e build delle due versioni. Prova VTT dal TS fallito al lancio in Attive il round successivo. Verificati fine della lettura, effetto e concentrazione, schede multiclasse.
+
+## CH6d · Accolito della Natura
+
+Il libro del Chierico offre un trucchetto da Druido tramite il selettore abituale. Il trucchetto aggiuntivo non consuma un posto. Se più scelte sono comuni alle due liste, la precedenza va al trucchetto esclusivo da Druido. In multiclasse il beneficio richiede l’origine Chierico nel libro. Attacchi e CD usano Saggezza. Abilità e competenza nelle armature pesanti restano sulla scheda del giocatore.
+
+[Prove di selezione e conteggio](../../test/clericSpells.test.js), suite e build di entrambe le versioni. Prova VTT di salvataggio dell’origine di Produrre Fiamma. Verificati anche Frusta di Spine e l’assenza di estensioni nelle altre schede.
+
+## CH6e · Charme su Animali e Vegetali
+
+Il DM indica chi fallisce il TS di Saggezza o conferma che nessuno fallisce. In entrambi i casi si spendono l’azione e un uso di Incanalare Divinità. Il sistema controlla tipo noto, distanza di 9 m, condizioni di vista e immunità. Il tavolo verifica chi vede il Chierico sulla mappa. Il fascino dura un minuto e termina individualmente al danno.
+
+[Prove di gruppo e Annulla](../../test/clericNature.test.js), suite e build delle due versioni. Nel VTT verificati il caso senza fallimenti e le schede di controllo.
+
+## CH6f · Maestro della Natura e Mitigare Elementi
+
+Al 17° l’ordine nella riga del fascino in Attive impegna una sola azione bonus. Richiede che almeno una creatura sia ancora affascinata e possa udire. Ciascun ordine per il turno successivo viene dato a voce. Mitigare Elementi usa la reazione esistente entro 9 m per acido, freddo, fuoco, fulmine e tuono. La scelta relativa ai destinatari dell’avviso è nel registro comune.
+
+[Prove di ordine e Annulla](../../test/clericNature.test.js), [avvisi](../../test/reactionCandidates.test.js) e [danno](../../test/damageReactions.test.js), suite e build delle due versioni. Nel VTT verificati comando, costo ed effetto ancora attivo.
+
+## CH6g · Benedizione dell’Ingannatore e Manto di Ombre
+
+La Benedizione si applica con un’azione a un’altra creatura a contatto (1,5 m). Il DM verifica il consenso. Il vantaggio a Furtività dura un’ora o termina al riuso. Annulla ripristina la benedizione precedente. Il Manto costa un’azione e un uso di Incanalare Divinità. L’invisibilità termina alla fine del prossimo turno, al primo attacco o al lancio di un incantesimo, anche innocuo, dal pannello unificato.
+
+[Prove di sostituzione e lancio](../../test/clericTrickery.test.js), [attacchi](../../test/classInvisibilityEndsOnAttack.test.js), suite e build delle due versioni. Nel VTT verificati invisibilità, uso e azione sulla scheda di Inganno.
+
+## CH6h · Invocare Duplicato
+
+Azione, Incanalare Divinità e concentrazione condividono la stessa attivazione di dieci round. Se necessario il DM conferma la sostituzione della concentrazione. Chiudere il duplicato libera la concentrazione e interromperla chiude il duplicato. L’animazione usa le pedine selezionate entro 9 m, una fino al 16° e fino a quattro dal 17°. Il tavolo verifica che gli spazi siano liberi e visibili. Le copie facoltative sulla mappa rimangono sotto il controllo del DM.
+
+[Prove di interruzione e Annulla](../../test/clericTrickery.test.js), [limiti delle copie](../../test/clericVisual.test.js), suite e build delle due versioni. Nel VTT verificati concentrazione, azione e singola spesa di Incanalare.
+
+## CH6i · Uso delle copie
+
+Nella riga Attive il comando Muovi impegna una sola azione bonus per tutte le copie, sul turno del Chierico con la concentrazione ancora valida. Il DM sposta le pedine fino a 9 m ciascuna in spazi visibili entro 36 m. Il tavolo verifica se il bersaglio vede una copia entro 1,5 m ed è anche entro 1,5 m dal Chierico per il vantaggio al tiro fisico. Per lanciare dalla copia si usano i sensi del Chierico, con verifica al tavolo della gittata e dell’area. Il pannello permette di ammettere bersagli fuori gittata quando serve.
+
+[Prove di turno e Annulla](../../test/clericTrickery.test.js), suite e build delle due versioni. Nel VTT verificati il comando contestuale e la conservazione del duplicato.
+
+## CH7a · Sacerdote di Guerra
+
+In Attacchi, dopo aver registrato almeno un attacco dell’azione Attacco, il Chierico può spendere l’azione bonus per un attacco con arma. Il selettore del turno compare anche per un Chierico della Guerra di 1°. Gli usi dipendono da Saggezza con minimo uno e recupero al riposo lungo. L’attacco spende l’uso anche se manca. La scheda non offre un secondo pulsante per la stessa spesa.
+
+[Prove di Attacco Extra, risorse, riposi e Annulla](../../test/clericWar.test.js), suite e build delle due versioni. Nel VTT verificati attacco mancato, opzione contestuale e blocco della ripetizione.

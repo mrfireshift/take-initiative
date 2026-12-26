@@ -1,3 +1,4 @@
+import { dancingSource } from "./bardOptions.js";
 import { ID } from "./constants.js";
 import {
   changedSceneItemMetadataKeys,
@@ -16,8 +17,11 @@ export function planIncrementalTrackerItemRender(event) {
     const afterItem = record?.after?.item;
     const beforeMeta = beforeItem?.metadata?.[META_KEY];
     const afterMeta = afterItem?.metadata?.[META_KEY];
-    const wasTracked = beforeMeta?.inInitiative === true;
-    const isTracked = afterMeta?.inInitiative === true;
+    const beforeOwner=dancingSource(beforeMeta);
+    const afterOwner=dancingSource(afterMeta);
+    if (beforeOwner!==afterOwner) return {mode:"full",itemIds:[]};
+    const wasTracked = beforeMeta?.inInitiative === true || !!beforeOwner;
+    const isTracked = afterMeta?.inInitiative === true || !!afterOwner;
 
     // Shown or hidden by the GM (lot L16): the card enters or leaves the players' tracker at once.
     if ((wasTracked || isTracked) && beforeItem && afterItem

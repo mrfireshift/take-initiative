@@ -54,7 +54,7 @@ const cleric = (tokenId, x, domain, enabledClassFeatureIds) => token(tokenId, x,
   classFeatureState: { version: 1, resources: { [POOL]: { current: 3, maximum: 3, unlimited: false } }, instances: [] },
 });
 // One square is 150 px: the ogre stands two squares from every Cleric.
-const scene = { metadata: { [`${ID}/state`]: { order: ["light", "ogre", "grave", "order", "nature"], current: 0, round: 1 } }, items: [
+const scene = { metadata: { [`${ID}/state`]: { order: ["light", "ogre", "grave", "order", "nature", "trick"], current: 0, round: 1 } }, items: [
   cleric("light", 0, "della-luce", [TURN, DESTROY, MIRACLE, DAWN, WARD, CORONA]),
   cleric("trick", 0, "dell-inganno", [DUPLICATE, CLOAK]),
   cleric("order", 0, "dell-ordine", [DEMAND, WRATH, smite("dell-ordine")]),
@@ -245,7 +245,11 @@ test("from the sheet: each feature starts and ends with its clips; the two sente
   for (const [sourceId, featureId, targetIds, strike] of [["light", TURN, ["ogre", "wolf"]], ["grave", DOOM, ["ogre"], "f-doom-strike-A"], ["order", WRATH, ["ogre"], "f-wrath-strike-A"],
     ["peace", BOND, ["peace", "ogre"]], ["order", DEMAND, ["ogre"]], ["nature", CHARM, ["wolf"]], ["trick", CLOAK, ["trick"]], ["light", CORONA, ["light"]], ["dusk", SANCTUARY, ["dusk"]]]) {
     events.length = 0;
-    await activateClassFeature({ sourceId, featureId, targetIds, ...(featureId === TURN ? { mode: "failed-targets" } : {}) });
+    const state=scene.metadata[ID+"/state"];
+    const previous=state.current;
+    if (featureId===CHARM || featureId===CLOAK) state.current=state.order.indexOf(sourceId);
+    await activateClassFeature({ sourceId, featureId, targetIds, ...([TURN,CHARM].includes(featureId) ? { mode: "failed-targets" } : {}) });
+    scene.metadata[ID+"/state"].current=previous;
     await until(() => events.length === 1, featureId);
     const instance = instances(sourceId).find((entry) => entry.featureId === featureId);
     assert.deepEqual([events[0].mode, events[0].lifecycleId, events[0].targetIds], ["start", instance.instanceId, targetIds], featureId);
@@ -262,18 +266,22 @@ test("from the sheet: each feature starts and ends with its clips; the two sente
     assert.deepEqual(instances(sourceId), [], featureId);
   }
   events.length = 0;
+  scene.metadata[ID+"/state"].round++;
   await activateClassFeature({ sourceId: "light", featureId: TURN, mode: "no-targets" });
   await until(() => events.length === 1);
   assert.deepEqual(clips(events[0]), ["f-rebuke-A"], "every save passed: the sign alone");
 });
 
 test("a player who reloads finds the loops of somebody else's Cleric, whose feature state the VTT does not send", async () => {
+  scene.metadata[ID+"/state"].round++;
   const loops = (items, featureId) => activeMatchedVisualLifecycles(items, { isFeatureVisual: (value) => value === featureId })
     .map((entry) => [entry.lifecycleId, entry.featureId, entry.casterId, [...entry.targetIds].sort()]);
   for (const [sourceId, featureId, targetIds, mode] of [["light", TURN, ["ogre", "wolf"], "failed-targets"], ["dusk", SANCTUARY, ["dusk"]], ["order", WRATH, ["ogre"]], ["trick", DUPLICATE, ["trick"]]]) {
     rested(sourceId); selection = featureId === DUPLICATE ? ["copy1"] : [];
     events.length = 0;
+    if (featureId===DUPLICATE) scene.metadata[ID+"/state"].current=scene.metadata[ID+"/state"].order.indexOf("trick");
     await activateClassFeature({ sourceId, featureId, targetIds, mode });
+    if (featureId===DUPLICATE) scene.metadata[ID+"/state"].current=0;
     await until(() => events.length === 1, featureId);
     const [instance] = instances(sourceId);
     const others = structuredClone(scene.items);
@@ -295,6 +303,8 @@ test("a player who reloads finds the loops of somebody else's Cleric, whose feat
 test("Invoke Duplicity: the copies selected wear the same clips, are found after a reload and vanish alone", async () => {
   const active = () => activeMatchedVisualLifecycles(scene.items, { isFeatureVisual: (featureId) => featureId === DUPLICATE });
   events.length = 0;
+  rested("trick");
+  scene.metadata[ID+"/state"].current=scene.metadata[ID+"/state"].order.indexOf("trick");
   selection = ["trick", "copy1", "copy2", "far"];
   await activateClassFeature({ sourceId: "trick", featureId: DUPLICATE });
   await until(() => events.length === 1);
@@ -319,6 +329,15 @@ test("Invoke Duplicity: the copies selected wear the same clips, are found after
     await deactivateClassFeature("trick", instances("trick")[0].instanceId);
     await until(() => events.length === 2);
   }
+  rested("trick");
+  edit("trick",m=>{m.initiativeCard.characterBuild[0].level=16;});
+  events.length=0; selection=["copy1","copy2"];
+  await activateClassFeature({sourceId:"trick",featureId:DUPLICATE});
+  await until(()=>events.length===1);
+  assert.deepEqual(events[0].targetIds,["copy1"]);
+  await deactivateClassFeature("trick", instances("trick")[0].instanceId);
+  await until(()=>events.length===2);
+  scene.metadata[ID+"/state"].current=0;
 });
 
 test("Radiance of the Dawn from the card: who is selected within 9 m, and the darkness in reach", async () => {
@@ -340,11 +359,11 @@ test("Preserve Life: the sign when its use is spent, the healing on who is selec
   const { CLASS_FEATURE_BY_ID } = await import("../src/classFeatureCatalog.js");
   const feature = CLASS_FEATURE_BY_ID.get(PRESERVE);
   const form = pcAttackFeatureForm(feature);
-  assert.match(form.note, /seleziona chi recupera punti ferita, entro 9 m/);
-  const { fn, args } = pcAttackFeatureRequest(feature, form, {}, { sourceId: "life" });
+  assert.match(form.note, /entro 9 m/);
+  assert.equal(form.selectionTargets,true);
   for (const [picked, targets] of [[["life", "ogre", "far"], ["life", "ogre"]], [[], []]]) {
     events.length = 0; selection = picked;
-    await runtime[fn](...args);
+    await runtime.adjustClassFeatureResource("life",feature.resourceCosts[0].poolId,{delta:-1},{featureId:PRESERVE});
     await until(() => events.length === 1, picked.join());
     assert.deepEqual([[...events[0].targetIds].sort(), clips(events[0])], [[...targets].sort(), ["f-channel-life-A", ...targets.map(() => "f-mend-A")]]);
   }
@@ -439,7 +458,10 @@ test("«Mostra animazione»: the features nothing starts, without writing anythi
   const { pcAttackFeatureForm, pcAttackFeatureRequest } = await import("../src/pcAttackFeatureFormCore.js");
   const { pcAttackFeatureEntries } = await import("../src/pcAttackPickerCore.js");
   const { CLASS_FEATURE_BY_ID } = await import("../src/classFeatureCatalog.js");
-  for (const featureId of [DESTROY, MIRACLE, SOUL, BLESSED]) {
+  const invoke=pcAttackFeatureForm(CLASS_FEATURE_BY_ID.get(MIRACLE));
+  assert.equal(invoke.kind,"choice");
+  assert.equal(pcAttackFeatureRequest(CLASS_FEATURE_BY_ID.get(MIRACLE),invoke,{result:"failure"},{sourceId:"x"}).params.mode,"failure");
+  for (const featureId of [DESTROY, SOUL, BLESSED]) {
     const feature = CLASS_FEATURE_BY_ID.get(featureId), form = pcAttackFeatureForm(feature);
     assert.deepEqual([form.kind, form.label, pcAttackFeatureRequest(feature, form, {}, { sourceId: "x" }).fn], ["visual", "Mostra animazione", "showClassFeatureVisual"]);
   }

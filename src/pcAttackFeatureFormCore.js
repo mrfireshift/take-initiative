@@ -12,7 +12,8 @@ import { monkBonusPlan } from "./monkTurn.js";
 import { astralState } from "./monkAstral.js";
 import { WHISPER_BLADES, whisperBladeBlock } from "./bardWhispers.js";
 import { COUNTERCHARM, UNBREAKABLE } from "./bardSongs.js";
-import { INSPIRATION, inspirationBlocker, countercharmBlocker } from "./bardInspiration.js";
+import { UNSETTLING } from "./bardOptions.js";
+import { INSPIRATION, unsettlingBlocker, inspirationBlocker, countercharmBlocker } from "./bardInspiration.js";
 import { initiativeFeature } from "./pcAttackInitiativeCore.js";
 import { eventChoices, pactField } from "./pcAttackEventChoices.js";
 import { hpChoices } from "./pcAttackHpChoices.js";
@@ -279,6 +280,10 @@ export function pcAttackFeatureForm(feature, state = {}, options = {}) {
   const choice=feature && (sheetFeature(feature,options) || companionChoices(feature.id,state,options) || activeChoices(feature,state,options) || eventChoices(feature,state,options) || hpChoices(feature,state,options) || featureChoices(feature,state,options));
   if(choice) return choice;
   const spell = pcAttackFeatureSpellForm(feature, options);
+  if (feature?.id===UNSETTLING && options.item) {
+    const form=baseFeatureForm(feature,state,options);
+    return {...form,disabledReason:unsettlingBlocker(options.item,options.turnState) || form.disabledReason || ""};
+  }
   if (feature?.id===WHISPER_BLADES && options.item) {
     const form=spendForm(feature,state);
     return {...form,disabledReason:whisperBladeBlock(options.item,options.turnState) || form.disabledReason || "",
@@ -471,16 +476,8 @@ function baseFeatureForm(feature, state, { canCamouflage=false, characterBuild =
     const known = Number.isInteger(faces) && faces > 0;
     return { kind: "activate", label: "Usa", call: "activateClassFeature", selectionTargets: true,
       fields: [{ id: "value", type: "number", label: `Risultato del dado${die ? ` (${die})` : ""}`, min: 1, ...(known ? { max: faces } : {}), value: "" }],
-      note: "Tira il dado al tavolo e inserisci il risultato; seleziona una creatura entro 18 m.",
+      note: "Seleziona una creatura che vedi entro 18 m e inserisci il risultato del dado.",
       disabledReason: remaining === 0 ? "Nessuna Ispirazione Bardica rimasta." : !known ? "Dado di Ispirazione Bardica non disponibile." : "" };
-  }
-  // Universal Speech: its free use, or a slot already spent; the creatures selected, the bard included if wanted.
-  if (adapter === "universal-speech") {
-    return { kind: "activate", label: "Usa", call: "activateClassFeature", selectionTargets: true, includeSource: true,
-      fields: [
-        { id: "mode", type: "select", label: "Pagamento", options: [{ value: "daily", label: "Uso gratuito (recupera con riposo lungo)" }, { value: "slot", label: "Slot già speso" }] },
-        { id: "slotConfirmed", type: "checkbox", label: "Confermo che lo slot è già stato speso", showWhen: { field: "mode", value: "slot" } },
-      ] };
   }
   if (feature.id===PANACHE) return {kind:"activate",label:"Confronta",call:"activateClassFeature",selectionTargets:true,
     fields:[{id:"persuasion",type:"number",label:"Persuasione · totale",min:-99,max:999,value:""},
@@ -705,10 +702,6 @@ export function pcAttackFeatureRequest(feature, form, values = {}, { sourceId = 
   if (adapter === "unsettling-words") {
     if (!String(values.value ?? "").trim()) return { error: "Inserisci il risultato del dado." };
     return { fn: "activateClassFeature", params: { sourceId, featureId: feature.id, ...targets, value: values.value } };
-  }
-  if (adapter === "universal-speech") {
-    const mode = values.mode === "slot" ? "slot" : "daily";
-    return { fn: "activateClassFeature", params: { sourceId, featureId: feature.id, ...targets, mode, slotConfirmed: mode === "slot" && values.slotConfirmed === true } };
   }
   if (feature.id===PANACHE) {
     try {

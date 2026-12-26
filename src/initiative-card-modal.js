@@ -161,6 +161,8 @@ import { syncRangerCompanion } from "./classFeatureRuntime.js";
 import { UA_AWARE, awarenessPanel } from "./rangerRevisedAwareness.js";
 import { revisedAwarenessReport } from "./classFeatureRuntime.js";
 import { rangerSpellStatus, revisedSpellChange } from "./rangerSpells.js";
+import { WAR_PRIEST, MOVE_COPY, DUPLICITY, NATURE_MASTER, CHARM_NATURE, natureSave, READ_THOUGHTS, thoughtSave, VISIONS, visionFocus, PRESERVE_LIFE, CLERIC_HARNESS, INTERVENTION, automaticIntervention } from "./clericOptions.js";
+import { clericSpellStatus } from "./clericSpells.js";
 import { bardSpellStatus } from "./bardSpells.js";
 import { paladinSpellStatus } from "./paladinSpells.js";
 import { thirdCasterStatus } from "./thirdCaster.js";
@@ -191,13 +193,15 @@ import { primalForms } from "./rangerPrimalBeast.js";
 import { primalDead } from "./rangerPrimalDeath.js";
 import { companionOrdersFor, autonomousCompanion } from "./rangerCommands.js";
 import { companionSave, COMPANION as RANGER_COMPANION, TRAINING as BEAST_TRAINING, FURY as BEAST_FURY } from "./rangerCompanion.js";
-import { monkBonusPlan } from "./monkTurn.js";
+import { classActionTurn, dancingOrderPlan, monkBonusPlan } from "./monkTurn.js";
 import { creatureCanReact } from "./reactionCandidatesCore.js";
 import { oathCapstone, fifthSlot, legendReaction } from "./paladinCapstone.js";
+import { unsettlingBlocker } from "./bardInspiration.js";
+import { danceChoice } from "./bardDancingItem.js";
 import { MOTE, ANIMATE_ITEM, creationMinimum, CREATE_ITEM, creationSlots, creationPayment } from "./bardOptions.js";
 import { WHISPER_MANTLE, shadowCount, shadowPool, TERROR, SHADOW_LORE, whisperNote } from "./bardWhispers.js";
 import { GUARD as SWORD_GUARD } from "./bardSwords.js";
-import { bardSpellDC, COMBAT_INSPIRATION, COUNTERCHARM, MANTLE, MAJESTY, UNBREAKABLE, PERFORMANCE, performanceNote } from "./bardSongs.js";
+import { silenced, bardSpellDC, COMBAT_INSPIRATION, COUNTERCHARM, MANTLE, MAJESTY, UNBREAKABLE, PERFORMANCE, performanceNote } from "./bardSongs.js";
 import { countercharmBlocker, inspirationBlocker, SUPERIOR_INSPIRATION, superiorInspiration } from "./bardInspiration.js";
 import { VIGILANT } from "./paladinWatchers.js";
 import { vigilantRebuke, legendReroll } from "./classFeatureRuntime.js";
@@ -206,6 +210,7 @@ import { BLESSED, blessedCantrips, clericCantrips, HARNESS, recoverableSlots } f
 import { CONQUERING } from "./paladinConquest.js";
 import { ABJURE } from "./paladinVengeance.js";
 import { VINES } from "./paladinAncients.js";
+import { DESTROY_UNDEAD } from "./clericOptions.js";
 import { turningNote, paladinSpellDC } from "./paladinTurning.js";
 import { TABLE_WEAPON, sacredWeaponOptions } from "./sacredWeapon.js";
 import { protectedSave } from "./paladinAura.js";
@@ -253,7 +258,7 @@ import {
   activateClassFeature,
   divineSenseReport,
   primevalReport,
-  commandCompanion,
+  moveDuplicate, commandNature, commandCompanion, commandDancingItem, applyDancingSpeed,
   magicSchoolsNearby,
   infuseWildWeapon,
   useClassFeatureReaction,
@@ -586,7 +591,8 @@ function focusFeature(id) {
         }
       }).catch(()=>{});
     }
-    const control=shape || active ||
+    const transmit=id===CONTAGIOUS_INSPIRATION_FEATURE_ID && $("classFeatureActive").querySelector("[data-transmit]");
+    const control=transmit || shape || active ||
       card.querySelector('input[placeholder="Totale Atletica"], select[aria-label="Aspetto da confrontare 1"]')
       || (id===STORM_SOUL && card.querySelector(".class-feature-controls button")) || card;
     if (control===active || control.tagName==="ARTICLE") control.tabIndex=-1;
@@ -2175,6 +2181,36 @@ function classFeatureButton(label, title, operation, message, disabled = false) 
   return button;
 }
 
+function canSuggest(actor,turn) {
+  if (!actor || astralState(actor).blocked) return false;
+  try { classActionTurn(actor,turn,READ_THOUGHTS); return true; }
+  catch { return false; }
+}
+
+function danceControls(copy,instance) {
+  let signature="",revision=0;
+  const refresh=async items=>{
+    const stamp=++revision;
+    const actors=items || await OBR.scene.items.getItems().catch(()=>[]);
+    if (stamp!==revision || !copy.isConnected) return;
+    const choice=danceChoice(actors,featureTurn,instance.instanceId);
+    const next=choice ? choice.key+":"+choice.target.name : "";
+    if (signature===next) return;
+    signature=next;
+    copy.querySelector("[data-dance]")?.remove();
+    if (!choice) return;
+    const group=document.createElement("div");
+    group.dataset.dance="1";
+    group.append("Danza · "+choice.target.name+" ");
+    for (const meters of [-3,3]) group.append(classFeatureButton(meters>0?"+3 m":"−3 m",
+      "Velocità a piedi fino alla fine del turno.",
+      ()=>applyDancingSpeed(item.id,instance.instanceId,choice.key,meters),"Danza applicata."));
+    copy.append(group);
+  };
+  copy.refreshDance=refresh;
+  void refresh();
+}
+
 function primalRevivalControls(ranger,instance) {
   const box=document.createElement("details"),title=document.createElement("summary"),body=document.createElement("div");
   box.dataset.revival=instance.targetIds[0];
@@ -3305,7 +3341,8 @@ function buildUnsettlingWordsControls(feature) {
   const remaining = classFeatureResourceRemaining(feature);
 
   const note = document.createElement("small");
-  note.textContent = "Tira il dado di Ispirazione Bardica al tavolo; inserisci soltanto il risultato già ottenuto e seleziona una creatura entro 18 m.";
+  const blocked=unsettlingBlocker(item,featureTurn);
+  note.textContent = blocked || "Seleziona una creatura visibile entro 18 m.";
 
   const valueLabel = document.createElement("label");
   valueLabel.textContent = `Risultato del dado${die ? ` (${die})` : ""}`;
@@ -3337,7 +3374,8 @@ function buildUnsettlingWordsControls(feature) {
     `${feature.name} registrata.`,
     remaining === 0 || !Number.isInteger(faces) || faces < 1,
   );
-  controls.append(note, valueLabel, button);
+  controls.append(note);
+  if (!blocked) controls.append(valueLabel, button);
   return controls;
 }
 
@@ -3347,9 +3385,19 @@ function buildTurnCreaturesControls(feature, { legacyTurnUndead = false } = {}) 
   const remaining = classFeatureResourceRemaining(feature);
 
   const note = document.createElement("small");
-  note.textContent = legacyTurnUndead
-    ? "Dopo aver risolto al tavolo i TS Saggezza e Distruggere Non Morti, seleziona soltanto i fallimenti non distrutti. Tipo, vista, udito, GS e danni restano manuali."
-    : turningNote(feature.id,profile) || "Seleziona le creature che hanno fallito il TS Saggezza.";
+  note.textContent = turningNote(feature.id,profile) || "Seleziona le creature che hanno fallito il TS Saggezza.";
+  if (feature.id===READ_THOUGHTS) {
+    note.textContent=thoughtSave(profile);
+    controls.append(note);
+    if (remaining!==0) for (const [mode,label] of [["failed","TS fallito"],["passed","TS superato"]]) {
+      controls.append(classFeatureButton(label,"Consuma un uso di Incanalare Divinità",async()=>{
+        const targetIds=await classFeatureSelectionTargetIds(feature);
+        return activateClassFeature({sourceId:item.id,featureId:feature.id,targetIds,mode});
+      },mode==="failed"?"Lettura del Pensiero attiva.":"Bersaglio immune fino al riposo lungo."));
+    }
+    return controls;
+  }
+  if (feature.id===CHARM_NATURE) note.textContent=natureSave(profile);
   if (feature.id===PERFORMANCE) note.textContent=performanceNote(profile);
   const whisper=[TERROR,SHADOW_LORE].includes(feature.id);
   if (whisper) note.textContent=whisperNote(feature.id,profile);
@@ -3384,6 +3432,39 @@ function buildTurnCreaturesControls(feature, { legacyTurnUndead = false } = {}) 
     `Uso di ${feature.name} consumato senza etichette.`,
     remaining === 0,
   );
+  if (legacyTurnUndead && getEnabledClassFeatures(profile).some(f=>f.id===DESTROY_UNDEAD)) {
+    const scan=document.createElement("button");
+    scan.type="button";
+    scan.textContent="Verifica fallimenti";
+    scan.disabled=classFeatureMutating || remaining===0;
+    scan.onclick=async()=>{
+      scan.disabled=true;
+      controls.replaceChildren(note,scan,noTargets);
+      try {
+        const {inspectUndead}=await import("./classFeatureRuntime.js");
+        const preview=await inspectUndead(item.id,await classFeatureSelectionTargetIds(feature));
+        note.textContent=preview.label;
+        const inputs=preview.choices.map(choice=>{
+          const box=document.createElement("input"),label=document.createElement("label");
+          box.type="checkbox";
+          label.append(box,choice.label);
+          controls.insertBefore(label,scan);
+          return [choice.id,box];
+        });
+        const confirm=classFeatureButton("Conferma esiti","Spendi un uso di Incanalare Divinità",async()=>{
+          const values=Object.fromEntries(inputs.map(([key,box])=>[key,box.checked]));
+          return activateClassFeature({sourceId:item.id,featureId:feature.id,mode:"failed-targets",
+            targetIds:await classFeatureSelectionTargetIds(feature),undead:{preview,values}});
+        },"Esiti di Scacciare Non Morti applicati.");
+        controls.insertBefore(confirm,scan);
+        scan.textContent="Verifica di nuovo";
+        noTargets.remove();
+      } catch (error) {note.textContent=error.message;}
+      finally {scan.disabled=false;}
+    };
+    controls.append(note,scan,noTargets);
+    return controls;
+  }
   controls.append(note, failedTargets, noTargets);
   return controls;
 }
@@ -3395,51 +3476,20 @@ function buildTurnUndeadControls(feature) {
 function buildUniversalSpeechControls(feature) {
   const controls = document.createElement("div");
   controls.className = "class-feature-special-controls";
-
-  const note = document.createElement("small");
-  note.textContent = "Seleziona uno o più token, includendo il Bardo se desiderato. Visibilità e limite basato sul Carisma restano conferme del tavolo.";
-
-  const modeLabel = document.createElement("label");
-  modeLabel.textContent = "Pagamento";
-  const modeSelect = document.createElement("select");
-  for (const [value, label] of [
-    ["daily", "Uso gratuito (recupera con riposo lungo)"],
-    ["slot", "Slot già speso"],
-  ]) {
-    const option = document.createElement("option");
-    option.value = value;
-    option.textContent = label;
-    modeSelect.appendChild(option);
+  const state=getClassFeatureState(item);
+  const daily=classFeatureResourceRemaining(feature,state)>0;
+  const slots=daily?[]:creationSlots(spellSlotStatus(profile.characterBuild,state.resources),1);
+  const slot=document.createElement("select");
+  if (slots.length) {
+    slot.setAttribute("aria-label","Slot per Linguaggio Universale");
+    for (const row of slots) slot.add(new Option(row.label,row.value));
+    controls.appendChild(slot);
   }
-  modeLabel.appendChild(modeSelect);
-
-  const confirmationLabel = document.createElement("label");
-  const confirmation = document.createElement("input");
-  confirmation.type = "checkbox";
-  confirmationLabel.append(confirmation, " Confermo che lo slot è già stato speso");
-  const syncConfirmation = () => {
-    confirmationLabel.hidden = modeSelect.value !== "slot";
-    if (modeSelect.value !== "slot") confirmation.checked = false;
-  };
-  modeSelect.addEventListener("change", syncConfirmation);
-  syncConfirmation();
-
-  const button = classFeatureButton(
-    "Attiva Linguaggio Universale",
-    "Crea un promemoria di comprensione unidirezionale per 1 ora",
-    async () => {
-      const targetIds = await classFeatureSelectionTargetIds(feature);
-      return activateClassFeature({
-        sourceId: item.id,
-        featureId: feature.id,
-        targetIds,
-        mode: modeSelect.value,
-        slotConfirmed: confirmation.checked,
-      });
-    },
-    `${feature.name} attivato.`,
-  );
-  controls.append(note, modeLabel, confirmationLabel, button);
+  if (daily || slots.length) controls.appendChild(classFeatureButton(daily?"Attiva":"Attiva · spendi lo slot",
+    "Seleziona le creature entro 18 m.",
+    async()=>activateClassFeature({sourceId:item.id,featureId:feature.id,
+      targetIds:await classFeatureSelectionTargetIds(feature),...creationPayment(slots,slot.value)}),
+    "Linguaggio Universale attivo."));
   return controls;
 }
 
@@ -3494,26 +3544,14 @@ function buildNightEyesControls(feature) {
   return controls;
 }
 
-function buildContagiousInspirationControls(feature) {
-  const controls = document.createElement("div");
-  controls.className = "class-feature-special-controls";
-  const note = document.createElement("small");
-  note.textContent = "Conferma al tavolo il successo dell'Ispirazione precedente, poi seleziona un nuovo destinatario diverso dal Bardo entro 18 m.";
-  const button = classFeatureButton(
-    "Conferma reazione",
-    "Consuma soltanto il pool di Ispirazione Contagiosa e concede la normale Ispirazione Bardica",
-    async () => {
-      const targetIds = await classFeatureSelectionTargetIds(feature);
-      return activateClassFeature({
-        sourceId: item.id,
-        featureId: feature.id,
-        targetIds,
-      });
-    },
-    `${feature.name} registrata.`,
-  );
-  controls.append(note, button);
-  return controls;
+function buildContagiousInspirationControls(feature, instance) {
+  const button=classFeatureButton("Trasmetti",
+    "Successo con il dado. Seleziona un’altra creatura che ti senta entro 18 m. Spendi la reazione.",
+    async()=>activateClassFeature({sourceId:item.id,featureId:feature.id,renewInstanceId:instance.instanceId,
+      targetIds:await classFeatureSelectionTargetIds(feature)}),
+    "Ispirazione trasmessa.");
+  button.className="class-feature-spent";
+  return button;
 }
 
 function buildSpellThiefControls(feature) {
@@ -3958,7 +3996,7 @@ function renderClassFeatures() {
         const temporarySlotLevel = feature?.id === SORCERY_SOURCE_FEATURE_ID
           ? Number(String(instance.choiceId || "").replace(/^slot-/, ""))
           : null;
-        const durationLabel = bardicInspirationDie
+        const durationLabel = feature?.id===INTERVENTION ? "Termina dopo sette giorni di gioco" : bardicInspirationDie
           ? `Dado concesso: ${bardicInspirationDie}`
           : Number.isInteger(temporarySlotLevel) && temporarySlotLevel >= 1
           ? `slot temporaneo di livello ${temporarySlotLevel}; termina quando speso o al riposo lungo`
@@ -4033,9 +4071,41 @@ function renderClassFeatures() {
           });
           copy.append(check,result);
         }
+        if (isGM && feature?.id===DUPLICITY && !astralState(item).blocked &&
+            Object.values(currentMeta?.[ID+"/concentration"] || {}).some(i=>i.instanceId===instance.instanceId)) {
+          const move=monkBonusPlan(item,featureTurn,MOVE_COPY);
+          const sourceId=item.id;
+          if (move?.next && !move.reason) row.append(classFeatureButton("Muovi · bonus",
+            "Sposta sulla mappa le copie fino a 9 m ciascuna in spazi visibili entro 36 m da te.",
+            ()=>moveDuplicate(sourceId,instance.instanceId,move.next.turnKey),"Azione bonus usata."));
+        }
+        if (isGM && feature?.id===CHARM_NATURE && enabled.some(f=>f.id===NATURE_MASTER)
+          && !astralState(item).blocked && !silenced(getConditionInstances(currentMeta?.conditions || {}))) {
+          const order=monkBonusPlan(item,featureTurn,NATURE_MASTER);
+          if (order?.next && !order.reason) row.append(classFeatureButton("Ordina · bonus",
+            "Indica al tavolo gli ordini per le creature affascinate.",
+            ()=>commandNature(item.id,order.next.turnKey),"Ordine impartito."));
+        }
+        if (isGM && feature?.id===READ_THOUGHTS && canSuggest(item,featureTurn)) {
+          const focus=visionFocus(currentMeta?.[ID+"/concentration"]);
+          const sourceId=item.id;
+          row.append(classFeatureButton("Suggestione · azione","Bersaglio visibile entro 9 m che ti sente e comprende. Senza slot.",
+            async()=>{
+              if (focus && await askValue({title:"Suggestione",subject:"Termini la concentrazione attuale.",action:"Lancia"})===null)
+                throw {cancelled:true};
+              return deactivateClassFeature(sourceId,instance.instanceId,{suggestion:{focus}});
+            },"Suggestione in concentrazione."));
+        }
         if (isGM && feature?.id===ETHEREAL)
           row.append(classFeatureButton("Rientra · azione","Termina la forma prima della fine del turno",
             ()=>deactivateClassFeature(item.id,instance.instanceId,{voluntary:true}),"Passo Etereo terminato."));
+        if (isGM && feature?.id===ANIMATE_ITEM) danceControls(copy,instance);
+        if (isGM && feature?.id===ANIMATE_ITEM && !astralState(item).blocked) {
+          const order=dancingOrderPlan(item,featureTurn);
+          if (order) row.append(classFeatureButton(order.included?"Ordina · Ispirazione":"Ordina · bonus",
+            "L’oggetto può effettuare un’azione diversa da Schivata nel suo turno.",
+            ()=>commandDancingItem(item.id,instance.instanceId,order.next.turnKey,order.included),"Ordine impartito."));
+        }
         if (isGM && feature?.id===WHISPER_MANTLE)
           row.append(classFeatureButton("Termina · bonus","Termina il travestimento nel tuo turno",
             ()=>deactivateClassFeature(item.id,instance.instanceId,{voluntary:true}),"Travestimento terminato."));
@@ -4154,6 +4224,17 @@ function renderClassFeatures() {
             `${spentLabel}.`,
           ));
           row.appendChild(spent);
+          const transfer=enabled.find(f=>f.id===CONTAGIOUS_INSPIRATION_FEATURE_ID);
+          if (transfer && [BARDIC_INSPIRATION_FEATURE_ID,transfer.id].includes(feature.id)) {
+            void OBR.scene.items.getItems(instance.targetIds).then(([target])=>{
+              if (detail.isConnected && target?.name) detail.textContent=durationLabel+" · "+target.name;
+            }).catch(()=>{});
+            if (creatureCanReact(item) && classFeatureResourceRemaining(transfer,state)>0) {
+              const transmit=buildContagiousInspirationControls(transfer,instance);
+              transmit.dataset.transmit=instance.instanceId;
+              row.appendChild(transmit);
+            }
+          }
           if (feature.id===BARDIC_INSPIRATION_FEATURE_ID && enabled.some(f=>f.id===COMBAT_INSPIRATION) && featureTurn?.order?.length) {
             spent.title="Dado usato per il d20 o i danni di un’arma";
             const bardId=item.id;
@@ -4630,6 +4711,10 @@ function renderClassFeatures() {
         } else if (isGM && feature.id===MAJESTY) {
           appendFeatureControl(classFeatureButton("Comando","Scegli l’ordine nella console.",
             ()=>openPcAttackConsoleOnEntry(item.id,"feature::"+feature.id),"Scegli l’ordine nella console."));
+        } else if (isGM && feature.id===PRESERVE_LIFE) {
+          appendFeatureControl(classFeatureButton("Distribuisci PF","Scegli le cure in Attacchi.",
+            ()=>openPcAttackConsoleOnEntry(item.id,"feature::"+feature.id),"Scegli i destinatari nella console.",
+            classFeatureResourceRemaining(feature)===0));
         } else if (isGM && feature.id===MANTLE) {
           appendFeatureControl(classFeatureButton("Concedi PF temporanei","Apri il Manto in Attacchi per scegliere i destinatari.",
             ()=>openPcAttackConsoleOnEntry(item.id,"feature::"+feature.id),"Scegli chi si muove nella console."));
@@ -4694,13 +4779,45 @@ function renderClassFeatures() {
           appendFeatureControl(classFeatureButton(walking?"Cammino attivo":spent?"Bonus · Distruggi e attiva":"Bonus · Attiva Cammino",title,
             ()=>activateClassFeature({sourceId:item.id,featureId:GHOST_WALK,trinketId:select.value}),
             "Cammino Fantasma attivo.",walking || (spent && !tokens.length)));
+        } else if (isGM && feature.id===INTERVENTION) {
+          if (!active.some(i=>i.featureId===INTERVENTION) && classFeatureResourceRemaining(feature,state)>0) {
+            const automatic=automaticIntervention(profile);
+            const invoke=mode=>activateClassFeature({sourceId:item.id,featureId:INTERVENTION,mode});
+            appendFeatureControl(classFeatureButton(automatic?"Intervento":"Successo","Richiedi l’intervento della divinità.",
+              ()=>invoke("success"),"Intervento registrato per sette giorni."));
+            if (!automatic) appendFeatureControl(classFeatureButton("Fallimento","Riprova dopo un riposo lungo.",
+              ()=>invoke("failure"),"Richiesta fallita."));
+          }
         } else if (isGM && feature.id===TRINKETS) {
           appendTrinketControls(item,profile,appendFeatureControl);
         } else if (isGM && feature.id===CONSULT) {
           for (const id of spiritSpells) appendFeatureControl(buildSpeciesSpellControls(consultation(feature,id),state));
-        } else if (isGM && !referenceOnly && ![DIAMOND,BOLT,BURST,SHIELD,COMPANION].includes(feature.id)) {
+        } else if (isGM && !referenceOnly && ![DIAMOND,BOLT,BURST,SHIELD,COMPANION,WAR_PRIEST].includes(feature.id)) {
           const adapter = String(feature.runtimeSupport?.adapter || "").trim();
-          if (adapter === "lay-on-hands") {
+          if (feature.id===DUPLICITY) {
+            if (classFeatureResourceRemaining(feature,state)>0 &&
+                !hasEffectiveCondition(getConditionInstances(currentMeta?.conditions || {}),"Incapacitato")) {
+              const duplicateFocus=visionFocus(currentMeta?.[ID+"/concentration"]);
+              const sourceId=item.id;
+              appendFeatureControl(classFeatureButton("Attiva","Invocare Duplicato",async()=>{
+                if (duplicateFocus && await askValue({title:feature.name,subject:"Termini la concentrazione attuale.",action:"Attiva"})===null)
+                  throw {cancelled:true};
+                return activateClassFeature({sourceId,featureId:DUPLICITY,duplicateFocus});
+              },"Duplicato evocato."));
+            }
+          } else if (feature.id===VISIONS) {
+            if (classFeatureResourceRemaining(feature,state)>0 &&
+                !hasEffectiveCondition(getConditionInstances(currentMeta?.conditions || {}),"Incapacitato")) {
+              const focus=visionFocus(currentMeta?.[ID+"/concentration"]);
+              const sourceId=item.id;
+              appendFeatureControl(classFeatureButton("Medita","Visioni del Passato",async()=>{
+                const result=await askValue({title:feature.name,subject:focus?"Termini la concentrazione attuale.":"",
+                  field:{label:"Minuti · fino al punteggio di Saggezza",integer:true,min:1,max:30,value:"1"},action:"Medita"});
+                if (result===null) throw {cancelled:true};
+                return activateClassFeature({sourceId,featureId:VISIONS,meditation:{minutes:Number(result),focus}});
+              },"Meditazione iniziata."));
+            }
+          } else if (adapter === "lay-on-hands") {
             appendFeatureControl(buildLayOnHandsControls(feature, state));
           } else if (adapter === "purifying-touch") {
             appendFeatureControl(buildPurifyingTouchControls(feature));
@@ -4708,7 +4825,7 @@ function renderClassFeatures() {
             appendFeatureControl(buildUnsettlingWordsControls(feature));
           } else if (adapter === "turn-undead") {
             appendFeatureControl(buildTurnUndeadControls(feature));
-          } else if (adapter === "turn-creatures" || [CONQUERING,PERFORMANCE,TERROR,SHADOW_LORE].includes(feature.id)) {
+          } else if (adapter === "turn-creatures" || [CONQUERING,PERFORMANCE,TERROR,SHADOW_LORE,READ_THOUGHTS,CHARM_NATURE].includes(feature.id)) {
             appendFeatureControl(buildTurnCreaturesControls(feature));
           } else if (adapter === "universal-speech") {
             appendFeatureControl(buildUniversalSpeechControls(feature));
@@ -4716,7 +4833,7 @@ function renderClassFeatures() {
             appendFeatureControl(buildNightEyesControls(feature));
           } else if (adapter === "bardic-inspiration"
             && feature.id === CONTAGIOUS_INSPIRATION_FEATURE_ID) {
-            appendFeatureControl(buildContagiousInspirationControls(feature));
+            // The reaction belongs to the exact die chosen in Attive.
           } else if (adapter === "sorcery-source") {
             appendFeatureControl(buildSorcerySourceControls(feature, state));
           } else if (feature.id===RANGER_TIRELESS) {
@@ -4801,11 +4918,11 @@ function renderClassFeatures() {
               appendFeatureControl(classFeatureButton("Registra uso al tavolo","Dopo i danni di Punizione Divina. Spendi l’azione bonus e un uso di Incanalare Divinità.",
                 ()=>activateClassFeature({sourceId:item.id,featureId:INSPIRING}),"Punizione Ispiratrice registrata."));
             }
-          } else if (feature.id===HARNESS) {
+          } else if (feature.id===HARNESS || feature.id===CLERIC_HARNESS) {
             const slots=recoverableSlots(profile.characterBuild,state.resources);
             const pools=classFeatureResourceEntries(state,[feature],CLASS_FEATURE_RESOURCE_POOL_BY_ID,profile.characterBuild);
             const available=feature.resourceCosts.every(cost=>pools.some(r=>r.pool.id===cost.poolId && r.current>0));
-            if (available && slots.length && !monkBonusPlan(item,featureTurn,HARNESS)?.reason &&
+            if (available && slots.length && !monkBonusPlan(item,featureTurn,feature.id)?.reason &&
                 !hasEffectiveCondition(getConditionInstances(currentMeta?.conditions || {}),"Incapacitato")) {
               const select=document.createElement("select");
               select.setAttribute("aria-label","Slot da recuperare");
@@ -4814,7 +4931,7 @@ function renderClassFeatures() {
               const label=slots.length===1?"Recupera "+select.options[0].text.toLowerCase():"Recupera slot";
               appendFeatureControl(classFeatureButton(label,"Spendi un uso di Incanalare Divinità",()=>{
                 const slot=slots.find(s=>s.poolId===select.value);
-                return activateClassFeature({sourceId:item.id,featureId:HARNESS,slotLevel:slot.level,slotPact:slot.pact});
+                return activateClassFeature({sourceId:item.id,featureId:feature.id,slotLevel:slot.level,slotPact:slot.pact});
               },"Slot recuperato."));
             }
           } else if (feature.id===BOLSTER) {
@@ -5170,7 +5287,7 @@ function renderClassFeatures() {
             appendFeatureControl(activate);
           }
         }
-        if (isGM && isManualFeatureVisual(feature.id)) appendFeatureControl(buildManualVisualControls(feature));
+        if (isGM && feature.id!==INTERVENTION && isManualFeatureVisual(feature.id)) appendFeatureControl(buildManualVisualControls(feature));
         if (!isGM && feature.id === wizard.charm && viewerId && viewerId === (item.metadata?.[META_KEY]?.assignedPlayer?.id || item.createdUserId)) {
           const button = document.createElement("button");
           button.type = "button";
@@ -5403,6 +5520,8 @@ function renderSpellbookSubclassHelp(draft) {
   const ranger=rangerSpellStatus(bookProfile,profile);
   const paladin=paladinSpellStatus(bookProfile);
   const bard=bardSpellStatus(bookProfile);
+  const cleric=clericSpellStatus(bookProfile);
+  if (cleric?.warnings.length) rows.push(cleric);
   if (bard?.warnings.length) rows.push(bard);
   if (ranger) rows.push(ranger);
   if (paladin) rows.push(paladin);
@@ -5422,7 +5541,7 @@ function renderSpellbookSubclassHelp(draft) {
   for (const id of Object.keys(stored)) {
     if (!assignable.some(s=>s.id===id)) assignable.push(spellbookSpell(id));
   }
-  third.hidden=!rows.length && !assignable.length;
+  third.hidden=!rows.length && !assignable.length && !cleric?.choices.length;
   if (assignable.length) {
     const details=document.createElement("details"),summary=document.createElement("summary");
     summary.textContent=shared ? "Classe degli incantesimi · "+assignable.filter(s=>!s.bookClass && !stored[s.id]).length+" da assegnare" : "Segreti Magici";
@@ -5454,6 +5573,7 @@ function renderSpellbookSubclassHelp(draft) {
   }
   for (const [status,label,action,classId] of [
     [ranger,"Incantesimo da Ranger da apprendere","Apprendi da Ranger","ranger"],
+    [cleric,"Incantesimo o trucchetto da Chierico","Aggiungi da Chierico","chierico"],
     [paladin,"Incantesimo da Paladino da preparare","Prepara da Paladino","paladino"],
   ]) {
     if (!status?.choices.length) continue;
@@ -8336,6 +8456,8 @@ function subscribeToSourceItemChanges() {
     if (!next) return;
     item = next;
     if (editing || classFeatureMutating || quickActionLaunching) return;
+    for (const copy of $("classFeatureActive")?.querySelectorAll(".class-feature-active-copy") || [])
+      void copy.refreshDance?.(items);
     // Another token moved, a label or a bar changed: the card stays as drawn, its buttons under the cursor.
     const signature = sourceItemSignature(next);
     if (signature && signature === renderedItemSignature) return;
@@ -8352,13 +8474,20 @@ function subscribeToSceneStateChanges() {
       Math.floor(Number(metadata?.[`${ID}/state`]?.round) || 1)
     );
     const next=metadata?.[`${ID}/state`] ?? null;
-    const bonusChanged=item && profile?.characterBuild?.some(row=>row.classId==="paladino") &&
-      [HARNESS,INSPIRING,LEGEND,MORTAL_BULWARK].some(id=>monkBonusPlan(item,featureTurn,id)?.reason!==monkBonusPlan(item,next,id)?.reason);
+    const bonusChanged=item && profile?.characterBuild?.some(row=>row.classId==="paladino" || row.classId==="chierico") &&
+      [HARNESS,CLERIC_HARNESS,MOVE_COPY,NATURE_MASTER,INSPIRING,LEGEND,MORTAL_BULWARK].some(id=>monkBonusPlan(item,featureTurn,id)?.reason!==monkBonusPlan(item,next,id)?.reason);
     const inspirationChanged=item && profile?.characterBuild?.some(row=>row.classId==="bardo") &&
-      (inspirationBlocker(item,featureTurn)!==inspirationBlocker(item,next) ||
+      (dancingOrderPlan(item,featureTurn)?.next.turnKey!==dancingOrderPlan(item,next)?.next.turnKey ||
+        inspirationBlocker(item,featureTurn)!==inspirationBlocker(item,next) ||
         countercharmBlocker(item,featureTurn)!==countercharmBlocker(item,next));
+    const readingChanged=item && getClassFeatureState(item).instances.some(i=>i.featureId===READ_THOUGHTS) &&
+      canSuggest(item,featureTurn)!==canSuggest(item,next);
     featureTurn=next;
-    if (nextRound === currentRoundValue && !bonusChanged && !inspirationChanged) return;
+    if (nextRound === currentRoundValue && !bonusChanged && !inspirationChanged && !readingChanged) {
+      for (const copy of $("classFeatureActive")?.querySelectorAll(".class-feature-active-copy") || [])
+        void copy.refreshDance?.();
+      return;
+    }
     currentRoundValue = nextRound;
     if (editing || classFeatureMutating || quickActionLaunching) return;
     renderView();

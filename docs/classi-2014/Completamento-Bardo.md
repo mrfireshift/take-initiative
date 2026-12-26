@@ -60,10 +60,14 @@ La [prova di progressione](../../test/bardProgression.test.js) verifica l’acce
 | BD8b | Completato | Creazione. Granello di Potenziale. |
 | BD8c | Completato | Creazione. Compimento e Crescendo Creativo. |
 | BD8d | Completato | Creazione Animata. Azione, slot, portata e sostituzione. |
-| BD8e | Aperto | Oggetto Danzante. Statistiche, PF e fine dell’effetto. |
-| BD8f | Aperto | Oggetto Danzante. Iniziativa, ordini e Danza. |
-| BD9 | Aperto | Eloquenza. Conservazione e trasmissione del dado, reazioni, usi e slot. |
-| BD10 | Aperto | Audit esteso, controlli delle due versioni, profili, dubbi e registro comune. |
+| BD8e | Completato | Oggetto Danzante. Statistiche, PF e fine dell’effetto. |
+| BD8f | Completato | Oggetto Danzante. Iniziativa subito dopo il Bardo. |
+| BD8g | Completato | Oggetto Danzante. Ordini e Schivata. |
+| BD8h | Completato | Oggetto Danzante. Danza. |
+| BD9a | Completato | Eloquenza. Arte Oratoria e Parole Inquietanti. |
+| BD9b | Completato | Linguaggio Universale. Azione, destinatari e slot. |
+| BD9c | Completato | Ispirazione Infallibile e Contagiosa. Conservazione e trasmissione del dado, reazione e usi. |
+| BD10 | Completato | Audit esteso, controlli delle due versioni, profili, dubbi e registro comune. |
 
 ## BD1 · Ispirazione
 
@@ -224,3 +228,66 @@ Posizione su un sostegno valido entro 3 m, valore, taglia, quantità ed eventual
 Il GM sceglie la pedina dell’oggetto non magico entro 9 m. Verifica al tavolo che sia al massimo Grande e che nessuno lo indossi o trasporti. La conferma impegna l’azione e l’uso gratuito per riposo lungo, poi uno slot a scelta dal 3° livello, anche del Patto. Sono esclusi il Bardo, altri personaggi con livelli, gruppi con PF condivisi e gli oggetti già animati da un altro Bardo.
 
 Resta un solo oggetto animato per Bardo, per un’ora. Una nuova animazione chiude la precedente anche cambiando bersaglio. Un unico Annulla ripristina la condizione precedente e il costo. [Prove](../../test/bardCreation.test.js) di azione, selezione, sostituzione, costo e annullamento. Suite e build sulle due versioni. Nel VTT verificati dalla scheda l’oggetto in mappa, la durata, l’azione e gli slot dal 3° al 7° del Bardo di 14°.
+
+## BD8e · Oggetto Danzante
+
+La condizione sull’oggetto usa la forma temporanea. Mantiene l’immagine e la taglia della pedina. CA 16, costrutto, 10 + 5 PF per livello da Bardo, cammino e volo con fluttuazione 9 m, caratteristiche proprie, immunità a veleno e psichico, fascino, paura, avvelenamento e indebolimento. Forma Immutabile esclude le trasformazioni dal pannello incantesimi. Schianto di Forza usa il bonus agli attacchi con incantesimi del Bardo e infligge 1d10 + competenza. Portata 1,5 m e visibilità da verificare al tavolo.
+
+Usare una pedina libera con PF e massimo iniziali impostati e identità distinta da quella del Bardo. La conferma blocca i duplicati dello stesso profilo e verifica che la scheda non sia cambiata. Lo scambio di PF segue i limiti delle forme del plugin. Lo stato originale torna alla fine, a 0 PF dell’oggetto o alla morte del Bardo, senza trasferire all’oggetto inerte danni in eccesso. Il Bardo privo di sensi può essere ancora vivo.
+
+[Prove di statistiche, difese e Annulla](../../test/bardCreation.test.js) e [rimozione dell’animazione](../../test/bardCollegesVisual.test.js). Suite e build sulle due versioni. Nel VTT verificati 80 PF per Creazione 14, CA e recuperabilità degli 8 PF della pedina originale.
+
+## BD8f · Iniziativa dell’Oggetto Danzante
+
+Finché il Bardo è in iniziativa, la condizione fa comparire l’oggetto al suo stesso valore subito dopo di lui, anche in parità. Si conserva l’ordine relativo delle altre creature. Il tracker usa il normale aggiornamento dell’ordine e mantiene il turno in corso. L’azione resta spesa anche se l’oggetto era già prima del Bardo e lo spostamento cambia l’indice del turno. In assenza dell’effetto tornano a valere le impostazioni originali della pedina.
+
+[Prove di ordine](../../test/bardDancingOrder.test.js), parità, varianti Paragon, rimozione durante il turno e aggiornamento locale dei PF. Suite e build sulle due versioni. Nel VTT verificati il tracker prima e dopo l’animazione, il mantenimento del turno e i due personaggi a iniziativa 16.
+
+## BD8g · Ordini e Schivata
+
+In Attive sulla scheda del Bardo compare Ordina nel suo turno. Consuma l’azione bonus, oppure si unisce a Ispirazione Bardica appena concessa. La scelta dell’azione si fa nel turno dell’oggetto. Non occorre anticipare i bersagli. Una conferma fuori turno o con costo cambiato viene respinta.
+
+Senza ordini al proprio turno l’oggetto usa Schivata. Il richiamo esistente informa sugli attacchi e sui TS di Destrezza. La console blocca un altro attacco ordinario o un’altra azione. Restano movimento e reazione. Il Bardo incapacitato lascia agire l’oggetto liberamente. [Prove](../../test/bardCreation.test.js) di turni, spesa condivisa, recupero di Schivata e Annulla. Suite e build sulle due versioni. Prova di due turni nel tracker VTT.
+
+## BD8h · Danza dell’Oggetto Danzante
+
+Il tracker controlla all’inizio del turno quali oggetti non incapacitati sono entro 3 m dalla creatura attiva. In Attive sulla scheda del Bardo compare soltanto allora la scelta di modificare la velocità a piedi di 3 m. Ignorarla lascia la velocità invariata. L’effetto termina a fine turno, non si somma a se stesso e non segue chi entra più tardi nel raggio. Una scelta si annulla dalla cronologia.
+
+[Prove di distanza, durata, cammino e volo](../../test/bardCreation.test.js). Suite e build sulle due versioni. Nel VTT verificati la scelta sull’oggetto stesso, il rallentamento e la scadenza.
+
+## BD9a · Arte Oratoria e Parole Inquietanti
+
+Il minimo di 10 sul d20 di Persuasione e Inganno si applica al tavolo. Parole Inquietanti usa l’azione bonus e un solo dado di Ispirazione. Il Bardo deve vedere la creatura entro 18 m. Il GM controlla la linea di vista, il motore impedisce l’uso da Accecato. Il bersaglio può essere Assordato.
+
+Il risultato fisico compare fra i promemoria ai TS in console e nel pannello incantesimi. Al primo TS il GM conferma «Dado sottratto» in Attive, anche per tiri fuori dal plugin. La penalità residua scade all’inizio del prossimo turno del Bardo. Annulla ripristina il valore anche da una condizione salvata senza identificatore della scelta.
+
+[Prove di Eloquenza](../../test/bardEloquenceTurn.test.js), suite e build sulle due versioni. Nel VTT verificati consumo e malus con Eloquenza 5, Sussurri 15/Guerriero 5 e Ladro 11/Mago 9.
+
+## BD9b · Linguaggio Universale
+
+Un’azione per rendersi comprensibili per un’ora alle creature scelte entro 18 m. Conta tutti i destinatari, compreso il Bardo se selezionato, fino al modificatore di Carisma con minimo uno. Il record di importazione indica la vista fra i requisiti. La regola di [Eloquenza](https://dnd5e.wikidot.com/bard:eloquence) richiede solo la distanza. La scheda non chiede conferma di visibilità o scelta di lingue.
+
+La prima attivazione spende l’uso a riposo lungo. Solo dopo compare lo slot da scalare, anche del Patto. I gruppi distinti hanno scadenze autonome. Selezione vuota, incompleta o fuori portata, azione occupata e slot indisponibile lasciano intatte le risorse. Annulla ripristina lo stato precedente.
+
+[Prove di Eloquenza](../../test/bardEloquenceTurn.test.js), console, suite e build per le due versioni. Prova VTT con due destinatari e slot dal 1° al 3° dopo l’uso gratuito, confronto con Sussurri 15/Guerriero 5 e Ladro 11/Mago 9.
+
+## BD9c · Ispirazione Infallibile e Contagiosa
+
+Dal 6° chi fallisce una prova, un attacco o un TS dopo aver aggiunto il dado può conservarlo. Il GM lascia attivo il dado originario, senza ricariche o proroghe. Dal 14° il GM può confermare un successo con «Trasmetti» in Attive sul dado appena usato. Il comando compare per i dadi che il Bardo ha effettivamente assegnato, anche con una precedente trasmissione. Il tavolo verifica che il nuovo destinatario possa sentire il Bardo.
+
+Il plugin ricontrolla la presenza del dado, la distanza di entrambi i destinatari dal Bardo e l’assenza di un altro dado sulla nuova creatura. La reazione, l’uso dedicato a riposo lungo e lo scambio dei due effetti sono riuniti in una sola operazione annullabile. La riserva ordinaria rimane invariata.
+
+[Prove di Eloquenza](../../test/bardEloquenceTurn.test.js) e [sequenze visive](../../test/bardCollegesVisual.test.js), console, suite e build delle due versioni. Prova VTT con Eloquenza 14, Sussurri 15/Guerriero 5 e Ladro 11/Mago 9. Verificato il passaggio del dado fra due alleati e il ritiro del comando dopo la reazione.
+
+## BD10 · Esito della revisione
+
+| Fonte | Importate | In gioco | Meccanica | Scelta | Ausilio |
+|---|---:|---:|---:|---:|---:|
+| PHB | 19 | 19 | 13 | 3 | 3 |
+| Xanathar | 18 | 18 | 15 | 2 | 1 |
+| Tasha | 9 | 12 | 8 | 1 | 3 |
+| Totale | 46 | 49 | 36 | 6 | 7 |
+
+Il confronto di identificatori, livelli, dipendenze, riserve e file si ripete con `node scripts/audit-class2014.mjs bardo`. Le tre aggiunte sono le opzioni indipendenti di Tasha. Le 49 voci includono gruppi e alternative. Il conteggio meccanico include gli interventi assistiti e la compatibilità con dati preesistenti. Prove fisiche, lingue e competenze restano sulla scheda del giocatore.
+
+La [verifica conclusiva](../../test/bardCompletion.test.js) comprende 140 profili puri, importazione, passaggio fra tutti i collegi, ritorno al primo e calo sotto il 3° livello. La [prova di progressione](../../test/bardProgression.test.js) copre anche il multiclasse. Audit PHB trasversale senza anomalie su 4.277 confronti. Build e suite complete su entrambe le versioni. Nel VTT, confronto prima e dopo con Creazione 20, Eloquenza 14/Warlock 6 e Ladro 11/Mago 9. I casi che richiedono un giudizio di progetto sono nel [registro comune](Registro-revisione.md).

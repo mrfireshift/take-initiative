@@ -43,7 +43,7 @@ const bard = (id, x, subclassId, enabledClassFeatureIds) => token(id, x, {
   classFeatureState: { version: 1, resources: { [POOL]: { current: 3, maximum: 3, unlimited: false } }, instances: [] },
 });
 const scene = { metadata: { [`${ID}/state`]: { order: ["voice", "charm", "maker", "blade", "whisper", "sage", "ogre", "chair"], current: 3, round: 1 } }, items: [
-  bard("voice", 0, `${COLLEGE}dell-eloquenza`, [CONTAGIOUS, UNSETTLING]),
+  bard("voice", 0, `${COLLEGE}dell-eloquenza`, [CONTAGIOUS, UNSETTLING, "bardo-ispirazione-bardica"]),
   bard("charm", 150, `${COLLEGE}dell-incanto`, [ENTHRALLING, MAJESTY, UNBREAKABLE, MANTLE]),
   bard("maker", 300, `${COLLEGE}della-creazione`, [ANIMATING, CREATING]),
   bard("blade", 450, `${COLLEGE}delle-spade`, [BLADE, DEFENSIVE, SLASHING, MOBILE]),
@@ -162,6 +162,16 @@ test("from the card: the clips start with the feature and end with it", async ()
   ]) {
     events.length = 0;
     const previous=scene.metadata;
+    if (featureId===CONTAGIOUS) {
+      rested("voice");
+      scene.metadata={...previous,[ID+"/state"]:{...previous[ID+"/state"],current:0}};
+      const first=await activateClassFeature({sourceId,featureId:"bardo-ispirazione-bardica",targetIds:["chair"]});
+      more.renewInstanceId=first.instance.instanceId;
+      await until(()=>events.some(e=>e.lifecycleId===more.renewInstanceId));
+      events.length=0;
+      scene.metadata=previous;
+    }
+    if (featureId===UNSETTLING) scene.metadata={...previous,[ID+"/state"]:{...previous[ID+"/state"],current:0}};
     if (featureId===MAJESTY || featureId===UNBREAKABLE) {
       rested("charm");
       const turn={...previous[ID+"/state"],current:1};
@@ -171,6 +181,13 @@ test("from the card: the clips start with the feature and end with it", async ()
     }
     await activateClassFeature({ sourceId, featureId, targetIds, ...more });
     scene.metadata=previous;
+    if (featureId===CONTAGIOUS) {
+      await until(()=>events.length===3,featureId);
+      assert.ok(events.some(e=>e.mode==="end" && e.lifecycleId===more.renewInstanceId));
+      assert.ok(events.some(e=>clips(e).includes("f-spent-B")));
+      const start=events.find(e=>e.mode==="start" && e.targetIds.includes("ogre"));
+      events.splice(0,events.length,start);
+    }
     await until(() => events.length === 1, featureId);
     assert.deepEqual([events[0].mode, events[0].targetIds], ["start", targetIds], featureId);
     const instance = instances(sourceId).find((entry) => entry.featureId === featureId);
@@ -183,7 +200,10 @@ test("from the card: the clips start with the feature and end with it", async ()
 
 test("«Dado sottratto» ends the penalty, gives nothing back and plays its clip once", async () => {
   events.length = 0;
+  const original=scene.metadata;
+  scene.metadata={...original,[ID+"/state"]:{...original[ID+"/state"],current:0,round:2}};
   await activateClassFeature({ sourceId: "voice", featureId: UNSETTLING, targetIds: ["ogre"], value: 5 });
+  scene.metadata=original;
   await until(() => events.length === 1);
   const [instance] = instances("voice");
   const uses = meta("voice").classFeatureState.resources[POOL].current;
@@ -219,6 +239,12 @@ test("Creazione Animata acts on the object selected within 9 m, never on the Bar
   assert.deepEqual([events[0].targetIds, clips(events[0])], [["chair"], ["f-voice-B", "f-animate-B", "f-dance-B"]]);
   assert.deepEqual(meta("chair").conditions.instances.map((entry) => entry.condition), ["Creazione Animata"]);
   assert.deepEqual(meta("maker").conditions?.instances || [], []);
+  const animation=instances("maker").find(i=>i.featureId===ANIMATING);
+  assert.equal(meta("chair").hp,85);
+  await deactivateClassFeature("maker",animation.instanceId);
+  await until(()=>events.some(e=>e.mode==="end" && e.lifecycleId===animation.instanceId),"chair");
+  assert.equal(meta("chair").hp,40);
+  assert.ok(!meta("chair").conditions?.instances?.some(i=>i.effectId===ANIMATING));
   scene.metadata[ID+"/state"].current = 3;
   rested("maker");
 });

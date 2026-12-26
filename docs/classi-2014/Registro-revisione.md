@@ -19,8 +19,8 @@ Confrontare il catalogo con PHB 2014, Xanathar e Tasha distinguendo opzioni, ver
 | Ladro | [L0–L10](Completamento-Ladro.md) conclusi. Nove archetipi e 180 profili verificati. |
 | Ranger | [R0–R12](Completamento-Ranger.md) conclusi. Verificati 7 archetipi, 84 voci e 140 profili. |
 | Paladino | [P0–P10](Completamento-Paladino.md) conclusi. Sette giuramenti, 62 voci, 70 concessioni di incantesimi e 140 profili verificati. |
-| Bardo | [BD0–BD8d](Completamento-Bardo.md) conclusi. Verificati privilegi comuni, Sapienza, Valore, Incanto, Spade, Sussurri, opzioni di Tasha e costi delle creazioni. Prossimo lotto BD8e, statistiche e PF dell’Oggetto Danzante. |
-| Chierico | Verificare domini, Incanalare Divinità, distruzione dei non morti e riposi. |
+| Bardo | [BD0–BD10](Completamento-Bardo.md) conclusi. Sette collegi, 49 voci e 140 profili verificati. |
+| Chierico | [CH0–CH7a](Completamento-Chierico.md) conclusi. Verificati classe, libro, danni dei dodici domini, Vita, Conoscenza, Natura, Inganno e Sacerdote di Guerra. Prossimo lotto CH7b, Benedizione del Dio della Guerra. |
 | Druido | Verificare Forma Selvatica, circoli e recuperi. |
 | Stregone | Verificare conversioni di slot e varianti di Metamagia al lancio. |
 | Mago | Verificare libro, scuole, Portento e Recupero Arcano. |
@@ -28,6 +28,18 @@ Confrontare il catalogo con PHB 2014, Xanathar e Tasha distinguendo opzioni, ver
 Le righe indicano da dove partire. Per ciascuna classe estendere il controllo a tutti i suoi privilegi e sottoclassi.
 
 ## Dubbi da risolvere insieme a fine revisione
+
+- **Chierico, CH6i · Invocare Duplicato.** Le pedine facoltative usate per l’animazione non certificano la posizione reale né la visibilità dell’illusione. Si può mantenere la verifica del DM oppure introdurre copie obbligatorie e un’origine alternativa per lanci e aree. Raccomando la verifica al tavolo con le eccezioni di gittata già disponibili. Si evita una scelta aggiuntiva a ogni lancio. Le aree vincolate all’incantatore e il vantaggio situazionale possono richiedere la risoluzione manuale.
+
+- **Chierico, CH6f · Mitigare Elementi.** Il privilegio consente di proteggere qualsiasi creatura entro 9 m. Gli avvisi del progetto si limitano al Chierico e agli alleati. Si possono estendere a ogni creatura o mantenere il filtro e risolvere al tavolo le rare protezioni di un avversario. Raccomando il filtro attuale per evitare interruzioni a ogni danno elementale nemico. Il DM deve ricordare l’opzione e applicare la resistenza in questi casi.
+
+- **Chierico, CH5f · Trasferimento di Vita.** Se il danno porta il Chierico a zero, quando può recuperare PF con Guaritore Benedetto? Si può automatizzare la risalita dopo la caduta o affidare al DM l’ordine fra protezioni, perdita di concentrazione, morte e cura. Raccomando la seconda soluzione. Il danno e la cura del bersaglio sono registrati, l’eventuale recupero del Chierico richiede un intervento sui PF. Un avviso compare nel campo del danno solo per il dominio interessato.
+
+- **Chierico, CH3b · Distruggere Non Morti.** Una creatura trasformata, un PG o un gruppo con PF condivisi può perdere anche PF di un’altra forma o pedina. Si potrebbe azzerare l’intera riserva o lasciare la distruzione al DM. Raccomando il secondo comportamento adottato. I gruppi collegati vanno risolti separatamente. Per forme, PG e PF assenti resta lo scacciare con avviso alla conferma. Nessuna nuova impostazione in scheda.
+
+- **Chierico, CH2a · Sfruttare il Potere Divino in multiclasse**. Chierico e Paladino hanno una riserva comune di Incanalare, ma livelli diversi per gli usi giornalieri dell’opzione. Si può applicare il solo limite più alto o conservare i due limiti di classe. Raccomando i limiti separati con Incanalare condiviso. Il secondo può essere usato dopo un riposo breve se il primo è esaurito. Si riutilizzano i comandi dei rispettivi privilegi.
+
+- **Bardo, BD8e · PF dell’Oggetto Danzante**. Terminata l’animazione a 0 PF, il testo non indica danni residui sull’oggetto inerte. Si possono sottrarre gli eccessi come per Metamorfosi o ripristinare i PF iniziali. Raccomando il ripristino, lasciando al GM l’eventuale distruzione dell’oggetto. Non serve un nuovo comando. Per scambiare i PF la pedina deve già avere PF e massimo, come per le altre forme.
 
 - **Bardo, BD8c · Crescendo Creativo**. Il limite complessivo può lasciare in vita parte di una creazione precedente. Tracciare ogni oggetto richiederebbe un inventario e decisioni sulla mappa. Raccomando una scadenza per azione e la scelta degli oggetti al tavolo. Quando l’intero gruppo sparisce in anticipo il GM chiude la relativa voce in Attive. Nessuna pedina esistente viene eliminata.
 

@@ -1859,6 +1859,12 @@ export async function prepareEffectsMutation(operations = [], {
       const boost=await alacrityAtStart(sceneItems,tick,OBR.scene.grid);
       if (!canPrepare()) return {status:EFFECTS_MUTATION_STATUS.REJECTED,reason:"stale-after-read"};
       if (boost) operations=[...operations,boost];
+      const {dancingDodgeAtStart,danceAtStart}=await import("./bardDancingItem.js");
+      const dance=await danceAtStart(sceneItems,tick.boundaries.at(-1),OBR.scene.grid);
+      if (dance) operations=operations.map(op=>op===tick?{...tick,dance}:op);
+      if (!canPrepare()) return {status:EFFECTS_MUTATION_STATUS.REJECTED,reason:"stale-after-read"};
+      const dodge=dancingDodgeAtStart(sceneItems,tick.boundaries.at(-1));
+      if (dodge) operations=[...operations,dodge];
     }
   }
   // A companion may be outside the tracker. Advance only its conditions,

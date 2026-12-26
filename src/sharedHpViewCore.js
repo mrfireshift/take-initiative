@@ -23,6 +23,9 @@ export function sharedHpIntent(entry, eventId = "shared-hp-preview") {
 
 export function sharedHpIntents(entry, eventId = "shared-hp-preview") {
   const intent = sharedHpIntent(entry, eventId);
+  if (entry.change.blessedHealer > 0) {
+    return [intent, {mode:"heal", amount:entry.change.blessedHealer, eventId:intent.eventId+":blessed-healer"}];
+  }
   if (entry.change.guardianRequested>0) {
     const {guardianRequested,...own}=entry.change;
     own.requested-=guardianRequested;

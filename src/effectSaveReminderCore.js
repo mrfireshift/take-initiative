@@ -483,7 +483,9 @@ function reminderNotice({
   const slotLevel = Number.isInteger(slotLevelCandidate) && slotLevelCandidate >= 0 ? slotLevelCandidate : null;
   const resolution = buildEffectSaveReminderResolution({
     item,
-    instance,
+    instance: offersHealing && !instance.spellId && parentSpell?.spellId
+      ? { ...instance, spellId: parentSpell.spellId }
+      : instance,
     reminder,
     dc,
     activationId,

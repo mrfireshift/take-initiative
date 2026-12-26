@@ -7,7 +7,9 @@
 // the caster's concentration, and the coordinator swaps the hit points (lotto W5). Pure: the area panel's executor puts
 // these applications among the resolution's own.
 import { ID } from "./constants.js";
+import { ANIMATE_ITEM } from "./bardOptions.js";
 import {
+  activeTransformation,
   TRANSFORMATION_SPELL_TEMPLATES,
   characterTotalLevel,
   sanitizeTransformationForm,
@@ -66,6 +68,10 @@ export function transformationSpellApplications({
     const name = String(item?.name || "Il bersaglio").trim();
     if (template.kind === "shapechange" && caster?.id && id !== caster.id) {
       errors.push(`${template.conditionName}: il bersaglio è chi lancia, non ${name}.`);
+      continue;
+    }
+    if (activeTransformation(meta(item))?.instance.effectId===ANIMATE_ITEM) {
+      errors.push(name+" ha Forma Immutabile.");
       continue;
     }
     const hp = meta(item).hp;

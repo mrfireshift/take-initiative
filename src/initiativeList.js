@@ -110,6 +110,7 @@ import {
 import {
   getZeroHPConditionHistoryIds,
 } from "./hpConditionAutomation.js";
+import { dancingSource } from "./bardOptions.js";
 import { hasReflexes } from "./rogueThief.js";
 import { compactMenuPlacement, contextMenuHorizontalOrigin, sidePanelWidth } from "./trackerPlacementCore.js";
 import {
@@ -5661,9 +5662,9 @@ async function nudgeSelectionBy(dxCells, dyCells, doubleStep = false) {
       return tokenPortraitUrl(it) || null;
     }
 
-function entryFromSceneItem(it, characterBuildBySourceId = null) {
+function entryFromSceneItem(it, characterBuildBySourceId = null, dancingOwner = null) {
   const meta = it?.metadata?.[META_KEY];
-  if (!it?.id || !meta || meta.inInitiative !== true || isSharedHpInitiativeExcluded(it)) return null;
+  if (!it?.id || !meta || (!dancingOwner && meta.inInitiative !== true) || isSharedHpInitiativeExcluded(it)) return null;
   const initiativeCard = theftProfile(getInitiativeCard(it),it);
   const safeConditions = __safeConditions(meta.conditions);
   const conditions = appendClassFeatureConditionInstances(
@@ -5697,6 +5698,7 @@ function entryFromSceneItem(it, characterBuildBySourceId = null) {
     position: it.position ? { x: it.position.x, y: it.position.y } : null,
     initiative: (meta.epic ? LAIR_INITIATIVE : (Number(meta.initiative) || 0)),
     initTouched: meta.initTouched === true,
+    ...(dancingOwner ? {dancingAfter:dancingOwner.id,initiative:dancingOwner.initiative,initTouched:true} : {}),
     ...(hasReflexes(initiativeCard,conditions.instances) ? {thiefReflexes:true} : {}),
     portrait: getTokenImageUrl(it),
     // Lot L16 (D10): one fallback for what is shown, "neutral" as on the map and in the players' projection. The
@@ -5826,7 +5828,10 @@ async function readEntries(items = null) {
 
   for (const it of sourceItems) {
     if (seen.has(it?.id)) continue;
-    const entry = entryFromSceneItem(it, characterBuildBySourceId);
+    const source=dancingSource(it.metadata?.[META_KEY]);
+    const bard=source && sourceItems.find(i=>i.id===source && i.metadata?.[META_KEY]?.inInitiative===true && !isSharedHpInitiativeExcluded(i));
+    const owner=bard && {id:bard.id,initiative:bard.metadata[META_KEY].epic?LAIR_INITIATIVE:Number(bard.metadata[META_KEY].initiative)||0};
+    const entry = entryFromSceneItem(it, characterBuildBySourceId, owner);
     if (!entry) continue;
     const sharedHpMemberCount = sharedHpCounts.get(it.id) || 0;
     if (sharedHpMemberCount) {
@@ -12109,7 +12114,7 @@ function __cachedEntriesForIncrementalItems(items, state) {
 
   for (const item of items || []) {
     const entry = refreshSharedHpTrackerChildren(
-      entryFromSceneItem(item, characterBuildBySourceId), // entryFromSceneItem(item) remains the incremental entry contract.
+      entryFromSceneItem(item, characterBuildBySourceId, nextById.get(dancingSource(item.metadata?.[META_KEY]))), // entryFromSceneItem(item) remains the incremental entry contract.
       nextById.get(item.id),
     );
     if (!entry) return null;

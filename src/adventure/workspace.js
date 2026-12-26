@@ -1,6 +1,8 @@
 // The notebook owns decisions, never the active encounter or the map. Originals have
 // immutable, content-addressed keys. Derived text, search and backlinks are rebuilt.
 import { parseAdventure, fold, codesIn } from "./import.js";
+import { readStructured } from "./structuredUpgrade.js";
+import { validShelf, languageKeys, readVolumes } from "./languageVolumes.js";
 import { identity, occurrences, priorEditions, carryEdits, accepts } from "./editions.js";
 import { references } from "./references.js";
 import { validTopics } from "./topicCore.js";
@@ -64,7 +66,11 @@ function index(state, parsed, sources) {
       for (const row of bookRows({parsed}, book, edition.digest)) rows.set(row.id, row);
     }
     const prior=priorEditions(book,parsed,sources);
+    const parents=[];
     for (const row of bookRows({parsed}, book)) {
+      parents.length=row.trail.length;
+      row.parents=parents.slice();
+      parents.push(row.id);
       if (prior.has(row.id)) row.prior=prior.get(row.id);
       rows.set(row.id, row);
       row.body = fold(row.blocks.map(b=>b.text).join("\n"));
@@ -85,6 +91,16 @@ function index(state, parsed, sources) {
   return {rows, current, targets, codes, parsed, references:references(current)};
 }
 
+const searchCache=new WeakMap();
+function translatedTerms(entries) {
+  if(!entries)return;
+  if(!searchCache.has(entries)){
+    const title=entries.find(e=>e.index===-1)?.text;
+    searchCache.set(entries,{label:title?fold(title):"",body:fold(entries.map(e=>e.text).join("\n"))});
+  }
+  return searchCache.get(entries);
+}
+
 export function search(ws, query, source = "", kind = "", translations) {
   const term = fold(query);
   const words = term.split(/\s+/).slice(0,12);
@@ -95,10 +111,14 @@ export function search(ws, query, source = "", kind = "", translations) {
     if (kind==="combat" && !ws.state.cards[row.id]?.plan && !row.blocks.some(b=>b.kind==="combat" || b.creatures?.length)) continue;
     if (kind && kind!=="read" && kind!=="combat" && !row.blocks.some(b => b.kind === kind)) continue;
     if (!term) {hits.push({row,rank:0});continue;}
-    const notes = fold([...annotations(ws,row),...(translations?.get(row.id)??[]).map(r=>r.text)].join(" "));
-    if (!words.every(w => includesTerm(row.label,w) || includesTerm(row.body,w) || includesTerm(notes,w))) continue;
-    const rank = !term ? 0 : row.label === term || row.code === term.toUpperCase() ? 5 :
-      row.label.startsWith(term) ? 4 : row.label.includes(term) ? 3 : notes.includes(term) ? 2 : row.body.includes(term) ? 1 : 0;
+    const notes = fold(annotations(ws,row).join(" "));
+    const translated=translatedTerms(translations?.get(row.id));
+    if (!words.every(w => includesTerm(row.label,w) || includesTerm(row.body,w) || includesTerm(notes,w) ||
+      translated && includesTerm(translated.body,w))) continue;
+    const rank = row.label===term || translated?.label===term || row.code===term.toUpperCase() ? 5 :
+      row.label.startsWith(term) || translated?.label.startsWith(term) ? 4 :
+      row.label.includes(term) || translated?.label.includes(term) ? 3 : notes.includes(term) ? 2 :
+      row.body.includes(term) || translated?.body.includes(term) ? 1 : 0;
     hits.push({row,rank});
   }
   return hits.sort((a,b)=>b.rank-a.rank).map(h=>h.row);
@@ -200,6 +220,7 @@ function validate(state,parsed) {
   valid(Number.isInteger(state.party) && state.party>=1 && state.party<=20);
   for (const book of state.books) {
     valid(uuid(book.id) && !books.has(book.id) && typeof book.name === "string" && book.name.length<=100 && typeof book.enabled === "boolean");
+    valid(validShelf(book.shelf));
     books.add(book.id);
     valid(Array.isArray(book.editions) && book.editions.some(v=>v.digest === book.head));
     const earlier=new Map();
@@ -208,6 +229,7 @@ function validate(state,parsed) {
         !/[\x00-\x1f\\/:\u202a-\u202e\u2066-\u2069]/u.test(v.filename) &&
         ["md","markdown","txt","json","pdf"].includes(v.format) && v.filename.toLowerCase().endsWith("."+v.format) && Number.isFinite(v.at));
       if (v.format==="pdf") valid(layouts.includes(v.layout) && hex(v.cache));
+      valid(v.structure==null || v.format!=="pdf" && v.structure===2);
       valid(v.parent==null || earlier.has(v.parent));
       valid(v.carry==null || v.carry===true && v.format!=="pdf" && earlier.get(v.parent)===v.format);
       earlier.set(v.digest,v.format);
@@ -226,7 +248,7 @@ function validate(state,parsed) {
   valid(state.last==="" || owned.has(state.last));
   valid(state.agenda==null || typeof state.agenda==="boolean");
   valid(validTopics(state.topics,owned));
-  valid(validTranslation(state.translation,block));
+  valid(validTranslation(state.translation,block,(digest,id)=>part(digest,id)!=null));
   valid(validAlternatives(state.alternatives,owned));
   valid(state.order==null || Array.isArray(state.order) && new Set(state.order).size===state.order.length &&
     state.order.every(id=>owned.has(id) && state.cards[id]?.star));
@@ -267,6 +289,7 @@ function validate(state,parsed) {
       typeof p.reserve==="boolean" && Array.isArray(p.ids) && p.ids.length>0 && p.ids.length<=64 &&
       p.ids.every(token=>typeof token==="string" && token.length>0 && token.length<=200)));
   }
+  languageKeys(state,digests);
   return digests;
 }
 
@@ -283,10 +306,10 @@ async function unpack(state, sources, restoring=false) {
       continue;
     }
     if (typeof text !== "string" || await hash(text) !== v.digest) throw Error("Verifica di integrità della fonte fallita.");
-    parsed.set(v.digest, parseAdventure(text, v.format));
+    parsed.set(v.digest, v.format==="json"?readStructured(text,v,state):parseAdventure(text,v.format,{legacy:!v.structure}));
   }
   validate(state,parsed);
-  return index(state, parsed, sources);
+  return {...index(state, parsed, sources),languages:readVolumes(state,sources,parsed)};
 }
 
 export async function restoreNotebook(ws, copy) {
@@ -312,7 +335,7 @@ export async function openNotebook(store,campaign="") {
   const scope=campaign ? await hash(campaign) : "";
   let {rev, entries} = await store.readVersioned();
   const data = new Map(entries);
-  const state = data.has("notebook") ? data.get("notebook") : empty();
+  const state = data.has("notebook") ? structuredClone(data.get("notebook")) : empty();
   data.delete("notebook");
   const sources = Object.fromEntries(data);
   let bytes=sizeOf(sources);
@@ -331,7 +354,8 @@ export async function openNotebook(store,campaign="") {
       ws.saving = true;
       try {
         const changes = Object.entries(add).map(([key,value])=>({key,value}));
-        const added=sizeOf(add);
+        const replaced=Object.keys(add).filter(k=>Object.hasOwn(sources,k));
+        const added=sizeOf(add)-sizeOf(Object.fromEntries(replaced.map(k=>[k,sources[k]])));
         const notebookBytes=serializedSize(next);
         if (notebookBytes>8*1024*1024) throw Error("Taccuino troppo grande. Esporta la copia privata e riduci le note.");
         if (added && bytes+added>MAX_BACKUP-9*1024*1024) throw Error("Limite delle fonti raggiunto. Usa documenti più brevi o un’altra campagna.");
@@ -350,6 +374,10 @@ export async function openNotebook(store,campaign="") {
       change(next);
       const catalog = JSON.stringify(next.books) === JSON.stringify(ws.state.books) ? null : index(next, ws.parsed, sources);
       await ws.commit(next,{},catalog);
+    },
+    async commitVolumes(next,add,languages) {
+      const catalog=JSON.stringify(next.books)===JSON.stringify(ws.state.books)?{}:index(next,ws.parsed,sources);
+      await ws.commit(next,add,{...catalog,languages});
     },
     async install(source, target = "", carry = false) {
       const [book]=await ws.installAll([source],target,carry);
@@ -371,9 +399,9 @@ export async function openNotebook(store,campaign="") {
         }
         const before=book.head ? bookRows(ws,book) : [];
         const ids=assignIds(before,source.rows);
-        const pdf=format==="pdf"?{layout:source.layout,cache:source.cache}:{};
+        const layout=format==="pdf"?{layout:source.layout,cache:source.cache}:{structure:2};
         const lineage=book.head?{parent:book.head,...(carry?{carry:true}:{})}:{};
-        book.editions.push({filename,format,digest,ids,at:Date.now(),...pdf,...lineage});
+        book.editions.push({filename,format,digest,ids,at:Date.now(),...layout,...lineage});
         book.head=digest;
         book.enabled=true;
         parsed.set(digest,source.rows);

@@ -279,6 +279,25 @@ async function transfer(targetIds, amount, { slotLevel = 3, status = "applied" }
   return result;
 }
 
+const lifePriest = { initiativeCard: {characterBuild:[{classId:"chierico",level:9,subclassId:"chierico-dominio-della-vita"}]} };
+
+test("CH5f · Trasferimento di Vita cura dopo i danni e conserva i PF temporanei spesi in Annulla", async () => {
+  await resetScene([token(CASTER, 30, 40, {...lifePriest,tempHp:8}),token("dars",10,70)]);
+  await transfer(["dars"],18,{slotLevel:4});
+  assert.deepEqual([meta(CASTER).hp,meta(CASTER).tempHp || 0,meta("dars").hp],[26,0,52]);
+  await undoLast();
+  assert.deepEqual([meta(CASTER).hp,meta(CASTER).tempHp,meta("dars").hp],[30,8,10]);
+});
+
+test("CH5f · a zero conserva le conseguenze del danno. A bersaglio pieno nessuna cura personale", async () => {
+  await resetScene([token(CASTER, 8, 40, lifePriest),token("dars",10,70)]);
+  await transfer(["dars"],18);
+  assert.deepEqual([meta(CASTER).hp,meta("dars").hp],[0,51]);
+  await resetScene([token(CASTER, 30, 40, lifePriest),token("dars",70,70)]);
+  await transfer(["dars"],18);
+  assert.equal(meta(CASTER).hp,12);
+});
+
 const resistsNecrotic = { initiativeCard: { damageDefenses: { resistances: ["necrotic"] } } };
 
 test("the caster takes the whole roll and the creature chosen regains twice of it; one Undo for both", async () => {

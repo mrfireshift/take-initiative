@@ -1,9 +1,40 @@
 import { proficiencyBonusForLevel, totalCharacterLevel } from "./abilityModifiersCore.js";
 
+export const ELOQUENCE="bardo-collegio-dell-eloquenza";
+export const CONTAGIOUS=ELOQUENCE+"-ispirazione-contagiosa";
+export const UNFAILING=ELOQUENCE+"-ispirazione-infallibile";
+export const SPEECH=ELOQUENCE+"-linguaggio-universale";
+export const UNSETTLING=ELOQUENCE+"-parole-inquietanti";
+
+export function unsettlingPenalty(meta) {
+  const pills=meta?.conditions?.instances ?? meta?.conditions;
+  if (!Array.isArray(pills)) return 0;
+  let amount=0;
+  for (const effect of pills) {
+    if (effect?.active===false || effect?.effectId!==UNSETTLING) continue;
+    // Older pills and History retain the rolled condition even when choiceId is absent.
+    const value=Number(/^value-([1-9]|1[012])$/.exec(effect.choiceId)?.[1]
+      ?? /^Parole Inquietanti [−-]([1-9]|1[012])$/.exec(effect.condition)?.[1]);
+    if (value>amount) amount=value;
+  }
+  return amount;
+}
+
 export const CREATION="bardo-collegio-della-creazione";
 export const MOTE=CREATION+"-granello-di-potenziale";
 export const CREATE_ITEM=CREATION+"-compimento-della-creazione";
 export const ANIMATE_ITEM=CREATION+"-creazione-animata";
+export const DANCING_DODGE=ANIMATE_ITEM+"-schivata";
+export function dancingDodgeActive(meta) {
+  const pills=meta?.conditions?.instances ?? meta?.conditions;
+  return !!dancingSource(meta) && pills.some(c=>c?.active!==false && c?.effectId===DANCING_DODGE);
+}
+
+export function dancingSource(meta) {
+  const pills=meta?.conditions?.instances ?? meta?.conditions;
+  return Array.isArray(pills)?pills.find(c=>c?.active!==false && c?.effectId===ANIMATE_ITEM)?.sourceId || "":"";
+}
+
 export const creationMinimum=id=>id===ANIMATE_ITEM?3:2;
 export const CRESCENDO=CREATION+"-crescendo-creativo";
 
@@ -30,6 +61,18 @@ export function creationUse(feature,card,daily,slots,level,pact) {
 }
 
 export function creationFeature(feature) {
+  if (feature.id===ELOQUENCE+"-arte-oratoria") return {...feature,activation:{primary:"passiva"},
+    description:"Nelle prove di Carisma (Persuasione o Inganno) puoi considerare 10 un risultato del d20 pari o inferiore a 9."};
+  if (feature.id===UNFAILING) return {...feature,activation:{primary:"passiva"},
+    description:"Se la prova, l’attacco o il TS fallisce anche dopo aver aggiunto il tuo dado, la creatura può conservarlo."};
+  if (feature.id===CONTAGIOUS) return {...feature,
+    description:"Dopo un successo su prova, attacco o TS con il tuo dado entro 18 m, puoi usare la reazione per ispirare un’altra creatura che ti senta entro 18 m, diversa da te. In Attive scegli Trasmetti sul dado usato. Recuperi gli usi con un riposo lungo."};
+  if (feature.id===SPEECH) {
+    const description="Per un’ora le creature scelte entro 18 m comprendono ciò che dici, in qualsiasi lingua. Comprensione unidirezionale. Scegline fino al modificatore di Carisma (minimo una). Dopo il primo uso spendi uno slot.";
+    return {...feature,description,effectPlan:{...feature.effectPlan,detail:description}};
+  }
+  if (feature.id===UNSETTLING) return {...feature,description:"Spendi un dado di Ispirazione. Una creatura che vedi entro 18 m sottrae il risultato al prossimo tiro salvezza prima dell’inizio del tuo prossimo turno."};
+  if (feature.id===ANIMATE_ITEM) return {...feature,description:"Anima per un’ora un oggetto non magico entro 9 m, al massimo Grande, non indossato né trasportato. Scegli la sua pedina. Termina a 0 PF, alla tua morte o quando animi un altro oggetto. Dopo il primo uso spendi uno slot di almeno 3° livello."};
   if (feature.id===CREATE_ITEM) return {...feature,trackingMode:"active",
     description:"Crea su un sostegno adeguato entro 3 m un oggetto non magico di valore fino a 20 mo per livello da Bardo. Taglia massima Media, Grande dal 6°, Enorme dal 14°. Dura un numero di ore pari al bonus di competenza. Un nuovo uso sostituisce il precedente. Crescendo modifica valore e quantità. Dopo il primo uso spendi uno slot di almeno 2° livello."};
   if (feature.id===CRESCENDO) return {...feature,activation:{primary:"passiva"},

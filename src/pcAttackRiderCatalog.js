@@ -3,6 +3,7 @@
 // Xanathar, Tasha) and checked by test/pcAttackRiderCatalog.test.js against the catalog ids.
 // Pure: no SDK, DOM or runtime state.
 import { spellSlotMaximums } from "./spellSlotCore.js";
+import { BLESSED_STRIKES } from "./clericOptions.js";
 import { SWARM, BITES, MIGHTY } from "./rangerSwarm.js";
 import { invocationRuleId } from "./warlockOptions.js";
 import { getClassFeatureDefinition, getEnabledClassFeatures } from "./classFeatureCatalog.js";
@@ -21,7 +22,7 @@ const ONCE_PER_TURN_PER_TARGET = Object.freeze({ per: "turn", scope: "target" })
 const DIVINE_STRIKE_DICE = Object.freeze({ table: Object.freeze({ 8: "1d8", 14: "2d8" }) });
 // Divine Strike: "once on each of your turns" for every domain, whatever the Italian wording.
 const divineStrike = (domain, type) => Object.freeze({
-  id: `chierico-${domain}-colpo-divino`, label: "Colpo Divino", dice: DIVINE_STRIKE_DICE, type, limit: ONCE_PER_OWN_TURN,
+  id: `chierico-${domain}-colpo-divino`, label: "Colpo Divino", divineStrike:true, dice: DIVINE_STRIKE_DICE, type, limit: ONCE_PER_OWN_TURN,
 });
 const colossusSlayer = (id) => Object.freeze({
   id, label: "Sterminatore di Colossi", dice: Object.freeze({ fixed: "1d8" }), type: "weapon", limit: ONCE_PER_TURN,
@@ -30,6 +31,8 @@ const colossusSlayer = (id) => Object.freeze({
 
 export const PC_ATTACK_RIDERS = Object.freeze([
   Object.freeze({ id: "ladro-attacco-furtivo", label: "Attacco Furtivo", dice: Object.freeze({ catalog: true }), type: "weapon", limit: ONCE_PER_TURN }),
+  Object.freeze({id:BLESSED_STRIKES,label:"Colpi Benedetti",dice:Object.freeze({fixed:"1d8"}),
+    type:"radiant",anyAttack:true,limit:Object.freeze({per:"next-own-turn",scope:"attacker"})}),
   divineStrike("dominio-della-guerra", "weapon"),
   divineStrike("dominio-dell-inganno", "poison"),
   divineStrike("dominio-della-natura", Object.freeze({ choice: Object.freeze(["cold", "fire", "lightning"]) })),
@@ -86,14 +89,12 @@ export const PC_ATTACK_RIDERS = Object.freeze([
   Object.freeze({ id: "warlock-suppliche-occulte-punizione-occulta", label: "Punizione Occulta", dice: Object.freeze({ slot: Object.freeze({ atFirst: 2 }) }),
     type: "force", limit: ONCE_PER_TURN, slot: Object.freeze({ pact: true }),
     onHit: Object.freeze({ condition: "Prono", label: "Prono (taglia Enorme o inferiore)" }) }),
-  // C3: casters' riders on cantrips (spellOnly: never on a weapon). The catalog lists no class spell lists nor
-  // the school of every cantrip, so only Agonizing Blast is limited to its spell; for the others the label
-  // names their scope and the GM applies them where they belong.
+  // Cantrip riders. The cleric also checks the origin in the spellbook.
   Object.freeze({ id: "warlock-suppliche-occulte-deflagrazione-agonizzante", label: "Deflagrazione Agonizzante",
     dice: Object.freeze({ ability: "cha", minimum: 0 }), type: "weapon", limit: null, spellOnly: true,
     spellIds: Object.freeze(["eldritch-blast"]), spellReason: "Solo per la Deflagrazione occulta." }),
   ...["conoscenza", "luce", "tomba", "pace"].map((domain) => Object.freeze({ id: `chierico-dominio-della-${domain}-incantesimi-potenti`,
-    label: "Incantesimi Potenti (trucchetti da chierico)", dice: Object.freeze({ ability: "wis", minimum: 0 }), type: "weapon", limit: null, spellOnly: true })),
+    label: "Incantesimi Potenti (trucchetti da chierico)", potentCleric:true, dice: Object.freeze({ ability: "wis", minimum: 0 }), type: "weapon", limit: null, spellOnly: true })),
   Object.freeze({ id: "mago-scuola-di-invocazione-invocazione-potente", label: "Invocazione Potente (incantesimi di invocazione)",
     dice: Object.freeze({ ability: "int", minimum: 0 }), type: "weapon", limit: null, spellOnly: true }),
   Object.freeze({ id: "stregone-discendenza-draconica-affinita-elementale", label: "Affinità Elementale (tipo della discendenza)",
