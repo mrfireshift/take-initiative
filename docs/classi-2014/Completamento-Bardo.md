@@ -47,7 +47,7 @@ La [prova di progressione](../../test/bardProgression.test.js) verifica l’acce
 | BD4b | Completato | Valore. Ispirazione in Combattimento e Attacco Extra. |
 | BD4c | Completato | Valore. Magia da Battaglia dopo il lancio da Bardo. |
 | BD5a | Completato | Incanto. Manto di Ispirazione, PF temporanei e reazioni facoltative. |
-| BD5b | Aperto | Incanto. Esibizione Estasiante e interruzioni del fascino. |
+| BD5b | Completato | Incanto. Esibizione Estasiante e interruzioni del fascino. |
 | BD5c | Aperto | Incanto. Manto di Maestà, Comando e concentrazione. |
 | BD5d | Aperto | Incanto. Maestà Inviolabile e TS di Carisma. |
 | BD6 | Aperto | Spade. Stili, azione Attacco e Virtuosismi. |
@@ -111,3 +111,11 @@ In Attacchi, seleziona sulla mappa fino al modificatore di Carisma in creature, 
 Se il beneficiario riceve i nuovi PF può usare subito la reazione per muoversi fino alla sua velocità. Il GM indica solo chi si sposta. Il comando spende un’unica Ispirazione, registra l’azione bonus, applica i PF e segna reazione e protezione dagli attacchi di opportunità soltanto a chi si muove. Il tavolo sposta le pedine e verifica la distanza percorsa. La protezione scade alla fine del turno. Senza iniziativa si concedono i PF e si spende il dado, il movimento resta al tavolo.
 
 [Prove di selezione, reazioni, spesa, concorrenza e Annulla](../../test/bardMantle.test.js). Build e suite su entrambe le versioni. Confronto della console e delle schede nel VTT con Incanto 10, Eloquenza 15/Guerriero 5 e Ladro 11/Mago 9.
+
+## BD5b · Esibizione Estasiante
+
+Dopo almeno un minuto, il GM risolve i TS Saggezza al tavolo. La scheda e la console consentono di spendere l’uso anche se tutti superano il tiro. Si selezionano solo i fallimenti fra gli umanoidi che hanno visto e sentito tutta l’esibizione. Il plugin verifica il limite di Carisma, la portata di 18 m, le condizioni, le immunità e il tipo quando noto. Chi supera il TS non riceve alcuna etichetta. Si recupera l’uso con il riposo breve o lungo.
+
+Il fascino dura un’ora e si interrompe individualmente per danno o per un attacco registrato del Bardo contro il soggetto, anche mancato. Il DM interrompe l’effetto se l’umanoide vede il Bardo attaccare o danneggiare un alleato. Resta al tavolo l’interpretazione della reazione del pubblico.
+
+[Prove di selezione, spesa e fine del fascino](../../test/bardPerformance.test.js). Suite e build sulle due versioni. Nel VTT confronto di Incanto 10, Eloquenza 15/Guerriero 5 e Ladro 11/Mago 9. Verificati CD, due fallimenti e un solo uso consumato.

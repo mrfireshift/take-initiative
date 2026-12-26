@@ -3,7 +3,7 @@ import { warlockPact } from "./warlockPact.js";
 import { STROKE, strokeCheck } from "./rogueLuck.js";
 import { PROTECT, INVEST, REBUKE, pactIntervention } from "./warlockLinks.js";
 import { camouflagePill } from "./rangerCamouflage.js";
-import { COMBAT_INSPIRATION, COUNTERCHARM, silenced } from "./bardSongs.js";
+import { COMBAT_INSPIRATION, COUNTERCHARM, PERFORMANCE, silenced } from "./bardSongs.js";
 import { SUPERIOR_INSPIRATION, superiorInspiration } from "./bardInspiration.js";
 import { VIGILANT, WATCHERS_WILL } from "./paladinWatchers.js";
 import { oathCapstone, capstoneUse, legendReaction } from "./paladinCapstone.js";
@@ -14,7 +14,7 @@ import { CONQUERING, CONQUEROR } from "./paladinConquest.js";
 import { ABJURE, ANGEL, abjureNote } from "./paladinVengeance.js";
 import { SENTINEL, VINES, ELDER } from "./paladinAncients.js";
 import { NIMBUS } from "./paladinAura.js";
-import { turnsCreatures, checkTurnedTargets, paladinSpellDC } from "./paladinTurning.js";
+import { turnsCreatures, checkTurnedTargets, paladinSpellDC, oathTargetType } from "./paladinTurning.js";
 import { SACRED_WEAPON, consecrate } from "./sacredWeapon.js";
 import { layOnHandsRemovals } from "./paladinCleanse.js";
 import { DIVINE_SENSE, divinePresence, paladinTargetType } from "./paladinSense.js";
@@ -554,7 +554,7 @@ async function resolveTargetIds(sourceId, feature, requestedTargetIds, character
     throw classFeatureError("target-too-many", "", targeting.maxTargets);
   }
 
-  if((feature.id===WATCHERS_WILL || feature.id===PSYCHIC_WHISPERS || ["turn-undead","turn-creatures"].includes(feature.runtimeSupport?.adapter))
+  if((feature.id===PERFORMANCE || feature.id===WATCHERS_WILL || feature.id===PSYCHIC_WHISPERS || ["turn-undead","turn-creatures"].includes(feature.runtimeSupport?.adapter))
     && resolvedIds.some(id=>!valid.includes(id))) throw new Error("Un bersaglio non è più disponibile. Ricontrolla la selezione.");
   if (targeting.rangeMeters) {
     const [dpiValue, scale, sourceBounds, targetBounds] = await Promise.all([
@@ -3735,7 +3735,7 @@ export async function activateClassFeature({
     };
   }
   if (!featureOverride && (adapter === "turn-undead" || adapter === "turn-creatures" ||
-    (feature.id===CONQUERING && mode==="no-targets"))) {
+    ([CONQUERING,PERFORMANCE].includes(feature.id) && mode==="no-targets"))) {
     const prepared = adapter === "turn-undead"
       ? prepareTurnUndeadFeatureActivation({
         feature,
@@ -3821,6 +3821,22 @@ export async function activateClassFeature({
     const others=resolvedTargetIds.length-1;
     if (cha==null && others>1) throw new Error("Indica il modificatore di Carisma per scegliere più di una creatura.");
     if (others>Math.max(1,cha??1)) throw new Error("Troppe creature oltre al Paladino. Limite di Carisma (minimo 1).");
+  }
+  if (feature.id===PERFORMANCE && feature.trackingMode==="active") {
+    const limit=Math.max(1,abilityModifier(profile.abilityModifiers,"cha")??1);
+    if (resolvedTargetIds.length>limit) throw new Error("Troppi umanoidi. Limite di Carisma (minimo 1).");
+    const {hasEffectiveCondition}=await import("./conditionRulesCore.js");
+    const {pcAttackTargetConditionImmune}=await import("./pcAttackCore.js");
+    const selected=await OBR.scene.items.getItems(resolvedTargetIds);
+    if (selected.length!==resolvedTargetIds.length) throw new Error("Ricontrolla la selezione.");
+    for (const target of selected) {
+      const type=oathTargetType(target);
+      if (type && type!=="humanoid") throw new Error("L’esibizione affascina solo umanoidi.");
+      const conditions=conditionInstancesForMeta(target.metadata?.[META_KEY]);
+      if (["Accecato","Assordato"].some(name=>hasEffectiveCondition(conditions,name)))
+        throw new Error("Seleziona chi ha visto e sentito l’intera esibizione.");
+      if (pcAttackTargetConditionImmune(target,"Affascinato",sourceItem)) throw new Error("Bersaglio immune al fascino.");
+    }
   }
   if (feature.id===CONQUERING && feature.trackingMode==="active") {
     const {pcAttackTargetConditionImmune}=await import("./pcAttackCore.js");
@@ -4340,7 +4356,7 @@ export async function activateClassFeature({
     ).catch(error=>console.warn("[samurai] concentrazione",error));
   }
   const showRogue = !panacheFailed && !studyFailed && (feature.id !== SPELL_THIEF || feature.trackingMode === "active");
-  if (!classFeatureMutation.duplicate && showRogue && !resistedTwist && !escapedVines && !immuneAbjuration && !(feature.id===CONQUERING && choiceId==="no-targets") && isMatchedClassFeatureVisual(feature.id) && !isSilentFeatureChoice(feature.id, activation.instance?.choiceId || choiceId)) {
+  if (!classFeatureMutation.duplicate && showRogue && !resistedTwist && !escapedVines && !immuneAbjuration && !([CONQUERING,PERFORMANCE].includes(feature.id) && choiceId==="no-targets") && isMatchedClassFeatureVisual(feature.id) && !isSilentFeatureChoice(feature.id, activation.instance?.choiceId || choiceId)) {
     void emitActivationVisual({
       featureId: feature.id,
       sourceId: sourceItem.id,
