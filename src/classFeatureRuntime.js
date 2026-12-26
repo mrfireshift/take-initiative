@@ -4699,7 +4699,7 @@ export async function activateClassFeature({
 // automatic: ended by the plugin in reaction to another entry (classFeatureAuraController.js), not by the GM. Its History
 // entry is undone with the one before it (history.js).
 export async function deactivateClassFeature(sourceId, instanceId, { automatic = false, voluntary = false,
-  keepCompanion="", combatArmor=false, mote=null, sceneEpoch=currentSceneEpoch() } = {}) {
+  keepCompanion="", combatArmor=false, mote=null, suggestion=null, sceneEpoch=currentSceneEpoch() } = {}) {
   const [sourceItem] = await OBR.scene.items.getItems([sourceId]);
   if (!sourceItem) throw classFeatureError("source-not-found");
   const currentState = getClassFeatureState(sourceItem);
@@ -4740,6 +4740,26 @@ export async function deactivateClassFeature(sourceId, instanceId, { automatic =
       if (next) bonus={next};
     } else bonus = monkBonusPlan(sourceItem,turn,id===WHISPER_MANTLE?id+"-end":id);
     if (bonus?.reason) throw new Error(bonus.reason);
+  }
+  let thought=null;
+  if (suggestion) {
+    const current=await currentTurnState();
+    turn=current.state;
+    const active=activeClassFeatureInstances(currentState,current.round).find(i=>i.instanceId===instanceId && i.featureId===READ_THOUGHTS);
+    const target=parentItems.find(row=>row.id===active?.targetIds?.[0]);
+    const feature=getEnabledClassFeatures(getInitiativeCard(sourceItem)).find(f=>f.id===READ_THOUGHTS);
+    if (!active || !feature || !target || !conditionInstancesForMeta(target.metadata?.[META_KEY])
+      .some(c=>c.active!==false && c.parentEffectId===instanceId && c.effectId===READ_THOUGHTS))
+      throw new Error("La lettura non è più attiva.");
+    if (suggestion.focus!==visionFocus(sourceMeta[CONC_META_KEY])) throw new Error("La concentrazione è cambiata.");
+    await resolveTargetIds(sourceId,{...feature,targeting:{...feature.targeting,rangeMeters:9}},[target.id]);
+    const next=classActionTurn(sourceItem,turn,READ_THOUGHTS);
+    if (next) bonus={next};
+    const {thoughtSuggestion}=await import("./clericKnowledge.js");
+    const guard=(meta,keys)=>Object.fromEntries(keys.map(k=>[k,{mode:"assert",expected:metadataFieldExpectation(meta,k)}]));
+    thought={operations:thoughtSuggestion(sourceItem,target,turn,createInstanceId()),
+      fields:guard(sourceMeta,[CONC_META_KEY,"conditions","initiativeCard"]),
+      check:{id:target.id,fields:guard(target.metadata[META_KEY],["conditions","initiativeCard"])}};
   }
   let moteUpdates=[];
   if (mote) {
@@ -4805,6 +4825,7 @@ export async function deactivateClassFeature(sourceId, instanceId, { automatic =
   for (const entry of removedEntries) {
     if (entry.featureId===MAJESTY) operations.push({type:"concentration:break",casterIds:[sourceId],reference:entry.instanceId});
   }
+  if (thought) operations.push(...thought.operations);
   if (moteUpdates.length) operations.push({type:"hp:set",updates:moteUpdates});
   if (armor) operations.push(...armor.operations);
   if (frenzyAdditions.length) {
@@ -4816,7 +4837,7 @@ export async function deactivateClassFeature(sourceId, instanceId, { automatic =
   const mutation = await runEffectsMutation(operations, {
     sceneEpoch,
     kind: "class-feature",
-    label: mote ? (mote.mode==="save"?"Granello · PF temporanei":"Granello · tuono") : armor ? "Ispirazione in Combattimento · CA" : "Capacità terminata",
+    label: thought ? "Lettura del Pensiero · Suggestione" : mote ? (mote.mode==="save"?"Granello · PF temporanei":"Granello · tuono") : armor ? "Ispirazione in Combattimento · CA" : "Capacità terminata",
     ...(bonus || armor ? {sceneMetadataPreconditions:["round","current"].map(field=>({key:STATE_KEY,field,value:turn[field]}))} : {}),
     ...(automatic ? {
       history: { kind: "class-feature", label: "Capacità terminata", payload: { automaticConsequence: true } },
@@ -4825,6 +4846,7 @@ export async function deactivateClassFeature(sourceId, instanceId, { automatic =
     metadataPatches: [{
       id: sourceId,
       fields: {
+        ...thought?.fields,
         ...(removedEntries.some(i=>i.featureId===RANGER_COMPANION) ? {rangerCompanion:{
           mode:keepCompanion?"assert":"set",value:null,expected:metadataFieldExpectation(sourceMeta,"rangerCompanion")}} : {}),
         ...(bonus ? {pcAttackState:{mode:"set",expected:metadataFieldExpectation(sourceMeta,"pcAttackState"),
@@ -4835,7 +4857,7 @@ export async function deactivateClassFeature(sourceId, instanceId, { automatic =
           expected: metadataFieldExpectation(sourceMeta, CLASS_FEATURE_STATE_FIELD),
         },
       },
-    },...(armor?[armor.check]:[])],
+    },...(armor?[armor.check]:[]),...(thought?[thought.check]:[])],
   });
   requireAppliedEffectsMutation(mutation);
   await refreshConditionLabels(itemIds);

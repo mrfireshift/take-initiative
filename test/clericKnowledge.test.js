@@ -1,11 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {cleanup,reset,token,meta,history,sdk} from "../test-support/sharedHpHarness.js";
+import {cleanup,reset,token,meta,history,sdk,items} from "../test-support/sharedHpHarness.js";
 import {currentSceneEpoch} from "../src/sceneEpoch.js";
 import {ID} from "../src/constants.js";
 import {VISIONS,READ_THOUGHTS,CLERIC_CHANNEL} from "../src/clericOptions.js";
 import {getClassFeatureDefinition} from "../src/classFeatureCatalog.js";
-const {activateClassFeature,shortRestClassFeatureResources,resetClassFeatureResources,takeGroupRest}=await import("../src/classFeatureRuntime.js");
+const {activateClassFeature,deactivateClassFeature,shortRestClassFeatureResources,resetClassFeatureResources,takeGroupRest}=await import("../src/classFeatureRuntime.js");
 test.after(cleanup);
 const turn=(round=1)=>sdk.scene.setMetadata({[ID+"/state"]:{order:["c","a"],current:0,round}});
 const read=mode=>activateClassFeature({sourceId:"c",featureId:READ_THOUGHTS,mode,targetIds:["a"]});
@@ -51,6 +51,51 @@ test("CH6b · Annulla e riposo di gruppo del Chierico tolgono l’esclusione",as
   assert.ok(meta("c").readThoughtsExcluded?.length);
   await takeGroupRest({sourceIds:["c"],longRest:true});
   assert.ok(!meta("c").readThoughtsExcluded);
+});
+
+const suggest=(instanceId,focus="")=>deactivateClassFeature("c",instanceId,{suggestion:{focus}});
+test("CH6c · Suggestione termina la lettura, nessun altro TS o slot, una sola azione e Annulla",async()=>{
+  await reading();
+  const {instance}=await read("failed");
+  await assert.rejects(suggest(instance.instanceId),/zione già usata/);
+  const resources=structuredClone(meta("c").classFeatureState.resources);
+  await turn(2);
+  await assert.rejects(suggest(instance.instanceId,"vecchia"),/concentrazione/);
+  await suggest(instance.instanceId);
+  assert.deepEqual(meta("c").classFeatureState.resources,resources);
+  assert.equal(meta("c").classFeatureState.instances.length,0);
+  assert.equal(meta("c").pcAttackState.monkTurn.actionFeature,READ_THOUGHTS);
+  assert.equal(Object.values(meta("c")[conc])[0].spellId,"suggestion");
+  assert.equal(meta("a")[spells][0].turns,4800);
+  assert.deepEqual(meta("a").conditions.instances.filter(c=>c.active!==false).map(c=>c.effectId),["suggestion-compelled"]);
+  await assert.rejects(suggest(instance.instanceId),/attiva/);
+  await history.undoHistoryThrough((await history.getHistoryEntries()).at(-1).id,{sceneEpoch:currentSceneEpoch()});
+  assert.equal(meta("c").classFeatureState.instances[0].instanceId,instance.instanceId);
+  assert.equal(Object.values(meta("c")[conc] || {}).length,0);
+  assert.ok(meta("a").conditions.instances.some(c=>c.effectId===READ_THOUGHTS));
+});
+
+test("CH6c · entro 18 m si legge, oltre 9 m non si lancia Suggestione",async()=>{
+  await reading();
+  items.find(i=>i.id==="c").position={x:0,y:0};
+  items.find(i=>i.id==="a").position={x:900,y:0};
+  const {instance}=await read("failed");
+  await turn(2);
+  await assert.rejects(suggest(instance.instanceId));
+  assert.equal(meta("c").classFeatureState.instances[0].instanceId,instance.instanceId);
+  items.find(i=>i.id==="a").position={x:100,y:0};
+  await suggest(instance.instanceId);
+});
+test("CH6c · scadenza e sordità impediscono il lancio",async()=>{
+  await reading();
+  const {instance}=await read("failed");
+  await turn(2);
+  meta("a").conditions.instances.push({id:"deaf",condition:"Assordato",type:"manual",active:true});
+  await assert.rejects(suggest(instance.instanceId),/sentirti/);
+  meta("a").conditions.instances.pop();
+  await turn(11);
+  await assert.rejects(suggest(instance.instanceId),/attiva/);
+  assert.equal(meta("c").classFeatureState.instances[0].instanceId,instance.instanceId);
 });
 
 const domain="chierico-dominio-della-conoscenza";

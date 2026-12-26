@@ -59,7 +59,7 @@ Suddividere i lotti in parti verificabili quando una meccanica coinvolge più fl
 | CH5f | Completato | Trasferimento di Vita. |
 | CH6a | Completato | Conoscenze Secolari e Visioni del Passato. |
 | CH6b | Completato | Lettura del Pensiero, TS e immunità. |
-| CH6c | Aperto | Passaggio dalla lettura a Suggestione. |
+| CH6c | Completato | Passaggio dalla lettura a Suggestione. |
 | CH6d | Aperto | Natura. Charme, comandi e reazione. |
 | CH6e | Aperto | Inganno. Benedizione, invisibilità e duplicati. |
 | CH7 | Aperto | Guerra, Tempesta e Luce. Azioni, reazioni, danni, resistenze e aure. |
@@ -166,3 +166,9 @@ Benedizioni della Conoscenza rimane sulla scheda del giocatore. Conoscenze Secol
 Dalla scheda o dalla console si indica l’esito del TS Saggezza su una creatura visibile entro 18 m. Il DM verifica la linea di vista. Entrambi gli esiti consumano l’azione e un uso di Incanalare Divinità. Un fallimento attiva la lettura per dieci round. Se il bersaglio supera il tiro il Chierico non può ripetere il tentativo su quella creatura fino al proprio riposo lungo. L’esclusione usa l’identità del personaggio se presente, altrimenti il token. Il contenuto dei pensieri rimane al tavolo.
 
 [Prove di archivio, Annulla e riposi individuali e di gruppo](../../test/clericKnowledge.test.js), suite e build di entrambe le versioni. Prova VTT del TS superato con conferma di azione, costo e blocco. Confrontate le tre schede.
+
+## CH6c · Suggestione da Lettura del Pensiero
+
+Dalla lettura attiva, il Chierico usa un’azione per lanciare [Suggestione](https://dnd5e.wikidot.com/spell:suggestion) sullo stesso bersaglio entro 9 m. Non occorrono slot, un altro uso di Incanalare o un secondo tiro salvezza. Il comando verifica azione, durata, portata, percezione e immunità note e avvisa se occorre sostituire la concentrazione. Comprensione, ragionevolezza, completamento e danni causati dal gruppo rimangono al tavolo come nel lancio ordinario. La scheda indica anche la meditazione per Visioni del Passato.
+
+[Prove di portata, costo, scadenza, sordità e Annulla](../../test/clericKnowledge.test.js), suite e build delle due versioni. Prova VTT dal TS fallito al lancio in Attive il round successivo. Verificati fine della lettura, effetto e concentrazione, schede multiclasse.

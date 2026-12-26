@@ -193,7 +193,7 @@ import { primalForms } from "./rangerPrimalBeast.js";
 import { primalDead } from "./rangerPrimalDeath.js";
 import { companionOrdersFor, autonomousCompanion } from "./rangerCommands.js";
 import { companionSave, COMPANION as RANGER_COMPANION, TRAINING as BEAST_TRAINING, FURY as BEAST_FURY } from "./rangerCompanion.js";
-import { dancingOrderPlan, monkBonusPlan } from "./monkTurn.js";
+import { classActionTurn, dancingOrderPlan, monkBonusPlan } from "./monkTurn.js";
 import { creatureCanReact } from "./reactionCandidatesCore.js";
 import { oathCapstone, fifthSlot, legendReaction } from "./paladinCapstone.js";
 import { unsettlingBlocker } from "./bardInspiration.js";
@@ -2162,6 +2162,12 @@ function classFeatureButton(label, title, operation, message, disabled = false) 
   return button;
 }
 
+function canSuggest(actor,turn) {
+  if (!actor || astralState(actor).blocked) return false;
+  try { classActionTurn(actor,turn,READ_THOUGHTS); return true; }
+  catch { return false; }
+}
+
 function danceControls(copy,instance) {
   let signature="",revision=0;
   const refresh=async items=>{
@@ -4044,6 +4050,16 @@ function renderClassFeatures() {
             finally { check.disabled=false; }
           });
           copy.append(check,result);
+        }
+        if (isGM && feature?.id===READ_THOUGHTS && canSuggest(item,featureTurn)) {
+          const focus=visionFocus(currentMeta?.[ID+"/concentration"]);
+          const sourceId=item.id;
+          row.append(classFeatureButton("Suggestione · azione","Bersaglio visibile entro 9 m che ti sente e comprende. Senza slot.",
+            async()=>{
+              if (focus && await askValue({title:"Suggestione",subject:"Termini la concentrazione attuale.",action:"Lancia"})===null)
+                throw {cancelled:true};
+              return deactivateClassFeature(sourceId,instance.instanceId,{suggestion:{focus}});
+            },"Suggestione in concentrazione."));
         }
         if (isGM && feature?.id===ETHEREAL)
           row.append(classFeatureButton("Rientra · azione","Termina la forma prima della fine del turno",
@@ -8376,8 +8392,10 @@ function subscribeToSceneStateChanges() {
       (dancingOrderPlan(item,featureTurn)?.next.turnKey!==dancingOrderPlan(item,next)?.next.turnKey ||
         inspirationBlocker(item,featureTurn)!==inspirationBlocker(item,next) ||
         countercharmBlocker(item,featureTurn)!==countercharmBlocker(item,next));
+    const readingChanged=item && getClassFeatureState(item).instances.some(i=>i.featureId===READ_THOUGHTS) &&
+      canSuggest(item,featureTurn)!==canSuggest(item,next);
     featureTurn=next;
-    if (nextRound === currentRoundValue && !bonusChanged && !inspirationChanged) {
+    if (nextRound === currentRoundValue && !bonusChanged && !inspirationChanged && !readingChanged) {
       for (const copy of $("classFeatureActive")?.querySelectorAll(".class-feature-active-copy") || [])
         void copy.refreshDance?.();
       return;
