@@ -1,3 +1,11 @@
+export const CREATION="bardo-collegio-della-creazione";
+export const MOTE=CREATION+"-granello-di-potenziale";
+export function creationFeature(feature) {
+  if (feature.id!==MOTE) return feature;
+  return {...feature,activation:{primary:"passiva"},trackedResourcePoolIds:[],resourceCosts:[],
+    description:"Puoi accompagnare il dado con un granello. Su una prova il destinatario può ritirarlo e scegliere. Su un attacco il granello può infliggere danni da tuono. Su un TS dà PF temporanei. Dura quanto il dado."};
+}
+
 export const EXTRA_BARD="bardo-incantesimi-aggiuntivi";
 export const MAGICAL_INSPIRATION="bardo-ispirazione-magica";
 export const BARD_VERSATILITY="bardo-versatilita-bardica";

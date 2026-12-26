@@ -3,7 +3,7 @@ import { warlockPact } from "./warlockPact.js";
 import { STROKE, strokeCheck } from "./rogueLuck.js";
 import { PROTECT, INVEST, REBUKE, pactIntervention } from "./warlockLinks.js";
 import { camouflagePill } from "./rangerCamouflage.js";
-import { MAGICAL_INSPIRATION, magicDieNote } from "./bardOptions.js";
+import { MOTE, MAGICAL_INSPIRATION, magicDieNote } from "./bardOptions.js";
 import { WHISPER_MANTLE, shadowCount, shadowPool, TERROR, SHADOW_LORE, WHISPER_BLADES, whisperBladeBlock } from "./bardWhispers.js";
 import { FLOURISH } from "./bardSwords.js";
 import { COMBAT_INSPIRATION, COUNTERCHARM, PERFORMANCE, MAJESTY, UNBREAKABLE, silenced } from "./bardSongs.js";
@@ -2102,11 +2102,13 @@ function featureWithEloquenceInfallibleReminder(feature, profile) {
   const magic=enabled.some(f=>f.id===MAGICAL_INSPIRATION);
   const valor=feature.id===BARDIC_INSPIRATION_FEATURE_ID && enabled.some(f=>f.id===COMBAT_INSPIRATION);
   const keep=eloquenceInfallibleEnabled(profile);
-  if (!magic && !valor && !keep) return feature;
+  const mote=enabled.some(f=>f.id===MOTE);
+  if (!magic && !valor && !keep && !mote) return feature;
   // The condition detail is limited to 240 characters, including optional uses.
   const detail=["Dopo il d20 e prima dell’esito di prova, attacco o TS.",
     keep && "Se il tiro fallisce conserva il dado.",
     valor && "Anche sui danni di un’arma o, con reazione, sulla CA contro un attacco.",
+    mote && "Granello facoltativo · prova, ritira e scegli. Attacco, tuono. TS, PF temporanei.",
     magic && magicDieNote].filter(Boolean).join(" ");
   return {...feature,effectPlan:{...feature.effectPlan,detail}};
 }
@@ -4498,7 +4500,7 @@ export async function activateClassFeature({
 // automatic: ended by the plugin in reaction to another entry (classFeatureAuraController.js), not by the GM. Its History
 // entry is undone with the one before it (history.js).
 export async function deactivateClassFeature(sourceId, instanceId, { automatic = false, voluntary = false,
-  keepCompanion="", combatArmor=false, sceneEpoch=currentSceneEpoch() } = {}) {
+  keepCompanion="", combatArmor=false, mote=null, sceneEpoch=currentSceneEpoch() } = {}) {
   const [sourceItem] = await OBR.scene.items.getItems([sourceId]);
   if (!sourceItem) throw classFeatureError("source-not-found");
   const currentState = getClassFeatureState(sourceItem);
@@ -4540,6 +4542,38 @@ export async function deactivateClassFeature(sourceId, instanceId, { automatic =
     } else bonus = monkBonusPlan(sourceItem,turn,id===WHISPER_MANTLE?id+"-end":id);
     if (bonus?.reason) throw new Error(bonus.reason);
   }
+  let moteUpdates=[];
+  if (mote) {
+    const active=removedEntries.find(i=>i.instanceId===instanceId);
+    const card=getInitiativeCard(sourceItem);
+    const recipient=parentItems.find(i=>i.id===active?.targetIds?.[0]);
+    if (combatArmor || !recipient || active.featureId!==BARDIC_INSPIRATION_FEATURE_ID ||
+        !getEnabledClassFeatures(card).some(f=>f.id===MOTE)) throw new Error("Granello non disponibile.");
+    const die=resolveClassFeatureResourceDie(CLASS_FEATURE_RESOURCE_POOL_BY_ID.get(BARDIC_INSPIRATION_POOL_ID),card.characterBuild);
+    if (!Number.isInteger(mote.roll) || mote.roll<1 || mote.roll>inspirationDieFaces(die))
+      throw new Error("Indica il risultato del "+die+".");
+    if (mote.mode==="save") {
+      const cha=abilityModifier(card.abilityModifiers,"cha");
+      if (cha==null) throw new Error("Indica il modificatore di Carisma del Bardo.");
+      const meta=recipient.metadata[META_KEY];
+      if (!Number.isFinite(meta.hp) || !(meta.hpMax>0)) throw new Error("Verifica i PF di chi usa il dado.");
+      const change=calculateQuickHPChange({mode:QUICK_HP_MODES.TEMP,value:Math.max(1,mote.roll+cha),
+        hp:meta.hp,hpMax:meta.hpMax,tempHp:meta.tempHp});
+      if (change.changed) moteUpdates.push({itemId:recipient.id,hp:change.afterHP,hpMax:change.hpMax,tempHp:change.afterTempHp,
+        hpIntent:{mode:QUICK_HP_MODES.TEMP,amount:change.requested,eventId:instanceId},
+        expectedHP:metadataFieldExpectation(meta,"hp"),expectedHPMax:metadataFieldExpectation(meta,"hpMax")});
+    } else if (mote.mode==="attack") {
+      const {isBossActionCreature}=await import("./bossActionExecutionCore.js");
+      const ids=[...new Set(mote.targetIds || [])];
+      if (!ids.length) throw new Error("Seleziona chi ha fallito il TS o usa Dado speso senza danni.");
+      for (const id of ids) {
+        const target=sceneItems.find(i=>i.id===id);
+        if (!target || !isBossActionCreature(target)) throw new Error("Seleziona solo le creature che hanno fallito il TS.");
+        moteUpdates.push(...wildDamage(target,mote.roll,"thunder",instanceId));
+        if (!itemIds.includes(id)) itemIds.push(id);
+      }
+    } else throw new Error("Uso del Granello non disponibile.");
+  }
   let armor=null;
   if (combatArmor) {
     const active=removedEntries.find(i=>i.instanceId===instanceId);
@@ -4572,6 +4606,7 @@ export async function deactivateClassFeature(sourceId, instanceId, { automatic =
   for (const entry of removedEntries) {
     if (entry.featureId===MAJESTY) operations.push({type:"concentration:break",casterIds:[sourceId],reference:entry.instanceId});
   }
+  if (moteUpdates.length) operations.push({type:"hp:set",updates:moteUpdates});
   if (armor) operations.push(...armor.operations);
   if (frenzyAdditions.length) {
     operations.push({
@@ -4582,7 +4617,7 @@ export async function deactivateClassFeature(sourceId, instanceId, { automatic =
   const mutation = await runEffectsMutation(operations, {
     sceneEpoch,
     kind: "class-feature",
-    label: armor ? "Ispirazione in Combattimento · CA" : "Capacità terminata",
+    label: mote ? (mote.mode==="save"?"Granello · PF temporanei":"Granello · tuono") : armor ? "Ispirazione in Combattimento · CA" : "Capacità terminata",
     ...(bonus || armor ? {sceneMetadataPreconditions:["round","current"].map(field=>({key:STATE_KEY,field,value:turn[field]}))} : {}),
     ...(automatic ? {
       history: { kind: "class-feature", label: "Capacità terminata", payload: { automaticConsequence: true } },
@@ -4623,12 +4658,12 @@ export const KEPT_DIE_SPENT_LABELS = Object.freeze({
 
 // The GM confirms that the creature used the die: the same end as "Termina", plus its own clip.
 // No roll, no result and no refund; a die kept after a failure (Ispirazione Infallibile) is simply not confirmed.
-export async function spendBardicInspirationDie(sourceId, instanceId, {combatArmor=false}={}) {
+export async function spendBardicInspirationDie(sourceId, instanceId, {combatArmor=false,mote=null}={}) {
   const [sourceItem] = await OBR.scene.items.getItems([sourceId]);
   const active = getClassFeatureState(sourceItem).instances.find((entry) => entry.instanceId === instanceId);
   if (!KEPT_DIE_SPENT_LABELS[active?.featureId]) throw new Error("Questa capacità è già terminata.");
   const sceneEpoch = currentSceneEpoch();
-  const removal = await deactivateClassFeature(sourceId, instanceId, {combatArmor,sceneEpoch});
+  const removal = await deactivateClassFeature(sourceId, instanceId, {combatArmor,mote,sceneEpoch});
   const eventId = `${instanceId}:spent`;
   void emitMatchedClassFeatureVisual({
     featureId: active.featureId,

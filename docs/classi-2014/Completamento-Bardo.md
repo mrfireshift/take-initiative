@@ -57,7 +57,7 @@ La [prova di progressione](../../test/bardProgression.test.js) verifica l’acce
 | BD7b | Completato | Sussurri. Parole di Terrore e Conoscenze dell’Ombra. |
 | BD7c | Completato | Sussurri. Manto di Sussurri. |
 | BD8a | Completato | Opzioni di Tasha. Lista ampliata, Ispirazione Magica e Versatilità Bardica. |
-| BD8b | Aperto | Creazione. Granello di Potenziale. |
+| BD8b | Completato | Creazione. Granello di Potenziale. |
 | BD8c | Aperto | Creazione. Compimento e Crescendo Creativo. |
 | BD8d | Aperto | Creazione Animata. Slot, durata e comando. |
 | BD9 | Aperto | Eloquenza. Conservazione e trasmissione del dado, reazioni, usi e slot. |
@@ -199,3 +199,12 @@ Le tre opzioni si abilitano separatamente d’accordo con il GM. I profili esist
 - Al 4°, 8°, 12°, 16° e 19° Versatilità Bardica permette di sostituire un trucchetto nel libro o cambiare un’abilità con Maestria sulla scheda personale. Nessuna registrazione separata delle abilità.
 
 [Prove di accesso e lista](../../test/bardSpells.test.js) e [dado del Valore](../../test/bardInspirationTurn.test.js). Suite e build sulle due versioni. Confronto nel VTT con Sapienza 6, Eloquenza 14/Mago 6 e Ladro 11/Mago 9. Verificati Comando e le tre opzioni isolate sul primo personaggio.
+
+## BD8b · Granello di Potenziale
+
+La concessione del dado continua a costare una sola Ispirazione. Il granello è facoltativo. La riga del dado ricevuto permette al GM di confermare la spesa semplice, compreso l’eventuale nuovo tiro sulla prova, o di inserire il risultato fisico per uno dei due effetti.
+
+- Sul TS il destinatario riceve il tiro più il modificatore di Carisma del Bardo in PF temporanei, almeno 1. Si conserva un totale precedente più alto.
+- Sul tiro per colpire, anche se manca, chi usa il dado sceglie quali creature visibili entro 1,5 m dal bersaglio tentano il TS di Costituzione. Il GM seleziona sulla mappa solo chi ha fallito. Il tuono applica il valore del dado e le difese di ciascuno. Se nessuno fallisce basta «Dado speso».
+
+Un solo Annulla ripristina sia il dado sia i PF coinvolti. [Prove](../../test/bardInspirationTurn.test.js) di annullamento, limiti del dado, selezione, resistenza e altri collegi. Suite e build sulle due versioni. Nel VTT confronto della scheda del destinatario e spesa del d8 sul TS con 7 PF temporanei, senza un secondo addebito.

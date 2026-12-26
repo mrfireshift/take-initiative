@@ -194,9 +194,10 @@ import { companionSave, COMPANION as RANGER_COMPANION, TRAINING as BEAST_TRAININ
 import { monkBonusPlan } from "./monkTurn.js";
 import { creatureCanReact } from "./reactionCandidatesCore.js";
 import { oathCapstone, fifthSlot, legendReaction } from "./paladinCapstone.js";
+import { MOTE } from "./bardOptions.js";
 import { WHISPER_MANTLE, shadowCount, shadowPool, TERROR, SHADOW_LORE, whisperNote } from "./bardWhispers.js";
 import { GUARD as SWORD_GUARD } from "./bardSwords.js";
-import { COMBAT_INSPIRATION, COUNTERCHARM, MANTLE, MAJESTY, UNBREAKABLE, PERFORMANCE, performanceNote } from "./bardSongs.js";
+import { bardSpellDC, COMBAT_INSPIRATION, COUNTERCHARM, MANTLE, MAJESTY, UNBREAKABLE, PERFORMANCE, performanceNote } from "./bardSongs.js";
 import { countercharmBlocker, inspirationBlocker, SUPERIOR_INSPIRATION, superiorInspiration } from "./bardInspiration.js";
 import { VIGILANT } from "./paladinWatchers.js";
 import { vigilantRebuke, legendReroll } from "./classFeatureRuntime.js";
@@ -4107,8 +4108,30 @@ function renderClassFeatures() {
           spent.className = "class-feature-spent";
           spent.textContent = spentLabel;
           spent.disabled = classFeatureMutating;
+          let moteRequest=null;
+          if (feature.id===BARDIC_INSPIRATION_FEATURE_ID && enabled.some(f=>f.id===MOTE)) {
+            const controls=document.createElement("div");
+            controls.className="class-feature-special-controls";
+            const mode=selectControl([["","Solo dado"],["save","TS · PF temporanei"],["attack","Attacco · tuono"]]);
+            mode.setAttribute("aria-label","Granello di Potenziale");
+            const roll=document.createElement("input");
+            roll.type="number";roll.min="1";roll.placeholder=bardicInspirationDie;
+            roll.setAttribute("aria-label","Risultato del dado");
+            roll.style.width="62px";
+            const note=document.createElement("small");
+            const refresh=()=>{
+              roll.hidden=!mode.value;
+              note.hidden=mode.value!=="attack";
+              note.textContent="TS Costituzione CD "+(bardSpellDC(profile)??"da verificare")+". Seleziona i fallimenti tra il bersaglio e le creature visibili scelte entro 1,5 m da lui.";
+              spent.textContent=mode.value?"Applica":"Dado speso";
+            };
+            mode.addEventListener("change",refresh);refresh();
+            controls.append(mode,roll,note);copy.appendChild(controls);
+            moteRequest=async()=>mode.value ? {mode:mode.value,roll:Number(roll.value),
+              targetIds:mode.value==="attack"?await OBR.player.getSelection():[]} : null;
+          }
           spent.addEventListener("click", () => void runClassFeatureMutation(
-            () => spendBardicInspirationDie(item.id, instance.instanceId),
+            async () => spendBardicInspirationDie(item.id, instance.instanceId,{mote:await moteRequest?.()}),
             `${spentLabel}.`,
           ));
           row.appendChild(spent);

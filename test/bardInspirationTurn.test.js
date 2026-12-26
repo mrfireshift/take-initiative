@@ -27,6 +27,64 @@ const uses=()=>meta("b").classFeatureState?.resources?.[pool]?.current;
 const undo=async()=>history.undoHistoryThrough((await history.getHistoryEntries()).at(-1).id,{sceneEpoch:currentSceneEpoch()});
 const condition=(id,name)=>{meta(id).conditions={instances:name?[{condition:name,id:"status",active:true}]:[]};};
 
+const potential=async(cha=3)=>{
+  await setup(5);
+  const card=meta("b").initiativeCard;
+  card.characterBuild[0].subclassId="bardo-collegio-della-creazione";
+  card.abilityModifiers.cha=cha;
+  const result=await grant("a");
+  return (mode,roll,targetIds=[])=>spendBardicInspirationDie("b",result.instance.instanceId,{mote:{mode,roll,targetIds}});
+};
+const held=()=>meta("a").conditions?.instances?.some(c=>c.effectId===die);
+
+test("BD8b · il Granello sul TS aggiunge PF temporanei una volta, minimo uno, Annulla ripristina il dado",async()=>{
+  for (const [cha,previous,after] of [[3,0,7],[-4,0,1],[3,12,12]]){
+    const spend=await potential(cha);
+    meta("a").tempHp=previous;
+    const before=uses();
+    await assert.rejects(spend("save",9),/d8/);
+    await spend("save",4);
+    assert.equal(meta("a").tempHp,after);
+    assert.ok(!held());
+    assert.equal(uses(),before);
+    await undo();
+    assert.equal(meta("a").tempHp??0,previous);
+    assert.ok(held());
+  }
+});
+
+test("BD8b · tuono sui fallimenti scelti, difese per creatura e un solo Annulla",async()=>{
+  const spend=await potential();
+  const hp=meta("other").hp;
+  meta("other").initiativeCard={damageDefenses:{resistances:["thunder"]}};
+  await assert.rejects(spend("attack",7,[]),/Seleziona/);
+  await assert.rejects(spend("attack",7,["far","missing"]),/Seleziona/);
+  assert.ok(held());
+  await spend("attack",7,["other","far","other"]);
+  assert.equal(meta("other").hp,hp-3);
+  assert.equal(meta("far").hp,hp-7);
+  assert.equal(meta("a").hp,hp);
+  assert.ok(!held());
+  await assert.rejects(spend("attack",7,["other"]),/terminata/);
+  await undo();
+  assert.ok(held());
+  assert.equal(meta("other").hp,hp);
+  assert.equal(meta("far").hp,hp);
+});
+
+test("BD8b · il Granello si usa sul dado, senza un secondo comando sulla scheda",async()=>{
+  const {classFeatureIsReferenceOnly}=await import("../src/classFeatureCore.js");
+  const {MOTE}=await import("../src/bardOptions.js");
+  assert.ok(classFeatureIsReferenceOnly(getClassFeatureDefinition(MOTE)));
+});
+
+test("BD8b · niente Granello senza Collegio della Creazione",async()=>{
+  await setup();
+  const {instance}=await grant("a");
+  await assert.rejects(spendBardicInspirationDie("b",instance.instanceId,{mote:{mode:"save",roll:3}}),/Granello/);
+  assert.ok(held());
+});
+
 test("BD8a · Ispirazione Magica sul dado consegnato, senza duplicare la risorsa del Valore",async()=>{
   for(const on of [false,true]){
     await setup(6);
