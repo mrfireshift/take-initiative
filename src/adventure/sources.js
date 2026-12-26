@@ -1,4 +1,5 @@
 import { prepareSource, restoreNotebook, MAX_BACKUP } from "./workspace.js";
+import { LANGUAGE_FILE, LANGUAGE_LIMIT } from "./languageVolumes.js";
 import { previewChanges,showChanges } from "./review.js";
 import { PDF_LIMIT,pdfRows } from "./pdfLayout.js";
 import { MAX_SOURCE, sourceFragment } from "./import.js";
@@ -58,12 +59,13 @@ export function library(app) {
       } catch(e) {if (!abort.signal.aborted) {dismiss();throw e;}}
       return;
     }
-    if (file.size > (restore ? MAX_BACKUP : MAX_SOURCE)) throw Error(restore?"Copia superiore a 88 MiB.":"Limite di 8 MiB per documento.");
+    const candidate=!restore && !target && /\.json$/i.test(file.name);
+    if (file.size > (restore ? MAX_BACKUP : candidate?LANGUAGE_LIMIT:MAX_SOURCE)) throw Error(restore?"Copia superiore a 88 MiB.":candidate?"Limite di 24 MiB per una raccolta di traduzioni.":"Limite di 8 MiB per documento.");
     const text=await readText(file);
-    if(!restore && !target && /\.json$/i.test(file.name) && text.slice(0,200).includes("ti-private-translations")){
+    if(candidate && (text.slice(0,200).includes("ti-private-translations") || text.slice(0,200).includes(LANGUAGE_FILE))){
       let data;
       try {data=JSON.parse(text.replace(/^\uFEFF/,""));} catch {throw Error("File JSON non leggibile.");}
-      if(data?.type==="ti-private-translations"){
+      if(data?.type==="ti-private-translations" || data?.type===LANGUAGE_FILE){
         if(!ws.state.books.length)throw Error("Importa prima i documenti originali e poi le traduzioni.");
         return app.translations.addFile(data,file.name);
       }

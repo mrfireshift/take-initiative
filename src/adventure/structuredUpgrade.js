@@ -36,7 +36,7 @@ export function readStructured(text,edition,state) {
     if (plan?.digest===digest && plan.index!==-1) plan.index=move(plan.source,plan.index);
   }
   for (const ref of state.translation?.entries??[]) {
-    if (ref.digest===digest) ref.index=move(ref.id,ref.index);
+    if (ref.digest===digest && ref.index!==-1) ref.index=move(ref.id,ref.index);
   }
   edition.structure=2;
   return rows;

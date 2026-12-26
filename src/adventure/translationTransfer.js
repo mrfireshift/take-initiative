@@ -5,6 +5,7 @@ import { segment,canTranslate } from "./translationCore.js";
 import { reading } from "./reading.js";
 import { validTranslation, savedFor, translationKey, checkSettings } from "./translationRecords.js";
 import { accepts } from "./editions.js";
+import { volumeFor } from "./languageVolumes.js";
 
 const type="ti-private-translations";
 const active=(r,options)=>options.from===r.source && options.to===r.target;
@@ -14,7 +15,7 @@ function exact(ws,section,r,prefs) {
   if(!section?.book.enabled || section.old || !accepts(section,r.digest) || !active(r,prefs))return;
   const block=section.blocks[r.index];
   const own=r.own?reading(ws,section,r.index)?.text:undefined;
-  if(r.own?own==null:!canTranslate(block,"all"))return;
+  if(r.own?own==null:r.edited ? !block && r.index!==-1 : !canTranslate(block,"all"))return;
   try{
     const item=segment(section,r.index,prefs,ws.state.topics,own);
     if(item.ref.input===r.input && (r.edited || item.ref.terms===r.terms))return item;
@@ -49,10 +50,21 @@ export function translationIndex(ws,prefs) {
 
 export function translatedSearch(ws,prefs) {
   const out=new Map();
-  for(const [id,entries] of translationIndex(ws,prefs)){
-    const section=ws.rows.get(id);
-    const visible=entries.filter(r=>r.own?prefs.personal:canTranslate(section.blocks[r.index],prefs.scope));
-    if(visible.length)out.set(id,visible);
+  const saved=translationIndex(ws,prefs);
+  for(const section of ws.current){
+    if(!section.book.enabled)continue;
+    const parallel=volumeFor(ws,section.digest,prefs)?.rows[section.index];
+    const personal=[],visible=new Map();
+    for(const entry of saved.get(section.id)??[]){
+      if(entry.own){if(prefs.personal)personal.push(entry);}
+      else if(prefs.scope==="all" || section.blocks[entry.index]?.kind==="read")visible.set(entry.index,entry);
+    }
+    if(parallel)for(const [n,text] of parallel.entries()){
+      const index=n-1;
+      if(!text || visible.get(index)?.edited || (prefs.scope!=="all" && section.blocks[index]?.kind!=="read"))continue;
+      visible.set(index,{index,text,target:prefs.to,volume:true});
+    }
+    if(visible.size || personal.length)out.set(section.id,[...visible.values(),...personal]);
   }
   return out;
 }
@@ -65,7 +77,7 @@ export function exportTranslations(ws) {
     const ordinal=String(ws.rows.get(id).index);
     for(const r of rows){
       const {edited,text,digest,index,source,target,own,input,terms,engine}=r;
-      entries.push({id:ordinal,edited,text,digest,index,source,target,own,input,terms,engine});
+      entries.push({id:ordinal,edited,text,digest,index,source,target,own,input,terms,engine,...(index===-1?{heading:true}:{})});
     }
   }
   if(!entries.length)throw Error("Nessuna traduzione compatibile con le edizioni attive.");
@@ -73,8 +85,9 @@ export function exportTranslations(ws) {
 }
 
 export function planTranslations(ws,file) {
+  const ordinal=(_,id)=>/^(0|[1-9]\d{0,3})$/.test(id);
   if(file?.type!==type || file.schema!==1 ||
-      !validTranslation(file,(_,id,i)=>/^(0|[1-9]\d{0,3})$/.test(id) && Number.isSafeInteger(i) && i>=0)){
+      !validTranslation(file,(d,id,i)=>ordinal(d,id) && Number.isSafeInteger(i) && i>=0,ordinal)){
     throw Error("File di traduzioni non valido. Usa il file privato esportato da Traduci.");
   }
   const state=ws.state.translation;

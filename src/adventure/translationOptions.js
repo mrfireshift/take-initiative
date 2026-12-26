@@ -48,7 +48,7 @@ export function translationOptions({ws,prefs,available,saved,showSaved,hide,star
     el("details","lexicon",el("summary","","Glossario del GM"+(terms.value?" · "+terms.value.split("\n").length:"")),
       hint("Un nome per riga per conservarlo. Usa = per imporre una traduzione. Restano protetti codici, dadi, cifre e nomi dei personaggi seguiti."),
       el("label","field","Termini per questa traduzione",terms)),
-    !selection && transferOptions(ws,accept));
+    !selection && transferOptions(ws,accept,get));
   const abort=button("Interrompi",()=>controller?.abort());
   abort.hidden=true;
   const progress=(percent,label,commit=false)=>{
@@ -118,7 +118,7 @@ export function translationOptions({ws,prefs,available,saved,showSaved,hide,star
     hint(selection?"Traduzione locale temporanea sul dispositivo del GM. Il testo e le impostazioni qui scelte non verranno salvati.":
       "Il browser traduce sul dispositivo del GM. Le fonti, le scelte e le note restano separate. Controlla la resa prima di leggere ad alta voce."),
     fields,ready,actions,
-    !selection && hint("Mentre leggi, traduce anche le sezioni che apri. Salva i brani che vuoi ritrovare. Tabelle, schede, note ed esiti rimangono invariati."),
+    !selection && hint("La traduzione mentre leggi riguarda i paragrafi delle sezioni che apri. I volumi importati comprendono anche titoli, tabelle e schede. Note ed esiti restano nella tua lingua."),
     hasAgenda && hint("Prepara scaletta salva solo i brani da leggere, inclusi quelli collegati e le sottosezioni delle tappe di solo indice. Le tue correzioni hanno precedenza."));
   modal.classList.add("translation-options");
   guardDraft(modal,()=>terms.value!==prefs.glossary);

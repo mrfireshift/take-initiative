@@ -82,8 +82,9 @@ function renderTable(lines,cell) {
   return el("div","grid-wrap",table);
 }
 
-function printBlock(app,section,block,part,base) {
-  const {text,kind}=block;
+function printBlock(app,section,block,base,text=block.text) {
+  const {kind}=block;
+  const part=el("div","table-text");
   const fragment=str=>paragraph(app,section,block,str,base);
   if (kind==="table") part.append(renderTable(text.split("\n"),fragment));
   else if (text.startsWith("|") || text.includes("\n|")) {
@@ -94,7 +95,8 @@ function printBlock(app,section,block,part,base) {
       else {table();if (line.trim()) part.append(fragment(line));}
     }
     table();
-  } else part.append(fragment(text));
+  } else return fragment(text);
+  return part;
 }
 
 function editMark(app,base,source,index,mark) {
@@ -103,9 +105,9 @@ function editMark(app,base,source,index,mark) {
   field.value=mark?.label || source.blocks[index].text.split("\n")[0].slice(0,60);
   const save=button("Salva richiamo",async()=>{
     await app.edit(base.id,c=>markPassage(c,base,source,index,field.value));
-    dismiss();status("Richiamo salvato · "+(base.code||base.title));
+    dismiss();status("Richiamo salvato · "+(base.code||app.translations.title(base)));
   },"primary","bookmark");
-  const modal=dialog("Richiamo GM · "+(base.code||base.title),el("small","origin",origin(source)+" › "+source.title),
+  const modal=dialog("Richiamo GM · "+(base.code||app.translations.title(base)),el("small","origin",origin(app,source)+" › "+app.translations.title(source)),
     el("div","sample",source.blocks[index].text.slice(0,210)),el("label","field","Titolo breve",field),
     hint("Si apre sopra il testo della sezione. Resta fuori dalla lettura ad alta voce."),
     row(save,mark && button("Rimuovi",async()=>{await app.edit(base.id,c=>c.marks.splice(mark.number,1));dismiss();})));
@@ -121,14 +123,14 @@ export function reminderButton(app,base,mark,quick=false) {
   const open=()=>{
     const block=source?.blocks[index];
     const detail=el("div","card-details");
-    if (mark.active) printBlock(app,source,block,detail,base);
+    if (mark.active) detail.append(printBlock(app,source,block,base,app.translations.text(source,index)));
     const review=!mark.active && source?.book.enabled && reviewBlock(app.ws,source,mark.digest,index);
     const available=review?.index>=0 && !base.old && !highlights(app.ws,base).some(m=>
       m.active && m.id===source.id && m.index===review.index);
     if (review?.old) {
       detail.append(el("small","origin",source.book.name+" · Edizione del richiamo"),
         el("div","prose",review.old.text));
-      if (available) detail.append(hint("Un solo paragrafo corrispondente in "+origin(source)+" › "+source.title+
+      if (available) detail.append(hint("Un solo paragrafo corrispondente in "+origin(app,source)+" › "+app.translations.title(source)+
         " · Paragrafo "+(review.index+1)+". Controlla il contesto prima di ricollegarlo."));
     }
     const jump=()=>{
@@ -145,8 +147,8 @@ export function reminderButton(app,base,mark,quick=false) {
         target?.classList.add("target");
       }
     };
-    dialog((quick?(base.code||base.title)+" · ":"")+mark.label,
-      mark.active ? el("small","origin",origin(source)+" › "+source.title) :
+    dialog((quick?(base.code||app.translations.title(base))+" · ":"")+mark.label,
+      mark.active ? el("small","origin",origin(app,source)+" › "+app.translations.title(source)) :
       hint("Richiamo sospeso. Verifica la fonte e l’edizione."),
       (mark.active || !!review?.old) && detail,row(
         available && button("Ricollega richiamo",async()=>{
@@ -161,7 +163,7 @@ export function reminderButton(app,base,mark,quick=false) {
         mark.active ? button("Modifica",()=>editMark(app,base,source,index,mark),"","pen") :
           button("Rimuovi",async()=>{await app.edit(base.id,c=>c.marks.splice(mark.number,1));dismiss();})));
   };
-  return button(mark.label,open,mark.active?"":"alert","bookmark",mark.active?origin(source):"Richiamo sospeso");
+  return button(mark.label,open,mark.active?"":"alert","bookmark",mark.active?origin(app,source):"Richiamo sospeso");
 }
 
 function reminders(app,base,panel) {
@@ -179,8 +181,8 @@ function content(app,section,base,onlyRead=false,compare=false) {
     if (compare) return;
     for (const join of joins.filter(j=>j.active && j.after===after)) {
       const {source,index}=join;
-      const tag=button(origin(source)+" · "+source.title,()=>app.navigate(base,"compare",source.id),"inline","link");
-      const cue=join.cue||contextBefore(source,index)?.text;
+      const tag=button(origin(app,source)+" · "+app.translations.title(source),()=>app.navigate(base,"compare",source.id),"inline","link");
+      const cue=join.cue||(contextBefore(source,index) && app.translations.text(source,index-1));
       const part=el("section","block read joined",row(el("strong","tag grow",tag),
         tool("pen","Cambia collegamento",()=>includeDialog(app,base,story,source,index,join))),
         cue && el("aside","cue",el("strong","tag","Condizione · GM"),el("div","prose",cue)),
@@ -201,12 +203,13 @@ function content(app,section,base,onlyRead=false,compare=false) {
     if (onlyRead) {
       const before=contextBefore(section,i);
       if (before && !reading(app.ws,section,i-1)) node.append(el("aside","cue",
-        el("strong","tag","Contesto · GM"),el("div","prose",before.text)));
+        el("strong","tag","Contesto · GM"),el("div","prose",app.translations.text(section,i-1))));
     }
     const {text}=block;
     const kind=edit?"read":block.kind;
     if (kind==="heading") {
-      const heading=el("h3","subheading",text);
+      const heading=el("h3","subheading",app.translations.text(section,i));
+      heading.title=text;
       heading.dataset.block=i;
       node.append(heading);continue;
     }
@@ -222,12 +225,12 @@ function content(app,section,base,onlyRead=false,compare=false) {
     if (!compare && !section.old && adaptable(kind)) {
       part.append(tool("pen",kind==="read"?"Adatta la lettura":"Segna come testo da leggere",()=>customize(app,section,i),"adapt"));
     }
-    if (kind==="stats" && app.query && fold(text).includes(fold(app.query))) part.open=true;
+    if (kind==="stats" && app.query && (fold(text).includes(fold(app.query)) || fold(app.translations.text(section,i)).includes(fold(app.query)))) part.open=true;
     if (edit) {
       if (edit.text) {const own=el("div","prose");marked(own,edit.text,app.query);part.append(own);}
-      if (!onlyRead) part.append(el("details","original",el("summary","","Originale · "+origin(section)),paragraph(app,section,block,block.text,base)));
-    } else printBlock(app,section,block,part,base);
-    if (!edit?.skip) app.translations.register(part,section,i,edit?.text,value=>paragraph(app,section,block,value,base));
+      if (!onlyRead) part.append(el("details","original",el("summary","","Originale · "+origin(app,section)),paragraph(app,section,block,block.text,base)));
+    } else part.append(printBlock(app,section,block,base));
+    if (!edit?.skip) app.translations.register(part,section,i,edit?.text,value=>printBlock(app,section,block,base,value));
     if (kind==="read" && compare && section.id!==story.id) {
       const joined=joins.find(j=>j.active && j.id===section.id && j.index===i);
       part.append(button(joined?"Nella lettura":"Aggiungi alla lettura",()=>includeDialog(app,base,story,section,i,joined),
@@ -241,11 +244,11 @@ function content(app,section,base,onlyRead=false,compare=false) {
     const children=childrenOf(app.ws,section);
     if (children.length) node.append(el("nav","children",el("h3","subheading","In questa sezione"),
       ...children.map(r=>{
-        const link=button(r.title,()=>app.navigate(r),"jump");
+        const link=button(app.translations.title(r),()=>app.navigate(r),"jump");
         const count=readyReadings(app.ws,r);
         if (!count) return link;
         const label=count===1?"1 brano":count+" brani";
-        const voice=button(label,()=>app.navigate(r,"voice"),"quick-read","voice","Solo da leggere · "+r.title);
+        const voice=button(label,()=>app.navigate(r,"voice"),"quick-read","voice","Solo da leggere · "+app.translations.title(r));
         voice.setAttribute("aria-label",voice.title+" · "+label);
         return el("div","section-links",link,voice);
       })));
@@ -254,7 +257,7 @@ function content(app,section,base,onlyRead=false,compare=false) {
   return node;
 }
 
-const origin = section => section.book.name + (section.page?" · p. "+section.page:section.line?" · riga "+section.line:"") +
+const origin = (app,section) => app.translations.bookName(section.book) + (section.page?" · p. "+section.page:section.line?" · riga "+section.line:"") +
   (section.book.editions.length>1?" · ed. "+(section.book.editions.findIndex(v=>v.digest===section.digest)+1):"");
 
 export function notebook(app,base,field="note") {
@@ -276,7 +279,7 @@ export function notebook(app,base,field="note") {
       status("Appunti salvati");
     } finally {save.disabled=false;}
   },"primary","check");
-  const pop=dialog("Appunti · "+base.title,...inputs.map(({label,area})=>el("label","field",label,area)),
+  const pop=dialog("Appunti · "+app.translations.title(base),...inputs.map(({label,area})=>el("label","field",label,area)),
     row(save,hint("Ctrl+Invio · Solo GM")));
   const key=e=>{if ((e.ctrlKey||e.metaKey)&&e.key==="Enter") save.click();};
   pop.onkeydown=key;
@@ -293,8 +296,8 @@ function manualMatch(app,base) {
   field.setAttribute("aria-label","Cerca sezione da confrontare");
   const list=el("div","manual");
   function paint() {
-    const hits=search(app.ws,field.value).filter(r=>r.id!==base.id).slice(0,40);
-    list.replaceChildren(...hits.map(r=>button(r.title+" · "+origin(r),()=>{dismiss();app.navigate(base,"compare",r.id);},"jump")));
+    const hits=search(app.ws,field.value,"","",app.translations.searchIndex()).filter(r=>r.id!==base.id).slice(0,40);
+    list.replaceChildren(...hits.map(r=>button(app.translations.title(r)+" · "+origin(app,r),()=>{dismiss();app.navigate(base,"compare",r.id);},"jump")));
     if (!hits.length) list.append(hint("Nessuna sezione trovata."));
   }
   field.oninput=paint;
@@ -323,8 +326,8 @@ function compare(app,base,other) {
   const link=matches.find(m=>m.row.id===target.id);
   if (matches.length>1 || matches[0] && matches[0].row.id!==target.id) {
     const options=el("div","alternatives");
-    for (const m of matches) options.append(button(m.row.title,()=>app.navigate(base,"compare",m.row.id,false),
-      target.id===m.row.id?"active":"","",m.reason+" · "+origin(m.row)));
+    for (const m of matches) options.append(button(app.translations.title(m.row),()=>app.navigate(base,"compare",m.row.id,false),
+      target.id===m.row.id?"active":"","",m.reason+" · "+origin(app,m.row)));
     head.prepend(options);
   }
   const forget=async()=>{
@@ -353,9 +356,9 @@ function compare(app,base,other) {
     actions.append(tool("book","Vedi fonte originale",()=>showSource(ws,section),"source-open"));
     const body=content(app,section,base,false,true);
     body.tabIndex=0;
-    body.setAttribute("aria-label",origin(section)+" · "+section.title);
-    const col=el("div","compare-column",el("div","compare-heading",el("small","origin",origin(section)),
-      el("h3","",section.title),actions),body);
+    body.setAttribute("aria-label",origin(app,section)+" · "+app.translations.title(section));
+    const col=el("div","compare-column",el("div","compare-heading",el("small","origin",origin(app,section)),
+      el("h3","",app.translations.title(section)),actions),body);
     pair.append(col);
   }
   return el("div","comparison",head,pair);
@@ -403,12 +406,12 @@ export function reader(app,panel,base,location) {
     for (const name of [...base.trail].reverse()) {
       const parent=edition.ids.slice(0,before).reverse().map(id=>ws.rows.get(id)).find(r=>r?.title===name);
       if(crumbs.childNodes.length) crumbs.prepend("  ›  ");
-      crumbs.prepend(parent?button(name,()=>app.navigate(parent),"inline"):name);
+      crumbs.prepend(parent?button(app.translations.title(parent),()=>app.navigate(parent),"inline"):name);
       if (parent) before=parent.index;
     }
   }
-  const heading=el("div","reader-head",row(button(origin(base),()=>showSource(ws,base),"origin grow source-title","book","Vedi fonte originale"),prev,next,star),
-    crumbs,el("h2","",base.title));
+  const heading=el("div","reader-head",row(button(origin(app,base),()=>showSource(ws,base),"origin grow source-title","book","Vedi fonte originale"),prev,next,star),
+    crumbs,app.translations.titleNode(base));
   if (base.old) heading.append(hint("Edizione precedente · verifica il nuovo riferimento."));
   const tabs=el("nav","tabs");
   const tab=(view,text,glyph)=>button(text,()=>app.navigate(base,view),location.view===view?"active":"",glyph);
@@ -457,7 +460,7 @@ export function reader(app,panel,base,location) {
   for (const [k,d] of choices) {
     if (d.status==="review" || d.status==="suspended") panel.append(el("p","alert",k+" · "+(d.status==="review"?"Nuova edizione da verificare.":"Fonte sospesa.")+
       (location.view==="voice"?" Lettura in pausa.":" Mostro la base.")));
-    else if (d.row.id!==base.id) panel.append(button(k+" · "+origin(d.row)+" › "+d.row.title,()=>app.navigate(base,"compare",d.row.id),"choice"));
+    else if (d.row.id!==base.id) panel.append(button(k+" · "+origin(app,d.row)+" › "+app.translations.title(d.row),()=>app.navigate(base,"compare",d.row.id),"choice"));
   }
   const active=story.row;
   const revisit=(section,prior)=>button("Rivedi lettura",()=>reviewReadings(app,base,section,prior),"","book");
@@ -486,9 +489,9 @@ export function reader(app,panel,base,location) {
   }
   if (alternatives.length && story.row===base && alternatives[0].row!==combat.row && location.view!=="voice") {
     const first=alternatives[0];
-    panel.append(button(first.row.book.name+" · "+first.row.title,()=>app.navigate(base,"compare",first.row.id),"suggest","link",first.reason));
+    panel.append(button(app.translations.bookName(first.row.book)+" · "+app.translations.title(first.row),()=>app.navigate(base,"compare",first.row.id),"suggest","link",first.reason));
   }
   panel.append(content(app,story.row,base,location.view==="voice"));
   if (past && !past.pending && location.view==="read") panel.append(revisit(active,past));
-  if (step(1)) panel.append(button("Avanti · "+step(1).title,()=>app.navigate(step(1)),"next","next"));
+  if (step(1)) panel.append(button("Avanti · "+app.translations.title(step(1)),()=>app.navigate(step(1)),"next","next"));
 }

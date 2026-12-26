@@ -105,7 +105,7 @@ export function protect(text,terms=[],block={},prefs) {
 }
 
 export function segment(section,index,prefs,topics=[],personal) {
-  const block=section.blocks[index];
+  const block=index===-1 && personal==null ? {text:section.title,kind:"heading"} : section.blocks[index];
   if(section.old || !block)throw Error("Sezione non disponibile.");
   const text=personal??block.text;
   const terms=checkSettings(prefs);
@@ -114,7 +114,7 @@ export function segment(section,index,prefs,topics=[],personal) {
   }
   const mask=protect(text,terms,block,prefs);
   const ref={id:section.id,digest:section.digest,index,source:prefs.from,target:prefs.to,own:personal!=null,
-    input:sourceHash(text),terms:mask.terms,engine:"browser-1"};
+    input:sourceHash(text),terms:mask.terms,engine:"browser-1",...(index===-1?{heading:true}:{})};
   return {ref,section,text,mask};
 }
 

@@ -224,6 +224,17 @@ dialog.encounter {width:min(640px,96%);grid-template-columns:minmax(0,1fr)}
 .translated-tools {margin-top:5px}
 .translated-tools button {border-color:transparent}
 .translated-tools .grow {font-weight:600}
+.with-volume {position:relative}
+.switch-language {min-height:24px;padding:2px 6px;font-size:var(--obrt-type-secondary);color:var(--bright)}
+.edit-title {vertical-align:middle;margin-left:6px;opacity:.65}
+.table-text .prose + .prose {margin-top:5px}
+.table-text .grid-wrap {margin:8px 0}
+@media (hover:hover) {
+  .volume-tools {position:absolute;bottom:-13px;right:4px;padding:0 3px 0 7px;z-index:2;
+    background:var(--paper);border:1px solid var(--edge);border-radius:8px;opacity:0;pointer-events:none}
+  .with-volume:is(:hover,:focus-within)>.volume-tools {opacity:1;pointer-events:auto}
+  .volume-tools .grow {flex-basis:auto}
+}
 dialog.translation-options,.translation-fields {grid-template-columns:minmax(0,1fr)}
 .translation-fields {padding:0;margin:0;display:grid;gap:10px;border:0;min-width:0}
 .language-pair {display:grid;grid-template-columns:minmax(0,1fr) 28px minmax(0,1fr);align-items:end;gap:5px}

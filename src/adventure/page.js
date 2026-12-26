@@ -75,21 +75,21 @@ function mount(ws) {
     },"more"));
     for (const [offset,r] of hits.slice(first,limit).entries()) {
       if (last!==r.book.id && !source && !stars) {
-        results.append(el("h3","group",r.book.name));
+        results.append(el("h3","group",app.translations.bookName(r.book)));
         last=r.book.id;
       }
-      const parent=r.trail[0] ?? "";
+      const parent=r.parents?.length?app.translations.title(ws.rows.get(r.parents[0])):r.trail[0]??"";
       if (!stars && parent && parent!==lastParent && (query || filter || first)) results.append(el("small","path",parent));
-      lastParent=parent||r.title;
+      lastParent=parent||app.translations.title(r);
       const active=r.id===current;
       const item=button("",()=>result(r),"entry"+(r.depth===1?" chapter":"")+(active?" current":""));
       const card=ws.state.cards[r.id];
-      const title=el("span","entry-title",r.title);
+      const title=el("span","entry-title",app.translations.title(r));
       item.title=[r.book.name,...r.trail,r.title].join(" › ");
       const locate=!r.old && card?.locations?.some(p=>!p.review);
       item.append(row(title,!stars&&card?.star&&icon("star"),(!stars||query)&&locate&&icon("pin")));
       if (active) item.setAttribute("aria-current",r.id===location?.id?"page":"location");
-      if (stars) item.append(el("small","origin",r.book.name));
+      if (stars) item.append(el("small","origin",app.translations.bookName(r.book)));
       if (r.old) item.append(el("small","alert","Edizione precedente"));
       else if (query || (stars && card?.note && !card.marks?.length)) {
         const str=excerpt(ws,r,query,query?app.translations.searchIndex():undefined);
@@ -187,14 +187,14 @@ function mount(ws) {
     const filters=row(count,tool("add","Aggiungi fonte",()=>sources.pick()));
     side.replaceChildren(filters);
     if (!stars) {
-      const books=ws.state.books.filter(b=>b.enabled).map(b=>[b.id,b.name]);
+      const books=ws.state.books.filter(b=>b.enabled).map(b=>[b.id,app.translations.bookName(b)]);
       side.append(select("Filtra per fonte",[["","Tutte le fonti"],...books],source,v=>{source=v;refreshIndex();}),
         select("Filtra per contenuto",[["","Tutte le sezioni"],["read","Da leggere"],["combat","Incontri"],["secret","Segreti"],["stats","Statistiche"],["lore","Lore"],["profile","Personaggi"]],
           filter,v=>{filter=v;refreshIndex();}));
       if (!query && !filter && ws.current.length>80) {
         const chapters=ws.current.filter(r=>r.book.enabled && (!source || r.book.id===source) && r.trail.length===0);
         if (chapters.length>1) side.append(select("Vai al capitolo",[["","Vai al capitolo…"],
-          ...chapters.map(r=>[r.id,r.title+(books.length>1&&!source?" · "+r.book.name:"")])],"",v=>{if(v)navigate(ws.rows.get(v));}));
+          ...chapters.map(r=>[r.id,app.translations.title(r)+(books.length>1&&!source?" · "+app.translations.bookName(r.book):"")])],"",v=>{if(v)navigate(ws.rows.get(v));}));
       }
     }
     side.append(results);
