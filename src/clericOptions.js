@@ -17,6 +17,13 @@ export function destroyLimit(card) {
   return level>=17 ? 4 : level>=14 ? 3 : level>=11 ? 2 : level>=8 ? 1 : level>=5 ? 0.5 : null;
 }
 
+import { classSpellDC } from "./abilityModifiersCore.js";
+
+export const READ_THOUGHTS="chierico-dominio-della-conoscenza-incanalare-divinita-lettura-del-pensiero";
+export function thoughtSave(card) {
+  const dc=classSpellDC(card,"wis");
+  return "Una creatura visibile entro 18 m. TS Saggezza"+(dc?" CD "+dc:"")+". Se supera il tiro non puoi riprovare su di lei fino al tuo riposo lungo.";
+}
 export const VISIONS="chierico-dominio-della-conoscenza-visioni-del-passato";
 export const visionFocus=concentration=>Object.values(concentration || {}).map(row=>row.instanceId || row.spellId || row.name).sort().join("|");
 export const PRESERVE_LIFE="chierico-dominio-della-vita-incanalare-divinita-preservare-vita";

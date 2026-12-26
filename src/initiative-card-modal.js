@@ -161,7 +161,7 @@ import { syncRangerCompanion } from "./classFeatureRuntime.js";
 import { UA_AWARE, awarenessPanel } from "./rangerRevisedAwareness.js";
 import { revisedAwarenessReport } from "./classFeatureRuntime.js";
 import { rangerSpellStatus, revisedSpellChange } from "./rangerSpells.js";
-import { VISIONS, visionFocus, PRESERVE_LIFE, CLERIC_HARNESS, INTERVENTION, automaticIntervention } from "./clericOptions.js";
+import { READ_THOUGHTS, thoughtSave, VISIONS, visionFocus, PRESERVE_LIFE, CLERIC_HARNESS, INTERVENTION, automaticIntervention } from "./clericOptions.js";
 import { clericSpellStatus } from "./clericSpells.js";
 import { bardSpellStatus } from "./bardSpells.js";
 import { paladinSpellStatus } from "./paladinSpells.js";
@@ -3361,6 +3361,17 @@ function buildTurnCreaturesControls(feature, { legacyTurnUndead = false } = {}) 
 
   const note = document.createElement("small");
   note.textContent = turningNote(feature.id,profile) || "Seleziona le creature che hanno fallito il TS Saggezza.";
+  if (feature.id===READ_THOUGHTS) {
+    note.textContent=thoughtSave(profile);
+    controls.append(note);
+    if (remaining!==0) for (const [mode,label] of [["failed","TS fallito"],["passed","TS superato"]]) {
+      controls.append(classFeatureButton(label,"Consuma un uso di Incanalare Divinità",async()=>{
+        const targetIds=await classFeatureSelectionTargetIds(feature);
+        return activateClassFeature({sourceId:item.id,featureId:feature.id,targetIds,mode});
+      },mode==="failed"?"Lettura del Pensiero attiva.":"Bersaglio immune fino al riposo lungo."));
+    }
+    return controls;
+  }
   if (feature.id===PERFORMANCE) note.textContent=performanceNote(profile);
   const whisper=[TERROR,SHADOW_LORE].includes(feature.id);
   if (whisper) note.textContent=whisperNote(feature.id,profile);
@@ -4752,7 +4763,7 @@ function renderClassFeatures() {
             appendFeatureControl(buildUnsettlingWordsControls(feature));
           } else if (adapter === "turn-undead") {
             appendFeatureControl(buildTurnUndeadControls(feature));
-          } else if (adapter === "turn-creatures" || [CONQUERING,PERFORMANCE,TERROR,SHADOW_LORE].includes(feature.id)) {
+          } else if (adapter === "turn-creatures" || [CONQUERING,PERFORMANCE,TERROR,SHADOW_LORE,READ_THOUGHTS].includes(feature.id)) {
             appendFeatureControl(buildTurnCreaturesControls(feature));
           } else if (adapter === "universal-speech") {
             appendFeatureControl(buildUniversalSpeechControls(feature));

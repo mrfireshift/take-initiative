@@ -4,6 +4,7 @@
 // - resources: classFeatureState.resources of the token (spell slots, Pact slots, class and feat resources);
 // - tempHp: the temporary hit points (meta.tempHp);
 // - phantomTrinkets: individual soul trinkets, including those left behind. An empty list means all are gone.
+// - readThoughtsExcluded: successful saves against this cleric until its next long rest;
 // - redemptionExcluded: creatures excluded from Emissary of Redemption until a long rest;
 // - rageSaveDC: the DC reached after using Relentless Rage, until the next rest;
 // - deathSaves: the death save tally (meta.deathSaves);
@@ -26,7 +27,7 @@ export const ACTOR_STATE_ARCHIVE_SECTION = "state";
 // The active spells a token holds, inside its plugin metadata (spells.js).
 const SPELLS_FIELD = `${ID}/spells`;
 // The fields of the token's plugin metadata whose change may change the state.
-export const ACTOR_STATE_META_FIELDS = Object.freeze([CLASS_FEATURE_STATE_FIELD, "phantomTrinkets", "rangerCompanion", "redemptionExcluded", "rageSaveDC", "tempHp", DEATH_SAVES_FIELD, "attitude", "conditions",
+export const ACTOR_STATE_META_FIELDS = Object.freeze([CLASS_FEATURE_STATE_FIELD, "phantomTrinkets", "rangerCompanion", "redemptionExcluded", "readThoughtsExcluded", "rageSaveDC", "tempHp", DEATH_SAVES_FIELD, "attitude", "conditions",
   SPELLS_FIELD]);
 // Lot S1: the factions the archive remembers for a character.
 const REMEMBERED_ATTITUDES = new Set(["pc", "ally"]);
@@ -173,11 +174,14 @@ function archivedCompanion(value) {
 export function actorStateFromMeta(meta = {}) {
   const source = plainObject(meta) ? meta : {};
   const attitude = rememberedActorAttitude(source.attitude);
+  const saved=Array.isArray(source.readThoughtsExcluded) ? source.readThoughtsExcluded
+    .filter(id=>typeof id==="string" && /^(actor|token):.+/.test(id)) : [];
   const excluded=Array.isArray(source.redemptionExcluded) ? source.redemptionExcluded
     .filter(id=>typeof id==="string" && /^(actor|token):.+/.test(id)) : [];
   return {
     resources: sortedResources(normalizeClassFeatureState(source[CLASS_FEATURE_STATE_FIELD]).resources),
     ...archivedCompanion(source.rangerCompanion),
+    ...(saved.length?{readThoughtsExcluded:[...new Set(saved)].sort()}:{}),
     ...(excluded.length?{redemptionExcluded:[...new Set(excluded)].sort()}:{}),
     ...(Array.isArray(source.phantomTrinkets)?{phantomTrinkets:archivedTrinkets(source.phantomTrinkets)}:{}),
     ...(Number.isSafeInteger(source.rageSaveDC) && source.rageSaveDC>10 && source.rageSaveDC%5===0 ? {rageSaveDC:source.rageSaveDC} : {}),
@@ -196,6 +200,7 @@ export function normalizeActorStateValue(value) {
     rangerCompanion: value.rangerCompanion,
     phantomTrinkets: value.phantomTrinkets,
     redemptionExcluded: value.redemptionExcluded,
+    readThoughtsExcluded: value.readThoughtsExcluded,
     rageSaveDC: value.rageSaveDC,
     tempHp: value.tempHp,
     [DEATH_SAVES_FIELD]: value.deathSaves,
@@ -212,8 +217,8 @@ export function sameActorState(left, right) {
   const a = normalizeActorStateValue(left);
   const b = normalizeActorStateValue(right);
   if (!a || !b) return a === b;
-  return JSON.stringify([a.resources, archivedCompanion(a.rangerCompanion), a.phantomTrinkets, a.redemptionExcluded, a.rageSaveDC, a.tempHp, a.deathSaves, a.attitude || "", a.carriedEffects ?? null])
-    === JSON.stringify([b.resources, archivedCompanion(b.rangerCompanion), b.phantomTrinkets, b.redemptionExcluded, b.rageSaveDC, b.tempHp, b.deathSaves, b.attitude || "", b.carriedEffects ?? null]);
+  return JSON.stringify([a.resources, archivedCompanion(a.rangerCompanion), a.phantomTrinkets, a.redemptionExcluded, a.readThoughtsExcluded, a.rageSaveDC, a.tempHp, a.deathSaves, a.attitude || "", a.carriedEffects ?? null])
+    === JSON.stringify([b.resources, archivedCompanion(b.rangerCompanion), b.phantomTrinkets, b.redemptionExcluded, b.readThoughtsExcluded, b.rageSaveDC, b.tempHp, b.deathSaves, b.attitude || "", b.carriedEffects ?? null]);
 }
 
 /**
@@ -255,6 +260,11 @@ export function actorStateRestoreMeta(meta = {}, value = null, { appeared = fals
   }
   if (target.phantomTrinkets && JSON.stringify(current.phantomTrinkets)!==JSON.stringify(target.phantomTrinkets)) {
     next.phantomTrinkets=target.phantomTrinkets;
+    changed=true;
+  }
+  if (JSON.stringify(current.readThoughtsExcluded)!==JSON.stringify(target.readThoughtsExcluded)) {
+    if (target.readThoughtsExcluded) next.readThoughtsExcluded=target.readThoughtsExcluded;
+    else delete next.readThoughtsExcluded;
     changed=true;
   }
   if (JSON.stringify(current.redemptionExcluded)!==JSON.stringify(target.redemptionExcluded)) {

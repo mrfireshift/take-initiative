@@ -58,7 +58,7 @@ Suddividere i lotti in parti verificabili quando una meccanica coinvolge più fl
 | CH5e | Completato | Debilitazione e Tocco del Vampiro. |
 | CH5f | Completato | Trasferimento di Vita. |
 | CH6a | Completato | Conoscenze Secolari e Visioni del Passato. |
-| CH6b | Aperto | Lettura del Pensiero, TS e immunità. |
+| CH6b | Completato | Lettura del Pensiero, TS e immunità. |
 | CH6c | Aperto | Passaggio dalla lettura a Suggestione. |
 | CH6d | Aperto | Natura. Charme, comandi e reazione. |
 | CH6e | Aperto | Inganno. Benedizione, invisibilità e duplicati. |
@@ -160,3 +160,9 @@ Restano le decisioni R-D1–R-D3. Il lanciatore subisce il danno intero a partir
 Benedizioni della Conoscenza rimane sulla scheda del giocatore. Conoscenze Secolari consuma un uso di Incanalare per 100 round. Quale competenza usare è una scelta del tavolo. Per Visioni del Passato si indicano i minuti di meditazione, al massimo pari al punteggio di Saggezza che il giocatore verifica sulla propria scheda. Il numero stabilisce la durata della concentrazione. In caso di sostituzione si vede un avviso e il comando ricontrolla la concentrazione prima di consumare la risorsa. Il riposo breve o lungo ripristina l’uso.
 
 [Prove di durata, spesa, riposo e Annulla](../../test/clericKnowledge.test.js), suite e build delle due versioni. Prova VTT di tre minuti di meditazione, 30 round di concentrazione e un uso. Controllate anche le schede multiclasse di Crepuscolo e Ladro.
+
+## CH6b · Lettura del Pensiero
+
+Dalla scheda o dalla console si indica l’esito del TS Saggezza su una creatura visibile entro 18 m. Il DM verifica la linea di vista. Entrambi gli esiti consumano l’azione e un uso di Incanalare Divinità. Un fallimento attiva la lettura per dieci round. Se il bersaglio supera il tiro il Chierico non può ripetere il tentativo su quella creatura fino al proprio riposo lungo. L’esclusione usa l’identità del personaggio se presente, altrimenti il token. Il contenuto dei pensieri rimane al tavolo.
+
+[Prove di archivio, Annulla e riposi individuali e di gruppo](../../test/clericKnowledge.test.js), suite e build di entrambe le versioni. Prova VTT del TS superato con conferma di azione, costo e blocco. Confrontate le tre schede.

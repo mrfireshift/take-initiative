@@ -19,7 +19,7 @@ import { CONQUERING, CONQUEROR } from "./paladinConquest.js";
 import { ABJURE, ANGEL, abjureNote } from "./paladinVengeance.js";
 import { SENTINEL, VINES, ELDER } from "./paladinAncients.js";
 import { NIMBUS } from "./paladinAura.js";
-import { VISIONS, visionFocus, PRESERVE_LIFE, DESTROY_UNDEAD } from "./clericOptions.js";
+import { READ_THOUGHTS, VISIONS, visionFocus, PRESERVE_LIFE, DESTROY_UNDEAD } from "./clericOptions.js";
 import { TURN_UNDEAD, turnsCreatures, checkTurnedTargets, paladinSpellDC, oathTargetType } from "./paladinTurning.js";
 import { SACRED_WEAPON, consecrate } from "./sacredWeapon.js";
 import { layOnHandsRemovals } from "./paladinCleanse.js";
@@ -3862,6 +3862,13 @@ export async function activateClassFeature({
       throw new Error("Indica il TS o rinnova la paura in corso.");
     }
   }
+  if (feature.id===READ_THOUGHTS) {
+    if (!["failed","passed"].includes(mode)) throw new Error("Indica il TS Saggezza.");
+    const {hasEffectiveCondition}=await import("./conditionRulesCore.js");
+    if (hasEffectiveCondition(conditionInstancesForMeta(sourceItem.metadata[META_KEY]),"Accecato"))
+      throw new Error("Devi poter vedere il bersaglio.");
+    if (mode==="passed") feature={...feature,effectPlan:null,trackingMode:"instant",duration:{rounds:null}};
+  }
   const stone=feature.id===STONE;
   const stoneTarget=stone ? initiativeTurnCreatureId((await currentTurnState()).state) : "";
   if (stone) {
@@ -4033,7 +4040,7 @@ export async function activateClassFeature({
   }
   if (feature.id===COUNTERCHARM && silenced(conditionInstancesForMeta(sourceItem.metadata?.[META_KEY])))
     throw new Error("Non puoi esibirti nel silenzio.");
-  if (presence || feature.id===PRESERVE_LIFE || feature.id===INTERVENTION || feature.id===SPEECH || feature.id===CREATE_ITEM || feature.id===ANIMATE_ITEM || (feature.id===WHISPER_MANTLE && !captureShadow) || feature.id===SHADOW_LORE || feature.id===COUNTERCHARM || (feature.id===GAZE && renewInstanceId) || feature.id===CONQUERING || feature.id===CONQUEROR || feature.id===ANGEL || feature.id===ABJURE || feature.id===ELDER || feature.id===VINES || feature.id===NIMBUS || turnsCreatures(feature.id) || feature.id===WATCHERS_WILL || feature.id===SACRED_WEAPON || feature.id===DIVINE_SENSE || feature.id===TIRELESS || feature.id===HUNTER_SENSE || feature.id===PORTAL || feature.id===PRIMEVAL || feature.id===AWARENESS || feature.id===BOLSTER || feature.id===EYE || feature.id===PANACHE || feature.id===PSYCHIC_WHISPERS || feature.id===VEIL) {
+  if (presence || feature.id===READ_THOUGHTS || feature.id===PRESERVE_LIFE || feature.id===INTERVENTION || feature.id===SPEECH || feature.id===CREATE_ITEM || feature.id===ANIMATE_ITEM || (feature.id===WHISPER_MANTLE && !captureShadow) || feature.id===SHADOW_LORE || feature.id===COUNTERCHARM || (feature.id===GAZE && renewInstanceId) || feature.id===CONQUERING || feature.id===CONQUEROR || feature.id===ANGEL || feature.id===ABJURE || feature.id===ELDER || feature.id===VINES || feature.id===NIMBUS || turnsCreatures(feature.id) || feature.id===WATCHERS_WILL || feature.id===SACRED_WEAPON || feature.id===DIVINE_SENSE || feature.id===TIRELESS || feature.id===HUNTER_SENSE || feature.id===PORTAL || feature.id===PRIMEVAL || feature.id===AWARENESS || feature.id===BOLSTER || feature.id===EYE || feature.id===PANACHE || feature.id===PSYCHIC_WHISPERS || feature.id===VEIL) {
     if (astralState(sourceItem).blocked && !presence) throw new Error("Non puoi agire mentre sei incapacitato.");
     const next=classActionTurn(sourceItem,turnState.state,feature.id);
     if (next) {
@@ -4458,6 +4465,22 @@ export async function activateClassFeature({
   const activationOperations = Object.keys(instancesByTarget).length
     ? [{ type: "condition:add-instances", instancesByTarget }]
     : [];
+  if (feature.id===READ_THOUGHTS) {
+    const {creatureKey}=await import("./redemptionEmissary.js");
+    const target=currentById.get(resolvedTargetIds[0]);
+    if (resolvedTargetIds.length!==1 || !target || target.id===sourceItem.id) throw new Error("Scegli un’altra creatura.");
+    const key=creatureKey(target);
+    const meta=sourceItem.metadata[META_KEY];
+    const excluded=Array.isArray(meta.readThoughtsExcluded) ? meta.readThoughtsExcluded : [];
+    if (excluded.includes(key)) throw new Error("Ha già superato il TS. Attendi il tuo riposo lungo.");
+    const fields=metadataPatches[0].fields;
+    fields.readThoughtsExcluded={expected:metadataFieldExpectation(meta,"readThoughtsExcluded"),
+      ...(mode==="passed" ? {mode:"set",value:[...excluded,key]} : {mode:"assert"})};
+    fields.conditions={mode:"assert",expected:metadataFieldExpectation(meta,"conditions")};
+    const targetMeta=target.metadata?.[META_KEY] || {};
+    metadataPatches.push({id:target.id,fields:Object.fromEntries(["actorProfileId","initiativeCard"].map(field=>
+      [field,{mode:"assert",expected:metadataFieldExpectation(targetMeta,field)}]))});
+  }
   if (feature.id===VISIONS) {
     const meta=sourceItem.metadata[META_KEY];
     const minutes=meditation?.minutes;
@@ -5282,6 +5305,12 @@ function tirelessRest(item,profile,metadataPatches) {
   return [{type:"condition:reconcile-exhaustion",targetIds:[item.id],level:level-1}];
 }
 
+function thoughtRest(item,longRest) {
+  const meta=item?.metadata?.[META_KEY];
+  return longRest && meta?.readThoughtsExcluded?.length ?
+    [{id:item.id,fields:{readThoughtsExcluded:{mode:"delete",expected:metadataFieldExpectation(meta,"readThoughtsExcluded")}}}] : [];
+}
+
 function redemptionRest(item,longRest) {
   const meta=item.metadata?.[META_KEY];
   return longRest && meta?.redemptionExcluded?.length ?
@@ -5303,7 +5332,7 @@ async function resetCharacterResources(sourceId, { shortRest = false, meditated,
   // A short rest restores the pools that come back with it at the character's level (Pact Magic, ki, Channel
   // Divinity...); the long rest, every pool.
   const pools = restPools(sourceItem, profile, shortRest, meditated);
-  const metadataPatches=[...resetRageSave(sourceItem),...companionRest(sourceItem,profile,!shortRest),...shadowRest(sourceItem,longRest),...primalRest(sourceItem,longRest),...redemptionRest(sourceItem,longRest)];
+  const metadataPatches=[...resetRageSave(sourceItem),...companionRest(sourceItem,profile,!shortRest),...shadowRest(sourceItem,longRest),...primalRest(sourceItem,longRest),...redemptionRest(sourceItem,longRest),...thoughtRest(sourceItem,longRest)];
   const prey=endPrey(getClassFeatureState(sourceItem));
   const reset=pools.length || prey.endPreyIds.length;
   const endSoul=[...soulRest(sourceItem),...prey.operations,...(shortRest?tirelessRest(sourceItem,profile,metadataPatches):[])];
@@ -5346,7 +5375,7 @@ export async function takeGroupRest({ sourceIds = [], longRest = false, recovere
     if (!groupRestBenefits(member, longRest)) continue;
     const item = itemsById.get(member.id);
     const profile = getInitiativeCard(item);
-    metadataPatches.push(...resetRageSave(item),...companionRest(item,profile,longRest),...shadowRest(item,longRest),...primalRest(item,longRest),...redemptionRest(item,longRest));
+    metadataPatches.push(...resetRageSave(item),...companionRest(item,profile,longRest),...shadowRest(item,longRest),...primalRest(item,longRest),...redemptionRest(item,longRest),...thoughtRest(item,longRest));
     const prey=endPrey(getClassFeatureState(item));
     wards.push(...soulRest(item),...prey.operations);
     if (!longRest) wards.push(...tirelessRest(item,profile,metadataPatches));

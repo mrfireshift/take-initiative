@@ -1,12 +1,58 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {cleanup,reset,token,meta,history} from "../test-support/sharedHpHarness.js";
+import {cleanup,reset,token,meta,history,sdk} from "../test-support/sharedHpHarness.js";
 import {currentSceneEpoch} from "../src/sceneEpoch.js";
 import {ID} from "../src/constants.js";
-import {VISIONS} from "../src/clericOptions.js";
+import {VISIONS,READ_THOUGHTS,CLERIC_CHANNEL} from "../src/clericOptions.js";
 import {getClassFeatureDefinition} from "../src/classFeatureCatalog.js";
-const {activateClassFeature,shortRestClassFeatureResources}=await import("../src/classFeatureRuntime.js");
+const {activateClassFeature,shortRestClassFeatureResources,resetClassFeatureResources,takeGroupRest}=await import("../src/classFeatureRuntime.js");
 test.after(cleanup);
+const turn=(round=1)=>sdk.scene.setMetadata({[ID+"/state"]:{order:["c","a"],current:0,round}});
+const read=mode=>activateClassFeature({sourceId:"c",featureId:READ_THOUGHTS,mode,targetIds:["a"]});
+async function reading(){
+  sdk.scene.items.getItemBounds=async()=>null;
+  sdk.scene.grid={getDpi:async()=>100,getScale:async()=>({parsed:{multiplier:5,unit:"ft"}})};
+  await reset([token("c",{attitude:"pc",inInitiative:true,initiativeCard:{characterBuild}}),
+    token("a",{attitude:"pc",actorProfileId:"actor_b",inInitiative:true,initiativeCard:{actorProfileId:"actor_b"}})]);
+  await turn();
+}
+test("CH6b · TS superato, un’azione e un uso. Il vincolo sopravvive al riposo breve e all’archivio",async()=>{
+  const {actorStateFromMeta,actorStateRestoreMeta,sameActorState}=await import("../src/actorStateArchiveCore.js");
+  await reading();
+  await assert.rejects(read(),/TS/);
+  await read("passed");
+  assert.equal(meta("c").classFeatureState.resources[CLERIC_CHANNEL].current,1);
+  assert.equal(meta("c").pcAttackState.monkTurn.actionFeature,READ_THOUGHTS);
+  assert.equal(meta("c").classFeatureState.instances.length,0);
+  assert.ok(!meta("a").conditions?.instances?.length);
+  assert.deepEqual(meta("c").readThoughtsExcluded,["actor:actor_b"]);
+  const saved=actorStateFromMeta(meta("c"));
+  assert.deepEqual(actorStateRestoreMeta({},saved).readThoughtsExcluded,["actor:actor_b"]);
+  assert.ok(!sameActorState(saved,{...saved,readThoughtsExcluded:[]}));
+  await turn(2);
+  await shortRestClassFeatureResources("c");
+  await assert.rejects(read("failed"),/riposo lungo/);
+  assert.equal(meta("c").classFeatureState.resources[CLERIC_CHANNEL].current,2);
+  await resetClassFeatureResources("c",{longRest:true});
+  assert.equal(meta("c").readThoughtsExcluded,undefined);
+  await read("failed");
+  assert.equal(meta("a").conditions.instances[0].condition,"Lettura del Pensiero");
+  const active=meta("c").classFeatureState.instances[0];
+  assert.equal(active.expiresRound-active.startedRound+1,10);
+});
+
+test("CH6b · Annulla e riposo di gruppo del Chierico tolgono l’esclusione",async()=>{
+  await reading();
+  await read("passed");
+  await history.undoHistoryThrough((await history.getHistoryEntries()).at(-1).id,{sceneEpoch:currentSceneEpoch()});
+  assert.ok(!meta("c").readThoughtsExcluded);
+  await read("passed");
+  await takeGroupRest({sourceIds:["a"],longRest:true});
+  assert.ok(meta("c").readThoughtsExcluded?.length);
+  await takeGroupRest({sourceIds:["c"],longRest:true});
+  assert.ok(!meta("c").readThoughtsExcluded);
+});
+
 const domain="chierico-dominio-della-conoscenza";
 const conc=ID+"/concentration";
 const spells=ID+"/spells";

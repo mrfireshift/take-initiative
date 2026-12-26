@@ -9,7 +9,7 @@ import { TIRELESS } from "./rangerOptions.js";
 import { TURN_UNDEAD,turningNote } from "./paladinTurning.js";
 import { getEnabledClassFeatures } from "./classFeatureCatalog.js";
 import { preserveForm } from "./clericLife.js";
-import { PRESERVE_LIFE, DESTROY_UNDEAD, INTERVENTION, automaticIntervention } from "./clericOptions.js";
+import { READ_THOUGHTS, thoughtSave, PRESERVE_LIFE, DESTROY_UNDEAD, INTERVENTION, automaticIntervention } from "./clericOptions.js";
 import { CONTAGIOUS, SPEECH, ANIMATE_ITEM, creationMinimum, CREATE_ITEM, creationSlots, creationPayment } from "./bardOptions.js";
 import { featureVisualHint } from "./featureScores.js";
 import { PRIMEVAL } from "./rangerAwareness.js";
@@ -157,6 +157,12 @@ export function featureChoices(feature,state,context) {
         const mode=only?choices[0][0]:v.mode;
         return mode==="end"?{fn:"deactivateClassFeature",args:[actor,active.instanceId,{voluntary:true}]}:activate(actor,{mode});
       });
+  }
+  if(id===READ_THOUGHTS){
+    return choiceForm("Conferma TS",[selectChoice("mode","Esito del TS",[
+      ["failed","Fallito"],["passed","Superato"]])],thoughtSave(card),
+      ({mode},actor,ids)=>ids.length!==1 ? invalid(oneTarget) : activate(actor,{mode,targetIds:ids}),
+      {selectionTargets:true,resetOnTarget:["mode"],disabledReason:remaining});
   }
   if([TERROR,SHADOW_LORE].includes(id)){
     if(active) return endForm(active);
