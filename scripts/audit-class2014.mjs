@@ -4,6 +4,7 @@ import {existsSync,readFileSync} from "node:fs";
 import {CLASS_FEATURES,CLASS_FEATURE_SUBCLASSES,classFeatureRuntimeSupport,getAvailableClassFeatures,
   getClassFeatureResourcePool} from "../src/classFeatureCatalog.js";
 import {phbCoverage} from "../src/phbCoverage.js";
+import {bardExpansionCoverage} from "../src/bardCoverage.js";
 import {barbarianExpansionCoverage} from "../src/barbarianCoverage.js";
 import {fighterExpansionCoverage} from "../src/fighterCoverage.js";
 import {paladinExpansionCoverage} from "../src/paladinCoverage.js";
@@ -14,7 +15,7 @@ import {getSpellDefinition} from "../src/spells-srd.js";
 
 const sources=["phb2014","xanathar","tasha"];
 const counts=values=>Object.fromEntries([...new Set(values)].map(v=>[v,values.filter(x=>x===v).length]));
-const expansion={paladino:paladinExpansionCoverage,ranger:rangerExpansionCoverage,ladro:rogueExpansionCoverage,barbaro:barbarianExpansionCoverage,guerriero:fighterExpansionCoverage,monaco:monkExpansionCoverage};
+const expansion={bardo:bardExpansionCoverage,paladino:paladinExpansionCoverage,ranger:rangerExpansionCoverage,ladro:rogueExpansionCoverage,barbaro:barbarianExpansionCoverage,guerriero:fighterExpansionCoverage,monaco:monkExpansionCoverage};
 
 // The imported labels are ambiguous without their parent. Check both versions by ID.
 const labels=new Map();

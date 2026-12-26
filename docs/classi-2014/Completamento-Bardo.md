@@ -67,7 +67,7 @@ La [prova di progressione](../../test/bardProgression.test.js) verifica l’acce
 | BD9a | Completato | Eloquenza. Arte Oratoria e Parole Inquietanti. |
 | BD9b | Completato | Linguaggio Universale. Azione, destinatari e slot. |
 | BD9c | Completato | Ispirazione Infallibile e Contagiosa. Conservazione e trasmissione del dado, reazione e usi. |
-| BD10 | Aperto | Audit esteso, controlli delle due versioni, profili, dubbi e registro comune. |
+| BD10 | Completato | Audit esteso, controlli delle due versioni, profili, dubbi e registro comune. |
 
 ## BD1 · Ispirazione
 
@@ -278,3 +278,16 @@ Dal 6° chi fallisce una prova, un attacco o un TS dopo aver aggiunto il dado pu
 Il plugin ricontrolla la presenza del dado, la distanza di entrambi i destinatari dal Bardo e l’assenza di un altro dado sulla nuova creatura. La reazione, l’uso dedicato a riposo lungo e lo scambio dei due effetti sono riuniti in una sola operazione annullabile. La riserva ordinaria rimane invariata.
 
 [Prove di Eloquenza](../../test/bardEloquenceTurn.test.js) e [sequenze visive](../../test/bardCollegesVisual.test.js), console, suite e build delle due versioni. Prova VTT con Eloquenza 14, Sussurri 15/Guerriero 5 e Ladro 11/Mago 9. Verificato il passaggio del dado fra due alleati e il ritiro del comando dopo la reazione.
+
+## BD10 · Esito della revisione
+
+| Fonte | Importate | In gioco | Meccanica | Scelta | Ausilio |
+|---|---:|---:|---:|---:|---:|
+| PHB | 19 | 19 | 13 | 3 | 3 |
+| Xanathar | 18 | 18 | 15 | 2 | 1 |
+| Tasha | 9 | 12 | 8 | 1 | 3 |
+| Totale | 46 | 49 | 36 | 6 | 7 |
+
+Il confronto di identificatori, livelli, dipendenze, riserve e file si ripete con `node scripts/audit-class2014.mjs bardo`. Le tre aggiunte sono le opzioni indipendenti di Tasha. Le 49 voci includono gruppi e alternative. Il conteggio meccanico include gli interventi assistiti e la compatibilità con dati preesistenti. Prove fisiche, lingue e competenze restano sulla scheda del giocatore.
+
+La [verifica conclusiva](../../test/bardCompletion.test.js) comprende 140 profili puri, importazione, passaggio fra tutti i collegi, ritorno al primo e calo sotto il 3° livello. La [prova di progressione](../../test/bardProgression.test.js) copre anche il multiclasse. Audit PHB trasversale senza anomalie su 4.277 confronti. Build e suite complete su entrambe le versioni. Nel VTT, confronto prima e dopo con Creazione 20, Eloquenza 14/Warlock 6 e Ladro 11/Mago 9. I casi che richiedono un giudizio di progetto sono nel [registro comune](Registro-revisione.md).
