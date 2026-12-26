@@ -4,6 +4,7 @@ import { parseAdventure, fold, codesIn } from "./import.js";
 import { identity, occurrences, priorEditions, carryEdits, accepts } from "./editions.js";
 import { references } from "./references.js";
 import { validTopics } from "./topicCore.js";
+import { validTranslation } from "./translationRecords.js";
 import { layouts } from "./pdfLayout.js";
 import { makePdf, checkPdf, decode } from "./binary.js";
 import { annotations, includesTerm, availableReadings } from "./reading.js";
@@ -84,7 +85,7 @@ function index(state, parsed, sources) {
   return {rows, current, targets, codes, parsed, references:references(current)};
 }
 
-export function search(ws, query, source = "", kind = "") {
+export function search(ws, query, source = "", kind = "", translations) {
   const term = fold(query);
   const words = term.split(/\s+/).slice(0,12);
   const hits = [];
@@ -94,13 +95,27 @@ export function search(ws, query, source = "", kind = "") {
     if (kind==="combat" && !ws.state.cards[row.id]?.plan && !row.blocks.some(b=>b.kind==="combat" || b.creatures?.length)) continue;
     if (kind && kind!=="read" && kind!=="combat" && !row.blocks.some(b => b.kind === kind)) continue;
     if (!term) {hits.push({row,rank:0});continue;}
-    const notes = fold(annotations(ws,row).join(" "));
+    const notes = fold([...annotations(ws,row),...(translations?.get(row.id)??[]).map(r=>r.text)].join(" "));
     if (!words.every(w => includesTerm(row.label,w) || includesTerm(row.body,w) || includesTerm(notes,w))) continue;
     const rank = !term ? 0 : row.label === term || row.code === term.toUpperCase() ? 5 :
       row.label.startsWith(term) ? 4 : row.label.includes(term) ? 3 : notes.includes(term) ? 2 : row.body.includes(term) ? 1 : 0;
     hits.push({row,rank});
   }
   return hits.sort((a,b)=>b.rank-a.rank).map(h=>h.row);
+}
+
+// Bound a heading by the next sibling/ancestor. Titles may be repeated in
+// different parts of a book, so a path of names is not a unique identifier.
+export function childrenOf(ws,row) {
+  if(row.old || !row.book.enabled)return [];
+  const ids=row.book.editions.find(v=>v.digest===row.digest)?.ids??[];
+  const children=[];
+  for(let n=row.index+1;n<ids.length;n++){
+    const child=ws.rows.get(ids[n]);
+    if(!child || child.trail.length<=row.trail.length)break;
+    if(child.trail.length===row.trail.length+1)children.push(child);
+  }
+  return children;
 }
 
 // Both directions belong to one explicit link. Removing it also cancels a
@@ -183,6 +198,7 @@ function validate(state,parsed) {
   valid(state.last==="" || owned.has(state.last));
   valid(state.agenda==null || typeof state.agenda==="boolean");
   valid(validTopics(state.topics,owned));
+  valid(validTranslation(state.translation,block));
   valid(validAlternatives(state.alternatives,owned));
   valid(state.order==null || Array.isArray(state.order) && new Set(state.order).size===state.order.length &&
     state.order.every(id=>owned.has(id) && state.cards[id]?.star));

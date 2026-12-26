@@ -9,6 +9,7 @@ import { itinerary, agendaMatches, highlights, moveStar, placeStar } from "./mar
 import { library } from "./sources.js";
 import { reader, reminderButton, notebook } from "./reader.js";
 import { recapButton } from "./recapView.js";
+import { translationView } from "./translationView.js";
 import { bindMap } from "./map.js";
 import { el, button, byId, tool, row, icon, select, hint, run } from "./ui.js";
 
@@ -39,8 +40,9 @@ function mount(ws) {
     indexButton.setAttribute("aria-pressed",String(open));
   }
   function matches() {
-    if (!stars) return search(ws,query,source,filter);
-    return agendaMatches(ws,query);
+    const translations=query?app.translations.searchIndex():undefined;
+    if (!stars) return search(ws,query,source,filter,translations);
+    return agendaMatches(ws,query,translations,id=>decision(ws,ws.rows.get(id),"story").row.id);
   }
   function list(keep=false,around=false) {
     const results=byId("results");
@@ -88,7 +90,7 @@ function mount(ws) {
       if (stars) item.append(el("small","origin",r.book.name));
       if (r.old) item.append(el("small","alert","Edizione precedente"));
       else if (query || (stars && card?.note && !card.marks?.length)) {
-        const str=excerpt(ws,r,query);
+        const str=excerpt(ws,r,query,query?app.translations.searchIndex():undefined);
         if (str) item.append(el("small","excerpt",str));
       }
       if (!stars || query || !card?.star) {results.append(item);continue;}
@@ -204,6 +206,7 @@ function mount(ws) {
     panel.onscroll=null;
     document.querySelector("header .grow").textContent="";
     const base=ws.rows.get(location?.id);
+    app.translations.begin();
     panel.replaceChildren();
     if (!base) {
       byId("bar").hidden=true;
@@ -217,6 +220,7 @@ function mount(ws) {
     }
     byId("bar").hidden=false;
     reader(app,panel,base,location);
+    app.translations.mount(panel);
     panel.scrollTop=top;
     panel.querySelectorAll(".compare-column .content").forEach((node,i)=>{node.scrollTop=columns[i]??0;});
   }
@@ -246,6 +250,10 @@ function mount(ws) {
     if (!r) return;
     const story=decision(ws,r,"story").row;
     const term=fold(query).split(/\s+/)[0];
+    if(term && !r.old && story.id!==r.id && !r.label.includes(term) && !stars){
+      const match=app.translations.searchIndex()?.get(r.id)?.find(v=>fold(v.text).includes(term));
+      if(match){passage({row:r,index:match.index});return;}
+    }
     if (term && !r.old && story.id!==r.id && !r.label.includes(term) && r.body.includes(term)) {
       const index=r.blocks.findIndex(b=>fold(b.text).includes(term));
       if (index!==-1) {passage({row:r,index});return;}
@@ -325,6 +333,7 @@ function mount(ws) {
       if (repaint) app.refresh();
     },
   };
+  app.translations=translationView(app);
   const recap=recapButton(app);
   people.before(recap.opener);
   const sources=library(app);
@@ -344,9 +353,11 @@ function mount(ws) {
     const {lookupMonster}=await import("./encounter.js");
     await lookupMonster(app,base,term);
   },"","swords","Cerca nei modelli e nei libri locali");
-  const selectionSearch=el("div","selection-search",
-    button("Cerca",()=>find(selectionSearch.dataset.text),"","search"),
-    button("Contesto",()=>followText(app,selectionSearch.dataset.text),"","people"),bestiary);
+  let lookupTranslation;
+  const translate=tool("translate","Traduci selezione",()=>lookupTranslation?.());
+  const lookup=button("Cerca",()=>find(selectionSearch.dataset.text),"","search");
+  const context=button("Contesto",()=>followText(app,selectionSearch.dataset.text),"","people");
+  const selectionSearch=el("div","selection-search",lookup,context,bestiary,translate);
   selectionSearch.hidden=true;
   workspace.append(selectionSearch);
   const selected=()=>{
@@ -357,10 +368,13 @@ function mount(ws) {
   selectionSearch.onpointerdown=e=>e.preventDefault();
   document.addEventListener("selectionchange",()=>{
     const term=byId("modal").open?"":selected();
-    selectionSearch.hidden=!term;
-    bestiary.hidden=!app.current || app.current.old;
+    lookupTranslation=byId("modal").open?undefined:app.translations.selection(window.getSelection());
+    translate.hidden=!lookupTranslation;
+    lookup.hidden=context.hidden=!term;
+    selectionSearch.hidden=!term && !lookupTranslation;
+    bestiary.hidden=!term || !app.current || app.current.old;
     selectionSearch.dataset.text=term;
-    selectionSearch.title="Cerca in tutte le fonti · "+term;
+    selectionSearch.title=term?"Cerca in tutte le fonti · "+term:"Traduci selezione";
   });
   document.addEventListener("keydown",event=>{
     if (byId("modal").open) return;
@@ -377,12 +391,12 @@ function mount(ws) {
       event.preventDefault();goBack();
     } else if (event.key==="Escape" && narrow.matches && !side.hidden) toggleIndex(false);
   });
-  byId("close").onclick=run(async()=>{
+  byId("close").onclick=run(()=>app.translations.close(async()=>{
     if (location && (location.id!==ws.state.last || stars!==!!ws.state.agenda)) {
       await ws.edit(d=>{d.last=location.id;d.agenda=stars;});
     }
     await OBR.popover.close(ADVENTURE_ID);
-  });
+  }));
   start();
   return app;
 }

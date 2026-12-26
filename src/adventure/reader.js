@@ -4,7 +4,7 @@ import { mentions } from "./topicCore.js";
 import { openTopic } from "./topics.js";
 import { showSource } from "./sources.js";
 import { reviewBlock } from "./editions.js";
-import { candidates, choose, decision, search, linkSections } from "./workspace.js";
+import { candidates, choose, decision, search, linkSections, childrenOf } from "./workspace.js";
 import { passages, reading, contextBefore, availableReadings, joinedReadings, priorReadings, adaptable } from "./reading.js";
 import { reviewReadings } from "./readingReview.js";
 import { customize, includeDialog } from "./customReading.js";
@@ -181,10 +181,12 @@ function content(app,section,base,onlyRead=false,compare=false) {
       const {source,index}=join;
       const tag=button(origin(source)+" · "+source.title,()=>app.navigate(base,"compare",source.id),"inline","link");
       const cue=join.cue||contextBefore(source,index)?.text;
-      node.append(el("section","block read joined",row(el("strong","tag grow",tag),
+      const part=el("section","block read joined",row(el("strong","tag grow",tag),
         tool("pen","Cambia collegamento",()=>includeDialog(app,base,story,source,index,join))),
         cue && el("aside","cue",el("strong","tag","Condizione · GM"),el("div","prose",cue)),
-        paragraph(app,source,source.blocks[index],source.blocks[index].text,base)));
+        paragraph(app,source,source.blocks[index],source.blocks[index].text,base));
+      node.append(part);
+      app.translations.register(part,source,index,undefined,text=>paragraph(app,source,source.blocks[index],text,base));
     }
   };
   if (!compare) for (const join of joins.filter(j=>!j.active)) {
@@ -225,6 +227,7 @@ function content(app,section,base,onlyRead=false,compare=false) {
       if (edit.text) {const own=el("div","prose");marked(own,edit.text,app.query);part.append(own);}
       if (!onlyRead) part.append(el("details","original",el("summary","","Originale · "+origin(section)),paragraph(app,section,block,block.text,base)));
     } else printBlock(app,section,block,part,base);
+    if (!edit?.skip) app.translations.register(part,section,i,edit?.text,value=>paragraph(app,section,block,value,base));
     if (kind==="read" && compare && section.id!==story.id) {
       const joined=joins.find(j=>j.active && j.id===section.id && j.index===i);
       part.append(button(joined?"Nella lettura":"Aggiungi alla lettura",()=>includeDialog(app,base,story,section,i,joined),
@@ -235,8 +238,7 @@ function content(app,section,base,onlyRead=false,compare=false) {
   }
   additions(section.blocks.length-1);
   if (!onlyRead && !section.old) {
-    const children=app.ws.current.filter(r=>r.book.id===section.book.id && r.trail.length===section.trail.length+1 &&
-      r.trail.at(-1)===section.title && r.index>section.index && section.trail.every((name,i)=>name===r.trail[i]));
+    const children=childrenOf(app.ws,section);
     if (children.length) node.append(el("nav","children",el("h3","subheading","In questa sezione"),
       ...children.map(r=>button(r.title,()=>app.navigate(r),"jump"))));
   }
