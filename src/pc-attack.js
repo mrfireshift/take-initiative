@@ -2924,7 +2924,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       if(form.selectionTargets && JSON.stringify(filter(selectedItems.map(i=>i.id)))!==JSON.stringify(shown)) return;
       inspection=null;
       if(!scan) featureValues.delete(entry.featureId);
-      const report=featureReport(request.fn,result);
+      const report=featureReport(request.fn,result,entry.featureId);
       choiceReport=report?{key:entry.key,text:report,targeted:form.selectionTargets,instanceId:scan?form.activeId:null}:null;
       setStatus(scan && request.fn!=="primevalReport"?"Ricerca completata.":report || request.done || definition.name+" · confermato.","ok");
       rememberEntry(entry.key);

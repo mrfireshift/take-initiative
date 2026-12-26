@@ -15,6 +15,12 @@ export function withHunterSense(feature) {
     runtimeSupport:{status:"implemented",adapter:"resource-only",reason:null},missingForExecution:[]};
 }
 
+export function divinationBlocked(meta) {
+  const conditions=meta?.conditions?.instances ?? meta?.conditions;
+  return [meta?.[ID+"/spells"],conditions].some(list=>Array.isArray(list) &&
+    list.some(p=>p?.active!==false && (p.spellId==="nondetection" || p.effectId==="nondetection")));
+}
+
 export async function inspectDefenses(api,source,target,protectedTarget) {
   const [dpi,scale,{reactionDistanceFunction},defenses]=await Promise.all([
     api.scene.grid.getDpi(),api.scene.grid.getScale(),import("./reactionSceneContext.js"),import("./damageDefensesCore.js")]);
@@ -23,9 +29,7 @@ export async function inspectDefenses(api,source,target,protectedTarget) {
   const meters=reactionDistanceFunction({dpi,scale})(source,target);
   if (!Number.isFinite(meters) || meters>18) throw new Error("Bersaglio fuori portata.");
   const key=ID+"/meta",meta=target.metadata?.[key];
-  const conditions=meta?.conditions?.instances ?? meta?.conditions;
-  const masked=[meta?.[ID+"/spells"],conditions].some(list=>Array.isArray(list) &&
-    list.some(p=>p?.active!==false && (p.spellId==="nondetection" || p.effectId==="nondetection")));
+  const masked=divinationBlocked(meta);
   const empty="Nessuna difesa ai danni rilevata.";
   if (masked || protectedTarget) return empty;
   const rows=defenses.damageDefensesForItem(target,key);

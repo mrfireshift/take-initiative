@@ -78,7 +78,11 @@ Suddividere i lotti in parti verificabili quando una meccanica coinvolge più fl
 | CH8b | Completato | Forgia. Benedizione della Forgia e oggetto del portatore. |
 | CH8c | Completato | Tomba. Salvare i Morenti. |
 | CH8d | Completato | Tomba. Massimo delle cure a 0 PF. |
-| CH8e | Aperto | Tomba. Occhi della Tomba, reazioni e colpi. |
+| CH8e | Completato | Tomba. Occhi della Tomba. |
+| CH8f | Aperto | Tomba. Verso la Tomba sugli attacchi. |
+| CH8g | Aperto | Tomba. Verifica delle magie e delle descrizioni. |
+| CH8h | Aperto | Tomba. Sentinella alla Porta della Morte. |
+| CH8i | Aperto | Tomba. Custode delle Anime. |
 | CH9 | Aperto | Ordine, Pace e Crepuscolo, compresa la variante del tavolo. |
 | CH10 | Aperto | Audit trasversale dei domini, opzioni, importazione, riposi e dubbi residui. |
 
@@ -295,3 +299,9 @@ Il libro concede il trucchetto al 1° livello senza occupare un posto. Il pannel
 Il pannello sostituisce i dadi con il massimo nel titolo della cura a 0 PF. Il totale include i modificatori fisici del giocatore. Solo se la stessa magia cura anche altre creature con PF positivi compare il secondo totale per chi è a 0. Anteprima e risoluzione separano i destinatari. Aura di Vitalità e Spirito Guaritore hanno dadi senza modificatori e usano direttamente il massimo a 0 PF. Le cure fisse e i danni convertiti in PF restano invariati.
 
 [Prove di cura](../../test/clericHealing.test.js), suite e build delle due versioni. Nel VTT verificati Parola Guaritrice di Massa, anteprime e recuperi distinti di 5 e 7 PF.
+
+## CH8e · Occhi della Tomba
+
+L’azione consuma un uso (modificatore di Saggezza, minimo uno, riposo lungo) e dura fino alla fine del prossimo turno. Il DM può aggiornare da scheda e console le posizioni entro 18 m. Il rapporto esclude le protezioni dalla divinazione registrate e lascia al tavolo copertura totale, tipi ignoti e protezioni esterne.
+
+[Prove di dominio](../../test/clericGrave.test.js), suite e build delle due versioni. Nel VTT verificati il consumo e la posizione del non morto senza nome né immondo vicino.

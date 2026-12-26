@@ -1,8 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {reset,cleanup,token,items,sdk,meta} from "../test-support/sharedHpHarness.js";
+import {reset,cleanup,token,items,sdk,meta,setRole,history} from "../test-support/sharedHpHarness.js";
 import {ID} from "../src/constants.js";
-import {MORTALITY} from "../src/clericOptions.js";
+import {currentSceneEpoch} from "../src/sceneEpoch.js";
+import {GRAVE_EYES,graveEyesPool,MORTALITY} from "../src/clericOptions.js";
 import {getSpellDefinition} from "../src/spells-srd.js";
 const {elderOffer,elderSpend,elderCastBlock}=await import("../src/elderCast.js");
 const {validateSpellCasterRange}=await import("../src/spellUnifiedPanelSceneProvider.js");
@@ -10,6 +11,55 @@ const {buildSpellUnifiedPanelContract}=await import("../src/spellUnifiedPanelCor
 test.after(cleanup);
 const grave=level=>({characterBuild:[{classId:"chierico",level,subclassId:"chierico-dominio-della-tomba"}]});
 const spell=getSpellDefinition("spare-the-dying");
+const {activateClassFeature,divineSenseReport,takeGroupRest}=await import("../src/classFeatureRuntime.js");
+const {activeChoices,featureReport}=await import("../src/pcAttackActiveChoices.js");
+const eyes=()=>activateClassFeature({sourceId:"c",featureId:GRAVE_EYES});
+async function graveScene(wis=2) {
+  await reset([token("c",{attitude:"pc",inInitiative:true,initiativeCard:{...grave(1),abilityModifiers:{wis}}}),
+    token("Segreto",{creatureType:"undead"}),token("Diavolo",{creatureType:"fiend"}),token("Angelo",{creatureType:"celestial"}),
+    token("Nascosto",{creatureType:"Non morto",conditions:{instances:[{id:"mask",active:true,effectId:"nondetection"}]}})]);
+  sdk.scene.grid={getDpi:async()=>100,getScale:async()=>({parsed:{multiplier:5,unit:"ft"}})};
+  items[1].position.x=1200;
+  await sdk.scene.setMetadata({[ID+"/state"]:{round:1,current:0,order:["c","Segreto"]}});
+}
+const scan=id=>divineSenseReport("c",id,true);
+const balance=()=>meta("c").classFeatureState.resources[graveEyesPool.id].current;
+test("CH8e · posizione aggiornata solo al GM, senza identità né presenza schermata",async()=>{
+  await graveScene();
+  await eyes();
+  const instance=meta("c").classFeatureState.instances.find(i=>i.featureId===GRAVE_EYES);
+  assert.equal(meta("c").pcAttackState.monkTurn.actionFeature,GRAVE_EYES);
+  assert.equal(balance(),1);
+  const rows=await scan(instance.instanceId);
+  assert.equal(rows.length,1);
+  assert.match(rows[0],/12 a destra/);
+  assert.doesNotMatch(JSON.stringify(rows),/Segreto|Diavolo|Nascosto|Angelo/);
+  const form=activeChoices({id:GRAVE_EYES},{active:{[GRAVE_EYES]:[instance]}},{values:{follow:"scan:"+instance.instanceId}});
+  assert.equal(form.activeId,instance.instanceId);
+  assert.match(featureReport("divineSenseReport",rows,GRAVE_EYES),/Chierico/);
+  await assert.rejects(divineSenseReport("c",instance.instanceId),/attiva/);
+  await assert.rejects(scan("altro"),/attivi/);
+  items[1].position.x=1300;
+  assert.deepEqual(await scan(),[]);
+  assert.equal(balance(),1);
+  setRole("PLAYER");
+  try { await assert.rejects(scan(),/GM/); } finally {setRole("GM");}
+  await history.undoHistoryThrough((await history.getHistoryEntries()).at(-1).id,{sceneEpoch:currentSceneEpoch()});
+  await assert.rejects(scan(),/attivi/);
+});
+test("CH8e · almeno un uso al giorno e solo nel turno del Chierico",async()=>{
+  await graveScene(-1);
+  const state={round:1,order:["c","Segreto"]};
+  await sdk.scene.setMetadata({[ID+"/state"]:{...state,current:1}});
+  await assert.rejects(eyes(),/turno/);
+  await sdk.scene.setMetadata({[ID+"/state"]:{...state,current:0}});
+  await eyes();
+  assert.equal(balance(),0);
+  await takeGroupRest({sourceIds:["c"],longRest:false});
+  assert.equal(balance(),0);
+  await takeGroupRest({sourceIds:["c"],longRest:true});
+  assert.equal(balance(),1);
+});
 const setup=async()=>{
   await reset([token("c",{attitude:"pc",inInitiative:true,initiativeCard:grave(1)}),token("a",{hp:0,hpMax:20,attitude:"pc"})]);
 };

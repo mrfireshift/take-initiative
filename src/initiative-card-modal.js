@@ -148,7 +148,7 @@ import { revisedFeatureNote } from "./rangerRevisedNotes.js";
 import { revisedPerception } from "./rangerCamouflage.js";
 import { FERAL, UA_FERAL, invisibleLocations } from "./rangerSenses.js";
 import { layOnHandsChoices } from "./paladinCleanse.js";
-import { DIVINE_SENSE } from "./paladinSense.js";
+import { graveReportText, DIVINE_SENSE } from "./paladinSense.js";
 import { PRIMEVAL } from "./rangerAwareness.js";
 import { rangerTrainingView, terrains } from "./rangerTraining.js";
 import { rangerReplacedIds, TIRELESS as RANGER_TIRELESS } from "./rangerOptions.js";
@@ -162,7 +162,7 @@ import { UA_AWARE, awarenessPanel } from "./rangerRevisedAwareness.js";
 import { revisedAwarenessReport } from "./classFeatureRuntime.js";
 import { rangerSpellStatus, revisedSpellChange } from "./rangerSpells.js";
 import { forgeOptions } from "./clericForge.js";
-import { FORGE_BLESSING, FORGE_SAINT, CORONA, DAWN, WAR_PRIEST, MOVE_COPY, DUPLICITY, NATURE_MASTER, CHARM_NATURE, natureSave, READ_THOUGHTS, thoughtSave, VISIONS, visionFocus, PRESERVE_LIFE, CLERIC_HARNESS, INTERVENTION, automaticIntervention } from "./clericOptions.js";
+import { GRAVE_EYES, FORGE_BLESSING, FORGE_SAINT, CORONA, DAWN, WAR_PRIEST, MOVE_COPY, DUPLICITY, NATURE_MASTER, CHARM_NATURE, natureSave, READ_THOUGHTS, thoughtSave, VISIONS, visionFocus, PRESERVE_LIFE, CLERIC_HARNESS, INTERVENTION, automaticIntervention } from "./clericOptions.js";
 import { clericSpellStatus } from "./clericSpells.js";
 import { bardSpellStatus } from "./bardSpells.js";
 import { paladinSpellStatus } from "./paladinSpells.js";
@@ -4151,16 +4151,17 @@ function renderClassFeatures() {
           copy.append(wildSaveControl(item.id,instance,classFeatureButton));
         if (isGM && (feature?.id===RANGER_COMPANION || feature?.id===PRIMAL_BEAST)) copy.append(companionOrders(item,instance,enabled));
         if (isGM && feature?.id===PRIMAL_BEAST) copy.append(primalRevivalControls(item,instance));
-        if (isGM && feature?.id===DIVINE_SENSE) {
+        if (isGM && [DIVINE_SENSE,GRAVE_EYES].includes(feature?.id)) {
+          const grave=feature.id===GRAVE_EYES;
           const scan=document.createElement("button"),report=document.createElement("small");
           report.setAttribute("role","status");
           scan.type="button";
-          scan.textContent="Cerca presenze · 18 m";
+          scan.textContent=grave?"Cerca non morti · 18 m":"Cerca presenze · 18 m";
           scan.onclick=async()=>{
             scan.disabled=true;
             try {
-              const lines=await divineSenseReport(item.id);
-              report.textContent=(lines.length?"Caselle dal Paladino · "+lines.join(" / "):"Nessuna presenza registrata")+
+              const lines=await divineSenseReport(item.id,instance.instanceId,grave);
+              report.textContent=grave ? graveReportText(lines) : (lines.length?"Caselle dal Paladino · "+lines.join(" / "):"Nessuna presenza registrata")+
                 ". Escludi le creature dietro copertura totale. Verifica tipi mancanti, oggetti e luoghi al tavolo.";
             } catch (error) {report.textContent=error.message;}
             finally {scan.disabled=false;}

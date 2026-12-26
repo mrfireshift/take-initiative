@@ -20,7 +20,7 @@ import { ABJURE, ANGEL, abjureNote } from "./paladinVengeance.js";
 import { SENTINEL, VINES, ELDER } from "./paladinAncients.js";
 import { NIMBUS } from "./paladinAura.js";
 import { forgeApplying, forgeEnding } from "./clericForge.js";
-import { FORGE_BLESSING, CORONA, DAWN, WARDING_FLARE, IMPROVED_FLARE, TEMPEST_WRATH, DESTRUCTIVE_WRATH, CLERIC_CHANNEL, WAR_BLESSING, WAR_PRIEST, MOVE_COPY, DUPLICITY, TRICKSTER, TRICKERY_CLOAK, NATURE_MASTER, CHARM_NATURE, READ_THOUGHTS, VISIONS, visionFocus, PRESERVE_LIFE, DESTROY_UNDEAD } from "./clericOptions.js";
+import { GRAVE_EYES, FORGE_BLESSING, CORONA, DAWN, WARDING_FLARE, IMPROVED_FLARE, TEMPEST_WRATH, DESTRUCTIVE_WRATH, CLERIC_CHANNEL, WAR_BLESSING, WAR_PRIEST, MOVE_COPY, DUPLICITY, TRICKSTER, TRICKERY_CLOAK, NATURE_MASTER, CHARM_NATURE, READ_THOUGHTS, VISIONS, visionFocus, PRESERVE_LIFE, DESTROY_UNDEAD } from "./clericOptions.js";
 import { TURN_UNDEAD, turnsCreatures, checkTurnedTargets, paladinSpellDC, oathTargetType } from "./paladinTurning.js";
 import { SACRED_WEAPON, consecrate } from "./sacredWeapon.js";
 import { layOnHandsRemovals } from "./paladinCleanse.js";
@@ -409,18 +409,20 @@ export async function feralReport(sourceId) {
   return invisibleLocations(source,items,reactionDistanceFunction({dpi,scale}),dpi,readAbsoluteElevation);
 }
 
-export async function divineSenseReport(sourceId,instanceId) {
+export async function divineSenseReport(sourceId,instanceId,grave=false) {
+  const featureId=grave?GRAVE_EYES:DIVINE_SENSE;
   const epoch=currentSceneEpoch();
   if (await OBR.player.getRole()!=="GM") throw new Error("Rapporto riservato al GM.");
   const [items,turn,dpi,scale,{readAbsoluteElevation}]=await Promise.all([OBR.scene.items.getItems(),currentTurnState(),
     OBR.scene.grid.getDpi(),OBR.scene.grid.getScale(),import("./distance3d.js")]);
   if (!isCurrentSceneEpoch(epoch)) throw new Error("Scena cambiata.");
   const source=items.find(i=>i.id===sourceId);
-  if (!source || !activeClassFeatureInstances(getClassFeatureState(source),turn.round).some(i=>i.featureId===DIVINE_SENSE && (!instanceId || instanceId===i.instanceId))
-    || !getEnabledClassFeatures(getInitiativeCard(source)).some(f=>f.id===DIVINE_SENSE))
-    throw new Error("Percezione del Divino non attiva.");
+  if (!source || !activeClassFeatureInstances(getClassFeatureState(source),turn.round).some(i=>i.featureId===featureId && (!instanceId || instanceId===i.instanceId))
+    || !getEnabledClassFeatures(getInitiativeCard(source)).some(f=>f.id===featureId))
+    throw new Error(grave?"Occhi della Tomba non attivi.":"Percezione del Divino non attiva.");
+  if (await OBR.player.getRole()!=="GM" || !isCurrentSceneEpoch(epoch)) throw new Error("Verifica scena e ruolo GM.");
   if (!source.position || !(dpi>0 && scale?.parsed?.multiplier>0)) throw new Error("Verifica posizione e scala.");
-  return divinePresence(items,source,reactionDistanceFunction({dpi,scale}),dpi,readAbsoluteElevation);
+  return divinePresence(items,source,reactionDistanceFunction({dpi,scale}),dpi,readAbsoluteElevation,grave);
 }
 
 export async function revisedAwarenessReport(sourceId,mode,confirmed) {
@@ -4120,7 +4122,7 @@ export async function activateClassFeature({
   }
   if (feature.id===COUNTERCHARM && silenced(conditionInstancesForMeta(sourceItem.metadata?.[META_KEY])))
     throw new Error("Non puoi esibirti nel silenzio.");
-  if (presence || feature.id===CORONA || feature.id===DAWN || feature.id===DUPLICITY || feature.id===TRICKSTER || feature.id===TRICKERY_CLOAK || feature.id===CHARM_NATURE || feature.id===READ_THOUGHTS || feature.id===PRESERVE_LIFE || feature.id===INTERVENTION || feature.id===SPEECH || feature.id===CREATE_ITEM || feature.id===ANIMATE_ITEM || (feature.id===WHISPER_MANTLE && !captureShadow) || feature.id===SHADOW_LORE || feature.id===COUNTERCHARM || (feature.id===GAZE && renewInstanceId) || feature.id===CONQUERING || feature.id===CONQUEROR || feature.id===ANGEL || feature.id===ABJURE || feature.id===ELDER || feature.id===VINES || feature.id===NIMBUS || turnsCreatures(feature.id) || feature.id===WATCHERS_WILL || feature.id===SACRED_WEAPON || feature.id===DIVINE_SENSE || feature.id===TIRELESS || feature.id===HUNTER_SENSE || feature.id===PORTAL || feature.id===PRIMEVAL || feature.id===AWARENESS || feature.id===BOLSTER || feature.id===EYE || feature.id===PANACHE || feature.id===PSYCHIC_WHISPERS || feature.id===VEIL) {
+  if (presence || feature.id===CORONA || feature.id===DAWN || feature.id===DUPLICITY || feature.id===TRICKSTER || feature.id===TRICKERY_CLOAK || feature.id===CHARM_NATURE || feature.id===READ_THOUGHTS || feature.id===PRESERVE_LIFE || feature.id===INTERVENTION || feature.id===SPEECH || feature.id===CREATE_ITEM || feature.id===ANIMATE_ITEM || (feature.id===WHISPER_MANTLE && !captureShadow) || feature.id===SHADOW_LORE || feature.id===COUNTERCHARM || (feature.id===GAZE && renewInstanceId) || feature.id===CONQUERING || feature.id===CONQUEROR || feature.id===ANGEL || feature.id===ABJURE || feature.id===ELDER || feature.id===VINES || feature.id===NIMBUS || turnsCreatures(feature.id) || feature.id===WATCHERS_WILL || feature.id===SACRED_WEAPON || feature.id===GRAVE_EYES || feature.id===DIVINE_SENSE || feature.id===TIRELESS || feature.id===HUNTER_SENSE || feature.id===PORTAL || feature.id===PRIMEVAL || feature.id===AWARENESS || feature.id===BOLSTER || feature.id===EYE || feature.id===PANACHE || feature.id===PSYCHIC_WHISPERS || feature.id===VEIL) {
     if (astralState(sourceItem).blocked && !presence) throw new Error("Non puoi agire mentre sei incapacitato.");
     const next=classActionTurn(sourceItem,turnState.state,feature.id);
     if (next) {

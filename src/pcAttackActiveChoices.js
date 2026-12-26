@@ -4,7 +4,8 @@ import { WILD_SURGE, AWARENESS } from "./barbarianWild.js";
 import { wildWeapons } from "./wildWeapon.js";
 import { PRESENCE } from "./berserker.js";
 import { GAZE } from "./warlockCombat.js";
-import { DIVINE_SENSE } from "./paladinSense.js";
+import { GRAVE_EYES } from "./clericOptions.js";
+import { graveReportText, DIVINE_SENSE } from "./paladinSense.js";
 import { FERAL } from "./rangerSenses.js";
 import { ETHEREAL, RETURN, PORTAL } from "./rangerHorizon.js";
 import { choiceForm, selectChoice, invalid, oneTarget, totalField, reactionBlock, spentPool } from "./pcAttackChoiceFields.js";
@@ -59,11 +60,11 @@ export function activeChoices({id},state,context) {
         ids.length?{portalIds:ids}:invalid("Seleziona i portali da misurare."),
       {selectionTargets:scan,disabledReason:spentPool(state,id),resetOnTurn:["portal"]});
   }
-  if(instances.length && (id===DIVINE_SENSE || id===AWARENESS)) {
-    const magic=id===AWARENESS,label=magic?"Cerca magie":"Cerca presenze";
+  if(instances.length && (id===DIVINE_SENSE || id===GRAVE_EYES || id===AWARENESS)) {
+    const magic=id===AWARENESS,label=magic?"Cerca magie":id===GRAVE_EYES?"Cerca non morti":"Cerca presenze";
     return followUp(instances,values,()=>[["scan",label+" · 18 m"],["end","Termina"]],
       (_,i)=>choiceForm(label,[],"Ricerca ripetibile entro 18 m senza altri usi. Verifica la copertura totale.",
-        (v,sourceId)=>({fn:magic?"magicSchoolsNearby":"divineSenseReport",args:[sourceId,i.instanceId]})));
+        (v,sourceId)=>({fn:magic?"magicSchoolsNearby":"divineSenseReport",args:id===GRAVE_EYES?[sourceId,i.instanceId,true]:[sourceId,i.instanceId]})));
   }
   if(id===STORM_FURY) return fury(state,context);
   if(!instances.length) return null;
@@ -166,9 +167,10 @@ function wildSaves(instance,{inspection,turnState,values={}}) {
   });
 }
 
-export function featureReport(fn,result) {
+export function featureReport(fn,result,featureId) {
   switch(fn) {
     case "divineSenseReport":
+      if(featureId===GRAVE_EYES) return graveReportText(result);
       return (result.length?"Caselle dal Paladino · "+result.join(" / "):"Nessuna presenza registrata")+
         ". Escludi chi è dietro copertura totale. Verifica tipi mancanti, oggetti e luoghi al tavolo.";
     case "magicSchoolsNearby":
