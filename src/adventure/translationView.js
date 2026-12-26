@@ -251,7 +251,7 @@ export function translationView(app) {
       swap.setAttribute("aria-keyshortcuts","Alt+T");
       document.querySelector("#bar .lookup").after(swap);
     }
-    if(!enabled){
+    if(!enabled || (bulk && !visible.length && !pending.size && panel.querySelector(".plot-links"))){
       return;
     }
     const tabs=panel.querySelector(".tabs");

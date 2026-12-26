@@ -2,6 +2,7 @@
 // directives or use the resulting strings as markup. The original stays byte-for-byte separate.
 import { fiveToolsPlainText } from "../fiveToolsMonsterCore.js";
 import { noteHints } from "./readerHints.js";
+import { parsePlot, plotFragments } from "./plot.js";
 
 export const MAX_SOURCE = 8 * 1024 * 1024;
 export const fold = value => String(value).normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().trim();
@@ -281,6 +282,7 @@ function structured(source, out, legacy) {
 }
 
 export function sourceFragment(text,section,next) {
+  if(section.plot)return JSON.stringify(plotFragments(JSON.parse(text.replace(/^\uFEFF/,"")))(section),null,2);
   if (!section.pointer) {
     const start=(section.line??1)-1;
     const lines=text.split(/\r\n?|\n/);
@@ -304,6 +306,10 @@ function jsonSection(json,section) {
 export function fragments(text,format) {
   if (format==="pdf") return ()=>null;
   const body=text.replace(/^\uFEFF/,"");
+  if(format==="canvas"){
+    const raw=plotFragments(JSON.parse(body));
+    return row=>JSON.stringify(raw(row));
+  }
   if (format==="json") {
     const root=JSON.parse(body);
     return row=>row.pointer ? JSON.stringify(jsonSection(root,row)) : null;
@@ -318,13 +324,14 @@ export function fragments(text,format) {
 }
 
 export function parseAdventure(text, format, {positions,legacy=false}={}) {
-  if (!["json", "md", "txt", "markdown"].includes(format) || typeof text !== "string" || text.includes("\0")) {
-    throw Error("Scegli un file Markdown, testo UTF-8 o JSON di avventura.");
+  if (!["json", "md", "txt", "markdown", "canvas"].includes(format) || typeof text !== "string" || text.includes("\0")) {
+    throw Error("Scegli un file Markdown, testo UTF-8, JSON di avventura o Canvas di testo.");
   }
   if (new TextEncoder().encode(text).length > MAX_SOURCE) throw Error("Limite di 8 MiB per documento.");
   const out = collector(positions);
   const body = text.replace(/^\uFEFF/, "");
   if (format === "json") structured(body, out, legacy);
+  else if (format === "canvas") parsePlot(body,out,inert,plain);
   else markdown(body, out, legacy);
   if (!out.result.length) throw Error("Non ho trovato testo leggibile.");
   return out.result;

@@ -218,7 +218,7 @@ function validate(state,parsed) {
     for (const v of book.editions) {
       valid(hex(v.digest) && !digests.has(v.digest) && typeof v.filename === "string" && v.filename.length<=512 &&
         !/[\x00-\x1f\\/:\u202a-\u202e\u2066-\u2069]/u.test(v.filename) &&
-        ["md","markdown","txt","json","pdf"].includes(v.format) && v.filename.toLowerCase().endsWith("."+v.format) && Number.isFinite(v.at));
+        ["md","markdown","txt","json","pdf","canvas"].includes(v.format) && v.filename.toLowerCase().endsWith("."+v.format) && Number.isFinite(v.at));
       if (v.format==="pdf") valid(layouts.includes(v.layout) && hex(v.cache));
       valid(v.structure==null || v.format!=="pdf" && v.structure===2);
       valid(v.parent==null || earlier.has(v.parent));
@@ -298,7 +298,8 @@ async function unpack(state, sources, restoring=false) {
       continue;
     }
     if (typeof text !== "string" || await hash(text) !== v.digest) throw Error("Verifica di integrità della fonte fallita.");
-    parsed.set(v.digest, v.format==="json"?readStructured(text,v,state):readMarkdown(text,v,state));
+    parsed.set(v.digest, v.format==="json"?readStructured(text,v,state):
+      v.format==="canvas"?parseAdventure(text,v.format):readMarkdown(text,v,state));
   }
   validate(state,parsed);
   return {...index(state, parsed, sources),languages:readVolumes(state,sources,parsed),figures:readFigures(state,sources,parsed)};
