@@ -22,7 +22,11 @@ export function shareMonsterPortraits(store, {
       let address = model.portrait;
       try { address = await share(model.portrait, model.name); } catch { report.missing += 1; continue; }
       if (!address || address === model.portrait) { report.kept += 1; continue; }
-      await store.put({ ...model, portrait: address });
+      if (store.versioned) {
+        const { modelVersion } = await import("./linkedMonsterModel.js");
+        const updated = {...model,portrait:address,sheetVersion:crypto.randomUUID(),updatedAt:Date.now()};
+        if (!await store.replaceIfCurrent(modelVersion(model),updated)) { report.missing++; continue; }
+      } else await store.put({ ...model, portrait: address });
       report.moved += 1;
     }
     if (report.moved) notifyChanged();

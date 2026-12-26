@@ -36,6 +36,12 @@ Handaxe. Melee Weapon Attack: +5 to hit, reach 5 ft., one target. Hit: 6 (1d6 + 
   const request = { type: "parseText", text };
   const { value } = await call(request);
   assert.ok(value);
+  const {legacySheetDraft}=await import("../src/assetMonsterCards.js");
+  const draft=legacySheetDraft(value);
+  assert.equal(draft.mode,"new");
+  assert.deepEqual(draft.row.text,value.text);
+  assert.equal(legacySheetDraft({...value,key:"other"}),null);
+  assert.equal(saved.length,0);
   assert.deepEqual((await call(request)).value, value);
   assert.equal(value.card.armorClass, 14);
   assert.ok(value.card.quickActions.some(action => action.label === "Handaxe"));

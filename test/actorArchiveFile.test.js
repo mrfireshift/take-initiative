@@ -283,11 +283,13 @@ test("A6 bis: il messaggio «imported» sincronizza subito e chiede allo sfondo 
     try {
       timers.length = 0;
       notifyActorArchiveDirty("imported");
-      await new Promise((resolve) => setTimeout(resolve, 30));
+      // Wait for the BroadcastChannel delivery, which can take longer than a timer under load.
+      for (let n=0; n<200 && !relinked; n++) await new Promise(resolve=>setTimeout(resolve,10));
       assert.equal(relinked, 1);
       assert.deepEqual(timers, [0], "a round at once, as «sync-now»");
       notifyActorArchiveDirty("dirty");
-      await new Promise((resolve) => setTimeout(resolve, 30));
+      for (let n=0; n<200 && timers.length<2; n++) await new Promise(resolve=>setTimeout(resolve,10));
+      assert.equal(timers.length,2);
       assert.equal(relinked, 1, "only an import relinks");
     } finally {
       runtime.stop();

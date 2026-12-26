@@ -31,6 +31,13 @@ function read(value) {
   return value?.version === 1 ? snapshot(value.key, value.card, value.text) : null;
 }
 
+export function legacySheetDraft(value) {
+  const row=read(value);
+  if (!row) return null;
+  const {name,ref}=monsterModelFromCard({card:row.card},1);
+  return {mode:"new",row:{...row,name,ref},legacy:true};
+}
+
 function preview(value) {
   const model = monsterModelFromCard({ card: value.card }, 1);
   const profile = model.card.monster;
@@ -121,7 +128,7 @@ export async function assetMonsterAnswer(request, models, getText, options = {})
     if (request?.type === "export" && keyOk(request.key)) {
       const model = (await models()).find(entry => entry.key === request.key);
       if (!model) return null;
-      const value = snapshot(request.key, model.card, await getText(model.ref));
+      const value = snapshot(request.key, model.card, Object.hasOwn(model,"sheetText") ? model.sheetText : await getText(model.ref));
       return value && { type: "export", value };
     }
     if (request?.type === "preview") {

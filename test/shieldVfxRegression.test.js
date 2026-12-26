@@ -289,7 +289,7 @@ test("repro: Unified spell workflow Shield raggiunge lo stesso executor e il ren
         sceneIdentity: "scene-shield-vfx",
       },
     });
-    await sleep(80);
+    await waitFor(() => localCalls.addItems.length > 0, 500, "Shield after a scene reload");
 
     assert.equal(result.status, "committed");
     assert.equal(result.request.spell.id, "shield");

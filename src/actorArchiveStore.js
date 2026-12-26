@@ -69,7 +69,7 @@ function transactionDone(tx) {
   });
 }
 
-export function createActorArchiveStore({ indexedDB = recordDatabase() } = {}) {
+export function createActorArchiveStore({ indexedDB = recordDatabase(),versioned=false } = {}) {
   let dbPromise = null;
   // The writes of this page, one after the other; across pages the transactions do it.
   let writeQueue = Promise.resolve();
@@ -114,7 +114,7 @@ export function createActorArchiveStore({ indexedDB = recordDatabase() } = {}) {
       const pending = open();
       const db = await pending;
       try {
-        return db.transaction([storeName], mode);
+        return db.transaction([storeName], mode, versioned ? {versioned:true} : undefined);
       } catch (error) {
         if (attempt > 0 || error?.name !== "InvalidStateError") throw error;
         if (dbPromise === pending) dbPromise = null;

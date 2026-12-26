@@ -880,6 +880,8 @@ function newerRegistryCardProfile(item, tokenRaw, registry, { sameActorOnly = fa
 // monsterModels (DG-4d): the library's index (monsterModelLookup.js); read for a GM's hydration when not given, never
 // for a reading without hydration (a player's).
 export async function loadInitiativeCard(item, { hydrate = false, registry, deferWrites = false, recordHistory = true, monsterModels } = {}) {
+  if (item?.metadata?.[META_KEY]?.sceneClone)
+    return profileWithConditionFallback(item.name,tokenCard(item),item.metadata[META_KEY].conditions);
   const resolvedRegistry = registry === undefined
     ? (await readInitiativeCardRegistry()).registry
     : registry;
@@ -930,7 +932,7 @@ export async function loadInitiativeCard(item, { hydrate = false, registry, defe
   // così una nuova scena non azzera il registro e una vecchia scena può anche
   // ripararlo. Tra copie equivalenti, e per le cancellazioni esplicite, resta
   // determinante il timestamp.
-  const roomWins = shouldRoomInitiativeCardWin({
+  const roomWins = !item?.metadata?.[META_KEY]?.linkedMonster && shouldRoomInitiativeCardWin({
     hasRoomVersion,
     hasTokenProfile,
     roomDeleted,
@@ -1232,7 +1234,8 @@ export async function saveInitiativeCard(
     registry,
     sourceItem || { name },
   );
-  const actorProfileId = actorProfileIdForCardSave({
+  const sceneClone=sourceItem?.metadata?.[META_KEY]?.sceneClone;
+  const actorProfileId = sceneClone ? actorProfileIdFromItem(sourceItem) : actorProfileIdForCardSave({
     item: sourceItem,
     existingProfile: sourceRawProfile,
     value,
@@ -1262,6 +1265,11 @@ export async function saveInitiativeCard(
   const finalName = String(registryName || "").trim();
   const identity = finalName ? { ...(sourceItem || {}), name: finalName } : (sourceItem || { name });
   const keys = initiativeCardRegistryKeys(identity);
+  if (sceneClone && actorProfileId) {
+    await writeTokenProfile(itemId,{...storedBaseProfile,updatedAt:Date.now(),followsCharacter:false},actorProfileId,
+      {isCurrent,commandId,sceneIdentity,transportTimeoutMs});
+    return profile;
+  }
   if (!keys.length) throw new Error("Identità del personaggio non valida");
   const updatedAt = Date.now();
   const storedProfile = { ...storedBaseProfile, updatedAt };
@@ -1505,6 +1513,7 @@ export async function saveSceneCardsToRegistry(writes = []) {
   await updateRoomCards((next) => {
     for (const write of list) {
       const item = itemsById.get(write.itemId);
+      if (item?.metadata?.[META_KEY]?.sceneClone) continue;
       const raw = item?.metadata?.[META_KEY]?.[INITIATIVE_CARD_FIELD];
       if (!item || !raw || typeof raw !== "object") continue;
       const actorProfileId = actorProfileIdFromItem(item) || actorProfileIdFromProfile(raw);

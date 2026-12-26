@@ -1402,6 +1402,7 @@ function advisoryAttackUses(sourceItem) {
 }
 
 function monsterUsesBlocker(action, sourceItem) {
+  if (sourceItem?.metadata?.[META_KEY]?.sheetPending) return "Statblock in attesa di aggiornamento. Controlla la scheda.";
   if (advisoryAttackUses(sourceItem)) return "";
   const { uses } = pcAttackMonsterResources(action, sourceItem);
   return uses && !uses.current ? `${uses.pool.name.replace(/^Usi: /, "")}: nessun uso rimasto (0/${uses.maximum}).` : "";

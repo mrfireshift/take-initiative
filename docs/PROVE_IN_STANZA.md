@@ -2557,3 +2557,10 @@ Il 07/12, Chrome headless in una stanza temporanea del VTT ha caricato la build 
 - [x] **VTT locale, Chrome headless.** Undici percorsi in stanze temporanee, con lancio e annullamento, armi, scelte, cure, mappa, effetti attivi, apertura puntuale della scheda e compagni. Per i talenti provati lancio da fonte propria, annullamento senza spesa, ripristino dell’uso e Guaritore con Dadi Vita automatici o inseriti a mano. La copertura di tutte le 207 opzioni è automatica nei test del catalogo.
 - [ ] **Owlbear, prima della pubblicazione.** Ripetere i percorsi della console in stanza. Verificare che un lancio da un talento con la stessa magia di classe o specie consumi soltanto la fonte scelta. Controllare anche la chiusura senza spesa, lo slot del Patto quando richiesto e Annulla.
 - [ ] **Owlbear e VTT, due finestre.** Con GM e giocatore verificare la sincronizzazione delle barre dopo Guaritore e Annulla, anche con PF temporanei. Cambiare bersaglio prima di confermare e controllare che il tiro precedente non si applichi al nuovo destinatario.
+
+
+### Schede PG e statblock · SC-16
+
+- [x] **VTT locale**. Due dimensioni in Chrome headless con campagne di prova. Posa da ritratto, dal Dock e su selezione esistente. Correzione del modello con danni pregressi e cambio scena, variante indipendente, promozione del PNG, due PG omonimi, seconda posa, clone ostile e creazione facoltativa dell’asset.
+- [ ] **Owlbear prima della pubblicazione**. Con GM e giocatore verificare il caricamento delle schede precedenti, la modifica di una scheda assegnata e l’apertura dal tracker. Controllare che l’editor normale mantenga l’importazione e che i comandi riservati all’host VTT restino assenti.
+- [ ] **Owlbear prima della pubblicazione**. Applicare danni, modificare uno statblock durante una reazione, annullare, cambiare scena e tornare. Controllare barre, ordine di turno, risorse e assegnazioni nella seconda finestra.

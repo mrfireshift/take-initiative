@@ -101,7 +101,7 @@ import { createFiveToolsArchivePanel } from "./fiveToolsArchivePanel.js";
 import { monsterStatblockOf, monsterStatblockSectionsToClear, monsterStatblockTargets, sameMonsterStatblock } from "./monsterStatblockShareCore.js";
 import { setTokenDisplayName, statblockReplacesHitPoints, statblockTokenName } from "./tokenNameCore.js";
 import { setTokenPortrait, tokenPortraitUrl } from "./tokenPortraitCore.js";
-import { spatial, hasCapability, portraitAddress, sharedPortrait, words as platformWords } from "#platform";
+import { sheetLinks, claimSheetEditor, spatial, hasCapability, portraitAddress, sharedPortrait, words as platformWords } from "#platform";
 import { MONSTER_TOKEN_SIZES, monsterTokenSizeText, planMonsterTokenSize } from "./tokenSizeCore.js";
 import { fiveToolsTokenUrl } from "./fiveToolsArchiveCore.js";
 import { fiveToolsBase, fiveToolsFallbackBases, loadFiveToolsSource } from "./fiveToolsSource.js";
@@ -332,8 +332,27 @@ const META_KEY = `${ID}/meta`;
 const modelSearch = new URLSearchParams(window.location.search).get("model");
 const modelMode = modelSearch !== null;
 let monsterModel = null;
+let editorSession = null;
+let actorSession = null;
+let libraryMode = "";
+let libraryOperation = "";
+function showModelDestination(mode) {
+  libraryMode = mode;
+  libraryOperation = crypto.randomUUID();
+  $("modelIdentity").hidden = false;
+  $("modelName").required = true;
+  $("modelVariant").hidden = mode !== "edit";
+  $("modelDestination").textContent = ({
+    edit:"Salva aggiorna il modello e tutti i suoi collegamenti.",
+    new:"Crea un modello nei Dati. Puoi compilare i campi o importare una scheda.",
+    variant:"Salva crea un modello indipendente. L’originale resta invariato.",
+    book:"Salva collega la versione di gioco a questo libro.",
+  })[mode];
+  $("saveAll").textContent = mode === "variant" ? "Salva variante" : "Salva";
+}
 // A monster's block applied in the editor since it was opened: the model is the import's, not a correction.
 let modelImportApplied = false;
+let linkedDraft = null;
 import { listenForFeature, otherSheetId, sheetId } from "./featureSheetLink.js";
 const initiativeCardSearchParams = new URLSearchParams(window.location.search);
 const sourceId = initiativeCardSearchParams.get("source") || "";
@@ -6262,6 +6281,16 @@ async function readTextImport(text, serial) {
 
 // The loaded files: each one's monsters join the picker; a file that is not JSON is named in the status.
 async function loadSheetImportFiles(files) {
+  if (files?.length===1) {
+    const text=await files[0].text();
+    let data;
+    try {data=JSON.parse(text);} catch {}
+    if (data && !isFiveToolsData(data)) {
+      $("sheetImportText").value=text;
+      readSheetImport();
+      return;
+    }
+  }
   const failed = [];
   let added = 0;
   for (const file of Array.from(files || [])) {
@@ -6725,7 +6754,13 @@ function applySheetImport() {
       hitPoints: hpBox ? hpBox.checked : statblockImportPrefs().hitPoints,
       tokenSize: tokenSizeBox ? tokenSizeBox.checked : statblockImportPrefs().tokenSize });
   }
-  if (sheetImportResult.monster) modelImportApplied = true;
+  if (sheetImportResult.monster) {
+    modelImportApplied = true;
+    if (libraryMode) {
+      if (!$("modelName").value.trim()) $("modelName").value = sheetImportResult.name || "";
+      $("modelHp").value = pendingMonsterHitPoints?.hp ?? "";
+    }
+  }
   // A monster's block marks the card as a monster's (its source), whatever sections were applied.
   if (sheetImportResult.monster) {
     // The stat block's own fields (immunities, Evasion) are the new block's, never the old monster's (fase 5, lotto 2).
@@ -7284,7 +7319,7 @@ function sourceItemSignature(entry) {
 function renderView() {
   renderedItemSignature = sourceItemSignature(item);
   const meta = item?.metadata?.[META_KEY] || {};
-  $("title").textContent = item?.name || "Scheda personaggio";
+  $("title").textContent = (meta.sheetPending ? "Statblock non aggiornato · " : "") + (item?.name || "Scheda personaggio");
   const buildLabels = classFeatureBuildLabel(profile.characterBuild);
   $("characterBuildLine").textContent = buildLabels.join(" / ");
   $("characterBuildLine").hidden = buildLabels.length === 0;
@@ -7895,6 +7930,32 @@ function setEditing(active) {
     syncCardTabs();
     return;
   }
+  linkedDraft = !modelMode && sheetLinks() ? item?.metadata?.[META_KEY]?.linkedMonster ?? null : null;
+  if (linkedDraft) {
+    const base=linkedDraft;
+    showModelDestination("edit");
+    $("modelHp").value = profile.monster?.hitPoints?.value ?? "";
+    $("modelName").value = "";
+    $("modelName").disabled=true;
+    void monsterModelStore().then(store=>store.getPersisted(profile.monster.ref)).then(row=>{
+      if (linkedDraft!==base || !editing) return;
+      $("modelName").value=row?.name ?? "";
+      $("modelName").disabled=false;
+    }).catch(()=>{$("status").textContent="Modello non disponibile.";});
+  }
+  if (modelMode && sheetLinks()) {
+    showModelDestination(editorSession?.initial.mode ?? (monsterModel ? "edit" : "new"));
+    $("modelName").value = monsterModel?.name || "";
+    $("modelHp").value = monsterModel?.card?.monster?.hitPoints?.value ?? "";
+    if (actorSession) {
+      document.querySelector('label[for="modelName"]').textContent="Nome del personaggio";
+      $("modelDestination").textContent=actorSession.base ? "Modifica la scheda nella campagna. Le ferite e le risorse restano invariate." :
+        "Crea una scheda permanente nella campagna.";
+      $("modelHp").hidden=!!actorSession.base;
+      document.querySelector('label[for="modelHp"]').hidden=!!actorSession.base;
+      $("modelVariant").hidden=true;
+    }
+  }
   $("styleBaseAC").value = "";
   $("armorClassInput").value = profile.armorClass ?? "";
   $("passivePerceptionInput").value = profile.passivePerception ?? "";
@@ -8273,11 +8334,15 @@ OBR.onReady(async () => {
 $("close").addEventListener("click", closeInitiativeCardPopover);
 // 19/12: only once the card is loaded (syncCardTabs shows the button): the editor opened before it was empty, and its save
 // wrote the empty fields over the card.
+$("modelVariant")?.addEventListener("click",()=>{
+  showModelDestination("variant");
+  $("modelName").select();
+});
 $("edit").addEventListener("click", () => { if (profile) setEditing(true); });
 $("cancel").addEventListener("click", async () => {
   if (editing && editorChanged && !await askDiscard($("title").textContent)) return;
   // A new monster's model left without a save (DG-4b): nothing to show, the window closes.
-  if (modelMode && !monsterModel) { editorChanged = false; closeInitiativeCardPopover(); return; }
+  if (modelMode && (!monsterModel || editorSession)) { editorChanged = false; closeInitiativeCardPopover(); return; }
   setEditing(false);
 });
 $("statsTab").addEventListener("click", () => setCardTab("stats"));
@@ -8418,9 +8483,23 @@ async function openMonsterModel() {
     isGM = (await OBR.player.getRole()) === "GM";
     if (!isGM) throw new Error("Solo il GM apre i mostri.");
     const wanted = modelSearch && modelSearch !== MONSTER_MODEL_NEW ? modelSearch : "";
-    monsterModel = wanted ? await (await monsterModelStore()).get(wanted) : null;
+    const ticket = initiativeCardSearchParams.get("sheetTicket");
+    if (ticket) {
+      editorSession = claimSheetEditor(ticket);
+      if (!editorSession) throw Error("Richiesta scaduta. Riapri la scheda.");
+    }
+    if (editorSession?.initial.mode==="actor") {
+      actorSession=editorSession.initial;
+      if (eyebrow) eyebrow.textContent=actorSession.actorKind==="pc"?"Personaggio":"PNG ricorrente";
+    }
+    monsterModel = editorSession?.initial.row ?? (wanted ? await (await monsterModelStore()).get(wanted) : null);
     if (wanted && !monsterModel) throw new Error("Mostro non trovato: forse è stato tolto.");
     showMonsterModel();
+    if (actorSession) {
+      item.name=monsterModel?.name || "Nuovo personaggio";
+      item.metadata[META_KEY].attitude=actorSession.actorKind==="pc"?"pc":"ally";
+      profile=getInitiativeCard(item);
+    }
     applyFactionTheme();
     populateQuickActionDatalists();
     populateSpellbookDatalist();
@@ -8431,9 +8510,9 @@ async function openMonsterModel() {
     void loadClassFeatureDescriptions()
       .then(() => { if (!editing) renderClassFeatures(); })
       .catch((error) => console.warn("[initiative-card] class feature descriptions:", error?.message || error));
-    if (!monsterModel) {
+    if (!monsterModel || editorSession) {
       setEditing(true);
-      setSheetImportOpen(true);
+      if (!sheetLinks()) setSheetImportOpen(true);
     } else {
       syncCardTabs();
     }
@@ -8445,22 +8524,76 @@ async function openMonsterModel() {
   }
 }
 
+async function saveLibraryDraft(card,portrait) {
+  if (!sheetLinks() || await OBR.player.getRole() !== "GM") throw Error("Solo il GM salva i modelli.");
+  const {saveEditorDraft} = await import("./linkedSheetEditor.js");
+  const {modelVersion,linkedModelKey} = await import("./linkedMonsterModel.js");
+  const store = await monsterModelStore();
+  const name = $("modelName").value.trim();
+  const hp = Number($("modelHp").value);
+  const monster = {...card.monster};
+  if (monster.hitPoints?.value !== hp) {
+    if (hp) monster.hitPoints = {value:hp};
+    else delete monster.hitPoints;
+  }
+  const picture = portrait ? await sharedPortrait(portrait,name).catch(()=>portrait) : monsterModel?.portrait;
+  const outcome = await saveEditorDraft(store,{
+    mode:libraryMode, operationId:libraryOperation,
+    base:monsterModel && modelVersion(monsterModel), card:{...card,monster}, name,portrait:picture,
+    imported:modelImportApplied, text:pendingMonsterText ?? (libraryMode === "book" || editorSession?.initial.legacy ? monsterModel?.text : undefined),
+  });
+  if (outcome.status !== "saved") throw Error(outcome.status === "conflict"
+    ? "Il modello è cambiato. La bozza resta aperta. Confrontala con la scheda nei Dati."
+    : "Scheda non salvata. Riprova.");
+  const {notifyMonsterModelsChanged} = await import("./monsterModelStore.js");
+  notifyMonsterModelsChanged();
+  if (editorSession) {
+    editorSession.finish(outcome);
+    editorChanged = false;
+    await closeInitiativeCardPopover();
+    return;
+  }
+  monsterModel = await store.getPersisted(linkedModelKey(outcome.current.id));
+  if (!monsterModel) throw Error("Modello salvato, riapri la scheda dai Dati.");
+  history.replaceState(null,"","?model=" + encodeURIComponent(monsterModel.ref));
+  modelImportApplied = false;
+  showMonsterModel();
+  renderView();
+  setEditing(false);
+}
+
 async function saveMonsterModel(submit) {
   if (!isGM) return;
   if (submit) submit.disabled = true;
   $("status").textContent = "";
   try {
     const card = mergeInitiativeCardFields(profile, collectCardFields());
+    if (actorSession) {
+      const {saveCampaignActor}=await import("./campaignActorRuntime.js");
+      const outcome=await saveCampaignActor(actorSession,{
+        name:$("modelName").value,card,initialHp:Number($("modelHp").value),
+      },libraryOperation);
+      if (outcome.status!=="saved") throw Error("Scheda modificata altrove. Riapri il personaggio.");
+      editorSession.finish(outcome);
+      editorChanged=false;
+      await closeInitiativeCardPopover();
+      return;
+    }
     let portrait = "";
     if (pendingMonsterPortrait) {
       // ET-4 of the VTT: a portrait of the VTT's copy is kept by the host first, as a token's.
       portrait = await portraitAddress(pendingMonsterPortrait.url).catch(() => pendingMonsterPortrait.url);
+    }
+    if (libraryMode) {
+      await saveLibraryDraft(card,portrait);
+      return;
     }
     const { model, other, error } = monsterModelAfterSave({ previous: monsterModel, card, portrait, importApplied: modelImportApplied, changed: editorChanged });
     if (error) throw new Error(error);
     // DG-5c of the VTT: the portrait kept in its Raccolta, for every campaign; one not found keeps its address.
     if (model.portrait) model.portrait = await sharedPortrait(model.portrait, model.name).catch(() => model.portrait);
     const store = await monsterModelStore();
+    if (store.versioned) throw Error("Riapri l’editor del modello.");
     if (!monsterModel || other) {
       const existing = await store.get(model.ref);
       if (existing) throw new Error(`${existing.name} c'è già nei Mostri: aprilo da lì.`);
@@ -8468,8 +8601,8 @@ async function saveMonsterModel(submit) {
     let statblockTextStatus = "";
     if (pendingMonsterText) {
       try {
-        const kept = await statblockTextLoader().put(pendingMonsterText);
-        if (!kept.persisted) statblockTextStatus = `Testo dello statblock tenuto solo per questa sessione: ${kept.reason}.`;
+        const outcome = await statblockTextLoader().put(pendingMonsterText);
+        if (!outcome.persisted) statblockTextStatus = `Testo dello statblock tenuto solo per questa sessione: ${outcome.reason}.`;
       } catch (textError) {
         statblockTextStatus = `Testo dello statblock non salvato: ${textError?.message || textError}.`;
       }
@@ -8502,7 +8635,7 @@ async function saveMonsterModel(submit) {
 
 // DG-4c of the VTT: «Salva per tutti» from a token's sheet writes the monster's model of the library from the token's
 // card: the import's when one was applied, else «modificata» when it differs. Its status line, or "".
-async function writeMonsterModelFromToken(card, { importApplied = false, changed = false, portrait = "" } = {}) {
+async function writeMonsterModelFromToken(card, { text = null, importApplied = false, changed = false, portrait = "" } = {}) {
   try {
     const store = await monsterModelStore();
     const previous = await store.get(card?.[MONSTER_PROFILE_FIELD]?.ref);
@@ -8510,7 +8643,13 @@ async function writeMonsterModelFromToken(card, { importApplied = false, changed
     const { model, error } = monsterModelAfterSave({ previous, card, portrait: portrait || previous?.portrait || tokenPortraitUrl(item),
       importApplied, changed: changed && differs, name: item?.name });
     if (error) return `Mostro della libreria non aggiornato: ${error}`;
-    const kept = await store.put(model);
+    let kept;
+    if (store.versioned) {
+      if (await OBR.player.getRole() !== "GM") throw Error("Solo il GM salva i modelli.");
+      const { keepLibraryModel } = await import("./modelAuthority.js");
+      await keepLibraryModel(store,previous,model,text,importApplied);
+      kept = {persisted:true};
+    } else kept = await store.put(model);
     const { notifyMonsterModelsChanged } = await import("./monsterModelStore.js");
     notifyMonsterModelsChanged();
     return kept.persisted ? "" : `Mostro della libreria tenuto solo per questa sessione: ${kept.reason}.`;
@@ -8524,10 +8663,12 @@ function syncSaveChoice() {
   const all = $("saveAll");
   const only = $("saveOnly");
   if (!all || !only) return;
-  const choice = !modelMode && monsterModelSaveChoice(draftMonsterProfile);
+  const linked = !modelMode && item?.metadata?.[META_KEY]?.linkedMonster;
+  const choice = !linked && !modelMode && monsterModelSaveChoice(draftMonsterProfile);
   only.hidden = !choice;
   all.value = choice ? "all" : "";
-  all.textContent = choice ? "Salva per tutti" : "Salva";
+  if (libraryMode === "variant") all.textContent = "Salva variante";
+  else all.textContent = linked ? "Salva modello" : choice ? "Salva per tutti" : "Salva";
   all.title = choice ? "Anche il mostro nei Dati e gli altri token di questo mostro nella scena" : "";
 }
 
@@ -8557,14 +8698,14 @@ async function rereadMonsterOriginal() {
   let record = null;
   try {
     const { createMonsterStatblockTextStore } = await import("./monsterStatblockTextStore.js");
-    record = await createMonsterStatblockTextStore().get(ref);
+    record = (modelMode && monsterModel?.sheetText) || await createMonsterStatblockTextStore().get(ref);
   } catch {}
   let original = record?.kind === "5etools" ? record.data : null;
   if (!original && monster.source === "5etools") {
     try {
       const { createFiveToolsArchiveStore } = await import("./fiveToolsArchiveStore.js");
       const { pool } = fiveToolsCollection(await createFiveToolsArchiveStore().allData(), { allow2024: true });
-      original = pool.find((entry) => `${entry?.name}|${entry?.source}`.toLowerCase() === ref.toLowerCase()) || null;
+      original = pool.find((entry) => `${entry?.name}|${entry?.source}`.toLowerCase() === (monsterModel?.originRef || ref).toLowerCase()) || null;
     } catch {}
   }
   if (serial !== sheetImportReadSerial) return;
@@ -8701,12 +8842,55 @@ $("form").addEventListener("submit", async (event) => {
     const ownerSceneContext = await getEffectsMutationSceneContext({ commandId: operation.operationId });
     if (!sceneLifecycle.isCurrent(operation)) return;
     const cardFields = collectCardFields();
+    const linked = linkedDraft;
+    if (linked && sheetLinks()) {
+      if (item.metadata?.[META_KEY]?.linkedMonster?.version!==linked.version ||
+          item.metadata?.[META_KEY]?.linkedMonster?.id!==linked.id)
+        throw Error("Collegamento cambiato. Riapri la scheda.");
+      const {saveEditorDraft} = await import("./linkedSheetEditor.js");
+      const {libraryAuthority} = await import("./modelAuthority.js");
+      const store = await monsterModelStore();
+      const model = await libraryAuthority(store).resolveModel(linked.id);
+      if (!model || model.version !== linked.version) throw Error("Modello cambiato o non disponibile. Riapri la scheda.");
+      if (!sceneLifecycle.isCurrent(operation)) return;
+      const card=mergeInitiativeCardFields(profile,cardFields);
+      const hp=Number($("modelHp").value);
+      card.monster={...card.monster};
+      if (card.monster.hitPoints?.value!==hp) {
+        if (hp) card.monster.hitPoints={value:hp};
+        else delete card.monster.hitPoints;
+      }
+      const outcome = await saveEditorDraft(store,{
+        mode:libraryMode,base:linked,name:$("modelName").value,card,
+        imported:importApplied,text:pendingMonsterText ?? undefined,operationId:libraryOperation,
+      });
+      if (outcome.status !== "saved") throw Error("Modello non salvato. Controlla la versione nei Dati.");
+      const {notifyMonsterModelsChanged} = await import("./monsterModelStore.js");
+      notifyMonsterModelsChanged();
+      if (!sceneLifecycle.isCurrent(operation)) return;
+      if (libraryMode==="variant") {
+        const {planModelRefresh}=await import("./linkedMonsterSync.js");
+        const {publishRefresh}=await import("./linkedMonsterRuntime.js");
+        const variant=await libraryAuthority(store).resolveModel(outcome.current.id);
+        const items=await OBR.scene.items.getItems();
+        const current=items.find(i=>i.id===item.id)?.metadata?.[META_KEY]?.linkedMonster;
+        if (!variant || current?.id!==linked.id || current.version!==linked.version || !sceneLifecycle.isCurrent(operation))
+          throw Error("Variante salvata nei Dati. Seleziona di nuovo la pedina per associarla.");
+        await publishRefresh(planModelRefresh(variant,[{id:item.id}],items,{assign:true}),ownerSceneContext,true);
+      }
+      pendingMonsterText=null;
+      profile=getInitiativeCard(item);
+      setEditing(false);
+      renderView();
+      $("status").textContent="Modello salvato. Aggiornamento delle pedine in corso.";
+      return;
+    }
     // The monster's full stat block, in this browser only (lotto 4b): the card's reference finds it again. Kept before the
     // card is written, so a console already open finds it when the card's change reloads it (fase 4, lotto 5).
     const statblockText = pendingMonsterText;
     pendingMonsterText = null;
     let statblockTextStatus = "";
-    if (statblockText) {
+    if (statblockText && !(saveChoice === "all" && sheetLinks())) {
       try {
         const kept = await statblockTextLoader().put(statblockText);
         if (!kept.persisted) statblockTextStatus = `Testo dello statblock tenuto solo per questa sessione: ${kept.reason}.`;
@@ -8814,10 +8998,10 @@ $("form").addEventListener("submit", async (event) => {
     // tutti», to the tokens of the same monster, and its model in the library first; «Solo questo token» neither.
     let modelStatus = "";
     if (saveChoice === "all") {
-      modelStatus = await writeMonsterModelFromToken(profile, { importApplied, changed: editorChanged, portrait: savedPortraitUrl });
+      modelStatus = await writeMonsterModelFromToken(profile, { text:statblockText, importApplied, changed: editorChanged, portrait: savedPortraitUrl });
       if (!sceneLifecycle.isCurrent(operation)) return;
     }
-    const shareStatus = saveChoice === "only" ? "" : await shareMonsterStatblock(item, profile, { isCurrent: () => sceneLifecycle.isCurrent(operation),
+    const shareStatus = saveChoice === "only" || (modelStatus && sheetLinks()) ? "" : await shareMonsterStatblock(item, profile, { isCurrent: () => sceneLifecycle.isCurrent(operation),
       sceneIdentity: ownerSceneContext.sceneIdentity, ...(saveChoice === "all" ? { targetsOf: monsterModelTokenTargets } : {}) });
     if (!sceneLifecycle.isCurrent(operation)) return;
     renderView();

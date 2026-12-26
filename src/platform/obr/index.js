@@ -342,6 +342,10 @@ export function mountImageRelink() {
 }
 
 // L1b of the VTT (F5-D11): where Take Initiative's stores keep their records. On Owlbear, the browser's IndexedDB.
+// The local IDB transaction already serializes tabs. There is no host service to offer.
+export function sheetLinks() { return false; }
+export async function watchSheetArchive() { return () => {}; }
+
 export function recordDatabase() {
   return globalThis.indexedDB;
 }
@@ -356,3 +360,10 @@ export function monsterPlacementRequest() {
 export function monsterTokenImage() {
   return { url: new URL("/tokens/monster.svg", String(globalThis.location?.origin || "http://localhost")).href, width: 256, height: 256, mime: "image/svg+xml" };
 }
+
+// No host-initiated editor on Owlbear. It opens the local editor directly.
+export async function beginSheetEditor() { return null; }
+export function claimSheetEditor() { return null; }
+
+
+export async function catalogueToken() { return null; }
