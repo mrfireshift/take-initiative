@@ -17,7 +17,7 @@ export function lifeDomain(card) {
 // The normal field remains the physical total, including the caster's modifier.
 // Known dice are maximized in the formula. Neither a spellcasting ability nor an extra item bonus is assumed.
 const minimum={ "healing-word":1,"cure-wounds":1,"prayer-of-healing":2,"mass-healing-word":3,"mass-cure-wounds":5,
-  regenerate:7,heal:6,"mass-heal":9,"phb2014-parola-del-potere-guarire":9 };
+  "xanathar-debilitazione":5,"vampiric-touch":3,regenerate:7,heal:6,"mass-heal":9,"phb2014-parola-del-potere-guarire":9 };
 export function lifeCast(features,id,slot) {
   if (!features || !Object.hasOwn(minimum,id)) return null;
   const level=Math.min(9,Math.max(minimum[id],Math.trunc(Number(slot)) || 0));
@@ -55,6 +55,12 @@ export function lifeReminder(card,resolution) {
   const bonus=features.disciple ? 2+level : 0;
   const fixed=spirit && features.supreme ? 6*(level-1) : null;
   return bonus || fixed ? {bonus,fixed} : null;
+}
+
+// The roll is damage. Supreme Healing never changes it, and the caster only heals itself.
+export function drainBonus(card,id,slot) {
+  if (id!=="xanathar-debilitazione" && id!=="vampiric-touch") return 0;
+  return lifeCast(lifeDomain(card),id,slot)?.bonus || 0;
 }
 
 export function healingLabel(base,cast) {

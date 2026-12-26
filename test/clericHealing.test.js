@@ -78,6 +78,16 @@ test("CH5c · Bacche Benefiche, una cura da 4 PF ciascuna con lo slot del 1°",(
   assert.equal(lifeRepeat(character(17),"guiding-bolt",3),null);
 });
 
+test("CH5e · Debilitazione di 6° cura della metà per difetto più 8, senza massimizzare i danni",async()=>{
+  for (const [amount,expected] of [[17,21],[0,5]]) {
+    const cmd=command("xanathar-debilitazione",{slotLevel:6,amount,outcomes:{target:"failed"}});
+    const result=await plan(cmd,[caster(17),token("target",27)]);
+    assert.equal(result.valid,true,JSON.stringify(result.errors));
+    assert.equal(result.entries.find(e=>e.item.id==="caster")?.change.afterHP ?? 5,expected);
+    assert.equal(result.entries.find(e=>e.item.id==="target")?.change.afterHP ?? 27,27-amount);
+  }
+});
+
 const resultHp=result=>Object.fromEntries(result.entries.map(e=>[e.item.id,e.change.afterHP]));
 test("CH5b · Cura Ferite con slot superiore, nessun bonus a Guaritore Benedetto prima del 6° o su di sé",async()=>{
   for (const [level,expected] of [[5,{target:20}],[6,{target:20,caster:10}]]) {

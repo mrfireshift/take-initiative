@@ -55,7 +55,7 @@ import {
   spellDamageTypes,
 } from "./spellDamageDefenseCore.js";
 import { evasionForItem, featResistanceBypassForItem } from "./damageDefensesCore.js";
-import { lifeRepeat, lifeCast, lifeDomain, applyLifeCast, healed } from "./clericHealing.js";
+import { lifeRepeat, drainBonus, lifeCast, lifeDomain, applyLifeCast, healed } from "./clericHealing.js";
 import { spellCastHealingDice, spellCastTemporaryHpAmount, spellCastTemporaryHpRule } from "./spellTemporaryHpRules.js";
 import {
   resolveZeroHPUnconsciousAction,
@@ -2215,6 +2215,7 @@ export async function executeSpellActiveResolution({
         const healingChange = spellCasterHealingChange({
           damageChanges,
           ratio: casterHealingRatio,
+          bonus: drainBonus(casterMeta.initiativeCard,payload.spellId,payload.slotLevel),
           hp: casterMeta.hp,
           hpMax: casterMeta.hpMax,
           tempHp: casterMeta.tempHp,

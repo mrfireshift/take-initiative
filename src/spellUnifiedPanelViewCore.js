@@ -1025,6 +1025,9 @@ function normalizeEffectFields(
       invalid: validation.firstInvalidField === "damage",
     });
     const damageField = fields.find((field) => field.id === "damage");
+    if (damageField && spellId==="xanathar-debilitazione" && life?.bonus) {
+      damageField.hint = "Recuperi metà dei danni finali +"+life.bonus+" PF.";
+    }
     if (hpRelation && damageField) damageField.hint = "Nulla lo riduce; il bersaglio recupera il doppio del danno subito.";
     // A cast's own hit on its primary target (Ice Knife's shard): its field once the attack hits, with the doubled dice of
     // a critical as the console says them. A miss deals nothing and asks nothing.

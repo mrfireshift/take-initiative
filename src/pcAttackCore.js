@@ -41,6 +41,7 @@ import { ID } from "./constants.js";
 import { calculateQuickHPChange, QUICK_HP_MODES } from "./quickHpCore.js";
 import { guardianDamage, adjustForDamageReactions, damageReactionAppliesTo } from "./damageReactionCore.js";
 import { takesDeathSaveDamage } from "./deathSaveCore.js";
+import { drainBonus } from "./clericHealing.js";
 import { spellCasterHealingChange } from "./spellDamageHealingCore.js";
 import { sanitizeQuickAction, sanitizeQuickActions, QUICK_ACTION_ATTACK_DAMAGE_TYPES, QUICK_ACTION_VERSION, quickActionRechargeState,
   quickActionUsesLeft } from "./quickActionsCore.js";
@@ -1962,7 +1963,8 @@ export function pcAttackPreview({
   const spellDamage = spellPlan?.ok && attack.spell.casterHealRatio && targetItem && outcome && !miss && validAmount(amounts?.c1)
     ? bossDefendedDamage([attack.components[0]], { c1: amounts.c1 }, "hit", profileDefenses, appliedIgnored) : 0;
   const casterHeal = spellDamage > 0 && Number.isFinite(sourceMeta.hp) && Number.isFinite(sourceMeta.hpMax)
-    ? spellCasterHealingChange({ damageChanges: [{ requested: spellDamage }], ratio: attack.spell.casterHealRatio, hp: sourceMeta.hp, hpMax: sourceMeta.hpMax, tempHp: sourceMeta.tempHp })
+    ? spellCasterHealingChange({ damageChanges: [{ requested: spellDamage }], ratio: attack.spell.casterHealRatio,
+      bonus: drainBonus(sourceMeta.initiativeCard,attack.spell.spellId,spellPlan.slotLevel), hp: sourceMeta.hp, hpMax: sourceMeta.hpMax, tempHp: sourceMeta.tempHp })
     : null;
   const naturalHeal=biteHealing(attack,sourceItem,attackTurn(turnState),!miss && total);
   const spellBlocker = attack.spell && !spellPlan ? "Scegli l'attaccante." : spellPlan && !spellPlan.ok ? spellPlan.reason : "";
@@ -2309,7 +2311,8 @@ export function buildPcAttackMutation({
   const biteHeal = (bite?.effect?.kind === "caster-heal" ? biteDamage : 0)+naturalHeal;
   if (naturalHeal) activationPlan.notes.push("Morso · recuperi "+naturalHeal+" PF.");
   const casterHealChange = spellNecrotic > 0 && Number.isFinite(sourceHpMeta.hp) && Number.isFinite(sourceHpMeta.hpMax)
-    ? spellCasterHealingChange({ damageChanges: [{ requested: spellNecrotic }], ratio: attack.spell.casterHealRatio, hp: sourceHpMeta.hp, hpMax: sourceHpMeta.hpMax, tempHp: sourceHpMeta.tempHp })
+    ? spellCasterHealingChange({ damageChanges: [{ requested: spellNecrotic }], ratio: attack.spell.casterHealRatio,
+      bonus: drainBonus(sourceHpMeta.initiativeCard,attack.spell.spellId,spellPlan.slotLevel), hp: sourceHpMeta.hp, hpMax: sourceHpMeta.hpMax, tempHp: sourceHpMeta.tempHp })
     : biteHeal > 0 && Number.isFinite(sourceHpMeta.hp) && Number.isFinite(sourceHpMeta.hpMax)
       ? spellCasterHealingChange({ damageChanges: [{ requested: biteHeal }], ratio: 1, hp: sourceHpMeta.hp, hpMax: sourceHpMeta.hpMax, tempHp: sourceHpMeta.tempHp })
       : null;

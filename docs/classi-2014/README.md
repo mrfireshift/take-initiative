@@ -31,9 +31,9 @@ Le istruzioni di interfaccia nei resoconti precedenti descrivono le prove di que
 
 Una meccanica può coprire solo parte della regola. Per esempio il pannello può registrare un lancio e spendere le risorse mentre il GM risolve gli effetti. Le 54 voci del Warlock nel PHB e le 54 suppliche disponibili sommando i tre manuali sono due conteggi diversi. Le suppliche sono 32 del PHB, 14 di Xanathar e 8 di Tasha.
 
-### Chierico · CH0–CH5d completati
+### Chierico · CH0–CH5e completati
 
-L’[audit e piano CH0–CH10](Completamento-Chierico.md) confronta dodici domini e 120 concessioni. CH1a corregge il raggio del Dominio della Tomba. CH1b verifica 113 incantesimi base e otto facoltativi. CH2a collega il recupero dello slot a Incanalare e all’azione bonus. CH2b distingue i due esiti di Intervento Divino. CH3a collega lo scacciare a danni e reazioni. CH3b distingue i bersagli distrutti e quelli scacciati. CH4a verifica i danni dei dodici domini. CH4b aggiunge la sostituzione di Tasha. CH5a distribuisce i PF di Preservare Vita. CH5b applica i bonus di Vita alle cure al lancio. CH5c copre Bacche Benefiche e Aura di Vitalità. CH5d integra Rigenerazione, Spirito Guaritore e Aura di Vita. Il Santuario alternativo del tavolo è contato a parte.
+L’[audit e piano CH0–CH10](Completamento-Chierico.md) confronta dodici domini e 120 concessioni. CH1a corregge il raggio del Dominio della Tomba. CH1b verifica 113 incantesimi base e otto facoltativi. CH2a collega il recupero dello slot a Incanalare e all’azione bonus. CH2b distingue i due esiti di Intervento Divino. CH3a collega lo scacciare a danni e reazioni. CH3b distingue i bersagli distrutti e quelli scacciati. CH4a verifica i danni dei dodici domini. CH4b aggiunge la sostituzione di Tasha. CH5a distribuisce i PF di Preservare Vita. CH5b applica i bonus di Vita alle cure al lancio. CH5c copre Bacche Benefiche e Aura di Vitalità. CH5d integra Rigenerazione, Spirito Guaritore e Aura di Vita. CH5e copre Debilitazione e Tocco del Vampiro. Il Santuario alternativo del tavolo è contato a parte.
 
 ### Bardo · BD0–BD10 completati
 

@@ -133,6 +133,15 @@ test("Guiding Bolt puts its pill on a hit, none on a miss", () => {
   assert.equal(cast("guiding-bolt", { outcome: "miss" }).operations.some((operation) => operation.type === "spell:upsert"), false);
 });
 
+test("CH5e · Tocco del Vampiro usa lo slot della concentrazione dopo la resistenza", () => {
+  const caster = wizard({ hp: 20, [CONCENTRATION]: { touch: { spellId: "vampiric-touch", instanceId: "vt", castContext: { slotLevel: 5 } } } });
+  caster.metadata[META].initiativeCard.characterBuild.push({classId:"chierico",level:1,subclassId:"chierico-dominio-della-vita"});
+  const targetItem = creature("orc", { initiativeCard: { damageDefenses: { resistances: ["necrotic"] } } });
+  const hit = amount => cast("vampiric-touch", {sourceItem:caster,targetItem,amount});
+  assert.deepEqual(hit(15).causality.spell.casterHeal,{amount:10,before:20,after:30});
+  assert.equal(hit(1).casterHealChange,undefined);
+});
+
 test("Vampiric Touch: only while its concentration is active; the caster regains half the necrotic damage in the same write", () => {
   assert.throws(() => cast("vampiric-touch"), /lancialo prima/u);
   const caster = wizard({ hp: 20, [CONCENTRATION]: { "tocco del vampiro": { spellId: "vampiric-touch", instanceId: "vt", castContext: { slotLevel: 5 } } } });

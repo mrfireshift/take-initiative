@@ -1,3 +1,4 @@
+import { lifeDomain } from "./clericHealing.js";
 import { BLESSED_STRIKES } from "./clericOptions.js";
 import { MANTLE, mantleSummary } from "./bardSongs.js";
 import { COUNTER_CHANNEL, counterButton, counterTarget } from "./rangerCounter.js";
@@ -1223,7 +1224,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       :spell?.count?`${spell.count.noun || (spell.spellId==="magic-missile"?"Dardi":"Raggi")}: ${spell.count.base+spell.count.perSlot*Math.max(0,(slotLevel || spell.level)-spell.level)} con questo slot; il primo spende lo slot.`:"";
     const notes=[...(progress?[progress.trim()]:[]),...(spell?.ruleNote?[spell.ruleNote]:[]),
       ...(pills.length?[`Al colpo: etichetta ${pills.map(label=>`«${label}»`).join(", ")}.`]:[]),
-      ...(spell?.casterHealRatio?["Il caster recupera metà dei danni necrotici inflitti."]:[])];
+      ...(spell?.casterHealRatio?["Il caster recupera metà dei danni necrotici inflitti"+(lifeDomain(presentation.item?.metadata?.[META_KEY]?.initiativeCard)?.disciple?" più il bonus di Discepolo della Vita.":".")]:[])];
     cantripNote.textContent=notes.join(" ");cantripNote.hidden=!notes.length;
     renderSpellDetails();
   }

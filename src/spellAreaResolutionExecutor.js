@@ -151,7 +151,7 @@ import {
   spellBoardTokenPlacementPosition,
 } from "./spellBoardTokenCore.js";
 import { getEnabledClassFeatures } from "./classFeatureCatalog.js";
-import { applyLifeCast, lifeCast, lifeDomain } from "./clericHealing.js";
+import { applyLifeCast, drainBonus, lifeCast, lifeDomain } from "./clericHealing.js";
 import { MISTY_WANDERER } from "./rangerFeyMagic.js";
 import { feyStepArrival } from "./rangerFeyStep.js";
 import {
@@ -386,12 +386,12 @@ function normalizeFactor(value) {
   return value === "half" ? QUICK_HP_FACTORS.HALF : QUICK_HP_FACTORS.FULL;
 }
 
-function casterHealingEntryFromAppliedDamage({ entries = [], caster = null, ratio = 0 } = {}) {
+function casterHealingEntryFromAppliedDamage({ entries = [], caster = null, ratio = 0, bonus = 0 } = {}) {
   if (!trackedHP(caster)) return null;
   const meta = itemMeta(caster);
   const change = spellCasterHealingChange({
     damageChanges: (Array.isArray(entries) ? entries : []).map((entry) => entry?.change),
-    ratio,
+    ratio, bonus,
     hp: meta.hp,
     hpMax: meta.hpMax,
     tempHp: meta.tempHp,
@@ -2687,6 +2687,7 @@ async function buildPlan(command, runtime) {
     entries: damagePreview?.groups.length ? sharedHpDamageEntries(entries, damagePreview.groups) : entries,
     caster,
     ratio: casterHealingRatio,
+    bonus: casterHealingRatio ? drainBonus(itemMeta(caster).initiativeCard,spell.id,command.spell.slotLevel) : 0,
   });
   if (casterHealingEntry && !entries.some((entry) => entry.item?.id === casterHealingEntry.item?.id)) {
     entries.push(casterHealingEntry);

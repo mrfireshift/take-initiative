@@ -55,7 +55,8 @@ Suddividere i lotti in parti verificabili quando una meccanica coinvolge più fl
 | CH5b | Completato | Discepolo della Vita, Guaritore Benedetto e Guarigione Suprema al lancio. |
 | CH5c | Completato | Bacche Benefiche e Aura di Vitalità. |
 | CH5d | Completato | Rigenerazione, Spirito Guaritore e Aura di Vita. |
-| CH5e | Aperto | Cure dipendenti dai danni. |
+| CH5e | Completato | Debilitazione e Tocco del Vampiro. |
+| CH5f | Aperto | Trasferimento di Vita. |
 | CH6 | Aperto | Conoscenza, Natura e Inganno. Durate, bersagli, concentrazione e comandi. |
 | CH7 | Aperto | Guerra, Tempesta e Luce. Azioni, reazioni, danni, resistenze e aure. |
 | CH8 | Aperto | Forgia e Tomba. Potenziamenti, difese, cure e consumo degli effetti al colpo. |
@@ -137,3 +138,9 @@ Discepolo della Vita si applica al consumo di ogni bacca, per 4 PF con uno slot 
 Rigenerazione calcola i benefici del lancio una volta. Per le cure successive il promemoria legge il livello dello slot dall’effetto e riconosce l’incantesimo anche sull’istanza principale. A inizio turno applica Discepolo della Vita ai PF correnti, senza ripetere Guaritore Benedetto. Lo stesso criterio vale per Spirito Guaritore e Aura di Vita, con i rispettivi vincoli. Per lo spirito, Guarigione Suprema usa il massimo dei d6 dello slot. Ignora conserva i PF.
 
 [Prove di lancio, turno e Annulla](../../test/tempHpIntegration.test.js) e [promemoria di zona](../../test/reminderResolutionCore.test.js), suite e build delle due versioni. Prova VTT di Rigenerazione di 7° con Guarigione Suprema. Un totale base di 47 porta il bersaglio da 5 a 61 PF e il Chierico da 5 a 14. Verificate le anteprime e le schede multiclasse.
+
+## CH5e · Cure da danni necrotici
+
+Con Debilitazione, al lancio e nelle azioni successive, e con Tocco del Vampiro in console, la cura usa la metà dei danni finali del solo incantesimo, arrotondata per difetto. A una cura positiva Discepolo della Vita aggiunge 2 più il livello dello slot originale. Guarigione Suprema non modifica i dadi di danno. Il lanciatore è l’unico beneficiario.
+
+[Prove di attacco con resistenza](../../test/pcAttackSpells.test.js), [Debilitazione](../../test/clericHealing.test.js), suite e build delle due versioni. Prova VTT con 17 danni da slot di 6° e 16 PF recuperati. Confrontati il pannello e le schede multiclasse.

@@ -53,7 +53,7 @@ import {
 import { getEffectsMutationSceneContext } from "./effectsMutations.js";
 import { spellExecutionHistoryDetails } from "./spellExecutionHistoryCore.js";
 import { ID } from "./constants.js";
-import { lifeRepeat } from "./clericHealing.js";
+import { lifeRepeat, drainBonus } from "./clericHealing.js";
 import { strengthCheckNote } from "./characterDerivedStatsCore.js";
 import { classSaveNote } from "./barbarianCore.js";
 import { buildSharedHpPreview } from "./sharedHpViewCore.js";
@@ -1730,7 +1730,10 @@ async function renderSingleSave() {
     saveAbility = String(payload?.action?.save?.ability || "").trim().toLowerCase();
   }
   if (manualSave) saveOutcome = String(payload?.action?.assumedOutcome || "failed").trim() || "failed";
-  const linkedTargetHint = String(payload?.action?.linkedTargetHint || "").trim();
+  const drain = payload?.action?.casterHealingFromAppliedDamage
+    ? drainBonus(sceneItems.find(i=>i.id===payload.casterId)?.metadata?.[META_KEY]?.initiativeCard,payload.spellId,payload.slotLevel) : 0;
+  const linkedTargetHint = drain ? "Debilitazione · recuperi metà dei danni finali +"+drain+" PF."
+    : String(payload?.action?.linkedTargetHint || "").trim();
   const maximilianLinkedTarget = requiredEffectId === "maximilian-earth-grasp-restrained";
   const singleSaveRootNotice = payload?.action?.rangeOrigin === "root" ? "dalla mano" : "";
   const singleSaveHintText = requiredEffect || automaticLinkedTarget
