@@ -238,6 +238,28 @@ progress {width:100%;accent-color:var(--focus)}
 dialog.encounter {width:min(640px,96%);grid-template-columns:minmax(0,1fr)}
 dialog.member-sheet {width:min(600px,96%);grid-template-columns:minmax(0,1fr);
   grid-template-rows:auto auto auto auto minmax(0,1fr)}
+.inline.spell {color:color-mix(in srgb,var(--ink) 70%,var(--bright));text-decoration-style:dotted;
+  text-decoration-color:var(--bright);text-underline-offset:3px}
+.block.aside.spell-list {margin-bottom:3px;padding:7px 12px}
+.spell-list+.spell-list>.tag {display:none}
+.block.aside.spell-list:not(:has(+.spell-list)) {margin-bottom:12px}
+.spell-list .prose {font-size:var(--obrt-type-body);padding-right:18px}
+dialog.spell-reference {width:min(544px,96%);grid-template-columns:minmax(0,1fr);
+  grid-template-rows:auto auto auto minmax(0,1fr)}
+.spell-options,.spell-body {overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable;min-height:74px;padding-right:6px}
+.spell-fields {display:grid;grid-template-columns:max-content minmax(0,1fr);gap:4px 12px;
+  background:var(--soft);border-radius:8px;margin:0 0 10px;padding:8px 10px}
+.spell-fields dt,.spell-body h3 {color:var(--bright);font-weight:700}
+.spell-body h3 {margin:12px 0 5px}
+.spell-fields dd {margin:0}
+.spell-options .jump {width:100%;margin-bottom:5px;text-align:left}
+.spell-options .hint {margin:0 0 6px}
+.spell-options .jump small {max-width:52%;text-align:right}
+@media (max-width:510px) {
+  .spell-options .jump {display:grid;grid-template-columns:minmax(0,1fr);gap:2px}
+  .spell-options .jump small {max-width:100%;text-align:left}
+  .spell-reference .row>small.grow {flex-basis:100%}
+}
 .member-sheet .member-body {grid-row:5;overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable;min-height:60px}
 .member-sheet .member-body>.stat-text {padding:4px 8px 8px 0}
 .member-sheet select {max-width:100%;text-overflow:ellipsis}

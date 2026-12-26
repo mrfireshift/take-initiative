@@ -334,6 +334,7 @@ function mount(ws) {
   }
   const app={ws,start,navigate,openBook,find,passage,
     creature:(...args)=>import("./encounter.js").then(m=>m.creature(app,...args)),
+    spell:(base,ref)=>import("./readerSpells.js").then(m=>m.inspectSpell(app,base,ref)),
     encounter:(...args)=>import("./encounter.js").then(m=>m.encounter(app,...args)),
     get current(){return ws.rows.get(location?.id);},
     get query(){return query;},
@@ -378,7 +379,11 @@ function mount(ws) {
   const translate=tool("translate","Traduci selezione",()=>lookupTranslation?.());
   const lookup=button("Cerca",()=>find(selectionSearch.dataset.text),"","search");
   const context=button("Contesto",()=>followText(app,selectionSearch.dataset.text),"","people");
-  const selectionSearch=el("div","selection-search",lookup,context,bestiary,translate);
+  const spells=button("Incantesimi",()=>{
+    const name=selectionSearch.dataset.text;
+    if(name && app.current)return app.spell(app.current,{name});
+  },"","book","Cerca un incantesimo nel compendio");
+  const selectionSearch=el("div","selection-search",lookup,context,bestiary,spells,translate);
   selectionSearch.hidden=true;
   workspace.append(selectionSearch);
   const selected=()=>{
@@ -391,7 +396,7 @@ function mount(ws) {
     const term=byId("modal").open?"":selected();
     lookupTranslation=byId("modal").open?undefined:app.translations.selection(window.getSelection());
     translate.hidden=!lookupTranslation;
-    lookup.hidden=context.hidden=!term;
+    lookup.hidden=context.hidden=spells.hidden=!term;
     selectionSearch.hidden=!term && !lookupTranslation;
     bestiary.hidden=!term || !app.current || app.current.old;
     selectionSearch.dataset.text=term;
