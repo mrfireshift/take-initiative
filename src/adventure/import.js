@@ -185,7 +185,7 @@ function markdown(source, out, legacy) {
 }
 
 function rich(raw) {
-  const refs = [], creatures = [];
+  const refs = [], creatures = [], spells = [];
   let value = String(raw);
   for (let i = 0; i < 6 && value.includes("{@"); i++) {
     value = value.replace(/\{@(\w+)(?: ([^{}]+))?\}/g, (token, tag, fields) => {
@@ -202,10 +202,12 @@ function rich(raw) {
       if (tag === "dc") return "CD " + name;
       if (tag === "dice" || tag === "damage") return book || name;
       const label=fiveToolsPlainText(token);
+      if(tag==="spell" && name.trim() && name.length<=140 && (!book || book.length<=60) && label.length<=160)
+        spells.push({name,book:book || "",label});
       return tag==="h" ? label+" " : label;
     });
   }
-  return {value, refs, creatures};
+  return {value, refs, creatures, spells};
 }
 
 function structured(source, out, legacy) {
@@ -223,8 +225,8 @@ function structured(source, out, legacy) {
   function visit(node, depth, room = false, style, page, pointer, supplemental=false) {
     if (depth > 24) throw Error("Documento troppo annidato.");
     if (typeof node === "string" || typeof node === "number") {
-      const {value, refs, creatures} = rich(node);
-      out.block(value, style, {refs, creatures, page}, supplemental);
+      const {value, refs, creatures, spells} = rich(node);
+      out.block(value, style, {refs, creatures, page,...(spells.length?{spells}:{})}, supplemental);
       return;
     }
     if (!node || typeof node !== "object") return;

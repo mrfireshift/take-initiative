@@ -53,33 +53,43 @@ function linkActions(app,section,block,base,translated) {
     add(ref.label,{link:dest?.row,index:dest?.index,term:ref.title});
   }
   for(const creature of block.creatures??[])add(creature.label,{creature});
+  for(const spell of block.spells??[])add(spell.label,{spell});
 
   function action(target,shown,compact=false) {
-    const {link,index,creature}=target;
+    const {link,index,creature,spell}=target;
     used.add(target);
-    const title=link?app.translations.title(link):creature?"Creatura · "+creature.name:"Cerca rimando · "+(target.term??shown);
+    const title=link?app.translations.title(link):creature?"Creatura · "+creature.name:
+      spell?"Incantesimo · "+spell.name:"Cerca rimando · "+(target.term??shown);
+    const kind=creature?" creature":spell?" spell":"";
+    const glyph=creature?"swords":spell?"book":link?"link":"search";
     const inline=button("",()=>{
       if(inline.closest("dialog[open]")){
         dismiss();
-        if(creature && app.current?.id!==base.id)app.navigate(base);
+        if((creature || spell) && app.current?.id!==base.id)app.navigate(base);
       }
       if(link && index!=null)app.passage({row:link,index});
       else if(link)app.navigate(link);
       else if(creature && app.creature)return app.creature(section,creature,section.blocks.indexOf(block),base);
+      else if(spell && app.spell)return app.spell(base,{...spell,local:target.name});
       else app.find(target.term??creature?.name??shown);
-    },(compact?"link-action":"inline")+(creature?" creature":""),compact?(creature?"swords":link?"link":"search"):"",title);
+    },(compact?"link-action":"inline")+kind,compact?glyph:"",title);
     marked(inline,shown,app.query);
     return inline;
   }
 
   function attach(node) {
-    if(!translated)return;
+    if(!translated && !block.spells?.length)return;
     const extra=new Map();
     const destinations=new Set([...used].filter(a=>a.link && a.index==null).map(a=>a.link.id));
+    const spellId=ref=>JSON.stringify([ref.name,ref.book]);
+    const linkedSpells=new Set([...used].filter(a=>a.spell).map(a=>spellId(a.spell)));
     for(const a of actions){
+      if(!translated && !a.spell)continue;
+      if(a.spell && linkedSpells.has(spellId(a.spell)))continue;
       if(used.has(a))continue;
       if(a.link && a.index==null && destinations.has(a.link.id))continue;
-      const key=a.creature?JSON.stringify([a.creature.name,a.creature.book]):a.link?a.link.id+":"+a.index:a.term;
+      const key=a.spell?JSON.stringify(["spell",a.spell.name,a.spell.book]):
+        a.creature?JSON.stringify([a.creature.name,a.creature.book]):a.link?a.link.id+":"+a.index:a.term;
       if(!extra.has(key))extra.set(key,a);
     }
     if(!extra.size)return;
@@ -109,7 +119,8 @@ function paragraph(app,section,block,raw=block.text,base=section,shared) {
       // A repeated label may denote two different places. Never let the
       // last one silently win the mapping.
       const collision=other && (other.link!==target.link || other.index!==target.index ||
-        other.creature?.name!==target.creature?.name || other.creature?.book!==target.creature?.book);
+        other.creature?.name!==target.creature?.name || other.creature?.book!==target.creature?.book ||
+        other.spell?.name!==target.spell?.name || other.spell?.book!==target.spell?.book);
       words.set(label,collision?{term:target.label}:target);
     }
   }
@@ -365,9 +376,11 @@ function content(app,section,base,onlyRead=false,compare=false) {
     }
     const part=el(kind==="stats"?"details":"section","block "+kind+(edit?" custom":""));
     part.dataset.block=i;
+    const level=kind==="aside" && block.spells?.length && /^(?:Cantrips \(at will\)|[1-9](?:st|nd|rd|th) level(?: \(\d+ slots?\))?):/i.test(text);
+    if(level)part.classList.add("spell-list");
     const name=kind==="stats" && statName(block,app.translations.text(section,i));
     if (kinds[kind]) part.append(el(kind==="stats"?"summary":"strong","tag",edit?.skip?"Escluso dalla lettura":
-      edit?"La mia lettura":block.statRef?"Scheda · "+app.translations.text(section,i):name?
+      edit?"La mia lettura":level?"Incantesimi":block.statRef?"Scheda · "+app.translations.text(section,i):name?
         el("span","","Statistiche",el("span","stat-collapsed"," · "+name)):kinds[kind]));
     if(kind==="stats" && block.statRef){
       const target=sheetTarget(app.ws.references,section,block);

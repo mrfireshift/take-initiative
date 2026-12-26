@@ -23,6 +23,11 @@ function sourceLabels(rows) {
       if(short(l.label,500) && found.size<10000)found.add(l.label);
     }
   }
+  // Keep the first 10,000 labels of old editions admissible in the
+  // same order, even if a document now exposes extra spell actions.
+  for(const r of rows)for(const b of r.blocks)for(const l of b.spells??[]){
+    if(short(l.label,500) && found.size<10000)found.add(l.label);
+  }
   return found;
 }
 
