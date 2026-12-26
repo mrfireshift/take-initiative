@@ -263,16 +263,16 @@ function printBlock(app,section,block,base,text=block.text) {
   return part;
 }
 
-function editMark(app,base,source,index,mark) {
+function editMark(app,base,source,index,mark,text=app.translations.text(source,index)) {
   const field=el("input");
   field.maxLength=100;
-  field.value=mark?.label || source.blocks[index].text.split("\n")[0].slice(0,60);
+  field.value=mark?.label || text.split("\n")[0].slice(0,60);
   const save=button("Salva richiamo",async()=>{
     await app.edit(base.id,c=>markPassage(c,base,source,index,field.value));
     dismiss();status("Richiamo salvato · "+(base.code||app.translations.title(base)));
   },"primary","bookmark");
   const modal=dialog("Richiamo GM · "+(base.code||app.translations.title(base)),el("small","origin",origin(app,source)+" › "+app.translations.title(source)),
-    el("div","sample",source.blocks[index].text.slice(0,210)),el("label","field","Titolo breve",field),
+    el("div","sample",text.slice(0,210)),el("label","field","Titolo breve",field),
     hint("Si apre sopra il testo della sezione. Resta fuori dalla lettura ad alta voce."),
     row(save,mark && button("Rimuovi",async()=>{await app.edit(base.id,c=>c.marks.splice(mark.number,1));dismiss();})));
   guardDraft(modal);
@@ -381,6 +381,14 @@ function content(app,section,base,onlyRead=false,compare=false) {
     part.dataset.block=i;
     const level=kind==="aside" && block.spells?.length && /^(?:Cantrips \(at will\)|[1-9](?:st|nd|rd|th) level(?: \(\d+ slots?\))?):/i.test(text);
     if(level)part.classList.add("spell-list");
+    if(block.continued && !level && !edit){
+      const previous=node.lastElementChild;
+      if(previous?.dataset.block===String(i-1) && section.blocks[i-1]?.kind===kind &&
+        !previous.matches(".custom,.spell-list")){
+        previous.classList.add("box-more");
+        part.classList.add("box-next");
+      }
+    }
     const name=kind==="stats" && statName(block,app.translations.text(section,i));
     if (kinds[kind]) part.append(el(kind==="stats"?"summary":"strong","tag",edit?.skip?"Escluso dalla lettura":
       edit?"La mia lettura":level?"Incantesimi":block.statRef?"Scheda · "+app.translations.text(section,i):name?
@@ -395,10 +403,11 @@ function content(app,section,base,onlyRead=false,compare=false) {
       if(differences)part.append(differences);
       const mark=marks.find(m=>m.index===i);
       part.append(tool("bookmark",mark?"Modifica richiamo":"Fissa un richiamo GM",
-        ()=>editMark(app,base,section,i,mark),"mark-button"+(mark?" saved":"")));
+        ()=>editMark(app,base,section,i,mark,app.translations.shown(part)??text),"mark-button"+(mark?" saved":"")));
     }
     if (!compare && !section.old && adaptable(kind)) {
-      part.append(tool("pen",kind==="read"?"Adatta la lettura":"Segna come testo da leggere",()=>customize(app,section,i),"adapt"));
+      part.append(tool("pen",kind==="read"?"Adatta la lettura":"Segna come testo da leggere",
+        ()=>customize(app,section,i,app.translations.shown(part)),"adapt"));
     }
     if (kind==="stats" && app.query && (fold(text).includes(fold(app.query)) || fold(app.translations.text(section,i)).includes(fold(app.query)))) part.open=true;
     if (edit) {

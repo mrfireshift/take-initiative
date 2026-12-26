@@ -31,6 +31,24 @@ test("la sezione strutturata di origine si individua anche senza ID nativo",()=>
   assert.notDeepEqual(JSON.parse(sourceFragment(raw,b)),nested);
 });
 
+test("un riquadro continua solo tra righe dirette dello stesso contenitore, senza cambiare gli indici",()=>{
+  const section={title:"B7. Marea",entries:[
+    {type:"insetReadaloud",entries:["Vento","Acqua","Luna"]},
+    {type:"read",entries:["Onda","<br>","Schiuma",{type:"secret",entries:["Il segnale"]},"Luce","Faro"]},
+    {type:"inset",entries:["Prima","Poi"]},{type:"inset",entries:["Ancora"]},
+    {type:"quote",entries:["Una voce","Un canto"],by:"Nocchiere"},
+    "Alba","Tramonto",
+  ]};
+  const raw=JSON.stringify({sections:[section]});
+  const positions=[];
+  const [row]=parseAdventure(raw,"json",{positions});
+  assert.deepEqual(row.blocks.filter(b=>b.continued).map(b=>b.text),["Acqua","Luna","Faro","Poi","Un canto"]);
+  assert.deepEqual(row.blocks.map(b=>b.text),["Vento","Acqua","Luna","Onda","Schiuma","Il segnale","Luce","Faro",
+    "Prima","Poi","Ancora","Una voce","Un canto","— Nocchiere","Alba","Tramonto"]);
+  assert.deepEqual(positions,[[0,1,2,3,4,5,6,7,8,9,10,11,12,14,15]]);
+  assert.deepEqual(JSON.parse(sourceFragment(raw,row)),section);
+});
+
 test("fonte strutturata, ordine, riquadri, riferimenti e origini", () => {
   const chapters = [{ type:"section", name:"La torre", id:"chapter", page:22, entries:[
     "Introduzione",

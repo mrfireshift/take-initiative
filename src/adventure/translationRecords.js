@@ -73,6 +73,20 @@ export function savedFor(state,item) {
   return best;
 }
 
+// A reading and its target-language wording can be one notebook edit.
+export function mergeTranslations(ws,state,list) {
+  const byKey=new Map(state.entries.map((r,i)=>[translationKey(r),i]));
+  for(const entry of list){
+    const section=ws.rows.get(entry.id);
+    if(!section?.book.enabled || section.old || section.digest!==entry.digest)throw Error("La fonte è cambiata. Riapri la sezione.");
+    if(!entry.edited && savedFor(state,{section,ref:entry})?.edited)continue;
+    const key=translationKey(entry),i=byKey.get(key);
+    if(i!=null)state.entries[i]={...entry};
+    else {byKey.set(key,state.entries.length);state.entries.push({...entry});}
+  }
+  if(state.entries.length>10000)throw Error("Hai raggiunto il limite di traduzioni. Conserva solo le letture utili.");
+}
+
 export function saveTranslations(ws,prefs,list,hidden=false) {
   checkSettings(prefs);
   return ws.edit(d=>{
@@ -80,15 +94,6 @@ export function saveTranslations(ws,prefs,list,hidden=false) {
     if(hidden)state.hidden=true;
     else delete state.hidden;
     state.prefs={...prefs};
-    const byKey=new Map(state.entries.map((r,i)=>[translationKey(r),i]));
-    for(const entry of list){
-      const section=ws.rows.get(entry.id);
-      if(!section?.book.enabled || section.old || section.digest!==entry.digest)throw Error("La fonte è cambiata. Riapri la sezione.");
-      if(!entry.edited && savedFor(state,{section,ref:entry})?.edited)continue;
-      const key=translationKey(entry),i=byKey.get(key);
-      if(i!=null)state.entries[i]={...entry};
-      else {byKey.set(key,state.entries.length);state.entries.push({...entry});}
-    }
-    if(state.entries.length>10000)throw Error("Hai raggiunto il limite di traduzioni. Conserva solo le letture utili.");
+    mergeTranslations(ws,state,list);
   });
 }

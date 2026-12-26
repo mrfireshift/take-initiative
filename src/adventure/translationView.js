@@ -47,6 +47,9 @@ export function translationView(app) {
   // Stop before unbounded reading could fill a notebook or a browser tab.
   const pending=new Map();
   const paragraphs=new WeakMap();
+  // Keep the text before rendering links, inline buttons and highlights.
+  const rendered=new WeakMap();
+  const shown=part=>rendered.get(part.querySelector(":scope > .translated:not([hidden])"));
   const cached=item=>{
     const saved=savedFor(ws.state.translation,item);
     if(saved?.edited)return saved;
@@ -82,6 +85,7 @@ export function translationView(app) {
         entry.volume?" · Volume":pending.has(translationKey(item.ref))?" · Automatica":entry.loaded?" · Automatica da file":" · Automatica salvata"):
       "Traduzione da verificare · Originale");
     if(output){
+      rendered.set(output,entry.text);
       output.lang=item.ref.target;
       output.classList.add("translated");
       // A search in the source language locates the passage without
@@ -354,14 +358,14 @@ export function translationView(app) {
     }
     return index;
   }
-  function entryFor(section,n) {
+  function entryFor(section,n,own=false) {
     if(!enabled || section.old || !section.book.enabled)return;
-    return searchIndex()?.get(section.id)?.find(v=>v.index===n && !v.own);
+    return searchIndex()?.get(section.id)?.find(v=>v.index===n && !!v.own===own);
   }
   const title=section=>entryFor(section,-1)?.text??section.title;
   const bookName=book=>enabled && prefs.scope==="all" && volumeFor(ws,book.head,prefs)?.name || book.name;
   const linkLabel=(section,label)=>enabled && !section.old && volumeLabel(volumeFor(ws,section.digest,prefs),label) || label;
-  const text=(section,n)=>entryFor(section,n)?.text??section.blocks[n]?.text;
+  const text=(section,n,personal)=>entryFor(section,n,personal!=null)?.text??personal??section.blocks[n]?.text;
   function titleNode(section,n=-1) {
     const entry=entryFor(section,n);
     const original=n===-1?section.title:section.blocks[n].text;
@@ -380,7 +384,7 @@ export function translationView(app) {
     return node;
   }
   return {begin(){cancel();visible=[];document.querySelector("#bar .switch-language")?.remove();},
-    register,mount,close,reset,searchIndex,selection,titleNode,title,bookName,linkLabel,text,
+    register,mount,close,reset,searchIndex,selection,titleNode,title,bookName,linkLabel,text,shown,
     addFile(data,name){
       if(preparation.active)throw Error("Metti in pausa la traduzione prima di importare un altro file di traduzioni.");
       return previewTranslations(ws,accept,data,name);
