@@ -60,8 +60,10 @@ Suddividere i lotti in parti verificabili quando una meccanica coinvolge più fl
 | CH6a | Completato | Conoscenze Secolari e Visioni del Passato. |
 | CH6b | Completato | Lettura del Pensiero, TS e immunità. |
 | CH6c | Completato | Passaggio dalla lettura a Suggestione. |
-| CH6d | Aperto | Natura. Charme, comandi e reazione. |
-| CH6e | Aperto | Inganno. Benedizione, invisibilità e duplicati. |
+| CH6d | Completato | Natura. Trucchetto aggiuntivo dell’Accolito. |
+| CH6e | Aperto | Natura. Charme su Animali e Vegetali. |
+| CH6f | Aperto | Natura. Maestro della Natura e Mitigare Elementi. |
+| CH6g | Aperto | Inganno. Benedizione, invisibilità e duplicati. |
 | CH7 | Aperto | Guerra, Tempesta e Luce. Azioni, reazioni, danni, resistenze e aure. |
 | CH8 | Aperto | Forgia e Tomba. Potenziamenti, difese, cure e consumo degli effetti al colpo. |
 | CH9 | Aperto | Ordine, Pace e Crepuscolo, compresa la variante del tavolo. |
@@ -172,3 +174,9 @@ Dalla scheda o dalla console si indica l’esito del TS Saggezza su una creatura
 Dalla lettura attiva, il Chierico usa un’azione per lanciare [Suggestione](https://dnd5e.wikidot.com/spell:suggestion) sullo stesso bersaglio entro 9 m. Non occorrono slot, un altro uso di Incanalare o un secondo tiro salvezza. Il comando verifica azione, durata, portata, percezione e immunità note e avvisa se occorre sostituire la concentrazione. Comprensione, ragionevolezza, completamento e danni causati dal gruppo rimangono al tavolo come nel lancio ordinario. La scheda indica anche la meditazione per Visioni del Passato.
 
 [Prove di portata, costo, scadenza, sordità e Annulla](../../test/clericKnowledge.test.js), suite e build delle due versioni. Prova VTT dal TS fallito al lancio in Attive il round successivo. Verificati fine della lettura, effetto e concentrazione, schede multiclasse.
+
+## CH6d · Accolito della Natura
+
+Il libro del Chierico offre un trucchetto da Druido tramite il selettore abituale. Il trucchetto aggiuntivo non consuma un posto. Se più scelte sono comuni alle due liste, la precedenza va al trucchetto esclusivo da Druido. In multiclasse il beneficio richiede l’origine Chierico nel libro. Attacchi e CD usano Saggezza. Abilità e competenza nelle armature pesanti restano sulla scheda del giocatore.
+
+[Prove di selezione e conteggio](../../test/clericSpells.test.js), suite e build di entrambe le versioni. Prova VTT di salvataggio dell’origine di Produrre Fiamma. Verificati anche Frusta di Spine e l’assenza di estensioni nelle altre schede.

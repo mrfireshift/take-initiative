@@ -8,6 +8,35 @@ import {spellbookGroupsForProfile,spellbookPreparation,spellbookRitualCastable} 
 const profile=(level,spellIds=[],subclassId="")=>({
   characterBuild:[{classId:"chierico",level,subclassId}],abilityModifiers:{wis:3},spellbook:{spellIds},
 });
+test("CH6d · Accolito non consuma un posto, anche con una scelta comune alle due liste",async()=>{
+  const {acolyteCast}=await import("../src/clericNature.js");
+  const pc=profile(1,["guidance","light","sacred-flame"],"chierico-dominio-della-natura");
+  assert.ok(clericSpellStatus(pc).choices.includes("produce-flame"));
+  pc.spellbook.spellIds.push("produce-flame");
+  assert.equal(clericSpellStatus(pc).cantrips,3);
+  assert.deepEqual(clericSpellStatus(pc).warnings,[]);
+  assert.equal(acolyteCast(pc,"produce-flame"),true);
+  assert.ok(!clericSpellStatus(pc).choices.includes("poison-spray"));
+  pc.spellbook.spellIds.push("poison-spray");
+  assert.equal(clericSpellStatus(pc).outside.length,1);
+  pc.spellbook.spellIds=["light","sacred-flame","thaumaturgy","guidance"];
+  assert.equal(clericSpellStatus(pc).cantrips,3);
+  assert.equal(acolyteCast(pc,"guidance"),true);
+  assert.equal(acolyteCast(withExtra(pc),"guidance"),false);
+});
+
+test("CH6d · contano solo i trucchetti assegnati al Chierico in multiclasse",async()=>{
+  const {acolyteCast}=await import("../src/clericNature.js");
+  const pc=profile(3,["produce-flame","poison-spray"],"chierico-dominio-della-natura");
+  pc.characterBuild.push({classId:"mago",level:17});
+  pc.spellbook.classBySpell={"produce-flame":"chierico","poison-spray":"mago"};
+  assert.equal(acolyteCast(pc,"produce-flame"),true);
+  assert.equal(acolyteCast(pc,"poison-spray"),false);
+  assert.deepEqual(clericSpellStatus(pc).warnings,[]);
+  assert.equal(clericSpellStatus(pc).cantrips,0);
+  assert.ok(!clericSpellStatus(profile(3)).choices.includes("produce-flame"));
+});
+
 const withExtra=pc=>({...pc,classFeaturesConfigured:true,enabledClassFeatureIds:["chierico-incantesimi",EXTRA_CLERIC]});
 const grants=pc=>spellbookGroupsForProfile(pc).flatMap(g=>g.spells);
 

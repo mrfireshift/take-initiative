@@ -28,6 +28,8 @@ export const VISIONS="chierico-dominio-della-conoscenza-visioni-del-passato";
 export const visionFocus=concentration=>Object.values(concentration || {}).map(row=>row.instanceId || row.spellId || row.name).sort().join("|");
 export const PRESERVE_LIFE="chierico-dominio-della-vita-incanalare-divinita-preservare-vita";
 export function clericFeature(feature) {
+  if (feature.id==="chierico-dominio-della-natura-accolito-della-natura") return {...feature,
+    description:"Aggiungi dal libro un trucchetto da Druido come trucchetto extra da Chierico. Scegli sulla scheda una competenza tra Addestrare Animali, Natura e Sopravvivenza."};
   if (feature.id===READ_THOUGHTS) return {...feature,description:"Leggi i pensieri superficiali per un minuto entro 18 m. Da Attive puoi terminare la lettura con un’azione per lanciare Suggestione sullo stesso bersaglio entro 9 m, senza slot. Il TS fallisce automaticamente."};
   if (feature.id===VISIONS) return {...feature,activation:{primary:"meditazione"},automationLevel:"assistita",trackingMode:"instant",duration:{rounds:null},
     runtimeSupport:{status:"implemented",adapter:"visions",reason:null},

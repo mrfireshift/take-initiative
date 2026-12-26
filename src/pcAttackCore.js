@@ -77,6 +77,7 @@ import { areaHitsBounds, buildFootprintEmanationArea, gridFootprintCells } from 
 import { PC_ATTACK_CANTRIPS, PC_ATTACK_SAVE_LABELS, getPcAttackCantrip, pcAttackCantripDice, pcAttackWeaponCantripDice } from "./pcAttackCantripCatalog.js";
 import { PC_ATTACK_SPELLS, getPcAttackSpell, pcAttackSpellCount, pcAttackSpellDice } from "./pcAttackSpellCatalog.js";
 import { abilityModifier, abilitySaveDC, classSpellDC, proficiencyBonusForLevel, totalCharacterLevel, weaponAttackBonusFromDamage } from "./abilityModifiersCore.js";
+import { acolyteCast } from "./clericNature.js";
 import { BLESSED_STRIKES } from "./clericOptions.js";
 import { blessedState,blessedSpent,blessedComponents,blessedRollError,blessedDamageError } from "./clericStrikes.js";
 import { BLESSED, blessedCantrips, clericCantrips } from "./paladinOptions.js";
@@ -792,6 +793,7 @@ export function pcAttackSaveLabel(attack, card = {}) {
 
 function attackSpellAbility(attack, card) {
   const id = attack?.cantrip?.spellId;
+  if (acolyteCast(card,id)) return "wis";
   if (id && sanitizeSpellbook(card?.spellbook).pact?.cantrips?.includes(id)
     && getEnabledClassFeatureIds(card).has("warlock-dono-del-patto-patto-del-tomo")) return "cha";
   if (id && blessedCantrips(card?.blessedCantrips).includes(id) && getEnabledClassFeatureIds(card).has(BLESSED)) return "cha";
