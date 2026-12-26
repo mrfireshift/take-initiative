@@ -245,10 +245,19 @@ function structured(source, out, legacy) {
       return;
     }
     const separate = !supplemental && title && (depth === 1 || type === "section" || isRoom || (!room && (type === "entries" || node.title && !type)));
-    if (separate) out.section(title, depth, {native, page:number, pointer});
+    // A companion collection can explicitly identify its source document.
+    // Plain headings, similarly named monsters or another edition never bind.
+    const ref=!legacy && ["creature","item","background"].includes(node.tag) &&
+      typeof node.source==="string" && /^[\w-]{1,60}$/.test(node.source) ?
+      {tag:node.tag,source:node.source}:null;
+    if (separate) {
+      const digest=json.sourceDocument;
+      const target=ref && depth===1 && typeof digest==="string" && /^[a-f0-9]{64}$/.test(digest);
+      out.section(title,depth,{native,page:number,pointer,...(target?{cardFor:{digest,...ref}}:{})});
+    }
     else if (title && !legacy && type==="statblock") {
       const creatures=node.tag==="creature" ? [{name:title,book:String(node.source??""),label:title}] : [];
-      out.block(title,"stats",{native,page:number,creatures},supplemental);
+      out.block(title,"stats",{native,page:number,creatures,...(ref?{statRef:ref}:{})},supplemental);
     } else if (title) out.block(title, "heading", {native, page:number}, supplemental);
     const kind = ({__proto__:null,insetReadaloud:"read", inset:"aside", quote:"quote", list:"list", secret:"secret",
       read:"read", combat:"combat", statblock:"stats"})[type] || style;

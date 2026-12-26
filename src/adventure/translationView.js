@@ -6,7 +6,7 @@ import { reading } from "./reading.js";
 import { translationOptions } from "./translationOptions.js";
 import { translatedSearch } from "./translationTransfer.js";
 import { previewTranslations } from "./translationFile.js";
-import { hasVolumes,volumeText,volumeFor } from "./languageVolumes.js";
+import { hasVolumes,volumeText,volumeFor,volumeLabel } from "./languageVolumes.js";
 import { button,el,hint,row,tool,dialog,dismiss,status,run } from "./ui.js";
 
 function revise(item,entry,commit) {
@@ -331,6 +331,7 @@ export function translationView(app) {
   }
   const title=section=>entryFor(section,-1)?.text??section.title;
   const bookName=book=>enabled && prefs.scope==="all" && volumeFor(ws,book.head,prefs)?.name || book.name;
+  const linkLabel=(section,label)=>enabled && !section.old && volumeLabel(volumeFor(ws,section.digest,prefs),label) || label;
   const text=(section,n)=>entryFor(section,n)?.text??section.blocks[n]?.text;
   function titleNode(section) {
     const entry=entryFor(section,-1);
@@ -348,6 +349,6 @@ export function translationView(app) {
     }
     return node;
   }
-  return {begin(){cancel();visible=[];},register,mount,close,reset,searchIndex,selection,titleNode,title,bookName,text,
+  return {begin(){cancel();visible=[];},register,mount,close,reset,searchIndex,selection,titleNode,title,bookName,linkLabel,text,
     addFile:(data,name)=>previewTranslations(ws,accept,data,name)};
 }

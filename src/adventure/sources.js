@@ -1,8 +1,10 @@
 import { prepareSource, restoreNotebook, MAX_BACKUP } from "./workspace.js";
 import { LANGUAGE_FILE, LANGUAGE_LIMIT } from "./languageVolumes.js";
+import { inPrintOrder } from "./shelves.js";
+import { arrangeVolume } from "./shelfView.js";
 import { previewChanges,showChanges } from "./review.js";
 import { PDF_LIMIT,pdfRows } from "./pdfLayout.js";
-import { MAX_SOURCE, sourceFragment } from "./import.js";
+import { MAX_SOURCE, sourceFragment, fold } from "./import.js";
 import { readText, inspectFiles } from "./batch.js";
 import { byId, el, button, row, dialog, dismiss, download, status, run, hint, select } from "./ui.js";
 
@@ -250,16 +252,22 @@ export function library(app) {
 
   function show() {
     const list=el("div","sources");
-    for (const book of ws.state.books) {
+    const filter=el("input");
+    filter.type="search";
+    filter.placeholder="Cerca fonte, file o opera…";
+    filter.setAttribute("aria-label","Cerca nelle fonti");
+    const catalog=[];
+    for (const book of inPrintOrder(ws.state.books)) {
       const current=book.editions.find(v=>v.digest===book.head);
       const item=el("section","source",
-        row(el("strong","grow",book.name),button(book.enabled?"Sospendi":"Riattiva",async()=>{
+        row(el("strong","grow",app.translations.bookName(book)),button(book.enabled?"Sospendi":"Riattiva",async()=>{
           await ws.edit(d=>{d.books.find(b=>b.id===book.id).enabled=!book.enabled;});
           app.start();
           show();
         })),hint(current.filename+" · "+current.ids.length+" sezioni"),
         row(book.enabled && button("Apri",()=>{dismiss();app.openBook(book);},"","book"),
-          button("Rinomina",()=>rename(book)),button("Nuova edizione",()=>pick(book.id)),button("Originale",()=>download(current.filename,ws.original(current.digest)))));
+          button("Rinomina",()=>rename(book)),button("Organizza",()=>arrangeVolume(app,book,show)),
+          button("Nuova edizione",()=>pick(book.id)),button("Originale",()=>download(current.filename,ws.original(current.digest)))));
       if (book.editions.length>1) {
         const versions=el("details","",el("summary","","Edizioni · "+book.editions.length));
         for (const v of book.editions.slice().reverse()) {
@@ -273,12 +281,27 @@ export function library(app) {
         if (current.parent) item.append(button("Variazioni",()=>showChanges(app,book,current,show),"","compare"));
         item.append(versions);
       }
+      const group=[book.shelf?.work,book.shelf?.part].filter(Boolean).join(" · ");
+      if (group) item.prepend(el("small","group",group));
+      const title=app.translations.bookName(book);
+      catalog.push({item,label:fold([group,title,current.filename,book.name].join(" "))});
       list.append(item);
     }
+    const none=hint("Nessuna fonte corrispondente.");
+    none.hidden=true;
+    list.append(none);
+    filter.oninput=()=>{
+      const active=fold(filter.value);
+      for(const {item,label} of catalog)item.hidden=!label.includes(active);
+      none.hidden=catalog.some(({item})=>!item.hidden);
+      list.scrollTop=0;
+    };
     const backup=button("Esporta copia privata",()=>download("avventura-privata.json",JSON.stringify(ws.export())));
-    dialog("Fonti dell’avventura",list,
+    const pop=dialog("Fonti dell’avventura",row(filter),list,
       row(button("Aggiungi fonte",()=>pick(),"primary","add"),button("Incolla testo",paste),ws.state.books.length?backup:button("Ripristina copia",()=>pick("",true))),
       hint("Markdown, testo o JSON di avventura · UTF-8, max 8 MiB. PDF testuale · max 16 MiB e 360 pagine. La copia contiene testi e appunti. Conservala in privato."));
+    pop.classList.add("library-dialog");
+    filter.hidden=catalog.length<5;
   }
   byId("sources").disabled=false;
   byId("sources").onclick=show;

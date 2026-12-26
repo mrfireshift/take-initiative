@@ -2,6 +2,8 @@
 // immutable, content-addressed keys. Derived text, search and backlinks are rebuilt.
 import { parseAdventure, fold, codesIn } from "./import.js";
 import { readStructured } from "./structuredUpgrade.js";
+import { readMarkdown } from "./markdownUpgrade.js";
+import { includesBook, inPrintOrder, workKey } from "./shelves.js";
 import { validShelf, languageKeys, readVolumes } from "./languageVolumes.js";
 import { identity, occurrences, priorEditions, carryEdits, accepts } from "./editions.js";
 import { references } from "./references.js";
@@ -60,7 +62,7 @@ export function bookRows(ws, book, digest = book.head) {
 function index(state, parsed, sources) {
   const rows = new Map(), current = [], targets = new Map(), codes = new Map();
   // Old, unmatched sections stay reachable from annotations and explicit history.
-  for (const book of state.books) {
+  for (const book of inPrintOrder(state.books)) {
     for (const edition of book.editions) {
       if (edition.digest === book.head) continue;
       for (const row of bookRows({parsed}, book, edition.digest)) rows.set(row.id, row);
@@ -106,7 +108,7 @@ export function search(ws, query, source = "", kind = "", translations) {
   const words = term.split(/\s+/).slice(0,12);
   const hits = [];
   for (const row of ws.current) {
-    if (!row.book.enabled || source && row.book.id !== source) continue;
+    if (!row.book.enabled || !includesBook(row.book,source)) continue;
     if (kind==="read" && !availableReadings(ws,row).length) continue;
     if (kind==="combat" && !ws.state.cards[row.id]?.plan && !row.blocks.some(b=>b.kind==="combat" || b.creatures?.length)) continue;
     if (kind && kind!=="read" && kind!=="combat" && !row.blocks.some(b => b.kind === kind)) continue;
@@ -163,8 +165,9 @@ export function candidates(ws, base) {
     const twin = base.code && base.code === row.code;
     const direct = row.direct.has(base.code) || base.direct?.has(row.code);
     const mention = row.mentions.has(base.code) || base.mentions?.has(row.code);
-    const title = row.label === base.label;
-    if (!linked && (row.book.id === base.book.id || !(twin || direct || mention || title) || own.skipped?.includes(row.id))) continue;
+    const title = row.label === base.label && !/^(?:introduction|introduzione|overview|sommario|summary|treasure|tesoro)$/.test(row.label) &&
+      (ws.references.titles.get(row.label)?.length??0)<5;
+    if (!linked && (workKey(row.book)===workKey(base.book) || !(twin || direct || mention || title) || own.skipped?.includes(row.id))) continue;
     const reason = linked ? "Collegamento GM" : direct ? "Riferimento diretto" : twin ? "Stesso codice" : title ? "Titolo uguale" : "Citazione nel testo";
     results.push({row, linked:!!linked, reason, rank:linked ? 5 : direct ? 4 : twin ? 3 : title ? 2 : 1});
   }
@@ -306,7 +309,7 @@ async function unpack(state, sources, restoring=false) {
       continue;
     }
     if (typeof text !== "string" || await hash(text) !== v.digest) throw Error("Verifica di integrità della fonte fallita.");
-    parsed.set(v.digest, v.format==="json"?readStructured(text,v,state):parseAdventure(text,v.format,{legacy:!v.structure}));
+    parsed.set(v.digest, v.format==="json"?readStructured(text,v,state):readMarkdown(text,v,state));
   }
   validate(state,parsed);
   return {...index(state, parsed, sources),languages:readVolumes(state,sources,parsed)};

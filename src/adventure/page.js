@@ -7,6 +7,7 @@ import { fold } from "./import.js";
 import { excerpt, indexRange } from "./reading.js";
 import { itinerary, agendaMatches, highlights, moveStar, placeStar } from "./markers.js";
 import { library } from "./sources.js";
+import { contents, chapterMenu, sourceMenu } from "./shelfView.js";
 import { reader, reminderButton, notebook } from "./reader.js";
 import { recapButton } from "./recapView.js";
 import { translationView } from "./translationView.js";
@@ -33,7 +34,8 @@ function mount(ws) {
   });
   const searchBox=el("label","lookup grow",icon("search"),input);
   const people=tool("people","Personaggi, eventi e lore",()=>topicIndex(app));
-  byId("bar").append(indexButton,back,searchBox,people,favorite);
+  const contentsButton=tool("book","Sommario · Alt+I",()=>contents(app));
+  byId("bar").append(indexButton,back,contentsButton,searchBox,people,favorite);
 
   function toggleIndex(open=side.hidden) {
     side.hidden=!open;
@@ -74,7 +76,7 @@ function mount(ws) {
       results.scrollTop+=results.scrollHeight-previous;
     },"more"));
     for (const [offset,r] of hits.slice(first,limit).entries()) {
-      if (last!==r.book.id && !source && !stars) {
+      if (last!==r.book.id && (!source || source.startsWith("work:")) && !stars) {
         results.append(el("h3","group",app.translations.bookName(r.book)));
         last=r.book.id;
       }
@@ -187,14 +189,14 @@ function mount(ws) {
     const filters=row(count,tool("add","Aggiungi fonte",()=>sources.pick()));
     side.replaceChildren(filters);
     if (!stars) {
-      const books=ws.state.books.filter(b=>b.enabled).map(b=>[b.id,app.translations.bookName(b)]);
-      side.append(select("Filtra per fonte",[["","Tutte le fonti"],...books],source,v=>{source=v;refreshIndex();}),
+      const menu=sourceMenu(app,source,v=>{source=v;refreshIndex();});
+      if(!menu.value)source="";
+      side.append(menu,
         select("Filtra per contenuto",[["","Tutte le sezioni"],["read","Da leggere"],["combat","Incontri"],["secret","Segreti"],["stats","Statistiche"],["lore","Lore"],["profile","Personaggi"]],
           filter,v=>{filter=v;refreshIndex();}));
       if (!query && !filter && ws.current.length>80) {
-        const chapters=ws.current.filter(r=>r.book.enabled && (!source || r.book.id===source) && r.trail.length===0);
-        if (chapters.length>1) side.append(select("Vai al capitolo",[["","Vai al capitolo…"],
-          ...chapters.map(r=>[r.id,app.translations.title(r)+(books.length>1&&!source?" · "+app.translations.bookName(r.book):"")])],"",v=>{if(v)navigate(ws.rows.get(v));}));
+        const chapters=chapterMenu(app,source,navigate);
+        if(chapters)side.append(chapters);
       }
     }
     side.append(results);
@@ -391,6 +393,8 @@ function mount(ws) {
       if (selected()) find(selected());
       else if (stars || filter || source) find("");
       else {toggleIndex(true);input.focus();input.select();}
+    } else if (event.altKey && event.key.toLowerCase()==="i" && app.current) {
+      event.preventDefault();contents(app);
     } else if (event.altKey && event.key==="ArrowLeft") {
       event.preventDefault();goBack();
     } else if (event.key==="Escape" && narrow.matches && !side.hidden) toggleIndex(false);

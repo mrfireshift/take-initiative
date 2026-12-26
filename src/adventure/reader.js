@@ -1,5 +1,6 @@
 import { fold, codesIn } from "./import.js";
-import { noteTarget } from "./references.js";
+import { isIllustration, noteDestination, sheetTarget } from "./references.js";
+import { nextInWork } from "./shelves.js";
 import { mentions } from "./topicCore.js";
 import { openTopic } from "./topics.js";
 import { showSource } from "./sources.js";
@@ -24,17 +25,87 @@ function marked(node, text, query) {
   node.append(text.slice(at));
 }
 
-function paragraph(app,section,block,raw=block.text,base=section) {
+// An inline action always comes from a link in the source. If a translation
+// inflects or omits its label, keep that action next to the paragraph.
+function linkActions(app,section,block,base,translated) {
+  const {ws}=app,actions=[],used=new Set();
+  const add=(label,target)=>{
+    if(!label)return;
+    const local=translated?app.translations.linkLabel(section,label):label;
+    const name=local===label && translated && target.link && label===target.link.title?
+      app.translations.title(target.link):local;
+    actions.push({...target,label,name});
+  };
+  for (const ref of block.refs??[]) {
+    const link=ws.targets.get(section.book.id+"/"+ref.to);
+    if(link && link.id!==section.id)add(ref.label,{link});
+  }
+  for(const ref of block.links??[]){
+    if(isIllustration(ref))continue;
+    const dest=noteDestination(ws.references,section,ref);
+    add(ref.label,{link:dest?.row,index:dest?.index,term:ref.title});
+  }
+  for(const creature of block.creatures??[])add(creature.label,{creature});
+
+  function action(target,shown,compact=false) {
+    const {link,index,creature}=target;
+    used.add(target);
+    const title=link?app.translations.title(link):creature?"Creatura · "+creature.name:"Cerca rimando · "+(target.term??shown);
+    const inline=button("",()=>{
+      if(inline.closest("dialog[open]")){
+        dismiss();
+        if(creature && app.current?.id!==base.id)app.navigate(base);
+      }
+      if(link && index!=null)app.passage({row:link,index});
+      else if(link)app.navigate(link);
+      else if(creature && app.creature)return app.creature(section,creature,section.blocks.indexOf(block),base);
+      else app.find(target.term??creature?.name??shown);
+    },(compact?"link-action":"inline")+(creature?" creature":""),compact?(creature?"swords":link?"link":"search"):"",title);
+    marked(inline,shown,app.query);
+    return inline;
+  }
+
+  function attach(node) {
+    if(!translated)return;
+    const extra=new Map();
+    for(const a of actions){
+      if(used.has(a))continue;
+      const key=a.creature?JSON.stringify([a.creature.name,a.creature.book]):a.link?a.link.id+":"+a.index:a.term;
+      if(!extra.has(key))extra.set(key,a);
+    }
+    if(!extra.size)return;
+    const buttons=()=>Array.from(extra.values(),a=>action(a,a.name,true));
+    const links=el("div","link-actions");
+    if(extra.size<=2)links.append(...buttons());
+    else {
+      const details=el("details","",el("summary","","Rimandi · "+extra.size));
+      details.ontoggle=()=>{
+        if(details.open && details.childElementCount===1)details.append(row(...buttons()));
+      };
+      links.append(details);
+    }
+    node.append(links);
+  }
+  return {actions,action,attach};
+}
+
+function paragraph(app,section,block,raw=block.text,base=section,shared) {
   const {ws}=app;
   const text=el("div","prose");
+  const links=shared??linkActions(app,section,block,base,raw!==block.text);
   const words=new Map();
-  for (const ref of block.refs ?? []) {
-    const link=ws.targets.get(section.book.id+"/"+ref.to);
-    if (link && link.id!==section.id) words.set(ref.label,{link});
+  for(const target of links.actions){
+    for(const label of new Set([target.name,target.label])){
+      const other=words.get(label);
+      // A repeated label may denote two different places. Never let the
+      // last one silently win the mapping.
+      const collision=other && (other.link!==target.link || other.index!==target.index ||
+        other.creature?.name!==target.creature?.name || other.creature?.book!==target.creature?.book);
+      words.set(label,collision?{term:target.label}:target);
+    }
   }
-  for (const ref of block.links??[]) words.set(ref.label,{link:noteTarget(ws.references,section,ref),term:ref.title});
-  for (const c of block.creatures ?? []) words.set(c.label,{creature:c});
   for (const code of codesIn(raw)) {
+    if(words.has(code))continue;
     const link=ws.codes.get(section.book.id+"/"+code);
     const matches=link ? [link] : ws.references.codes.get(code)??[];
     if (matches.length===1 && matches[0].id!==section.id) words.set(code,{link:matches[0]});
@@ -52,21 +123,11 @@ function paragraph(app,section,block,raw=block.text,base=section) {
   for (const {pos,label,target} of pieces.sort((a,b)=>a.pos-b.pos||b.label.length-a.label.length)) {
     if (pos<offset) continue;
     marked(text,raw.slice(offset,pos),app.query);
-    const {link,creature}=target;
-    const inline=button("",()=>{
-      if (inline.closest("dialog[open]")) {
-        dismiss();
-        if (creature && app.current?.id!==base.id) app.navigate(base);
-      }
-      if (link) app.navigate(link);
-      else if (creature && app.creature) return app.creature(section,creature,section.blocks.indexOf(block),base);
-      else app.find(target.term??creature?.name??label);
-    },creature?"inline creature":"inline","",link?.title ?? (creature?"Creatura · "+creature.name:"Cerca rimando"));
-    marked(inline,label,app.query);
-    text.append(inline);
+    text.append(links.action(target,label));
     offset=pos+label.length;
   }
   marked(text,raw.slice(offset),app.query);
+  if(!shared)links.attach(text);
   return text;
 }
 
@@ -85,7 +146,8 @@ function renderTable(lines,cell) {
 function printBlock(app,section,block,base,text=block.text) {
   const {kind}=block;
   const part=el("div","table-text");
-  const fragment=str=>paragraph(app,section,block,str,base);
+  const links=linkActions(app,section,block,base,text!==block.text);
+  const fragment=str=>paragraph(app,section,block,str,base,links);
   if (kind==="table") part.append(renderTable(text.split("\n"),fragment));
   else if (text.startsWith("|") || text.includes("\n|")) {
     let rows=[];
@@ -95,7 +157,12 @@ function printBlock(app,section,block,base,text=block.text) {
       else {table();if (line.trim()) part.append(fragment(line));}
     }
     table();
-  } else return fragment(text);
+  } else {
+    const line=fragment(text);
+    links.attach(line);
+    return line;
+  }
+  links.attach(part);
   return part;
 }
 
@@ -216,7 +283,12 @@ function content(app,section,base,onlyRead=false,compare=false) {
     const part=el(kind==="stats"?"details":"section","block "+kind+(edit?" custom":""));
     part.dataset.block=i;
     if (kinds[kind]) part.append(el(kind==="stats"?"summary":"strong","tag",edit?.skip?"Escluso dalla lettura":
-      edit?"La mia lettura":kinds[kind]));
+      edit?"La mia lettura":block.statRef?"Scheda · "+app.translations.text(section,i):kinds[kind]));
+    if(kind==="stats" && block.statRef){
+      const target=sheetTarget(app.ws.references,section,block);
+      if(target)part.append(button("Apri scheda · "+app.translations.title(target),()=>app.navigate(target),"sheet-open","book"));
+      else part.append(hint("Scheda esterna · "+block.statRef.source+" · Nessuna corrispondenza univoca nelle fonti attive."));
+    }
     if (!onlyRead && !base.old && !section.old && !edit && !["figure","reference","read"].includes(kind)) {
       const mark=marks.find(m=>m.index===i);
       part.append(tool("bookmark",mark?"Modifica richiamo":"Fissa un richiamo GM",
@@ -395,7 +467,7 @@ export function reader(app,panel,base,location) {
   const {ws}=app, card=ws.state.cards[base.id] ?? {};
   const alternatives=candidates(ws,base);
   const edition=base.book.editions.find(v=>v.digest===base.digest);
-  const step=inc=>ws.rows.get(edition.ids[base.index+inc]);
+  const step=inc=>base.old?ws.rows.get(edition.ids[base.index+inc]):nextInWork(ws,base,inc);
   const prev=tool("prev","Sezione precedente",()=>app.navigate(step(-1)));
   const next=tool("next","Sezione successiva",()=>app.navigate(step(1)));
   prev.disabled=!step(-1);next.disabled=!step(1);
@@ -413,6 +485,7 @@ export function reader(app,panel,base,location) {
   const heading=el("div","reader-head",row(button(origin(app,base),()=>showSource(ws,base),"origin grow source-title","book","Vedi fonte originale"),prev,next,star),
     crumbs,app.translations.titleNode(base));
   if (base.old) heading.append(hint("Edizione precedente · verifica il nuovo riferimento."));
+  if (!base.index && base.book.shelf?.note) heading.append(el("aside","shelf-notice",base.book.shelf.note));
   const tabs=el("nav","tabs");
   const tab=(view,text,glyph)=>button(text,()=>app.navigate(base,view),location.view===view?"active":"",glyph);
   tabs.append(tab("read","Leggi","book"));
@@ -449,7 +522,7 @@ export function reader(app,panel,base,location) {
   if (location.view!=="voice" && ws.state.topics?.length) {
     const strip=el("div","reminders related");
     for (const topic of ws.state.topics) {
-      if ([...new Set([base,story.row,combat.row])].some(section=>mentions(ws,section,topic))) {
+      if ([...new Set([base,story.row,combat.row])].some(section=>mentions(ws,section,topic,app.translations.searchIndex()))) {
         strip.append(button(topic.name,()=>openTopic(app,topic),"",topic.kind==="person"?"people":"book"));
       }
     }
