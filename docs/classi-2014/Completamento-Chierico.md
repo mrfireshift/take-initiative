@@ -69,7 +69,7 @@ Suddividere i lotti in parti verificabili quando una meccanica coinvolge più fl
 | CH7a | Completato | Guerra. Sacerdote di Guerra. |
 | CH7b | Completato | Guerra. Benedizione del Dio della Guerra, Colpo Guidato e Avatar. |
 | CH7c | Completato | Tempesta. Collera e danni. |
-| CH7d | Aperto | Tempesta. Movimento e volo. |
+| CH7d | Completato | Tempesta. Movimento e volo. |
 | CH7e | Aperto | Luce. Trucchetto Bonus. |
 | CH7f | Aperto | Luce. Lampo e avvisi delle due console. |
 | CH7g | Aperto | Luce. Fulgore dell’Alba e Corona di Luce. |
@@ -236,3 +236,9 @@ L’avviso per la Benedizione compare prima dell’esito per un altro attaccante
 Dopo un colpo entro 1,5 m la console Attacchi offre fulmine o tuono, totale dei 2d8 e TS Destrezza con CD del Chierico. Il DM verifica la vista. Dal 2° si può scegliere il massimo spendendo Incanalare Divinità. Reazione, usi, danni, resistenza e arrotondamento si risolvono insieme. Per i danni già risolti al tavolo il comando della capacità registra uso e reazione. Sugli altri tiri di fulmine e tuono si può confermare la spesa in Collera Distruttiva e indicare il massimo al posto dei dadi.
 
 [Prove di risorse, TS, difese e Annulla](../../test/clericTempest.test.js), suite e build delle due versioni. Nel VTT verificati sia il danno originale sia i 16 PF di ritorno.
+
+## CH7d · Nato dalla Tempesta e spinta
+
+Dal 17° il DM attiva All’aperto in Nato dalla Tempesta e termina il beneficio da Attive al coperto o nel sottosuolo. La velocità di volo segue quella a piedi, conserva fonti di volo superiori e non cambia la quota. Nessuna azione o etichetta aggiuntiva. Per Colpo del Tuono e del Fulmine la console richiama la spinta su danno da fulmine. Dimensioni del bersaglio, direzione e spostamento fino a 3 m restano al tavolo.
+
+[Prove di movimento e Annulla](../../test/clericTempest.test.js), [tipo del danno](../../test/pcAttackActivations.test.js), suite e build delle due versioni. Nel VTT verificato il comando solo nella scheda della Tempesta.

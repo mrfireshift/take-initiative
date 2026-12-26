@@ -6,6 +6,9 @@ export const extraClericSpells=Object.freeze([
 ]);
 
 export const WAR_BLESSING="chierico-dominio-della-guerra-incanalare-divinita-benedizione-del-dio-della-guerra";
+export const STORMBORN="chierico-dominio-della-tempesta-nato-dalla-tempesta";
+export const stormFlight=state=>state?.instances?.some(i=>i.featureId===STORMBORN && i.active!==false)
+  ? {modes:{fly:{copyFrom:"walk",atLeastWalkingSpeed:true}},label:"Nato dalla Tempesta"} : null;
 export const TEMPEST_WRATH="chierico-dominio-della-tempesta-collera-della-tempesta";
 export const DESTRUCTIVE_WRATH="chierico-dominio-della-tempesta-incanalare-divinita-collera-distruttiva";
 export const WAR_PRIEST="chierico-dominio-della-guerra-sacerdote-di-guerra";
@@ -49,6 +52,12 @@ export const VISIONS="chierico-dominio-della-conoscenza-visioni-del-passato";
 export const visionFocus=concentration=>Object.values(concentration || {}).map(row=>row.instanceId || row.spellId || row.name).sort().join("|");
 export const PRESERVE_LIFE="chierico-dominio-della-vita-incanalare-divinita-preservare-vita";
 export function clericFeature(feature) {
+  if (feature.id===STORMBORN) return {...feature,quickActionEligible:false,automationLevel:"assistita",
+    runtimeSupport:{status:"implemented",adapter:"stormborn",reason:null},trackingMode:"active",
+    effectPlan:{kind:"none"},duration:{rounds:null},
+    description:"All’aperto voli alla tua attuale velocità a piedi. Termina il beneficio quando entri in un edificio o nel sottosuolo."};
+  if (feature.id==="chierico-dominio-della-tempesta-colpo-del-tuono-e-del-fulmine") return {...feature,
+    description:"Quando infliggi danni da fulmine a una creatura di taglia Grande o inferiore puoi spingerla fino a 3 m lontano da te."};
   if (feature.id===TEMPEST_WRATH) return {...feature,quickActionEligible:false,
     description:"Quando una creatura visibile entro 1,5 m ti colpisce, puoi reagire infliggendole 2d8 danni da fulmine o tuono. TS Destrezza per dimezzare. Usi pari al modificatore di Saggezza, minimo uno per riposo lungo.",
     trackedResourcePoolIds:[wrathPool.id],resourceCosts:[{poolId:wrathPool.id,amount:1}]};

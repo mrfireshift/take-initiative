@@ -5,6 +5,7 @@ import { ETHEREAL } from "./rangerHorizon.js";
 import { ID } from "./constants.js";
 import { getInitiativeCard, loadInitiativeCard } from "./initiativeCards.js";
 import { getEnabledClassFeatures } from "./classFeatureCatalog.js";
+import { STORMBORN, stormFlight } from "./clericOptions.js";
 import { classFeaturePassiveMovementMechanics } from "./classFeatureCore.js";
 import { getConditionInstances } from "./conditions.js";
 import { ambushMovement } from "./rangerGloom.js";
@@ -405,7 +406,8 @@ function conditionSpeedForItem(item, baseSpeedMeters, preferredMode = "walk", sp
   const features = getEnabledClassFeatures(card);
   const passiveFeatureInstances = features
     .map((feature) => {
-      const movement = classFeaturePassiveMovementMechanics(feature, card, features);
+      const movement = feature.id===STORMBORN ? stormFlight(meta.classFeatureState)
+        : classFeaturePassiveMovementMechanics(feature, card, features);
       if (!movement) return null;
       return {
         id: `class-feature-passive:${feature.id}`,

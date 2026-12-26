@@ -5201,6 +5201,7 @@ function renderClassFeatures() {
               : isAuraToggle && alreadyActive
                 ? "Disattiva"
                 : "Attiva";
+          if (runtimeSupport.ready && adapter==="stormborn") activate.textContent="All’aperto";
           if (runtimeSupport.ready && feature.id===TWIST) activate.textContent="TS fallito";
           const requiredFeatureIds = Array.from(new Set([
             ...(classFeatureAutoActivateParentFeatureId(feature)
