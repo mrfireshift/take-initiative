@@ -72,7 +72,8 @@ Suddividere i lotti in parti verificabili quando una meccanica coinvolge più fl
 | CH7d | Completato | Tempesta. Movimento e volo. |
 | CH7e | Completato | Luce. Trucchetto Bonus. |
 | CH7f | Completato | Luce. Lampo e avvisi delle due console. |
-| CH7g | Aperto | Luce. Fulgore dell’Alba e Corona di Luce. |
+| CH7g | Completato | Luce. Fulgore dell’Alba. |
+| CH7h | Aperto | Luce. Corona di Luce. |
 | CH8 | Aperto | Forgia e Tomba. Potenziamenti, difese, cure e consumo degli effetti al colpo. |
 | CH9 | Aperto | Ordine, Pace e Crepuscolo, compresa la variante del tavolo. |
 | CH10 | Aperto | Audit trasversale dei domini, opzioni, importazione, riposi e dubbi residui. |
@@ -254,3 +255,9 @@ Il Dominio della Luce concede Luce a partire dal 1° livello. Il libro riunisce 
 Le due console propongono la reazione prima dell’esito se il Chierico vede l’attaccante entro 9 m e questi può essere accecato. Dal 6° livello protegge anche altre creature. Il DM applica lo svantaggio al tiro fisico. La conferma rivaluta i requisiti e spende reazione e un uso giornaliero. La console dei mostri usa la stessa risoluzione della Tempesta e verifica anche la portata della Benedizione della Guerra.
 
 [Prove di reazione](../../test/clericLight.test.js), suite e build delle due versioni. Nel VTT verificati avviso, consumo singolo e assenza di controlli sulle altre classi.
+
+## CH7g · Fulgore dell’Alba
+
+La scheda apre la console sull’area centrata sul Chierico. Propone i nemici entro 9 m. Il DM esclude chi ha copertura totale e può correggere le ostilità. Un tiro fisico di 2d10 più il livello da Chierico, TS Costituzione su CD Saggezza, metà per chi supera. La conferma ricontrolla la distanza e registra danni, azione e Incanalare in un’unica voce annullabile. Solo oscurità spende le stesse risorse senza bersagli. Il DM termina le aree di oscurità magica coinvolte.
+
+[Prove di risoluzione](../../test/clericLight.test.js), [distanze e ripetizione](../../test/pcAttackExecutionIntegration.test.js), suite e build delle due versioni. Nel VTT verificati proposta dei nemici, danno e spesa singola.

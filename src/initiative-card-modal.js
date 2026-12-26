@@ -161,7 +161,7 @@ import { syncRangerCompanion } from "./classFeatureRuntime.js";
 import { UA_AWARE, awarenessPanel } from "./rangerRevisedAwareness.js";
 import { revisedAwarenessReport } from "./classFeatureRuntime.js";
 import { rangerSpellStatus, revisedSpellChange } from "./rangerSpells.js";
-import { WAR_PRIEST, MOVE_COPY, DUPLICITY, NATURE_MASTER, CHARM_NATURE, natureSave, READ_THOUGHTS, thoughtSave, VISIONS, visionFocus, PRESERVE_LIFE, CLERIC_HARNESS, INTERVENTION, automaticIntervention } from "./clericOptions.js";
+import { DAWN, WAR_PRIEST, MOVE_COPY, DUPLICITY, NATURE_MASTER, CHARM_NATURE, natureSave, READ_THOUGHTS, thoughtSave, VISIONS, visionFocus, PRESERVE_LIFE, CLERIC_HARNESS, INTERVENTION, automaticIntervention } from "./clericOptions.js";
 import { clericSpellStatus } from "./clericSpells.js";
 import { bardSpellStatus } from "./bardSpells.js";
 import { paladinSpellStatus } from "./paladinSpells.js";
@@ -3083,7 +3083,7 @@ function buildBreathControls(feature) {
   const variants = Object.entries(feature.breath?.variants || {});
   const entries = variants.length
     ? variants.map(([variant, option]) => [option.label.replace(/^Soffio /u, "").replace(/^./u, (letter) => letter.toUpperCase()), variant])
-    : [[feature.breath?.shape === "target" ? "Sputa" : "Soffia", ""]];
+    : [[feature.id===DAWN?"Risolvi area":feature.breath?.shape === "target" ? "Sputa" : "Soffia", ""]];
   const buttons = entries.map(([label, variant]) => {
     const button = document.createElement("button");
     button.type = "button";
@@ -5089,6 +5089,9 @@ function renderClassFeatures() {
             appendFeatureControl(buildSpeciesHpTraitControls(feature, state, active));
           } else if (feature.breath) {
             appendFeatureControl(buildBreathControls(feature));
+            if (feature.id===DAWN) appendFeatureControl(classFeatureButton("Solo oscurità",
+              "Spendi azione e Incanalare senza infliggere danni. Termina le aree di oscurità coinvolte.",
+              ()=>activateClassFeature({sourceId:item.id,featureId:DAWN}),"Uso registrato."));
           } else if (adapter === "resource-only" && isTwinnedSpell(feature)) {
             appendFeatureControl(buildTwinnedSpellControls(feature));
           } else if (feature.id===PRIMAL_BEAST) {

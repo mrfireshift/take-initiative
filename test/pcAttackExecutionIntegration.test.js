@@ -809,6 +809,24 @@ test("Quivering Palm: the vibrations on a hit, then ending them (0 HP) as a comm
   assert.equal(meta("aria").classFeatureState.instances.some((instance) => instance.featureId === "monaco-via-della-mano-aperta-palmo-tremante"), true);
 });
 
+test("CH7g · Fulgore ricontrolla la posizione prima della spesa e non duplica il danno",async()=>{
+  meta("aria").initiativeCard.characterBuild=[{classId:"chierico",level:6,subclassId:"chierico-dominio-della-luce"}];
+  const actionId="breath:chierico-dominio-della-luce-incanalare-divinita-fulgore-dell-alba";
+  const presentation=await runtime.getPcAttackPresentation("aria",actionId);
+  const request={sourceId:"aria",actionId,expectedAction:presentation.action,sceneIdentity:presentation.sceneIdentity,
+    members:[{targetId:"ghoul",outcome:"failed"}],componentAmounts:{c1:12},attackInstanceId:"fulgore"};
+  sceneItems[1].position.x=1200;
+  await assert.rejects(()=>runtime.executePcAttackArea(request),/9 m/);
+  assert.equal(meta("ghoul").hp,30);
+  assert.equal(meta("aria").classFeatureState,undefined);
+  sceneItems[1].position.x=500;
+  await runtime.executePcAttackArea(request);
+  sceneItems[1].position.x=1200;
+  assert.ok((await runtime.executePcAttackArea(request)).duplicate);
+  assert.equal(meta("ghoul").hp,18);
+  assert.equal(meta("aria").classFeatureState.resources["chierico-incanalare-divinita-usi"].current,1);
+});
+
 test("an area cantrip: the creatures near the caster proposed from the map; one History entry for all of them; one Undo", async () => {
   const { buildCombatLogPresentation } = await import("../src/combatLogPresentationCore.js");
   Object.assign(meta("aria").initiativeCard, { characterBuild: [{ classId: "mago", level: 5 }], spellSaveDC: 14,

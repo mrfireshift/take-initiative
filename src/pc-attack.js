@@ -202,6 +202,7 @@ export function chosenRiders(draft) {
 }
 // Activations (maneuvers, Arcane Shot, Stunning Strike…): only with an attack roll. On a miss the console keeps only
 // those used on the roll itself (Precision Attack, Guided Strike): the others are unticked as unavailable.
+import { DAWN } from "./clericOptions.js";
 import { ARMS, HARM, BURST, FOCUS, OPEN_HAND, SHADOW_STEP } from "./monkOptions.js";
 import { monkSummary } from "./monkCore.js";
 import { MOBILE_BLADE, SLASH, mobileDistances } from "./bardSwords.js";
@@ -1839,7 +1840,13 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       draft.area.proposalKey=key;
       void runtime.getPcAttackNearby({sourceId,centerId:sourceId,radiusFeet:proposeFeet}).then(ids=>{
         if(draft?.area?.proposalKey!==key) return;
-        for(const item of presentation.targets) draft.area.members[item.id]={on:ids.includes(item.id),outcome:draft.area.members[item.id]?.outcome || ""};
+        const dawn=attack.breath?.featureId===DAWN;
+        const enemy=presentation.item?.metadata?.[META_KEY]?.attitude==="enemy";
+        for(const item of presentation.targets) {
+          const side=item.metadata?.[META_KEY]?.attitude;
+          const proposed=!dawn || (enemy?["ally","pc"].includes(side):side==="enemy");
+          draft.area.members[item.id]={on:proposed && ids.includes(item.id),outcome:draft.area.members[item.id]?.outcome || ""};
+        }
         renderArea();renderState();
       }).catch(()=>{
         // Said nothing before (lot L19): the GM ticks the creatures by hand.
@@ -3892,6 +3899,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     // creature, nothing on a success. The metallic breath: its condition on a failure, no damage.
     if(attack.breath) {
       const onFail=attack.breath.onFail;
+      if(attack.breath.featureId===DAWN) return ["Nemici entro 9 m",save,"metà se superato","escludi la copertura totale"];
       if(attack.breath.featureId===BURST) return ["Sfera di raggio 6 m entro 45 m",save,"niente se superato","escludi chi ha copertura totale opaca"];
       return [area.shape==="target"?"Un bersaglio entro 9 m":area.shape==="line"?"Linea di 9 m":area.shape==="sphere"?`Entro 9 m da ${presentation.item?.name || "l'attaccante"}, solo quelle che scegli`:"Cono di 4,5 m",save,
         onFail?`chi fallisce è ${onFail.condition.toLowerCase()}${onFail.when?` ${onFail.when}`:""}`:attack.breath.half===false?"niente se superato":"metà se superato",

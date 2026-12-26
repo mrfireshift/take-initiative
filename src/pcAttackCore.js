@@ -78,7 +78,7 @@ import { PC_ATTACK_CANTRIPS, PC_ATTACK_SAVE_LABELS, getPcAttackCantrip, pcAttack
 import { PC_ATTACK_SPELLS, getPcAttackSpell, pcAttackSpellCount, pcAttackSpellDice } from "./pcAttackSpellCatalog.js";
 import { abilityModifier, abilitySaveDC, classSpellDC, proficiencyBonusForLevel, totalCharacterLevel, weaponAttackBonusFromDamage } from "./abilityModifiersCore.js";
 import { acolyteCast } from "./clericNature.js";
-import { warPriestPool, BLESSED_STRIKES } from "./clericOptions.js";
+import { DAWN, warPriestPool, BLESSED_STRIKES } from "./clericOptions.js";
 import { blessedState,blessedSpent,blessedComponents,blessedRollError,blessedDamageError } from "./clericStrikes.js";
 import { BLESSED, blessedCantrips, clericCantrips } from "./paladinOptions.js";
 import { DRUIDIC_WARRIOR, druidicChoices } from "./rangerOptions.js";
@@ -100,7 +100,7 @@ import { INFECTION, infectionError } from "./beastOptions.js";
 import { HUNT, huntRollError, BITE, naturalAttack, beastAttack, biteHealing } from "./beastForm.js";
 import { rageActivityFields, rageCastingBlock } from "./barbarianRage.js";
 import { theftCastingBlock } from "./spellTheft.js";
-import { suddenStrike, warMagicTurn, flurryTechnique, luckAvailable, attackFocus, kiActionTurn, monkAttackPlan, monkBonusPlan, monkStrike } from "./monkTurn.js";
+import { classActionTurn, suddenStrike, warMagicTurn, flurryTechnique, luckAvailable, attackFocus, kiActionTurn, monkAttackPlan, monkBonusPlan, monkStrike } from "./monkTurn.js";
 import { coverSave, STRIKE, ADEPT, withThrust } from "./psiWarrior.js";
 import { commandDamage, maneuverBlocker, pushingAttack } from "./battleMaster.js";
 import { fightingStyleDamage, fightingStyles } from "./fightingStyle.js";
@@ -351,7 +351,7 @@ function breathActionShape(action) {
   // Dragon Fear (lot F9-4 of docs/STUDIO_TALENTI.md): the roar instead of a breath with damage, no component.
   const roar = variant === DRAGON_FEAR_VARIANT;
   if (!breath || (breath.damageType && !roar && component?.type !== breath.damageType)) return null;
-  if (roar ? featureId === BURST || !breath.damageType : breath.variants ? !breath.variants[variant] : !!variant) return null;
+  if (roar ? featureId === BURST || featureId === DAWN || !breath.damageType : breath.variants ? !breath.variants[variant] : !!variant) return null;
   return {
     version: QUICK_ACTION_VERSION, id: pcAttackBreathActionId(featureId, variant), label: String(action.label || ""), kind: "attack",
     targetMode: "selection", range: "ranged", source: { kind: "breath", featureId, ...(variant ? { variant } : {}) },
@@ -464,6 +464,7 @@ function allyBlocker(option, request, { sourceItem, targetItem, items, turnState
 
 // The breath's dice at the character's total level ("3d6" at 6th level for the PHB breath).
 export function pcAttackBreathDice(breath, card = {}) {
+  if (breath?.dawn) return "2d10+"+(card.characterBuild?.find(c=>c.classId==="chierico")?.level || 0);
   const level = totalCharacterLevel(card?.characterBuild) || 1;
   const steps = Object.entries(breath?.dice || {}).map(([from, dice]) => [Number(from), dice]).sort((left, right) => left[0] - right[0]);
   return steps.filter(([from]) => level >= from).at(-1)?.[1] || steps[0]?.[1] || "";
@@ -478,7 +479,7 @@ export function pcAttackBreathAction(card = {}, actionId = "") {
   if (!feature) return null;
   const variant = pcAttackBreathVariant(actionId) || Object.keys(feature.breath.variants || {})[0] || "";
   if (variant === DRAGON_FEAR_VARIANT) {
-    if (featureId === BURST || !feature.breath.damageType || !hasDragonFear(card)) return null;
+    if (featureId === BURST || featureId === DAWN || !feature.breath.damageType || !hasDragonFear(card)) return null;
     return breathActionShape({ id: pcAttackBreathActionId(featureId, variant), label: `${feature.name}: Paura Draconica (ruggito)`,
       source: { kind: "breath", featureId }, components: [] });
   }
@@ -493,7 +494,7 @@ export function pcAttackBreathAction(card = {}, actionId = "") {
 export function pcAttackBreathActionsForCard(card = {}) {
   return getEnabledClassFeatures(card).filter((feature) => feature.breath)
     .flatMap((feature) => [...(feature.breath.variants ? Object.keys(feature.breath.variants) : [""]),
-      ...(feature.id !== BURST && feature.breath.damageType && hasDragonFear(card) ? [DRAGON_FEAR_VARIANT] : [])]
+      ...(feature.id !== BURST && feature.id !== DAWN && feature.breath.damageType && hasDragonFear(card) ? [DRAGON_FEAR_VARIANT] : [])]
       .map((variant) => pcAttackBreathAction(card, pcAttackBreathActionId(feature.id, variant))))
     .filter(Boolean);
 }
@@ -588,7 +589,7 @@ export function pcAttackResolvedAction(action, spellId = "", attackMode = "") {
     const onFail = option?.condition
       ? { condition: option.condition, ...(option.expiry ? { expiry: option.expiry, when: option.when } : {}), ...(option.note ? { note: option.note } : {}) } : null;
     return { ...attack, save: option?.save || breath.save, saveHalf: breath.half !== false,
-      area: feature.id === BURST ? {manual:true,shape:"sphere",sizeFeet:20,origin:"point",rangeFeet:150} : breath.shape === "target"
+      area: feature.id === DAWN ? {manual:true,shape:"sphere",sizeFeet:30,origin:"self",proposeFeet:30,chosen:true} : feature.id === BURST ? {manual:true,shape:"sphere",sizeFeet:20,origin:"point",rangeFeet:150} : breath.shape === "target"
         ? { manual: true, shape: "target", maxTargets: breath.maxTargets || 1, rangeFeet: breath.rangeFeet }
         : { manual: true, shape: breath.shape, lengthFeet: breath.lengthFeet, ...(breath.widthFeet ? { widthFeet: breath.widthFeet } : {}) },
       breath: { featureId: feature.id, name: attack.label || feature.name, damageType: breath.damageType || "", half: breath.half !== false,
@@ -824,7 +825,7 @@ export function pcAttackSaveDC(attack, card = {}) {
   if (Number.isInteger(attack?.saveDC)) return attack.saveDC;
   if (attack?.mode) return pcAttackActivationSaveDC(getPcAttackActivation(attack.mode.id), card) || null;
   // Dragon Fear's roar (lot F9-4): 8 + proficiency + Charisma.
-  if (attack?.breath) return abilitySaveDC(card, attack.breath.featureId === BURST ? "wis" : attack.breath.dragonFear ? "cha" : "con");
+  if (attack?.breath) return abilitySaveDC(card, [BURST,DAWN].includes(attack.breath.featureId) ? "wis" : attack.breath.dragonFear ? "cha" : "con");
   // Decision S3 of docs/STUDIO_TALENTI.md: a spell the character knows only from a feat takes the feat's ability.
   if (clericOrigin(attack,card)===true) {
     const dc=classSpellDC(card,"wis");
@@ -3331,7 +3332,8 @@ export function buildPcAttackAreaMutation({
   ];
   const sunAction = attack.breath?.featureId === BURST && breathSpend.spent.length && kiActionTurn(sourceItem,turnState);
   const areaWar = attack.cantrip && warMagicTurn(sourceItem,turnState,getSpellDefinition(attack.cantrip.spellId));
-  const areaTurn = sunAction || areaWar || sourceMeta.pcAttackState?.monkTurn;
+  const dawnAction=attack.breath?.featureId===DAWN && classActionTurn(sourceItem,turnState,DAWN);
+  const areaTurn = dawnAction || sunAction || areaWar || sourceMeta.pcAttackState?.monkTurn;
   const markedArea=markTrigger(sourceItem,rows.filter(r=>r.change.requested>0).map(r=>r.item.id),turnState);
   const spentMarks = rows.filter(row=>["failed","passed"].includes(row.outcome)).flatMap(row=>{
     const ends=[...beguileEnds(row.item,sourceItem.id),...whisperEnds(row.item,sourceItem,{damaged:row.change.requested>0})];

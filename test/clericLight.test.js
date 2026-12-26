@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {reset,cleanup,token,items,meta,history,sdk} from "../test-support/sharedHpHarness.js";
 import {currentSceneEpoch} from "../src/sceneEpoch.js";
-import {WARDING_FLARE,flarePool} from "../src/clericOptions.js";
+import {DAWN,CLERIC_CHANNEL,WARDING_FLARE,flarePool} from "../src/clericOptions.js";
 import {ID} from "../src/constants.js";
 const {takeGroupRest}=await import("../src/classFeatureRuntime.js");
 const {reactionPromptCandidates}=await import("../src/reactionPromptView.js");
@@ -66,4 +66,48 @@ test("CH7f · la reazione guidata passa bersaglio e danno alla Collera, senza se
     visualTargetIds:["e"],wrath:request,runtime:{tempestWrath:(...args)=>{calls.push(args);return "Ok";}}});
   assert.ok(result.ok);
   assert.deepEqual(calls,[["c","e",request]]);
+});
+
+const {pcAttackBreathActionsForCard,pcAttackResolvedAction,buildPcAttackAreaMutation}=await import("../src/pcAttackCore.js");
+const {runEffectsMutation,requireAppliedEffectsMutation}=await import("../src/effectsMutations.js");
+const {activateClassFeature}=await import("../src/classFeatureRuntime.js");
+const turn={...state,current:1};
+const dawn=()=>pcAttackBreathActionsForCard(meta("c").initiativeCard).find(a=>a.source.featureId===DAWN);
+const uses=()=>meta("c").classFeatureState?.resources?.[CLERIC_CHANNEL]?.current ?? 2;
+test("CH7g · Fulgore usa il livello da Chierico, un’azione e un solo Incanalare per l’intera area",async()=>{
+  await setup(1);
+  assert.equal(dawn(),undefined);
+  await setup();
+  await sdk.scene.setMetadata({[ID+"/state"]:turn});
+  meta("c").initiativeCard.characterBuild.push({classId:"guerriero",level:4});
+  const action=dawn();
+  assert.equal(action.components[0].formula,"2d10+6");
+  assert.equal(pcAttackResolvedAction(action).area.sizeFeet,30);
+  const old=meta("a").hp;
+  const plan=()=>buildPcAttackAreaMutation({sourceItem:items[0],turnState:turn,action,attackInstanceId:"dawn",
+    componentAmounts:{c1:15},members:[{item:items[1],outcome:"passed"},{item:items[2],outcome:"failed"}]});
+  const p=plan();
+  assert.deepEqual(p.causality.save,{ability:"con",dc:15});
+  requireAppliedEffectsMutation(await runEffectsMutation(p.operations,p.options));
+  assert.equal(meta("a").hp,old-7);
+  assert.equal(meta("e").hp,15);
+  assert.equal(uses(),1);
+  assert.equal(meta("c").pcAttackState.monkTurn.actionFeature,DAWN);
+  assert.throws(plan,/Azione/);
+  await history.undoHistoryThrough((await history.getHistoryEntries()).at(-1).id,{sceneEpoch:currentSceneEpoch()});
+  assert.equal(meta("a").hp,old);
+  assert.equal(meta("e").hp,30);
+  assert.equal(uses(),2);
+  assert.doesNotThrow(plan);
+});
+test("CH7g · anche senza danni richiede e consuma l’azione",async()=>{
+  await setup();
+  const use=()=>activateClassFeature({sourceId:"c",featureId:DAWN});
+  await assert.rejects(use,/turno/);
+  await sdk.scene.setMetadata({[ID+"/state"]:turn});
+  await use();
+  assert.equal(uses(),1);
+  assert.equal(meta("e").hp,30);
+  await assert.rejects(use,/Azione/);
+  assert.equal(uses(),1);
 });

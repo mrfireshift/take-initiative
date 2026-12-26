@@ -20,7 +20,7 @@ Confrontare il catalogo con PHB 2014, Xanathar e Tasha distinguendo opzioni, ver
 | Ranger | [R0–R12](Completamento-Ranger.md) conclusi. Verificati 7 archetipi, 84 voci e 140 profili. |
 | Paladino | [P0–P10](Completamento-Paladino.md) conclusi. Sette giuramenti, 62 voci, 70 concessioni di incantesimi e 140 profili verificati. |
 | Bardo | [BD0–BD10](Completamento-Bardo.md) conclusi. Sette collegi, 49 voci e 140 profili verificati. |
-| Chierico | [CH0–CH7f](Completamento-Chierico.md) conclusi. Verificati classe, libro, danni dei dodici domini, Vita, Conoscenza, Natura, Inganno, Guerra, Tempesta e Lampo della Luce. Prossimo lotto CH7g, Fulgore dell’Alba. |
+| Chierico | [CH0–CH7g](Completamento-Chierico.md) conclusi. Verificati classe, libro, danni dei dodici domini, Vita, Conoscenza, Natura, Inganno, Guerra, Tempesta e Luce fino a Fulgore. Prossimo lotto CH7h, Corona di Luce. |
 | Druido | Verificare Forma Selvatica, circoli e recuperi. |
 | Stregone | Verificare conversioni di slot e varianti di Metamagia al lancio. |
 | Mago | Verificare libro, scuole, Portento e Recupero Arcano. |
@@ -28,6 +28,8 @@ Confrontare il catalogo con PHB 2014, Xanathar e Tasha distinguendo opzioni, ver
 Le righe indicano da dove partire. Per ciascuna classe estendere il controllo a tutti i suoi privilegi e sottoclassi.
 
 ## Dubbi da risolvere insieme a fine revisione
+
+- **Chierico, CH7g · Fulgore dell’Alba.** L’animazione rileva anche intersezioni parziali fra le zone di oscurità e il raggio. Si potrebbe chiudere ogni effetto intersecato o chiedere al DM di terminare quelli interessati. Raccomando la seconda via, già adottata. Serve il comando di fine effetto quando è presente oscurità magica e si evita di interrompere automaticamente un’intera magia per un contatto parziale.
 
 - **Chierico, CH7b · Benedizione del Dio della Guerra.** La regola ammette una creatura entro 9 m. Come per Mitigare Elementi si può avvisare per tutti o solo per gli alleati. Raccomando di limitare l’avviso agli altri alleati per evitare un’interruzione a ogni attacco nemico. Per gli altri casi resta la conferma in scheda e sul proprio tiro è disponibile anche Colpo Guidato.
 

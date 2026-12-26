@@ -17,6 +17,7 @@ import { beastAttack, naturalAttack } from "./beastForm.js";
 import { isBlade } from "./soulknife.js";
 import { rogueStrikes } from "./rogueAttackVisual.js";
 import { rogue } from "./rogueScores.js";
+import { DAWN } from "./clericOptions.js";
 import { sunBolt, psychicBlades } from "./monkTurn.js";
 import { astralFist } from "./monkAstral.js";
 import { unarmedStyleAttacks } from "./fightingStyle.js";
@@ -877,6 +878,11 @@ export function createPcAttackRuntime({
       if(draft && (draft.decisionKey!==decisionKey || draft.options.sceneIdentity!==scope.scene.sceneIdentity))
         throw new Error("Le decisioni o la scena dell'attacco sono cambiate: riapri l'attacco.");
       if(draft?.result) return {...structuredClone(draft.result),duplicate:true};
+      if(action.source?.featureId===DAWN) {
+        const nearby=await getPcAttackNearby({sourceId,centerId:sourceId,radiusFeet:30});
+        if(!scope.isCurrent()) throw new Error("Scena cambiata: riapri l'attacco.");
+        if(ids.some(id=>!nearby.includes(id))) throw new Error("Verifica i bersagli di Fulgore dell’Alba entro 9 m.");
+      }
       if(!draft) {
         const plan=buildPcAttackAreaMutation({action,spellId:request.spellId || "",attackMode:request.attackMode || "",sourceItem:scope.item,members,
           componentAmounts:request.componentAmounts || {},riders:request.riders || [],extras:request.extras || [],modeAmount:request.modeAmount ?? null,
@@ -901,7 +907,14 @@ export function createPcAttackRuntime({
         .map(row=>row.item.id);
       // Piercing Arrow: one arrow through all of them, each taking its colour as it passes.
       const lane=featureScores.find(entry=>entry.id===plan.causality.mode?.id)?.id;
-      if(result.duplicate!==true && reachedIds.length && lane) {
+      if(result.duplicate!==true && plan.causality.breath?.featureId===DAWN) {
+        void import("./classFeatureRuntime.js").then(async({darknessInReach})=>{
+          if(!scope.isCurrent()) return;
+          const darkness=await darknessInReach(sourceId,9);
+          if(scope.isCurrent()) return emitFeature({featureId:DAWN,casterId:sourceId,targetIds:reachedIds,
+            eventId:attackInstanceId,lifecycleId:attackInstanceId,sceneEpoch:scope.epoch,facts:{darkness}});
+        }).catch(error=>console.warn("[pc-attack] Fulgore:",error?.message || error));
+      } else if(result.duplicate!==true && reachedIds.length && lane) {
         if(scope.isCurrent()) void Promise.resolve().then(()=>emitFeature({featureId:lane,casterId:scope.item.id,targetIds:reachedIds,eventId:`${attackInstanceId}:${lane}`,
           lifecycleId:`${attackInstanceId}:${lane}`,sceneEpoch:scope.epoch,impactIds:reachedIds})).catch(error=>console.warn("[pc-attack] feature visual:",error?.message || error));
       } else if(result.duplicate!==true && reachedIds.length) animateCantrip({spellId:plan.causality.cantrip?.spellId,casterId:scope.item.id,
