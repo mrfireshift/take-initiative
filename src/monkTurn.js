@@ -11,6 +11,7 @@ import { GIANT, FROST, HILL, STORM } from "./runeKnight.js";
 import { samuraiExtraTurn } from "./samuraiTurn.js";
 import { markChoice } from "./cavalier.js";
 import { RALLY, COMMAND } from "./battleMaster.js";
+import { FLOURISH } from "./bardSwords.js";
 import { MANTLE, MAJESTY, UNBREAKABLE } from "./bardSongs.js";
 import { BATTLE_MAGIC, knownBardSpell } from "./bardSpells.js";
 import { spellCastWithOneAction } from "./spellCastPhaseCore.js";
@@ -108,7 +109,7 @@ export function attackFocus(item,target,focus,outcome,rollsToHit,attack=null) {
 export function canCountAttacks(card) {
   return !!card?.characterBuild?.some(c=>["monaco","guerriero","paladino"].includes(c.classId)) || monkAttackLimit(card)>1
     || has(card,"ranger-revised-conclave-della-bestia-attacco-coordinato")
-    || suddenStrike(card) || has(card,BLADES) || has(card,PRIMAL_BEAST)
+    || card?.characterBuild?.some(c=>c.classId==="bardo" && c.level>=3) && has(card,FLOURISH) || suddenStrike(card) || has(card,BLADES) || has(card,PRIMAL_BEAST)
     || deepFeature(card,SCOUT)
     || !!card?.characterBuild?.some(c=>c.subclassId===GLOOM) && (has(card,DREAD) || has(card,STALKER))
     || !!card?.characterBuild?.some(c=>c.subclassId===hunterId(card,HUNTER) && c.level>=3) && (has(card,hunterId(card,HORDE)) || has(card,hunterId(card,GIANT_KILLER)))

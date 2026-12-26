@@ -50,7 +50,9 @@ La [prova di progressione](../../test/bardProgression.test.js) verifica l’acce
 | BD5b | Completato | Incanto. Esibizione Estasiante e interruzioni del fascino. |
 | BD5c | Completato | Incanto. Manto di Maestà, Comando e concentrazione. |
 | BD5d | Completato | Incanto. Maestà Inviolabile e TS di Carisma. |
-| BD6 | Aperto | Spade. Stili, azione Attacco e Virtuosismi. |
+| BD6a | Completato | Spade. Stili, Attacco Extra e movimento. |
+| BD6b | Aperto | Spade. Limite per turno e Virtuosismo del Maestro. |
+| BD6c | Aperto | Spade. Virtuosismo Difensivo, Mobile e Tagliente. |
 | BD7 | Aperto | Sussurri. Danni, condizioni e informazioni riservate. |
 | BD8 | Aperto | Le tre opzioni di Tasha e il Collegio della Creazione. |
 | BD9 | Aperto | Eloquenza. Conservazione e trasmissione del dado, reazioni, usi e slot. |
@@ -135,3 +137,11 @@ Al 14° dell’Incanto l’azione bonus attiva la presenza per un minuto, una vo
 Con un fallimento il GM cambia bersaglio o rinuncia all’attacco. Le due console rifiutano di registrare il colpo sul Bardo fino a fine turno. Se il TS riesce la creatura può attaccare e, nel turno successivo del Bardo, la console e il pannello incantesimi segnalano lo svantaggio ai TS contro le sue magie. Il segno resta per l’intero turno, indipendentemente dal numero di TS. I tiri fisici fuori console, gli attacchi simultanei su più bersagli e l’aspetto soprannaturale permanente restano al tavolo.
 
 [Prove di turno, reazione all’attacco, riposo e Annulla](../../test/bardPresence.test.js). Suite e build sulle due versioni. Nel VTT confronto di Incanto 14, Eloquenza 15/Guerriero 5 e Ladro 11/Mago 9. Attivazione dalla scheda, TS Carisma, fallimento e cambio di bersaglio dalla console di un altro PG.
+
+## BD6a · Collegio delle Spade
+
+Al 3° il Bardo sceglie Duellare o Combattere con Due Armi. La scheda controlla doppioni, anche multiclasse, e Attacchi usa lo stile indicato sull’arma. Armature, competenze e focus restano sulla scheda del giocatore.
+
+Nel proprio turno l’azione Attacco dà 3 m in più a piedi anche su un mancato. L’effetto termina a fine turno. Il pulsante della capacità resta disponibile per l’azione risolta al tavolo. Attacco Extra dal 6° e Azione Impetuosa non sommano il bonus. Un attacco isolato non lo concede.
+
+[Prove di stile, azioni, scadenza e Annulla](../../test/bardSwords.test.js). Suite e build sulle due versioni. Confronto nel VTT di Spade 3, Eloquenza 15/Guerriero 5 e Ladro 11/Mago 9. Verificati la console, il mancato e i 3 m a piedi.

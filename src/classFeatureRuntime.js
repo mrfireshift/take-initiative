@@ -3,6 +3,7 @@ import { warlockPact } from "./warlockPact.js";
 import { STROKE, strokeCheck } from "./rogueLuck.js";
 import { PROTECT, INVEST, REBUKE, pactIntervention } from "./warlockLinks.js";
 import { camouflagePill } from "./rangerCamouflage.js";
+import { FLOURISH } from "./bardSwords.js";
 import { COMBAT_INSPIRATION, COUNTERCHARM, PERFORMANCE, MAJESTY, UNBREAKABLE, silenced } from "./bardSongs.js";
 import { SUPERIOR_INSPIRATION, superiorInspiration } from "./bardInspiration.js";
 import { VIGILANT, WATCHERS_WILL } from "./paladinWatchers.js";
@@ -3552,6 +3553,8 @@ export async function activateClassFeature({
   if (feature.id===EAGLE_SPIRIT && profile.barbarianEquipment==="heavy") throw new Error("Spirito dell’Aquila non disponibile in armatura pesante.");
   if (feature.id===FANATIC && !getClassFeatureState(sourceItem).instances.some(i=>i.featureId==="barbaro-ira"))
     throw new Error("Concentrazione Fanatica richiede Ira attiva.");
+  if (feature.id===FLOURISH && conditionInstancesForMeta(sourceItem.metadata?.[META_KEY])
+    .some(c=>c.effectId===FLOURISH && c.active!==false)) throw new Error("Velocità del Virtuosismo già applicata.");
   if (feature.id===UNBREAKABLE && astralState(sourceItem).blocked) throw new Error("Non puoi attivare Maestà Inviolabile mentre sei incapacitato.");
   if (feature.id===TIDE && astralState(sourceItem).blocked) throw new Error("Non puoi volare mentre sei incapacitato.");
   if (feature.id===ZEALOUS && astralState(sourceItem).blocked) throw new Error("Non puoi gridare mentre sei incapacitato.");

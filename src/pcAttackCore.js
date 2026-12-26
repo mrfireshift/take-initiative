@@ -19,6 +19,7 @@ import { PROTECTORS } from "./ancestralGuardian.js";
 import { WOLF_TRIP, wolfSizeBlocker } from "./totemWarrior.js";
 import { invocationRuleId } from "./warlockOptions.js";
 import { majestyAttempt } from "./bardPresence.js";
+import { FLOURISH, bladeSpeed } from "./bardSwords.js";
 import { PERFORMANCE } from "./bardSongs.js";
 import { beguileEnds, replaceBrambles, weakenedWeapon } from "./arcaneArrow.js";
 import { markTrigger, renewMark, cavalierOpportunity } from "./cavalier.js";
@@ -2461,6 +2462,14 @@ export function buildPcAttackMutation({
   // condition (Trip Attack: Prono), only when the save fails or there is none.
   const activationConditions = activationPlan.conditions.map((entry) => ({ ...entry,
     instanceId: bossGroupConditionInstanceId(`${attackInstanceId}:${entry.featureId}`, entry.condition, targetItem.id) }));
+  const bladeAction=turn && (monkMode==="attack" || monkMode==="surge") && monk.next
+    && sourceMeta.initiativeCard?.characterBuild?.some(c=>c.classId==="bardo" && c.level>=3)
+    && getEnabledClassFeatureIds(sourceMeta.initiativeCard).has(FLOURISH);
+  if (bladeAction && !conditionInstancesOf(sourceItem).some(c=>c.active!==false && c.effectId===FLOURISH)) {
+    const speed=bladeSpeed(sourceItem,turn,attackInstanceId);
+    (activationPlan.instancesByTarget[sourceItem.id] ??= []).push(speed);
+    activationPlan.pillFeatureIds[speed.id]=FLOURISH;
+  }
   const appliedConditions = [...conditions.map((entry) => ({ targetId: targetItem.id, ...entry, ...(appliedAt ? { appliedAt } : {}) })),
     ...activationConditions.map((entry) => ({ targetId: targetItem.id, ...entry, ...(appliedAt ? { appliedAt } : {}) })),
     ...Object.entries(activationPlan.instancesByTarget).flatMap(([targetId, instances]) => instances.map((instance) => ({
@@ -2626,7 +2635,7 @@ export function buildPcAttackMutation({
         ...burstRows.filter((row) => row.change.changed && row.item.id !== sourceItem.id).map((row) => targetProfileAssert(row.item)),
       ],
       // A use counted per turn belongs to the turn the GM saw: a turn change before the commit refuses it.
-      ...((planar || foe.marking) && turn || newUses.length || activationPlan.uses.length || activationPlan.chosen.some(a=>a.id===SCOUT_AMBUSH) || opportunity.length || wolfTrip || jaws || monk.markBonus || ((naturalAttack(attack.id) || isBlade(attack.id)) && turn) || monkMode?.startsWith("rapid") || monkMode==="sudden" || monkMode==="curve" || hunterModes.includes(monkMode) || monkMode==="horde" || monkMode==="giant-killer" || monkMode==="soul-vengeance" || monkMode==="slayer-counter" || monkMode==="companion" || monkMode==="with-companion" || distantMode(monkMode) || monk.next?.distant || monk.next?.distantSurge || dreadMode(monkMode) || monkMode==="stalker" || monkMode?.startsWith("ua-") || slayer.record ? { sceneMetadataPreconditions: [
+      ...(bladeAction || (planar || foe.marking) && turn || newUses.length || activationPlan.uses.length || activationPlan.chosen.some(a=>a.id===SCOUT_AMBUSH) || opportunity.length || wolfTrip || jaws || monk.markBonus || ((naturalAttack(attack.id) || isBlade(attack.id)) && turn) || monkMode?.startsWith("rapid") || monkMode==="sudden" || monkMode==="curve" || hunterModes.includes(monkMode) || monkMode==="horde" || monkMode==="giant-killer" || monkMode==="soul-vengeance" || monkMode==="slayer-counter" || monkMode==="companion" || monkMode==="with-companion" || distantMode(monkMode) || monk.next?.distant || monk.next?.distantSurge || dreadMode(monkMode) || monkMode==="stalker" || monkMode?.startsWith("ua-") || slayer.record ? { sceneMetadataPreconditions: [
         { key: STATE_KEY, field: "round", value: turnState?.round },
         { key: STATE_KEY, field: "current", value: turnState?.current },
         ...(jaws?[{key:STATE_KEY,field:"order",value:turnState.order}]:[]),
