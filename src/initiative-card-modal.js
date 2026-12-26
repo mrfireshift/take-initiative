@@ -161,6 +161,7 @@ import { syncRangerCompanion } from "./classFeatureRuntime.js";
 import { UA_AWARE, awarenessPanel } from "./rangerRevisedAwareness.js";
 import { revisedAwarenessReport } from "./classFeatureRuntime.js";
 import { rangerSpellStatus, revisedSpellChange } from "./rangerSpells.js";
+import { clericSpellStatus } from "./clericSpells.js";
 import { bardSpellStatus } from "./bardSpells.js";
 import { paladinSpellStatus } from "./paladinSpells.js";
 import { thirdCasterStatus } from "./thirdCaster.js";
@@ -5388,6 +5389,8 @@ function renderSpellbookSubclassHelp(draft) {
   const ranger=rangerSpellStatus(bookProfile,profile);
   const paladin=paladinSpellStatus(bookProfile);
   const bard=bardSpellStatus(bookProfile);
+  const cleric=clericSpellStatus(bookProfile);
+  if (cleric?.warnings.length) rows.push(cleric);
   if (bard?.warnings.length) rows.push(bard);
   if (ranger) rows.push(ranger);
   if (paladin) rows.push(paladin);
@@ -5407,7 +5410,7 @@ function renderSpellbookSubclassHelp(draft) {
   for (const id of Object.keys(stored)) {
     if (!assignable.some(s=>s.id===id)) assignable.push(spellbookSpell(id));
   }
-  third.hidden=!rows.length && !assignable.length;
+  third.hidden=!rows.length && !assignable.length && !cleric?.choices.length;
   if (assignable.length) {
     const details=document.createElement("details"),summary=document.createElement("summary");
     summary.textContent=shared ? "Classe degli incantesimi · "+assignable.filter(s=>!s.bookClass && !stored[s.id]).length+" da assegnare" : "Segreti Magici";
@@ -5439,6 +5442,7 @@ function renderSpellbookSubclassHelp(draft) {
   }
   for (const [status,label,action,classId] of [
     [ranger,"Incantesimo da Ranger da apprendere","Apprendi da Ranger","ranger"],
+    [cleric,"Incantesimo o trucchetto da Chierico","Aggiungi da Chierico","chierico"],
     [paladin,"Incantesimo da Paladino da preparare","Prepara da Paladino","paladino"],
   ]) {
     if (!status?.choices.length) continue;

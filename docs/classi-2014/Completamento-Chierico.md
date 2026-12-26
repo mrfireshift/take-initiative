@@ -44,7 +44,7 @@ Suddividere i lotti in parti verificabili quando una meccanica coinvolge più fl
 |---|---|---|
 | CH0 | Completato | Dodici domini, 240 profili, confronto delle 120 concessioni e variante locale. |
 | CH1a | Completato | Correggere il raggio della Tomba e verificare le 120 concessioni. |
-| CH1b | Aperto | Libro, rituali, preparazione e lista facoltativa. |
+| CH1b | Completato | Libro, rituali, preparazione e lista facoltativa. |
 | CH2 | Aperto | Riserva condivisa, recuperi, opzione per lo slot e Intervento Divino. |
 | CH3 | Aperto | Scacciare e Distruggere Non Morti. GS, TS, durata, danni, reazioni e casi da confermare al tavolo. |
 | CH4 | Aperto | Colpo Divino, Incantesimi Potenti e alternativa di Tasha. Tipo, origine, limiti e multiclasse. |
@@ -62,3 +62,11 @@ CH0 nel VTT confronta Vita 6, Crepuscolo 17/Paladino 3 e Ladro 11/Mago 9. L’au
 Corretto il dato di Xanathar e rigenerato il catalogo con `npm run generate:class-features`. Nel [Dominio della Tomba](https://dnd5e.wikidot.com/cleric:grave), dal 3° livello, il libro concede Riposo Inviolato e Raggio di Affaticamento (`ray-of-enfeeblement`). La modifica riguarda le concessioni derivate e lascia intatte le altre fonti di Raggio di Infermità e le scelte salvate.
 
 La prova sulle dodici progressioni richiede ora la corrispondenza di tutte le coppie per ID e livello. VTT prima e dopo con Tomba 3, Crepuscolo 17/Paladino 3 e Ladro 11/Mago 9, oltre alle due build e suite.
+
+## CH1b · Preparazione e rituali
+
+La [lista base del Chierico](https://dnd5e.wikidot.com/spells:cleric-core) è limitata qui ai 106 incantesimi PHB e ai 7 di Xanathar, inclusi i 9 trucchetti. Gli [otto di Tasha](https://www.nerdsandscoundrels.com/tashas-cauldron-of-everything-cleric/) si aggiungono soltanto attivando l’opzione. Versatilità dei Trucchetti resta un riferimento indipendente dal 4° livello. La selezione del libro assegna l’origine di classe, utile anche per la preparazione in multiclasse.
+
+Il limite di preparazione deriva da livello da Chierico e Saggezza, minimo uno. Concessioni e trucchetti non occupano posti. Il livello massimo accessibile deriva dalla singola classe. Il libro segnala le anomalie mantenendo le eccezioni manuali. Un rituale attribuito al Chierico deve essere preparato. Gli incantesimi di dominio contano come preparati anche per il lancio rituale.
+
+[Prove di lista, preparazione e multiclasse](../../test/clericSpells.test.js), suite e build delle due versioni. VTT con Tomba 3, Crepuscolo 17/Paladino 3 e Ladro 11/Mago 9. Verificati soglie, concessioni escluse dalla scelta, salvataggio della provenienza e confronto visivo.
