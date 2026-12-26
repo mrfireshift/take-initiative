@@ -1,4 +1,5 @@
 import { fold } from "./import.js";
+import { accepts } from "./editions.js";
 
 const normalized=name=>fold(name).replace(/[’‘]/g,"'").replace(/\s+/g," ");
 const aliases=m=>[m.name,...(m.names??[])].map(normalized);
@@ -74,10 +75,13 @@ export function validatePlan(plan) {
       (r.count===null || Number.isInteger(r.count) && r.count>0 && r.count<=64));
 }
 
+export const planApplies=(plan,base,section)=>plan.source===section.id &&
+  accepts(base,plan.base) && accepts(section,plan.digest);
+
 export function planStatus(plan,base,section,models,reserve=null) {
   const messages=[];
   if (!validatePlan(plan)) return ["Controlla quantità e dimensione del gruppo."];
-  if (plan.base!==base || plan.source!==section.id || plan.digest!==section.digest)
+  if (!planApplies(plan,base,section))
     messages.push("La fonte o l’edizione è cambiata. Verifica la bozza prima della posa.");
   const members=plan.rows.filter(r=>reserve==null || r.reserve===reserve);
   for (const row of members) {

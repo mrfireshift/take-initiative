@@ -132,6 +132,14 @@ dialog h2 {font-size:var(--obrt-type-panel-title)}
 .source,.sample {border-radius:10px;background:var(--soft);padding:10px;min-width:0}
 .source .row>small {min-width:100px}
 .sources:empty {display:none}
+.revision {display:grid;min-width:0;gap:6px;overflow-wrap:anywhere;line-height:1.55}
+.revision label {display:flex;align-items:center;gap:7px;cursor:pointer;font-weight:650}
+.revision input {flex:none;width:17px;height:17px;min-height:0;accent-color:var(--focus)}
+.revision summary {cursor:pointer;color:var(--ink);font-weight:650}
+.revision-list {max-height:34vh;overflow:auto;overscroll-behavior:contain}
+.revision-list details {padding:6px 8px;border-top:1px solid var(--edge)}
+.revision-list details[open] {background:var(--soft);border-radius:8px}
+.revision-list :is(small,button) {margin-top:5px}
 dialog.batch {width:min(610px,96%);grid-template-columns:minmax(0,1fr)}
 .batch .source .row {flex-wrap:nowrap}
 .batch input[type=checkbox] {width:17px;height:17px;min-height:0;accent-color:var(--focus)}

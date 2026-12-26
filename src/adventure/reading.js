@@ -1,6 +1,7 @@
 // A reading is a GM overlay on a single paragraph in one edition. The book,
 // the comparison columns and the stored original always keep the printed text.
 import { fold, roomCode } from "./import.js";
+import { accepts } from "./editions.js";
 
 export const versionKey = (row,index) => row.digest+":"+index;
 export const reading = (ws,row,index) => ws.state.cards[row.id]?.readings?.[versionKey(row,index)];
@@ -23,7 +24,7 @@ export function joinedReadings(ws,base,story) {
   return (ws.state.cards[base.id]?.inserts??[]).map((join,number)=>{
     const source=ws.rows.get(join.id);
     const active=!!source?.book.enabled && !source.old && !story.old && !base.old &&
-      join.base===base.digest && join.story===story.id && join.edition===story.digest && join.digest===source.digest &&
+      accepts(base,join.base) && join.story===story.id && accepts(story,join.edition) && accepts(source,join.digest) &&
       source.blocks[join.index]?.kind==="read";
     return {...join,source,active,number};
   });
@@ -59,7 +60,7 @@ export function contextBefore(row,index) {
 export function annotations(ws,row) {
   const card=ws.state.cards[row.id];
   if (!card) return [];
-  const texts=[card.note,card.fact,card.personal,...(card.inserts??[]).filter(join=>join.base===row.digest).map(join=>join.cue)];
+  const texts=[card.note,card.fact,card.personal,...(card.inserts??[]).filter(join=>accepts(row,join.base)).map(join=>join.cue)];
   for (const mark of card.marks??[]) texts.push(mark.label);
   for (const [key,value] of Object.entries(card.readings ?? {})) {
     if (key.startsWith(row.digest+":")) texts.push(value.text);

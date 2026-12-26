@@ -1,5 +1,5 @@
 import { openDataCenter } from "../dataCenterPopover.js";
-import { offerGroups, propose, planStatus, validatePlan, matchesFor } from "./encounterCore.js";
+import { offerGroups, propose, planStatus, planApplies, validatePlan, matchesFor } from "./encounterCore.js";
 import { catalog, labelOf, summaryOf } from "./bestiary.js";
 import { picker, inspect } from "./monsterPicker.js";
 import { decision, linkSections, choose } from "./workspace.js";
@@ -224,7 +224,7 @@ export async function encounter(app,base,requested=-1,from=null,selected=null) {
   }
 
   function show() {
-    const previous=plan.digest!==section.digest || plan.source!==section.id || plan.base!==base.digest;
+    const previous=!planApplies(plan,base,section);
     const rows=el("div","members");
     const controls=el("div","encounter-actions");
     const messages=el("div","issues");
@@ -237,7 +237,7 @@ export async function encounter(app,base,requested=-1,from=null,selected=null) {
         row(button("Annulla",show),button("Salva e vedi gruppi",async()=>{await save();open();},"primary","check")));
     },"","link","Confronta le altre bozze e collega lo stesso presidio fra più stanze");
     function totals() {
-      const issues=planStatus(plan,base.digest,section,models);
+      const issues=planStatus(plan,base,section,models);
       const saveBtn=button(!plan.rows.length && saved?"Rimuovi bozza":"Salva bozza",async()=>{
         saveBtn.disabled=true;
         try {await save();dismiss();status(plan.rows.length?"Incontro salvato · Solo GM":"Bozza rimossa · Mappa invariata");} finally {saveBtn.disabled=false;}
@@ -269,7 +269,7 @@ export async function encounter(app,base,requested=-1,from=null,selected=null) {
         }
         if (!pending.length) continue;
         const part=pending.map(i=>available.rows[i]);
-        const check=rows=>planStatus({...plan,rows},base.digest,section,models,reserve);
+        const check=rows=>planStatus({...plan,rows},base,section,models,reserve);
         const send=async slots=>{
           await save();
           await confirmDeployment(app,base,section,plan,reserve,models,show,slots);
@@ -362,6 +362,6 @@ export async function encounter(app,base,requested=-1,from=null,selected=null) {
     modal.className="encounter";
     totals();
   }
-  if (wanted && saved && (requested!==saved.index || selected || saved.digest!==section.digest)) change(wanted,true);
+  if (wanted && saved && (requested!==saved.index || selected || !planApplies(saved,base,section))) change(wanted,true);
   else show();
 }

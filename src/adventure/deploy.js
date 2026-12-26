@@ -105,7 +105,7 @@ export async function deploy(app,base,section,plan,reserve,at,requested) {
   const selection=claim(state,base.id,plan,reserve,at,requested);
   const group=selection.members;
   const list=await catalog();
-  const problems=planStatus({...plan,rows:group},base.digest,section,list,reserve);
+  const problems=planStatus({...plan,rows:group},base,section,list,reserve);
   if (problems.length) throw Error(problems[0]);
   const models=await Promise.all(group.map(async r=>{
     const model=await resolveModel(list.find(m=>m.key===r.key));

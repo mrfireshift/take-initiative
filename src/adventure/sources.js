@@ -1,4 +1,5 @@
-import { prepareSource, assignIds, bookRows, restoreNotebook, MAX_BACKUP } from "./workspace.js";
+import { prepareSource, restoreNotebook, MAX_BACKUP } from "./workspace.js";
+import { previewChanges,showChanges } from "./review.js";
 import { PDF_LIMIT,pdfRows } from "./pdfLayout.js";
 import { MAX_SOURCE, sourceFragment } from "./import.js";
 import { readText, inspectFiles } from "./batch.js";
@@ -94,9 +95,13 @@ export function library(app) {
       cancel.disabled=confirm.disabled=true;
       modal.oncancel=e=>e.preventDefault();
       try {
-        const saved=await ws.install(source,book);
+        const keep=change?.querySelector("input")?.checked===true;
+        const current=app.current?.id;
+        const saved=await ws.install(source,book,keep);
         dismiss();
-        app.openBook(saved);
+        const anchor=before && ws.rows.get(current);
+        if (anchor?.book.enabled && !anchor.old) app.navigate(anchor);
+        else app.openBook(saved);
         status("Importazione completata · "+source.rows.length+" sezioni");
       } finally { cancel.disabled=confirm.disabled=false;modal.oncancel=null; }
     },"primary","check");
@@ -113,10 +118,9 @@ export function library(app) {
     name.maxLength=100;
     name.setAttribute("aria-label","Nome della fonte");
     const pdf=source.format==="pdf";
-    const summary=hint(""),change=before && hint("");
+    const summary=hint(""),change=before && el("div","edition");
     const preview=el("div","sample");
     const excerpt=pdf && el("div","pdf-excerpt");
-    const previous=before && bookRows(ws,before);
     if (before) name.disabled=true;
     let page=1;
     function previewPage() {
@@ -136,11 +140,7 @@ export function library(app) {
         if (empty) summary.textContent+=" · Pagine senza testo "+empty;
         previewPage();
       } else preview.replaceChildren(...source.rows.slice(0,6).map(s=>el("div","",s.title)));
-      if (before) {
-        const next=new Set(assignIds(previous,source.rows));
-        const detached=previous.filter(s=>!next.has(s.id) && ws.state.cards[s.id]);
-        change.textContent="Le decisioni andranno verificate. Sezioni annotate rimaste nella vecchia edizione · "+detached.length;
-      }
+      if (before) change.replaceChildren(previewChanges(ws,before,source));
     }
     if (pdf) {
       const layout=select("Ordine di lettura",[["auto","Colonne automatiche"],["single","Riga per riga"],["double","Due colonne"]],
@@ -259,6 +259,7 @@ export function library(app) {
               app.start(); show();
             })));
         }
+        if (current.parent) item.append(button("Variazioni",()=>showChanges(app,book,current,show),"","compare"));
         item.append(versions);
       }
       list.append(item);
