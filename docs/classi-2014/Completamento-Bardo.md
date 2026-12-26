@@ -66,7 +66,7 @@ La [prova di progressione](../../test/bardProgression.test.js) verifica l’acce
 | BD8h | Completato | Oggetto Danzante. Danza. |
 | BD9a | Completato | Eloquenza. Arte Oratoria e Parole Inquietanti. |
 | BD9b | Completato | Linguaggio Universale. Azione, destinatari e slot. |
-| BD9c | Aperto | Ispirazione Infallibile e Contagiosa. Conservazione e trasmissione del dado, reazione e usi. |
+| BD9c | Completato | Ispirazione Infallibile e Contagiosa. Conservazione e trasmissione del dado, reazione e usi. |
 | BD10 | Aperto | Audit esteso, controlli delle due versioni, profili, dubbi e registro comune. |
 
 ## BD1 · Ispirazione
@@ -270,3 +270,11 @@ Un’azione per rendersi comprensibili per un’ora alle creature scelte entro 1
 La prima attivazione spende l’uso a riposo lungo. Solo dopo compare lo slot da scalare, anche del Patto. I gruppi distinti hanno scadenze autonome. Selezione vuota, incompleta o fuori portata, azione occupata e slot indisponibile lasciano intatte le risorse. Annulla ripristina lo stato precedente.
 
 [Prove di Eloquenza](../../test/bardEloquenceTurn.test.js), console, suite e build per le due versioni. Prova VTT con due destinatari e slot dal 1° al 3° dopo l’uso gratuito, confronto con Sussurri 15/Guerriero 5 e Ladro 11/Mago 9.
+
+## BD9c · Ispirazione Infallibile e Contagiosa
+
+Dal 6° chi fallisce una prova, un attacco o un TS dopo aver aggiunto il dado può conservarlo. Il GM lascia attivo il dado originario, senza ricariche o proroghe. Dal 14° il GM può confermare un successo con «Trasmetti» in Attive sul dado appena usato. Il comando compare per i dadi che il Bardo ha effettivamente assegnato, anche con una precedente trasmissione. Il tavolo verifica che il nuovo destinatario possa sentire il Bardo.
+
+Il plugin ricontrolla la presenza del dado, la distanza di entrambi i destinatari dal Bardo e l’assenza di un altro dado sulla nuova creatura. La reazione, l’uso dedicato a riposo lungo e lo scambio dei due effetti sono riuniti in una sola operazione annullabile. La riserva ordinaria rimane invariata.
+
+[Prove di Eloquenza](../../test/bardEloquenceTurn.test.js) e [sequenze visive](../../test/bardCollegesVisual.test.js), console, suite e build delle due versioni. Prova VTT con Eloquenza 14, Sussurri 15/Guerriero 5 e Ladro 11/Mago 9. Verificato il passaggio del dado fra due alleati e il ritiro del comando dopo la reazione.

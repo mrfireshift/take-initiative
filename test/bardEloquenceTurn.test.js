@@ -6,10 +6,10 @@ import {ID} from "../src/constants.js";
 import {spellSlotStatus} from "../src/spellSlotCore.js";
 import {getClassFeatureDefinition} from "../src/classFeatureCatalog.js";
 import {pcAttackFeatureForm,pcAttackFeatureRequest} from "../src/pcAttackFeatureFormCore.js";
-import {ELOQUENCE,SPEECH,UNSETTLING} from "../src/bardOptions.js";
+import {CONTAGIOUS,ELOQUENCE,SPEECH,UNSETTLING} from "../src/bardOptions.js";
 import {INSPIRATION} from "../src/bardInspiration.js";
 import {classSaveHints} from "../src/barbarianCore.js";
-const {activateClassFeature,spendBardicInspirationDie}=await import("../src/classFeatureRuntime.js");
+const {activateClassFeature,spendBardicInspirationDie,shortRestClassFeatureResources,resetClassFeatureResources}=await import("../src/classFeatureRuntime.js");
 test.after(cleanup);
 const turn=(round=1,current=0)=>sdk.scene.setMetadata({[ID+"/state"]:{order:["b","a","second"],round,current}});
 const setup=async(level=5,cha=3,other=[])=>{
@@ -73,6 +73,91 @@ test("BD9b · Carisma include il Bardo se scelto e la console distingue lo slot 
   await activateClassFeature(request.params);
   assert.equal(slots().find(s=>s.pact).current,1);
   assert.equal(slots().find(s=>!s.pact && s.level===2).current,3);
+});
+
+const give=async(id="a")=>(await activateClassFeature({sourceId:"b",featureId:INSPIRATION,targetIds:[id]})).instance;
+const transfer=(die,id="second",options)=>activateClassFeature({sourceId:"b",featureId:CONTAGIOUS,
+  targetIds:[id],renewInstanceId:die?.instanceId,...options});
+const condition=(id,effect=INSPIRATION)=>meta(id).conditions?.instances?.find(i=>i.effectId===effect);
+const infectious=CONTAGIOUS+"-usi";
+test("BD9c · Infallibile solo dal sesto, la conservazione non ricarica e non riavvia la durata",async()=>{
+  for (const level of [5,6]) {
+    await setup(level);
+    const die=await give();
+    assert.equal(condition("a").effectDetail.includes("conserva il dado"),level>=6);
+    await turn(3,1);
+    assert.equal(state().instances[0].expiresRound,100);
+    assert.equal(state().resources[pool].current,2);
+    await spendBardicInspirationDie("b",die.instanceId);
+    assert.ok(!condition("a"));
+  }
+});
+
+test("BD9c · Contagiosa trasferisce solo dopo un successo, senza seconda spesa ordinaria. Un Annulla",async()=>{
+  await setup(14);
+  const old=await give();
+  await turn(3,1);
+  await assert.rejects(transfer(null),/dado/);
+  await assert.rejects(transfer(old,"a"));
+  await assert.rejects(transfer(old,"b"));
+  await assert.rejects(transfer(old,"far"),/portata/);
+  await assert.rejects(transfer(old,"second",{spendReaction:false}),/reazione/);
+  const {instance}=await transfer(old);
+  assert.equal(instance.expiresRound,102);
+  assert.ok(!condition("a"));
+  assert.equal(condition("second").parentEffectId,instance.instanceId);
+  assert.match(condition("second").effectDetail,/conserva il dado/);
+  assert.equal(state().resources[pool].current,2);
+  assert.equal(state().resources[infectious].current,2);
+  assert.ok(meta("b").conditions.instances.some(c=>c.condition==="Reazione usata"));
+  await assert.rejects(transfer(instance,"a"),/reazione/);
+  await undo();
+  assert.ok(!condition("second"));
+  assert.equal(condition("a").parentEffectId,old.instanceId);
+  assert.equal(state().instances[0].expiresRound,100);
+  assert.ok(!state().resources[infectious]);
+  assert.ok(!meta("b").conditions?.instances?.some(c=>c.condition==="Reazione usata"));
+});
+
+test("BD9c · portata anche del dado iniziale, destinatario udente e senza dado, reazione e usi propri",async()=>{
+  await setup(14);
+  const old=await give();
+  await turn(2);
+  await give("second");
+  await assert.rejects(transfer(old));
+  assert.ok(condition("a"));
+  await setup(14);
+  const die=await give();
+  const recipient=items.find(i=>i.id==="a");
+  const pos=recipient.position;
+  recipient.position={x:2000,y:0};
+  await assert.rejects(transfer(die),/portata/);
+  recipient.position=pos;
+  await apply([{type:"condition:add",targetIds:["second"],conditionName:"Assordato"}]);
+  await assert.rejects(transfer(die),/sentirti/);
+  assert.ok(condition("a"));
+  await setup(14,0);
+  const minimum=await give();
+  await apply([{type:"condition:add",targetIds:["a"],conditionName:"Assordato"}]);
+  const {instance}=await transfer(minimum);
+  assert.equal(state().resources[infectious].current,0);
+  await shortRestClassFeatureResources("b");
+  assert.equal(state().resources[infectious].current,0);
+  await resetClassFeatureResources("b");
+  assert.ok(state().resources[infectious]?.current!==0);
+  await assert.rejects(transfer(minimum,"a"));
+  assert.ok(instance.instanceId);
+});
+
+test("BD9c · la console collega la reazione al dado concesso anche se trasmesso",()=>{
+  const feature=getClassFeatureDefinition(CONTAGIOUS);
+  for (const id of [INSPIRATION,CONTAGIOUS]) {
+    const state={active:{[id]:[{instanceId:"die",targetIds:["a"]}]}};
+    const open=pcAttackFeatureForm(feature,state);
+    assert.equal(open.kind,"sheet");
+    assert.equal(open.configureFeatureId,CONTAGIOUS);
+    assert.equal(pcAttackFeatureForm(feature,state,{reaction:{inCombat:true,used:true}}).kind,"reference");
+  }
 });
 
 const words=(value=4,id="a")=>activateClassFeature({sourceId:"b",featureId:UNSETTLING,targetIds:[id],value});

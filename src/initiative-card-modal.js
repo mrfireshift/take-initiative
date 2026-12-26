@@ -569,7 +569,8 @@ function focusFeature(id) {
         }
       }).catch(()=>{});
     }
-    const control=shape || active ||
+    const transmit=id===CONTAGIOUS_INSPIRATION_FEATURE_ID && $("classFeatureActive").querySelector("[data-transmit]");
+    const control=transmit || shape || active ||
       card.querySelector('input[placeholder="Totale Atletica"], select[aria-label="Aspetto da confrontare 1"]')
       || (id===STORM_SOUL && card.querySelector(".class-feature-controls button")) || card;
     if (control===active || control.tagName==="ARTICLE") control.tabIndex=-1;
@@ -3472,26 +3473,14 @@ function buildNightEyesControls(feature) {
   return controls;
 }
 
-function buildContagiousInspirationControls(feature) {
-  const controls = document.createElement("div");
-  controls.className = "class-feature-special-controls";
-  const note = document.createElement("small");
-  note.textContent = "Conferma al tavolo il successo dell'Ispirazione precedente, poi seleziona un nuovo destinatario diverso dal Bardo entro 18 m.";
-  const button = classFeatureButton(
-    "Conferma reazione",
-    "Consuma soltanto il pool di Ispirazione Contagiosa e concede la normale Ispirazione Bardica",
-    async () => {
-      const targetIds = await classFeatureSelectionTargetIds(feature);
-      return activateClassFeature({
-        sourceId: item.id,
-        featureId: feature.id,
-        targetIds,
-      });
-    },
-    `${feature.name} registrata.`,
-  );
-  controls.append(note, button);
-  return controls;
+function buildContagiousInspirationControls(feature, instance) {
+  const button=classFeatureButton("Trasmetti",
+    "Successo con il dado. Seleziona un’altra creatura che ti senta entro 18 m. Spendi la reazione.",
+    async()=>activateClassFeature({sourceId:item.id,featureId:feature.id,renewInstanceId:instance.instanceId,
+      targetIds:await classFeatureSelectionTargetIds(feature)}),
+    "Ispirazione trasmessa.");
+  button.className="class-feature-spent";
+  return button;
 }
 
 function buildSpellThiefControls(feature) {
@@ -4139,6 +4128,17 @@ function renderClassFeatures() {
             `${spentLabel}.`,
           ));
           row.appendChild(spent);
+          const transfer=enabled.find(f=>f.id===CONTAGIOUS_INSPIRATION_FEATURE_ID);
+          if (transfer && [BARDIC_INSPIRATION_FEATURE_ID,transfer.id].includes(feature.id)) {
+            void OBR.scene.items.getItems(instance.targetIds).then(([target])=>{
+              if (detail.isConnected && target?.name) detail.textContent=durationLabel+" · "+target.name;
+            }).catch(()=>{});
+            if (creatureCanReact(item) && classFeatureResourceRemaining(transfer,state)>0) {
+              const transmit=buildContagiousInspirationControls(transfer,instance);
+              transmit.dataset.transmit=instance.instanceId;
+              row.appendChild(transmit);
+            }
+          }
           if (feature.id===BARDIC_INSPIRATION_FEATURE_ID && enabled.some(f=>f.id===COMBAT_INSPIRATION) && featureTurn?.order?.length) {
             spent.title="Dado usato per il d20 o i danni di un’arma";
             const bardId=item.id;
@@ -4701,7 +4701,7 @@ function renderClassFeatures() {
             appendFeatureControl(buildNightEyesControls(feature));
           } else if (adapter === "bardic-inspiration"
             && feature.id === CONTAGIOUS_INSPIRATION_FEATURE_ID) {
-            appendFeatureControl(buildContagiousInspirationControls(feature));
+            // The reaction belongs to the exact die chosen in Attive.
           } else if (adapter === "sorcery-source") {
             appendFeatureControl(buildSorcerySourceControls(feature, state));
           } else if (feature.id===RANGER_TIRELESS) {

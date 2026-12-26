@@ -4,7 +4,7 @@ import { STROKE, strokeCheck } from "./rogueLuck.js";
 import { PROTECT, INVEST, REBUKE, pactIntervention } from "./warlockLinks.js";
 import { camouflagePill } from "./rangerCamouflage.js";
 import { unsettlingBlocker } from "./bardInspiration.js";
-import { SPEECH, creationSlots, UNSETTLING, ANIMATE_ITEM, CREATE_ITEM, creationUse, MOTE, MAGICAL_INSPIRATION, magicDieNote } from "./bardOptions.js";
+import { CONTAGIOUS, SPEECH, creationSlots, UNSETTLING, ANIMATE_ITEM, CREATE_ITEM, creationUse, MOTE, MAGICAL_INSPIRATION, magicDieNote } from "./bardOptions.js";
 import { WHISPER_MANTLE, shadowCount, shadowPool, TERROR, SHADOW_LORE, WHISPER_BLADES, whisperBladeBlock } from "./bardWhispers.js";
 import { FLOURISH } from "./bardSwords.js";
 import { COMBAT_INSPIRATION, COUNTERCHARM, PERFORMANCE, MAJESTY, UNBREAKABLE, silenced } from "./bardSongs.js";
@@ -545,7 +545,7 @@ async function resolveTargetIds(sourceId, feature, requestedTargetIds, character
       && !entry.attachedTo
       && (!targeting.excludeSource || entry.id !== sourceId)
     ));
-  if (feature.id===BARDIC_INSPIRATION_FEATURE_ID && validItems.some(item=>
+  if ([CONTAGIOUS,BARDIC_INSPIRATION_FEATURE_ID].includes(feature.id) && validItems.some(item=>
     conditionInstancesForMeta(item.metadata?.[META_KEY]).some(c=>c.active!==false && c.condition==="Assordato")))
     throw new Error("Scegli una creatura che possa sentirti.");
   if (feature.id===ZEALOUS && validItems.some(item=>conditionInstancesForMeta(item.metadata?.[META_KEY])
@@ -3944,6 +3944,17 @@ export async function activateClassFeature({
   const instanceId = createInstanceId();
   let activation = null;
   const itemIds = Array.from(new Set([sourceItem.id, ...resolvedTargetIds]));
+  let usedDie=null;
+  if (feature.id===CONTAGIOUS) {
+    usedDie=activeClassFeatureInstances(getClassFeatureState(sourceItem),round)
+      .find(i=>i.instanceId===renewInstanceId && [BARDIC_INSPIRATION_FEATURE_ID,CONTAGIOUS].includes(i.featureId));
+    const prior=usedDie?.targetIds?.[0];
+    if (!prior || usedDie.targetIds.length!==1) throw new Error("Scegli il dado usato con successo in Attive.");
+    if (resolvedTargetIds.includes(prior)) throw new Error("Scegli un’altra creatura.");
+    // Only the new recipient has to hear the bard. Both must still be in range.
+    await resolveTargetIds(sourceItem.id,{...feature,id:""},[prior],profile.characterBuild);
+    itemIds.push(prior);
+  }
   let command=null;
   if (feature.id===MAJESTY) {
     if (!majesty?.id) throw new Error("Scegli il bersaglio di Comando in Attacchi.");
@@ -4072,7 +4083,7 @@ export async function activateClassFeature({
     const previous=getClassFeatureState(sourceItem).instances.find(i=>i.featureId===RANGER_COMPANION);
     renewInstanceId=previous?.instanceId || "";
   }
-  const before = priorPresence || backlash || (restoreCompanionKey && feature.id===RANGER_COMPANION && renewInstanceId) ? planClassFeatureDeactivation(getClassFeatureState(sourceItem),renewInstanceId).state
+  const before = usedDie || priorPresence || backlash || (restoreCompanionKey && feature.id===RANGER_COMPANION && renewInstanceId) ? planClassFeatureDeactivation(getClassFeatureState(sourceItem),renewInstanceId).state
     : renewalState(sourceItem.metadata?.[META_KEY]?.[CLASS_FEATURE_STATE_FIELD],feature.id,renewInstanceId);
   const palm = feature.id===ANIMATE_ITEM ? replaceAnimatedItem(before)
     : feature.id===PREY ? endPrey(before) : studying && !studyFailed ? replaceStudy(before)
@@ -4189,6 +4200,16 @@ export async function activateClassFeature({
   }
   const reaction = classFeatureReactionSpend(backlash ? getClassFeatureDefinition(UNSTABLE) : feature,
     currentById.get(sourceItem.id) || sourceItem, turnState.state, spendReaction);
+  if (usedDie) {
+    const {creatureCanReact}=await import("./reactionCandidatesCore.js");
+    const bard=currentById.get(sourceId);
+    if (!spendReaction || reaction.alreadyUsed || !creatureCanReact(bard)) throw new Error("Serve una reazione disponibile.");
+    const conditions=id=>conditionInstancesForMeta(currentById.get(id)?.metadata?.[META_KEY]);
+    if (!conditions(usedDie.targetIds[0]).some(c=>c.active!==false && c.parentEffectId===renewInstanceId &&
+      c.effectId===BARDIC_INSPIRATION_FEATURE_ID && c.sourceId===sourceId)) throw new Error("Dado non più disponibile.");
+    if (silenced(conditions(sourceId)) || silenced(conditions(resolvedTargetIds[0])))
+      throw new Error("Il destinatario deve poterti sentire.");
+  }
   if (captureShadow) {
     const {creatureCanReact}=await import("./reactionCandidatesCore.js");
     if (!spendReaction || reaction.alreadyUsed || !creatureCanReact(currentById.get(sourceId)))
@@ -4237,6 +4258,13 @@ export async function activateClassFeature({
       },
     },
   }];
+  if (usedDie) {
+    for (const id of itemIds) {
+      const field={mode:"assert",expected:metadataFieldExpectation(currentById.get(id)?.metadata?.[META_KEY] || {},"conditions")};
+      if (id===sourceId) metadataPatches[0].fields.conditions=field;
+      else metadataPatches.push({id,fields:{conditions:field}});
+    }
+  }
   if (feature.id===ANIMATE_ITEM) {
     const id=resolvedTargetIds[0],meta=currentById.get(id).metadata?.[META_KEY] || {};
     metadataPatches[0].fields.initiativeCard={mode:"assert",expected:metadataFieldExpectation(sourceItem.metadata[META_KEY],"initiativeCard")};
@@ -4457,7 +4485,7 @@ export async function activateClassFeature({
       ...(endsCamouflage?{camouflageAction:{actor:sourceItem.id,pill:endsCamouflage.id}}:{}),
       ...(command?{sceneMetadataPreconditions:command.checks}:{}),
       ...(lastStand?{sceneMetadataPreconditions:lastStand.sceneMetadataPreconditions}:{}),
-      ...(backlash || stone || reckless || presence || (captureShadow && turnState.turnKey) || actionPatch || (feature.id===TWIST && turnState.turnKey) || ([FORM,HUNT].includes(feature.id) && turnState.turnKey) || (feature.id===PROTECTORS && turnState.turnKey) || (feature.id===WOLF_TRIP && monk) || (autoActivateParentFeatureId && turnState.turnKey) || ([UNSETTLING,UNBREAKABLE,BARDIC_INSPIRATION_FEATURE_ID,"barbaro-ira",ZEALOUS,AIM,STUDY,ELEGANT,GHOST_WALK,PLANAR,ETHEREAL,PREY,TIDE].includes(feature.id) && monk) ? {sceneMetadataPreconditions:["round","current"].map(field=>({key:STATE_KEY,field,value:turnState.state[field]}))}:{}),
+      ...((usedDie && turnState.turnKey) || backlash || stone || reckless || presence || (captureShadow && turnState.turnKey) || actionPatch || (feature.id===TWIST && turnState.turnKey) || ([FORM,HUNT].includes(feature.id) && turnState.turnKey) || (feature.id===PROTECTORS && turnState.turnKey) || (feature.id===WOLF_TRIP && monk) || (autoActivateParentFeatureId && turnState.turnKey) || ([UNSETTLING,UNBREAKABLE,BARDIC_INSPIRATION_FEATURE_ID,"barbaro-ira",ZEALOUS,AIM,STUDY,ELEGANT,GHOST_WALK,PLANAR,ETHEREAL,PREY,TIDE].includes(feature.id) && monk) ? {sceneMetadataPreconditions:["round","current"].map(field=>({key:STATE_KEY,field,value:turnState.state[field]}))}:{}),
       targetIds: itemIds,
       metadataPatches,
       sceneEpoch: originEpoch,
@@ -4470,6 +4498,7 @@ export async function activateClassFeature({
     },
   );
   requireAppliedEffectsMutation(classFeatureMutation);
+  if (usedDie && !classFeatureMutation.duplicate) showSpentDie(usedDie,sourceId,renewInstanceId,originEpoch);
   if (lastStand && Number(damage)>0 && isCurrentSceneEpoch(originEpoch)) {
     const {broadcastConcentrationSaveWarnings}=await import("./concentrationSaveReminder.js");
     if (isCurrentSceneEpoch(originEpoch)) await broadcastConcentrationSaveWarnings(
@@ -4725,6 +4754,11 @@ export async function spendBardicInspirationDie(sourceId, instanceId, {combatArm
   if (!KEPT_DIE_SPENT_LABELS[active?.featureId]) throw new Error("Questa capacità è già terminata.");
   const sceneEpoch = currentSceneEpoch();
   const removal = await deactivateClassFeature(sourceId, instanceId, {combatArmor,mote,sceneEpoch});
+  showSpentDie(active,sourceId,instanceId,sceneEpoch);
+  return removal;
+}
+
+function showSpentDie(active,sourceId,instanceId,sceneEpoch) {
   const eventId = `${instanceId}:spent`;
   void emitMatchedClassFeatureVisual({
     featureId: active.featureId,
@@ -4738,7 +4772,6 @@ export async function spendBardicInspirationDie(sourceId, instanceId, {combatArm
   }).catch((error) => {
     console.warn("[class-feature] spent die visual:", error?.message || error);
   });
-  return removal;
 }
 
 export async function reconcileClassFeatureActivationsAfterConditionRemoval(

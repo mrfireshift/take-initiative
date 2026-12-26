@@ -1,6 +1,8 @@
 import { proficiencyBonusForLevel, totalCharacterLevel } from "./abilityModifiersCore.js";
 
 export const ELOQUENCE="bardo-collegio-dell-eloquenza";
+export const CONTAGIOUS=ELOQUENCE+"-ispirazione-contagiosa";
+export const UNFAILING=ELOQUENCE+"-ispirazione-infallibile";
 export const SPEECH=ELOQUENCE+"-linguaggio-universale";
 export const UNSETTLING=ELOQUENCE+"-parole-inquietanti";
 
@@ -61,6 +63,10 @@ export function creationUse(feature,card,daily,slots,level,pact) {
 export function creationFeature(feature) {
   if (feature.id===ELOQUENCE+"-arte-oratoria") return {...feature,activation:{primary:"passiva"},
     description:"Nelle prove di Carisma (Persuasione o Inganno) puoi considerare 10 un risultato del d20 pari o inferiore a 9."};
+  if (feature.id===UNFAILING) return {...feature,activation:{primary:"passiva"},
+    description:"Se la prova, l’attacco o il TS fallisce anche dopo aver aggiunto il tuo dado, la creatura può conservarlo."};
+  if (feature.id===CONTAGIOUS) return {...feature,
+    description:"Dopo un successo su prova, attacco o TS con il tuo dado entro 18 m, puoi usare la reazione per ispirare un’altra creatura che ti senta entro 18 m, diversa da te. In Attive scegli Trasmetti sul dado usato. Recuperi gli usi con un riposo lungo."};
   if (feature.id===SPEECH) {
     const description="Per un’ora le creature scelte entro 18 m comprendono ciò che dici, in qualsiasi lingua. Comprensione unidirezionale. Scegline fino al modificatore di Carisma (minimo una). Dopo il primo uso spendi uno slot.";
     return {...feature,description,effectPlan:{...feature.effectPlan,detail:description}};

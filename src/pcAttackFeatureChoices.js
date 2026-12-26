@@ -6,7 +6,7 @@ import { SHIELD } from "./monkOptions.js";
 import { sunShieldOff } from "./monkDefenseCore.js";
 import { monkBonusPlan } from "./monkTurn.js";
 import { TIRELESS } from "./rangerOptions.js";
-import { SPEECH, ANIMATE_ITEM, creationMinimum, CREATE_ITEM, creationSlots, creationPayment } from "./bardOptions.js";
+import { CONTAGIOUS, SPEECH, ANIMATE_ITEM, creationMinimum, CREATE_ITEM, creationSlots, creationPayment } from "./bardOptions.js";
 import { featureVisualHint } from "./featureScores.js";
 import { PRIMEVAL } from "./rangerAwareness.js";
 import { HUNTER_SENSE } from "./rangerHunterSense.js";
@@ -52,6 +52,12 @@ export function featureChoices(feature,state,context) {
     (v,actor,targetIds)=>targetIds.length!==1?invalid(oneTarget)
       :activate(actor,{targetIds,visibleTarget:true,protectedTarget:v.protectedTarget===true}),
     {selectionTargets:true,resetOnTarget:["visibleTarget","protectedTarget"],disabledReason:remaining});
+  if(id===CONTAGIOUS) {
+    const dice=active || state.active?.["bardo-ispirazione-bardica"]?.length;
+    const blocked=remaining || reactionBlock(reaction) || (!dice && "Serve un dado di Ispirazione già concesso.");
+    return blocked ? {kind:"reference",fields:[],label:"",note:blocked} :
+      {kind:"sheet",configureFeatureId:id,label:"Apri nella scheda",fields:[],note:"Dopo il successo scegli Trasmetti sul dado usato."};
+  }
   if(id===SPEECH) {
     const slots=remaining?creationSlots(context.spellSlots || [],1):[];
     return choiceForm(remaining?"Spendi lo slot":"Usa",remaining?[selectChoice("slot","Slot",slots.map(s=>[s.value,s.label]))]:[],
