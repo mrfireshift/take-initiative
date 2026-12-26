@@ -19,6 +19,9 @@ const icons = {
   search:"M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0zm-2 5 6 6",
   close:"m6 6 12 12M6 18 18 6",
   add:"M12 4v16M4 12h16",
+  more:"M4 12h1m6.5 0h1m6.5 0h1",
+  voice:"M3 9h4l5-4v14l-5-4H3zm13 0q3 3 0 6m3-9q6 6 0 12",
+  list:"M4 5h16M4 12h16M4 19h16",
   check:"M4 12l5 5L20 6",
   link:"m9 15 6-6m-4-3 2-2a5 5 0 0 1 7 7l-2 2M6 11l-2 2a5 5 0 0 0 7 7l2-2",
 };
@@ -74,9 +77,15 @@ export const hint = text => el("p","hint",text);
 export const row = (...items) => el("div","row",...items);
 export function dialog(title, ...children) {
   const modal=byId("modal");
+  modal.className="";
+  modal.onkeydown=null;
+  modal.oncancel=null;
+  modal.onclose=null;
   const heading=el("h2","grow",title);
   heading.id="modal-heading";
-  modal.replaceChildren(row(heading,tool("close","Chiudi finestra",()=>modal.close())),...children);
+  modal.replaceChildren(row(heading,tool("close","Chiudi finestra",()=>{
+    if (modal.dispatchEvent(new Event("cancel",{cancelable:true}))) modal.close();
+  })),...children.filter(item=>item!=null && item!==false));
   if (!modal.open) modal.showModal();
   modal.scrollTop=0;
   return modal;

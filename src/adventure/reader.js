@@ -1,5 +1,7 @@
 import { fold, codesIn } from "./import.js";
-import { candidates, choose, decision, search } from "./workspace.js";
+import { candidates, choose, decision, search, linkSections } from "./workspace.js";
+import { passages, reading, contextBefore, availableReadings, joinedReadings } from "./reading.js";
+import { customize, includeDialog } from "./customReading.js";
 import { el, button, tool, row, hint, status, dialog, dismiss } from "./ui.js";
 
 const kinds = {read:"Da leggere", combat:"Incontro", secret:"Segreto · GM", stats:"Statistiche", reference:"Rimando",
@@ -7,9 +9,12 @@ const kinds = {read:"Da leggere", combat:"Incontro", secret:"Segreto · GM", sta
 
 function marked(node, text, query) {
   const part=fold(query).split(/\s+/)[0];
-  const pos=part?fold(text).indexOf(part):-1;
-  if (pos>=0) node.append(text.slice(0,pos),el("mark","",text.slice(pos,pos+part.length)),text.slice(pos+part.length));
-  else node.append(text);
+  let at=0;
+  for (const {start,end} of passages(text,part)) {
+    node.append(text.slice(at,start),el("mark","",text.slice(start,end)));
+    at=end;
+  }
+  node.append(text.slice(at));
 }
 
 function paragraph(app,section,block) {
@@ -31,19 +36,22 @@ function paragraph(app,section,block) {
   const pieces=[];
   for (const [label,target] of words) {
     if (!label || pieces.length>200) continue;
-    const pos=block.text.indexOf(label);
-    if (pos>=0 && (!/^[\p{L}\d]$/u.test(block.text[pos+label.length] || ""))) pieces.push({pos,label,target});
+    for (const {start:pos,end} of passages(block.text,label,15)) {
+      if (!/[\p{L}\d]/u.test((block.text[pos-1]??"")+(block.text[end]??""))) pieces.push({pos,label:block.text.slice(pos,end),target});
+    }
   }
   let offset=0;
   for (const {pos,label,target} of pieces.sort((a,b)=>a.pos-b.pos||b.label.length-a.label.length)) {
     if (pos<offset) continue;
     marked(text,block.text.slice(offset,pos),app.query);
     const {link,creature}=target;
-    text.append(button(label,()=>{
+    const inline=button("",()=>{
       if (link) app.navigate(link);
-      else if (creature && app.creature) app.creature(section,creature);
+      else if (creature && app.creature) return app.creature(section,creature,section.blocks.indexOf(block));
       else app.find(creature?.name ?? label);
-    },creature?"inline creature":"inline","",link?.title ?? (creature?"Creatura · "+creature.name:"Cerca rimando")));
+    },creature?"inline creature":"inline","",link?.title ?? (creature?"Creatura · "+creature.name:"Cerca rimando"));
+    marked(inline,label,app.query);
+    text.append(inline);
     offset=pos+label.length;
   }
   marked(text,block.text.slice(offset),app.query);
@@ -62,17 +70,51 @@ function renderTable(lines) {
   return el("div","grid-wrap",table);
 }
 
-function content(app,section,onlyRead=false) {
+function content(app,section,base,onlyRead=false,compare=false) {
   const node=el("article","content");
+  const story=decision(app.ws,base,"story").row;
+  const joins=joinedReadings(app.ws,base,story);
+  const additions=after=>{
+    if (compare) return;
+    for (const join of joins.filter(j=>j.active && j.after===after)) {
+      const {source,index}=join;
+      const tag=button(origin(source)+" · "+source.title,()=>app.navigate(base,"compare",source.id),"inline","link");
+      const cue=join.cue||contextBefore(source,index)?.text;
+      node.append(el("section","block read joined",row(el("strong","tag grow",tag),
+        tool("pen","Cambia collegamento",()=>includeDialog(app,base,story,source,index,join))),
+        cue && el("aside","cue",el("strong","tag","Condizione · GM"),el("div","prose",cue)),
+        paragraph(app,source,source.blocks[index])));
+    }
+  };
+  if (!compare) for (const join of joins.filter(j=>!j.active)) {
+    node.append(el("div","paused",hint("Brano sospeso · "+(join.source?.book.name??"Fonte assente")+" · Verifica il testo e l’edizione."),
+      row(join.source?.book.enabled && !join.source.old && button("Verifica",()=>app.navigate(base,"compare",join.id)),
+        button("Rimuovi",()=>app.edit(base.id,c=>c.inserts.splice(join.number,1))))));
+  }
   for (const [i,block] of section.blocks.entries()) {
-    if (onlyRead && block.kind!=="read") continue;
-    const {kind,text}=block;
+    additions(i-1);
+    const edit=compare?null:reading(app.ws,section,i);
+    if (onlyRead && (edit?.skip || (!edit && block.kind!=="read"))) continue;
+    if (onlyRead) {
+      const before=contextBefore(section,i);
+      if (before && !reading(app.ws,section,i-1)) node.append(el("aside","cue",
+        el("strong","tag","Contesto · GM"),el("div","prose",before.text)));
+    }
+    const {text}=block;
+    const kind=edit?"read":block.kind;
     if (kind==="heading") {node.append(el("h3","subheading",text));continue;}
-    const part=el(kind==="stats"?"details":"section","block "+kind);
+    const part=el(kind==="stats"?"details":"section","block "+kind+(edit?" custom":""));
     part.dataset.block=i;
-    if (kinds[kind]) part.append(el(kind==="stats"?"summary":"strong","tag",kinds[kind]));
+    if (kinds[kind]) part.append(el(kind==="stats"?"summary":"strong","tag",edit?.skip?"Escluso dalla lettura":
+      edit?"La mia lettura":kinds[kind]));
+    if (!compare && !section.old && ["read","quote","story","list"].includes(kind)) {
+      part.append(tool("pen",kind==="read"?"Adatta la lettura":"Segna come testo da leggere",()=>customize(app,section,i),"adapt"));
+    }
     if (kind==="stats" && app.query && fold(text).includes(fold(app.query))) part.open=true;
-    if (kind==="table") part.append(renderTable(text.split("\n")));
+    if (edit) {
+      if (edit.text) {const own=el("div","prose");marked(own,edit.text,app.query);part.append(own);}
+      if (!onlyRead) part.append(el("details","original",el("summary","","Originale · "+origin(section)),paragraph(app,section,block)));
+    } else if (kind==="table") part.append(renderTable(text.split("\n")));
     else if (text.includes("\n|")) {
       for (const fragment of text.split(/((?:^|\n)(?:\|[^\n]*(?:\n(?=\|)|(?=\n|$)))+)/)) {
         if (!fragment.trim()) continue;
@@ -80,9 +122,15 @@ function content(app,section,onlyRead=false) {
           paragraph(app,section,{...block,text:fragment.trim()}));
       }
     } else part.append(paragraph(app,section,block));
-    if (block.groups?.length && app.encounter) part.append(button("Prepara incontro",()=>app.encounter(section,i),"","swords"));
+    if (kind==="read" && compare && section.id!==story.id) {
+      const joined=joins.find(j=>j.active && j.id===section.id && j.index===i);
+      part.append(button(joined?"Nella lettura":"Aggiungi alla lettura",()=>includeDialog(app,base,story,section,i,joined),
+        "attach"+(joined?" active":""),joined?"check":"add"));
+    }
+    if (block.groups?.length && app.encounter && !section.old) part.append(button("Prepara incontro",()=>app.encounter(base,i,section),"","swords"));
     node.append(part);
   }
+  additions(section.blocks.length-1);
   if (!onlyRead && !section.old) {
     const children=app.ws.current.filter(r=>r.book.id===section.book.id && r.trail.length===section.trail.length+1 &&
       r.trail.at(-1)===section.title && r.index>section.index && section.trail.every((name,i)=>name===r.trail[i]));
@@ -118,8 +166,7 @@ function notebook(app,base) {
   const pop=dialog("Appunti · "+base.title,...inputs.map(({label,area})=>el("label","field",label,area)),
     row(save,hint("Ctrl+Invio · Solo GM")));
   const key=e=>{if ((e.ctrlKey||e.metaKey)&&e.key==="Enter") save.click();};
-  pop.addEventListener("keydown",key);
-  pop.addEventListener("close",()=>pop.removeEventListener("keydown",key),{once:true});
+  pop.onkeydown=key;
   inputs[0].area.focus();
 }
 
@@ -158,28 +205,21 @@ function compare(app,base,other) {
     head.prepend(options);
   }
   const forget=async()=>{
-    await app.edit(base.id,c=>{
-      c.links=(c.links??[]).filter(id=>id!==target.id);
-      c.skipped=[...new Set([...(c.skipped??[]),target.id])];
-      for (const f of ["story","combat"]) if (c[f]?.id===target.id) delete c[f];
-    },false);
+    await app.edit(base.id,(_,state)=>linkSections(state,base,target,false),false);
     app.navigate(base,"compare","",false);
   };
-  const connect=c=>{
-    c.links=[...new Set([...(c.links??[]),target.id])];
-    c.skipped=c.skipped?.filter(id=>id!==target.id);
-  };
+  const connect=(_,state)=>linkSections(state,base,target,true);
   strip.prepend(el("small","grow",link?.reason??"Scelta manuale"));
-  if (!card.links?.includes(target.id)) strip.append(button("Collega",()=>app.edit(base.id,connect),"","link"));
-  strip.append(button(card.links?.includes(target.id)?"Scollega":"Scarta suggerimento",forget));
+  if (!link?.linked) strip.append(button("Collega",()=>app.edit(base.id,connect),"","link"));
+  strip.append(button(link?.linked?"Scollega":"Scarta suggerimento",forget));
   for (const section of [base,target]) {
     const actions=row();
     for (const [key,label] of [["story","Testo"],["combat","Incontro"]]) {
       const current=decision(ws,base,key);
       const active=section.id===current.row.id && !["review","suspended"].includes(current.status);
       const pick=button(label,async()=>{
-        await app.edit(base.id,c=>{
-          if (section!==base) connect(c);
+        await app.edit(base.id,(c,state)=>{
+          if (section!==base) connect(c,state);
           choose(c,key,base,section===base?null:section);
         });
         status(label+" · "+section.book.name);
@@ -188,7 +228,7 @@ function compare(app,base,other) {
       actions.append(pick);
     }
     const col=el("div","compare-column",el("div","compare-heading",el("small","origin",origin(section)),
-      el("h3","",section.title),actions),content(app,section));
+      el("h3","",section.title),actions),content(app,section,base,false,true));
     pair.append(col);
   }
   return el("div","comparison",head,pair);
@@ -203,18 +243,30 @@ export function reader(app,panel,base,location) {
   const next=tool("next","Sezione successiva",()=>app.navigate(step(1)));
   prev.disabled=!step(-1);next.disabled=!step(1);
   const star=tool("star",card.star?"Rimuovi dalla scaletta":"Aggiungi alla scaletta",()=>app.edit(base.id,c=>{c.star=!c.star;}),card.star?"saved":"");
+  const crumbs=el("div","crumbs");
+  if (base.trail.length) {
+    let before=base.index;
+    for (const name of [...base.trail].reverse()) {
+      const parent=edition.ids.slice(0,before).reverse().map(id=>ws.rows.get(id)).find(r=>r?.title===name);
+      if(crumbs.childNodes.length) crumbs.prepend("  ›  ");
+      crumbs.prepend(parent?button(name,()=>app.navigate(parent),"inline"):name);
+      if (parent) before=parent.index;
+    }
+  }
   const heading=el("div","reader-head",row(el("small","origin grow",origin(base)),prev,next,star),
-    base.trail.length>0&&el("div","crumbs",base.trail.join("  ›  ")),el("h2","",base.title));
+    crumbs,el("h2","",base.title));
   if (base.old) heading.append(hint("Edizione precedente · verifica il nuovo riferimento."));
   const tabs=el("nav","tabs");
   const tab=(view,text,glyph)=>button(text,()=>app.navigate(base,view),location.view===view?"active":"",glyph);
   tabs.append(tab("read","Leggi","book"));
   if (!base.old) tabs.append(tab("compare","Confronta"+(alternatives.length?" · "+alternatives.length:""),"compare"));
   tabs.append(button("Appunti",()=>notebook(app,base),"","pen"));
-  if (app.map && !base.old) tabs.append(button(card.locations?.length ? "Localizza" : "Collega mappa",()=>app.map(base),"","pin"));
-  if (app.encounter) tabs.append(button("Incontro",()=>app.encounter(base),"","swords"));
+  if (app.map && !base.old) tabs.append(el("span","map-actions",
+    button(card.locations?.length ? "Localizza" : "Collega mappa",()=>app.map(base),"","pin"),
+    tool("more","Gestisci punti · "+(card.locations?.length??0),()=>app.locations(base),"manage-points")));
+  if (app.encounter && !base.old) tabs.append(button(card.plan?"Incontro · "+card.plan.rows.reduce((n,r)=>n+(r.count||0),0):"Incontro",()=>app.encounter(base),"","swords"));
+  panel.classList.toggle("comparing",location.view==="compare");
   panel.append(heading,tabs);
-  if (card.locations?.length) panel.append(button("Gestisci punti · "+card.locations.length,()=>app.locations(base),"manage-points"));
   if (location.view==="compare") {
     panel.append(compare(app,base,location.other));
     return;
@@ -226,16 +278,20 @@ export function reader(app,panel,base,location) {
     else if (d.row.id!==base.id) panel.append(button(k+" · "+origin(d.row)+" › "+d.row.title,()=>app.navigate(base,"compare",d.row.id),"choice"));
   }
   for (const [key,label] of [["note","Nota GM"],["personal","Testo personale"],["fact","Fatti giocati"]]) {
-    if (card[key]) panel.append(el("section","block "+key,el("strong","tag",label),el("div","prose",card[key])));
+    if (card[key] && (location.view!=="voice" || key==="personal")) {
+      const body=el("div","prose");
+      marked(body,card[key],app.query);
+      panel.append(el("section","block "+key,el("strong","tag",label),body));
+    }
   }
-  if (alternatives.length && story.row===base) {
+  if (alternatives.length && story.row===base && alternatives[0].row!==combat.row && location.view!=="voice") {
     const first=alternatives[0];
     panel.append(button(first.row.book.name+" · "+first.row.title,()=>app.navigate(base,"compare",first.row.id),"suggest","link",first.reason));
   }
-  if (story.row.blocks.some(b=>b.kind==="read")) {
+  if (availableReadings(ws,story.row).length || card.inserts?.length || card.personal || location.view==="voice") {
     const read=location.view==="voice";
-    panel.append(button(read?"Mostra tutto":"Solo da leggere",()=>app.navigate(base,read?"read":"voice"),"voice-toggle"+(read?" active":"")));
+    panel.append(button(read?"Mostra tutto":"Solo da leggere",()=>app.navigate(base,read?"read":"voice"),"voice-toggle"+(read?" active":""),"voice"));
   }
-  panel.append(content(app,story.row,location.view==="voice"));
+  panel.append(content(app,story.row,base,location.view==="voice"));
   if (step(1)) panel.append(button("Avanti · "+step(1).title,()=>app.navigate(step(1)),"next","next"));
 }

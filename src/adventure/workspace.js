@@ -1,12 +1,24 @@
 // The notebook owns decisions, never the active encounter or the map. Originals have
 // immutable, content-addressed keys. Derived text, search and backlinks are rebuilt.
 import { parseAdventure, fold, codesIn } from "./import.js";
+import { annotations, includesTerm, availableReadings } from "./reading.js";
+import { validatePlan } from "./encounterCore.js";
+import { sourceHash } from "../sourceHash.js";
 
-const uid = () => crypto.randomUUID();
+const bytesHex = bytes => [...bytes].map(byte=>byte.toString(16).padStart(2,"0")).join("");
+// A VTT on the local network may not be a secure browser context. Reuse
+// the sheet's exact SHA-256 and the ubiquitous getRandomValues in that case.
+function uid() {
+  if (crypto.randomUUID) return crypto.randomUUID();
+  const b=crypto.getRandomValues(new Uint8Array(16));
+  b[6]=(b[6]&15)|64;
+  b[8]=(b[8]&63)|128;
+  const s=bytesHex(b);
+  return [s.slice(0,8),s.slice(8,12),s.slice(12,16),s.slice(16,20),s.slice(20)].join("-");
+}
 const empty = () => ({schema:1, books:[], cards:{}, last:"", party:4});
-const hash = async text => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)))]
-  .map(byte => byte.toString(16).padStart(2,"0")).join("");
-const uuid = value => typeof value === "string" && /^[a-f0-9-]{36}$/.test(value);
+const hash = async text => crypto.subtle ? bytesHex(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)))) : sourceHash(text);
+const uuid = value => typeof value === "string" && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(value);
 const hex = value => typeof value === "string" && /^[a-f0-9]{64}$/.test(value);
 const valid = ok => { if (!ok) throw Error("Taccuino non valido o incompleto."); };
 
@@ -77,15 +89,32 @@ export function search(ws, query, source = "", kind = "") {
   const hits = [];
   for (const row of ws.current) {
     if (!row.book.enabled || source && row.book.id !== source) continue;
-    const card = ws.state.cards[row.id];
-    if (kind && !row.blocks.some(b => b.kind === kind)) continue;
-    const notes = fold([card?.note, card?.fact, card?.personal].join(" "));
-    if (!words.every(w => row.label.includes(w) || row.body.includes(w) || notes.includes(w))) continue;
+    if (kind==="read" && !availableReadings(ws,row).length) continue;
+    if (kind==="combat" && !ws.state.cards[row.id]?.plan && !row.blocks.some(b=>b.kind==="combat" || b.creatures?.length)) continue;
+    if (kind && kind!=="read" && kind!=="combat" && !row.blocks.some(b => b.kind === kind)) continue;
+    if (!term) {hits.push({row,rank:0});continue;}
+    const notes = fold(annotations(ws,row).join(" "));
+    if (!words.every(w => includesTerm(row.label,w) || includesTerm(row.body,w) || includesTerm(notes,w))) continue;
     const rank = !term ? 0 : row.label === term || row.code === term.toUpperCase() ? 5 :
       row.label.startsWith(term) ? 4 : row.label.includes(term) ? 3 : notes.includes(term) ? 2 : row.body.includes(term) ? 1 : 0;
     hits.push({row,rank});
   }
   return hits.sort((a,b)=>b.rank-a.rank).map(h=>h.row);
+}
+
+// Both directions belong to one explicit link. Removing it also cancels a
+// choice based on the link but never the other page's independent notes.
+export function linkSections(state,base,other,enabled) {
+  for (const [a,b] of [[base,other],[other,base]]) {
+    const card=state.cards[a.id]??={};
+    card.links=(card.links??[]).filter(id=>id!==b.id);
+    card.skipped=(card.skipped??[]).filter(id=>id!==b.id);
+    if (enabled) card.links.push(b.id);
+    else {
+      card.skipped.push(b.id);
+      for (const field of ["story","combat"]) if (card[field]?.id===b.id) delete card[field];
+    }
+  }
 }
 
 export function candidates(ws, base) {
@@ -120,36 +149,60 @@ export function decision(ws, base, field) {
   return {status:"chosen", row};
 }
 
-function validate(state) {
+function validate(state,parsed) {
   if (state?.schema !== 1) throw Error("Versione del taccuino non supportata. Aggiorna Take Initiative.");
   valid(Array.isArray(state.books) && state.books.length <= 100 && state.cards && typeof state.cards === "object" && !Array.isArray(state.cards));
-  const owned = new Map(), digests = new Set(), books = new Set();
+  const owned = new Map(), digests = new Set(), books = new Set(), versions=new Map();
+  valid(Number.isInteger(state.party) && state.party>=1 && state.party<=20);
   for (const book of state.books) {
-    valid(uuid(book.id) && !books.has(book.id) && typeof book.name === "string" && typeof book.enabled === "boolean");
+    valid(uuid(book.id) && !books.has(book.id) && typeof book.name === "string" && book.name.length<=100 && typeof book.enabled === "boolean");
     books.add(book.id);
     valid(Array.isArray(book.editions) && book.editions.some(v=>v.digest === book.head));
     for (const v of book.editions) {
-      valid(hex(v.digest) && !digests.has(v.digest) && typeof v.filename === "string" && Number.isFinite(v.at));
+      valid(hex(v.digest) && !digests.has(v.digest) && typeof v.filename === "string" && v.filename.length<=512 &&
+        ["md","markdown","txt","json"].includes(v.format) && Number.isFinite(v.at));
       digests.add(v.digest);
-      valid(Array.isArray(v.ids) && v.ids.length <= 10000 && new Set(v.ids).size === v.ids.length);
+      valid(Array.isArray(v.ids) && v.ids.length && v.ids.length <= 10000 && new Set(v.ids).size === v.ids.length);
+      versions.set(v.digest,new Map(v.ids.map((id,i)=>[id,i])));
       for (const id of v.ids) {
         valid(uuid(id) && (!owned.has(id) || owned.get(id) === book.id));
         owned.set(id, book.id);
       }
     }
   }
+  const part=(digest,id)=>versions.get(digest)?.get(id);
+  const block=(digest,id,index)=>Number.isInteger(index) && index>=0 && part(digest,id)!=null &&
+    (!parsed || !!parsed.get(digest)?.[part(digest,id)]?.blocks[index]);
+  valid(state.last==="" || owned.has(state.last));
   for (const [id,card] of Object.entries(state.cards)) {
     valid(owned.has(id) && card && typeof card === "object" && !Array.isArray(card));
-    for (const field of ["note","fact","personal"]) valid(card[field] == null || typeof card[field] === "string");
+    valid(card.star==null || typeof card.star==="boolean");
+    for (const field of ["note","fact","personal"]) valid(card[field] == null || typeof card[field] === "string" && card[field].length<=30000);
     for (const field of ["links","skipped"]) valid(card[field] == null || Array.isArray(card[field]) && card[field].every(key=>owned.has(key)));
     for (const field of ["story","combat"]) {
       const c = card[field];
-      valid(!c || owned.has(c.id) && digests.has(c.base) && digests.has(c.digest));
+      valid(!c || part(c.base,id)!=null && part(c.digest,c.id)!=null);
     }
-    valid(!card.locations || Array.isArray(card.locations) && card.locations.every(p => p && typeof p.scene==="string" &&
-      typeof p.floor==="string" && Number.isFinite(p.x) && Number.isFinite(p.y)));
-    valid(!card.roster || Array.isArray(card.roster) && card.roster.length <= 100 && card.roster.every(r =>
-      typeof r.key==="string" && Number.isInteger(r.count) && r.count>0 && r.count<=50));
+    const place=p=>p && typeof p.scene==="string" && p.scene.length>0 && typeof p.floor==="string";
+    valid(card.locations==null || Array.isArray(card.locations) && card.locations.length<=1000 && card.locations.every(p => place(p) &&
+      [p.name,p.level].every(s=>s==null||typeof s==="string") && Number.isFinite(p.x) && Number.isFinite(p.y)));
+    valid(card.readings==null || typeof card.readings==="object" && !Array.isArray(card.readings));
+    for (const [key,value] of Object.entries(card.readings??{})) {
+      const [digest,i]=key.split(":");
+      valid(key===digest+":"+Number(i) && block(digest,id,Number(i)) && value &&
+        (value.skip===true && value.text==null || !value.skip && typeof value.text==="string" && !!value.text.trim() && value.text.length<=30000));
+    }
+    valid(card.inserts==null || Array.isArray(card.inserts) && card.inserts.length<=200 && card.inserts.every(join=>join &&
+      part(join.base,id)!=null && part(join.edition,join.story)!=null && join.id!==join.story &&
+      (join.after===-1 || block(join.edition,join.story,join.after)) && block(join.digest,join.id,join.index) &&
+      (!parsed || parsed.get(join.digest)[part(join.digest,join.id)].blocks[join.index].kind==="read") &&
+      typeof join.cue==="string" && join.cue.length<=600));
+    const plan=card.plan;
+    if (plan!=null) valid(validatePlan(plan) && part(plan.base,id)!=null && part(plan.digest,plan.source)!=null &&
+      (plan.index===-1 || block(plan.digest,plan.source,plan.index)));
+    valid(card.receipts==null || Array.isArray(card.receipts) && card.receipts.every(p => place(p) &&
+      typeof p.reserve==="boolean" && Array.isArray(p.ids) && p.ids.length>0 && p.ids.length<=64 &&
+      p.ids.every(token=>typeof token==="string" && token.length>0 && token.length<=200)));
   }
   return digests;
 }
@@ -163,6 +216,7 @@ async function unpack(state, sources) {
     if (typeof text !== "string" || await hash(text) !== v.digest) throw Error("Verifica di integrità della fonte fallita.");
     parsed.set(v.digest, parseAdventure(text, v.format));
   }
+  validate(state,parsed);
   return index(state, parsed);
 }
 
@@ -184,7 +238,7 @@ export async function openNotebook(store) {
     export() { return {type:"ti-notebook", state:structuredClone(ws.state), sources:{...sources}}; },
     original(digest) { return sources[digest]; },
     async commit(next, add, catalog) {
-      validate(next);
+      validate(next,catalog?.parsed??ws.parsed);
       if (ws.saving) throw Error("Salvataggio in corso. Riprova tra un istante.");
       ws.saving = true;
       try {

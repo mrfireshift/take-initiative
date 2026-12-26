@@ -69,7 +69,7 @@ function mimeOf(url) {
   return "image/webp";
 }
 
-async function tokenImage(model) {
+export async function tokenImage(model) {
   if (model.portrait) {
     const url = await portraitAddress(model.portrait).catch(() => "");
     const size = url ? await pictureSize(url) : null;

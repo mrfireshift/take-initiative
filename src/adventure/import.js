@@ -13,7 +13,7 @@ function plain(value) {
     .replace(/!?\[([^\]\n]{1,500})\]\([^)\n]{1,2048}\)/g, "$1")
     .replace(/\*{1,3}([^*\n]{1,1000})\*{1,3}/g, "$1")
     .replace(/&(amp|quot|apos|nbsp|lt|gt|#39);/g, (_, k) => ({amp:"&", quot:'"', apos:"'", nbsp:" ", lt:"<", gt:">", "#39":"'"})[k])
-    .replace(/[ \t]*\n[ \t]*/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
+    .split("\n").map(line=>line.trim()).join("\n").replace(/\n{3,}/g, "\n\n").trim();
 }
 
 function classify(text) {
@@ -78,7 +78,7 @@ function markdown(source, out) {
   const heading = /^(#{1,6})\s+(.+)/;
   const room = /^([a-z]{1,4}\d{1,4}[a-z]?)[.:)\-]\s+[^\n]{1,100}$/i;
   const special = /^<div\b|^<span[^>]{0,80}\bcitation\b|^>|^#{1,6}\s/i;
-  const callouts = {combat:"combat", encounter:"combat", danger:"secret", secret:"secret", gm:"secret",
+  const callouts = {__proto__:null,combat:"combat", encounter:"combat", danger:"secret", secret:"secret", gm:"secret",
     readaloud:"read", read:"read", quote:"read", profile:"profile", lore:"lore", statblock:"stats"};
   while (i < lines.length) {
     const line = i + 1;
@@ -176,7 +176,7 @@ function structured(source, out) {
     const separate = title && (depth === 1 || type === "section" || isRoom || (!room && (type === "entries" || node.title && !type)));
     if (separate) out.section(title, depth, {native, page:number});
     else if (title) out.block(title, "heading", {native, page:number});
-    const kind = ({insetReadaloud:"read", inset:"aside", quote:"quote", list:"list", secret:"secret",
+    const kind = ({__proto__:null,insetReadaloud:"read", inset:"aside", quote:"quote", list:"list", secret:"secret",
       read:"read", combat:"combat", statblock:"stats"})[type] || style;
     for (const child of parts(node.entries ?? node.items ?? node.entry ?? node.text ?? node.blocks)) {
       visit(child, depth + 1, room || isRoom, kind, number);

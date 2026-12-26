@@ -80,23 +80,27 @@ export function bindMap(app) {
   }
   app.changed=refresh;
   app.pick=point;
+  app.where=()=>service?service.current():center();
   app.map=section=>{
     const points=ws.state.cards[section.id]?.locations ?? [];
     if (!points.length && service) return mark(section);
-    if (points.length===1 && (!service || points[0].scene===service.current()?.scene)) return go(points[0]);
+    const here=service?.current();
+    if (points.length===1 && (!service || points[0].scene===here?.scene)) return go(points[0]);
+    const sameFloor=points.filter(p=>p.scene===here?.scene && p.floor===here?.floor);
+    if (sameFloor.length===1) return go(sameFloor[0]);
     app.locations(section);
   };
   app.locations=section=>{
     const points=ws.state.cards[section.id]?.locations ?? [];
     const list=points.map((at,i)=>row(
-      button([at.name,at.level].filter(Boolean).join(" · ") || "Punto "+(i+1),()=>go(at),"grow","pin"),
+      button([at.name,at.level,"Punto "+(i+1)].filter(Boolean).join(" · "),()=>go(at),"grow","pin"),
       button("Sposta",()=>mark(section,i)),
       tool("close","Scollega punto "+(i+1),async()=>{
         await app.edit(section.id,c=>c.locations.splice(i,1));
         app.locations(section);
       })));
     dialog("Punti · "+section.title,...list,
-      row(button(service?"Collega altro punto":"Collega centro vista",()=>mark(section),"primary","add"),
+      row(button(service?(points.length?"Collega altro punto":"Collega punto"):"Collega centro vista",()=>mark(section),"primary","add"),
         service && section.code && button("Continua in serie",()=>mark(section,-1,true)),
         service && button(visible?"Nascondi indicatori":"Mostra indicatori",()=>{visible=!visible;refresh();dismiss();})),
       hint(service?"Ctrl+Alt+clic in una stanza apre il testo più vicino fra quelli collegati. In serie, Esc termina dopo l’ultimo punto salvato.":

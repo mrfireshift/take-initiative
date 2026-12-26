@@ -1,0 +1,82 @@
+// Visible deployment only. The table can receive even a hidden character in
+// some hosts. Until confirmation the group exists only in the GM's notebook.
+import OBR, { buildImage } from "@owlbear-rodeo/sdk";
+import { floors } from "#platform";
+import { ACTOR_META_KEY } from "../actorIdentityCore.js";
+import { assetMonsterAnswer } from "../assetMonsterCards.js";
+import { tokenImage } from "../monsterModelPlacement.js";
+import { MONSTER_TOKEN_SIZES, tokenCells, setTokenCells } from "../tokenSizeCore.js";
+import { publicModels, placement, planStatus } from "./encounterCore.js";
+import { catalog, resolveModel } from "./bestiary.js";
+
+const onLevel=(a,b)=>a && b && a.scene===b.scene && a.floor===b.floor;
+export async function assertHere(app,at) {
+  if (await OBR.player.getRole()!=="GM" || !await OBR.scene.isReady() || !onLevel(at,await app.where())) {
+    throw Error("La scena o il piano è cambiato. Controlla la mappa prima di posare.");
+  }
+}
+
+export async function pieces(at) {
+  const tokens=await OBR.scene.items.getItems(i=>i.type==="IMAGE" && i.layer==="CHARACTER" && !i.attachedTo);
+  const levels=floors();
+  return tokens.filter(i=>!levels || !at.floor || (levels.items[i.id]??levels.ground)===at.floor);
+}
+
+export async function selectGroup(ids) {
+  if (ids.length) await OBR.player.select(ids,true);
+}
+
+// Prepare the whole group through the same validated builder as the Dock.
+// Attaching the result to fresh SDK images takes one addItems and no partial
+// card saves. There is deliberately no call into the initiative's mutation code.
+export async function buildGroup(models,counts,at) {
+  const pictures=await Promise.all(models.map(tokenImage));
+  const dpi=await OBR.scene.grid.getDpi();
+  const centre=await OBR.scene.grid.snapPosition({x:at.x,y:at.y},1,false,true);
+  const occupied=(await pieces(at)).map(item=>({...item.position,cells:tokenCells(item)||1}));
+  const indices=counts.flatMap((count,index)=>Array(count).fill(index));
+  const sizes=indices.map(index=>MONSTER_TOKEN_SIZES[models[index].card.monster?.tokenSize]?.cells || 1);
+  const positions=placement(centre,dpi,sizes,occupied);
+  const images=indices.map((index,i)=>{
+    const image=pictures[index], name=models[index].name;
+    const item=buildImage({url:image.url,width:image.width,height:image.height,mime:image.mime},{
+      dpi:Math.max(image.width,image.height),offset:{x:image.width/2,y:image.height/2},
+    }).name(name).plainText(name).layer("CHARACTER").position(positions[i]).visible(true).build();
+    if (!setTokenCells(item,sizes[i])) throw Error("Dimensioni del ritratto non valide.");
+    return item;
+  });
+  const result=await assetMonsterAnswer({type:"prepare",models:publicModels(models),
+    tokens:images.map(({id},i)=>({id,index:indices[i]}))});
+  if (!result?.entries || result.entries.length!==images.length) throw Error("Controlla le schede. Nessuna pedina aggiunta.");
+  for (const [i,item] of images.entries()) {
+    const entry=result.entries[i];
+    if (entry.id!==item.id) throw Error("Identità delle pedine non valida.");
+    item.metadata[ACTOR_META_KEY]=entry.meta;
+  }
+  return images;
+}
+
+export async function deploy(app,base,section,plan,reserve,at) {
+  await assertHere(app,at);
+  const list=await catalog();
+  const problems=planStatus(plan,base.digest,section,list);
+  if (problems.length) throw Error(problems[0]);
+  const group=plan.rows.filter(r=>r.reserve===reserve);
+  if (!group.length) throw Error("Gruppo vuoto.");
+  const models=await Promise.all(group.map(r=>resolveModel(list.find(m=>m.key===r.key))));
+  const items=await buildGroup(models,group.map(r=>r.count),at);
+  await assertHere(app,at);
+  const ids=items.map(i=>i.id);
+  // Reserve the generated IDs with a revision check *before* public placement.
+  // Even a disconnected browser can check actual IDs before a deliberate retry.
+  await app.edit(base.id,c=>{
+    if (JSON.stringify(c.plan)!==JSON.stringify(plan)) throw Error("La bozza è cambiata. Riapri l’incontro.");
+    const receipts=c.receipts??=[];
+    if (receipts.some(r=>r.reserve===reserve && onLevel(r,at))) throw Error("Gruppo già inviato. Verifica le pedine sulla mappa.");
+    receipts.push({scene:at.scene,floor:at.floor,reserve,ids});
+  },false);
+  await assertHere(app,at);
+  await OBR.scene.items.addItems(items);
+  const selected=await selectGroup(ids).then(()=>true,()=>false);
+  return {count:ids.length,selected};
+}

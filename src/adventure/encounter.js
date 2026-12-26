@@ -1,0 +1,244 @@
+import { openDataCenter } from "../dataCenterPopover.js";
+import { offerGroups, propose, planStatus, validatePlan, matchesFor } from "./encounterCore.js";
+import { catalog, labelOf, summaryOf } from "./bestiary.js";
+import { picker, inspect } from "./monsterPicker.js";
+import { decision, linkSections, choose } from "./workspace.js";
+import { deploy, pieces, selectGroup, assertHere } from "./deploy.js";
+import { button, tool, el, dialog, dismiss, row, hint, status, select } from "./ui.js";
+
+const countOf=rows=>rows.reduce((n,r)=>n+(r.count||0),0);
+const here=(p,at)=>p.scene===at.scene && p.floor===at.floor;
+const textOf=section=>section.book.name+" · "+section.title;
+const details=wave=>wave.members.map(m=>(m.count??"?")+" × "+m.name).join(" · ");
+
+export async function creature(app,section,ref,index) {
+  status("Apro la libreria…");
+  const list=await catalog();
+  if (app.current?.id!==section.id && !document.querySelector(".comparison")) {
+    // An alternative story can be read under another page's header.
+    const active=app.current && decision(app.ws,app.current,"story").row;
+    if (active?.id!==section.id) {status("");return;}
+  }
+  status("");
+  const found=matchesFor(ref,list);
+  const related=()=>{dismiss();app.find(ref.name);};
+  const action={label:"Prepara incontro",run:async m=>{
+    dismiss();
+    await encounter(app,section,index,section,{ref,m});
+  }};
+  function show() {
+    dialog(ref.name+(ref.book?" · "+ref.book:""),
+      row(button("Cerca nelle fonti",related,"","search"),
+        button("Mostri",()=>openDataCenter({section:"mostri"}),"","book")),
+      ...found.slice(0,30).map(m=>el("section","source",
+        row(el("strong","grow",labelOf(m)),button("Scheda",()=>inspect(m,show,action),"","book")),
+        summaryOf(m)&&hint(summaryOf(m)))),
+      !found.length && hint("Nessuna corrispondenza esatta nei modelli e nei bestiari locali."),
+      !section.old && button("Prepara incontro",()=>{dismiss();return encounter(app,section,index,section);},"primary","swords"));
+  }
+  show();
+}
+
+async function confirmDeployment(app,base,section,plan,reserve,models,back) {
+  const members=plan.rows.filter(m=>m.reserve===reserve);
+  const count=countOf(members);
+  dismiss();
+  const at=await app.pick();
+  if (!at) {back();return;}
+  await assertHere(app,at);
+  const existing=await pieces(at);
+  const card=app.ws.state.cards[base.id];
+  const receipt=card.receipts?.find(p=>p.reserve===reserve && here(p,at));
+  if (receipt) {
+    const ids=existing.filter(i=>receipt.ids.includes(i.id)).map(i=>i.id);
+    dialog("Gruppo già inviato",hint("Presenti su questo piano · "+ids.length+" di "+receipt.ids.length),
+      row(ids.length>0&&button("Seleziona presenti",async()=>{await selectGroup(ids);dismiss();},"primary","check"),
+        button("Indietro",back)),
+      !ids.length && hint("Controlla anche gli altri piani e la cronologia. Sblocca una nuova posa solo se le pedine sono state rimosse o la prima operazione è fallita."),
+      !ids.length && button("Sblocca nuova posa",async()=>{
+        await app.edit(base.id,c=>{c.receipts=c.receipts.filter(r=>r.reserve!==reserve || !here(r,at));},false);
+        back();
+      }));
+    return;
+  }
+  const picked=members.map(member=>models.find(m=>m.key===member.key));
+  const namesakes=existing.filter(i=>picked.some(m=>i.name===m.name));
+  const send=button("Posa visibile · "+count,async()=>{
+    send.disabled=true;
+    const modal=document.getElementById("modal");
+    modal.oncancel=e=>e.preventDefault();
+    cancel.disabled=true;
+    try {
+      const result=await deploy(app,base,section,plan,reserve,at);
+      dismiss();app.refresh();
+      status(result.count+" pedine visibili"+(result.selected?" e selezionate":"")+" · Iniziativa invariata");
+    } catch (e) {
+      back();
+      status(e.message || "Verifica le pedine prima di riprovare.",true);
+    }
+  },"primary","swords");
+  const cancel=button("Indietro",back);
+  dialog("Conferma la posa visibile",
+    el("strong","origin",[at.name,at.level].filter(Boolean).join(" · ") || "Mappa aperta"),
+    ...members.map((m,i)=>el("div","",m.count+" × "+labelOf(picked[i]))),
+    namesakes.length>0 && el("p","alert","Ci sono già "+namesakes.length+" pedine con questi nomi su questo piano."),
+    hint("Giocatori e TV potranno vedere nomi e ritratti. Le statistiche di gioco seguiranno le normali regole delle schede. Appunti, testi e altre ondate restano privati."),
+    hint("Le pedine occuperanno caselle libere attorno al punto scelto. Controlla pareti e terreno dopo la posa."),
+    row(cancel,send));
+}
+
+export async function encounter(app,base,requested=-1,from=null,selected=null) {
+  const {ws}=app;
+  const combat=decision(ws,base,"combat");
+  if (base.old || ["review","suspended"].includes(combat.status)) {
+    dialog("Verifica la fonte",hint("Una fonte è sospesa o ha cambiato edizione. Conferma la scelta per l’incontro prima di preparare le pedine."),
+      button("Confronta",()=>{dismiss();app.navigate(base,"compare");},"primary"));
+    return;
+  }
+  if (from && from.id!==combat.row.id) {
+    dialog("Cambiare la fonte per l’incontro?",hint(textOf(combat.row)+" → "+textOf(from)),
+      hint("La scelta del testo narrativo resta invariata."),
+      row(button("Annulla",dismiss),button("Usa questa fonte",async()=>{
+        await app.edit(base.id,(c,d)=>{
+          if (from.id!==base.id) linkSections(d,base,from,true);
+          choose(c,"combat",base,from.id===base.id?null:from);
+        });
+        dismiss();await encounter(app,base,requested,from,selected);
+      },"primary")));
+    return;
+  }
+  const section=combat.row;
+  const saved=ws.state.cards[base.id]?.plan;
+  status("Apro la libreria…");
+  let models=await catalog();
+  status("");
+  let party=saved?.party??ws.state.party;
+  const blank=()=>({base:base.digest,source:section.id,digest:section.digest,index:-1,party,rows:[]});
+  let plan=structuredClone(saved??blank());
+  let waves=offerGroups(section,party);
+  function use(wave,keepSelected=false) {
+    plan=blank();
+    if (!wave) return;
+    plan.index=wave.index;
+    plan.rows=wave.members.map(member=>{
+      const result=propose(member,models);
+      if (keepSelected && selected && member.name===selected.ref.name) {
+        result.key=selected.m.key;result.stamp=selected.m.stamp;
+      }
+      return result;
+    });
+  }
+  const wanted=waves.find(w=>w.index===requested);
+  if (!saved) use(wanted ?? (waves.length===1 ? waves[0] : null),true);
+
+  function pick(member) {
+    const original=member || {name:"",key:""};
+    picker(models,original,show,m=>{
+      const values={key:m.key,stamp:m.stamp};
+      if (member) Object.assign(member,values);
+      else plan.rows.push({...values,name:m.name,book:m.book??"",count:1,reserve:false});
+      show();
+    },async()=>models=await catalog());
+  }
+
+  async function save() {
+    if (!validatePlan(plan)) throw Error("Controlla i valori inseriti.");
+    await app.edit(base.id,(card,d)=>{card.plan=structuredClone(plan);d.party=party;});
+  }
+  function change(wave,keepSelected=false) {
+    const apply=()=>{use(wave,keepSelected);show();};
+    if (!plan.rows.length) {apply();return;}
+    dialog("Sostituire le righe della bozza?",hint(wave?details(wave):"Prepara un gruppo vuoto."),
+      hint("La mappa non cambia. Le modifiche restano provvisorie fino al salvataggio."),
+      row(button("Indietro",show),button("Sostituisci",apply,"primary")));
+  }
+
+  function show() {
+    const previous=plan.digest!==section.digest || plan.source!==section.id || plan.base!==base.digest;
+    const rows=el("div","members");
+    const controls=el("div","encounter-actions");
+    const messages=el("div","issues");
+    const group=el("div","waves");
+    const footer=el("div","encounter-footer",messages,controls);
+    function totals() {
+      const issues=planStatus(plan,base.digest,section,models);
+      const saveBtn=button("Salva bozza",async()=>{
+        saveBtn.disabled=true;
+        try {await save();dismiss();status("Incontro salvato · Solo GM");} finally {saveBtn.disabled=false;}
+      },issues.length?"primary":"","check");
+      saveBtn.disabled=previous||!validatePlan(plan);
+      controls.replaceChildren(saveBtn);
+      messages.replaceChildren(...issues.slice(0,2).map(text=>el("small","alert",text)));
+      for(const reserve of [false,true]) {
+        const part=plan.rows.filter(m=>m.reserve===reserve);
+        if (!part.length) continue;
+        const deploy=button((reserve?"Rinforzi":"Posa")+" · "+countOf(part),async()=>{
+          deploy.disabled=true;
+          try {
+            await save();
+            await confirmDeployment(app,base,section,plan,reserve,models,show);
+          } finally {deploy.disabled=false;}
+        },reserve?"":"primary","swords");
+        deploy.disabled=!!issues.length;
+        controls.append(deploy);
+      }
+    }
+    function proposals() {
+      group.replaceChildren();
+      for (const wave of waves) {
+        const b=section.blocks[wave.index];
+        const description=b.text.split("\n")[0].slice(0,84);
+        const chooseWave=button(details(wave),()=>change(wave),"wave"+(wave.index===plan.index && !previous?" active":""),"",
+          description);
+        chooseWave.prepend(el("small","",wave.table?"Tabella · "+party+" PG":"Paragrafo "+(wave.index+1)));
+        group.append(chooseWave);
+      }
+    }
+    proposals();
+    for (const [i,member] of plan.rows.entries()) {
+      const m=models.find(m=>m.key===member.key);
+      const count=el("input");
+      count.type="number";count.min="1";count.max="64";count.step="1";count.placeholder="?";
+      count.value=member.count??"";
+      count.setAttribute("aria-label","Quantità · "+member.name);
+      count.oninput=()=>{member.count=count.value===""?null:count.valueAsNumber;totals();};
+      const model=button(m?labelOf(m):"Scegli modello",()=>pick(member),m?"pick-model":"pick-model missing");
+      const reserve=button("Riserva",()=>{member.reserve=!member.reserve;show();},member.reserve?"active":"");
+      reserve.setAttribute("aria-pressed",String(member.reserve));
+      const inspectBtn=tool("book","Scheda · "+member.name,()=>inspect(m,show));
+      inspectBtn.disabled=!m;
+      const line=el("div","member",count,el("div","grow",model,
+        el("small","",member.name+(m && summaryOf(m)?" · "+summaryOf(m):""))),
+        inspectBtn,reserve,tool("close","Togli "+member.name,()=>{plan.rows.splice(i,1);show();}));
+      if (m && member.stamp!==m.stamp) line.append(button("Usa revisione corrente",()=>{member.stamp=m.stamp;show();},"review"));
+      rows.append(line);
+    }
+    if (!plan.rows.length) rows.append(hint(waves.length?"Scegli una proposta o aggiungi un mostro.":"Aggiungi i mostri dalla tua libreria."));
+    const sizes=Array.from({length:20},(_,i)=>[String(i+1),(i+1)+" PG"]);
+    const menu=select("Numero di personaggi",sizes,String(party),value=>{
+      party=Number(value);
+      waves=offerGroups(section,party);
+      if (plan.index>=0 && waves.some(w=>w.index===plan.index && w.table)) {
+        const next=waves.find(w=>w.index===plan.index);
+        dialog("Aggiorna per "+party+" PG",hint(details(next)),row(
+          button("Mantieni quantità",()=>{plan.party=party;show();}),
+          button("Usa tabella",()=>{use(next);show();},"primary")));
+      } else {plan.party=party;show();}
+    });
+    const modal=dialog("Incontro · "+(base.code || base.title),
+      row(el("small","origin grow",textOf(section)),menu),
+      waves.length>0 && group,
+      previous && row(hint("Verifica l’incontro della nuova versione."),button("Conferma queste righe",()=>{
+        plan={...blank(),rows:plan.rows};show();
+      })),
+      rows,row(button("Mostro",()=>pick(null),"","add"),button("Dati",()=>openDataCenter({section:"mostri"})),
+        button("Aggiorna",async()=>{models=await catalog();show();}),
+        plan.rows.length>0&&button("Svuota",()=>change(null))),
+      hint("Bozza privata. Controlla le quantità. Le riserve si posano separatamente. La posa salva la bozza e richiede conferma."),
+      footer);
+    modal.className="encounter";
+    totals();
+  }
+  if (wanted && saved && (requested!==saved.index || selected || saved.digest!==section.digest)) change(wanted,true);
+  else show();
+}

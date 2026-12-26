@@ -3,6 +3,7 @@ import { adventureArchive } from "#platform";
 import { ADVENTURE_ID } from "./open.js";
 import { openNotebook, search } from "./workspace.js";
 import { fold } from "./import.js";
+import { excerpt, indexRange, annotations } from "./reading.js";
 import { library } from "./sources.js";
 import { reader } from "./reader.js";
 import { bindMap } from "./map.js";
@@ -11,7 +12,8 @@ import { el, button, byId, tool, row, icon, select, hint, run } from "./ui.js";
 function mount(ws) {
   const panel=byId("panel"), side=byId("index"), workspace=byId("workspace");
   const history=[];
-  let source="", filter="", stars=false, query="", location=null, limit=80;
+  let source="", filter="", stars=false, query="", location=null;
+  let first=0,limit=80;
   const input=el("input");
   input.type="search";
   input.placeholder="Cerca luoghi, persone, appunti…";
@@ -35,23 +37,34 @@ function mount(ws) {
   function matches() {
     if (!stars) return search(ws,query,source,filter);
     const saved=[...ws.rows.values()].filter(r=>r.book.enabled && (ws.state.cards[r.id]?.star || (r.old && ws.state.cards[r.id])));
-    return saved.filter(r=>!query || fold([r.title,r.body,ws.state.cards[r.id].note].join(" ")).includes(fold(query)));
+    return saved.filter(r=>!query || fold([r.title,r.body,...annotations(ws,r)].join(" ")).includes(fold(query)));
   }
-  function list(keep=false) {
+  function list(keep=false,around=false) {
     const results=byId("results");
     const top=keep?results.scrollTop:0;
     const hits=matches();
+    const activeIndex=hits.findIndex(r=>r.id===location?.id);
+    if (!keep) {first=0;limit=80;}
+    if (around && (activeIndex<first || activeIndex>=limit)) {
+      const {start,end}=indexRange(activeIndex,hits.length);
+      first=start;limit=end;
+    }
     results.replaceChildren();
     byId("count").textContent=(stars?"Scaletta":query?"Risultati":"Indice")+" · "+hits.length;
     let last="", lastParent="";
-    for (const r of hits.slice(0,limit)) {
+    if (first) results.append(button("Sezioni precedenti",()=>{
+      const previous=results.scrollHeight;
+      first=Math.max(0,first-80);list(true);
+      results.scrollTop+=results.scrollHeight-previous;
+    },"more"));
+    for (const r of hits.slice(first,limit)) {
       if (last!==r.book.id && (!source || stars)) {
         results.append(el("h3","group",r.book.name));
         last=r.book.id;
       }
       const parent=r.trail[0] ?? "";
-      if ((query || stars || filter) && parent && parent!==lastParent) results.append(el("small","path",parent));
-      lastParent=parent;
+      if (parent && parent!==lastParent && (query || stars || filter || first)) results.append(el("small","path",parent));
+      lastParent=parent||r.title;
       const active=r.id===location?.id;
       const item=button("",()=>navigate(r),"entry"+(r.depth===1?" chapter":"")+(active?" current":""));
       const card=ws.state.cards[r.id];
@@ -61,12 +74,8 @@ function mount(ws) {
       if (active) item.setAttribute("aria-current","page");
       if (r.old) item.append(el("small","alert","Edizione precedente"));
       else if (query || stars) {
-        const word=fold(query).split(/\s+/)[0];
-        const str=[card?.note,card?.fact,card?.personal,...r.blocks.map(b=>b.text)].find(t=>t&&fold(t).includes(word));
-        if (str) {
-          const start=Math.max(0,fold(str).indexOf(word)-28);
-          item.append(el("small","excerpt",(start?"…":"")+str.slice(start,start+115)));
-        }
+        const str=excerpt(ws,r,query);
+        if (str) item.append(el("small","excerpt",str));
       }
       results.append(item);
     }
@@ -84,12 +93,17 @@ function mount(ws) {
     side.replaceChildren(filters);
     if (!stars) {
       const books=ws.state.books.filter(b=>b.enabled).map(b=>[b.id,b.name]);
-      side.append(select("Filtra per fonte",[["","Tutte le fonti"],...books],source,v=>{source=v;limit=80;list();}),
+      side.append(select("Filtra per fonte",[["","Tutte le fonti"],...books],source,v=>{source=v;refreshIndex();}),
         select("Filtra per contenuto",[["","Tutte le sezioni"],["read","Da leggere"],["combat","Incontri"],["secret","Segreti"],["stats","Statistiche"],["lore","Lore"],["profile","Personaggi"]],
-          filter,v=>{filter=v;limit=80;list();}));
+          filter,v=>{filter=v;refreshIndex();}));
+      if (!query && !filter && ws.current.length>80) {
+        const chapters=ws.current.filter(r=>r.book.enabled && (!source || r.book.id===source) && r.trail.length===0);
+        if (chapters.length>1) side.append(select("Vai al capitolo",[["","Vai al capitolo…"],
+          ...chapters.map(r=>[r.id,r.title+(books.length>1&&!source?" · "+r.book.name:"")])],"",v=>{if(v)navigate(ws.rows.get(v));}));
+      }
     }
     side.append(results);
-    list();
+    list(keep,keep);
     if (keep) results.scrollTop=previous;
   }
 
@@ -114,20 +128,30 @@ function mount(ws) {
   function navigate(r,view="read",other="",push=true) {
     if (!r?.book.enabled) return;
     if (push && location && (location.id!==r.id || view!==location.view || other!==location.other)) {
-      history.push({...location,top:panel.scrollTop});
+      history.push({...location,top:panel.scrollTop,source,filter,stars,query,index:!side.hidden});
       if (history.length>60) history.shift();
     }
     location={id:r.id,view,other};
+    if (push && (query || source || filter || stars) && !matches().some(hit=>hit.id===r.id)) {
+      input.value=query=source=filter="";stars=false;first=0;limit=80;
+    }
     if (narrow.matches || view==="compare") toggleIndex(false);
     refreshIndex(false,true);
     display();
     if (query && view==="read") panel.querySelector("mark")?.scrollIntoView({block:"center"});
-    if (!side.hidden) side.querySelector(".current")?.scrollIntoView({block:"nearest"});
+    if (!side.hidden) {
+      const current=side.querySelector(".current");
+      const list=byId("results").getBoundingClientRect();
+      const entry=current?.getBoundingClientRect();
+      if (entry && (entry.top<list.top || entry.bottom>list.bottom)) current.scrollIntoView({block:"center"});
+    }
     app.changed?.();
   }
   function goBack() {
     const item=history.pop();
     if (!item) return;
+    input.value=query=item.query;source=item.source;filter=item.filter;stars=item.stars;
+    toggleIndex(item.index);
     navigate(ws.rows.get(item.id),item.view,item.other,false);
     panel.scrollTop=item.top;
   }
@@ -141,7 +165,7 @@ function mount(ws) {
   }
   function openBook(book) {
     filter=query=input.value="";
-    source=book.id;
+    source="";
     stars=false;
     limit=80;
     toggleIndex(!narrow.matches);
@@ -159,6 +183,8 @@ function mount(ws) {
     app.changed?.();
   }
   const app={ws,start,navigate,openBook,find,
+    creature:(...args)=>import("./encounter.js").then(m=>m.creature(app,...args)),
+    encounter:(...args)=>import("./encounter.js").then(m=>m.encounter(app,...args)),
     get current(){return ws.rows.get(location?.id);},
     get query(){return query;},
     refresh(keep=true) {refreshIndex(false,true);display(keep?panel.scrollTop:0); app.changed?.();},
@@ -176,17 +202,33 @@ function mount(ws) {
   input.oninput=()=>{
     query=input.value.trim();
     limit=80;
-    if (query) {stars=false;source=filter="";}
     refreshIndex(true);
   };
   input.onkeydown=e=>{
     if (e.key==="Enter") {navigate(matches()[0]);panel.focus();}
-    if (e.key==="Escape") {input.value=query="";input.blur();list();e.stopPropagation();}
+    if (e.key==="Escape") {input.value=query="";input.blur();refreshIndex();e.stopPropagation();}
   };
+  const selectionSearch=button("Cerca",()=>find(selectionSearch.dataset.text),"selection-search","search");
+  selectionSearch.hidden=true;
+  workspace.append(selectionSearch);
+  const selected=()=>{
+    const s=window.getSelection();
+    const text=s?.toString().trim();
+    return text && text.length<=100 && panel.contains(s.anchorNode) && panel.contains(s.focusNode)?text:"";
+  };
+  selectionSearch.onpointerdown=e=>e.preventDefault();
+  document.addEventListener("selectionchange",()=>{
+    const term=selected();
+    selectionSearch.hidden=!term;
+    selectionSearch.dataset.text=term;
+    selectionSearch.title="Cerca in tutte le fonti · "+term;
+  });
   document.addEventListener("keydown",event=>{
     if (byId("modal").open) return;
     if ((event.ctrlKey||event.metaKey) && event.key.toLowerCase()==="f") {
-      event.preventDefault();toggleIndex(true);input.focus();input.select();
+      event.preventDefault();
+      if (selected()) find(selected());
+      else {toggleIndex(true);input.focus();input.select();}
     } else if (event.altKey && event.key==="ArrowLeft") {
       event.preventDefault();goBack();
     } else if (event.key==="Escape" && narrow.matches && !side.hidden) toggleIndex(false);
