@@ -97,7 +97,7 @@ export function renderWorkflowContextBar(documentRef, model, callbacks = {}) {
     input.disabled=disabled;
     input.addEventListener("change",()=>callbacks.onElderCast?.(input.checked?offer:""));
     grid.append(createField(documentRef,{id:input.id,label:"Lancia come azione bonus",control:input,
-      hint:(context.elder.grave?"Cerchio di Mortalità · 9 m":"Campione degli Antichi")+" · nello stesso turno, solo altri trucchetti da un’azione."}));
+      hint:(context.elder.law?"Incarnazione della Legge":context.elder.grave?"Cerchio di Mortalità · 9 m":"Campione degli Antichi")+" · nello stesso turno, solo altri trucchetti da un’azione."}));
   }
   if (context.companion) {
     const {offer,checked,disabled}=context.companion;

@@ -15,6 +15,47 @@ async function setup(){
   sdk.scene.grid={getDpi:async()=>100,getScale:async()=>({parsed:{multiplier:5,unit:"ft"}})};
   await turn();
 }
+const {elderOffer,elderSpend,elderCastBlock}=await import("../src/elderCast.js");
+const {planSpellCastCost}=await import("../src/spellSlotSpendCore.js");
+const {getSpellDefinition}=await import("../src/spells-srd.js");
+const {ORDER_LAW}=await import("../src/clericOptions.js");
+const lawState={order:["c","a","b"],round:1,current:0};
+const spell=getSpellDefinition("heroism");
+const lawOffer=(id="heroism")=>elderOffer(itemsForLaw(),getSpellDefinition(id),1,true);
+const itemsForLaw=()=>({id:"c",metadata:{[ID+"/meta"]:meta("c")}});
+const cost=()=>planSpellCastCost({sourceId:"c",characterBuild:card.characterBuild,abilityModifiers:card.abilityModifiers,
+  spellLevel:1,slotLevel:1,resources:meta("c").classFeatureState?.resources});
+test("CH9b · solo Ammaliamento di livello con slot e tempo di un’azione",async()=>{
+  await setup();
+  const offer=lawOffer();
+  assert.ok(offer);
+  assert.ok(lawOffer("command"));
+  assert.ok(lawOffer("bless"));
+  for (const id of ["guiding-bolt","vicious-mockery","healing-word","shield"]) assert.ok(!lawOffer(id),id);
+  assert.ok(!elderOffer(itemsForLaw(),spell));
+  assert.throws(()=>elderSpend(itemsForLaw(),spell,lawState,offer),/Legge/);
+  assert.throws(()=>elderSpend(itemsForLaw(),spell,{...lawState,current:1},offer,cost()),/turno/);
+  meta("c").initiativeCard={...card,classFeaturesConfigured:true,enabledClassFeatureIds:[]};
+  assert.ok(!lawOffer());
+  assert.throws(()=>elderSpend(itemsForLaw(),spell,lawState,offer,cost()),/Legge/);
+});
+test("CH9b · slot, uso e azione bonus insieme, Annulla e limite di lancio",async()=>{
+  await setup();
+  const offer=lawOffer(),slot=cost();
+  const spend=()=>elderSpend(itemsForLaw(),spell,lawState,offer,slot);
+  const {lawCost,patch,checks}=spend();
+  await apply([slot.operation,lawCost],{kind:"class-feature",operationId:"order",metadataPatches:[patch],sceneMetadataPreconditions:checks});
+  const pools=meta("c").classFeatureState.resources;
+  assert.equal(pools[ORDER_LAW+"-usi"].current,2);
+  assert.equal(pools[slot.operation.pool.id].current,3);
+  assert.equal(meta("c").pcAttackState.monkTurn.bonus,ORDER_LAW);
+  assert.throws(spend,/bonus/);
+  assert.match(elderCastBlock(itemsForLaw(),spell,lawState),/trucchetti/);
+  await undo();
+  assert.equal(meta("c").classFeatureState?.resources?.[ORDER_LAW+"-usi"]?.current ?? 3,3);
+  assert.equal(meta("c").classFeatureState?.resources?.[slot.operation.pool.id]?.current ?? 4,4);
+  assert.ok(!meta("c").pcAttackState?.monkTurn?.bonus);
+});
 const charm=targetIds=>activateClassFeature({sourceId:"c",featureId:ORDER_DEMAND,targetIds,mode:targetIds.length?"failed-targets":"no-targets"});
 const active=id=>meta(id).conditions?.instances?.some(c=>c.effectId===ORDER_DEMAND && c.active!==false);
 const undo=async()=>history.undoHistoryThrough((await history.getHistoryEntries()).at(-1).id,{sceneEpoch:currentSceneEpoch()});

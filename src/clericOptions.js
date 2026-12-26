@@ -70,6 +70,7 @@ export const MOVE_COPY=DUPLICITY+"-move";
 export const IMPROVED_DUPLICITY="chierico-dominio-dell-inganno-duplicato-migliorato";
 export const TRICKSTER="chierico-dominio-dell-inganno-benedizione-dell-ingannatore";
 export const TRICKERY_CLOAK="chierico-dominio-dell-inganno-incanalare-divinita-manto-di-ombre";
+export const ORDER_LAW="chierico-dominio-dell-ordine-incarnazione-della-legge";
 export const ORDER_DEMAND="chierico-dominio-dell-ordine-incanalare-divinita-pretesa-dell-ordine";
 export function orderSave(card) {
   const dc=classSpellDC(card,"wis");
@@ -141,6 +142,7 @@ export function clericFeature(feature) {
   if (feature.id==="chierico-dominio-della-natura-accolito-della-natura") return {...feature,
     description:"Aggiungi dal libro un trucchetto da Druido come trucchetto extra da Chierico. Scegli sulla scheda una competenza tra Addestrare Animali, Natura e Sopravvivenza."};
   if (feature.id===NATURE_MASTER) return {...feature,description:"Con una sola azione bonus puoi ordinare a ciascuna creatura affascinata dal tuo Charme su Animali e Vegetali cosa fare nel prossimo turno."};
+  if (feature.id===ORDER_LAW) return {...feature,description:"Quando spendi uno slot per una magia di Ammaliamento da un’azione puoi lanciarla come azione bonus. Puoi scegliere al lancio. Usi pari al modificatore di Saggezza, minimo uno per riposo lungo."};
   if (feature.id===ORDER_DEMAND) return {...feature,targetRemovalMode:"single",
     description:"Mostra il simbolo sacro. Chi fallisce è affascinato fino alla fine del tuo prossimo turno o finché subisce danni. Puoi fargli lasciare ciò che ha in mano al fallimento."};
   if (feature.id===CHARM_NATURE) return {...feature,targetRemovalMode:"single",

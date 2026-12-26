@@ -73,6 +73,7 @@ import { abilitySaveDC } from "./abilityModifiersCore.js";
 import { fitPopoverToContent } from "./popoverFit.js";
 import { planSpellReactionSpend } from "./spellReactionCore.js";
 import { bardCastPatch } from "./bardCast.js";
+import { ORDER_LAW } from "./clericOptions.js";
 import { elderOffer, elderSpend, elderCastBlock } from "./elderCast.js";
 import { readiedHoldName } from "./reactionTrackerCore.js";
 import { isCounterspell } from "./counterspellCore.js";
@@ -601,11 +602,17 @@ export function bootSpellUnifiedPanel(
     if (!slot) return;
     const caster = state.casters.find((item) => item.id === state.session?.casterId);
     const meta = caster?.metadata?.[`${ID}/meta`] || {};
+    const candidateSpell=getSpellDefinition(state.contract?.spell?.id);
+    const lawSlot=meta.initiativeCard?.characterBuild?.some(c=>c.subclassId==="chierico-dominio-dell-ordine") &&
+      !state.session?.castContext?.ritual && !speciesCastFor(caster,candidateSpell?.id) &&
+      !!planSpellCastCost({action:meta.initiativeCard.quickActions?.find(a=>a.id===route?.quickActionId && a.spellId===candidateSpell?.id),
+        sourceId:caster.id,characterBuild:meta.initiativeCard.characterBuild,resources:meta.classFeatureState?.resources,
+        spellLevel:candidateSpell?.level,slotLevel:state.session?.slotLevel,source:state.slotSource,phase:state.session?.phase}).slotLevel;
     const elder=slotSpendApplies() && !state.session?.castContext?.readied && state.session?.phase!=="resolve" &&
-      elderOffer(caster,getSpellDefinition(state.contract?.spell?.id));
+      elderOffer(caster,candidateSpell,null,lawSlot);
     if (elder!==elderChoice) elderChoice="";
     if (elder) model.context.elder={offer:elder,checked:!!elderChoice,disabled:state.committing,
-      grave:state.contract?.spell?.id==="spare-the-dying"};
+      law:elder.includes(ORDER_LAW),grave:state.contract?.spell?.id==="spare-the-dying"};
     if (canShortenSummon(meta.initiativeCard)) model.context.feySummon={
       checked:state.session.castContext?.feyMinute===true,disabled:state.committing};
     const offer=shareOffer(caster,state.contract,state.session);
@@ -795,7 +802,7 @@ export function bootSpellUnifiedPanel(
     let elderCast=null;
     if (elderChoice) {
       try {
-        elderCast=elderSpend(caster,spell,sceneMetadata?.[ID+"/state"],elderChoice);
+        elderCast=elderSpend(caster,spell,sceneMetadata?.[ID+"/state"],elderChoice,speciesCast?null:cost);
       } catch (error) {
         elderChoice="";
         patchSession({feedback:{state:"error",message:error.message}},{clearFeedback:false});
@@ -817,7 +824,7 @@ export function bootSpellUnifiedPanel(
     const ends = monkCastEnds(caster, hostile);
     const featDC = speciesCast ? null : featCastDC(caster, spell?.id);
     return {
-      extraOperations: [cost.operation, cost.slotOperation, cost.counterOperation, targetOperation, ...ends, ...reaction.operations].filter(Boolean),
+      extraOperations: [cost.operation, cost.slotOperation, cost.counterOperation, elderCast?.lawCost, targetOperation, ...ends, ...reaction.operations].filter(Boolean),
       ...(companionId?{companionId}:{}),
       // Reuse the guarded cast-time patch transported to all three executors.
       elderCast:elderCast || bardCastPatch(caster,sceneMetadata?.[ID+"/state"],spell,{

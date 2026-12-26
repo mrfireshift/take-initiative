@@ -85,8 +85,9 @@ Suddividere i lotti in parti verificabili quando una meccanica coinvolge più fl
 | CH8h | Completato | Tomba. Sentinella alla Porta della Morte. |
 | CH8i | Completato | Tomba. Custode delle Anime. |
 | CH9a | Completato | Pretesa dell’Ordine. |
-| CH9b | Aperto | Incarnazione della Legge. |
-| CH9c | Aperto | Voce dell’Autorità e Ira dell’Ordine. |
+| CH9b | Completato | Incarnazione della Legge. |
+| CH9c | Aperto | Voce dell’Autorità. |
+| CH9c2 | Aperto | Ira dell’Ordine. |
 | CH9d | Aperto | Pace e Crepuscolo, compresa la variante del tavolo. |
 | CH10 | Aperto | Audit trasversale dei domini, opzioni, importazione, riposi e dubbi residui. |
 
@@ -345,3 +346,9 @@ Il DM seleziona il nemico morto a 0 PF e, per curare un alleato, anche il destin
 Il DM sceglie i fallimenti del TS Saggezza entro 9 m. Basta che il bersaglio veda o senta il Chierico. La scheda e la console usano la CD di classe e prevedono anche il caso in cui nessuno fallisca. L’azione e Incanalare restano spesi in entrambi i casi. Il fascino dura fino al termine del turno successivo del Chierico e termina individualmente al danno. Il DM gestisce gli oggetti lasciati cadere.
 
 [Prove di dominio](../../test/clericOrder.test.js), suite e build delle due versioni. Nel VTT verificati il comando Nessun fallimento e la spesa senza applicare condizioni.
+
+## CH9b · Incarnazione della Legge
+
+Il pannello di lancio offre l’azione bonus per una magia di Ammaliamento da un’azione con slot. Alla conferma ricontrolla privilegio, usi, slot e turno. Un solo Annulla ripristina la spesa dello slot, l’uso e l’azione bonus. Il limite di un altro trucchetto da un’azione segue il controllo già usato da Campione degli Antichi e Cerchio di Mortalità. In scheda resta il consumo per un lancio risolto al tavolo.
+
+[Prove di dominio](../../test/clericOrder.test.js), suite e build delle due versioni. Nel VTT verificati Eroismo a contatto, slot di primo livello, riserva e azione bonus.
