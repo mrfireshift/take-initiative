@@ -1,13 +1,12 @@
-import { abilitySaveDC } from "./abilityModifiersCore.js";
+import { classSpellDC } from "./abilityModifiersCore.js";
 import { hasEffectiveCondition } from "./conditionRulesCore.js";
 
 export const COMBAT_INSPIRATION="bardo-collegio-del-valore-ispirazione-in-combattimento";
+export const MAJESTY="bardo-collegio-dell-incanto-manto-di-maesta";
 export const PERFORMANCE="bardo-collegio-dell-incanto-esibizione-estasiante";
 
 export function bardSpellDC(profile) {
-  if (profile?.characterBuild?.length===1 && Number.isInteger(profile.spellSaveDC)) return profile.spellSaveDC;
-  const dc=abilitySaveDC(profile,"cha");
-  return dc===null ? null : dc+(profile.otherBonuses?.spellSaveDC || 0);
+  return classSpellDC(profile,"cha");
 }
 
 export function bardRecovery(pool) {
@@ -35,6 +34,7 @@ export const countercharmNote="Controfascino · vantaggio al TS se senti il Bard
 export const songDie=level=>level>=17?"d12":level>=13?"d10":level>=9?"d8":"d6";
 
 export function withBardSongs(feature) {
+  if (feature.id===MAJESTY) return {...feature,description:"Concentrazione, fino a 1 minuto. Lanci Comando senza slot adesso e puoi ripeterlo con un’azione bonus in ciascun tuo turno. Chi è affascinato da te fallisce automaticamente il TS."};
   if (feature.id===PERFORMANCE) return {...feature,activation:{primary:"1 minuto"},
     description:"Chi fallisce è affascinato per 1 ora. Il fascino termina se subisce danni, se lo attacchi o se ti vede attaccare o danneggiare un alleato. Chi supera il tiro non si accorge del tentativo."};
   if (feature.id===MANTLE) return {...feature,description:"Spendi un’Ispirazione per dare PF temporanei a creature entro 18 m che vedi e che ti vedono, fino al tuo modificatore di Carisma (minimo una). Chi li riceve può usare la reazione per muoversi subito senza provocare attacchi di opportunità."};

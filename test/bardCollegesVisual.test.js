@@ -161,7 +161,15 @@ test("from the card: the clips start with the feature and end with it", async ()
     ["charm", ENTHRALLING, ["ogre", "chair"], {}], ["charm", MAJESTY, ["charm"], {}], ["charm", UNBREAKABLE, ["charm"], {}],
   ]) {
     events.length = 0;
+    const previous=scene.metadata;
+    if (featureId===MAJESTY) {
+      const turn={...previous[ID+"/state"],current:1};
+      scene.metadata={...previous,[ID+"/state"]:turn};
+      const {currentInitiativeTurnKey}=await import("../src/turnBoundaryCore.js");
+      more.majesty={id:"ogre",word:"fermo",outcome:"passed",active:"",turn:currentInitiativeTurnKey(turn),concentration:"[]"};
+    }
     await activateClassFeature({ sourceId, featureId, targetIds, ...more });
+    scene.metadata=previous;
     await until(() => events.length === 1, featureId);
     assert.deepEqual([events[0].mode, events[0].targetIds], ["start", targetIds], featureId);
     const instance = instances(sourceId).find((entry) => entry.featureId === featureId);

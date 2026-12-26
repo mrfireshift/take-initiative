@@ -3,7 +3,7 @@ import { warlockPact } from "./warlockPact.js";
 import { STROKE, strokeCheck } from "./rogueLuck.js";
 import { PROTECT, INVEST, REBUKE, pactIntervention } from "./warlockLinks.js";
 import { camouflagePill } from "./rangerCamouflage.js";
-import { COMBAT_INSPIRATION, COUNTERCHARM, PERFORMANCE, silenced } from "./bardSongs.js";
+import { COMBAT_INSPIRATION, COUNTERCHARM, PERFORMANCE, MAJESTY, silenced } from "./bardSongs.js";
 import { SUPERIOR_INSPIRATION, superiorInspiration } from "./bardInspiration.js";
 import { VIGILANT, WATCHERS_WILL } from "./paladinWatchers.js";
 import { oathCapstone, capstoneUse, legendReaction } from "./paladinCapstone.js";
@@ -3424,6 +3424,7 @@ function endPrey(state) {
 }
 
 export async function activateClassFeature({
+  majesty = null,
   animalConfig = null,
   restoreCompanionKey = "",
   visibleTarget = false,
@@ -3886,6 +3887,28 @@ export async function activateClassFeature({
   const instanceId = createInstanceId();
   let activation = null;
   const itemIds = Array.from(new Set([sourceItem.id, ...resolvedTargetIds]));
+  let command=null;
+  if (feature.id===MAJESTY) {
+    if (!majesty?.id) throw new Error("Scegli il bersaglio di Comando in Attacchi.");
+    const {majestyPlan}=await import("./bardMajesty.js");
+    const active=activeClassFeatureInstances(getClassFeatureState(sourceItem),round).find(i=>i.featureId===MAJESTY);
+    const ids=await resolveTargetIds(sourceItem.id,{...feature,targeting:{mode:"single-target",maxTargets:1,rangeMeters:18,excludeSource:true}},
+      [majesty.id],profile.characterBuild);
+    const [target]=await OBR.scene.items.getItems(ids);
+    command=majestyPlan(sourceItem,target,turnState.state,majesty,active,instanceId);
+    itemIds.push(target.id);
+    if (active) {
+      // Only a new Command. Keep the mantle's first turn, duration, cost and concentration.
+      const m=sourceItem.metadata[META_KEY];
+      const bonus=monkBonusPlan(sourceItem,turnState.state,MAJESTY);
+      if (bonus?.reason) throw new Error(bonus.reason);
+      const fields={...command.sourceFields,[CLASS_FEATURE_STATE_FIELD]:{mode:"assert",expected:metadataFieldExpectation(m,CLASS_FEATURE_STATE_FIELD)}};
+      if (bonus) fields.pcAttackState={expected:metadataFieldExpectation(m,"pcAttackState"),value:{...m.pcAttackState,version:1,monkTurn:bonus.next}};
+      return requireAppliedEffectsMutation(await runEffectsMutation(command.operations,{
+        kind:"class-feature",label:"Manto di Maestà · Comando",sourceId,targetIds:itemIds,sceneEpoch:originEpoch,
+        sceneMetadataPreconditions:command.checks,metadataPatches:[{id:sourceId,fields},command.targetPatch]}));
+    }
+  }
   let actionPatch=null;
   if (feature.id===EYE) {
     const {hasEffectiveCondition}=await import("./conditionRulesCore.js");
@@ -4277,6 +4300,11 @@ export async function activateClassFeature({
   const activationOperations = Object.keys(instancesByTarget).length
     ? [{ type: "condition:add-instances", instancesByTarget }]
     : [];
+  if (command) {
+    Object.assign(metadataPatches[0].fields,command.sourceFields);
+    metadataPatches.push(command.targetPatch);
+    activationOperations.unshift(...command.operations);
+  }
   if (oldCompanionPills?.length) activationOperations.unshift({type:"condition:remove-instances",removals:oldCompanionPills});
   // No remaining target. The original cast still spends its slot, in the same Undo as the theft.
   if (feature.id===SPELL_THIEF && deniedCast) {
@@ -4335,6 +4363,7 @@ export async function activateClassFeature({
       kind: "class-feature",
       label: resistedTwist ? "Scambio Seducente · TS superato o immunità" : panacheFailed ? "Spavalderia · nessun effetto" : studyFailed ? "Combattimento Intuitivo · prova fallita" : backlash ? "Reazione Instabile · "+(backlash.trigger==="damage"?"danno subito":"TS fallito") : `Capacità: ${feature.name}`,
       ...(endsCamouflage?{camouflageAction:{actor:sourceItem.id,pill:endsCamouflage.id}}:{}),
+      ...(command?{sceneMetadataPreconditions:command.checks}:{}),
       ...(lastStand?{sceneMetadataPreconditions:lastStand.sceneMetadataPreconditions}:{}),
       ...(backlash || stone || reckless || presence || actionPatch || (feature.id===TWIST && turnState.turnKey) || ([FORM,HUNT].includes(feature.id) && turnState.turnKey) || (feature.id===PROTECTORS && turnState.turnKey) || (feature.id===WOLF_TRIP && monk) || (autoActivateParentFeatureId && turnState.turnKey) || ([BARDIC_INSPIRATION_FEATURE_ID,"barbaro-ira",ZEALOUS,AIM,STUDY,ELEGANT,GHOST_WALK,PLANAR,ETHEREAL,PREY,TIDE].includes(feature.id) && monk) ? {sceneMetadataPreconditions:["round","current"].map(field=>({key:STATE_KEY,field,value:turnState.state[field]}))}:{}),
       targetIds: itemIds,
@@ -4511,6 +4540,9 @@ export async function deactivateClassFeature(sourceId, instanceId, { automatic =
     parentEffectIds: [...removedInstanceIds],
     conditionTypes: ["class-feature", "class-feature-area"],
   }];
+  for (const entry of removedEntries) {
+    if (entry.featureId===MAJESTY) operations.push({type:"concentration:break",casterIds:[sourceId],reference:entry.instanceId});
+  }
   if (armor) operations.push(...armor.operations);
   if (frenzyAdditions.length) {
     operations.push({

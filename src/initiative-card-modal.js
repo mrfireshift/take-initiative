@@ -194,7 +194,7 @@ import { companionSave, COMPANION as RANGER_COMPANION, TRAINING as BEAST_TRAININ
 import { monkBonusPlan } from "./monkTurn.js";
 import { creatureCanReact } from "./reactionCandidatesCore.js";
 import { oathCapstone, fifthSlot, legendReaction } from "./paladinCapstone.js";
-import { COMBAT_INSPIRATION, COUNTERCHARM, MANTLE, PERFORMANCE, performanceNote } from "./bardSongs.js";
+import { COMBAT_INSPIRATION, COUNTERCHARM, MANTLE, MAJESTY, PERFORMANCE, performanceNote } from "./bardSongs.js";
 import { countercharmBlocker, inspirationBlocker, SUPERIOR_INSPIRATION, superiorInspiration } from "./bardInspiration.js";
 import { VIGILANT } from "./paladinWatchers.js";
 import { vigilantRebuke, legendReroll } from "./classFeatureRuntime.js";
@@ -4562,6 +4562,9 @@ function renderClassFeatures() {
             "In Attive puoi controllare le presenze sulla mappa.",
             ()=>activateClassFeature({sourceId:item.id,featureId:PRIMEVAL,slotLevel:Number(slot.value)}),
             "Consapevolezza Primordiale attiva.",running || !slot.length));
+        } else if (isGM && feature.id===MAJESTY) {
+          appendFeatureControl(classFeatureButton("Comando","Scegli l’ordine nella console.",
+            ()=>openPcAttackConsoleOnEntry(item.id,"feature::"+feature.id),"Scegli l’ordine nella console."));
         } else if (isGM && feature.id===MANTLE) {
           appendFeatureControl(classFeatureButton("Concedi PF temporanei","Apri il Manto in Attacchi per scegliere i destinatari.",
             ()=>openPcAttackConsoleOnEntry(item.id,"feature::"+feature.id),"Scegli chi si muove nella console."));

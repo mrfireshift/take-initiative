@@ -1,4 +1,5 @@
-import { PERFORMANCE, performanceNote } from "./bardSongs.js";
+import { majestyForm } from "./bardMajesty.js";
+import { MAJESTY, PERFORMANCE, performanceNote } from "./bardSongs.js";
 import { COLOSSUS, GIANT, STONE, STORM, runeActive } from "./runeKnight.js";
 import { SHIELD } from "./monkOptions.js";
 import { sunShieldOff } from "./monkDefenseCore.js";
@@ -103,6 +104,7 @@ export function featureChoices(feature,state,context) {
         return ids.length!==1 ? invalid(oneTarget) : {fn:"sunShieldReaction",args:[actor,ids[0]]};
       },{selectionTargets:react,targetLabel:react?"Attaccante":"Su di sé",disabledReason:react?blocked:bonus || ""});
   }
+  if(id===MAJESTY && context.item) return majestyForm(state,context);
   if(turning.has(id) || id===PERFORMANCE) {
     const adapter=feature.runtimeSupport?.adapter;
     if(id!==PERFORMANCE && !["turn-creatures","turn-undead"].includes(adapter))

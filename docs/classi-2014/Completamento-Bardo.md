@@ -48,7 +48,7 @@ La [prova di progressione](../../test/bardProgression.test.js) verifica l’acce
 | BD4c | Completato | Valore. Magia da Battaglia dopo il lancio da Bardo. |
 | BD5a | Completato | Incanto. Manto di Ispirazione, PF temporanei e reazioni facoltative. |
 | BD5b | Completato | Incanto. Esibizione Estasiante e interruzioni del fascino. |
-| BD5c | Aperto | Incanto. Manto di Maestà, Comando e concentrazione. |
+| BD5c | Completato | Incanto. Manto di Maestà, Comando e concentrazione. |
 | BD5d | Aperto | Incanto. Maestà Inviolabile e TS di Carisma. |
 | BD6 | Aperto | Spade. Stili, azione Attacco e Virtuosismi. |
 | BD7 | Aperto | Sussurri. Danni, condizioni e informazioni riservate. |
@@ -119,3 +119,11 @@ Dopo almeno un minuto, il GM risolve i TS Saggezza al tavolo. La scheda e la con
 Il fascino dura un’ora e si interrompe individualmente per danno o per un attacco registrato del Bardo contro il soggetto, anche mancato. Il DM interrompe l’effetto se l’umanoide vede il Bardo attaccare o danneggiare un alleato. Resta al tavolo l’interpretazione della reazione del pubblico.
 
 [Prove di selezione, spesa e fine del fascino](../../test/bardPerformance.test.js). Suite e build sulle due versioni. Nel VTT confronto di Incanto 10, Eloquenza 15/Guerriero 5 e Ladro 11/Mago 9. Verificati CD, due fallimenti e un solo uso consumato.
+
+## BD5c · Manto di Maestà
+
+Dal 6° livello la scheda apre Comando nella console. Il Bardo spende l’azione bonus e l’uso per riposo lungo insieme al primo lancio senza slot. Se è già concentrato deve prima confermare la sostituzione. Il Manto dura fino a dieci round e si interrompe con la concentrazione. Nelle azioni bonus successive si può ripetere Comando senza rinnovare il Manto né spendere altri usi.
+
+La console applica le scelte di Comando e la scadenza del singolo ordine. Un bersaglio affascinato dal Bardo fallisce automaticamente il TS Saggezza. Il sistema ricontrolla sorgente del fascino, disponibilità della voce, turno, bersaglio e portata. Al tavolo restano visibilità effettiva, comprensione dell’ordine, eventuale pericolo diretto e istruzioni personalizzate. L’ordine già dato continua a valere se cessa il Manto.
+
+[Prove di lancio, concentrazione, scadenze separate e Annulla](../../test/bardMajesty.test.js). Suite e build sulle due versioni. Nel VTT confronto di Incanto 10, Eloquenza 15/Guerriero 5 e Ladro 11/Mago 9. Verificati CD, Supplica, concentrazione, uso e azione bonus.
