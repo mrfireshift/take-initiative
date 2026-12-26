@@ -4,11 +4,12 @@ import { catalog, labelOf, summaryOf } from "./bestiary.js";
 import { picker, inspect } from "./monsterPicker.js";
 import { decision, linkSections, choose } from "./workspace.js";
 import { deploy, pieces, selectGroup, assertHere, possibleMatches } from "./deploy.js";
-import { reapplyTable } from "./roster.js";
+import { floors } from "#platform";
+import { reapplyTable, receiptLocations, otherLevels } from "./roster.js";
 import { availability, claim, checkRosterEdit } from "./arrivals.js";
 import { countOf, groups, stagger } from "./groups.js";
 import { MONSTER_TOKEN_SIZES, monsterTokenSizeText } from "../tokenSizeCore.js";
-import { button, tool, el, dialog, dismiss, row, hint, status, select } from "./ui.js";
+import { button, tool, el, dialog, dismiss, row, hint, status, select, guardDraft } from "./ui.js";
 
 const textOf=section=>section.book.name+" · "+section.title;
 const details=wave=>wave.members.map(m=>(m.count??"?")+" × "+m.name).join(" · ");
@@ -68,22 +69,38 @@ async function showSent(app,base,receipt,back) {
   const at=await app.where();
   if (!at || at.scene!==receipt.scene) throw Error("Torna alla scena della posa.");
   await assertHere(app,at);
-  const here=async p=>(await pieces(p)).filter(i=>receipt.ids.includes(i.id)).map(i=>i.id);
-  const [present,ids]=await Promise.all([here(null),here(at)]);
+  const live=async()=>(await pieces(null)).filter(i=>receipt.ids.includes(i.id));
+  const present=await live();
+  const groups=receiptLocations(receipt,present,at,floors());
+  const nearby=groups.find(g=>g.floor===at.floor);
+  const locate=async floor=>{
+    await assertHere(app,at);
+    const group=receiptLocations(receipt,await live(),at,floors()).find(g=>g.floor===floor);
+    if (!group) return showSent(app,base,receipt,back);
+    if (floor!==at.floor) {
+      if (!await app.revealGroup(at,group.items,null,floor)) throw Error("Piano non disponibile. Riapri la ricevuta.");
+      const target={...at,floor};
+      await assertHere(app,target);
+      const moved=receiptLocations(receipt,await live(),target,floors()).find(g=>g.floor===floor);
+      if (!moved) return showSent(app,base,receipt,back);
+      await assertHere(app,target);
+      await selectGroup(moved.items.map(i=>i.id));dismiss();
+      return;
+    }
+    await assertHere(app,at);
+    await selectGroup(group.items.map(i=>i.id));dismiss();
+    await app.revealGroup(at,group.items).catch(()=>status("Pedine selezionate · Inquadratura invariata"));
+  };
   dialog(receipt.reserve?"Rinforzi già inviati":"Gruppo già inviato",
-    hint("Presenti nella scena · "+present.length+" di "+receipt.ids.length+" · Su questo piano · "+ids.length),
-    row(ids.length>0&&button("Seleziona presenti",async()=>{
-      await assertHere(app,at);
-      const group=(await pieces(at)).filter(i=>ids.includes(i.id));
-      if (!group.length) return showSent(app,base,receipt,back);
-      await selectGroup(group.map(i=>i.id));dismiss();
-      await app.revealGroup(at,group).catch(()=>status("Pedine selezionate · Inquadratura invariata"));
-    },"primary","check"),
+    hint("Presenti nella scena · "+present.length+" di "+receipt.ids.length+" · Su questo piano · "+(nearby?.items.length??0)),
+    row(nearby && button("Seleziona presenti",()=>locate(at.floor),"primary","check"),
+      ...groups.filter(g=>g.floor!==at.floor).map(g=>button("Mostra su "+g.label+" · "+g.items.length,
+        ()=>locate(g.floor),nearby?"":"primary","pin","Cambia il piano del GM e seleziona le pedine presenti")),
       button("Indietro",back)),
     !present.length && hint("Controlla la cronologia. Sblocca una nuova posa solo se le pedine sono state rimosse o la prima operazione è fallita."),
     !present.length && button("Sblocca nuova posa",async()=>{
       await assertHere(app,at);
-      if ((await here(null)).length) return showSent(app,base,receipt,back);
+      if ((await live()).length) return showSent(app,base,receipt,back);
       await app.edit(base.id,c=>{
         c.receipts=c.receipts.filter(r=>r.reserve!==receipt.reserve || r.scene!==at.scene ||
           JSON.stringify(r.ids)!==JSON.stringify(receipt.ids));
@@ -140,8 +157,11 @@ async function confirmDeployment(app,base,section,plan,reserve,models,back,reque
     }
   },"primary","swords");
   const cancel=button("Indietro",back);
+  const locations=otherLevels(app.ws.state.cards[base.id],at);
   dialog("Conferma la posa visibile",
     el("strong","origin",[at.name,at.level].filter(Boolean).join(" · ") || "Mappa aperta"),
+    locations.length>0 && el("p","alert","Piano diverso dalla stanza · "+(base.code||base.title)+
+      " è collegata a "+locations.join(", ")+". Conferma qui solo se il gruppo si è spostato."),
     ...members.map((m,i)=>el("div","",m.count+" × "+labelOf(picked[i])+(m.size?" · "+monsterTokenSizeText(m.size):""))),
     elsewhere.length>0 && el("p","alert","Possibili corrispondenze su altri piani · "+elsewhere.length+
       " · "+[...new Set(elsewhere.map(i=>i.name))].slice(0,5).join(" · ")),
@@ -203,6 +223,7 @@ export async function encounter(app,base,requested=-1,from=null,selected=null) {
   }
   const wanted=waves.find(w=>w.index===requested);
   if (!saved) use(wanted ?? (!selected && waves.length===1 ? waves[0] : null),true);
+  let baseline=JSON.stringify(plan);
   if (selected && !plan.rows.some(r=>r.key===selected.m.key)) {
     plan.rows.push({name:selected.ref.name,book:selected.ref.book??"",key:selected.m.key,
       stamp:selected.m.stamp,count:1,reserve:false});
@@ -226,6 +247,7 @@ export async function encounter(app,base,requested=-1,from=null,selected=null) {
       else delete card.plan;
       d.party=party;
     });
+    baseline=JSON.stringify(plan);
   }
   function change(wave,keepSelected=false) {
     const apply=()=>{use(wave,keepSelected);show();};
@@ -372,6 +394,7 @@ export async function encounter(app,base,requested=-1,from=null,selected=null) {
       hint("Bozza privata. Controlla le quantità. Le riserve si posano separatamente. La posa salva la bozza e richiede conferma."),
       footer);
     modal.className="encounter";
+    guardDraft(modal,()=>JSON.stringify(plan)!==baseline);
     totals();
   }
   if (wanted && saved && (requested!==saved.index || selected || !planApplies(saved,base,section))) change(wanted,true);

@@ -8,7 +8,7 @@ import { candidates, choose, decision, search, linkSections } from "./workspace.
 import { passages, reading, contextBefore, availableReadings, joinedReadings } from "./reading.js";
 import { customize, includeDialog } from "./customReading.js";
 import { setStar, markPassage, highlights } from "./markers.js";
-import { el, button, tool, row, hint, status, dialog, dismiss } from "./ui.js";
+import { el, button, tool, row, hint, status, dialog, dismiss, guardDraft } from "./ui.js";
 
 const kinds = {read:"Da leggere", combat:"Incontro", secret:"Segreto · GM", stats:"Statistiche", reference:"Rimando",
   profile:"Personaggio", lore:"Lore", aside:"Nota della fonte", quote:"Citazione", figure:"Figura", table:"Tabella"};
@@ -53,6 +53,10 @@ function paragraph(app,section,block,raw=block.text) {
     marked(text,raw.slice(offset,pos),app.query);
     const {link,creature}=target;
     const inline=button("",()=>{
+      if (inline.closest("dialog[open]")) {
+        dismiss();
+        if (creature && app.current?.id!==section.id) app.passage({row:section,index:section.blocks.indexOf(block)});
+      }
       if (link) app.navigate(link);
       else if (creature && app.creature) return app.creature(section,creature,section.blocks.indexOf(block));
       else app.find(target.term??creature?.name??label);
@@ -104,6 +108,7 @@ function editMark(app,base,source,index,mark) {
     el("div","sample",source.blocks[index].text.slice(0,210)),el("label","field","Titolo breve",field),
     hint("Si apre sopra il testo della sezione. Resta fuori dalla lettura ad alta voce."),
     row(save,mark && button("Rimuovi",async()=>{await app.edit(base.id,c=>c.marks.splice(mark.number,1));dismiss();})));
+  guardDraft(modal);
   modal.onkeydown=e=>{if(e.key==="Enter" && e.target===field){e.preventDefault();save.click();}};
   field.focus();field.select();
 }
