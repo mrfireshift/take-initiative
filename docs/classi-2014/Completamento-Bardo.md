@@ -42,8 +42,10 @@ La [prova di progressione](../../test/bardProgression.test.js) verifica l’acce
 | BD0 | Completato | Fonti, catalogo, accesso e livelli dei sette collegi. |
 | BD1 | Completato | Ispirazione, Fonte e Superiore. Verificare anche multiclasse, assordamento, scadenza, riposi e Annulla. |
 | BD2 | Completato | Libro, rituali e Segreti Magici della classe e della Sapienza. Verificare apprendimento, limiti e accesso dopo importazione. |
-| BD3 | Aperto | Canto di Riposo, Controfascino, Factotum e interazioni con le capacità comuni. |
-| BD4 | Aperto | Sapienza e Valore. Reazioni, modifiche del tiro e Magia da Battaglia. |
+| BD3 | Completato | Canto di Riposo, Controfascino, Factotum e interazioni con le capacità comuni. |
+| BD4a | Aperto | Sapienza. Parole Taglienti e Abilità Impareggiabile. |
+| BD4b | Aperto | Valore. Ispirazione in Combattimento e Attacco Extra. |
+| BD4c | Aperto | Valore. Magia da Battaglia dopo il lancio da Bardo. |
 | BD5 | Aperto | Incanto. Risolvere i PF temporanei e separare le reazioni facoltative dei beneficiari. |
 | BD6 | Aperto | Spade. Stili, azione Attacco e Virtuosismi. |
 | BD7 | Aperto | Sussurri. Danni, condizioni e informazioni riservate. |
@@ -68,3 +70,13 @@ Nel libro in modifica, scegli il Segreto nella provenienza dell’incantesimo. S
 La provenienza esplicita impedisce che i conosciuti del Bardo consumino preparazioni del Mago. Nei libri condivisi il Bardo può lanciare come rituali gli incantesimi attribuiti alla sua classe. Gli altri privilegi rituali rimangono indipendenti. L’import legge per ogni incantesimo `classId` e, per il Bardo, `bardSecretLevel` numerico. I vecchi libri non vengono riassegnati automaticamente.
 
 [Prove di accesso, importazione, preparazione e attacchi](../../test/bardSpells.test.js). Build e suite su entrambe le versioni. Nel VTT confronto dell’editor prima e dopo su Sapienza 6, Eloquenza 14/Mago 6 e Ladro 11/Mago 9, incluso salvataggio di Allarme come Segreto della Sapienza.
+
+## BD3 · Riposo, Controfascino e privilegi comuni
+
+**Canto di Riposo**. In Riposo del gruppo il promemoria già usato per Cuoco indica il dado del Bardo selezionato. Il d6 diventa d8 al 9°, d10 al 13° e d12 al 17°. Il tavolo verifica chi ha ascoltato l’esibizione e speso Dadi Vita, poi include il tiro nel totale dei PF recuperati. Con più Bardi selezionati compare solo il dado maggiore. Il comando di cura e la sua cronologia restano invariati.
+
+**Controfascino**. L’attivazione richiede l’azione nel proprio turno durante il combattimento. L’esibizione dura fino alla fine del turno successivo. Si può interrompere, termina per incapacità o silenzio della sorgente e riguarda chi sente il Bardo entro 9 m. La sorgente usa il suo effetto e gli alleati l’effetto dell’area. Assordato impedisce il beneficio, anche al Bardo, senza impedire l’esibizione. Attacchi, incantesimi e nuovi TS segnalano il vantaggio contro Affascinato e Spaventato quando l’effetto è identificato. Condizioni di ascolto non rilevabili e varianti degli incantesimi restano al tavolo.
+
+**Factotum e Maestria**. La mezza competenza arrotondata per difetto si applica al modificatore d’iniziativa quando il plugin lo propone. Non si aggiunge una seconda volta con Atleta Straordinario o competenza piena. Le prove fisiche e le scelte di abilità restano al giocatore. Gli aumenti di caratteristica seguono la progressione condivisa.
+
+[Prove di aura, turno e riposo](../../test/bardSongs.test.js), [Factotum](../../test/champion.test.js) e [Maestria](../../test/rogueSkills.test.js). Suite e build per le due piattaforme. Confronto nel VTT di Sapienza 6, Eloquenza 17/Guerriero 3 e Ladro 11/Mago 9, inclusa la selezione del gruppo al riposo.

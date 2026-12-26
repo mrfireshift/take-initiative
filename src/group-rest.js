@@ -98,7 +98,9 @@ function render() {
     list.append(row);
   }
   // The Chef cooks during the rest: the note shows while the chef rests with the party.
-  for (const entry of featNotes.party) if (chosen.has(entry.id)) list.append(node("div", "feat-note party", entry.note));
+  const notes=featNotes.party.filter(entry=>chosen.has(entry.id));
+  const song=notes.filter(entry=>entry.song).sort((a,b)=>b.song-a.song)[0];
+  for (const entry of notes) if (!entry.song || entry===song) list.append(node("div", "feat-note party", entry.note));
   const ready = isGM && !busy && chosen.size > 0 && lifecycle.isReady();
   $("short-rest").disabled = !ready;
   $("long-rest").disabled = !ready;

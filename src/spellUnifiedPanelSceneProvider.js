@@ -2,6 +2,7 @@ import { ID } from "./constants.js";
 import { counterTarget } from "./rangerCounter.js";
 import { defendedPrey } from "./rangerSlayerDefense.js";
 import { explorerAdvantage, greaterEnemy, revisedCreatureType } from "./rangerRevised.js";
+import { hearsCountercharm } from "./bardSongs.js";
 import { steelWill, beguiling } from "./rangerHunterDefense.js";
 import { warriorOfGods } from "./zealot.js";
 import { classSaveHints } from "./barbarianCore.js";
@@ -301,6 +302,7 @@ function targetCandidate(item, dpi = 150) {
       && getEnabledClassFeatures(meta.initiativeCard).some(f=>f.id===DECEIT)?{soulOfDeceit:true}:{}),
     ...(steelWill(meta)?{steelWill:true}:{}),
     ...(beguiling(meta)?{beguiling:true}:{}),
+    ...(hearsCountercharm(meta)?{countercharm:true}:{}),
     eldritchSources: eldritchMarks(item).map(i=>i.sourceId),
     dodging: isDodging(item),
     ...(warriorOfGods(meta.initiativeCard)?{warriorOfGods:true}:{}),

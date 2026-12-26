@@ -1,12 +1,23 @@
 import { ID } from "./constants.js";
 import { getClassFeatureResourcePool, getEnabledClassFeatures } from "./classFeatureCatalog.js";
 import { hasEffectiveCondition } from "./conditionRulesCore.js";
-import { monkBonusPlan } from "./monkTurn.js";
+import { COUNTERCHARM, silenced } from "./bardSongs.js";
+import { classActionTurn, monkBonusPlan } from "./monkTurn.js";
 
 export const INSPIRATION="bardo-ispirazione-bardica";
 export const SUPERIOR_INSPIRATION="bardo-ispirazione-superiore";
 const poolId=INSPIRATION+"-usi";
 const data=item=>item?.metadata?.[ID+"/meta"] || {};
+
+export function countercharmBlocker(item,turn) {
+  const {conditions}=data(item);
+  const effects=conditions?.instances ?? conditions;
+  if (silenced(effects)) return "Non puoi esibirti nel silenzio.";
+  if (hasEffectiveCondition(effects,"Incapacitato")) return "Non puoi agire mentre sei incapacitato.";
+  try { classActionTurn(item,turn,COUNTERCHARM); }
+  catch (error) { return error.message; }
+  return "";
+}
 
 export function inspirationBlocker(item,turn) {
   const {conditions,classFeatureState}=data(item);

@@ -56,6 +56,8 @@ const specific={
   "stregone-origine-stregonesca": ["Scelta", "Accesso alla sottoclasse tramite il profilo.", "classFeatureCatalog"],
   "warlock-patrono-ultraterreno": ["Scelta", "Accesso alla sottoclasse tramite il profilo.", "classFeatureCatalog"],
   "bardo-ispirazione-superiore": ["Meccanica","Quando tiri l’iniziativa a riserva vuota recuperi un uso di Ispirazione Bardica.","bardInspiration"],
+  "bardo-canto-di-riposo": ["Ausilio","Il riposo di gruppo ricorda il dado da includere nel totale se si spendono Dadi Vita.","groupRestCore"],
+  "bardo-controfascino": ["Meccanica","Azione e aura di 9 m fino alla fine del prossimo turno. Vantaggio ai TS contro Affascinato e Spaventato se senti il Bardo.","bardSongs"],
   "bardo-incantesimi": ["Meccanica","Incantesimi conosciuti, rituali e slot dal libro.","bardSpells"],
   "bardo-segreti-magici": ["Scelta","Due incantesimi al 10°, 14° e 18°. Assegna la provenienza nel libro.","bardSpells"],
   "bardo-collegio-della-sapienza-segreti-magici-aggiuntivi": ["Scelta","Al 6° scegli due incantesimi ulteriori nel libro.","bardSpells"],

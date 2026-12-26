@@ -5,7 +5,8 @@ import { companionChoices } from "./pcAttackCompanionChoices.js";
 import { companionFeature } from "./rangerCompanionLink.js";
 import { featureChoices } from "./pcAttackFeatureChoices.js";
 import { TRINKETS } from "./phantom.js";
-import { INSPIRATION, inspirationBlocker } from "./bardInspiration.js";
+import { COUNTERCHARM } from "./bardSongs.js";
+import { INSPIRATION, inspirationBlocker, countercharmBlocker } from "./bardInspiration.js";
 import { initiativeFeature } from "./pcAttackInitiativeCore.js";
 import { eventChoices, pactField } from "./pcAttackEventChoices.js";
 import { hpChoices } from "./pcAttackHpChoices.js";
@@ -272,6 +273,10 @@ export function pcAttackFeatureForm(feature, state = {}, options = {}) {
   const choice=feature && (sheetFeature(feature,options) || companionChoices(feature.id,state,options) || activeChoices(feature,state,options) || eventChoices(feature,state,options) || hpChoices(feature,state,options) || featureChoices(feature,state,options));
   if(choice) return choice;
   const spell = pcAttackFeatureSpellForm(feature, options);
+  if (feature?.id===COUNTERCHARM && options.item && !state.active?.[feature.id]?.length) {
+    const form=baseFeatureForm(feature,state,options);
+    return {...form,disabledReason:countercharmBlocker(options.item,options.turnState) || form.disabledReason || ""};
+  }
   if (feature?.id===INSPIRATION && options.item) {
     const form=baseFeatureForm(feature,state,options);
     return {...form,disabledReason:inspirationBlocker(options.item,options.turnState) || form.disabledReason || ""};

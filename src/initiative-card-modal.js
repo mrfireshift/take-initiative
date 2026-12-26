@@ -194,7 +194,8 @@ import { companionSave, COMPANION as RANGER_COMPANION, TRAINING as BEAST_TRAININ
 import { monkBonusPlan } from "./monkTurn.js";
 import { creatureCanReact } from "./reactionCandidatesCore.js";
 import { oathCapstone, fifthSlot, legendReaction } from "./paladinCapstone.js";
-import { inspirationBlocker, SUPERIOR_INSPIRATION, superiorInspiration } from "./bardInspiration.js";
+import { COUNTERCHARM } from "./bardSongs.js";
+import { countercharmBlocker, inspirationBlocker, SUPERIOR_INSPIRATION, superiorInspiration } from "./bardInspiration.js";
 import { VIGILANT } from "./paladinWatchers.js";
 import { vigilantRebuke, legendReroll } from "./classFeatureRuntime.js";
 import { INSPIRING, ALACRITY, ATHLETE, GLORIOUS, LEGEND, MORTAL_BULWARK } from "./paladinGlory.js";
@@ -5068,7 +5069,8 @@ function renderClassFeatures() {
           ));
           // Some reviewed actions are resolved only by another console.
           const canInspire=feature.id!==BARDIC_INSPIRATION_FEATURE_ID || !inspirationBlocker(item,featureTurn);
-          if (canInspire && !automaticOath && !revisedNote && (runtimeSupport.ready || (!barbarianExpansionCoverage(feature) && !rangerExpansionCoverage(feature))))
+          const canPerform=feature.id!==COUNTERCHARM || alreadyActive || !countercharmBlocker(item,featureTurn);
+          if (canPerform && canInspire && !automaticOath && !revisedNote && (runtimeSupport.ready || (!barbarianExpansionCoverage(feature) && !rangerExpansionCoverage(feature))))
             appendFeatureControl(activate);
           }
         }
@@ -8215,7 +8217,8 @@ function subscribeToSceneStateChanges() {
     const bonusChanged=item && profile?.characterBuild?.some(row=>row.classId==="paladino") &&
       [HARNESS,INSPIRING,LEGEND,MORTAL_BULWARK].some(id=>monkBonusPlan(item,featureTurn,id)?.reason!==monkBonusPlan(item,next,id)?.reason);
     const inspirationChanged=item && profile?.characterBuild?.some(row=>row.classId==="bardo") &&
-      inspirationBlocker(item,featureTurn)!==inspirationBlocker(item,next);
+      (inspirationBlocker(item,featureTurn)!==inspirationBlocker(item,next) ||
+        countercharmBlocker(item,featureTurn)!==countercharmBlocker(item,next));
     featureTurn=next;
     if (nextRound === currentRoundValue && !bonusChanged && !inspirationChanged) return;
     currentRoundValue = nextRound;
