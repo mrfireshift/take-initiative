@@ -225,7 +225,7 @@ export const REACTION_TRIGGER_CATALOG = Object.freeze([
   feature({ id: "cutting-words", label: "Parole Taglienti", featureIds: ["bardo-collegio-della-sapienza-parole-taglienti"],
     triggers: ["damage"], timing: "before", protects: "other", attackerRangeMeters: 18, lot: "R3b", flow: "modifier",
     effect: { kind: "reduce-roll", dice: "bardic" }, short: "− dado di Ispirazione al tiro",
-    rule: "Una creatura entro 18 m tira i danni: il dado di Ispirazione Bardica si sottrae dal tiro, quindi da tutte le creature che il tiro colpisce, prima del TS (anche un tiro per colpire o una prova: lì resta a mano)." }),
+    rule: "Devi vedere chi tira entro 18 m. Deve sentirti e non essere immune al fascino. Sottrai il dado di Ispirazione al tiro dei danni prima di applicare i TS." }),
 
   // C. After the damage: notices.
   feature({ id: "unstable-backlash", label: "Reazione Instabile", featureIds: ["barbaro-cammino-della-magia-selvaggia-reazione-instabile"],

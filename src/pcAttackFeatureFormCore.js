@@ -5,6 +5,7 @@ import { companionChoices } from "./pcAttackCompanionChoices.js";
 import { companionFeature } from "./rangerCompanionLink.js";
 import { featureChoices } from "./pcAttackFeatureChoices.js";
 import { TRINKETS } from "./phantom.js";
+import { CUTTING, PEERLESS } from "./bardLore.js";
 import { COUNTERCHARM } from "./bardSongs.js";
 import { INSPIRATION, inspirationBlocker, countercharmBlocker } from "./bardInspiration.js";
 import { initiativeFeature } from "./pcAttackInitiativeCore.js";
@@ -353,7 +354,16 @@ function baseFeatureForm(feature, state, { canCamouflage=false, characterBuild =
     return move;
   }
   const runtime = classFeatureRuntimeSupport(feature);
-  if (pcAttackFeatureSpendable(feature)) return spendForm(feature, state);
+  if (pcAttackFeatureSpendable(feature)) {
+    const form=spendForm(feature,state);
+    if (feature.id===PEERLESS) form.note="Dopo il d20 di una tua prova, prima dell’esito, aggiungi il dado di Ispirazione.";
+    if (feature.id===CUTTING) {
+      form.note="Reazione · sottrai il dado prima dell’esito. Chi tira deve essere visibile entro 18 m, sentirti e non essere immune al fascino. "+featureVisualHint(feature.id);
+      form.selectionTargets=true;
+      if (reaction.used || reaction.blocked) form.disabledReason="Reazione non disponibile.";
+    }
+    return form;
+  }
   if (pcAttackFeatureReactable(feature)) return reactionForm(feature, reaction);
   // Clips of a feature nothing in the game starts: shown by hand, after the table has settled it.
   if (isManualFeatureVisual(feature.id)) {
@@ -630,7 +640,9 @@ export function pcAttackFeatureRequest(feature, form, values = {}, { sourceId = 
     const amount = form.variable ? Number(values.amount) : form.amount;
     if (!Number.isInteger(amount) || amount < 1) return { error: `Inserisci quanti ${form.poolName} spendere.` };
     if (form.remaining !== null && form.remaining !== undefined && amount > form.remaining) return { error: `Non basta: ${form.poolName} ${form.remaining}.` };
-    return { fn: "adjustClassFeatureResource", args: [sourceId, form.poolId, { delta: -amount }, { featureId: feature.id }], done: `Risorsa spesa: ${form.poolName} −${amount} (${feature.name}).` };
+    const selected=feature.id===CUTTING && targetIds?.length;
+    if (selected && targetIds.length!==1) return {error:"Seleziona solo chi tira."};
+    return { fn: "adjustClassFeatureResource", args: [sourceId, form.poolId, { delta: -amount }, { featureId: feature.id,...(selected?{visualTargetIds:targetIds}:{}) }], done: `Risorsa spesa: ${form.poolName} −${amount} (${feature.name}).` };
   }
   if (form.call === "sorcerySource") {
     const [operation, rawLevel] = String(values.operation || "").split(":");

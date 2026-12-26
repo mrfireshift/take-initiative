@@ -4753,6 +4753,24 @@ export async function adjustClassFeatureResource(
   const reaction = isReactionClassFeature(spentFor) && Number(adjustment?.delta) < 0
     ? classFeatureReactionSpend(spentFor, sourceItem, (await currentTurnState()).state)
     : planReactionSpend({ applies: false });
+  const lore=adjustment.delta<0 && ["bardo-collegio-della-sapienza-parole-taglienti","bardo-collegio-della-sapienza-abilita-impareggiabile"].includes(featureId);
+  if (lore) {
+    if (poolId!==BARDIC_INSPIRATION_POOL_ID || adjustment.delta!==-1 ||
+      !getEnabledClassFeatures(profile).some(f=>f.id===featureId)) throw new Error("Capacità della Sapienza non disponibile.");
+    if (isReactionClassFeature(spentFor)) {
+      const {creatureCanReact}=await import("./reactionCandidatesCore.js");
+      const {cuttingBlocker}=await import("./bardLore.js");
+      if (reaction.alreadyUsed || !creatureCanReact(sourceItem)) throw new Error("Reazione non disponibile.");
+      let roller;
+      if (visualTargetIds?.length) {
+        const ids=await resolveTargetIds(sourceId,spentFor,visualTargetIds,profile.characterBuild);
+        [roller]=await OBR.scene.items.getItems(ids);
+        if (!roller || ids.length!==1) throw new Error("Seleziona solo chi tira.");
+      }
+      const reason=cuttingBlocker(sourceItem,roller);
+      if (reason) throw new Error(reason);
+    }
+  }
   const thief=spentFor?.id===SPELL_THIEF && adjustment.delta<0;
   if (thief) {
     const {creatureCanReact}=await import("./reactionCandidatesCore.js");
@@ -4780,14 +4798,14 @@ export async function adjustClassFeatureResource(
     characterBuild: profile.characterBuild,
     abilityModifiers: profile.abilityModifiers,
     adjustment,
-    ...(thief || glorious || warding || runic || spentFor?.id === SWAY && adjustment.delta < 0 ? {requireAvailable:true} : {}),
+    ...(lore || thief || glorious || warding || runic || spentFor?.id === SWAY && adjustment.delta < 0 ? {requireAvailable:true} : {}),
   }, ...reaction.operations], {
     kind: "class-feature",
     label: `Risorsa: ${pool.name}`,
     targetIds: [sourceId],
     // A manual edit from the card: the caller gets its answer once the token is written; the History follows
     // on the Effects lane (effectsRecovery.js).
-    deferRecoveryHistory: !warding && !runic,
+    deferRecoveryHistory: !lore && !warding && !runic,
   });
   const result = requireClassFeatureStateMutation(mutation, operationId);
   if (Number(adjustment?.delta) < 0 && (directionFor(featureId)?.bySpend || featureId===CLOUD)) {

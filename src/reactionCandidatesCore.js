@@ -13,6 +13,7 @@
 //   to the protected ally or to the caster (an unknown distance keeps a reaction on the reactor itself, and drops one
 //   on somebody else), the pill a reaction asks (Rage, Bladesong).
 // The options then drop the triggers and the creatures switched off and the reactions muted ("Non chiedere più").
+import { cuttingBlocker } from "./bardLore.js";
 import { canSeeForDodge } from "./tokenSensesCore.js";
 import { beastChoice, TAIL } from "./beastForm.js";
 import { beyondDeath } from "./zealot.js";
@@ -221,6 +222,12 @@ function hasEnabledFeature(item, featureIds) {
 
 // The creatures of an attack the reactor protects with this entry (one candidate each).
 function protectedTargets(entry, reactor, attacker, targets, distance) {
+  if (entry.id==="cutting-words") {
+    if (!attacker || cuttingBlocker(reactor,attacker) ||
+      within(distance,reactor,attacker,entry.attackerRangeMeters)!==true) return [];
+    // The roll is reduced once, including when the Bard is its only target.
+    return targets.slice(0,1);
+  }
   if (entry.id==="stand-against-the-tide" && (!attacker || !hostile(reactor,attacker))) return [];
   if (entry.id==="soul-vengeance") {
     if (!swornEnemy(reactor,attacker)) return [];

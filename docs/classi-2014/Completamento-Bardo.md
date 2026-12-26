@@ -43,7 +43,7 @@ La [prova di progressione](../../test/bardProgression.test.js) verifica l’acce
 | BD1 | Completato | Ispirazione, Fonte e Superiore. Verificare anche multiclasse, assordamento, scadenza, riposi e Annulla. |
 | BD2 | Completato | Libro, rituali e Segreti Magici della classe e della Sapienza. Verificare apprendimento, limiti e accesso dopo importazione. |
 | BD3 | Completato | Canto di Riposo, Controfascino, Factotum e interazioni con le capacità comuni. |
-| BD4a | Aperto | Sapienza. Parole Taglienti e Abilità Impareggiabile. |
+| BD4a | Completato | Sapienza. Parole Taglienti e Abilità Impareggiabile. |
 | BD4b | Aperto | Valore. Ispirazione in Combattimento e Attacco Extra. |
 | BD4c | Aperto | Valore. Magia da Battaglia dopo il lancio da Bardo. |
 | BD5 | Aperto | Incanto. Risolvere i PF temporanei e separare le reazioni facoltative dei beneficiari. |
@@ -80,3 +80,11 @@ La provenienza esplicita impedisce che i conosciuti del Bardo consumino preparaz
 **Factotum e Maestria**. La mezza competenza arrotondata per difetto si applica al modificatore d’iniziativa quando il plugin lo propone. Non si aggiunge una seconda volta con Atleta Straordinario o competenza piena. Le prove fisiche e le scelte di abilità restano al giocatore. Gli aumenti di caratteristica seguono la progressione condivisa.
 
 [Prove di aura, turno e riposo](../../test/bardSongs.test.js), [Factotum](../../test/champion.test.js) e [Maestria](../../test/rogueSkills.test.js). Suite e build per le due piattaforme. Confronto nel VTT di Sapienza 6, Eloquenza 17/Guerriero 3 e Ladro 11/Mago 9, inclusa la selezione del gruppo al riposo.
+
+## BD4a · Sapienza
+
+**Parole Taglienti**. Il tiro dei danni può essere ridotto anche se il Bardo è il solo bersaglio. Un tiro comune riceve una sola sottrazione prima di applicare i TS. Conta la distanza da chi tira, che può essere anche un alleato. La proposta esclude sordità, silenzio, immunità al fascino, indisponibilità di reazione e riserva esaurita. Il GM conferma la visibilità e l’udito effettivi. Per un tiro per colpire o una prova al tavolo, in Attacchi si spende il dado con la reazione prima di conoscere l’esito. Se si seleziona chi tira, il comando ne ricontrolla la portata e le condizioni.
+
+**Abilità Impareggiabile**. Dal 14° il Bardo può spendere il dado sulla propria prova prima dell’esito, anche fuori dal turno e senza consumare la reazione. Le tre competenze restano sulla scheda personale. Segreti Magici Aggiuntivi è in BD2.
+
+[Prove di accesso, reazione, dado e Annulla](../../test/bardLoreActions.test.js). Suite e build per le due versioni. Nel VTT confronto della console e delle schede di Sapienza, Eloquenza/Guerriero e Ladro/Mago.
