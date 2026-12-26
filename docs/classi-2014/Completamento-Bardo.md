@@ -1,0 +1,52 @@
+# Bardo 2014 · audit e piano BD0–BD10
+
+[Indice](README.md) · [Registro comune](Registro-revisione.md)
+
+## BD0 · situazione iniziale
+
+Confronto fra la [classe del 2014](https://dnd5e.wikidot.com/bard), le [regole base](https://www.dndbeyond.com/sources/dnd/basic-rules-2014/classes#Bard), i sette collegi e il catalogo locale. Le opzioni di Tasha sono facoltative e indipendenti. Le regole 2024 restano fuori dal confronto.
+
+| Fonte | Voci importate | Cosa comprende il conteggio |
+| --- | ---: | --- |
+| PHB | 19 | 11 della classe, 4 della Sapienza e 4 del Valore |
+| Xanathar | 18 | 4 dell’Incanto, 10 delle Spade incluse scelte e gruppi, 4 dei Sussurri |
+| Tasha | 9 | 4 della Creazione e 5 dell’Eloquenza |
+| Totale | 46 | 7 collegi × 20 livelli |
+
+La [prova di progressione](../../test/bardProgression.test.js) verifica l’accesso nei 140 profili, assegnando al Guerriero gli eventuali livelli rimanenti. Tutte le voci importate risultano disponibili alle soglie attese. L’audit iniziale classifica le 19 voci PHB come 8 meccaniche, 3 ausili, una scelta e 7 voci di scheda. Le 27 delle espansioni richiedono ancora classificazione. Questo numero comprende capacità già utilizzabili. Gli adattatori delle condizioni da soli non verificano il rispetto di costi, reazioni e inneschi.
+
+### Classe
+
+- **Ispirazione Bardica**. Sono presenti riserva, progressione del dado, recupero dal 5°, effetto di dieci minuti, blocco di un secondo dado e rimozione manuale. [Prove esistenti](../../test/bardLoreFeatureRuntime.test.js). Mancano controlli specifici di azione bonus e udito. La versione dell’Eloquenza condivide l’identità dell’effetto e richiede una reazione distinta.
+- **Incantesimi e Segreti Magici**. Il libro gestisce i lanci. L’origine delle scelte fuori lista deve distinguere incantesimi del Bardo e altre classi. Le coppie al 10°, 14° e 18° rientrano nel totale conosciuto. I due incantesimi ulteriori della Sapienza al 6° ne sono esclusi.
+- **Factotum, Maestria e aumenti di caratteristica**. Conservare solo le interazioni già utili alle meccaniche condivise. Abilità, strumenti e prove fisiche restano al tavolo.
+- **Riposi e Controfascino**. Il canto dipende dalla spesa di Dadi Vita, da verificare prima di intervenire sui PF. L’aura di Controfascino esiste. Verificare azione, udito, condizioni e durata negli avvisi dei TS. Ispirazione Superiore richiede il tiro di iniziativa e una riserva vuota.
+- **[Opzioni di Tasha](https://www.nerdsandscoundrels.com/tashas-cauldron-of-everything-bard/)**. Le 46 voci non includono l’estensione della lista di 15 incantesimi, Ispirazione Magica o Versatilità Bardica. Distinguere accesso al libro e supporto effettivo del singolo incantesimo.
+
+### Collegi
+
+| Collegio | Riscontro e verifica necessaria |
+| --- | --- |
+| [Sapienza](https://dnd5e.wikidot.com/bard:lore) | Parole Taglienti ha una proposta di reazione. Verificare attacchi, danni e prove, portata, immunità al fascino e udito. Abilità Impareggiabile spende il dado sulla propria prova. Competenze al tavolo. |
+| [Valore](https://dnd5e.wikidot.com/bard:valor) | Attacco Extra presente. Verificare uso alternativo del dado sui danni con arma o sulla CA tramite reazione e attacco bonus dopo un incantesimo da Bardo con l’azione. |
+| [Incanto](https://dnd5e.wikidot.com/bard:glamour) | Il movimento senza attacchi di opportunità è previsto, i PF temporanei sono separati. Verificare destinatari, reazioni individuali, udito e vista per il Manto. Presente il tracciamento di Esibizione e delle due Maestà. |
+| [Spade](https://dnd5e.wikidot.com/bard:swords) | Tre opzioni nella console, effetto di velocità e condizione difensiva. Verificare l’azione Attacco, limite per turno, CA, spostamento, secondo bersaglio e d6 gratuito dal 14°. |
+| [Sussurri](https://dnd5e.wikidot.com/bard:whispers) | Lame Psichiche è nella console. Controllare il limite nel proprio turno. Per gli effetti segreti distinguere riservatezza, condizioni di fine e reazione per prendere l’ombra. |
+| [Creazione](https://dnd5e.wikidot.com/bard:creation) | Risorsa di creazione e durata dell’animazione presenti. Verificare slot alternativi, Granello di Potenziale, oggetti attivi, turno e comando dell’oggetto animato. Valore e uso narrativo al tavolo. |
+| [Eloquenza](https://dnd5e.wikidot.com/bard:eloquence) | Presenti sottrazione al TS, durata del Linguaggio, promemoria di conservazione del dado e Ispirazione Contagiosa. Verificare spesa dello slot alternativo e destinatari. Arte Oratoria resta una prova del giocatore. |
+
+## Piano
+
+| Lotto | Stato | Criteri di verifica |
+| --- | --- | --- |
+| BD0 | Completato | Fonti, catalogo, accesso e livelli dei sette collegi. |
+| BD1 | Aperto | Ispirazione, Fonte e Superiore. Verificare anche multiclasse, assordamento, scadenza, riposi e Annulla. |
+| BD2 | Aperto | Libro, rituali e Segreti Magici della classe e della Sapienza. Verificare apprendimento, limiti e accesso dopo importazione. |
+| BD3 | Aperto | Canto di Riposo, Controfascino, Factotum e interazioni con le capacità comuni. |
+| BD4 | Aperto | Sapienza e Valore. Reazioni, modifiche del tiro e Magia da Battaglia. |
+| BD5 | Aperto | Incanto. Risolvere i PF temporanei e separare le reazioni facoltative dei beneficiari. |
+| BD6 | Aperto | Spade. Stili, azione Attacco e Virtuosismi. |
+| BD7 | Aperto | Sussurri. Danni, condizioni e informazioni riservate. |
+| BD8 | Aperto | Le tre opzioni di Tasha e il Collegio della Creazione. |
+| BD9 | Aperto | Eloquenza. Conservazione e trasmissione del dado, reazioni, usi e slot. |
+| BD10 | Aperto | Audit esteso, controlli delle due versioni, profili, dubbi e registro comune. |

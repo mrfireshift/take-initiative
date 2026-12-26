@@ -31,6 +31,10 @@ Le istruzioni di interfaccia nei resoconti precedenti descrivono le prove di que
 
 Una meccanica può coprire solo parte della regola. Per esempio il pannello può registrare un lancio e spendere le risorse mentre il GM risolve gli effetti. Le 54 voci del Warlock nel PHB e le 54 suppliche disponibili sommando i tre manuali sono due conteggi diversi. Le suppliche sono 32 del PHB, 14 di Xanathar e 8 di Tasha.
 
+### Bardo · BD0 completato
+
+L’[audit del Bardo e il piano BD0–BD10](Completamento-Bardo.md) distinguono le 46 voci importate e le tre opzioni di classe di Tasha da verificare. I sette collegi sono provati dal 1° al 20° livello.
+
 ### Paladino · P0–P10 completati
 
 Il [piano del Paladino](Completamento-Paladino.md) comprende sette giuramenti e 70 concessioni di incantesimi. P1a collega Percezione del Divino a un rapporto riservato al GM. P1b–P1d gestiscono le cure, l’immunità alle malattie e la rimozione selettiva degli effetti. P2 collega punizioni, slot del Patto, stili e conteggio degli attacchi. P3a unifica gli usi di Incanalare Divinità per Paladino e Chierico. P3b propone gli incantesimi preparabili al livello da Paladino. P3c separa i limiti e i rituali nei libri condivisi. P4 applica le aure ai tiri salvezza e alla paura. P5a collega Arma Consacrata agli attacchi e Aura di Devozione al fascino. P5b–P5d completano Devozione, compresa la gestione dei bersagli scacciati. P6a–P6d coprono il Giuramento degli Antichi. P6e–P6i completano Vendetta. P7 copre Conquista e Redenzione, fino al tracciamento per creatura di Emissario di Redenzione. P8 aggiunge le opzioni facoltative di Tasha, compresi i trucchetti di Guerriero Benedetto e il recupero degli slot. P9a–P9g completano Gloria e Sentinelle, compreso il riuso dei privilegi di 20° con uno slot di 5°. P10 verifica le 62 voci del catalogo e i 140 profili.
