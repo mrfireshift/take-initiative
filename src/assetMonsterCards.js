@@ -31,6 +31,13 @@ function read(value) {
   return value?.version === 1 ? snapshot(value.key, value.card, value.text) : null;
 }
 
+export function legacySheetDraft(value) {
+  const row=read(value);
+  if (!row) return null;
+  const {name,ref}=monsterModelFromCard({card:row.card},1);
+  return {mode:"new",row:{...row,name,ref},legacy:true};
+}
+
 function preview(value) {
   const model = monsterModelFromCard({ card: value.card }, 1);
   const profile = model.card.monster;

@@ -8524,7 +8524,7 @@ async function saveLibraryDraft(card,portrait) {
   const outcome = await saveEditorDraft(store,{
     mode:libraryMode, operationId:libraryOperation,
     base:monsterModel && modelVersion(monsterModel), card:{...card,monster}, name,portrait:picture,
-    imported:modelImportApplied, text:pendingMonsterText ?? (libraryMode === "book" ? monsterModel?.text : undefined),
+    imported:modelImportApplied, text:pendingMonsterText ?? (libraryMode === "book" || editorSession?.initial.legacy ? monsterModel?.text : undefined),
   });
   if (outcome.status !== "saved") throw Error(outcome.status === "conflict"
     ? "Il modello è cambiato. La bozza resta aperta. Confrontala con la scheda nei Dati."

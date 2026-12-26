@@ -13,7 +13,7 @@ export function monsterModelTokens(items = []) {
   return (Array.isArray(items) ? items : []).map((item) => {
     const meta = item?.metadata?.[META_KEY];
     const card = meta?.initiativeCard;
-    if (meta?.assetMonster || meta?.linkedMonster || meta?.sceneClone || !card || typeof card !== "object") return null;
+    if (meta?.assetMonster || meta?.linkedMonster || meta?.sceneClone || meta?.campaignActor || !card || typeof card !== "object") return null;
     return { name: item.name, card, portrait: tokenPortraitUrl(item), attitude: meta?.attitude || "" };
   }).filter(Boolean);
 }

@@ -100,6 +100,13 @@ export async function mountMonsterModelService() {
         }
         if (request?.type === "edit") {
           const {mode,id,hit} = request;
+          if (mode==="legacy") {
+            const {legacySheetDraft}=await import("./assetMonsterCards.js");
+            const draft=legacySheetDraft(request.value);
+            if (!draft) return null;
+            const {editModel}=await import("./monsterModelEditor.js");
+            return await editModel(draft);
+          }
           if (!["new","edit","variant","book"].includes(mode)) return null;
           if (mode === "book" && hit?.source !== "book") return null;
           const row = mode === "new" ? null : mode === "book" ? await (await search()).resolveHit(hit) : await api.resolveModel(id);
