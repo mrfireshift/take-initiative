@@ -49,7 +49,7 @@ const scene = { metadata: { [`${ID}/state`]: { order: ["voice", "charm", "maker"
   bard("blade", 450, `${COLLEGE}delle-spade`, [BLADE, DEFENSIVE, SLASHING, MOBILE]),
   bard("whisper", 900, `${COLLEGE}dei-sussurri`, [PSYCHIC, DREAD, SECRETS]),
   bard("sage", 1050, `${COLLEGE}della-sapienza`, [CUTTING]),
-  token("ogre", 600), token("chair", 750), token("far", 6000),
+  token("ogre", 600), token("chair", 300), token("far", 6000),
 ] };
 let selection = [];
 const channels = new Map();

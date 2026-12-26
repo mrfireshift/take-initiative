@@ -498,6 +498,56 @@ test("a self pill from an activation: the attacker's pill is applied and its lab
   assert.deepEqual(refreshed, ["aria"]);
 });
 
+test("BD6c · Mobile controlla la spinta in piedi e registra la reazione nello stesso Annulla",async()=>{
+  const {SWORDS,MOBILE_BLADE}=await import("../src/bardSwords.js");
+  const {hasReactionUsed}=await import("../src/reactionTrackerCore.js");
+  meta("aria").initiativeCard.characterBuild=[{classId:"bardo",level:14,subclassId:SWORDS}];
+  meta("aria").initiativeCard.abilityModifiers={cha:3};
+  sceneItems[1].position={x:100,y:0};
+  const move=(pushMeters,follow=true)=>attack({monkMode:"attack",activations:[{id:MOBILE_BLADE,type:"slashing",
+    masterDie:true,amount:4,follow,pushMeters}]});
+  await assert.rejects(move(3),/Spinta/);
+  assert.equal(meta("ghoul").hp,30);
+  // In partita il gestore delle zone statiche conferma la sospensione prima del ripristino.
+  const channel="com.thebigpicture.initiative/history-control";
+  const stop=sdk.broadcast.onMessage(channel,async({data})=>{
+    if(data.type==="suppress-history-undo" && data.requestId)
+      await sdk.broadcast.sendMessage(channel+"-ack",{type:"suppress-history-undo-ack",requestId:data.requestId});
+  });
+  await move(2.7);
+  const position=()=>sceneItems.find(i=>i.id==="ghoul").position;
+  assert.equal(position().x,280);
+  assert.equal(meta("ghoul").hp,9);
+  assert.ok(hasReactionUsed(meta("aria").conditions));
+  await history.undoHistoryThrough((await attackEntry()).id,{sceneEpoch:currentSceneEpoch()});
+  stop();
+  assert.equal(position().x,100);
+  assert.equal(meta("ghoul").hp,30);
+  assert.equal(hasReactionUsed(meta("aria").conditions),false);
+  await move(1.5,false);
+  assert.equal(position().x,200);
+  assert.equal(hasReactionUsed(meta("aria").conditions),false);
+});
+
+test("BD6c · Tagliente misura dalla posizione del Bardo e ricontrolla alla conferma",async()=>{
+  const {SWORDS,SLASH}=await import("../src/bardSwords.js");
+  meta("aria").initiativeCard.characterBuild=[{classId:"bardo",level:14,subclassId:SWORDS}];
+  meta("aria").initiativeCard.abilityModifiers={cha:3};
+  sceneItems[1].position={x:100,y:0};
+  sceneItems.push({...clone(sceneItems[1]),id:"other",position:{x:200,y:0}});
+  const slash=()=>attack({monkMode:"attack",expectedSecondaryDefenses:{},activations:[{id:SLASH,type:"slashing",
+    masterDie:true,amount:4,secondaryTargetId:"other"}]});
+  await assert.rejects(slash(),/1,5 m dal Bardo/);
+  assert.equal(meta("ghoul").hp,30);
+  sceneItems[2].position.x=-100;
+  await slash();
+  assert.equal(meta("ghoul").hp,9);
+  assert.equal(meta("other").hp,26);
+  await history.undoHistoryThrough((await attackEntry()).id,{sceneEpoch:currentSceneEpoch()});
+  assert.equal(meta("ghoul").hp,30);
+  assert.equal(meta("other").hp,30);
+});
+
 test("Sweeping Attack: the target, the second creature and the die in one History entry; one Undo restores all three", async () => {
   Object.assign(meta("aria").initiativeCard, { characterBuild: [{ classId: "guerriero", level: 10, subclassId: "guerriero-maestro-di-battaglia" }],
     abilityModifiers: { str: 4, dex: 2, con: 3, int: 0, wis: 1, cha: 0 }, classFeaturesConfigured: true,

@@ -79,6 +79,31 @@ test("BD6b · il Maestro sceglie 1d6 anche a riserva vuota o spende il dado norm
   }
 });
 
+test("BD6c · Difensivo usa il risultato fisico nella CA fino all’inizio del turno seguente",async()=>{
+  const {targetEffectiveArmorClass,targetArmorClassEffects}=await import("../src/pcAttackTargetFactsCore.js");
+  const ac=()=>targetEffectiveArmorClass(16,targetArmorClassEffects(meta("b"))).armorClass;
+  await setup(14);
+  assert.throws(()=>strike(def,true,{activations:[{id:def,masterDie:true,type:"slashing",amount:7}]}),/1d6/);
+  await commit(strike(def,true));
+  assert.equal(ac(),20);
+  for(const [phase,actorId,turnKey,expected] of [["end","b","2:0:b",20],["start","a","2:1:a",20],["start","b","3:0:b",16]]){
+    requireAppliedEffectsMutation(await apply([{type:"effects:tick-boundaries",targetIds:["b"],boundaries:[{phase,actorId,turnKey}]}]));
+    assert.equal(ac(),expected);
+  }
+  await setup(6);
+  await commit(strike(def,false,{outcome:"critical",activations:[{id:def,type:"slashing",amount:10}]}));
+  assert.equal(ac(),26);
+});
+
+test("BD6c · Mobile offre la reazione solo se rimane disponibile",async()=>{
+  await setup(6);
+  const {planReactionSpend}=await import("../src/reactionTrackerCore.js");
+  requireAppliedEffectsMutation(await apply(planReactionSpend({casterId:"b",initiativeState:turn}).operations));
+  assert.equal(optionsFor().find(o=>o.id===mobile).canFollow,false);
+  assert.throws(()=>strike(mobile,false,{activations:[{id:mobile,type:"slashing",amount:4,follow:true}]}),/Reazione/);
+  await commit(strike(mobile));
+});
+
 test("BD6a · uno stile dal terzo, niente cumulo con un secondo stile uguale",()=>{
   const duel=SWORD_STYLE+"-duellare",off=SWORD_STYLE+"-combattere-con-due-armi";
   const card={...profile(3),classFeaturesConfigured:true,enabledClassFeatureIds:[SWORD_STYLE]};

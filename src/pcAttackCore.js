@@ -19,7 +19,7 @@ import { PROTECTORS } from "./ancestralGuardian.js";
 import { WOLF_TRIP, wolfSizeBlocker } from "./totemWarrior.js";
 import { invocationRuleId } from "./warlockOptions.js";
 import { majestyAttempt } from "./bardPresence.js";
-import { FLOURISH, MASTER, bladeActionMode, bladeSpeed } from "./bardSwords.js";
+import { GUARD, SLASH, MOBILE_BLADE, flourishError, FLOURISH, MASTER, bladeActionMode, bladeSpeed } from "./bardSwords.js";
 import { PERFORMANCE } from "./bardSongs.js";
 import { beguileEnds, replaceBrambles, weakenedWeapon } from "./arcaneArrow.js";
 import { markTrigger, renewMark, cavalierOpportunity } from "./cavalier.js";
@@ -1175,7 +1175,7 @@ function activationBlocker(activation, { attack, sourceItem, targetItem, turn, u
   if (limit && turn && uses.some((use) => use.riderId === pcAttackActivationLimitKey(activation)))
     return activation.groupLimit ? `Già usato in questo turno (${activation.groupLabel}).` : "Già usato in questo turno.";
   const empty = resources.find((entry) => !entry.unlimited && entry.current !== null && entry.current < entry.amount);
-  if (activation.id===WAILS && hasEffectiveCondition(conditionInstancesOf(sourceItem),"Accecato"))
+  if ([SLASH,WAILS].includes(activation.id) && hasEffectiveCondition(conditionInstancesOf(sourceItem),"Accecato"))
     return "Devi vedere la seconda creatura.";
   if (empty && !(activation.id===WAILS && carryingTrinket(sourceItem.metadata?.[META_KEY]))) return `${empty.name}: nessun uso rimasto.`;
   // A pill follows the card's activation rules: its parent feature, no second copy on the same creature.
@@ -1260,6 +1260,8 @@ function activationOptionsFor(attack, { masterDice = [], monkMode = "", sourceIt
     const rollBonus = pcAttackActivationRollBonus(activation, card);
     return {
       id: activation.id, label: pcAttackActivationLabel(activation),
+      ...(base.id===MOBILE_BLADE ? {canFollow:!!turn && !planReactionSpend({casterId:sourceItem.id,
+        conditions:sourceMeta.conditions,initiativeState:turnState}).alreadyUsed} : {}),
       ...(master ? {master:true,masterDie,paidDice:pcAttackActivationDice(base,card),
         canPay:activationResources(base,card,state).every(r=>r.unlimited || r.current===null || r.current>=r.amount)} : {}),
       ...(activation.id===WAILS ? {companion:getEnabledClassFeatureIds(card).has(COMPANION),
@@ -1883,6 +1885,7 @@ export function pcAttackPreview({
     if (option.types.length && !option.types.includes(activation.type)) return `${option.label}: scegli il tipo di danno.`;
     if (option.secondary && !activation.secondaryTargetId) return `${option.label}: scegli la seconda creatura.`;
     if (option.id===MORTAL_BULWARK && !(total>0)) return "Baluardo dei Mortali richiede danni al bersaglio.";
+    if (flourishError(option,activation,outcome)) return flourishError(option,activation,outcome);
     if (wailsError(option,activation)) return wailsError(option,activation);
     if (infectionError(activation)) return infectionError(activation);
     if ((option.damage || option.secondary) && !validAmount(activation.amount)) return `Inserisci il danno di ${option.label}.`;
@@ -2437,6 +2440,11 @@ export function buildPcAttackMutation({
   const otherReaction=!!readiedHold || !!weaponCantrip || activationPlan.chosen.some(a=>getPcAttackActivation(a.id)?.requires?.reaction);
   const opportunity=cavalierOpportunity({sourceItem,targetItem,attack,outcome,turnState,vigilant,useReaction,otherReaction});
   if (opportunity.length) causality.cavalier=opportunity.map(op=>op.options.effectId);
+  if (activationPlan.follow) {
+    const reaction=planReactionSpend({casterId:sourceItem.id,conditions:sourceMeta.conditions,initiativeState:turnState});
+    if (otherReaction || useReaction || !reaction.applies || reaction.alreadyUsed) throw new Error("Reazione non disponibile.");
+    opportunity.push(...reaction.operations);
+  }
   if (avenger) {
     const reaction=planReactionSpend({casterId:sourceItem.id,conditions:sourceMeta.conditions,initiativeState:turnState});
     if (!useReaction || vigilant || otherReaction || hasReadiedAction(sourceMeta.conditions) || reaction.alreadyUsed ||
@@ -2631,6 +2639,8 @@ export function buildPcAttackMutation({
             ? rageActivityFields(sourceItem.id,sourceMeta,turnState) : {}),
           ...((naturalAttack(attack.id) || stroke?.legend) && !featureStateChanged ? {[CLASS_FEATURE_STATE_FIELD]:{mode:"assert",
             expected:bossMetadataSnapshot(sourceMeta, CLASS_FEATURE_STATE_FIELD)}} : {}),
+          ...(activationPlan.follow || activationPlan.chosen.some(a=>a.id===SLASH) ? {conditions:{
+            mode:"assert",expected:bossMetadataSnapshot(sourceMeta,"conditions")}} : {}),
           ...(activationPlan.phantomTrinkets ? {phantomTrinkets:{mode:"set",
             expected:bossMetadataSnapshot(sourceMeta,"phantomTrinkets"),value:activationPlan.phantomTrinkets}} : {}),
           // The resources the activations spent and their active instances: the field the card's activation writes.
@@ -2778,6 +2788,7 @@ function planPcAttackActivations({ requests = [], monkMode = "", attack, outcome
     const activation = alternate ? {...base,cost:alternate} : payTrinket || option?.masterDie ? {...base,cost:[]} : base?.id===HARM ? mercyActivation(base,card,monkMode) : base;
     if (!activation || !option) throw new Error("Attivazione non disponibile per questo attaccante: riapri l'attacco.");
     if (!option.available) throw new Error(`${option.label}: ${option.reason} Riapri l'attacco.`);
+    if (flourishError(option,request,outcome)) throw new Error(flourishError(option,request,outcome));
     if (wailsError(option,request)) throw new Error(wailsError(option,request));
     if (payTrinket) {
       result.phantomTrinkets=soulTrinkets(sourceMeta).filter(t=>t.id!==request.trinketId);
@@ -2840,6 +2851,11 @@ function planPcAttackActivations({ requests = [], monkMode = "", attack, outcome
       if (!plan.ok) throw new Error(`${option.label}: ${activationPlanReason(plan)} Riapri l'attacco.`);
       state = plan.state;
       for (const instance of classFeatureConditionInstancesForActivation(feature, plan.instance, sourceName, card.characterBuild)) {
+        if (option.id===GUARD) {
+          const bonus=Number(request.amount);
+          instance.mechanics={...instance.mechanics,armorClass:{bonus}};
+          instance.displayLabel="Virtuosismo Difensivo · CA +"+bonus;
+        }
         if (option.id===BEGUILE && request.allyId) {
           const ally=tempHpItems.find(i=>i.id===request.allyId);
           instance.mechanics={...instance.mechanics,charmedBy:ally.id};
@@ -2860,7 +2876,11 @@ function planPcAttackActivations({ requests = [], monkMode = "", attack, outcome
     if (applies && effect?.kind === "condition" && !(effect.label===GRAPPLED_CONDITION && pcAttackTargetConditionImmune(targetItem,GRAPPLED_CONDITION))) result.conditions.push({ condition: effect.label, featureId: activation.id,
       ...(effect.expiry ? { expiry: { ...effect.expiry } } : {}) });
     if (applies && effect?.kind === "note") {
-      if (pushingAttack(option.id) && request.pushMeters) {
+      if (option.id===MOBILE_BLADE) {
+        result.follow=request.follow===true;
+        if(request.pushMeters) result.notes.push("Virtuosismo Mobile · spinta di "+request.pushMeters+" m.");
+        if(result.follow) result.notes.push("Virtuosismo Mobile · reazione per seguire il bersaglio.");
+      } else if (pushingAttack(option.id) && request.pushMeters) {
         if (![1.5,3,4.5].includes(request.pushMeters)) throw new Error("Spinta fino a 4,5 m.");
         result.notes.push(option.label+" · spinta di "+request.pushMeters+" m.");
       } else if (option.id === OPEN_HAND && request.pushMeters) {

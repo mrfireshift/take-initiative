@@ -5,6 +5,7 @@ import { TWIST } from "./rangerHunterDefense.js";
 import { currentInitiativeTurnKey } from "./turnBoundaryCore.js";
 import { classFeatureTargetWithinRange } from "./classFeatureCore.js";
 import { spellAreaGridCells } from "./spellAreaPlacementCore.js";
+import { MOBILE_BLADE, SLASH, mobileDistances } from "./bardSwords.js";
 import { WAILS, wailsInRange } from "./phantom.js";
 import { STRIKE } from "./psiWarrior.js";
 import { coordinated, storm, checkAnimalStrike } from "./revisedAnimalTurn.js";
@@ -516,6 +517,12 @@ export function createPcAttackRuntime({
           if (!Number.isFinite(meters) || meters>(melee?1.5:18))
             throw new Error("Lama Psichica · serve un bersaglio entro "+(melee?"1,5 m.":"18 m."));
         }
+        if (request.activations?.some(entry=>entry.id===SLASH)) {
+          const [dpi,scale]=await Promise.all([api.scene.grid.getDpi(),api.scene.grid.getScale()]);
+          if (!scope.isCurrent()) throw new Error("Scena cambiata. Riapri l’attacco.");
+          const distance=reactionDistanceFunction({dpi,scale,squares:true})(scope.item,secondaryItem);
+          if (distance!==null && distance>1.5) throw new Error("Scegli una seconda creatura entro 1,5 m dal Bardo.");
+        }
         if (request.activations?.some(entry=>entry.id===WAILS)) {
           const [dpi,scale]=await Promise.all([api.scene.grid.getDpi(),api.scene.grid.getScale()]);
           if (!scope.isCurrent()) throw new Error("Scena cambiata. Riapri l’attacco.");
@@ -539,11 +546,14 @@ export function createPcAttackRuntime({
           }
         }
         const hand=request.activations?.find(entry=>(pushingAttack(entry.id) || entry.id===OPEN_HAND && entry.choice==="push") && entry.saveOutcome==="failed");
-        const meters=hand?.pushMeters || request.activations?.find(entry=>entry.id===REPELLING)?.pushMeters;
+        const mobile=request.activations?.find(entry=>entry.id===MOBILE_BLADE && entry.pushMeters);
+        if(mobile && hand?.pushMeters) throw new Error("Risolvi una delle due spinte a mano.");
+        const meters=mobile?.pushMeters || hand?.pushMeters || request.activations?.find(entry=>entry.id===REPELLING)?.pushMeters;
         if(meters) {
           const [dpi,scale]=await Promise.all([api.scene.grid.getDpi(),api.scene.grid.getScale()]);
           if(!scope.isCurrent()) throw new Error("Scena cambiata. Riapri l’attacco.");
-          const move=hand ? pushAway({source:scope.item,target:targetItem,meters,dpi,scale},4.5)
+          const move=mobile ? pushAway({source:scope.item,target:targetItem,meters,dpi,scale},mobileDistances(Number(mobile.amount)).at(-1))
+            : hand ? pushAway({source:scope.item,target:targetItem,meters,dpi,scale},4.5)
             : repellingMove({source:scope.item,target:targetItem,meters,dpi,scale,activations:plan.causality.activations});
           if(move) {
             plan.options.sideEffects=[...(plan.options.sideEffects || []),{...move,operationId:attackInstanceId}];

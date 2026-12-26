@@ -135,11 +135,11 @@ const BASE_ACTIVATIONS = Object.freeze([
   Object.freeze({ id: "bardo-collegio-delle-spade-virtuosismo-della-lama-virtuosismo-tagliente", group: "virtuosismo",
     groupLabel: "un Virtuosismo per turno", groupLimit: ONCE_PER_OWN_TURN, dice: BARDIC_DIE, type: "weapon",
     cost: Object.freeze([Object.freeze({ poolId: "bardo-ispirazione-bardica-usi", amount: 1 })]),
-    secondary: Object.freeze({ targetDamage: true, note: "entro 1,5 m dal bardo" }) }),
+    secondary: Object.freeze({ targetDamage: true, note: "visibile entro 1,5 m dal Bardo" }) }),
   Object.freeze({ id: "bardo-collegio-delle-spade-virtuosismo-della-lama-virtuosismo-mobile", group: "virtuosismo",
     groupLabel: "un Virtuosismo per turno", groupLimit: ONCE_PER_OWN_TURN, dice: BARDIC_DIE, type: "weapon",
     cost: Object.freeze([Object.freeze({ poolId: "bardo-ispirazione-bardica-usi", amount: 1 })]),
-    effect: Object.freeze({ note: "Spinto di 1,5 m più il risultato del dado; il bardo può seguirlo con la reazione." }) }),
+    effect: Object.freeze({ note: "Controlla il percorso. Con la reazione seguilo fino alla velocità a piedi e termina entro 1,5 m da lui." }) }),
   // Barbarian: while raging.
   Object.freeze({ id: "barbaro-cammino-del-guardiano-ancestrale-protettori-ancestrali", anyAttack:true, effect: Object.freeze({ pill: true }),
     limit: ONCE_PER_OWN_TURN, requires: Object.freeze({ activeFeatureId: "barbaro-ira" }) }),

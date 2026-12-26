@@ -194,6 +194,7 @@ import { companionSave, COMPANION as RANGER_COMPANION, TRAINING as BEAST_TRAININ
 import { monkBonusPlan } from "./monkTurn.js";
 import { creatureCanReact } from "./reactionCandidatesCore.js";
 import { oathCapstone, fifthSlot, legendReaction } from "./paladinCapstone.js";
+import { GUARD as SWORD_GUARD } from "./bardSwords.js";
 import { COMBAT_INSPIRATION, COUNTERCHARM, MANTLE, MAJESTY, UNBREAKABLE, PERFORMANCE, performanceNote } from "./bardSongs.js";
 import { countercharmBlocker, inspirationBlocker, SUPERIOR_INSPIRATION, superiorInspiration } from "./bardInspiration.js";
 import { VIGILANT } from "./paladinWatchers.js";
@@ -4685,6 +4686,8 @@ function renderClassFeatures() {
             appendFeatureControl(classFeatureButton("Affila","Tocca l’arma. Il bonus dura un minuto e sostituisce il precedente.",
               ()=>activateClassFeature({sourceId:item.id,featureId:feature.id,weaponId:weapon.value,value:Number(cost.value)}),
               "Lama affilata.",!weapon.value || !cost.value));
+          } else if (feature.id===SWORD_GUARD) {
+            // Si risolve sul colpo con arma in Attacchi.
           } else if (feature.id === PARRY) {
             const note=document.createElement("small");
             note.textContent="Scegli l’arma impugnata nella console durante il colpo senz’armi. Se la lasci, termina la Parata.";

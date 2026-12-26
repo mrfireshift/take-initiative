@@ -52,7 +52,7 @@ La [prova di progressione](../../test/bardProgression.test.js) verifica l’acce
 | BD5d | Completato | Incanto. Maestà Inviolabile e TS di Carisma. |
 | BD6a | Completato | Spade. Stili, Attacco Extra e movimento. |
 | BD6b | Completato | Spade. Limite per turno e Virtuosismo del Maestro. |
-| BD6c | Aperto | Spade. Virtuosismo Difensivo, Mobile e Tagliente. |
+| BD6c | Completato | Spade. Virtuosismo Difensivo, Mobile e Tagliente. |
 | BD7 | Aperto | Sussurri. Danni, condizioni e informazioni riservate. |
 | BD8 | Aperto | Le tre opzioni di Tasha e il Collegio della Creazione. |
 | BD9 | Aperto | Eloquenza. Conservazione e trasmissione del dado, reazioni, usi e slot. |
@@ -153,3 +153,11 @@ Nel proprio turno l’azione Attacco dà 3 m in più a piedi anche su un mancato
 Dal 14° nelle Spade il dado proposto è 1d6 gratuito. Se rimane Ispirazione si può scegliere il dado ordinario nella stessa riga. Cambiare dado azzera il danno inserito. La conferma ricontrolla il privilegio e la spesa, anche sul Difensivo che crea un effetto personale.
 
 [Prove di turno, spesa e Annulla](../../test/bardSwords.test.js). Suite e build sulle due versioni. Confronto nel VTT di Spade 14, Eloquenza 15/Guerriero 5 e Ladro 11/Mago 9. Verificati cambio del dado, danni e riserva intatta con il Maestro.
+
+## BD6c · Effetti delle Spade
+
+- **Difensivo**. Il dado inserito aumenta anche la CA fino all’inizio del turno seguente. La console ne tiene conto contro il Bardo. La scheda non offre una seconda attivazione.
+- **Tagliente**. Un solo tiro determina il danno aggiuntivo al bersaglio e il danno a un’altra creatura. La console verifica 1,5 m dal Bardo e l’accecamento. Il GM conferma la visibilità scegliendo la creatura, anche in assenza di una misura valida.
+- **Mobile**. Scelta la spinta, la pedina si allontana in linea retta fino a 1,5 m più 30 cm per punto del dado. Le opzioni comprendono le caselle intere e il massimo esatto, con possibilità di spingere a mano. Solo «Segui» spende la reazione. Il giocatore sceglie il percorso entro la velocità a piedi e termina in uno spazio libero entro 1,5 m dal bersaglio.
+
+[Prove di CA e reazione](../../test/bardSwords.test.js) e [prove di spinta, distanza, danni e Annulla](../../test/pcAttackExecutionIntegration.test.js). Suite e build sulle due versioni. Confronto nel VTT di Spade 14, Eloquenza 15/Guerriero 5 e Ladro 11/Mago 9. Verificati la spinta, i PF e «Segui» nel VTT.
