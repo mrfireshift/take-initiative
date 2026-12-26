@@ -79,7 +79,7 @@ Suddividere i lotti in parti verificabili quando una meccanica coinvolge più fl
 | CH8c | Completato | Tomba. Salvare i Morenti. |
 | CH8d | Completato | Tomba. Massimo delle cure a 0 PF. |
 | CH8e | Completato | Tomba. Occhi della Tomba. |
-| CH8f | Aperto | Tomba. Verso la Tomba sugli attacchi. |
+| CH8f | Completato | Tomba. Verso la Tomba sugli attacchi. |
 | CH8g | Aperto | Tomba. Verifica delle magie e delle descrizioni. |
 | CH8h | Aperto | Tomba. Sentinella alla Porta della Morte. |
 | CH8i | Aperto | Tomba. Custode delle Anime. |
@@ -305,3 +305,9 @@ Il pannello sostituisce i dadi con il massimo nel titolo della cura a 0 PF. Il t
 L’azione consuma un uso (modificatore di Saggezza, minimo uno, riposo lungo) e dura fino alla fine del prossimo turno. Il DM può aggiornare da scheda e console le posizioni entro 18 m. Il rapporto esclude le protezioni dalla divinazione registrate e lascia al tavolo copertura totale, tipi ignoti e protezioni esterne.
 
 [Prove di dominio](../../test/clericGrave.test.js), suite e build delle due versioni. Nel VTT verificati il consumo e la posizione del non morto senza nome né immondo vicino.
+
+## CH8f · Verso la Tomba
+
+L’azione di Incanalare richiede un’altra creatura visibile entro 9 m. Accecato la impedisce. La maledizione scade alla fine del prossimo turno del Chierico. Nelle console degli attacchi, il primo colpo del Chierico o di un alleato applica la vulnerabilità ai tipi di danno del colpo, anche su un critico. Il calcolo conserva immunità, resistenze e priorità dei modificatori. L’effetto termina anche se il danno è zero. Un mancato, un TS e un attaccante ostile lo conservano.
+
+[Prove di attacco](../../test/clericPath.test.js), suite e build delle due versioni. Nel VTT verificati 5 danni taglienti diventati 10 e fine dell’effetto.

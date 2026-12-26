@@ -1,6 +1,6 @@
 // Damage-type defenses stored in the Actor Profile (initiativeCard.damageDefenses).
 // Pure data + arithmetic: no SDK, no metadata writes.
-import { FORGE_SAINT } from "./clericOptions.js";
+import { GRAVE_PATH, graveSide, FORGE_SAINT } from "./clericOptions.js";
 import { PROTECTORS } from "./ancestralGuardian.js";
 import { scaledQuickHPAmount } from "./quickHpCore.js";
 import { classFeatureEffectPlan, sanitizeCharacterBuild } from "./classFeatureCore.js";
@@ -207,11 +207,29 @@ export function protectedByAncestors(attacker,target,metaKey) {
     c.effectId===PROTECTORS && c.sourceId && c.sourceId!==target.id);
 }
 
+function graveCurses(attacker,target,metaKey) {
+  if (!attacker?.id) return [];
+  const side=graveSide(attacker.metadata?.[metaKey]?.attitude);
+  return activeConditionInstances(target,metaKey).filter(c=>c.effectId===GRAVE_PATH && c.sourceId &&
+    (c.sourceId===attacker.id || (side && side===c.mechanics?.graveSide)));
+}
+export const graveAttack=(attacker,target,key)=>graveCurses(attacker,target,key).length>0;
+export function graveHit(attacker,target,key,outcome) {
+  if (!["hit","critical"].includes(outcome)) return [];
+  const removals=graveCurses(attacker,target,key).map(c=>({itemId:target.id,instanceId:c.id}));
+  return removals.length ? [{type:"condition:remove-instances",removals}] : [];
+}
+
 export function attackDefensesFor(defenses,attacker,target,metaKey,bypassedPhysical=[],source=attacker) {
-  if (!protectedByAncestors(attacker,target,metaKey) && !emissaryProtects(target,source)) return defenses;
-  // A magic weapon can bypass a monster's physical immunity, never the spirits' resistance.
-  const base=bypassedPhysical.length ? {...defenses,immunities:(defenses.immunities || []).filter(t=>!bypassedPhysical.includes(t))} : defenses;
-  return mergeDamageDefenses(base,SPELL_DAMAGE_RESISTANCE);
+  const ward=protectedByAncestors(attacker,target,metaKey) || emissaryProtects(target,source);
+  const cursed=graveAttack(attacker,target,metaKey);
+  if (!ward && !cursed) return defenses;
+  // Bypass only the original nonmagical defenses, before adding effects of this attack.
+  const keep=t=>!bypassedPhysical.includes(t);
+  const base=bypassedPhysical.length ? {...defenses,immunities:(defenses.immunities || []).filter(keep),
+    resistances:(defenses.resistances || []).filter(keep)} : defenses;
+  return mergeDamageDefenses(base,ward ? SPELL_DAMAGE_RESISTANCE : {},
+    cursed ? {vulnerabilities:DAMAGE_TYPES.map(t=>t.id)} : {});
 }
 
 // The defenses against a spell's damage: a creature that resists spells resists every type, unless it is immune.

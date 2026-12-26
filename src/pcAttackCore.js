@@ -56,7 +56,7 @@ import { bossDefendedDamage, bossDefenseCounts } from "./bossActionsViewCore.js"
 import { getSpellDefinition, getSpellEffects, getSpellSummaryParts } from "./spells-srd.js";
 import { catalogSpellApplicationOperations } from "./spellLifecycleOperationsCore.js";
 import { spellEffectThemeFor } from "./spellColorCore.js";
-import { DAMAGE_TYPES, attackDefensesFor, protectedByAncestors, actorHasEvasion, creatureConditionImmunities, damageDefenseCount, damageDefenseFor, damageDefenseTag, damageDefensesForItem, damageTypeLabel, evasionFactor,
+import { DAMAGE_TYPES, graveAttack, graveHit, attackDefensesFor, protectedByAncestors, actorHasEvasion, creatureConditionImmunities, damageDefenseCount, damageDefenseFor, damageDefenseTag, damageDefensesForItem, damageTypeLabel, evasionFactor,
   markNonmagicalDefenses, nonmagicalDefenseMarkerForItem, relevantDamageDefenses, withSpellDamageResistance,
   featResistanceBypassForItem, withResistanceBypass, HEAVY_ARMOR_DEFENSE, HEAVY_ARMOR_MASTER_NAME, heavyArmorInputs,
   heavyArmorMasterForItem } from "./damageDefensesCore.js";
@@ -1821,7 +1821,7 @@ export function pcAttackPreview({
   // Lot F7-2: the resistances the attacker's feats ignore, unless the GM applied them again (reappliedDefenses).
   const attackBypass = pcAttackResistanceBypass(sourceItem, pcAttackSpellDamage(attack));
   const attackSource=pcAttackOutcomesFor(attack).includes("miss")?sourceItem:null;
-  const protectedHit=emissaryProtects(targetItem,sourceItem) || protectedByAncestors(attackSource,targetItem,META_KEY);
+  const protectedHit=graveAttack(attackSource,targetItem,META_KEY) || emissaryProtects(targetItem,sourceItem) || protectedByAncestors(attackSource,targetItem,META_KEY);
   const bypassedPhysical=pcAttackMagicIgnoredDefenses(attack,targetItem,reappliedDefenses);
   const effectiveDefenses=protectedHit ? attackDefensesFor(profileDefenses,attackSource,targetItem,META_KEY,bypassedPhysical,sourceItem) : profileDefenses;
   const rawAttackDefenses = pcAttackDefensesAgainst(attack, effectiveDefenses, targetItem);
@@ -2257,7 +2257,7 @@ export function buildPcAttackMutation({
     ignoredTypes: ignoredDefenses }) : null;
   const defendedInputs = heavy?.inputs || inputs;
   const attackSource=pcAttackOutcomesFor(attack).includes("miss")?sourceItem:null;
-  const protectedHit=emissaryProtects(targetItem,sourceItem) || protectedByAncestors(attackSource,targetItem,META_KEY);
+  const protectedHit=graveAttack(attackSource,targetItem,META_KEY) || emissaryProtects(targetItem,sourceItem) || protectedByAncestors(attackSource,targetItem,META_KEY);
   const bypassedPhysical=pcAttackMagicIgnoredDefenses(attack,targetItem,reappliedDefenses);
   const damageComponents = [...defendedComponents(components, defendedInputs, factor, targetItem,
     protectedHit ? ignoredDefenses : [...ignoredDefenses,...bypassedPhysical],
@@ -2679,6 +2679,7 @@ export function buildPcAttackMutation({
         expectedHP: bossMetadataSnapshot(sourceHpMeta, "hp"), expectedHPMax: bossMetadataSnapshot(sourceHpMeta, "hpMax"),
       }] : []),
     ]) }] : []), ...(canStrike?strike.operations:[]), ...opportunity, ...markReady, ...strikeRemoval, ...conditionOperations, ...hitPlan.operations,
+    ...graveHit(attackSource,targetItem,META_KEY,outcome),
     ...(pcAttackOutcomesFor(attack).includes("miss") ? hunterDefenseOperations(sourceItem,targetItem,appliedAt,outcome,attackInstanceId) : []),
     ...(conditionOperations.length || hitPlan.operations.length ? [{ type: "condition:automate", subjectIds: [targetItem.id] }] : []), ...cantripOperations,
     ...(activationPlan.removals || []), ...activationPillOperations, ...biteBonusOperations, ...(noOpportunity ? [noOpportunity.operation] : []),

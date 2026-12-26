@@ -7,7 +7,7 @@ import { createMonsterActionContext } from "./monsterActionContextCore.js";
 import { bossActionUsageAvailability, consumeBossActionUsage, bossActionUsageSummary } from "./bossActionUsageCore.js";
 import { currentInitiativeTurnKey } from "./turnBoundaryCore.js";
 import { SPELL_BOARD_TOKEN_META_KEY } from "./spellBoardTokenCore.js";
-import { attackDefensesFor, componentDamageAfterDefense, damageDefenseFor, damageDefensesForItem, mergeDamageDefenses, profileDamageDefensesForItem,
+import { graveHit, attackDefensesFor, componentDamageAfterDefense, damageDefenseFor, damageDefensesForItem, mergeDamageDefenses, profileDamageDefensesForItem,
   EVASION_DEFENSE, evasionAppliesTo, evasionFactor, evasionForItem, withResistanceBypass, withSpellDamageResistance,
   HEAVY_ARMOR_MASTER_NAME, heavyArmorInputs } from "./damageDefensesCore.js";
 import { guardianDamage, adjustForDamageReactions, damageReactionAppliesTo, defenseWithReactionResistance } from "./damageReactionCore.js";
@@ -478,6 +478,7 @@ export function buildBossActionMutation({
         hpIntent:{mode:"heal",amount:drain.healing.requested,eventId:`${actionInstanceId}:drain`},
         expectedHP:bossMetadataSnapshot(sourceMeta,"hp"),expectedHPMax:bossMetadataSnapshot(sourceMeta,"hpMax")}]:[]),
     ]}] : []),...conditionOperations,
+    ...graveHit(attack?sourceItem:null,targetItem,META_KEY,recordedOutcome),
     ...(attack?hunterDefenseOperations(sourceItem,targetItem,appliedAt,recordedOutcome,actionInstanceId):[]),
     ...(consumedMarks.length?[{type:"condition:remove-instances",targetIds:[targetItem.id],removals:consumedMarks.map((instanceId)=>({itemId:targetItem.id,instanceId}))}]:[]),
     ...(secrets.length?[{type:"condition:remove-instances",targetIds:[targetItem.id],removals:secrets.map(({itemId,instanceId})=>({itemId,instanceId}))}]:[]),
@@ -962,6 +963,7 @@ export function buildBossActionGroupAttackMutation({
     changes,causality,manualText:action.manualText || "",
     damageComponents:causalTargets.map((target)=>({targetId:target.id,components:target.damageComponents})),
     operations:[...(hpUpdates.length ? [{type:"hp:set",updates:hpUpdates}] : []),
+      ...targets.flatMap(target=>graveHit(sourceItem,target,META_KEY,outcomes[target.id])),
       ...targets.flatMap(target=>hunterDefenseOperations(sourceItem,target,bossConditionAppliedAt(turnState),outcomes[target.id],actionInstanceId))],
     options:{
       commandId:actionInstanceId,correlationId:actionInstanceId,sourceId:sourceItem.id,

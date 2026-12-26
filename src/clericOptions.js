@@ -16,6 +16,10 @@ export const warPriestPool={id:WAR_PRIEST+"-usi",name:"Sacerdote di Guerra",
   owner:{classId:"chierico"},capacity:{type:"formula",expression:"max(1, modificatore_saggezza)",class_id:"chierico"},
   refresh:[{event:"riposo_lungo",amount:"massimo"}]};
 
+export const GRAVE_PATH="chierico-dominio-della-tomba-incanalare-divinita-verso-la-tomba";
+export function graveSide(attitude) {
+  return ["pc","ally"].includes(attitude) ? "party" : attitude==="enemy" ? "enemy" : "";
+}
 export const GRAVE_EYES="chierico-dominio-della-tomba-occhi-della-tomba";
 export const graveEyesPool={...warPriestPool,id:GRAVE_EYES+"-usi",name:"Occhi della Tomba"};
 export const MORTALITY="chierico-dominio-della-tomba-cerchio-di-mortalita";
@@ -82,6 +86,7 @@ export function clericFeature(feature) {
     description:"Quando infliggi danni da fulmine a una creatura di taglia Grande o inferiore puoi spingerla fino a 3 m lontano da te."};
   if (feature.id===FORGE_BLESSING) return {...feature,quickActionEligible:false,
     description:"Al termine del riposo lungo tocca un’armatura o un’arma semplice o da guerra non magica. Seleziona il portatore, oppure te stesso senza selezione. L’oggetto diventa magico fino al tuo prossimo riposo lungo o alla tua morte."};
+  if (feature.id===GRAVE_PATH) return {...feature,description:"Maledici una creatura visibile entro 9 m fino alla fine del tuo prossimo turno. Il primo attacco tuo o di un alleato che la colpisce la rende vulnerabile a tutti i danni di quell’attacco e termina la maledizione."};
   if (feature.id===GRAVE_EYES) {
     const detail="Fino alla fine del tuo prossimo turno percepisci la posizione dei non morti entro 18 m. Escludi chi ha copertura totale o protezione dalla divinazione.";
     return {...feature,description:detail,activation:{primary:"azione"},automationLevel:"assistita",trackingMode:"active",
