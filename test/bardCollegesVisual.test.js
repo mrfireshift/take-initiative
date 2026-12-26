@@ -219,6 +219,12 @@ test("Creazione Animata acts on the object selected within 9 m, never on the Bar
   assert.deepEqual([events[0].targetIds, clips(events[0])], [["chair"], ["f-voice-B", "f-animate-B", "f-dance-B"]]);
   assert.deepEqual(meta("chair").conditions.instances.map((entry) => entry.condition), ["Creazione Animata"]);
   assert.deepEqual(meta("maker").conditions?.instances || [], []);
+  const animation=instances("maker").find(i=>i.featureId===ANIMATING);
+  assert.equal(meta("chair").hp,85);
+  await deactivateClassFeature("maker",animation.instanceId);
+  await until(()=>events.some(e=>e.mode==="end" && e.lifecycleId===animation.instanceId),"chair");
+  assert.equal(meta("chair").hp,40);
+  assert.ok(!meta("chair").conditions?.instances?.some(i=>i.effectId===ANIMATING));
   scene.metadata[ID+"/state"].current = 3;
   rested("maker");
 });

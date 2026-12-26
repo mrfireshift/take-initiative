@@ -1,4 +1,5 @@
 import { wardBlocks } from "./paladinWard.js";
+import { ANIMATE_ITEM } from "./bardOptions.js";
 import { UNBREAKABLE } from "./bardSongs.js";
 import { STORM } from "./runeKnight.js";
 import { astralForm } from "./monkOptions.js";
@@ -2208,6 +2209,11 @@ export function buildEffectsMutationPlan(items = [], operations = [], options = 
 
   const changes = [];
   for (const [id, state] of states) {
+    // At 0 HP a Bard may still be alive. Only actual death ends the object's animation.
+    if (state.conditions.some(c=>c.effectId===ANIMATE_ITEM)) {
+      state.conditions=state.conditions.filter(c=>c.effectId!==ANIMATE_ITEM ||
+        !hasEffectiveCondition(states.get(c.sourceId)?.conditions || [],"Morto"));
+    }
     const before = original.get(id);
     if (state.conditions.some(c=>astralForm(c.effectId) || c.effectId===STORM || c.effectId===UNBREAKABLE) && !sameValue(before.conditions,state.conditions)
       && (hasEffectiveCondition(state.conditions,"Incapacitato") || hasEffectiveCondition(state.conditions,"Morto"))) {

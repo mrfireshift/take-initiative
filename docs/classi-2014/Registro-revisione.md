@@ -19,7 +19,7 @@ Confrontare il catalogo con PHB 2014, Xanathar e Tasha distinguendo opzioni, ver
 | Ladro | [L0–L10](Completamento-Ladro.md) conclusi. Nove archetipi e 180 profili verificati. |
 | Ranger | [R0–R12](Completamento-Ranger.md) conclusi. Verificati 7 archetipi, 84 voci e 140 profili. |
 | Paladino | [P0–P10](Completamento-Paladino.md) conclusi. Sette giuramenti, 62 voci, 70 concessioni di incantesimi e 140 profili verificati. |
-| Bardo | [BD0–BD8d](Completamento-Bardo.md) conclusi. Verificati privilegi comuni, Sapienza, Valore, Incanto, Spade, Sussurri, opzioni di Tasha e costi delle creazioni. Prossimo lotto BD8e, statistiche e PF dell’Oggetto Danzante. |
+| Bardo | [BD0–BD8e](Completamento-Bardo.md) conclusi. Verificati privilegi comuni, Sapienza, Valore, Incanto, Spade, Sussurri, opzioni di Tasha, creazioni e forma dell’Oggetto Danzante. Prossimo lotto BD8f, iniziativa. |
 | Chierico | Verificare domini, Incanalare Divinità, distruzione dei non morti e riposi. |
 | Druido | Verificare Forma Selvatica, circoli e recuperi. |
 | Stregone | Verificare conversioni di slot e varianti di Metamagia al lancio. |
@@ -28,6 +28,8 @@ Confrontare il catalogo con PHB 2014, Xanathar e Tasha distinguendo opzioni, ver
 Le righe indicano da dove partire. Per ciascuna classe estendere il controllo a tutti i suoi privilegi e sottoclassi.
 
 ## Dubbi da risolvere insieme a fine revisione
+
+- **Bardo, BD8e · PF dell’Oggetto Danzante**. Terminata l’animazione a 0 PF, il testo non indica danni residui sull’oggetto inerte. Si possono sottrarre gli eccessi come per Metamorfosi o ripristinare i PF iniziali. Raccomando il ripristino, lasciando al GM l’eventuale distruzione dell’oggetto. Non serve un nuovo comando. Per scambiare i PF la pedina deve già avere PF e massimo, come per le altre forme.
 
 - **Bardo, BD8c · Crescendo Creativo**. Il limite complessivo può lasciare in vita parte di una creazione precedente. Tracciare ogni oggetto richiederebbe un inventario e decisioni sulla mappa. Raccomando una scadenza per azione e la scelta degli oggetti al tavolo. Quando l’intero gruppo sparisce in anticipo il GM chiude la relativa voce in Attive. Nessuna pedina esistente viene eliminata.
 

@@ -4145,10 +4145,15 @@ export async function activateClassFeature({
   if (feature.id===ANIMATE_ITEM) {
     const object=currentById.get(resolvedTargetIds[0]);
     const data=object?.metadata?.[META_KEY];
+    const actor=sourceItem.metadata[META_KEY]?.actorProfileId || profile.actorProfileId;
+    if (actor && actor===(data?.actorProfileId || data?.initiativeCard?.actorProfileId))
+      throw new Error("L’oggetto condivide il profilo del Bardo. Scegli una pedina indipendente.");
     const shared=object && await OBR.scene.items.getItems(i=>i.metadata?.[META_KEY]?.sharedHpSourceId===object.id);
     if (!object || data?.initiativeCard?.characterBuild?.length || data?.sharedHpSourceId || shared.length ||
       conditionInstancesForMeta(data).some(c=>c.active!==false && c.effectId===ANIMATE_ITEM && c.sourceId!==sourceId))
       throw new Error("Scegli una pedina libera per l’oggetto da animare.");
+    const {animateObject}=await import("./bardDancingItem.js");
+    animateObject(instancesByTarget[object.id]?.find(i=>i.effectId===ANIMATE_ITEM),profile,data);
   }
   const rangerReport=feature.id===HUNTER_SENSE
     ? await inspectDefenses(OBR,currentById.get(sourceId),currentById.get(resolvedTargetIds[0]),protectedTarget) : "";
@@ -4207,6 +4212,12 @@ export async function activateClassFeature({
       },
     },
   }];
+  if (feature.id===ANIMATE_ITEM) {
+    const id=resolvedTargetIds[0],meta=currentById.get(id).metadata?.[META_KEY] || {};
+    metadataPatches[0].fields.initiativeCard={mode:"assert",expected:metadataFieldExpectation(sourceItem.metadata[META_KEY],"initiativeCard")};
+    metadataPatches.push({id,fields:Object.fromEntries(["actorProfileId","initiativeCard","conditions","sharedHpSourceId"].map(field=>
+      [field,{mode:"assert",expected:metadataFieldExpectation(meta,field)}]))});
+  }
   if (feature.id===ANIMAL) {
     if (activeClassFeatureInstances(before,round).some(i=>i.featureId===ANIMAL))
       throw new Error("Termina il legame UA precedente prima di sostituire la bestia.");

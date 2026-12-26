@@ -30,6 +30,7 @@ export function creationUse(feature,card,daily,slots,level,pact) {
 }
 
 export function creationFeature(feature) {
+  if (feature.id===ANIMATE_ITEM) return {...feature,description:"Anima per un’ora un oggetto non magico entro 9 m, al massimo Grande, non indossato né trasportato. Scegli la sua pedina. Termina a 0 PF, alla tua morte o quando animi un altro oggetto. Dopo il primo uso spendi uno slot di almeno 3° livello."};
   if (feature.id===CREATE_ITEM) return {...feature,trackingMode:"active",
     description:"Crea su un sostegno adeguato entro 3 m un oggetto non magico di valore fino a 20 mo per livello da Bardo. Taglia massima Media, Grande dal 6°, Enorme dal 14°. Dura un numero di ore pari al bonus di competenza. Un nuovo uso sostituisce il precedente. Crescendo modifica valore e quantità. Dopo il primo uso spendi uno slot di almeno 2° livello."};
   if (feature.id===CRESCENDO) return {...feature,activation:{primary:"passiva"},

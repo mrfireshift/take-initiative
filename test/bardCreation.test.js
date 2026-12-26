@@ -1,6 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {reset,cleanup,token,meta,sdk,history} from "../test-support/sharedHpHarness.js";
+import {activeTransformation,transformedCardView} from "../src/transformationFormsCore.js";
+import {transformationSpellApplications} from "../src/transformationSpellsCore.js";
+import {spellGrantedActionsForItem} from "../src/spellGrantedActionsCore.js";
+import {reset,cleanup,token,meta,sdk,history,items,apply} from "../test-support/sharedHpHarness.js";
 import {currentSceneEpoch} from "../src/sceneEpoch.js";
 import {ID} from "../src/constants.js";
 import {ANIMATE_ITEM,CREATION,CREATE_ITEM,CRESCENDO} from "../src/bardOptions.js";
@@ -26,6 +29,69 @@ const undo=async()=>history.undoHistoryThrough((await history.getHistoryEntries(
 
 const animate=(id,params)=>activateClassFeature({sourceId:"b",featureId:ANIMATE_ITEM,targetIds:[id],...params});
 const dancing=id=>meta(id).conditions?.instances?.find(i=>i.effectId===ANIMATE_ITEM);
+
+test("BD8e · una copia della stessa identità non spende azione o uso",async()=>{
+  await setup(6);
+  meta("b").actorProfileId=meta("a").actorProfileId="actor_Alessia";
+  await assert.rejects(animate("a"),/profilo del Bardo/);
+  assert.ok(!state()?.resources?.[ANIMATE_ITEM+"-usi"]);
+  assert.ok(!meta("b").pcAttackState);
+  meta("a").actorProfileId="actor_Sedia";
+  await animate("a");
+  assert.equal(meta("a").hp,40);
+});
+
+test("BD8e · statistiche e Schianto con livelli da Bardo e competenza totale",async()=>{
+  await setup(6,[{classId:"mago",level:11}]);
+  meta("b").initiativeCard.spellAttackBonus=18;
+  await animate("a");
+  const item=items.find(i=>i.id==="a");
+  const form=activeTransformation(meta("a"));
+  assert.deepEqual([meta("a").hp,meta("a").hpMax],[40,40]);
+  const view=transformedCardView({},form);
+  assert.deepEqual([view.armorClass,view.abilityModifiers.str,view.abilityModifiers.int],[16,4,-3]);
+  assert.deepEqual(form.form.speeds,{walk:9,fly:9});
+  assert.equal(form.form.hover,true);
+  const [slam]=spellGrantedActionsForItem(item);
+  assert.deepEqual([slam.attackBonus,slam.components[0].formula,slam.components[0].type],[9,"1d10+6","force"]);
+  assert.deepEqual(dancing("a").mechanics.damageDefenses.immunities,["poison","psychic"]);
+  assert.match(transformationSpellApplications({spellId:"polymorph",items,takenIds:["a"]}).errors[0],/Immutabile/);
+  await apply([{type:"condition:add",targetIds:["a"],conditionName:"Spaventato"}]);
+  assert.ok(!meta("a").conditions.instances.some(i=>i.condition==="Spaventato"));
+  await turn(2);
+  await animate("second",{slotLevel:3});
+  assert.deepEqual([meta("a").hp,meta("a").hpMax],[300,400]);
+  assert.equal(activeTransformation(meta("a")),null);
+  assert.equal(meta("second").hp,40);
+});
+
+test("BD8e · fine a zero senza riporto del danno e Annulla",async()=>{
+  await setup(6);
+  await animate("a");
+  const result=await apply([{type:"hp:set",updates:[{itemId:"a",hp:0,hpMax:40,hpIntent:{mode:"damage",amount:53,eventId:"slam"}}]}]);
+  assert.equal(result.status,"applied");
+  assert.ok(!dancing("a"));
+  assert.deepEqual([meta("a").hp,meta("a").hpMax],[300,400]);
+  assert.ok(!state().instances.some(i=>i.featureId===ANIMATE_ITEM));
+  await undo();
+  assert.ok(dancing("a"));
+  assert.equal(meta("a").hp,40);
+  assert.ok(state().instances.some(i=>i.featureId===ANIMATE_ITEM));
+});
+
+test("BD8e · l’incapacità del Bardo non termina l’animazione, la morte sì",async()=>{
+  await setup(6);
+  await animate("a");
+  const add=conditionName=>apply([{type:"condition:add",conditionName,targetIds:["b"]}]);
+  await add("Stordito");
+  assert.ok(dancing("a"));
+  await add("Morto");
+  assert.ok(!dancing("a"));
+  assert.deepEqual([meta("a").hp,meta("a").hpMax],[300,400]);
+  await undo();
+  assert.equal(meta("a").hp,40);
+  assert.ok(dancing("a"));
+});
 
 test("BD8d · azione, una sola pedina per un’ora e sostituzione reversibile con slot almeno di 3°",async()=>{
   await setup(6);

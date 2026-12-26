@@ -7,6 +7,7 @@
 // (Aid, Harm, Heroes' Feast) move the stash, never the form's HP (G33). Nothing here reads or writes the scene: the
 // coordinator, the area panel, the rest and the memory put these values in their own writes. Light on purpose (no
 // 5eTools, no catalogs): the background and the memory load it.
+import { ANIMATE_ITEM } from "./bardOptions.js";
 import { quickHPStateOf } from "./quickHpCore.js";
 import { planMaxHpChange } from "./maxHpModifierCore.js";
 
@@ -94,6 +95,7 @@ export function transformationHpPill(conditions) {
 // The creature's own HP while in a form (the memory keeps these, §5.8), or null outside a form.
 export function transformationStashForMeta(meta) {
   const pill = transformationHpPill(meta?.conditions);
+  if (pill?.effectId===ANIMATE_ITEM) return {...transformationStashOf(pill),dancingItem:true};
   return pill ? transformationStashOf(pill) : null;
 }
 
@@ -151,6 +153,8 @@ export function planTransformationRevert({ itemId = "", meta = {}, hpAfter, dama
   const pill = transformationHpPill(meta?.conditions);
   const stash = pill ? transformationStashOf(pill) : null;
   if (!stash) return null;
+  if (pill.effectId===ANIMATE_ITEM) return {instanceId:pill.id,stash,excess:0,hp:stash.hp,hpMax:stash.hpMax,
+    record:record(itemId,"Creazione Animata termina. L’oggetto torna inanimato.")};
   const formHp = quickHPStateOf(meta).hp;
   const excess = instantDeath ? stash.hp : Math.max(0, Math.floor(Number(damageToHp) || 0) - formHp);
   const hp = Math.max(0, stash.hp - excess);
@@ -219,6 +223,7 @@ export function transformationRevertedChange({ itemId = "", meta = {}, change = 
  */
 export function transformationPreviewReturn({ stash = null, change = null } = {}) {
   if (!stash || change?.mode !== "damage" || !(Number(change.afterHP) <= 0)) return null;
+  if (stash.dancingItem) return {before:stash.hp,after:stash.hp,hpMax:stash.hpMax,text:"l’oggetto torna inanimato"};
   const reached = Math.max(0, Math.floor(Number(change.requested) || 0) - Math.max(0, Math.floor(Number(change.absorbedByTempHp) || 0)));
   const excess = Math.max(0, reached - Math.max(0, Math.floor(Number(change.hp) || 0)));
   const after = Math.max(0, stash.hp - excess);

@@ -60,8 +60,9 @@ La [prova di progressione](../../test/bardProgression.test.js) verifica l’acce
 | BD8b | Completato | Creazione. Granello di Potenziale. |
 | BD8c | Completato | Creazione. Compimento e Crescendo Creativo. |
 | BD8d | Completato | Creazione Animata. Azione, slot, portata e sostituzione. |
-| BD8e | Aperto | Oggetto Danzante. Statistiche, PF e fine dell’effetto. |
-| BD8f | Aperto | Oggetto Danzante. Iniziativa, ordini e Danza. |
+| BD8e | Completato | Oggetto Danzante. Statistiche, PF e fine dell’effetto. |
+| BD8f | Aperto | Oggetto Danzante. Iniziativa subito dopo il Bardo. |
+| BD8g | Aperto | Oggetto Danzante. Ordini, Schivata e Danza. |
 | BD9 | Aperto | Eloquenza. Conservazione e trasmissione del dado, reazioni, usi e slot. |
 | BD10 | Aperto | Audit esteso, controlli delle due versioni, profili, dubbi e registro comune. |
 
@@ -224,3 +225,11 @@ Posizione su un sostegno valido entro 3 m, valore, taglia, quantità ed eventual
 Il GM sceglie la pedina dell’oggetto non magico entro 9 m. Verifica al tavolo che sia al massimo Grande e che nessuno lo indossi o trasporti. La conferma impegna l’azione e l’uso gratuito per riposo lungo, poi uno slot a scelta dal 3° livello, anche del Patto. Sono esclusi il Bardo, altri personaggi con livelli, gruppi con PF condivisi e gli oggetti già animati da un altro Bardo.
 
 Resta un solo oggetto animato per Bardo, per un’ora. Una nuova animazione chiude la precedente anche cambiando bersaglio. Un unico Annulla ripristina la condizione precedente e il costo. [Prove](../../test/bardCreation.test.js) di azione, selezione, sostituzione, costo e annullamento. Suite e build sulle due versioni. Nel VTT verificati dalla scheda l’oggetto in mappa, la durata, l’azione e gli slot dal 3° al 7° del Bardo di 14°.
+
+## BD8e · Oggetto Danzante
+
+La condizione sull’oggetto usa la forma temporanea. Mantiene l’immagine e la taglia della pedina. CA 16, costrutto, 10 + 5 PF per livello da Bardo, cammino e volo con fluttuazione 9 m, caratteristiche proprie, immunità a veleno e psichico, fascino, paura, avvelenamento e indebolimento. Forma Immutabile esclude le trasformazioni dal pannello incantesimi. Schianto di Forza usa il bonus agli attacchi con incantesimi del Bardo e infligge 1d10 + competenza. Portata 1,5 m e visibilità da verificare al tavolo.
+
+Usare una pedina libera con PF e massimo iniziali impostati e identità distinta da quella del Bardo. La conferma blocca i duplicati dello stesso profilo e verifica che la scheda non sia cambiata. Lo scambio di PF segue i limiti delle forme del plugin. Lo stato originale torna alla fine, a 0 PF dell’oggetto o alla morte del Bardo, senza trasferire all’oggetto inerte danni in eccesso. Il Bardo privo di sensi può essere ancora vivo.
+
+[Prove di statistiche, difese e Annulla](../../test/bardCreation.test.js) e [rimozione dell’animazione](../../test/bardCollegesVisual.test.js). Suite e build sulle due versioni. Nel VTT verificati 80 PF per Creazione 14, CA e recuperabilità degli 8 PF della pedina originale.
