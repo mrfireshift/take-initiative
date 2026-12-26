@@ -1,11 +1,14 @@
 import { test, mock } from "node:test";
 import assert from "node:assert/strict";
-let added=[],selected=[],seq=0,role="GM",assertAtSend;
+let added=[],selected=[],seq=0,role="GM",assertAtSend,factions=[],beforeUpdate;
 const at={x:75,y:75,scene:"board",floor:"ground"};
 const sdk={
   player:{getRole:async()=>role,select:async ids=>{selected=ids;}},
   scene:{isReady:async()=>true,grid:{getDpi:async()=>150,snapPosition:async p=>p},
-    items:{getItems:async()=>[],addItems:async items=>{assertAtSend?.();added.push(items);}}},
+    items:{
+      getItems:async pred=>added.flat().filter(pred),
+      updateItems:async(ids,fn)=>{beforeUpdate?.();const targets=added.flat().filter(item=>ids.includes(item.id));if(targets.length)fn(targets);},
+      addItems:async items=>{assertAtSend?.();added.push(items);}}},
   onReady(){},
 };
 function buildImage(image,grid) {
@@ -23,6 +26,7 @@ const plan={party:4,source:"section",digest:"edition",base:"secret-base-id",inde
 }))};
 mock.module("@owlbear-rodeo/sdk",{exports:{default:sdk,buildLabel(){},buildText(){},buildImage,buildPath(){},buildShape(){},Command:class {}}});
 mock.module("../src/adventure/bestiary.js",{exports:{catalog:async()=>profiles,resolveModel:async m=>m}});
+mock.module("../src/factionRegistry.js",{exports:{rememberFactionForIds:async(ids,attitude)=>factions.push([ids,attitude])}});
 const {deploy}=await import("../src/adventure/deploy.js");
 const {ACTOR_META_KEY}=await import("../src/actorIdentityCore.js");
 const base={id:"source",digest:"secret-base-id",title:"STORIA_PRIVATA"};
@@ -76,4 +80,103 @@ test("se cambia piano, ruolo, versione, bozza o manca la scrittura privata non v
   app.edit=async(id,fn)=>{fn({plan});current={...at,floor:"loft"};};
   await assert.rejects(send,/piano/);
   assert.equal(added.length,0);
+});
+
+test("in iniziativa entrano solo i nemici appena posati, indipendentemente da selezione, note, PF e riserve",async()=>{
+  added=[];factions=[];assertAtSend=null;
+  const card={plan};
+  let where=at;
+  const app={where:async()=>where,edit:async(id,fn)=>fn(card)};
+  const first=await deploy(app,base,section,plan,false,at);
+  const targets=added[0];
+  where={...at,floor:"loft"};
+  await assert.rejects(deploy(app,base,section,plan,false,where),/già inviato/);
+  where=at;
+  await deploy(app,base,section,plan,true,at);
+  Object.assign(targets[0].metadata[ACTOR_META_KEY],{hp:10,initiative:16,conditions:["prone"]});
+  await first.addEnemies();
+  const meta=targets[0].metadata[ACTOR_META_KEY];
+  assert.equal(added[1][0].metadata[ACTOR_META_KEY].inInitiative,undefined);
+  assert.equal(meta.initiative,16);
+  assert.equal(meta.hp,10);
+  assert.deepEqual(meta.conditions,["prone"]);
+  assert.equal(meta.inInitiative,true);
+  assert.equal(targets[1].metadata[ACTOR_META_KEY].initiative,10);
+  assert.deepEqual(factions,[[targets.map(m=>m.id),"enemy"]]);
+  await assert.rejects(first.addEnemies(),/cambiato/);
+});
+
+test("ruolo, piano, identità, sparizione o legame ai PF altrui annullano l’intero invio al tracker",async()=>{
+  const mods=[
+    (m)=>{m.actorProfileId="substitute";},
+    (m)=>{m.attitude="pc";},
+    (m)=>{m.sharedHpSourceId="other";m.sharedHpExcludeFromInitiative=true;},
+    ()=>added[0].pop(),
+    ()=>{added.length=0;},
+    ()=>{added[0][1].visible=false;},
+  ];
+  for (const change of [...mods,"role","floor"]) {
+    added=[];factions=[];assertAtSend=null;
+    let where=at;
+    const app={where:async()=>where,edit:async(id,fn)=>fn({plan})};
+    const result=await deploy(app,base,section,plan,false,at);
+    if (change==="role") role="PLAYER";
+    else if (change==="floor") where={...at,floor:"other"};
+    else beforeUpdate=()=>change(added[0][1].metadata[ACTOR_META_KEY]);
+    await assert.rejects(result.addEnemies(),/cambiato/);
+    assert.equal(added[0]?.[0].metadata[ACTOR_META_KEY].initiative,undefined);
+    assert.equal(factions.length,0);
+    beforeUpdate=null;role="GM";
+  }
+});
+
+test("una riserva senza modello non impedisce la prima posa",async()=>{
+  added=[];assertAtSend=null;
+  const draft=structuredClone(plan);
+  draft.rows[1].key="";
+  const app={where:async()=>at,edit:async(id,fn)=>fn({plan:draft})};
+  await deploy(app,base,section,draft,false,at);
+  await assert.rejects(deploy(app,base,section,draft,true,at),/modello/);
+  assert.equal(added.length,1);
+});
+
+test("l’ingombro della singola bozza non modifica il modello e le note del modello non vengono pubblicate",async()=>{
+  added=[];assertAtSend=null;
+  const draft=structuredClone(plan);
+  draft.rows[0].size="medium";
+  const app={where:async()=>at,edit:async(id,fn)=>fn({plan:draft})};
+  await deploy(app,base,section,draft,false,at);
+  assert.equal(added[0][0].scale.x,1);
+  assert.equal(profiles[0].card.monster.tokenSize,"large");
+  assert.doesNotMatch(JSON.stringify(added),/NOTA_PRIVATA/);
+  draft.rows[0].size="__proto__";
+  await assert.rejects(deploy(app,base,section,draft,false,at),/dimensione/);
+});
+
+test("l’ingombro della singola bozza non modifica il modello e le note del modello non vengono pubblicate",async()=>{
+  added=[];assertAtSend=null;
+  const draft=structuredClone(plan);
+  draft.rows[0].size="medium";
+  const app={where:async()=>at,edit:async(id,fn)=>fn({plan:draft})};
+  await deploy(app,base,section,draft,false,at);
+  assert.equal(added[0][0].scale.x,1);
+  assert.equal(profiles[0].card.monster.tokenSize,"large");
+  assert.doesNotMatch(JSON.stringify(added),/NOTA_PRIVATA/);
+  draft.rows[0].size="__proto__";
+  await assert.rejects(deploy(app,base,section,draft,false,at),/dimensione/);
+});
+
+test("il comando del menu conserva il filtro dei legami e si ferma al cambio di scena",async()=>{
+  const {addInitiativeItems}=await import("../src/addInitiativeItems.js");
+  const pair=[{id:"a",metadata:{}},{id:"b",metadata:{[ACTOR_META_KEY]:{sharedHpSourceId:"a",sharedHpExcludeFromInitiative:true}}}];
+  added=[pair];factions=[];
+  assert.equal(await addInitiativeItems(["a","b"],"ally",{isCurrent:()=>true}),true);
+  assert.equal(pair[0].metadata[ACTOR_META_KEY].attitude,"ally");
+  assert.equal(pair[1].metadata[ACTOR_META_KEY].inInitiative,undefined);
+  let ready=true;
+  beforeUpdate=()=>{ready=false;};
+  assert.equal(await addInitiativeItems(["a","b"],"enemy",{isCurrent:()=>ready}),false);
+  assert.equal(pair[0].metadata[ACTOR_META_KEY].attitude,"ally");
+  assert.equal(factions.length,1);
+  beforeUpdate=null;
 });

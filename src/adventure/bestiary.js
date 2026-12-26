@@ -27,6 +27,7 @@ export async function catalog() {
   const {pool,monsters}=fiveToolsCollection(inputs,{allow2024});
   const list=[];
   for(const record of stored) {
+    if (record.archived) continue;
     list.push({...record,key:"d:"+record.key,stamp:sourceHash(JSON.stringify([record.card,record.portrait]))});
   }
   for(const monster of monsters) {
@@ -55,6 +56,7 @@ export async function resolveModel(m) {
 }
 
 export async function statblock(m) {
+  if (Object.hasOwn(m,"sheetText")) return m.sheetText ? monsterStatblockTextView(m.sheetText) : null;
   if (!m.manual) return loader.view(m.ref,{fromArchive:true,revision:m.stamp});
   const {monster}=m.convert();
   return monster && monsterStatblockTextView(monsterStatblockTextRecord({ref:m.ref,name:m.name,fiveTools:monster}));

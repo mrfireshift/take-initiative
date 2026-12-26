@@ -1,7 +1,12 @@
 import { fold, codesIn } from "./import.js";
+import { noteTarget } from "./references.js";
+import { mentions } from "./topicCore.js";
+import { openTopic } from "./topics.js";
+import { showSource } from "./sources.js";
 import { candidates, choose, decision, search, linkSections } from "./workspace.js";
 import { passages, reading, contextBefore, availableReadings, joinedReadings } from "./reading.js";
 import { customize, includeDialog } from "./customReading.js";
+import { setStar, markPassage, highlights } from "./markers.js";
 import { el, button, tool, row, hint, status, dialog, dismiss } from "./ui.js";
 
 const kinds = {read:"Da leggere", combat:"Incontro", secret:"Segreto · GM", stats:"Statistiche", reference:"Rimando",
@@ -17,7 +22,7 @@ function marked(node, text, query) {
   node.append(text.slice(at));
 }
 
-function paragraph(app,section,block) {
+function paragraph(app,section,block,raw=block.text) {
   const {ws}=app;
   const text=el("div","prose");
   const words=new Map();
@@ -25,10 +30,11 @@ function paragraph(app,section,block) {
     const link=ws.targets.get(section.book.id+"/"+ref.to);
     if (link && link.id!==section.id) words.set(ref.label,{link});
   }
+  for (const ref of block.links??[]) words.set(ref.label,{link:noteTarget(ws.references,section,ref),term:ref.title});
   for (const c of block.creatures ?? []) words.set(c.label,{creature:c});
-  for (const code of codesIn(block.text)) {
+  for (const code of codesIn(raw)) {
     const link=ws.codes.get(section.book.id+"/"+code);
-    const matches=link ? [link] : ws.current.filter(r=>r.book.enabled && r.code===code);
+    const matches=link ? [link] : ws.references.codes.get(code)??[];
     if (matches.length===1 && matches[0].id!==section.id) words.set(code,{link:matches[0]});
     else if (matches.length>1) words.set(code,{});
   }
@@ -36,44 +42,111 @@ function paragraph(app,section,block) {
   const pieces=[];
   for (const [label,target] of words) {
     if (!label || pieces.length>200) continue;
-    for (const {start:pos,end} of passages(block.text,label,15)) {
-      if (!/[\p{L}\d]/u.test((block.text[pos-1]??"")+(block.text[end]??""))) pieces.push({pos,label:block.text.slice(pos,end),target});
+    for (const {start:pos,end} of passages(raw,label,15)) {
+      if (!/[\p{L}\d]/u.test((raw[pos-1]??"")+(raw[end]??""))) pieces.push({pos,label:raw.slice(pos,end),target});
     }
   }
   let offset=0;
   for (const {pos,label,target} of pieces.sort((a,b)=>a.pos-b.pos||b.label.length-a.label.length)) {
     if (pos<offset) continue;
-    marked(text,block.text.slice(offset,pos),app.query);
+    marked(text,raw.slice(offset,pos),app.query);
     const {link,creature}=target;
     const inline=button("",()=>{
       if (link) app.navigate(link);
       else if (creature && app.creature) return app.creature(section,creature,section.blocks.indexOf(block));
-      else app.find(creature?.name ?? label);
+      else app.find(target.term??creature?.name??label);
     },creature?"inline creature":"inline","",link?.title ?? (creature?"Creatura · "+creature.name:"Cerca rimando"));
     marked(inline,label,app.query);
     text.append(inline);
     offset=pos+label.length;
   }
-  marked(text,block.text.slice(offset),app.query);
+  marked(text,raw.slice(offset),app.query);
   return text;
 }
 
-function renderTable(lines) {
+function renderTable(lines,cell) {
   const table=el("table");
   let heading=true;
   for (const line of lines) {
     const cells=line.trim().replace(/^\||\|$/g,"").split("|");
     if (cells.every(s=>/^[-:\s]+$/.test(s))) continue;
-    table.append(el("tr","",...cells.map(c=>el(heading?"th":"td","",c.trim()))));
+    table.append(el("tr","",...cells.map(c=>el(heading?"th":"td","",cell(c.trim())))));
     heading=false;
   }
   return el("div","grid-wrap",table);
+}
+
+function printBlock(app,section,block,part) {
+  const {text,kind}=block;
+  const fragment=str=>paragraph(app,section,block,str);
+  if (kind==="table") part.append(renderTable(text.split("\n"),fragment));
+  else if (text.startsWith("|") || text.includes("\n|")) {
+    let rows=[];
+    const table=()=>{ if (rows.length) part.append(renderTable(rows,fragment)); rows=[]; };
+    for (const line of text.split("\n")) {
+      if (line.startsWith("|")) rows.push(line);
+      else {table();if (line.trim()) part.append(fragment(line));}
+    }
+    table();
+  } else part.append(fragment(text));
+}
+
+function editMark(app,base,source,index,mark) {
+  const field=el("input");
+  field.maxLength=100;
+  field.value=mark?.label || source.blocks[index].text.split("\n")[0].slice(0,60);
+  const save=button("Salva richiamo",async()=>{
+    await app.edit(base.id,c=>markPassage(c,base,source,index,field.value));
+    dismiss();status("Richiamo salvato · "+(base.code||base.title));
+  },"primary","bookmark");
+  const modal=dialog("Richiamo GM · "+(base.code||base.title),el("small","origin",origin(source)+" › "+source.title),
+    el("div","sample",source.blocks[index].text.slice(0,210)),el("label","field","Titolo breve",field),
+    hint("Si apre sopra il testo della sezione. Resta fuori dalla lettura ad alta voce."),
+    row(save,mark && button("Rimuovi",async()=>{await app.edit(base.id,c=>c.marks.splice(mark.number,1));dismiss();})));
+  modal.onkeydown=e=>{if(e.key==="Enter" && e.target===field){e.preventDefault();save.click();}};
+  field.focus();field.select();
+}
+
+function reminders(app,base,panel) {
+  const list=highlights(app.ws,base);
+  if (!list.length) return;
+  const strip=el("div","reminders");
+  for (const mark of list) {
+    const {source,index}=mark;
+    const open=()=>{
+      const block=source?.blocks[index];
+      const detail=el("div","card-details");
+      if (mark.active) printBlock(app,source,block,detail);
+      const jump=()=>{
+        dismiss();
+        if (base.id===source.id && decision(app.ws,base,"story").row.id===base.id) app.navigate(base);
+        else if (base.id===source.id) app.navigate(base,"compare");
+        else app.navigate(base,"compare",source.id);
+        const col=base.id===source.id ? panel : panel.querySelectorAll(".compare-column")[1];
+        if (mark.active) {
+          const target=col?.querySelector('[data-block="'+index+'"]');
+          if (target?.tagName==="DETAILS") target.open=true;
+          target?.scrollIntoView({block:"center"});
+          target?.classList.add("target");
+        }
+      };
+      dialog(mark.label,mark.active ? el("small","origin",origin(source)+" › "+source.title) :
+        hint("Richiamo sospeso. Verifica la fonte e l’edizione."),
+        mark.active && detail,row(
+          source?.book.enabled && !source.old && button(mark.active?"Vai al passaggio":"Verifica fonte",jump,"","book"),
+          mark.active ? button("Modifica",()=>editMark(app,base,source,index,mark),"","pen") :
+            button("Rimuovi",async()=>{await app.edit(base.id,c=>c.marks.splice(mark.number,1));dismiss();})));
+    };
+    strip.append(button(mark.label,open,mark.active?"":"alert","bookmark",mark.active?origin(source):"Richiamo sospeso"));
+  }
+  panel.append(strip);
 }
 
 function content(app,section,base,onlyRead=false,compare=false) {
   const node=el("article","content");
   const story=decision(app.ws,base,"story").row;
   const joins=joinedReadings(app.ws,base,story);
+  const marks=highlights(app.ws,base).filter(m=>m.active && m.id===section.id);
   const additions=after=>{
     if (compare) return;
     for (const join of joins.filter(j=>j.active && j.after===after)) {
@@ -102,11 +175,20 @@ function content(app,section,base,onlyRead=false,compare=false) {
     }
     const {text}=block;
     const kind=edit?"read":block.kind;
-    if (kind==="heading") {node.append(el("h3","subheading",text));continue;}
+    if (kind==="heading") {
+      const heading=el("h3","subheading",text);
+      heading.dataset.block=i;
+      node.append(heading);continue;
+    }
     const part=el(kind==="stats"?"details":"section","block "+kind+(edit?" custom":""));
     part.dataset.block=i;
     if (kinds[kind]) part.append(el(kind==="stats"?"summary":"strong","tag",edit?.skip?"Escluso dalla lettura":
       edit?"La mia lettura":kinds[kind]));
+    if (!onlyRead && !base.old && !section.old && !edit && !["figure","reference","read"].includes(kind)) {
+      const mark=marks.find(m=>m.index===i);
+      part.append(tool("bookmark",mark?"Modifica richiamo":"Fissa un richiamo GM",
+        ()=>editMark(app,base,section,i,mark),"mark-button"+(mark?" saved":"")));
+    }
     if (!compare && !section.old && ["read","quote","story","list"].includes(kind)) {
       part.append(tool("pen",kind==="read"?"Adatta la lettura":"Segna come testo da leggere",()=>customize(app,section,i),"adapt"));
     }
@@ -114,14 +196,7 @@ function content(app,section,base,onlyRead=false,compare=false) {
     if (edit) {
       if (edit.text) {const own=el("div","prose");marked(own,edit.text,app.query);part.append(own);}
       if (!onlyRead) part.append(el("details","original",el("summary","","Originale · "+origin(section)),paragraph(app,section,block)));
-    } else if (kind==="table") part.append(renderTable(text.split("\n")));
-    else if (text.includes("\n|")) {
-      for (const fragment of text.split(/((?:^|\n)(?:\|[^\n]*(?:\n(?=\|)|(?=\n|$)))+)/)) {
-        if (!fragment.trim()) continue;
-        part.append(fragment.trim().startsWith("|")?renderTable(fragment.trim().split("\n")):
-          paragraph(app,section,{...block,text:fragment.trim()}));
-      }
-    } else part.append(paragraph(app,section,block));
+    } else printBlock(app,section,block,part);
     if (kind==="read" && compare && section.id!==story.id) {
       const joined=joins.find(j=>j.active && j.id===section.id && j.index===i);
       part.append(button(joined?"Nella lettura":"Aggiungi alla lettura",()=>includeDialog(app,base,story,section,i,joined),
@@ -198,7 +273,7 @@ function compare(app,base,other) {
     return head;
   }
   const link=matches.find(m=>m.row.id===target.id);
-  if (matches.length) {
+  if (matches.length>1 || matches[0] && matches[0].row.id!==target.id) {
     const options=el("div","alternatives");
     for (const m of matches) options.append(button(m.row.title,()=>app.navigate(base,"compare",m.row.id,false),
       target.id===m.row.id?"active":"","",m.reason+" · "+origin(m.row)));
@@ -227,8 +302,19 @@ function compare(app,base,other) {
       pick.setAttribute("aria-pressed",String(active));
       actions.append(pick);
     }
+    actions.append(tool("book","Vedi fonte originale",()=>showSource(ws,section),"source-open"));
+    const body=content(app,section,base,false,true);
+    body.tabIndex=0;
+    body.setAttribute("aria-label",origin(section)+" · "+section.title);
     const col=el("div","compare-column",el("div","compare-heading",el("small","origin",origin(section)),
-      el("h3","",section.title),actions),content(app,section,base,false,true));
+      el("h3","",section.title),actions),body);
+    if (matchMedia("(max-width: 610px)").matches) {
+      actions.append(button(section===base?"Altra fonte":"Torna alla base",()=>{
+        const next=section===base?pair.lastElementChild:pair.firstElementChild;
+        next.scrollIntoView({block:"start"});
+        next.querySelector("article").focus({preventScroll:true});
+      },"","compare"));
+    }
     pair.append(col);
   }
   return el("div","comparison",head,pair);
@@ -242,7 +328,7 @@ export function reader(app,panel,base,location) {
   const prev=tool("prev","Sezione precedente",()=>app.navigate(step(-1)));
   const next=tool("next","Sezione successiva",()=>app.navigate(step(1)));
   prev.disabled=!step(-1);next.disabled=!step(1);
-  const star=tool("star",card.star?"Rimuovi dalla scaletta":"Aggiungi alla scaletta",()=>app.edit(base.id,c=>{c.star=!c.star;}),card.star?"saved":"");
+  const star=tool("star",card.star?"Rimuovi dalla scaletta":"Aggiungi alla scaletta",()=>app.edit(base.id,(_,d)=>setStar(d,base.id,!card.star)),card.star?"saved":"");
   const crumbs=el("div","crumbs");
   if (base.trail.length) {
     let before=base.index;
@@ -253,16 +339,23 @@ export function reader(app,panel,base,location) {
       if (parent) before=parent.index;
     }
   }
-  const heading=el("div","reader-head",row(el("small","origin grow",origin(base)),prev,next,star),
+  const heading=el("div","reader-head",row(button(origin(base),()=>showSource(ws,base),"origin grow source-title","book","Vedi fonte originale"),prev,next,star),
     crumbs,el("h2","",base.title));
   if (base.old) heading.append(hint("Edizione precedente · verifica il nuovo riferimento."));
   const tabs=el("nav","tabs");
   const tab=(view,text,glyph)=>button(text,()=>app.navigate(base,view),location.view===view?"active":"",glyph);
   tabs.append(tab("read","Leggi","book"));
+  const story=decision(ws,base,"story");
+  if (availableReadings(ws,story.row).length || card.inserts?.length || card.personal || location.view==="voice") {
+    const read=location.view==="voice";
+    const speak=tool("voice",read?"Mostra tutto":"Solo da leggere",()=>app.navigate(base,read?"read":"voice"),read?"active":"");
+    speak.setAttribute("aria-pressed",String(read));
+    tabs.append(speak);
+  }
   if (!base.old) tabs.append(tab("compare","Confronta"+(alternatives.length?" · "+alternatives.length:""),"compare"));
   tabs.append(button("Appunti",()=>notebook(app,base),"","pen"));
   if (app.map && !base.old) tabs.append(el("span","map-actions",
-    button(card.locations?.length ? "Localizza" : "Collega mappa",()=>app.map(base),"","pin"),
+    button(card.locations?.length ? card.locations.every(p=>p.review)?"Verifica punti":"Localizza" : "Collega mappa",()=>app.map(base),"","pin"),
     tool("more","Gestisci punti · "+(card.locations?.length??0),()=>app.locations(base),"manage-points")));
   if (app.encounter && !base.old) tabs.append(button(card.plan?"Incontro · "+card.plan.rows.reduce((n,r)=>n+(r.count||0),0):"Incontro",()=>app.encounter(base),"","swords"));
   panel.classList.toggle("comparing",location.view==="compare");
@@ -271,9 +364,21 @@ export function reader(app,panel,base,location) {
     panel.append(compare(app,base,location.other));
     return;
   }
-  const story=decision(ws,base,"story");
   const combat=decision(ws,base,"combat");
-  for (const [k,d] of [["Testo",story],["Incontro",combat]]) {
+  if (location.view==="voice") panel.append(row(el("strong","origin grow","Solo da leggere"),button("Mostra tutto",()=>app.navigate(base),"voice-toggle active","book")));
+  if (location.view!=="voice") reminders(app,base,panel);
+  if (location.view!=="voice" && ws.state.topics?.length) {
+    const strip=el("div","reminders related");
+    for (const topic of ws.state.topics) {
+      if ([...new Set([base,story.row,combat.row])].some(section=>mentions(ws,section,topic))) {
+        strip.append(button(topic.name,()=>openTopic(app,topic),"",topic.kind==="person"?"people":"book"));
+      }
+    }
+    if (strip.childElementCount) panel.append(strip);
+  }
+  const same=story.status==="chosen" && combat.status==="chosen" && story.row.id===combat.row.id;
+  const choices=location.view==="voice"?[["Testo",story]]:same?[["Testo e incontro",story]]:[["Testo",story],["Incontro",combat]];
+  for (const [k,d] of choices) {
     if (d.status==="review" || d.status==="suspended") panel.append(el("p","alert",k+" · "+(d.status==="review"?"Nuova edizione da verificare.":"Fonte sospesa.")+" Mostro la base."));
     else if (d.row.id!==base.id) panel.append(button(k+" · "+origin(d.row)+" › "+d.row.title,()=>app.navigate(base,"compare",d.row.id),"choice"));
   }
@@ -287,10 +392,6 @@ export function reader(app,panel,base,location) {
   if (alternatives.length && story.row===base && alternatives[0].row!==combat.row && location.view!=="voice") {
     const first=alternatives[0];
     panel.append(button(first.row.book.name+" · "+first.row.title,()=>app.navigate(base,"compare",first.row.id),"suggest","link",first.reason));
-  }
-  if (availableReadings(ws,story.row).length || card.inserts?.length || card.personal || location.view==="voice") {
-    const read=location.view==="voice";
-    panel.append(button(read?"Mostra tutto":"Solo da leggere",()=>app.navigate(base,read?"read":"voice"),"voice-toggle"+(read?" active":""),"voice"));
   }
   panel.append(content(app,story.row,base,location.view==="voice"));
   if (step(1)) panel.append(button("Avanti · "+step(1).title,()=>app.navigate(step(1)),"next","next"));

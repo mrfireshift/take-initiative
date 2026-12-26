@@ -30,8 +30,8 @@ La [prova dei giuramenti](../../test/paladinProgression.test.js) verifica 70 con
 | P6 | Completato | Antichi e Vendetta. Verificare i due usi di ogni giuramento, resistenze, reazioni, sopravvivenza e trasformazioni finali. |
 | P7 | Completato | Conquista e Redenzione, comprese le esclusioni individuali di Emissario di Redenzione. |
 | P8 | Completato | Opzioni di Tasha con adesione esplicita. Incantesimi aggiuntivi, stili, recupero slot e versatilità. |
-| P9 | In corso | Gloria e Sentinelle. Verificare PF temporanei, prove, velocità, iniziativa, TS, reazioni e forme finali. |
-| P10 | Aperto | Audit esteso, profili, importazione, riposi, annullamento e dubbi residui nel registro comune. |
+| P9 | Completato | Gloria e Sentinelle. Verificare PF temporanei, prove, velocità, iniziativa, TS, reazioni e forme finali. |
+| P10 | Completato | Audit esteso, profili, importazione, riposi, annullamento e dubbi residui nel registro comune. |
 
 ## P1a · Percezione del Divino
 
@@ -225,3 +225,30 @@ Il [privilegio di 7° livello](https://dnd5e.wikidot.com/paladin:watchers) indic
 Alla chiamata dell’iniziativa il Paladino sceglie chi beneficia insieme a lui del suo bonus di competenza. Il tracker riceve i totali già comprensivi del bonus. Il movimento successivo non modifica l’iniziativa. Rimossi i vecchi effetti continui che indicavano il bonus a tutti gli alleati nell’area, anche dopo il tiro.
 
 [Prove di sospensione e pulizia](../../test/classFeatureAuraCore.test.js) e [soglie del raggio](../../test/paladinOathsFeatureRuntime.test.js).
+
+## P9f · Punizione Solerte
+
+Dal 15°, la [reazione delle Sentinelle](https://dnd5e.wikidot.com/paladin:watchers) si risolve nella scheda. Il GM conferma che il Paladino o una creatura visibile entro 9 m ha superato un TS su Intelligenza, Saggezza o Carisma. Seleziona chi ha imposto il tiro, anche a distanza maggiore, e indica la somma dei due d8.
+
+Il sistema somma il modificatore di Carisma, applica le difese contro la forza e scala i PF temporanei prima dei PF. La reazione è spesa anche se il danno è nullo. Un solo Annulla ripristina la reazione e i PF. [Prove](../../test/paladinVigilant.test.js) e verifica nel VTT con due Paladini e un Ladro 11 / Mago 9.
+
+## P9g · Baluardo dei Mortali
+
+Il [privilegio di 20°](https://dnd5e.wikidot.com/paladin:watchers) attivo concede vista pura a 36 m. La console segnala il vantaggio contro aberrazioni, celestiali, elementali, folletti e immondi. Per tipi ignoti decide il tavolo.
+
+Su un tiro per colpire a segno che infligge danni, contro qualsiasi tipo, puoi imporre un TS su Carisma. Un successo protegge dall’esilio per 24 ore. Se la creatura fallisce, indica se viene esiliata o se è già sul piano natale. Il registro conserva l’esito insieme al colpo. Annulla ripristina insieme danni e condizioni.
+
+[Prova integrata](../../test/pcAttackExecutionIntegration.test.js). Nel VTT un elementale riceve il colpo, passa da 18 a 8 PF e diventa immune dopo il TS superato. Controllati anche raggio della vista pura, danni nulli, condizioni rimosse e costi di P9c.
+
+## P10 · verifica conclusiva
+
+| Fonte | Importate | Aggiunte | Meccaniche | Scelte | Ausili |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| PHB | 32 | 0 | 28 | 2 | 2 |
+| Xanathar | 12 | 0 | 10 | 2 | 0 |
+| Tasha | 12 | 6 | 14 | 3 | 1 |
+| Totale | 56 | 6 | 52 | 7 | 3 |
+
+Le 62 voci del catalogo comprendono anche le opzioni e i raggruppamenti di Incanalare Divinità. Le sei aggiunte di Tasha sono tre stili, la lista ampliata, Sfruttare il Potere Divino e la sostituzione dello stile. Le voci meccaniche includono sia effetti automatici sia risorse, durate e risoluzioni assistite. L’aura delle Sentinelle è un ausilio perché il totale di iniziativa viene dal tavolo.
+
+Eseguire `node scripts/audit-class2014.mjs paladino` e `npm run audit:phb`. Zero problemi nel catalogo esteso dei sette giuramenti e nei 4.277 confronti PHB. Il [test conclusivo](../../test/paladinCompletion.test.js) verifica 140 profili, inclusa l’importazione multiclasse e il passaggio da Sentinelle a Gloria e ritorno. [Progressione](../../test/paladinProgression.test.js), [opzioni](../../test/paladinOptions.test.js) e [privilegi di 20°](../../test/paladinCapstone.test.js) verificano le 70 concessioni dei giuramenti, le risorse e i riposi. Le decisioni affidate al tavolo sono raccolte nel [registro comune](Registro-revisione.md).

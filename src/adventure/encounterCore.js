@@ -70,21 +70,24 @@ export function validatePlan(plan) {
     short(plan.source) && short(plan.base) && short(plan.digest) && Number.isInteger(plan.index) && plan.index>=-1 &&
     Array.isArray(plan.rows) && plan.rows.length<=64 && plan.rows.every(r=>r && short(r.key) && short(r.stamp) &&
       short(r.name) && short(r.book) && typeof r.reserve==="boolean" &&
+      (r.size==null || ["tiny","small","medium","large","huge","gargantuan"].includes(r.size)) &&
       (r.count===null || Number.isInteger(r.count) && r.count>0 && r.count<=64));
 }
 
-export function planStatus(plan,base,section,models) {
+export function planStatus(plan,base,section,models,reserve=null) {
   const messages=[];
   if (!validatePlan(plan)) return ["Controlla quantità e dimensione del gruppo."];
   if (plan.base!==base || plan.source!==section.id || plan.digest!==section.digest)
     messages.push("La fonte o l’edizione è cambiata. Verifica la bozza prima della posa.");
-  for (const row of plan.rows) {
+  const members=plan.rows.filter(r=>reserve==null || r.reserve===reserve);
+  for (const row of members) {
     const model=models.find(m=>m.key===row.key);
     if (!model) messages.push("Scegli un modello per "+row.name+".");
     else if (model.stamp!==row.stamp) messages.push(model.name+" è cambiato in libreria. Verifica la scheda.");
     if (!row.count) messages.push("Indica il numero di "+row.name+".");
   }
-  if (plan.rows.reduce((n,r)=>n+(r.count||0),0)>64) messages.push("Posa al massimo 64 pedine per incontro.");
+  if ([true,false].some(part=>members.filter(r=>r.reserve===part).reduce((n,r)=>n+(r.count||0),0)>64))
+    messages.push("Posa al massimo 64 pedine per gruppo.");
   return [...new Set(messages)];
 }
 

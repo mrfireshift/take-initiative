@@ -14,6 +14,7 @@ const reasons={
   "ladro-pianificatore-manipolatore-intuitivo":"F1 · confronto",
   "monaco-via-del-kensei-affilare-la-lama":"B1 · arma mancante",
   "paladino-giuramento-di-devozione-incanalare-divinita-arma-consacrata":"B1 · arma mancante",
+  "paladino-giuramento-delle-sentinelle-punizione-solerte":"P9f · conferma del TS superato e somma dei 2d8",
   "ranger-signore-delle-bestie-compagno-del-ranger":"F2 · legame da configurare",
   "ranger-signore-delle-bestie-compagno-primordiale":"F2 · forma e nome",
   "warlock-arcanum-mistico":"A8 · scelta dell’Arcano mancante"

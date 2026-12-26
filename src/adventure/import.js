@@ -5,13 +5,25 @@ export const fold = value => String(value).normalize("NFD").replace(/\p{M}/gu, "
 export const roomCode = title => /^([a-z]{1,4}\d{1,4}[a-z]?)\b/i.exec(title)?.[1].toUpperCase() ?? "";
 export const codesIn = text => [...new Set(text.match(/\b[a-z]{1,4}\d{1,4}[a-z]?\b/gi)?.map(s => s.toUpperCase()))];
 
+// Never dereference a document URI. Treat note links as title hints. The
+// destination must be unambiguous in the local library to become a jump.
+const WIKI=/\[\[([^\]\n]{1,500})\]\]/g;
+function noteLink(value) {
+  const [target,alias]=value.split("|");
+  const hash=target.lastIndexOf("#");
+  const title=target.slice(hash+1).trim();
+  return {title,label:alias?.trim() || title,local:hash===0,volume:hash>0?target.slice(0,hash).trim():""};
+}
+
 function plain(value) {
   return String(value ?? "")
     .replace(/<(?:br|hr|\/p|\/tr|\/li|\/h\d)\b[^>]{0,512}>/gi, "\n")
     .replace(/<\/t[dh]>/gi, "  ").replace(/<\/?[a-z!][^>]{0,2048}>/gi, "")
-    .replace(/\[\[([^\]\n]{1,500})\]\]/g, (_, s) => s.split("|").at(-1))
+    .replace(WIKI, (_,s)=>noteLink(s).label)
     .replace(/!?\[([^\]\n]{1,500})\]\([^)\n]{1,2048}\)/g, "$1")
-    .replace(/\*{1,3}([^*\n]{1,1000})\*{1,3}/g, "$1")
+    .replace(/^\* +/gm, "• ")
+    .replace(/(?<![\p{L}\d*])(\*{1,3})(?!\s)([^*\n]{1,2000})(?<!\s)\1(?!\*)/gu,"$2")
+    .replace(/(?<![\p{L}\d_])(_{1,3})(?!\s)([^_\n]{1,2000})(?<!\s)\1(?![\p{L}\d_])/gu,"$2")
     .replace(/&(amp|quot|apos|nbsp|lt|gt|#39);/g, (_, k) => ({amp:"&", quot:'"', apos:"'", nbsp:" ", lt:"<", gt:">", "#39":"'"})[k])
     .split("\n").map(line=>line.trim()).join("\n").replace(/\n{3,}/g, "\n\n").trim();
 }
@@ -61,15 +73,36 @@ function collector() {
     if (!text) return;
     if (++count > 55000 || text.length > 200000) throw Error("Troppo testo in un blocco o nel documento.");
     if (!current) section("Introduzione", 1, {line:1});
-    current.blocks.push({text, kind:kind || classify(text), ...extra});
+    const links=String(raw).includes("[[")?[...String(raw).matchAll(WIKI)].map(m=>noteLink(m[1])).filter(l=>l.title && l.label):[];
+    current.blocks.push({text, kind:kind || classify(text), ...extra,...(links.length?{links}:{})});
   }
   return {section, block, result};
 }
 
+// Single pass, even with repeated unclosed tags. Keep physical line numbers.
+function inert(source) {
+  const tags=/<(\/?)(script|style|iframe)\b[^>]{0,2048}>/gi;
+  const parts=[];
+  let open="",start=0;
+  for (const match of source.matchAll(tags)) {
+    const tag=match[2].toLowerCase();
+    if (!open && !match[1]) {
+      parts.push(source.slice(start,match.index));
+      start=match.index;
+      open=tag;
+    } else if (open===tag && match[1]) {
+      const end=match.index+match[0].length;
+      parts.push(source.slice(start,end).replace(/[^\r\n]/g,""));
+      start=end;
+      open="";
+    }
+  }
+  if (!open) parts.push(source.slice(start));
+  return parts.join("");
+}
+
 function markdown(source, out) {
-  // Preserve the line numbers of excluded content. Inline tags become inert text too.
-  const lines = source.replace(/<(script|style|iframe)\b[^>]*>[\s\S]*?<\/\1\s*>/gi,
-    s => s.replace(/[^\n]/g, "")).split(/\r\n?|\n|\r/);
+  const lines = inert(source).split(/\r\n?|\n/);
   let i = 0;
   if (lines[0]?.trim() === "---") {
     const end = lines.indexOf("---", 1);
@@ -97,7 +130,8 @@ function markdown(source, out) {
       const mark = /^\[!([\w-]+)\][+-]?\s*/i.exec(quoted[0]);
       kind = mark ? callouts[mark[1].toLowerCase()] ?? "aside" : "quote";
       if (mark) quoted[0] = quoted[0].slice(mark[0].length);
-      const groups = kind === "combat" ? groupsOf(quoted.map(plain)) : [];
+      const groups = kind === "combat" || kind==="quote" ? groupsOf(quoted.map(plain)) : [];
+      if (groups.length) kind="combat";
       out.block(quoted.join("\n"), kind, {line, ...(groups.length ? {groups} : {})});
       continue;
     }
@@ -116,7 +150,8 @@ function markdown(source, out) {
         part.push(lines[i++].trim());
       }
     }
-    out.block(part.join("\n"), kind, {line});
+    const groups=!kind && part.some(s=>s.startsWith("|"))?groupsOf(part.map(plain)):[];
+    out.block(part.join("\n"), groups.length?"combat":kind, {line,...(groups.length?{groups}:{})});
   }
 }
 
@@ -151,7 +186,7 @@ function structured(source, out) {
     if (Array.isArray(value)) return value.map(v => inline(v, depth+1)).join(" ");
     return inline(value.entry ?? value.roll?.exact ?? value.entries ?? value.name, depth+1);
   };
-  function visit(node, depth, room = false, style, page) {
+  function visit(node, depth, room = false, style, page, pointer) {
     if (depth > 24) throw Error("Documento troppo annidato.");
     if (typeof node === "string" || typeof node === "number") {
       const {value, refs, creatures} = rich(node);
@@ -174,15 +209,30 @@ function structured(source, out) {
       return;
     }
     const separate = title && (depth === 1 || type === "section" || isRoom || (!room && (type === "entries" || node.title && !type)));
-    if (separate) out.section(title, depth, {native, page:number});
+    if (separate) out.section(title, depth, {native, page:number, pointer});
     else if (title) out.block(title, "heading", {native, page:number});
     const kind = ({__proto__:null,insetReadaloud:"read", inset:"aside", quote:"quote", list:"list", secret:"secret",
       read:"read", combat:"combat", statblock:"stats"})[type] || style;
-    for (const child of parts(node.entries ?? node.items ?? node.entry ?? node.text ?? node.blocks)) {
-      visit(child, depth + 1, room || isRoom, kind, number);
+    for (const [i,child] of parts(node.entries ?? node.items ?? node.entry ?? node.text ?? node.blocks).entries()) {
+      visit(child, depth + 1, room || isRoom, kind, number,[...pointer,i]);
     }
   }
-  for (const entry of data) visit(entry, 1);
+  for (const [i,entry] of data.entries()) visit(entry, 1,false,undefined,undefined,[i]);
+}
+
+export function sourceFragment(text,section,next) {
+  if (!section.pointer) {
+    const start=(section.line??1)-1;
+    const lines=text.split(/\r\n?|\n/);
+    return lines.slice(start,next?.line?next.line-1:undefined).join("\n");
+  }
+  const json=JSON.parse(text);
+  let node=json.adventureData?.[0]?.data ?? json.data ?? json.sections;
+  for (const [level,index] of section.pointer.entries()) {
+    if (level) node=node.entries ?? node.items ?? node.entry ?? node.text ?? node.blocks;
+    node=Array.isArray(node)?node[index]:node;
+  }
+  return JSON.stringify(node,null,2);
 }
 
 export function parseAdventure(text, format) {

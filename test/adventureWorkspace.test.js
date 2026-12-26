@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { noteTarget } from "../src/adventure/references.js";
 import { openNotebook, prepareSource, search, candidates, choose, decision, bookRows, restoreNotebook } from "../src/adventure/workspace.js";
 
 function memory() {
@@ -18,6 +19,51 @@ function memory() {
 const book = "# Torre\n## B2. Porto\nLà c'è Nilo.\n## B3. Luce\nFuoco.\n## Sala\nUna.\n## Sala\nDue.";
 const extra = "# Visita\n## Darsena\n<span class=\"citation\">Area B2.</span>\n\nLa barca di Nilo.\n## Viaggio\nSi va da B2 a B3.";
 const source = (body, name="Volume") => prepareSource(name+".md", body);
+
+test("rimandi per titolo · ambiguità, stessa fonte, file, titolo sospeso",async()=>{
+  const ws=await openNotebook(memory());
+  const a=await ws.install(await source("# Avvio\n[[#Torre]], [[Torre]], [[Appunti#Torre|torretta]].\n## Torre\nAlba."));
+  const b=await ws.install(await source("# Torre\nOmbra.","Appunti"));
+  const resolve=()=>{
+    const base=ws.current[0];
+    return base.blocks[0].links.map(l=>noteTarget(ws.references,base,l)?.book.id??null);
+  };
+  assert.deepEqual(resolve(),[a.id,null,b.id]);
+  await ws.edit(d=>{d.books[1].enabled=false;});
+  assert.deepEqual(resolve(),[a.id,a.id,null]);
+});
+
+test("trasferimento · main non identifica una campagna e le ricevute non migrano",async()=>{
+  const ws=await openNotebook(memory(),"vtt/uno");
+  await ws.install(await source(book));
+  const id=ws.current[0].id;
+  await ws.edit(d=>{
+    d.cards[id]={note:"Qui",locations:[{scene:"main",floor:"ground",x:9,y:2}],
+      receipts:[{scene:"main",floor:"ground",reserve:false,ids:["pedina"]}]};
+  });
+  const copy=ws.export();
+  for (const campaign of ["vtt/due","obr/uno","","vtt/uno"]) {
+    const store=memory();
+    const clean=await openNotebook(store,campaign);
+    await restoreNotebook(clean,copy);
+    const card=(await openNotebook(store,campaign)).state.cards[id];
+    assert.equal(card.note,"Qui");
+    assert.equal(!!card.locations[0].review,campaign!=="vtt/uno");
+    assert.equal(!!card.receipts,campaign==="vtt/uno");
+    assert.deepEqual(copy.state.cards[id],ws.state.cards[id]);
+  }
+});
+
+test("un backup non può trasformare un originale scaricabile in un file eseguibile o HTML",async()=>{
+  const ws=await openNotebook(memory());
+  await ws.install(await source(book));
+  for (const name of ["esca.html","file.exe","../titolo.md","titolo\u202edm.md","C:\\dati.md"]) {
+    const copy=ws.export(),other=await openNotebook(memory());
+    copy.state.books[0].editions[0].filename=name;
+    await assert.rejects(restoreNotebook(other,copy),/valido/);
+    assert.equal(other.current.length,0);
+  }
+});
 
 test("due indici separati, rinvio esplicito, ricerca a più parole e nota", async () => {
   const store = memory(), ws = await openNotebook(store);

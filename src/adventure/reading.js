@@ -60,6 +60,7 @@ export function annotations(ws,row) {
   const card=ws.state.cards[row.id];
   if (!card) return [];
   const texts=[card.note,card.fact,card.personal,...(card.inserts??[]).filter(join=>join.base===row.digest).map(join=>join.cue)];
+  for (const mark of card.marks??[]) texts.push(mark.label);
   for (const [key,value] of Object.entries(card.readings ?? {})) {
     if (key.startsWith(row.digest+":")) texts.push(value.text);
   }

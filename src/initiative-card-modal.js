@@ -161,6 +161,7 @@ import { syncRangerCompanion } from "./classFeatureRuntime.js";
 import { UA_AWARE, awarenessPanel } from "./rangerRevisedAwareness.js";
 import { revisedAwarenessReport } from "./classFeatureRuntime.js";
 import { rangerSpellStatus, revisedSpellChange } from "./rangerSpells.js";
+import { bardSpellStatus } from "./bardSpells.js";
 import { paladinSpellStatus } from "./paladinSpells.js";
 import { thirdCasterStatus } from "./thirdCaster.js";
 import { MIGHTY, PUSH_SWARM, STEP_SWARM, DISPERSE } from "./rangerSwarm.js";
@@ -193,7 +194,9 @@ import { companionSave, COMPANION as RANGER_COMPANION, TRAINING as BEAST_TRAININ
 import { monkBonusPlan } from "./monkTurn.js";
 import { creatureCanReact } from "./reactionCandidatesCore.js";
 import { oathCapstone, fifthSlot, legendReaction } from "./paladinCapstone.js";
-import { legendReroll } from "./classFeatureRuntime.js";
+import { inspirationBlocker, SUPERIOR_INSPIRATION, superiorInspiration } from "./bardInspiration.js";
+import { VIGILANT } from "./paladinWatchers.js";
+import { vigilantRebuke, legendReroll } from "./classFeatureRuntime.js";
 import { INSPIRING, ALACRITY, ATHLETE, GLORIOUS, LEGEND, MORTAL_BULWARK } from "./paladinGlory.js";
 import { BLESSED, blessedCantrips, clericCantrips, HARNESS, recoverableSlots } from "./paladinOptions.js";
 import { CONQUERING } from "./paladinConquest.js";
@@ -4376,6 +4379,10 @@ function renderClassFeatures() {
               ()=>resolveRelentlessRage(item.id,choice,dc),choice!=="passed" && beyondDeath(currentMeta)
                 ? "Ira Imperitura · resti cosciente a 0 PF." : message));
         }
+        if (isGM && feature.id===SUPERIOR_INSPIRATION && superiorInspiration(item)) {
+          appendFeatureControl(classFeatureButton("Ho tirato iniziativa · +1 uso","Solo a riserva vuota",
+            ()=>regainSuperiority(item.id,SUPERIOR_INSPIRATION),"Recuperato un uso di Ispirazione Bardica."));
+        }
         if (isGM && feature.id===TIRELESS) {
           appendFeatureControl(classFeatureButton("Ho tirato iniziativa · +1 Spirito Combattivo","Solo a riserva vuota",
             ()=>regainSuperiority(item.id,TIRELESS),"Recuperato un uso di Spirito Combattivo.",!relentlessOperation(item,TIRELESS)));
@@ -4441,7 +4448,19 @@ function renderClassFeatures() {
           note.textContent="Azione bonus · seleziona fino a dieci altre creature che ti sentono entro 18 m.";
           appendFeatureControl(note);
         }
-        if (feature.id===FANATIC) {
+        if (feature.id===VIGILANT) {
+          if (isGM && featureTurn?.order?.length && creatureCanReact(item)) {
+            const roll=document.createElement("input");
+            roll.type="number";roll.min="2";roll.max="16";roll.placeholder="Somma dei 2d8";
+            roll.setAttribute("aria-label",roll.placeholder);
+            appendFeatureControl(roll);
+            appendFeatureControl(classFeatureButton("TS superato · reazione","Seleziona la creatura che ha imposto il TS.",async()=>{
+              const targets=await OBR.player.getSelection();
+              if (targets?.length!==1) throw new Error("Seleziona solo la creatura che ha imposto il TS.");
+              return vigilantRebuke(item.id,targets[0],roll.valueAsNumber);
+            },"Punizione Solerte · reazione usata."));
+          }
+        } else if (feature.id===FANATIC) {
           if (isGM) appendFeatureControl(classFeatureButton("Ritira TS fallito","Una volta per Ira. Devi usare il nuovo risultato.",
             ()=>activateClassFeature({sourceId:item.id,featureId:FANATIC}),"Ritira il TS e usa il nuovo risultato.",!fanaticAvailable(currentMeta)));
         } else if (feature.id===DIVINE_FURY || feature.id===WARRIOR_GODS) {
@@ -5067,7 +5086,8 @@ function renderClassFeatures() {
                 : `${feature.name} attivata.`,
           ));
           // Some reviewed actions are resolved only by another console.
-          if (!automaticOath && !revisedNote && (runtimeSupport.ready || (!barbarianExpansionCoverage(feature) && !rangerExpansionCoverage(feature))))
+          const canInspire=feature.id!==BARDIC_INSPIRATION_FEATURE_ID || !inspirationBlocker(item,featureTurn);
+          if (canInspire && !automaticOath && !revisedNote && (runtimeSupport.ready || (!barbarianExpansionCoverage(feature) && !rangerExpansionCoverage(feature))))
             appendFeatureControl(activate);
           }
         }
@@ -5303,6 +5323,8 @@ function renderSpellbookSubclassHelp(draft) {
   const rows=thirdCasterStatus(bookProfile);
   const ranger=rangerSpellStatus(bookProfile,profile);
   const paladin=paladinSpellStatus(bookProfile);
+  const bard=bardSpellStatus(bookProfile);
+  if (bard?.warnings.length) rows.push(bard);
   if (ranger) rows.push(ranger);
   if (paladin) rows.push(paladin);
   const expanded=third.querySelector("details")?.open;
@@ -5313,11 +5335,18 @@ function renderSpellbookSubclassHelp(draft) {
     return line;
   }));
   const casters=spellbookCasters(bookProfile.characterBuild);
-  const assignable=casters.length>1 ? spellbookGroupsForProfile(bookProfile).flatMap(g=>g.spells).filter(s=>!s.granted) : [];
+  const shared=casters.length>1;
+  const stored=draftSpellbook.bardSecrets || {};
+  const assignable=shared || bard?.tiers.length || draftSpellbook.bardSecrets
+    ? spellbookGroupsForProfile(bookProfile).flatMap(g=>g.spells).filter(s=>!s.granted && (shared || bard?.options(s).length))
+    : [];
+  for (const id of Object.keys(stored)) {
+    if (!assignable.some(s=>s.id===id)) assignable.push(spellbookSpell(id));
+  }
   third.hidden=!rows.length && !assignable.length;
   if (assignable.length) {
     const details=document.createElement("details"),summary=document.createElement("summary");
-    summary.textContent="Classe degli incantesimi · "+assignable.filter(s=>!s.bookClass).length+" da assegnare";
+    summary.textContent=shared ? "Classe degli incantesimi · "+assignable.filter(s=>!s.bookClass && !stored[s.id]).length+" da assegnare" : "Segreti Magici";
     details.open=!!expanded;
     details.append(summary);
     for (const spell of assignable) {
@@ -5326,10 +5355,17 @@ function renderSpellbookSubclassHelp(draft) {
       select.setAttribute("aria-label","Classe di "+spell.label);
       select.add(new Option("Da assegnare",""));
       for (const id of casters) select.add(new Option(id[0].toUpperCase()+id.slice(1),id));
-      select.value=spell.bookClass || "";
+      const tiers=bard?.options(spell) || [];
+      const current=stored[spell.id];
+      if (current && !tiers.includes(current)) select.add(new Option("Segreto "+current+"° · non disponibile","secret-"+current));
+      for (const tier of tiers) select.add(new Option(tier===6?"Sapienza · 6°":"Segreti Magici · "+tier+"°","secret-"+tier));
+      select.value=current?"secret-"+current:spell.bookClass || "";
       select.onchange=()=>{
+        const tier=Number(select.value.split("secret-")[1]);
+        if (tier && !tiers.includes(tier)) return;
         draftSpellbook=sanitizeSpellbook({...draftSpellbook,
-          classBySpell:{...draftSpellbook.classBySpell,[spell.id]:select.value}});
+          bardSecrets:{...stored,[spell.id]:tier || undefined},
+          classBySpell:{...draftSpellbook.classBySpell,[spell.id]:tier?"bardo":select.value}});
         renderSpellbookEditor();
       };
       field.append(spell.label,select);
@@ -8239,8 +8275,10 @@ function subscribeToSceneStateChanges() {
     const next=metadata?.[`${ID}/state`] ?? null;
     const bonusChanged=item && profile?.characterBuild?.some(row=>row.classId==="paladino") &&
       [HARNESS,INSPIRING,LEGEND,MORTAL_BULWARK].some(id=>monkBonusPlan(item,featureTurn,id)?.reason!==monkBonusPlan(item,next,id)?.reason);
+    const inspirationChanged=item && profile?.characterBuild?.some(row=>row.classId==="bardo") &&
+      inspirationBlocker(item,featureTurn)!==inspirationBlocker(item,next);
     featureTurn=next;
-    if (nextRound === currentRoundValue && !bonusChanged) return;
+    if (nextRound === currentRoundValue && !bonusChanged && !inspirationChanged) return;
     currentRoundValue = nextRound;
     if (editing || classFeatureMutating || quickActionLaunching) return;
     renderView();

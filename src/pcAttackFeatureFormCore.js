@@ -5,6 +5,7 @@ import { companionChoices } from "./pcAttackCompanionChoices.js";
 import { companionFeature } from "./rangerCompanionLink.js";
 import { featureChoices } from "./pcAttackFeatureChoices.js";
 import { TRINKETS } from "./phantom.js";
+import { INSPIRATION, inspirationBlocker } from "./bardInspiration.js";
 import { initiativeFeature } from "./pcAttackInitiativeCore.js";
 import { eventChoices, pactField } from "./pcAttackEventChoices.js";
 import { hpChoices } from "./pcAttackHpChoices.js";
@@ -52,7 +53,7 @@ import { activationVisualHint, featureVisualElements, featureVisualHint, isManua
 import { damageTypeLabel } from "./damageDefensesCore.js";
 import { getSpellDefinition } from "./spells-srd.js";
 import { oathCapstone, fifthSlot } from "./paladinCapstone.js";
-import { WATCHERS_WILL, willSelection } from "./paladinWatchers.js";
+import { VIGILANT, WATCHERS_WILL, willSelection } from "./paladinWatchers.js";
 import { GLORIOUS } from "./paladinGlory.js";
 import { isReactionClassFeature } from "./reactionTrackerCore.js";
 import { transformationTemplateOf } from "./transformationFormsCore.js";
@@ -252,6 +253,7 @@ const SORCERY_SLOT_MIN_LEVEL = Object.freeze({ 1: 2, 2: 3, 3: 5, 4: 7, 5: 9 });
 // spellSlots: the actor's slots (spellSlotStatus's rows), for Font of Magic's conversions; without them every level is
 // offered, as before.
 const sheetFeatures=new Map([
+  [VIGILANT,["Apri in scheda","Seleziona chi ha imposto il TS e indica il risultato dei 2d8."]],
   [KNOW,["Confronta in scheda","Dopo un minuto di osservazione confronta due aspetti della creatura selezionata."]],
   [MANIPULATOR,["Confronta in scheda","Dopo un minuto di osservazione confronta due aspetti mentali."]],
   [SOUL,["Apri in scheda","Scegli l’adattamento dopo il riposo o estendi il salto con il totale di Atletica."]],
@@ -270,6 +272,10 @@ export function pcAttackFeatureForm(feature, state = {}, options = {}) {
   const choice=feature && (sheetFeature(feature,options) || companionChoices(feature.id,state,options) || activeChoices(feature,state,options) || eventChoices(feature,state,options) || hpChoices(feature,state,options) || featureChoices(feature,state,options));
   if(choice) return choice;
   const spell = pcAttackFeatureSpellForm(feature, options);
+  if (feature?.id===INSPIRATION && options.item) {
+    const form=baseFeatureForm(feature,state,options);
+    return {...form,disabledReason:inspirationBlocker(options.item,options.turnState) || form.disabledReason || ""};
+  }
   if (!spell) return baseFeatureForm(feature, state, options);
   if (spell.kind !== "effect") return spell;
   // Empty Body keeps the existing activation and end commands alongside Astral Projection.

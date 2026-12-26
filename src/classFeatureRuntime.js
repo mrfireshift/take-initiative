@@ -3,7 +3,8 @@ import { warlockPact } from "./warlockPact.js";
 import { STROKE, strokeCheck } from "./rogueLuck.js";
 import { PROTECT, INVEST, REBUKE, pactIntervention } from "./warlockLinks.js";
 import { camouflagePill } from "./rangerCamouflage.js";
-import { WATCHERS_WILL } from "./paladinWatchers.js";
+import { SUPERIOR_INSPIRATION, superiorInspiration } from "./bardInspiration.js";
+import { VIGILANT, WATCHERS_WILL } from "./paladinWatchers.js";
 import { oathCapstone, capstoneUse, legendReaction } from "./paladinCapstone.js";
 import { INSPIRING, ATHLETE, GLORIOUS } from "./paladinGlory.js";
 import { HARNESS, recoverableSlots } from "./paladinOptions.js";
@@ -539,6 +540,9 @@ async function resolveTargetIds(sourceId, feature, requestedTargetIds, character
       && !entry.attachedTo
       && (!targeting.excludeSource || entry.id !== sourceId)
     ));
+  if (feature.id===BARDIC_INSPIRATION_FEATURE_ID && validItems.some(item=>
+    conditionInstancesForMeta(item.metadata?.[META_KEY]).some(c=>c.active!==false && c.condition==="Assordato")))
+    throw new Error("Scegli una creatura che possa sentirti.");
   if (feature.id===ZEALOUS && validItems.some(item=>conditionInstancesForMeta(item.metadata?.[META_KEY])
     .some(c=>c.active!==false && c.condition==="Assordato")))
     throw new Error("Escludi chi è Assordato e chi non può sentirti.");
@@ -2703,6 +2707,35 @@ export async function usePsiPower(sourceId,id,expected) {
   if (id===MIND) await refreshConditionLabels([sourceId]);
 }
 
+// The table confirms the successful mental save and sight of the beneficiary. The origin of the save
+// is the damage target and need not be within 9 m of the Paladin.
+export async function vigilantRebuke(sourceId,targetId,roll) {
+  if (!Number.isInteger(roll) || roll<2 || roll>16) throw new Error("Indica la somma dei due d8, da 2 a 16.");
+  const sceneEpoch=currentSceneEpoch();
+  const [{creatureCanReact},items,{state}]=await Promise.all([
+    import("./reactionCandidatesCore.js"),OBR.scene.items.getItems([...new Set([sourceId,targetId])]),currentTurnState()]);
+  const source=items.find(i=>i.id===sourceId),target=items.find(i=>i.id===targetId);
+  const card=source && getInitiativeCard(source);
+  if (!card || !getEnabledClassFeatures(card).some(f=>f.id===VIGILANT))
+    throw new Error("Punizione Solerte non disponibile.");
+  if (!target || target.layer!=="CHARACTER" || target.attachedTo) throw new Error("Seleziona chi ha imposto il TS.");
+  const cha=abilityModifier(card.abilityModifiers,"cha");
+  if (cha===null) throw new Error("Indica il modificatore di Carisma.");
+  const reaction=classFeatureReactionSpend(getClassFeatureDefinition(VIGILANT),source,state);
+  if (!reaction.applies || reaction.alreadyUsed || !creatureCanReact(source)) throw new Error("Serve una reazione disponibile.");
+  if (!isCurrentSceneEpoch(sceneEpoch)) throw new Error("Scena cambiata.");
+  const eventId=classFeatureStateOperationId("vigilant");
+  const updates=wildDamage(target,Math.max(0,roll+cha),"force",eventId);
+  const operations=[...reaction.operations];
+  if (updates.length) operations.push({type:"hp:set",updates});
+  const label="Punizione Solerte · "+(updates[0]?.hpIntent.amount ?? 0)+" danni da forza";
+  const targetIds=[...new Set([sourceId,targetId])];
+  requireAppliedEffectsMutation(await runEffectsMutation(operations,{sceneEpoch,kind:"class-feature",label,
+    sourceId,targetIds,commandId:eventId,correlationId:eventId,
+    sceneMetadataPreconditions:["round","current"].map(field=>({key:STATE_KEY,field,value:state[field]}))}));
+  if (isCurrentSceneEpoch(sceneEpoch)) await refreshConditionLabels(targetIds);
+}
+
 export async function rebukeViolent(sourceId,targetId,damage,save) {
   if (!Number.isSafeInteger(damage) || damage<1 || !["passed","failed"].includes(save))
     throw new Error("Conferma i danni inflitti a un’altra creatura e il TS Saggezza.");
@@ -3094,7 +3127,7 @@ async function initiativeRecoveryOptions(actor,expected) {
 export async function regainSuperiority(sourceId,featureId,expected) {
   const sceneEpoch=currentSceneEpoch();
   const [actor]=await OBR.scene.items.getItems([sourceId]);
-  const operation=relentlessOperation(actor,featureId);
+  const operation=featureId===SUPERIOR_INSPIRATION?superiorInspiration(actor):relentlessOperation(actor,featureId);
   if (!operation || !isCurrentSceneEpoch(sceneEpoch)) throw new Error("Servono il tiro di iniziativa e la riserva vuota.");
   requireAppliedEffectsMutation(await runEffectsMutation([operation],{
     ...await initiativeRecoveryOptions(actor,expected),
@@ -3551,6 +3584,7 @@ export async function activateClassFeature({
       throw new Error("Un Paladino incapacitato non può usare l’azione bonus.");
   }
   if (adapter==="emissary") throw new Error("Emissario di Redenzione si applica automaticamente ai danni da altre creature.");
+  if (feature.id===VIGILANT) throw new Error("Conferma il TS e i danni di Punizione Solerte nella scheda.");
   if (adapter==="hit-retaliation") throw new Error("La ritorsione si applica al colpo nelle console PG e Boss.");
   // Trasformazioni, lotto W2a: the form chosen in the console, on the pill, then the activation as usual. From the
   // character sheet (no form) the pill stays a label, with the same duration (lotto W6).
@@ -4162,6 +4196,8 @@ export async function activateClassFeature({
     temporaryHpApplications.push({targetId:sourceItem.id,amount:level>=15 ? 15 : level>=10 ? 10 : 5});
   }
   // Activating the spirit grants Dash. Only the Dash itself costs a bonus action.
+  if (feature.id===BARDIC_INSPIRATION_FEATURE_ID && astralState(sourceItem).blocked)
+    throw new Error("Non puoi ispirare mentre sei incapacitato.");
   const monk = feature.id===EAGLE_SPIRIT ? null : monkBonusPlan(sourceItem, turnState.state, feature.id);
   if (monk?.reason) throw new Error(monk.reason);
   if (feature.id===ELEGANT && (!monk || !turnState.turnKey)) throw new Error("Manovra Elegante richiede il tuo turno.");
@@ -4277,7 +4313,7 @@ export async function activateClassFeature({
       label: resistedTwist ? "Scambio Seducente · TS superato o immunità" : panacheFailed ? "Spavalderia · nessun effetto" : studyFailed ? "Combattimento Intuitivo · prova fallita" : backlash ? "Reazione Instabile · "+(backlash.trigger==="damage"?"danno subito":"TS fallito") : `Capacità: ${feature.name}`,
       ...(endsCamouflage?{camouflageAction:{actor:sourceItem.id,pill:endsCamouflage.id}}:{}),
       ...(lastStand?{sceneMetadataPreconditions:lastStand.sceneMetadataPreconditions}:{}),
-      ...(backlash || stone || reckless || presence || actionPatch || (feature.id===TWIST && turnState.turnKey) || ([FORM,HUNT].includes(feature.id) && turnState.turnKey) || (feature.id===PROTECTORS && turnState.turnKey) || (feature.id===WOLF_TRIP && monk) || (autoActivateParentFeatureId && turnState.turnKey) || (["barbaro-ira",ZEALOUS,AIM,STUDY,ELEGANT,GHOST_WALK,PLANAR,ETHEREAL,PREY,TIDE].includes(feature.id) && monk) ? {sceneMetadataPreconditions:["round","current"].map(field=>({key:STATE_KEY,field,value:turnState.state[field]}))}:{}),
+      ...(backlash || stone || reckless || presence || actionPatch || (feature.id===TWIST && turnState.turnKey) || ([FORM,HUNT].includes(feature.id) && turnState.turnKey) || (feature.id===PROTECTORS && turnState.turnKey) || (feature.id===WOLF_TRIP && monk) || (autoActivateParentFeatureId && turnState.turnKey) || ([BARDIC_INSPIRATION_FEATURE_ID,"barbaro-ira",ZEALOUS,AIM,STUDY,ELEGANT,GHOST_WALK,PLANAR,ETHEREAL,PREY,TIDE].includes(feature.id) && monk) ? {sceneMetadataPreconditions:["round","current"].map(field=>({key:STATE_KEY,field,value:turnState.state[field]}))}:{}),
       targetIds: itemIds,
       metadataPatches,
       sceneEpoch: originEpoch,

@@ -1,6 +1,35 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { parseAdventure, roomCode, fold } from "../src/adventure/import.js";
+import { parseAdventure, roomCode, fold, sourceFragment } from "../src/adventure/import.js";
+
+test("originale · rimandi Obsidian, liste, uso degli asterischi, nessuna direttiva attiva",()=>{
+  const raw=["# A1. Visita", "* **Arco** e _freccia_ di foo_bar_c. 2*3*4.",
+    "[[#Faro]] e [[Quaderno#Cripta|sotto]].","<script>riga", "altro</script>","## Faro","**Resta**"].join("\r\n");
+  const [a,b]=parseAdventure(raw,"md");
+  assert.equal(a.blocks[0].text,"• Arco e freccia di foo_bar_c. 2*3*4.\nFaro e sotto.");
+  assert.deepEqual(a.blocks[0].links.map(l=>[l.title,l.label,l.volume,l.local]),[["Faro","Faro","",true],["Cripta","sotto","Quaderno",false]]);
+  assert.equal(b.line,6);
+  const original=sourceFragment(raw,a,b);
+  assert.match(original,/\*\*Arco\*\*/);
+  assert.match(original,/<script>riga/);
+  assert.doesNotMatch(original,/## Faro/);
+  assert.equal(sourceFragment(raw,b),"## Faro\n**Resta**");
+  assert.equal(parseAdventure("# Torre\nUna visita.\n\n"+"<script>".repeat(10000)+"segreto","md")[0].blocks.length,1);
+});
+
+test("le normali tabelle per numero di PG propongono solo numeri certi",()=>{
+  const [a]=parseAdventure("| Modello |3 PG| 4 PG |\n|--|--|--|\n| **Ape** | 2 | 4 |\n| Api | 1d6 | 3-5 |","md");
+  assert.equal(a.blocks[0].kind,"combat");
+  assert.deepEqual(a.blocks[0].groups,[{name:"Ape",counts:{3:2,4:4}}]);
+});
+
+test("la sezione strutturata di origine si individua anche senza ID nativo",()=>{
+  const nested={name:"A1. Porta",entries:["{@dc 12}"]};
+  const raw=JSON.stringify({sections:[{title:"Città",items:[nested,{name:"A1. Porta",entries:["Un'altra."]}]}]});
+  const [,a,b]=parseAdventure(raw,"json");
+  assert.deepEqual(JSON.parse(sourceFragment(raw,a)),nested);
+  assert.notDeepEqual(JSON.parse(sourceFragment(raw,b)),nested);
+});
 
 test("fonte strutturata, ordine, riquadri, riferimenti e origini", () => {
   const chapters = [{ type:"section", name:"La torre", id:"chapter", page:22, entries:[
