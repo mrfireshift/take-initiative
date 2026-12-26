@@ -13,7 +13,7 @@ import { passages, reading, contextBefore, availableReadings, joinedReadings, pr
 import { reviewReadings } from "./readingReview.js";
 import { customize, includeDialog } from "./customReading.js";
 import { setStar, markPassage, highlights } from "./markers.js";
-import { el, button, tool, row, hint, status, dialog, dismiss, guardDraft } from "./ui.js";
+import { el, button, tool, row, hint, status, dialog, dismiss, guardDraft, select } from "./ui.js";
 
 const kinds = {read:"Da leggere", combat:"Incontro", secret:"Segreto · GM", stats:"Statistiche", reference:"Rimando",
   profile:"Personaggio", lore:"Lore", aside:"Nota della fonte", quote:"Citazione", figure:"Figura", table:"Tabella"};
@@ -261,6 +261,7 @@ function reminders(app,base,panel) {
 
 function content(app,section,base,onlyRead=false,compare=false) {
   const node=el("article","content");
+  node.dataset.section=section.id;
   const story=decision(app.ws,base,"story").row;
   const joins=joinedReadings(app.ws,base,story);
   const marks=highlights(app.ws,base).filter(m=>m.active && m.id===section.id);
@@ -295,8 +296,7 @@ function content(app,section,base,onlyRead=false,compare=false) {
     const {text}=block;
     const kind=edit?"read":block.kind;
     if (kind==="heading") {
-      const heading=el("h3","subheading",app.translations.text(section,i));
-      heading.title=text;
+      const heading=app.translations.titleNode(section,i);
       heading.dataset.block=i;
       node.append(heading);continue;
     }
@@ -304,7 +304,8 @@ function content(app,section,base,onlyRead=false,compare=false) {
     part.dataset.block=i;
     const name=kind==="stats" && statName(block,app.translations.text(section,i));
     if (kinds[kind]) part.append(el(kind==="stats"?"summary":"strong","tag",edit?.skip?"Escluso dalla lettura":
-      edit?"La mia lettura":block.statRef?"Scheda · "+app.translations.text(section,i):name?"Statistiche · "+name:kinds[kind]));
+      edit?"La mia lettura":block.statRef?"Scheda · "+app.translations.text(section,i):name?
+        el("span","","Statistiche",el("span","stat-collapsed"," · "+name)):kinds[kind]));
     if(kind==="stats" && block.statRef){
       const target=sheetTarget(app.ws.references,section,block);
       if(target)part.append(button("Apri scheda · "+app.translations.title(target),()=>app.navigate(target),"sheet-open","book"));
@@ -417,7 +418,25 @@ function compare(app,base,other) {
     return head;
   }
   const link=matches.find(m=>m.row.id===target.id);
-  if (matches.length>1 || matches[0] && matches[0].row.id!==target.id) {
+  if(matches.length>5){
+    const shown=matches.findIndex(m=>m.row.id===target.id);
+    const open=(id,focus)=>{
+      if(!id)return;
+      app.navigate(base,"compare",id,false);
+      const picker=document.querySelector(".compare-picker");
+      const button=picker?.querySelector(focus);
+      (button?.disabled?picker.querySelector("select"):button)?.focus({preventScroll:true});
+    };
+    const options=matches.map((m,i)=>[m.row.id,(i+1)+" · "+app.translations.title(m.row)+" · "+origin(app,m.row)]);
+    if(shown===-1)options.unshift(["","Scelta manuale · "+app.translations.title(target)]);
+    const menu=select("Sezione da confrontare",options,shown===-1?"":target.id,id=>open(id,"select"));
+    if(shown===-1)menu.options[0].disabled=true;
+    const prev=tool("prev","Rimando precedente",()=>open(matches[shown-1]?.row.id,".prev"),"prev");
+    const next=tool("next","Rimando successivo",()=>open(matches[shown+1]?.row.id,".next-match"),"next-match");
+    prev.disabled=shown<1;
+    next.disabled=shown===matches.length-1;
+    head.prepend(el("div","compare-picker",prev,menu,next));
+  } else if (matches.length>1 || matches[0] && matches[0].row.id!==target.id) {
     const options=el("div","alternatives");
     const labels=matches.map(m=>app.translations.title(m.row));
     const counts=new Map();

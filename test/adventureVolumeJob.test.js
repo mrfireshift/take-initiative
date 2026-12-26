@@ -8,6 +8,16 @@ import { translatedSearch } from "../src/adventure/translationTransfer.js";
 import { prepareVolumes,volumeCoverage,translateUnit } from "../src/adventure/volumeJob.js";
 
 const prefs={...preferences,scope:"all",glossary:"Harbor = Porto"};
+
+test("titolo con codice · la maiuscola italiana rispetta la grafia scelta dal GM",async()=>{
+  const {ws}=await setup();
+  const book=await ws.install(await prepareSource("Rooms.md","# J5. The house\nA torch.\n\n# T2. Market\nA flag."));
+  const model={async translate(s){return s.replace("The house","la casa");}};
+  await prepareVolumes(ws,{...prefs,glossary:"Market = eMercato"},book.id,model);
+  const data=volumeFor(ws,book.head,prefs);
+  assert.equal(data.rows[0][0],"J5. La casa");
+  assert.equal(data.rows[1][0],"T2. eMercato");
+});
 const data=["# M3. Harbor\n> [!read] A ship sails.\n\nA box is five feet wide.\n\n| Sail | Tide |\n|---|---|\n| Blue | 2d6 + 4 |",
   "# Wharf\n> [!statblock] Defense 12.\n\n> [!secret] The ship departs.",
   "# Desert\nAn empty land."];

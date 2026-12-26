@@ -1,6 +1,7 @@
 // A reading is a GM overlay on a single paragraph in one edition. The book,
 // the comparison columns and the stored original always keep the printed text.
 import { fold, roomCode } from "./import.js";
+import { punctuation } from "./navigation.js";
 import { accepts } from "./editions.js";
 
 export const versionKey = (row,index) => row.digest+":"+index;
@@ -135,6 +136,10 @@ export function indexRange(active,total) {
 export const exactCode=word=>!!word && roomCode(word)===word.toUpperCase();
 
 export function includesTerm(text,word) {
+  if(/['’‘ʼ]/.test(word)){
+    word=punctuation(word);
+    text=punctuation(text);
+  }
   if (!text.includes(word)) return false;
   if (!exactCode(word)) return true;
   return passages(text,word,1).length>0;
@@ -143,10 +148,10 @@ export function includesTerm(text,word) {
 // Literal search, including matches next to punctuation. The user or a source
 // cannot supply an expression. In particular A1 must not link to A13 or A1a.
 export function passages(text,query,limit=60) {
-  const term=fold(query);
+  const term=punctuation(fold(query));
   if (!term || !text) return [];
   const whole=exactCode(term);
-  const normalized=text.normalize("NFD").replace(/\p{M}/gu,"").toLowerCase();
+  const normalized=punctuation(text.normalize("NFD").replace(/\p{M}/gu,"").toLowerCase());
   const result=[];
   let at=0;
   while (result.length<limit) {

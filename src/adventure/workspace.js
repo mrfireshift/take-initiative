@@ -5,6 +5,7 @@ import { readStructured } from "./structuredUpgrade.js";
 import { readMarkdown } from "./markdownUpgrade.js";
 import { includesBook, inPrintOrder } from "./shelves.js";
 import { correspondences } from "./correspondence.js";
+import { punctuation, titleRank } from "./navigation.js";
 import { validShelf, languageKeys, readVolumes } from "./languageVolumes.js";
 import { identity, occurrences, priorEditions, carryEdits, accepts } from "./editions.js";
 import { references } from "./references.js";
@@ -107,7 +108,7 @@ function translatedTerms(entries) {
 }
 
 export function search(ws, query, source = "", kind = "", translations) {
-  const term = fold(query);
+  const term = punctuation(fold(query));
   const words = term.split(/\s+/).slice(0,12);
   const hits = [];
   for (const row of ws.current) {
@@ -120,10 +121,9 @@ export function search(ws, query, source = "", kind = "", translations) {
     const translated=translatedTerms(translations?.get(row.id));
     if (!words.every(w => includesTerm(row.label,w) || includesTerm(row.body,w) || includesTerm(notes,w) ||
       translated && includesTerm(translated.body,w))) continue;
-    const rank = row.label===term || translated?.label===term || row.code===term.toUpperCase() ? 5 :
-      row.label.startsWith(term) || translated?.label.startsWith(term) ? 4 :
-      row.label.includes(term) || translated?.label.includes(term) ? 3 : notes.includes(term) ? 2 :
-      row.body.includes(term) || translated?.body.includes(term) ? 1 : 0;
+    const heading=Math.max(titleRank(row.label,term),titleRank(translated?.label,term));
+    const rank = row.code===term.toUpperCase()?9:heading || (includesTerm(notes,term)?2:
+      includesTerm(row.body,term) || translated && includesTerm(translated.body,term)?1:0);
     hits.push({row,rank});
   }
   return hits.sort((a,b)=>b.rank-a.rank).map(h=>h.row);

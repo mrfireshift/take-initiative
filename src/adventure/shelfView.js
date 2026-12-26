@@ -1,4 +1,5 @@
 import { fold } from "./import.js";
+import { punctuation } from "./navigation.js";
 import { works, outline, workKey } from "./shelves.js";
 import { button,dialog,dismiss,el,hint,row,select } from "./ui.js";
 
@@ -46,7 +47,7 @@ export function contents(app) {
   const {ws,current}=app;
   const input=el("input");
   input.type="search";
-  input.placeholder="Titolo, capitolo, parte…";
+  input.placeholder="Titolo, capitolo, parte o nota…";
   input.setAttribute("aria-label","Cerca nel sommario");
   const groups=works(ws.state.books.filter(b=>b.enabled));
   const all=outline(ws);
@@ -54,7 +55,7 @@ export function contents(app) {
   const tabs=el("div","shelf-tabs");
   let active=current?workKey(current.book):groups[0]?.key;
   function paint(){
-    const term=fold(input.value);
+    const term=punctuation(fold(input.value));
     items.replaceChildren();
     tabs.replaceChildren();
     if(groups.length>1)for(const g of groups){
@@ -70,15 +71,17 @@ export function contents(app) {
       if(!term && group.key!==active)continue;
       const title=volume?bookName(app,book):app.translations.title(r);
       const part=book.shelf?.part;
-      if(term && !fold([title,r.title,book.name,part,group.name].join(" ")).includes(term))continue;
+      const note=book.shelf?.note;
+      const hitTitle=!term || punctuation(fold([title,r.title,book.name,part,group.name].join(" "))).includes(term);
+      if(!hitTitle && (!note || !punctuation(fold(note)).includes(term)))continue;
       const groupLabel=[term && group.name,part].filter(Boolean).join(" · ");
       if(groupLabel && groupLabel!==last)items.append(el("h3","group",groupLabel));
       last=groupLabel;
-      const note=book.shelf?.note;
       if(note && !notices.has(note)){
         items.append(el("aside","shelf-notice",note));
         notices.add(note);
       }
+      if(!hitTitle)continue;
       const hit=button("",()=>{dismiss();app.navigate(r);},"jump");
       const selected=current?.book.id===book.id && (volume || current.id===r.id || current.parents?.includes(r.id));
       hit.append(el("span","grow",title));
@@ -87,7 +90,7 @@ export function contents(app) {
       if(!volume && r.page)hit.append(el("small","","p. "+r.page));
       items.append(hit);found++;
     }
-    if(!found)items.append(hint("Nessun capitolo corrispondente. Prova la ricerca nel testo con Ctrl+F."));
+    if(!found && !notices.size)items.append(hint("Nessun capitolo corrispondente. Prova la ricerca nel testo con Ctrl+F."));
     items.scrollTop=0;
   }
   input.oninput=paint;

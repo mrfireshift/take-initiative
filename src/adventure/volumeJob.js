@@ -58,6 +58,16 @@ function checkSource(ws,book) {
   if(!active?.enabled || active.head!==book.head)throw Error("La fonte è cambiata. Riprendi dalle edizioni attive.");
 }
 
+// The browser sometimes treats a protected area code as the first word of
+// a sentence. Match case only on the following word in an Italian heading.
+function headingCase(original,value,terms) {
+  const prefix=original.match(/^(?:[A-Z]{0,4}\d{1,4}[A-Za-z]?|[A-Z])[.):]\s+(?=\p{Lu})/u)?.[0];
+  if(!prefix || value.length>=600 || !value.startsWith(prefix))return value;
+  const label=value.slice(prefix.length);
+  if(!/^\p{Ll}/u.test(label) || terms.some(t=>label.startsWith(t.value||t.label)))return value;
+  return prefix+label.replace(/^\p{Ll}/u,c=>c.toLocaleUpperCase("it"));
+}
+
 export async function prepareVolumes(ws,settings,key,model,{signal,onProgress=()=>{},checkpoint=64}={}) {
   const prefs={...settings,scope:"all"};
   const terms=checkSettings(prefs);
@@ -107,7 +117,7 @@ export async function prepareVolumes(ws,settings,key,model,{signal,onProgress=()
           if(signal?.aborted)break sections;
           if(!j && (value.length>600 || /[\u0000-\u001f]/.test(value) || !keepsValues(text,value,true)))throw unsafe();
           if(text.length<240 && memory.size<5000)memory.set(text,value);
-          rows[i][j]=value;
+          rows[i][j]=prefs.to==="it" && (!j || row.blocks[j-1].kind==="heading")?headingCase(text,value,terms):value;
           changed++;progress.ready++;
         }catch(error){
           if(signal?.aborted)break sections;

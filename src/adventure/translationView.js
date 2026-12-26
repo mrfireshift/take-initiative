@@ -12,7 +12,7 @@ import { button,el,hint,row,tool,dialog,dismiss,status,run } from "./ui.js";
 
 function revise(item,entry,commit) {
   const box=el("textarea");
-  const heading=item.ref.index===-1;
+  const heading=item.ref.index===-1 || item.section.blocks[item.ref.index]?.kind==="heading";
   box.rows=heading?2:7;box.maxLength=heading?600:30000;box.lang=item.ref.target;
   box.value=entry?.text??"";
   const send=button("Salva correzione",async()=>{
@@ -239,8 +239,19 @@ export function translationView(app) {
     const trigger=tool("translate","Traduci",open,"translate-open");
     trigger.setAttribute("aria-pressed",String(enabled));
     panel.querySelector(".source-title").after(trigger);
+    const bulk=hasVolumes(ws,prefs);
+    // Keep the language control within reach while the GM scrolls a long
+    // section. The action does not depend on a translator being installed.
+    if(bulk){
+      const current=(enabled?prefs.to:prefs.from).toUpperCase();
+      const target=(enabled?prefs.from:prefs.to).toUpperCase();
+      const swap=button(target,enabled?hide:()=>accept(prefs,[]),"switch-language","swap",
+        enabled?"Mostra originali":"Mostra traduzione salvata");
+      swap.prepend(el("strong","",current));
+      swap.setAttribute("aria-keyshortcuts","Alt+T");
+      document.querySelector("#bar .lookup").after(swap);
+    }
     if(!enabled){
-      if(hasVolumes(ws,prefs))trigger.after(button(label(prefs),()=>accept(prefs,[]),"switch-language","","Mostra traduzione salvata"));
       return;
     }
     const tabs=panel.querySelector(".tabs");
@@ -260,8 +271,7 @@ export function translationView(app) {
       }finally{save.disabled=false;}
     },"","", "Salva tutte le traduzioni in memoria nel taccuino privato");
     const finish=button("Traduci",open);
-    const bulk=hasVolumes(ws,prefs);
-    const halt=bulk?button(prefs.from.toUpperCase(),hide,"switch-language","swap","Mostra originali"):tool("close","Mostra originali",hide);
+    const halt=!bulk && tool("close","Mostra originali",hide);
     const strip=row(line,finish,save,halt);
     strip.classList.add("translation-bar");
     tabs.after(strip);
@@ -337,7 +347,7 @@ export function translationView(app) {
 
   let last,applied,index;
   function searchIndex() {
-    if(!enabled || !ws.state.translation)return;
+    if(!ws.state.translation || !enabled && !hasVolumes(ws,prefs))return;
     if(last!==ws.state || applied!==prefs){
       index=translatedSearch(ws,prefs);
       last=ws.state;applied=prefs;
@@ -352,14 +362,15 @@ export function translationView(app) {
   const bookName=book=>enabled && prefs.scope==="all" && volumeFor(ws,book.head,prefs)?.name || book.name;
   const linkLabel=(section,label)=>enabled && !section.old && volumeLabel(volumeFor(ws,section.digest,prefs),label) || label;
   const text=(section,n)=>entryFor(section,n)?.text??section.blocks[n]?.text;
-  function titleNode(section) {
-    const entry=entryFor(section,-1);
-    const node=el("h2","",entry?.text??section.title);
+  function titleNode(section,n=-1) {
+    const entry=entryFor(section,n);
+    const original=n===-1?section.title:section.blocks[n].text;
+    const node=n===-1?el("h2","",entry?.text??original):el("h3","subheading",entry?.text??original);
+    node.title=original;
     if(entry){
       node.lang=prefs.to;
-      node.title=section.title;
-      node.append(tool("pen","Correggi titolo tradotto",()=>{
-        const item=segment(section,-1,prefs,ws.state.topics);
+      node.append(tool("pen",n===-1?"Correggi titolo tradotto":"Correggi sottotitolo tradotto",()=>{
+        const item=segment(section,n,prefs,ws.state.topics);
         revise(item,entry,async value=>{
           await store(prefs,[{...item.ref,edited:true,text:value}]);
           app.refresh();
@@ -368,7 +379,8 @@ export function translationView(app) {
     }
     return node;
   }
-  return {begin(){cancel();visible=[];},register,mount,close,reset,searchIndex,selection,titleNode,title,bookName,linkLabel,text,
+  return {begin(){cancel();visible=[];document.querySelector("#bar .switch-language")?.remove();},
+    register,mount,close,reset,searchIndex,selection,titleNode,title,bookName,linkLabel,text,
     addFile(data,name){
       if(preparation.active)throw Error("Metti in pausa la traduzione prima di importare un altro file di traduzioni.");
       return previewTranslations(ws,accept,data,name);

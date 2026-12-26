@@ -12,6 +12,7 @@ import { reader, reminderButton, notebook } from "./reader.js";
 import { recapButton } from "./recapView.js";
 import { translationView } from "./translationView.js";
 import { bindMap } from "./map.js";
+import { readingPlace,restorePlace } from "./navigation.js";
 import { el, button, byId, tool, row, icon, select, hint, run } from "./ui.js";
 
 function mount(ws) {
@@ -240,7 +241,7 @@ function mount(ws) {
   function navigate(r,view="read",other="",push=true) {
     if (!r?.book.enabled) return;
     if (push && location && (location.id!==r.id || view!==location.view || other!==location.other)) {
-      history.push({...location,top:panel.scrollTop,columns:offsets(),source,filter,stars,query,index:!side.hidden});
+      history.push({...location,top:panel.scrollTop,columns:offsets(),place:readingPlace(panel),source,filter,stars,query,index:!side.hidden});
       if (history.length>60) history.shift();
     }
     location={id:r.id,view,other};
@@ -286,6 +287,8 @@ function mount(ws) {
     location.positions=item.positions;
     panel.scrollTop=item.top;
     panel.querySelectorAll(".compare-column .content").forEach((node,i)=>{node.scrollTop=item.columns[i]??0;});
+    restorePlace(panel,item.place);
+    revealCurrent();
   }
   function find(term) {
     stars=false;
@@ -335,7 +338,14 @@ function mount(ws) {
     encounter:(...args)=>import("./encounter.js").then(m=>m.encounter(app,...args)),
     get current(){return ws.rows.get(location?.id);},
     get query(){return query;},
-    refresh(keep=true) {refreshIndex(false,true);display(keep?panel.scrollTop:0,keep?offsets():[]); app.changed?.();},
+    refresh(keep=true) {
+      const place=keep?readingPlace(panel):null;
+      refreshIndex(false,true);
+      display(keep?panel.scrollTop:0,keep?offsets():[]);
+      restorePlace(panel,place);
+      revealCurrent();
+      app.changed?.();
+    },
     async edit(id,change,repaint=true) {
       await ws.edit(d=>{
         const card=d.cards[id] ??= {};
@@ -399,6 +409,9 @@ function mount(ws) {
       if (selected()) find(selected());
       else if (stars || filter || source) find("");
       else {toggleIndex(true);input.focus();input.select();}
+    } else if (event.altKey && !event.ctrlKey && event.key.toLowerCase()==="t" && byId("bar").querySelector(".switch-language")) {
+      event.preventDefault();
+      if(!event.repeat)byId("bar").querySelector(".switch-language").click();
     } else if (event.altKey && event.key.toLowerCase()==="i" && app.current) {
       event.preventDefault();contents(app);
     } else if (event.altKey && event.key==="ArrowLeft") {
