@@ -49,6 +49,10 @@ function resolvedRoomCardAliasTarget(registry, entry) {
 }
 
 export function initiativeCardRegistryKeys(item) {
+  if (item?.metadata?.[ACTOR_META_KEY]?.campaignActor) {
+    const id=actorProfileIdFromItem(item);
+    return id?["campaign-actor:"+id]:[];
+  }
   // LA-38: explicit library monsters never write the aliases of other creatures.
   if (item?.metadata?.[ACTOR_META_KEY]?.assetMonster === true) {
     const id = actorProfileIdFromItem(item);
@@ -368,6 +372,8 @@ export function decodeInitiativeCardRegistryFromRoom(value, defaultClassFeatureI
 // monster drawn the same) or by an identity taken from a namesake, under another name it is not this token's card.
 // A character's card is found by its image or identity under any name, as before.
 function registryEntryFitsItem(entry, item) {
+  if (item?.metadata?.[ACTOR_META_KEY]?.campaignActor)
+    return actorProfileIdFromRegistryEntry(entry)===actorProfileIdFromItem(item);
   const profile = entry?.profile && typeof entry.profile === "object" ? entry.profile : entry;
   if (!isMonsterProfileCard(profile)) return true;
   return normalizedItemName(entry?.name) === normalizedItemName(item);

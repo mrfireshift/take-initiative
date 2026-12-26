@@ -88,6 +88,10 @@ export async function mountMonsterModelService() {
     provide("sheetLinks", async request => {
       if (!sheetLinks() || await OBR.player.getRole().catch(() => "") !== "GM") return null;
       try {
+        if (request?.type==="actor") {
+          const {campaignActorRequest}=await import("./campaignActorRuntime.js");
+          return await campaignActorRequest(request);
+        }
         if (request?.type==="keepBook" && request.hit?.source==="book") {
           const {keepSheetBook}=await import("./keepSheetBook.js");
           const result=await keepSheetBook(store,await (await search()).resolveHit(request.hit));

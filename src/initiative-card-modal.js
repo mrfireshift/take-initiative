@@ -331,6 +331,7 @@ const modelSearch = new URLSearchParams(window.location.search).get("model");
 const modelMode = modelSearch !== null;
 let monsterModel = null;
 let editorSession = null;
+let actorSession = null;
 let libraryMode = "";
 let libraryOperation = "";
 function showModelDestination(mode) {
@@ -6264,6 +6265,16 @@ async function readTextImport(text, serial) {
 
 // The loaded files: each one's monsters join the picker; a file that is not JSON is named in the status.
 async function loadSheetImportFiles(files) {
+  if (files?.length===1) {
+    const text=await files[0].text();
+    let data;
+    try {data=JSON.parse(text);} catch {}
+    if (data && !isFiveToolsData(data)) {
+      $("sheetImportText").value=text;
+      readSheetImport();
+      return;
+    }
+  }
   const failed = [];
   let added = 0;
   for (const file of Array.from(files || [])) {
@@ -7920,6 +7931,14 @@ function setEditing(active) {
     showModelDestination(editorSession?.initial.mode ?? (monsterModel ? "edit" : "new"));
     $("modelName").value = monsterModel?.name || "";
     $("modelHp").value = monsterModel?.card?.monster?.hitPoints?.value ?? "";
+    if (actorSession) {
+      document.querySelector('label[for="modelName"]').textContent="Nome del personaggio";
+      $("modelDestination").textContent=actorSession.base ? "Modifica la scheda nella campagna. Le ferite e le risorse restano invariate." :
+        "Crea una scheda permanente nella campagna.";
+      $("modelHp").hidden=!!actorSession.base;
+      document.querySelector('label[for="modelHp"]').hidden=!!actorSession.base;
+      $("modelVariant").hidden=true;
+    }
   }
   $("styleBaseAC").value = "";
   $("armorClassInput").value = profile.armorClass ?? "";
@@ -8453,9 +8472,18 @@ async function openMonsterModel() {
       editorSession = claimSheetEditor(ticket);
       if (!editorSession) throw Error("Richiesta scaduta. Riapri la scheda.");
     }
+    if (editorSession?.initial.mode==="actor") {
+      actorSession=editorSession.initial;
+      if (eyebrow) eyebrow.textContent=actorSession.actorKind==="pc"?"Personaggio":"PNG ricorrente";
+    }
     monsterModel = editorSession?.initial.row ?? (wanted ? await (await monsterModelStore()).get(wanted) : null);
     if (wanted && !monsterModel) throw new Error("Mostro non trovato: forse è stato tolto.");
     showMonsterModel();
+    if (actorSession) {
+      item.name=monsterModel?.name || "Nuovo personaggio";
+      item.metadata[META_KEY].attitude=actorSession.actorKind==="pc"?"pc":"ally";
+      profile=getInitiativeCard(item);
+    }
     applyFactionTheme();
     populateQuickActionDatalists();
     populateSpellbookDatalist();
@@ -8524,6 +8552,17 @@ async function saveMonsterModel(submit) {
   $("status").textContent = "";
   try {
     const card = mergeInitiativeCardFields(profile, collectCardFields());
+    if (actorSession) {
+      const {saveCampaignActor}=await import("./campaignActorRuntime.js");
+      const outcome=await saveCampaignActor(actorSession,{
+        name:$("modelName").value,card,initialHp:Number($("modelHp").value),
+      },libraryOperation);
+      if (outcome.status!=="saved") throw Error("Scheda modificata altrove. Riapri il personaggio.");
+      editorSession.finish(outcome);
+      editorChanged=false;
+      await closeInitiativeCardPopover();
+      return;
+    }
     let portrait = "";
     if (pendingMonsterPortrait) {
       // ET-4 of the VTT: a portrait of the VTT's copy is kept by the host first, as a token's.
