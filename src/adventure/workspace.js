@@ -373,6 +373,7 @@ export async function openNotebook(store,campaign="") {
       } finally { ws.saving = false; }
     },
     async edit(change) {
+      if(ws.volumeSave)await ws.volumeSave.catch(()=>{});
       const next = structuredClone(ws.state);
       change(next);
       const catalog = JSON.stringify(next.books) === JSON.stringify(ws.state.books) ? null : index(next, ws.parsed, sources);
@@ -387,6 +388,7 @@ export async function openNotebook(store,campaign="") {
       return book;
     },
     async installAll(documents,target="",carry=false) {
+      if(ws.volumeSave)await ws.volumeSave.catch(()=>{});
       valid(Array.isArray(documents) && documents.length>0 && (!target || documents.length===1));
       valid(!carry || !!target);
       const next = structuredClone(ws.state);

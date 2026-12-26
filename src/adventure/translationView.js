@@ -6,6 +6,7 @@ import { reading } from "./reading.js";
 import { translationOptions } from "./translationOptions.js";
 import { translatedSearch } from "./translationTransfer.js";
 import { previewTranslations } from "./translationFile.js";
+import { volumeProgress } from "./volumeProgress.js";
 import { hasVolumes,volumeText,volumeFor,volumeLabel } from "./languageVolumes.js";
 import { button,el,hint,row,tool,dialog,dismiss,status,run } from "./ui.js";
 
@@ -39,6 +40,7 @@ function revise(item,entry,commit) {
 const label=opt=>opt.to.toUpperCase();
 export function translationView(app) {
   const {ws}=app;
+  const preparation=volumeProgress(app);
   let live=null,enabled,visible=[],task;
   let prefs=ws.state.translation?.prefs??preferences;
   // Machine output stays in memory until the GM deliberately saves it.
@@ -82,16 +84,20 @@ export function translationView(app) {
     if(output){
       output.lang=item.ref.target;
       output.classList.add("translated");
-      source.hidden=!(source.querySelector("mark") && !output.querySelector("mark"));
-      output.hidden=!source.hidden;
+      // A search in the source language locates the passage without
+      // silently switching individual paragraphs out of the selected view.
+      source.hidden=true;
       source.after(output);
     }else tag.classList.add("alert");
+    const matched=output && source.querySelector("mark") && !output.querySelector("mark");
+    const original=matched?"Trovato nell’originale":"Originale";
     const toggle=button("",()=>{
       source.hidden=!source.hidden;
       output.hidden=!source.hidden;
-      toggle.textContent=source.hidden?"Originale":"Traduzione";
+      toggle.textContent=source.hidden?original:"Traduzione";
     });
-    toggle.textContent=source.hidden?"Originale":"Traduzione";
+    toggle.textContent=original;
+    if(matched)toggle.classList.add("found-original");
     const edit=button(entry?"Correggi":"Scrivi",()=>revise(item,entry,async text=>{
       await store(prefs,[{...item.ref,edited:true,text}]);
       app.refresh();
@@ -99,8 +105,10 @@ export function translationView(app) {
     const tools=row(tag,output && toggle,edit);
     tools.classList.add("translated-tools");
     if(entry?.volume || (!item.ref.own && volumeText(ws,item.section,item.ref.index,prefs))){
-      tools.classList.add("volume-tools");
-      source.parentNode.classList.add("with-volume");
+      if(!matched){
+        tools.classList.add("volume-tools");
+        source.parentNode.classList.add("with-volume");
+      }
     }
     (output||source).after(tools);
   }
@@ -137,8 +145,8 @@ export function translationView(app) {
     else await store(options,entries);
     stop();prefs=options;enabled=true;app.refresh();
   };
-  const open=()=>translationOptions({
-    ws,prefs,available:enabled,saved:!!ws.state.translation,
+  const open=()=>preparation.active?preparation.show():translationOptions({
+    ws,prefs,available:enabled,saved:!!ws.state.translation,current:app.current,
     hasAgenda:Object.values(ws.state.cards).some(c=>c.star),
     hide,accept,
     showSaved(options){
@@ -149,6 +157,16 @@ export function translationView(app) {
     },
     async start(options,model,batch,progress,signal) {
       cancel();
+      if(batch?.key!=null){
+        progress(0,"Salvo le opzioni del volume…",true);
+        await store(options,[]);
+        stop();
+        prefs=options;enabled=true;
+        return ()=>{
+          app.refresh();
+          preparation.start(options,model,batch.key);
+        };
+      }
       const report=batch?await prepare(options,model,progress,signal):"";
       stop();
       prefs=options;enabled=true;
@@ -299,7 +317,8 @@ export function translationView(app) {
     run(queue)();
   }
 
-  function close(exit) {
+  async function close(exit) {
+    if(preparation.active)await preparation.halt();
     prune();
     if(!pending.size)return exit();
     const save=button("Salva ed esci",async()=>{
@@ -350,5 +369,8 @@ export function translationView(app) {
     return node;
   }
   return {begin(){cancel();visible=[];},register,mount,close,reset,searchIndex,selection,titleNode,title,bookName,linkLabel,text,
-    addFile:(data,name)=>previewTranslations(ws,accept,data,name)};
+    addFile(data,name){
+      if(preparation.active)throw Error("Metti in pausa la traduzione prima di importare un altro file di traduzioni.");
+      return previewTranslations(ws,accept,data,name);
+    }};
 }

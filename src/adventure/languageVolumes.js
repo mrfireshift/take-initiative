@@ -69,13 +69,17 @@ export function languageKeys(state,digests) {
 // count or a lost plus sign invalidates the file before anything is written.
 const mechanics=/(?:^|(?<![\p{L}\d_]))(?:[+\-−]?(?:\d+)?[dD]\d+|[A-Za-z]{1,4}\d{1,4}[A-Za-z]?\d*)(?![\p{L}\d_])|[+\-−]?\d+/gu;
 function tokens(s) {
-  return (s.match(mechanics)??[]).map(t=>t.replace("−","-").replace(/^DC(?=\d)/,"").replace(/^CD(?=\d)/,"")).join(" ");
+  const signed=s.replace(/([+\-−])[ \t\u00a0\u2000-\u200a\u202f]+(?=\d)/g,"$1");
+  return (signed.match(mechanics)??[]).map(t=>t.replace("−","-").replace(/^DC(?=\d)/,"").replace(/^CD(?=\d)/,"")).join(" ");
 }
-export function keepsValues(before,after) {
+const headingCode=/^\s*([A-Z](?:[A-Z]{0,3}\d{1,4}[A-Za-z]?\d*)?)[.)](?:\s|$)/;
+export function keepsValues(before,after,heading=false) {
   if(before===after)return true;
+  const code=heading && headingCode.exec(before)?.[1];
+  if(code && headingCode.exec(after)?.[1]!==code)return false;
   if(tokens(before)!==tokens(after))return false;
   if(!before.includes("|") && !after.includes("|"))return true;
-  const cells=s=>s.split("\n").filter(l=>l.includes("|")).map(l=>l.split("|").map(tokens));
+  const cells=s=>s.split("\n").filter(l=>l.includes("|")).map(l=>l.split("|").map(c=>c.trim()?tokens(c):null));
   return JSON.stringify(cells(before))===JSON.stringify(cells(after));
 }
 
@@ -101,7 +105,7 @@ function checkRows(parsed,v) {
       total++;
       if(value===null)continue;
       const original=j?row.blocks[j-1].text:row.title;
-      ensure(readableText(value) && (j || short(value,600)) && keepsValues(original,value),
+      ensure(readableText(value) && (j || short(value,600)) && keepsValues(original,value,!j),
         "Controlla testo, codici, numeri e colonne nella sezione "+(i+1)+(j?", brano "+j: ", titolo")+".");
       ready++;
     }
@@ -189,11 +193,11 @@ export function planVolumes(ws,file) {
   }
   ensure(ready,"Nessun testo corrisponde alle edizioni attive. Importa o attiva prima le fonti originali.");
   const before=ws.state;
-  async function apply({replace=false,organize=false}={}) {
+  async function apply({replace=false,organize=false,preserveView=false}={}) {
     ensure(ws.state===before,"Il taccuino è cambiato. Riapri il file.");
     ensure(!changed || replace,"Conferma la sostituzione delle traduzioni precedenti.");
     const next=structuredClone(before),add=Object.create(null),languages=new Map(ws.languages);
-    next.translation={prefs,entries:next.translation?.entries??[]};
+    if(!preserveView || !next.translation)next.translation={prefs,entries:next.translation?.entries??[]};
     const refs=new Map((next.volumes??[]).map(r=>[keyOfRef(r),r]));
     for(const {volume,shelf,book} of pending){
       const key=keyOfRef(volume),raw=JSON.stringify(volume),stamp=sourceHash(raw);

@@ -247,6 +247,7 @@ dialog.encounter {width:min(640px,96%);grid-template-columns:minmax(0,1fr)}
 .translation-bar button.icon {width:24px;padding:0}
 .translated-tools {margin-top:5px}
 .translated-tools button {border-color:transparent}
+.translated-tools button.found-original {color:var(--focus);text-decoration:underline;text-underline-offset:2px}
 .translated-tools .grow {font-weight:600}
 .with-volume {position:relative}
 .switch-language {min-height:24px;padding:2px 6px;font-size:var(--obrt-type-secondary);color:var(--bright)}
@@ -260,6 +261,12 @@ dialog.encounter {width:min(640px,96%);grid-template-columns:minmax(0,1fr)}
   .volume-tools .grow {flex-basis:auto}
 }
 dialog.translation-options,.translation-fields {grid-template-columns:minmax(0,1fr)}
+.whole-volume select {margin:6px 0}
+.whole-volume .row {justify-content:space-between;margin-bottom:4px}
+.volume-progress {background:var(--soft);border-bottom:1px solid var(--edge);padding:4px 10px;flex-wrap:nowrap}
+.volume-progress progress {width:clamp(36px,15%,105px);accent-color:var(--focus)}
+.volume-progress span {overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:var(--obrt-type-secondary)}
+.volume-progress button {min-height:23px;padding:2px 6px}
 .translation-fields {padding:0;margin:0;display:grid;gap:10px;border:0;min-width:0}
 .language-pair {display:grid;grid-template-columns:minmax(0,1fr) 28px minmax(0,1fr);align-items:end;gap:5px}
 .language-pair select {text-overflow:ellipsis}

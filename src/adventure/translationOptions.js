@@ -1,6 +1,7 @@
 import { languages,checkSettings } from "./translationRecords.js";
 import { languageSupport,createTranslator } from "./translationCore.js";
 import { transferOptions } from "./translationFile.js";
+import { volumeOptions } from "./volumeProgress.js";
 import { button,el,hint,row,dialog,dismiss,tool,select,guardDraft } from "./ui.js";
 
 function nativeApi() {
@@ -11,7 +12,7 @@ function nativeApi() {
   } catch {return undefined;}
 }
 
-export function translationOptions({ws,prefs,available,saved,showSaved,hide,start,accept,hasAgenda,selection}) {
+export function translationOptions({ws,prefs,available,saved,showSaved,hide,start,accept,hasAgenda,selection,current}) {
   const api=nativeApi();
   let generation=0,controller,busy=false,saving=false;
   const get=()=>({from:from.value,to:to.value,scope:scope.value,personal:own.checked,glossary:terms.value.trim()});
@@ -27,6 +28,7 @@ export function translationOptions({ws,prefs,available,saved,showSaved,hide,star
     if(epoch!==generation || busy || !message.isConnected)return;
     const missing=!["available","downloadable","downloading"].includes(support);
     go.disabled=batch.disabled=missing;
+    whole?.update(!missing);
     message.className=missing?"alert":"hint";
     message.textContent=equal?"Scegli due lingue diverse.":missing?
       "Traduzione locale non disponibile qui. Prova Chrome su localhost o HTTPS. In una finestra incorporata l’host deve consentirla. Puoi usare le versioni salvate o aggiungerle da file.":
@@ -41,10 +43,12 @@ export function translationOptions({ws,prefs,available,saved,showSaved,hide,star
   terms.maxLength=8000;terms.value=prefs.glossary;terms.rows=4;
   terms.placeholder="Porto del Sole\nBlack Cape = Capo Nero";
   const swap=tool("swap","Scambia le lingue",()=>{const v=from.value;from.value=to.value;to.value=v;return update();});
+  const whole=selection?null:volumeOptions(ws,current,get,mode=>launch(mode));
   const fields=el("fieldset","translation-fields",
     el("div","language-pair",el("label","field","Da",from),swap,el("label","field","A",to)),
     !selection && el("label","field","Mentre leggo",scope),
     !selection && el("label","translation-own",own,"Includi le mie letture adattate"),
+    whole?.panel,
     el("details","lexicon",el("summary","","Glossario del GM"+(terms.value?" · "+terms.value.split("\n").length:"")),
       hint("Un nome per riga per conservarlo. Usa = per imporre una traduzione. Restano protetti codici, dadi, cifre e nomi dei personaggi seguiti."),
       el("label","field","Termini per questa traduzione",terms)),
@@ -60,6 +64,7 @@ export function translationOptions({ws,prefs,available,saved,showSaved,hide,star
   const launch=async batchMode=>{
     if(busy)return;
     const options=get();
+    if(batchMode?.key!=null)options.scope="all";
     try{checkSettings(options);}catch(error){
       message.className="alert";message.textContent=error.message;
       message.scrollIntoView({block:"nearest"});
@@ -118,7 +123,7 @@ export function translationOptions({ws,prefs,available,saved,showSaved,hide,star
     hint(selection?"Traduzione locale temporanea sul dispositivo del GM. Il testo e le impostazioni qui scelte non verranno salvati.":
       "Il browser traduce sul dispositivo del GM. Le fonti, le scelte e le note restano separate. Controlla la resa prima di leggere ad alta voce."),
     fields,ready,actions,
-    !selection && hint("La traduzione mentre leggi riguarda i paragrafi delle sezioni che apri. I volumi importati comprendono anche titoli, tabelle e schede. Note ed esiti restano nella tua lingua."),
+    !selection && hint("Mentre leggi vengono tradotti i paragrafi delle sezioni che apri. Per includere titoli, tabelle e schede usa Traduci volumi interi. Note ed esiti restano nella tua lingua."),
     hasAgenda && hint("Prepara scaletta salva solo i brani da leggere, inclusi quelli collegati e le sottosezioni delle tappe di solo indice. Le tue correzioni hanno precedenza."));
   modal.classList.add("translation-options");
   guardDraft(modal,()=>terms.value!==prefs.glossary);
