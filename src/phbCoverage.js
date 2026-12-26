@@ -61,6 +61,7 @@ const specific={
   "bardo-collegio-della-sapienza-abilita-impareggiabile": ["Meccanica","Aggiungi il dado alla tua prova al tavolo e spendi l’uso in Attacchi.","pcAttackFeatureFormCore"],
   "bardo-collegio-del-valore-competenze-bonus": ["Ausilio","Armi, armature medie e scudi dalla scheda del giocatore.","classFeatureCatalog"],
   "bardo-collegio-del-valore-ispirazione-in-combattimento": ["Meccanica","Spendi il dado sui danni dell’arma o, con la reazione del destinatario, sulla CA contro un attacco.","classFeatureRuntime"],
+  "bardo-collegio-del-valore-magia-da-battaglia": ["Meccanica","Dopo un incantesimo da Bardo lanciato con l’azione, scegli Magia da Battaglia per un attacco bonus con arma.","monkTurn"],
   "bardo-canto-di-riposo": ["Ausilio","Il riposo di gruppo ricorda il dado da includere nel totale se si spendono Dadi Vita.","groupRestCore"],
   "bardo-controfascino": ["Meccanica","Azione e aura di 9 m fino alla fine del prossimo turno. Vantaggio ai TS contro Affascinato e Spaventato se senti il Bardo.","bardSongs"],
   "bardo-incantesimi": ["Meccanica","Incantesimi conosciuti, rituali e slot dal libro.","bardSpells"],

@@ -31,9 +31,9 @@ Le istruzioni di interfaccia nei resoconti precedenti descrivono le prove di que
 
 Una meccanica può coprire solo parte della regola. Per esempio il pannello può registrare un lancio e spendere le risorse mentre il GM risolve gli effetti. Le 54 voci del Warlock nel PHB e le 54 suppliche disponibili sommando i tre manuali sono due conteggi diversi. Le suppliche sono 32 del PHB, 14 di Xanathar e 8 di Tasha.
 
-### Bardo · BD0–BD4b completati
+### Bardo · BD0–BD4c completati
 
-L’[audit del Bardo e il piano BD0–BD10](Completamento-Bardo.md) distinguono le 46 voci importate e le tre opzioni di classe di Tasha da verificare. I sette collegi sono provati dal 1° al 20° livello. BD1 collega Ispirazione all’azione bonus e il recupero a riserva vuota al tiro di iniziativa. BD2 integra Segreti Magici e rituali nel libro condiviso. BD3 collega il Canto al riposo del gruppo e Controfascino ai TS pertinenti. BD4a verifica Parole Taglienti e Abilità Impareggiabile. BD4b integra il dado del Valore per la CA.
+L’[audit del Bardo e il piano BD0–BD10](Completamento-Bardo.md) distinguono le 46 voci importate e le tre opzioni di classe di Tasha da verificare. I sette collegi sono provati dal 1° al 20° livello. BD1 collega Ispirazione all’azione bonus e il recupero a riserva vuota al tiro di iniziativa. BD2 integra Segreti Magici e rituali nel libro condiviso. BD3 collega il Canto al riposo del gruppo e Controfascino ai TS pertinenti. BD4a verifica Parole Taglienti e Abilità Impareggiabile. BD4b integra il dado del Valore per la CA. BD4c collega Magia da Battaglia al lancio e all’attacco bonus.
 
 ### Paladino · P0–P10 completati
 

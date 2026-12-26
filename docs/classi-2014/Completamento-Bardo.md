@@ -45,7 +45,7 @@ La [prova di progressione](../../test/bardProgression.test.js) verifica l’acce
 | BD3 | Completato | Canto di Riposo, Controfascino, Factotum e interazioni con le capacità comuni. |
 | BD4a | Completato | Sapienza. Parole Taglienti e Abilità Impareggiabile. |
 | BD4b | Completato | Valore. Ispirazione in Combattimento e Attacco Extra. |
-| BD4c | Aperto | Valore. Magia da Battaglia dopo il lancio da Bardo. |
+| BD4c | Completato | Valore. Magia da Battaglia dopo il lancio da Bardo. |
 | BD5 | Aperto | Incanto. Risolvere i PF temporanei e separare le reazioni facoltative dei beneficiari. |
 | BD6 | Aperto | Spade. Stili, azione Attacco e Virtuosismi. |
 | BD7 | Aperto | Sussurri. Danni, condizioni e informazioni riservate. |
@@ -94,3 +94,9 @@ La provenienza esplicita impedisce che i conosciuti del Bardo consumino preparaz
 Il dado si paga soltanto quando il Bardo lo concede. Sui danni di un’arma il giocatore include il tiro nel totale e il GM conferma la spesa sul dado già assegnato. Per la CA, prima di stabilire se l’attacco colpisce, il GM usa **+ CA** sullo stesso dado. Si consuma la reazione di chi l’ha ricevuto e si rimuove il dado con un solo Annulla. Il bonus riguarda quell’attacco, senza modificare la CA permanente. Al 6° Attacco Extra usa il conteggio condiviso e non si somma a un secondo Attacco Extra. Le competenze si risolvono sulla scheda personale.
 
 [Prove di spesa, reazione, Annulla e progressione](../../test/bardValor.test.js). Build e suite su entrambe le versioni. Prova e confronto nel VTT con Valore 6, Eloquenza 14/Guerriero 6 e Ladro 11/Mago 9.
+
+## BD4c · Magia da Battaglia
+
+Dal 14° del Valore un incantesimo da Bardo lanciato con l’azione nel proprio turno consente un solo attacco con arma come azione bonus. Lo stesso controllo vale per un trucchetto mancato e per i Segreti Magici. Il libro condiviso distingue la provenienza da altre classi. Se il lancio viene risolto al tavolo o manca la provenienza, il GM sceglie **Magia da Battaglia · lancio al tavolo** nel campo Turno per confermare l’azione e registrare l’attacco bonus insieme. Il comando rispetta le azioni già spese.
+
+[Prove di provenienza, turno e Annulla](../../test/bardBattleMagic.test.js). Suite e build sulle due versioni. Confronto della console Attacchi e delle schede nel VTT con Valore 14, Eloquenza 14/Guerriero 6 e Ladro 11/Mago 9.

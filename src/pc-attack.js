@@ -40,7 +40,7 @@ import { STORM_AURA, STORM_FURY } from "./stormHerald.js";
 import { featureReport } from "./pcAttackActiveChoices.js";
 import { PLANAR, planarComponents, detectPortal } from "./rangerHorizon.js";
 import { SCOUT, deepFeature, UMBRAL, gloomFeature } from "./rangerGloom.js";
-import { spiritAdvantage, canCountAttacks, luckAvailable, focusResult, monkAttackChoices, monkAttackLimit, monkStrike } from "./monkTurn.js";
+import { battleCastRecorded, spiritAdvantage, canCountAttacks, luckAvailable, focusResult, monkAttackChoices, monkAttackLimit, monkStrike } from "./monkTurn.js";
 import { createSceneLifecycleAdapter } from "./sceneLifecycle.js";
 import { createPcAttackRuntime, pcAttackSmiteSlotPlans, pcAttackSpellSlotPlan } from "./pcAttackExecution.js";
 import { spellSlotStatus } from "./spellSlotCore.js";
@@ -1107,7 +1107,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     const operationalNotes=[
       beast ? "Ordine del Ranger · attacchi "+progress.attacks+"/"+progress.beastOrder.limit :
       progress?.actionFeature ? "Azione già usata"+(progress.bonus?" · bonus usato":"") : progress && "Attacco "+progress.attacks+"/"+monkAttackLimit(card,item,action,progress)+(progress.bonus?" · bonus usato":""),
-      progress?.warSpell && !progress.bonus && "Magia da Guerra disponibile · "+(getSpellDefinition(progress.warSpell)?.displayName || progress.warSpell),
+      progress?.warSpell && !progress.bonus && (battleCastRecorded(progress)?"Magia da Battaglia":"Magia da Guerra")+" disponibile · "+(getSpellDefinition(progress.warSpell)?.displayName || progress.warSpell),
       progress?.surgeFeature ? "Azione Impetuosa già usata" : progress?.surge && "Azione Impetuosa · "+progress.surgeAttacks+" attacchi aggiuntivi",
       progress?.bonus==="flurry" && "Raffica "+progress.flurryHits+(progress.flurryTargets?"/5 · bersagli diversi":"/2"),
       draft.monkMode?.startsWith("volley") ?

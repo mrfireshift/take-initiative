@@ -5,6 +5,18 @@ import { spellbookCasters } from "./spellSlotCore.js";
 import { bardSpells } from "./bardSpellIds.js";
 
 const known=[0,4,5,6,7,8,9,10,11,12,14,15,15,16,18,19,19,20,22,22,22];
+export const BATTLE_MAGIC="bardo-collegio-del-valore-magia-da-battaglia";
+
+export function knownBardSpell(profile,id) {
+  if (!id || !profile?.characterBuild?.some(c=>c.classId==="bardo")) return false;
+  const book=activeBardBook(profile);
+  if (!book?.spellIds?.includes(id)) return false;
+  const origin=book.classBySpell?.[id];
+  if (origin) return origin==="bardo";
+  // A shared book with unknown provenance can still be confirmed at the table.
+  return spellbookCasters(profile.characterBuild).length===1 && !book.manualIds?.includes(id) && bardSpells.includes(id);
+}
+
 const lore="bardo-collegio-della-sapienza-segreti-magici-aggiuntivi";
 const secrets="bardo-segreti-magici";
 

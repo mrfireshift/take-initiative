@@ -11,6 +11,7 @@ import { GIANT, FROST, HILL, STORM } from "./runeKnight.js";
 import { samuraiExtraTurn } from "./samuraiTurn.js";
 import { markChoice } from "./cavalier.js";
 import { RALLY, COMMAND } from "./battleMaster.js";
+import { BATTLE_MAGIC, knownBardSpell } from "./bardSpells.js";
 import { spellCastWithOneAction } from "./spellCastPhaseCore.js";
 import { RAPID, SPIRIT, CURVE, CHARGE, IMPROVED_MAGIC, WAR_MAGIC, BOND, SECOND_WIND, SURGE } from "./classProgression.js";
 import { HAND, TRICK } from "./arcaneTrickster.js";
@@ -176,10 +177,20 @@ function turnInfo(item, turnState) {
   return {meta,card,own,state};
 }
 
+const hasValor=card=>card?.characterBuild?.some(c=>c.classId==="bardo" && c.level>=14) && has(card,BATTLE_MAGIC);
+const battleCastState=state=>!state.attacks && !state.actionFeature ? {...state,actionFeature:BATTLE_MAGIC}
+  : state.surge && !state.surgeAttacks && !state.surgeFeature ? {...state,surgeFeature:BATTLE_MAGIC} : null;
+export const battleCastRecorded=state=>state?.actionFeature===BATTLE_MAGIC || state?.surgeFeature===BATTLE_MAGIC;
+
 export function warMagicTurn(item,turnState,spell) {
   if (!spell || !spellCastWithOneAction(spell)) return null;
   const {own,state,card}=turnInfo(item,turnState);
-  if (!own || state.bonus || !card?.characterBuild?.some(c=>c.classId==="guerriero")) return null;
+  if (!own || state.bonus) return null;
+  if (hasValor(card) && knownBardSpell(card,spell.id)) {
+    const next=battleCastState(state);
+    if (next) return {...next,warSpell:spell.id,immediate:false};
+  }
+  if (!card?.characterBuild?.some(c=>c.classId==="guerriero")) return null;
   if (!has(card,IMPROVED_MAGIC) && !(spell.level===0 && has(card,WAR_MAGIC))) return null;
   return {...state,warSpell:spell.id,immediate:false};
 }
@@ -414,6 +425,20 @@ export function monkAttackPlan(item, turnState, attack, mode, outside = false, t
   }
   if (mode==="war" || mode==="war-table") {
     const improved=has(card,IMPROVED_MAGIC);
+    const valor=hasValor(card);
+    if (valor && (mode==="war-table" || battleCastRecorded(state))) {
+      if (attack?.spellAttack || attack?.monkWeapon==="unarmed" || [ARMS,BOLT].includes(attack?.id))
+        return {reason:"Magia da Battaglia richiede un attacco con arma."};
+      if (state.bonus) return {reason:"Azione bonus già usata."};
+      if (mode==="war" && (!state.warSpell || !knownBardSpell(card,state.warSpell)))
+        return {reason:"Verifica il lancio da Bardo."};
+      if (mode==="war-table" && state.warSpell) return {reason:"Lancio già registrato."};
+      const next=mode==="war" ? state : battleCastState(state);
+      if (!next) return {reason:"Azione già usata."};
+      const label=mode==="war" ? "Magia da Battaglia · attacco bonus" :
+        "Magia da Battaglia · lancio al tavolo";
+      return {label,next:{...next,bonus:"war",immediate:false}};
+    }
     if ((!improved && !has(card,WAR_MAGIC)) || attack?.monkWeapon==="unarmed" || [ARMS,BOLT].includes(attack?.id))
       return {reason:"Magia da Guerra richiede un attacco con arma."};
     if (state.bonus) return {reason:"Azione bonus già usata."};
