@@ -11,6 +11,7 @@ import { GIANT, FROST, HILL, STORM } from "./runeKnight.js";
 import { samuraiExtraTurn } from "./samuraiTurn.js";
 import { markChoice } from "./cavalier.js";
 import { RALLY, COMMAND } from "./battleMaster.js";
+import { MANTLE } from "./bardSongs.js";
 import { BATTLE_MAGIC, knownBardSpell } from "./bardSpells.js";
 import { spellCastWithOneAction } from "./spellCastPhaseCore.js";
 import { RAPID, SPIRIT, CURVE, CHARGE, IMPROVED_MAGIC, WAR_MAGIC, BOND, SECOND_WIND, SURGE } from "./classProgression.js";
@@ -50,7 +51,7 @@ const FLURRY = "monaco-ki-raffica-di-colpi";
 import { ZEALOUS } from "./zealot.js";
 import { WILD_REPEAT } from "./barbarianWild.js";
 import { PULSE } from "./stormHerald.js";
-const BONUS = new Map([["bardo-ispirazione-bardica","inspiration"],[ATHLETE,"athlete"],[INSPIRING,"inspiring"],[LEGEND,"legend"],[MORTAL_BULWARK,"mortalBulwark"],[HARNESS,"harness"],[PEACE,"peace"],[ENMITY,"enmity"],[TIDE,"tide"],[NATURES_VEIL,"veil"],[PLANAR,"planar"],[ETHEREAL,"ethereal"],[PREY,"prey"],[GHOST_WALK,"ghost"],[ELEGANT,"elegant"],[DETAILS,"details"],[STUDY,"study"],[HAND,"mageHand"],[TRICK,"distract"],["ladro-furfante-mani-veloci","hands"],["ladro-azione-scaltra","cunning"],["ranger-svanire","vanish"],["ranger-revised-svanire","vanish"],["ranger-revised-passo-veloce","fleet"],["ladro-pianificatore-maestro-di-tattiche","tactics"],
+const BONUS = new Map([["bardo-ispirazione-bardica","inspiration"],[MANTLE,"mantle"],[ATHLETE,"athlete"],[INSPIRING,"inspiring"],[LEGEND,"legend"],[MORTAL_BULWARK,"mortalBulwark"],[HARNESS,"harness"],[PEACE,"peace"],[ENMITY,"enmity"],[TIDE,"tide"],[NATURES_VEIL,"veil"],[PLANAR,"planar"],[ETHEREAL,"ethereal"],[PREY,"prey"],[GHOST_WALK,"ghost"],[ELEGANT,"elegant"],[DETAILS,"details"],[STUDY,"study"],[HAND,"mageHand"],[TRICK,"distract"],["ladro-furfante-mani-veloci","hands"],["ladro-azione-scaltra","cunning"],["ranger-svanire","vanish"],["ranger-revised-svanire","vanish"],["ranger-revised-passo-veloce","fleet"],["ladro-pianificatore-maestro-di-tattiche","tactics"],
   [AIM,"aim"],[ZEALOUS,"zealous"],[PULSE,"stormAura"],[WILD_REPEAT,"wildSurge"],[WOLF_TRIP,"wolf"],[EAGLE_SPIRIT,"eagle"],["barbaro-ira","rage"],[BULWARK,"bulwark"],[ADEPT,"leap"],[POWER,"recover"],[SOUL_POWER,"recover"],[PSI_TELEPORT,"psiTeleport"],[GIANT,"giant"],[FROST,"frost"],[HILL,"hill"],[STORM,"storm"],[SPIRIT,"spirit"],[BOND,"bond"],[SECOND_WIND,"windHeal"],[ARMS,"astral"],[VISAGE,"astral"],[AWAKENED,"astral"],[ARC,"arc"],[SHIELD,"light"],[SHOT,"shot"],[SHARPEN,"sharpen"],[SHADOW_STEP,"shadow"],[FLURRY,"flurry"],["monaco-ki-passo-del-vento","wind"],["monaco-ki-difesa-paziente","patient"]]);
 for(const species of ["lucertoloide","lucertoloide-multiverso"]) BONUS.set("specie-"+species+"-fauci-fameliche","jaws");
 const has = (card,id) => getEnabledClassFeatures(card).some(f => f.id === id);

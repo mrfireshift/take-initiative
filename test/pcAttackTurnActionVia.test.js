@@ -211,12 +211,13 @@ test("Balsamo della Pace: on the cleric's own turn, the pill until its end and t
   assert.match(pcNoOpportunityBlocker({ featureId: BALM, sourceItem: cleric(), turnState: goblinTurn("ilo") }), /Solo nel turno della creatura/u);
 });
 
-test("Manto di Ispirazione: the pill on the creatures selected, up to the Charisma modifier; the Bardic Inspiration spent", () => {
+test("Manto di Ispirazione: temporary HP for the selected creatures, movement only by reaction; the Bardic Inspiration spent", () => {
   const mira = creature("mira");
   const dars = creature("dars");
-  const plan = move(bard(), MANTLE, { targetItems: [mira, dars] });
+  const plan = move(bard(), MANTLE, { targetItems: [mira, dars], movingIds:[dars.id] });
   assert.equal(plan.options.label, "Lira: Manto di Ispirazione → Mira, Dars");
-  assert.deepEqual(plan.operations[0].targetIds, ["mira", "dars"]);
+  assert.deepEqual(plan.operations[0].targetIds, ["dars"]);
+  assert.deepEqual(plan.operations.find(o=>o.type==="hp:set").updates.map(u=>u.tempHp),[5,5]);
   assert.equal(plan.operations.find((operation) => operation.type === "class-feature:adjust-resource").pool.id, "bardo-ispirazione-bardica-usi");
   assert.match(pcNoOpportunityBlocker({ featureId: MANTLE, sourceItem: bard(), turnState: turnOf("lira"), targetItems: [] }), /Seleziona sulla mappa/u);
   assert.match(pcNoOpportunityBlocker({ featureId: MANTLE, sourceItem: bard(), turnState: turnOf("lira"), targetItems: [mira, dars, creature("bram")] }),

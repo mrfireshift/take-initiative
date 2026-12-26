@@ -18,6 +18,7 @@ import { emissaryProtects } from "./redemptionEmissary.js";
 import { PROTECTORS } from "./ancestralGuardian.js";
 import { WOLF_TRIP, wolfSizeBlocker } from "./totemWarrior.js";
 import { invocationRuleId } from "./warlockOptions.js";
+import { PERFORMANCE } from "./bardSongs.js";
 import { beguileEnds, replaceBrambles, weakenedWeapon } from "./arcaneArrow.js";
 import { markTrigger, renewMark, cavalierOpportunity } from "./cavalier.js";
 import { MARK, BEGUILE, BRAMBLES, MAGIC_ARROW } from "./classProgression.js";
@@ -2675,6 +2676,10 @@ export function pcAttackLinkEnds({ sourceItem, targetItem, linkItems = [], damag
   if (attackRoll || damaged || saveForced) ends.push(...beguileEnds(targetItem,sourceItem.id));
   const byId = new Map([...(Array.isArray(linkItems) ? linkItems : []), targetItem, sourceItem].filter((item) => item?.id).map((item) => [item.id, item]));
   if (attackRoll) {
+    for (const c of conditionInstancesOf(targetItem)) {
+      if (c?.active!==false && c?.id && c.effectId===PERFORMANCE && c.sourceId===sourceItem.id)
+        ends.push({itemId:targetItem.id,instanceId:c.id,featureId:PERFORMANCE,reason:"Il Bardo ha attaccato la creatura affascinata."});
+    }
     if (!keepHidden) ends.push(...hiddenPills(sourceItem).map((instance) => ({ itemId: sourceItem.id, instanceId: instance.id, condition: instance.condition,
       reason: "Ha attaccato: non è più nascosto." })));
     ends.push(...consumedAdvantagePills({ attackerItem: sourceItem, targetItem, items: [...byId.values()] }).map(({ instance, name }) => ({

@@ -7,6 +7,7 @@ import { layouts } from "./pdfLayout.js";
 import { makePdf, checkPdf, decode } from "./binary.js";
 import { annotations, includesTerm, availableReadings } from "./reading.js";
 import { validatePlan } from "./encounterCore.js";
+import { validAlternatives, validSlots } from "./arrivals.js";
 import { sourceHash } from "../sourceHash.js";
 
 const bytesHex = bytes => [...bytes].map(byte=>byte.toString(16).padStart(2,"0")).join("");
@@ -184,7 +185,9 @@ function validate(state,parsed) {
   const block=(digest,id,index)=>Number.isInteger(index) && index>=0 && part(digest,id)!=null &&
     (!parsed || !!parsed.get(digest)?.[part(digest,id)]?.blocks[index]);
   valid(state.last==="" || owned.has(state.last));
+  valid(state.agenda==null || typeof state.agenda==="boolean");
   valid(validTopics(state.topics,owned));
+  valid(validAlternatives(state.alternatives,owned));
   valid(state.order==null || Array.isArray(state.order) && new Set(state.order).size===state.order.length &&
     state.order.every(id=>owned.has(id) && state.cards[id]?.star));
   for (const [id,card] of Object.entries(state.cards)) {
@@ -217,7 +220,7 @@ function validate(state,parsed) {
     const plan=card.plan;
     if (plan!=null) valid(validatePlan(plan) && part(plan.base,id)!=null && part(plan.digest,plan.source)!=null &&
       (plan.index===-1 || block(plan.digest,plan.source,plan.index)));
-    valid(card.receipts==null || Array.isArray(card.receipts) && card.receipts.every(p => place(p) &&
+    valid(card.receipts==null || Array.isArray(card.receipts) && card.receipts.every(p => place(p) && validSlots(p) &&
       typeof p.reserve==="boolean" && Array.isArray(p.ids) && p.ids.length>0 && p.ids.length<=64 &&
       p.ids.every(token=>typeof token==="string" && token.length>0 && token.length<=200)));
   }
@@ -245,10 +248,12 @@ async function unpack(state, sources, restoring=false) {
 
 export async function restoreNotebook(ws, copy) {
   if (ws.state.books.length) throw Error("Ripristino solo in un taccuino vuoto.");
+  const before=ws.state;
   valid(copy?.type === "ti-notebook");
   const state=structuredClone(copy.state);
   const sources={...copy.sources};
   const next = await unpack(state,sources,true);
+  if (ws.state!==before) throw Error("Taccuino cambiato durante il ripristino. Riapri Avventura.");
   if (!ws.owns(copy)) {
     // Two unrelated tables can both have a "main" scene. No token ID from
     // a foreign game is usable and each map point needs an explicit check.
@@ -304,25 +309,35 @@ export async function openNotebook(store,campaign="") {
       await ws.commit(next,{},catalog);
     },
     async install(source, target = "") {
-      if (ws.parsed.has(source.digest)) throw Error("Questa edizione è già presente.");
-      const next = structuredClone(ws.state);
-      let book = next.books.find(b=>b.id === target);
-      if (!book) {
-        valid(!target);
-        book = {id:uid(), name:source.name, enabled:true, editions:[]};
-        next.books.push(book);
-      }
-      const before = book.head ? bookRows(ws,book) : [];
-      const ids = assignIds(before, source.rows);
-      const {filename, format, digest} = source;
-      const pdf=format==="pdf"?{layout:source.layout,cache:source.cache}:{};
-      book.editions.push({filename,format,digest,ids,at:Date.now(),...pdf});
-      book.head = digest;
-      book.enabled = true;
-      next.last = ids[0];
-      const parsed = new Map(ws.parsed).set(digest, source.rows);
-      await ws.commit(next,{[digest]:source.text}, index(next,parsed));
+      const [book]=await ws.installAll([source],target);
       return book;
+    },
+    async installAll(documents,target="") {
+      valid(Array.isArray(documents) && documents.length>0 && (!target || documents.length===1));
+      const next = structuredClone(ws.state);
+      const parsed=new Map(ws.parsed),add=Object.create(null);
+      const saved=documents.map(source=>{
+        const {filename,format,digest}=source;
+        if (parsed.has(digest)) throw Error("Questa edizione è già presente.");
+        let book=next.books.find(b=>b.id===target);
+        if (!book) {
+          valid(!target);
+          book={id:uid(),name:source.name,enabled:true,editions:[]};
+          next.books.push(book);
+        }
+        const before=book.head ? bookRows(ws,book) : [];
+        const ids=assignIds(before,source.rows);
+        const pdf=format==="pdf"?{layout:source.layout,cache:source.cache}:{};
+        book.editions.push({filename,format,digest,ids,at:Date.now(),...pdf});
+        book.head=digest;
+        book.enabled=true;
+        parsed.set(digest,source.rows);
+        add[digest]=source.text;
+        return book;
+      });
+      next.last=saved[0].editions.at(-1).ids[0];
+      await ws.commit(next,add,index(next,parsed));
+      return saved;
     },
   };
   return ws;

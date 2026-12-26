@@ -1,3 +1,4 @@
+import { PERFORMANCE, performanceNote } from "./bardSongs.js";
 import { COLOSSUS, GIANT, STONE, STORM, runeActive } from "./runeKnight.js";
 import { SHIELD } from "./monkOptions.js";
 import { sunShieldOff } from "./monkDefenseCore.js";
@@ -102,14 +103,14 @@ export function featureChoices(feature,state,context) {
         return ids.length!==1 ? invalid(oneTarget) : {fn:"sunShieldReaction",args:[actor,ids[0]]};
       },{selectionTargets:react,targetLabel:react?"Attaccante":"Su di sé",disabledReason:react?blocked:bonus || ""});
   }
-  if(turning.has(id)) {
+  if(turning.has(id) || id===PERFORMANCE) {
     const adapter=feature.runtimeSupport?.adapter;
-    if(!["turn-creatures","turn-undead"].includes(adapter))
+    if(id!==PERFORMANCE && !["turn-creatures","turn-undead"].includes(adapter))
       return {kind:"reference",fields:[],note:"Questa versione del giuramento non gestisce ancora i TS di gruppo."};
     const none=context.values?.mode==="no-targets";
     return choiceForm(none?"Spendi un uso":"Marca fallimenti",
       [selectChoice("mode","Esito dei TS",[["failed-targets","Applica ai fallimenti selezionati"],["no-targets","Nessun fallimento"]])],
-      "TS Saggezza entro 9 m. "+turning.get(id)+" Un uso per l’intero gruppo.",
+      id===PERFORMANCE?performanceNote(card):"TS Saggezza entro 9 m. "+turning.get(id)+" Un uso per l’intero gruppo.",
       ({mode},actor,targetIds)=>{
         if(mode==="no-targets") return {...activate(actor,{mode}),done:"Un uso consumato, nessun fallimento."};
         if(!targetIds.length) return invalid("Seleziona i fallimenti o conferma «Nessun fallimento».");

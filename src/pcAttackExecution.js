@@ -1,3 +1,4 @@
+import { MANTLE } from "./bardSongs.js";
 import { companionSceneItems } from "./rangerCompanion.js";
 import { companionFeature } from "./rangerCompanionLink.js";
 import { TWIST } from "./rangerHunterDefense.js";
@@ -1053,13 +1054,20 @@ export function createPcAttackRuntime({
   async function executePcNoOpportunity(request={}) {
     const {sourceId}=request;
     const targetIds=[...new Set((Array.isArray(request.targetIds)?request.targetIds:[]).filter(Boolean))];
-    return runManeuver(request,{kind:"no-opportunity",sourceId,via:request.via || "",targetIds},
+    const movingIds=request.movingIds || [];
+    return runManeuver(request,{kind:"no-opportunity",sourceId,via:request.via || "",targetIds,movingIds},
       async(scope,attackInstanceId)=>{
         const targetItems=targetIds.length?await api.scene.items.getItems(targetIds):[];
         if(targetItems.length!==targetIds.length) throw new Error("Una creatura scelta non è più presente nella scena.");
         if (request.expectedScoutTurn && !scoutTurnMatches(scope.turnState,request.expectedScoutTurn))
           throw new Error("Il turno è cambiato. Controlla Schermagliatore.");
-        return buildPcNoOpportunityMutation({featureId:request.via || "",sourceItem:scope.item,turnState:scope.turnState,targetItems,attackInstanceId});
+        let distance;
+        if(request.via===MANTLE) {
+          const [dpi,scale]=await Promise.all([api.scene.grid.getDpi(),api.scene.grid.getScale()]);
+          distance=reactionDistanceFunction({dpi,scale});
+        }
+        return buildPcNoOpportunityMutation({featureId:request.via || "",sourceItem:scope.item,turnState:scope.turnState,
+          targetItems,movingIds,distance,attackInstanceId});
       },(scope,attackInstanceId)=>{
         const score=featureScores.find(entry=>entry.id===request.via);
         if(!score) return;

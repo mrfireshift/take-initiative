@@ -140,17 +140,30 @@ test("una riserva senza modello non impedisce la prima posa",async()=>{
   assert.equal(added.length,1);
 });
 
-test("l’ingombro della singola bozza non modifica il modello e le note del modello non vengono pubblicate",async()=>{
+test("l’arrivo scaglionato non svela le altre righe e ricontrolla l’alternativa al momento della scrittura",async()=>{
   added=[];assertAtSend=null;
+  const {pairGroups}=await import("../src/adventure/arrivals.js");
   const draft=structuredClone(plan);
-  draft.rows[0].size="medium";
-  const app={where:async()=>at,edit:async(id,fn)=>fn({plan:draft})};
-  await deploy(app,base,section,draft,false,at);
-  assert.equal(added[0][0].scale.x,1);
-  assert.equal(profiles[0].card.monster.tokenSize,"large");
-  assert.doesNotMatch(JSON.stringify(added),/NOTA_PRIVATA/);
-  draft.rows[0].size="__proto__";
-  await assert.rejects(deploy(app,base,section,draft,false,at),/dimensione/);
+  draft.rows[1].reserve=false;
+  const state={cards:{source:{plan:draft},other:{plan}}};
+  pairGroups(state,{id:"source",reserve:false},{id:"other",reserve:true});
+  const app={where:async()=>at,ws:{state},edit:async(id,fn)=>fn(state.cards[id],state)};
+  const arrive=slots=>deploy(app,base,section,draft,false,at,slots);
+  assert.equal((await arrive([1])).count,1);
+  assert.equal(added[0][0].name,names[1]);
+  assert.doesNotMatch(JSON.stringify(added),/Frost Mite|PRIVATA|reserve|signature|slots/);
+  await assert.rejects(arrive([1]),/righe/);
+  assert.equal((await arrive()).count,2);
+  assert.deepEqual(state.cards.source.receipts.map(r=>r.slots),[[1],[0]]);
+  await assert.rejects(arrive(),/già inviato/);
+  assert.equal(added.length,2);
+  state.cards.source.receipts=[];
+  app.edit=async(id,fn)=>{
+    state.cards.other.receipts=[{scene:at.scene,reserve:true,ids:["altra"]}];
+    fn(state.cards[id],state);
+  };
+  await assert.rejects(arrive(),/altro gruppo/);
+  assert.equal(added.length,2);
 });
 
 test("l’ingombro della singola bozza non modifica il modello e le note del modello non vengono pubblicate",async()=>{

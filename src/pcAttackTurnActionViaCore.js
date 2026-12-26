@@ -4,6 +4,8 @@
 // log; Adrenaline Rush adds its temporary hit points as its own trait gives them (speciesHpTraitCore.js).
 // Guided bonus actions share the turn counter with attacks (monkTurn.js).
 import { classFeatureResourceStatus, getClassFeatureDefinition, getClassFeatureResourcePool, getEnabledClassFeatures } from "./classFeatureCatalog.js";
+import { MANTLE } from "./bardSongs.js";
+import { mantleBlocker, mantlePlan } from "./bardMantle.js";
 import { HAND } from "./arcaneTrickster.js";
 import { EAGLE_SPIRIT } from "./totemWarrior.js";
 import { monkBonusPlan } from "./monkTurn.js";
@@ -135,7 +137,7 @@ export function planPcTurnActionVia({ featureId = "", kind = "", sourceItem = nu
 // of its own, the reaction are in the same command. subject: "self", or "selection" (Mantle of Inspiration: the creatures
 // selected on the map, up to the Charisma modifier); ownTurn: an action or a bonus action, on the creature's own turn;
 // reaction: the move spends the creature's reaction (Skirmisher, Swiftstride); whileActive: only while the feature is
-// (Swiftstride, while shifted). The healing of Balm of Peace and the temporary hit points of the Mantle stay apart.
+// (Swiftstride, while shifted). Only the recipients who react to the Mantle get the movement.
 const freezeMove = (fields) => Object.freeze({ subject: "self", ...fields });
 const SWIFTSTRIDE_NOTE = "In mutazione, quando una creatura finisce il turno entro 1,5 m da lui: fino a 3 m.";
 export const PC_NO_OPPORTUNITY_FEATURES = Object.freeze({
@@ -151,8 +153,7 @@ export const PC_NO_OPPORTUNITY_FEATURES = Object.freeze({
     note: "Quando un nemico finisce il turno entro 1,5 m da lui: fino a metà velocità." }),
   "specie-shifter-mutazione-passo-rapido": freezeMove({ reaction: true, whileActive: true, note: SWIFTSTRIDE_NOTE }),
   "specie-shifter-multiverso-mutazione-passo-rapido": freezeMove({ reaction: true, whileActive: true, note: SWIFTSTRIDE_NOTE }),
-  "bardo-collegio-dell-incanto-manto-di-ispirazione": freezeMove({ subject: "selection", ownTurn: true,
-    note: "Le creature scelte, fino al modificatore di Carisma, si muovono con la loro reazione fino alla velocità; i PF temporanei si danno a parte." }),
+  [MANTLE]: freezeMove({ subject: "selection", ownTurn: true, note: "Scegli chi riceve i PF temporanei." }),
 });
 
 export function pcNoOpportunitySpec(featureId) {
@@ -179,8 +180,9 @@ export function pcNoOpportunityBlocker({ featureId = "", sourceItem = null, turn
   const feature = getClassFeatureDefinition(featureId);
   if (!spec || !feature) return "Capacità non valida per questo movimento.";
   const combat = inCombatBlocker(sourceItem, turnState);
-  if (combat) return combat;
-  if (spec.ownTurn && initiativeTurnCreatureId(turnState) !== sourceItem.id) return "Solo nel turno della creatura.";
+  const outside=featureId===MANTLE && sourceItem?.id && !turnState?.order?.length;
+  if (combat && !outside) return combat;
+  if (!outside && spec.ownTurn && initiativeTurnCreatureId(turnState) !== sourceItem.id) return "Solo nel turno della creatura.";
   const meta = metaOf(sourceItem);
   const card = meta.initiativeCard || {};
   if (!getEnabledClassFeatures(card).some((entry) => entry.id === feature.id)) return `${feature.name} non è nella scheda.`;
@@ -195,9 +197,10 @@ export function pcNoOpportunityBlocker({ featureId = "", sourceItem = null, turn
   }
   if (spec.subject === "selection") {
     const list = Array.isArray(targetItems) ? targetItems.filter((item) => item?.id) : [];
-    if (!list.length) return "Seleziona sulla mappa le creature che si muovono.";
+    if (!list.length) return "Seleziona sulla mappa le creature a cui dare PF temporanei.";
     const max = pcNoOpportunityMaxTargets(featureId, card);
     if (list.length > max) return `${feature.name}: al massimo ${max} ${max === 1 ? "creatura" : "creature"} (modificatore di Carisma).`;
+    if (featureId===MANTLE) return mantleBlocker(sourceItem,turnState,list);
   }
   return "";
 }
@@ -206,7 +209,7 @@ export function pcNoOpportunityBlocker({ featureId = "", sourceItem = null, turn
 // in the expiry: a reaction comes in someone else's turn), the feature's pool, the reaction it spends. Its causality is
 // a turn action of kind "no-opportunity", read by the console and the Combat Log as the others (with lot T4a's via).
 // "pc-attack": PC_ATTACK_HISTORY_KIND (pcAttackCore.js), written out to keep this module light.
-export function buildPcNoOpportunityMutation({ featureId = "", sourceItem = null, turnState = null, targetItems = [], attackInstanceId = "" } = {}) {
+export function buildPcNoOpportunityMutation({ featureId = "", sourceItem = null, turnState = null, targetItems = [], movingIds = [], distance, attackInstanceId = "" } = {}) {
   if (!attackInstanceId || typeof attackInstanceId !== "string") throw new Error("Identità dell'azione mancante.");
   const blocker = pcNoOpportunityBlocker({ featureId, sourceItem, turnState, targetItems });
   if (blocker) throw new Error(blocker);
@@ -214,7 +217,10 @@ export function buildPcNoOpportunityMutation({ featureId = "", sourceItem = null
   const feature = getClassFeatureDefinition(featureId);
   const meta = metaOf(sourceItem);
   const sourceName = sourceItem.name || sourceItem.id;
-  const movers = spec.subject === "selection" ? targetItems.filter((item) => item?.id) : [sourceItem];
+  const targets = spec.subject === "selection" ? targetItems.filter((item) => item?.id) : [sourceItem];
+  const mantle=featureId===MANTLE ? mantlePlan(sourceItem,turnState,targets,movingIds,distance,attackInstanceId) : null;
+  const movers=mantle ? targets.filter(item=>mantle.moving.has(item.id)) : targets;
+  const targetIds=targets.map(item=>item.id);
   const moverIds = [...new Set(movers.map((item) => item.id))];
   const appliedAt = bossConditionAppliedAt(turnState);
   const turnCreatureId = initiativeTurnCreatureId(turnState) || sourceItem.id;
@@ -223,27 +229,30 @@ export function buildPcNoOpportunityMutation({ featureId = "", sourceItem = null
     ? planReactionSpend({ casterId: sourceItem.id, casterName: sourceItem.name, conditions: meta.conditions, initiativeState: turnState })
     : { operations: [] };
   const instanceIds = Object.fromEntries(moverIds.map((id) => [id, bossGroupConditionInstanceId(attackInstanceId, NO_OPPORTUNITY_PILL, id)]));
-  const names = movers.map((item) => item.name || item.id);
+  const names = targets.map((item) => item.name || item.id);
   const label = spec.subject === "selection" ? `${sourceName}: ${feature.name} → ${names.join(", ")}` : `${sourceName}: ${feature.name}`;
   const causality = {
     actor: { id: sourceItem.id, tokenId: sourceItem.id, name: sourceName, role: "attacker" },
     cause: { kind: "pc-attack", actionName: feature.name, attackInstanceId, turnAction: "no-opportunity" },
     action: { id: "turn-action:no-opportunity", label: feature.name },
-    turnAction: { kind: "no-opportunity", condition: NO_OPPORTUNITY_PILL, movers: names, ...(spec.reaction ? { reaction: true } : {}),
+    turnAction: { kind: "no-opportunity", ...(moverIds.length ? {condition:NO_OPPORTUNITY_PILL} : {}),
+      movers: movers.map(item=>item.name || item.id), ...(mantle ? {mantle:mantle.detail} : {}), ...(spec.reaction ? { reaction: true } : {}),
       via: { featureId: feature.id, name: feature.name, ...(spent ? { spent } : {}) } },
     ...(appliedAt?.turnKey ? { turn: appliedAt } : {}),
-    targets: movers.map((item) => ({ id: item.id, name: item.name || item.id,
-      conditions: [{ condition: NO_OPPORTUNITY_PILL, instanceId: instanceIds[item.id] }] })),
+    targets: targets.map((item) => ({ id: item.id, name: item.name || item.id,
+      conditions: moverIds.includes(item.id) ? [{ condition: NO_OPPORTUNITY_PILL, instanceId: instanceIds[item.id] }] : [] })),
   };
   return {
-    condition: NO_OPPORTUNITY_PILL, causality, manualText: "", labelTargetIds: moverIds,
-    operations: [{
+    condition: NO_OPPORTUNITY_PILL, causality, manualText: "", labelTargetIds: targetIds,
+    operations: [...(moverIds.length ? [{
       type: "condition:add", targetIds: moverIds, conditionName: NO_OPPORTUNITY_PILL, instanceIds,
       options: { sourceId: sourceItem.id, sourceName, parentEffectId: "", type: "automatic", manualRemoval: true,
         expiry: { mode: "turn-end", actor: "source", actorId: turnCreatureId, remaining: 1 }, ...(appliedAt ? { appliedAt } : {}) },
-    }, { type: "condition:automate", subjectIds: moverIds }, ...costOperations, ...reaction.operations],
+    }, { type: "condition:automate", subjectIds: moverIds }] : []), ...costOperations, ...reaction.operations,
+      ...(mantle?.operations || [])],
     options: {
-      commandId: attackInstanceId, correlationId: attackInstanceId, sourceId: sourceItem.id, targetIds: moverIds,
+      commandId: attackInstanceId, correlationId: attackInstanceId, sourceId: sourceItem.id, targetIds,
+      ...mantle?.options,
       kind: "pc-attack", label, history: { kind: "pc-attack", label, payload: { causality, damageComponents: [] } },
     },
   };

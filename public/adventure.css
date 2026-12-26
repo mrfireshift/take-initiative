@@ -113,6 +113,10 @@ mark {background:#f5cf7f;color:#191426;border-radius:2px}
 .alternatives button {white-space:nowrap;flex-shrink:0;max-width:none}
 .compare {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
 .compare-column {min-width:0}
+.tabs .compact-compare {display:none}
+header .grow {font-size:var(--obrt-type-secondary);color:var(--bright);overflow:hidden;
+  white-space:nowrap;text-overflow:ellipsis;min-width:0;text-align:center}
+@media (min-width:611px) {header .grow {visibility:hidden}}
 .compare-heading {display:grid;gap:5px;align-content:start;margin:10px 0}
 .compare-heading button {padding:3px 6px}
 .alert,.error {color:#ffb6ad;margin-bottom:6px}
@@ -128,6 +132,12 @@ dialog h2 {font-size:var(--obrt-type-panel-title)}
 .source,.sample {border-radius:10px;background:var(--soft);padding:10px;min-width:0}
 .source .row>small {min-width:100px}
 .sources:empty {display:none}
+dialog.batch {width:min(610px,96%);grid-template-columns:minmax(0,1fr)}
+.batch .source .row {flex-wrap:nowrap}
+.batch input[type=checkbox] {width:17px;height:17px;min-height:0;accent-color:var(--focus)}
+.batch .source>.row input:not([type=checkbox]) {flex:1}
+.batch .sample {margin-top:7px}
+.batch>.row:last-child {position:sticky;bottom:-14px;background:var(--paper);padding:10px 0}
 .sample {display:grid;gap:4px}
 .pdf-options {display:grid;grid-template-columns:1.55fr 1fr;gap:5px}
 .pdf-excerpt {display:grid;gap:6px;padding:8px;max-height:34vh;overflow:auto;line-height:1.55}
@@ -158,7 +168,13 @@ dialog.encounter {width:min(640px,96%);grid-template-columns:minmax(0,1fr)}
 .member .review {grid-column:2/-1}
 .encounter-footer {position:sticky;bottom:-14px;background:var(--paper);padding:9px 0;border-top:1px solid var(--edge)}
 .encounter-actions {display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
-.encounter-actions button:first-child {margin-right:auto}
+.encounter-actions>button:first-child {margin-right:auto}
+.arrival-actions {display:inline-flex}
+.arrival-actions button:first-child {border-radius:8px 0 0 8px}
+.arrival-actions button.icon {width:27px;border:1px solid var(--edge);background:var(--soft);border-radius:0 8px 8px 0}
+.arrival-actions button.icon:hover {background:var(--active)}
+.arrival-check {font:19px/1 var(--obrt-font-ui)}
+.arrival-state {font-weight:600}
 @media (max-width:460px) {
   .member {grid-template-columns:42px minmax(0,1fr) 28px 28px 28px}
   .member>button[aria-pressed] {grid-row:2;grid-column:2;width:fit-content}
@@ -219,7 +235,16 @@ dialog.topics {width:min(580px,95%);grid-template-columns:minmax(0,1fr)}
 .reminders button {font-size:var(--obrt-type-secondary);color:var(--note);border-color:#f0cd9133;overflow-wrap:anywhere;text-align:left}
 .reminders button.alert {color:#ffb6ad}
 .reminders button svg {width:14px;height:14px}
-.agenda-item {display:grid;grid-template-columns:minmax(0,1fr) 24px;align-items:center;gap:2px}
+.agenda-item {display:grid;grid-template-columns:minmax(0,1fr) auto 24px;align-items:center;gap:2px}
+.agenda-item .shift {grid-column:3;grid-row:1}
+.agenda-tools {display:flex;flex-direction:column;grid-column:2;grid-row:1;color:var(--bright)}
+.agenda-tools button.icon {width:24px;min-height:23px;padding:3px;color:inherit}
+.agenda-tools svg {width:14px;height:14px}
+.agenda-marks {grid-column:1/-1;display:grid;gap:2px;padding:0 6px 6px}
+.agenda-marks button {min-height:23px;font-size:var(--obrt-type-secondary);padding:3px 6px;justify-content:flex-start;
+  line-height:1.28;text-align:left;overflow-wrap:anywhere;font-weight:550;color:var(--note);background:#f0cd9109;border-color:transparent}
+.agenda-marks button.alert {color:#ffb6ad}
+.agenda-marks button svg {width:12px;height:12px}
 .shift {display:flex;flex-direction:column}
 .shift button.icon {width:24px;min-height:22px;padding:2px}
 .agenda-item .origin {margin-top:3px}
@@ -260,6 +285,8 @@ dialog.topics {width:min(580px,95%);grid-template-columns:minmax(0,1fr)}
   .compare {grid-template-columns:minmax(0,1fr)}
   .compare-heading {position:static}
   .compare-column {scroll-margin-top:46px}
+  .tabs .wide-compare {display:none}
+  .tabs .compact-compare {display:inline-flex}
   .tabs {top:-8px}
   .tabs button {padding:4px 6px}
 }

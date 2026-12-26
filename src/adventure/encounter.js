@@ -5,11 +5,11 @@ import { picker, inspect } from "./monsterPicker.js";
 import { decision, linkSections, choose } from "./workspace.js";
 import { deploy, pieces, selectGroup, assertHere, possibleMatches } from "./deploy.js";
 import { reapplyTable } from "./roster.js";
+import { availability, claim, checkRosterEdit } from "./arrivals.js";
+import { countOf, groups, stagger } from "./groups.js";
 import { MONSTER_TOKEN_SIZES, monsterTokenSizeText } from "../tokenSizeCore.js";
 import { button, tool, el, dialog, dismiss, row, hint, status, select } from "./ui.js";
 
-const countOf=rows=>rows.reduce((n,r)=>n+(r.count||0),0);
-const sent=(card,reserve,at)=>card?.receipts?.find(r=>r.scene===at?.scene && r.reserve===reserve);
 const textOf=section=>section.book.name+" · "+section.title;
 const details=wave=>wave.members.map(m=>(m.count??"?")+" × "+m.name).join(" · ");
 
@@ -72,21 +72,40 @@ async function showSent(app,base,receipt,back) {
     !present.length && button("Sblocca nuova posa",async()=>{
       await assertHere(app,at);
       if ((await here(null)).length) return showSent(app,base,receipt,back);
-      await app.edit(base.id,c=>{c.receipts=c.receipts.filter(r=>r.reserve!==receipt.reserve || r.scene!==at.scene);},false);
+      await app.edit(base.id,c=>{
+        c.receipts=c.receipts.filter(r=>r.reserve!==receipt.reserve || r.scene!==at.scene ||
+          JSON.stringify(r.ids)!==JSON.stringify(receipt.ids));
+      },false);
       back();
     }));
 }
 
-async function confirmDeployment(app,base,section,plan,reserve,models,back) {
-  const members=plan.rows.filter(m=>m.reserve===reserve);
-  const count=countOf(members);
+function historyOfGroup(app,base,available,reserve,at,back) {
+  const {receipts,pending}=available;
+  if (receipts.length===1 && !pending.length) return showSent(app,base,receipts[0],back);
+  const finish=()=>dialog("Chiudere gli arrivi?",
+    hint("Nella scena il gruppo risulterà completo. Le righe rimaste non saranno posate. Le pedine già presenti non cambiano."),
+    row(button("Annulla",back),button("Chiudi gli arrivi",async()=>{
+      await assertHere(app,at);
+      await app.edit(base.id,c=>{
+        for (const r of c.receipts) if (r.scene===at.scene && r.reserve===reserve) {
+          delete r.slots;delete r.signature;
+        }
+      },false);
+      back();
+    },"primary")));
+  dialog(reserve?"Rinforzi inviati":"Arrivi nella scena",
+    ...receipts.map((r,i)=>button("Posa "+(i+1)+" · "+r.ids.length+" pedine",()=>showSent(app,base,r,back),"","pin")),
+    row(button("Indietro",back),pending.length>0&&button("Chiudi senza le restanti",finish)));
+}
+
+async function confirmDeployment(app,base,section,plan,reserve,models,back,requested) {
   dismiss();
   const at=await app.pick();
   if (!at) {back();return;}
   await assertHere(app,at);
-  const card=app.ws.state.cards[base.id];
-  const receipt=sent(card,reserve,at);
-  if (receipt) return showSent(app,base,receipt,back);
+  const {members,slots}=claim(app.ws.state,base.id,plan,reserve,at,requested);
+  const count=countOf(members);
   const [existing,scene]=await Promise.all([pieces(at),pieces(null)]);
   const picked=members.map(member=>models.find(m=>m.key===member.key));
   const namesakes=possibleMatches(picked,existing);
@@ -100,7 +119,7 @@ async function confirmDeployment(app,base,section,plan,reserve,models,back) {
     modal.oncancel=e=>e.preventDefault();
     cancel.disabled=true;
     try {
-      const result=await deploy(app,base,section,plan,reserve,at);
+      const result=await deploy(app,base,section,plan,reserve,at,slots);
       dismiss();app.refresh();
       afterPlacement(base,result);
     } catch (e) {
@@ -190,6 +209,7 @@ export async function encounter(app,base,requested=-1,from=null,selected=null) {
   async function save() {
     if (!validatePlan(plan)) throw Error("Controlla i valori inseriti.");
     await app.edit(base.id,(card,d)=>{
+      checkRosterEdit(card,plan);
       if (plan.rows.length) card.plan=structuredClone(plan);
       else delete card.plan;
       d.party=party;
@@ -210,6 +230,12 @@ export async function encounter(app,base,requested=-1,from=null,selected=null) {
     const messages=el("div","issues");
     const group=el("div","waves");
     const footer=el("div","encounter-footer",messages,controls);
+    const other=button("Gruppi",()=>{
+      const open=()=>groups(app,base,at,show);
+      if (JSON.stringify(plan)===JSON.stringify(ws.state.cards[base.id]?.plan)) return open();
+      dialog("Salvare prima la bozza?",hint("I collegamenti fra stanze usano le quantità e i modelli salvati."),
+        row(button("Annulla",show),button("Salva e vedi gruppi",async()=>{await save();open();},"primary","check")));
+    },"","link","Confronta le altre bozze e collega lo stesso presidio fra più stanze");
     function totals() {
       const issues=planStatus(plan,base.digest,section,models);
       const saveBtn=button(!plan.rows.length && saved?"Rimuovi bozza":"Salva bozza",async()=>{
@@ -217,26 +243,48 @@ export async function encounter(app,base,requested=-1,from=null,selected=null) {
         try {await save();dismiss();status(plan.rows.length?"Incontro salvato · Solo GM":"Bozza rimossa · Mappa invariata");} finally {saveBtn.disabled=false;}
       },issues.length?"primary":"","check");
       saveBtn.disabled=previous||!validatePlan(plan)||(!plan.rows.length && !saved);
+      other.disabled=saveBtn.disabled || !plan.rows.length;
       controls.replaceChildren(saveBtn);
       messages.replaceChildren(...issues.slice(0,2).map(text=>el("small","alert",text)));
+      for (const tag of rows.querySelectorAll(".arrival-state")) tag.remove();
       for(const reserve of [false,true]) {
-        const part=plan.rows.filter(m=>m.reserve===reserve);
-        const receipt=sent(ws.state.cards[base.id],reserve,at);
-        if (receipt) {
-          controls.append(button((reserve?"Rinforzi inviati":"Già inviati")+" · "+receipt.ids.length,
-            ()=>showSent(app,base,receipt,show),"","check"));
-          continue;
+        const available=availability(ws.state,base.id,plan,reserve,at);
+        const {receipts,pending,reason,peer}=available;
+        if (receipts.length) {
+          const count=receipts.reduce((n,r)=>n+r.ids.length,0);
+          controls.append(button((reserve?"Rinforzi inviati":"Già inviati")+" · "+count,
+            ()=>historyOfGroup(app,base,available,reserve,at,show),"","check"));
+          if (receipts.every(r=>r.signature===available.stamp)) {
+            available.rows.forEach((member,i)=>{
+              if (!pending.includes(i)) rows.children[plan.rows.indexOf(member)]?.querySelector(".grow")
+                ?.append(el("small","origin arrival-state","✓ Già inviato"));
+            });
+          }
         }
-        if (!part.length) continue;
-        const deploy=button((reserve?"Rinforzi":"Posa")+" · "+countOf(part),async()=>{
-          deploy.disabled=true;
-          try {
-            await save();
-            await confirmDeployment(app,base,section,plan,reserve,models,show);
-          } finally {deploy.disabled=false;}
-        },reserve?"":"primary","swords");
-        deploy.disabled=!!planStatus(plan,base.digest,section,models,reserve).length;
-        controls.append(deploy);
+        if (peer) {
+          const target=ws.rows.get(peer.id);
+          const label=target?.book.enabled && !target.old ? target.code||target.title : "Altra fonte";
+          messages.append(el("small",reason && pending.length?"alert":"origin",
+            (reserve?"Rinforzi":"Iniziale")+" ↔ "+label+(reason && pending.length?" · "+reason:"")));
+        }
+        if (!pending.length) continue;
+        const part=pending.map(i=>available.rows[i]);
+        const check=rows=>planStatus({...plan,rows},base.digest,section,models,reserve);
+        const send=async slots=>{
+          await save();
+          await confirmDeployment(app,base,section,plan,reserve,models,show,slots);
+        };
+        const pose=button((reserve?"Rinforzi":"Posa")+" · "+countOf(part),async()=>{
+          pose.disabled=true;
+          try {await send(pending);} finally {pose.disabled=false;}
+        },reserve?"":"primary","swords",reason);
+        pose.disabled=!!reason || saveBtn.disabled || !!check(part).length;
+        if (pending.length>1 && !reason) {
+          const split=tool("down",reserve?"Scagliona rinforzi":"Scagliona il gruppo",
+            ()=>stagger(available,reserve,models,check,send,show));
+          split.disabled=saveBtn.disabled;
+          controls.append(el("span","arrival-actions",pose,split));
+        } else controls.append(pose);
       }
     }
     function proposals() {
@@ -307,7 +355,7 @@ export async function encounter(app,base,requested=-1,from=null,selected=null) {
         plan={...blank(),rows:plan.rows};show();
       })),
       rows,row(button("Mostro",()=>pick(null),"","add"),button("Dati",()=>openDataCenter({section:"mostri"})),
-        button("Aggiorna",async()=>{models=await catalog();show();}),
+        button("Aggiorna",async()=>{models=await catalog();show();}),other,
         plan.rows.length>0&&button("Svuota",()=>change(null))),
       hint("Bozza privata. Controlla le quantità. Le riserve si posano separatamente. La posa salva la bozza e richiede conferma."),
       footer);

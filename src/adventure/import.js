@@ -226,7 +226,7 @@ export function sourceFragment(text,section,next) {
     const lines=text.split(/\r\n?|\n/);
     return lines.slice(start,next?.line?next.line-1:undefined).join("\n");
   }
-  const json=JSON.parse(text);
+  const json=JSON.parse(text.replace(/^\uFEFF/,""));
   let node=json.adventureData?.[0]?.data ?? json.data ?? json.sections;
   for (const [level,index] of section.pointer.entries()) {
     if (level) node=node.entries ?? node.items ?? node.entry ?? node.text ?? node.blocks;

@@ -1,6 +1,7 @@
 import { prepareSource, assignIds, bookRows, restoreNotebook, MAX_BACKUP } from "./workspace.js";
 import { PDF_LIMIT,pdfRows } from "./pdfLayout.js";
 import { MAX_SOURCE, sourceFragment } from "./import.js";
+import { readText, inspectFiles } from "./batch.js";
 import { byId, el, button, row, dialog, dismiss, download, status, run, hint, select } from "./ui.js";
 
 export function showSource(ws,section) {
@@ -34,6 +35,7 @@ export function library(app) {
     target=book;
     restore=backup;
     input.value="";
+    input.multiple=!backup && !book;
     input.accept=backup?".json":".md,.markdown,.txt,.json,.pdf";
     input.click();
   }
@@ -56,20 +58,20 @@ export function library(app) {
       return;
     }
     if (file.size > (restore ? MAX_BACKUP : MAX_SOURCE)) throw Error(restore?"Copia superiore a 88 MiB.":"Limite di 8 MiB per documento.");
-    let text;
-    try { text=new TextDecoder("utf-8",{fatal:true,ignoreBOM:true}).decode(await file.arrayBuffer()); }
-    catch { throw Error("File non leggibile. Scegli un documento UTF-8."); }
+    const text=await readText(file);
     if (restore) {
       let copy;
-      try { copy=JSON.parse(text); } catch { throw Error("Copia non leggibile."); }
+      try { copy=JSON.parse(text.replace(/^\uFEFF/,"")); } catch { throw Error("Copia non leggibile."); }
       const confirm=button("Ripristina",async()=>{
         confirm.disabled=true;
+        const modal=byId("modal");
+        modal.oncancel=e=>e.preventDefault();
         try {
           await restoreNotebook(ws,copy);
           dismiss();
           app.start();
           status("Copia ripristinata. Verifica le scene collegate.");
-        } finally { confirm.disabled=false; }
+        } finally { confirm.disabled=false;modal.oncancel=null; }
       },"primary");
       dialog("Ripristina copia privata",hint(file.name+" · Verifica di originali e collegamenti."),
         hint(ws.owns(copy)?"Stessa campagna. Ritroverai anche i riferimenti alle pedine e i punti mappa.":
@@ -84,20 +86,32 @@ export function library(app) {
     if (options?.signal.aborted) return;
     if (ws.parsed.has(source.digest)) throw Error("Questa edizione è già presente.");
     const before=ws.state.books.find(b=>b.id===book);
-    const name=el("input");
-    name.value=before?.name ?? source.name;
-    name.maxLength=100;
-    name.setAttribute("aria-label","Nome della fonte");
+    const {name,summary,preview,change}=sample(source,before);
+    const cancel=button("Annulla",dismiss);
     const confirm=button(before?"Conferma edizione":"Importa fonte",async()=>{
       source.name=name.value.trim() || source.name;
-      confirm.disabled=true;
+      const modal=byId("modal");
+      cancel.disabled=confirm.disabled=true;
+      modal.oncancel=e=>e.preventDefault();
       try {
         const saved=await ws.install(source,book);
         dismiss();
         app.openBook(saved);
         status("Importazione completata · "+source.rows.length+" sezioni");
-      } finally { confirm.disabled=false; }
+      } finally { cancel.disabled=confirm.disabled=false;modal.oncancel=null; }
     },"primary","check");
+    dialog(before?"Nuova edizione":"Importa in Avventura",
+      el("label","field","Nome della fonte",name),
+      summary,preview,change,hint("Conserva l’originale e l’indice privati. Usa solo documenti che puoi importare."),
+      row(confirm,cancel));
+  }
+
+  function sample(source,before) {
+    const {filename}=source;
+    const name=el("input");
+    name.value=before?.name ?? source.name;
+    name.maxLength=100;
+    name.setAttribute("aria-label","Nome della fonte");
     const pdf=source.format==="pdf";
     const summary=hint(""),change=before && hint("");
     const preview=el("div","sample");
@@ -137,13 +151,67 @@ export function library(app) {
         hint("Controlla l’ordine su più pagine. La scelta vale per tutto il documento. Dal titolo puoi aprire la pagina originale."));
     }
     paint();
-    dialog(before?"Nuova edizione":"Importa in Avventura",
-      el("label","field","Nome della fonte",name),
-      summary,
-      preview,change,hint("Conserva l’originale e l’indice privati. Usa solo documenti che puoi importare."),
-      row(confirm,button("Annulla",dismiss)));
+    return {name,summary,preview,change};
   }
-  input.onchange=run(()=>read(input.files[0]));
+
+  async function readFiles(files) {
+    if (files.length<2) return read(files[0]);
+    if (target || restore) throw Error("Scegli un solo file per aggiornare un’edizione o ripristinare una copia.");
+    const abort=new AbortController();
+    const progress=el("progress");
+    const info=hint("Verifico i documenti…");
+    const modal=dialog("Importa fonti",info,progress,button("Annulla",()=>{abort.abort();dismiss();}));
+    modal.oncancel=()=>abort.abort();
+    let rows;
+    try {
+      rows=await inspectFiles(files,ws.parsed,prepareSource,{limit:MAX_BACKUP,signal:abort.signal,progress(i,n,page,total){
+        progress.max=n;progress.value=i-1+(page?page/total:0);
+        info.textContent="Documento "+i+" di "+n+(page?" · Pagina "+page+" di "+total:"");
+      }});
+    } catch (e) {
+      if (!abort.signal.aborted) {dismiss();throw e;}
+      return;
+    }
+    const list=el("div","sources");
+    const items=[];
+    const selected=()=>items.filter(item=>item.tick.checked);
+    const cancel=button("Annulla",dismiss);
+    const confirm=button("",async()=>{
+      const active=selected();
+      cancel.disabled=confirm.disabled=true;
+      modal.oncancel=e=>e.preventDefault();
+      try {
+        const saved=await ws.installAll(active.map(({name,source})=>({...source,name:name.value.trim()||source.name})));
+        dismiss();
+        app.openBook(saved[0]);
+        status("Importazione completata · "+saved.length+" fonti");
+      } finally {cancel.disabled=false;modal.oncancel=null;count();}
+    },"primary");
+    const count=()=>{
+      const n=selected().length;
+      confirm.textContent=n===1?"Importa 1 fonte":"Importa "+n+" fonti";
+      confirm.disabled=!n||cancel.disabled;
+    };
+    for (const {source,error,filename} of rows) {
+      if (!source) {
+        list.append(el("section","source",el("strong","",filename),el("small","alert",error)));
+        continue;
+      }
+      const {name,summary,preview}=sample(source);
+      const tick=el("input");
+      tick.type="checkbox";tick.checked=true;
+      tick.setAttribute("aria-label","Importa "+filename);
+      tick.onchange=()=>{name.disabled=!tick.checked;count();};
+      const details=el("details","",el("summary","","Anteprima"),preview);
+      if (source.format==="pdf") details.open=true;
+      items.push({source,name,tick});
+      list.append(el("section","source",row(tick,name),summary,details));
+    }
+    count();
+    dialog("Importa fonti",hint("Ogni documento selezionato diventa una fonte distinta. Per sostituire un’edizione usa «Nuova edizione» sulla fonte esistente."),
+      list,row(confirm,cancel)).className="batch";
+  }
+  input.onchange=run(()=>readFiles(Array.from(input.files)));
 
   function paste() {
     const text=el("textarea");
@@ -208,9 +276,8 @@ export function library(app) {
   document.addEventListener("drop",run(async event=>{
     event.preventDefault();
     if (byId("modal").open || !event.dataTransfer?.files.length) return;
-    if (event.dataTransfer.files.length>1) throw Error("Trascina un documento alla volta.");
     target="";restore=false;
-    await read(event.dataTransfer.files[0]);
+    await readFiles(Array.from(event.dataTransfer.files));
   }));
   return {show,pick,paste};
 }

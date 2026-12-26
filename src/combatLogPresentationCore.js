@@ -1,6 +1,7 @@
 import {
   aggregateCombatLogEvents,
 } from "./combatLogCore.js";
+import { mantleSummary } from "./bardSongs.js";
 import { normalizeCombatLogCausality } from "./combatLogCausalityCore.js";
 import { normalizeCombatLogEventV3 } from "./combatLogV3Core.js";
 import { DEATH_SAVE_DEAD_CONDITION, DEATH_SAVE_OUTCOME_LABELS, deathSaveTallyText } from "./deathSaveCore.js";
@@ -768,6 +769,7 @@ function turnActionLogLines(turnAction) {
     const stealth = finiteNumber(turnAction.stealth);
     return [`Azione: Nascondersi${via} · ${stealth !== null ? `Furtività ${numberText(stealth)}` : "senza il totale di Furtività"}`];
   }
+  if (turnAction.mantle) return [viaName+" · "+mantleSummary(turnAction)];
   if (turnAction.kind === "no-opportunity") {
     const movers = (Array.isArray(turnAction.movers) ? turnAction.movers : []).map((name) => stringValue(name)).filter(Boolean);
     return [`${viaName || "Capacità"}${spent ? ` (${spent})` : ""} · ${movers.length ? `${movers.join(", ")}: ` : ""}movimento senza attacchi `

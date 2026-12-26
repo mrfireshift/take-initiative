@@ -2,7 +2,20 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {termsOf, validTopics, authoredTopics, mentions, occurrencesOf} from "../src/adventure/topicCore.js";
 import {openNotebook,prepareSource} from "../src/adventure/workspace.js";
-import {placeStar,setStar} from "../src/adventure/markers.js";
+import {agendaMatches,placeStar,setStar} from "../src/adventure/markers.js";
+
+test("filtro della scaletta · titolo, richiamo, codice esatto prima della citazione, ordine stabile",()=>{
+  const state={cards:{}};
+  const rows=new Map([["a","B12"],["b","B3"],["c","B1"]].map(([id,code])=>
+    [id,{id,code,title:code+". Torre",body:id==="b"?"vai a b1":"",book:{enabled:true}}]));
+  for(const id of rows.keys()) setStar(state,id,true);
+  state.cards.b.marks=[{label:"Accendi le torce"}];
+  const by=term=>agendaMatches({state,rows},term).map(r=>r.id);
+  assert.deepEqual(by("b1"),["c","b"]);
+  assert.deepEqual(by("torre torce"),["b"]);
+  assert.deepEqual(by("torre"),["a","b","c"]);
+  assert.deepEqual(by(""),state.order);
+});
 
 test("inserimento diretto nella scaletta prima e dopo una voce, anche con una fonte nascosta",()=>{
   const d={cards:{}};

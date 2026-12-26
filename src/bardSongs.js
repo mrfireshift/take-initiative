@@ -1,12 +1,43 @@
+import { abilitySaveDC } from "./abilityModifiersCore.js";
 import { hasEffectiveCondition } from "./conditionRulesCore.js";
 
 export const COMBAT_INSPIRATION="bardo-collegio-del-valore-ispirazione-in-combattimento";
+export const PERFORMANCE="bardo-collegio-dell-incanto-esibizione-estasiante";
+
+export function bardSpellDC(profile) {
+  if (profile?.characterBuild?.length===1 && Number.isInteger(profile.spellSaveDC)) return profile.spellSaveDC;
+  const dc=abilitySaveDC(profile,"cha");
+  return dc===null ? null : dc+(profile.otherBonuses?.spellSaveDC || 0);
+}
+
+export function bardRecovery(pool) {
+  return pool.id===PERFORMANCE+"-usi" ? {...pool,refresh:[
+    {event:"riposo_breve",amount:"massimo"},{event:"riposo_lungo",amount:"massimo"},
+  ]} : pool;
+}
+
+export function performanceNote(profile) {
+  const dc=bardSpellDC(profile);
+  const limit=Math.max(1,profile?.abilityModifiers?.cha ?? 1);
+  return "Dopo almeno 1 minuto, fino a "+limit+" "+(limit===1?"umanoide":"umanoidi")+" entro 18 m. Serve aver visto e sentito tutta l’esibizione. TS Saggezza"+(dc?" CD "+dc:"")+".";
+}
+
+export const MANTLE="bardo-collegio-dell-incanto-manto-di-ispirazione";
+export function mantleSummary(action) {
+  const {amount,beneficiaries}=action.mantle;
+  return amount+" PF temporanei a "+beneficiaries.join(", ")+(action.movers.length?
+    " · Movimento senza AdO con reazione di "+action.movers.join(", "):"");
+}
+
 export const SONG="bardo-canto-di-riposo";
 export const COUNTERCHARM="bardo-controfascino";
 export const countercharmNote="Controfascino · vantaggio al TS se senti il Bardo.";
 export const songDie=level=>level>=17?"d12":level>=13?"d10":level>=9?"d8":"d6";
 
 export function withBardSongs(feature) {
+  if (feature.id===PERFORMANCE) return {...feature,activation:{primary:"1 minuto"},
+    description:"Chi fallisce è affascinato per 1 ora. Il fascino termina se subisce danni, se lo attacchi o se ti vede attaccare o danneggiare un alleato. Chi supera il tiro non si accorge del tentativo."};
+  if (feature.id===MANTLE) return {...feature,description:"Spendi un’Ispirazione per dare PF temporanei a creature entro 18 m che vedi e che ti vedono, fino al tuo modificatore di Carisma (minimo una). Chi li riceve può usare la reazione per muoversi subito senza provocare attacchi di opportunità."};
   // It is the recipient who may react. The Bard has paid for this die when granting it.
   if (feature.id===COMBAT_INSPIRATION) return {...feature,activation:{primary:"passiva"},trackedResourcePoolIds:[],resourceCosts:[],
     description:"Chi riceve il tuo dado può aggiungerlo ai danni di un’arma. In alternativa può usare la propria reazione per aggiungerlo alla CA contro un attacco, dopo il tiro e prima di sapere se colpisce."};

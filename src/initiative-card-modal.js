@@ -194,7 +194,7 @@ import { companionSave, COMPANION as RANGER_COMPANION, TRAINING as BEAST_TRAININ
 import { monkBonusPlan } from "./monkTurn.js";
 import { creatureCanReact } from "./reactionCandidatesCore.js";
 import { oathCapstone, fifthSlot, legendReaction } from "./paladinCapstone.js";
-import { COMBAT_INSPIRATION, COUNTERCHARM } from "./bardSongs.js";
+import { COMBAT_INSPIRATION, COUNTERCHARM, MANTLE, PERFORMANCE, performanceNote } from "./bardSongs.js";
 import { countercharmBlocker, inspirationBlocker, SUPERIOR_INSPIRATION, superiorInspiration } from "./bardInspiration.js";
 import { VIGILANT } from "./paladinWatchers.js";
 import { vigilantRebuke, legendReroll } from "./classFeatureRuntime.js";
@@ -3347,6 +3347,7 @@ function buildTurnCreaturesControls(feature, { legacyTurnUndead = false } = {}) 
   note.textContent = legacyTurnUndead
     ? "Dopo aver risolto al tavolo i TS Saggezza e Distruggere Non Morti, seleziona soltanto i fallimenti non distrutti. Tipo, vista, udito, GS e danni restano manuali."
     : turningNote(feature.id,profile) || "Seleziona le creature che hanno fallito il TS Saggezza.";
+  if (feature.id===PERFORMANCE) note.textContent=performanceNote(profile);
   if (feature.id===CONQUERING) {
     const dc=paladinSpellDC(profile);
     note.textContent="Creature visibili entro 9 m. TS Saggezza"+(dc?" CD "+dc:"")+". Seleziona solo i fallimenti. Ripetono a fine turno.";
@@ -4580,6 +4581,9 @@ function renderClassFeatures() {
             "In Attive puoi controllare le presenze sulla mappa.",
             ()=>activateClassFeature({sourceId:item.id,featureId:PRIMEVAL,slotLevel:Number(slot.value)}),
             "Consapevolezza Primordiale attiva.",running || !slot.length));
+        } else if (isGM && feature.id===MANTLE) {
+          appendFeatureControl(classFeatureButton("Concedi PF temporanei","Apri il Manto in Attacchi per scegliere i destinatari.",
+            ()=>openPcAttackConsoleOnEntry(item.id,"feature::"+feature.id),"Scegli chi si muove nella console."));
         } else if (isGM && rogueContest(feature.id)) {
           appendFeatureControl(classFeatureButton("Confronta nella console", "Seleziona un bersaglio e inserisci i due totali.",
             ()=>openPcAttackConsoleOnEntry(item.id,"feature::"+feature.id),feature.name+" · inserisci i totali nella console."));
@@ -4648,7 +4652,7 @@ function renderClassFeatures() {
             appendFeatureControl(buildUnsettlingWordsControls(feature));
           } else if (adapter === "turn-undead") {
             appendFeatureControl(buildTurnUndeadControls(feature));
-          } else if (adapter === "turn-creatures" || feature.id===CONQUERING) {
+          } else if (adapter === "turn-creatures" || [CONQUERING,PERFORMANCE].includes(feature.id)) {
             appendFeatureControl(buildTurnCreaturesControls(feature));
           } else if (adapter === "universal-speech") {
             appendFeatureControl(buildUniversalSpeechControls(feature));

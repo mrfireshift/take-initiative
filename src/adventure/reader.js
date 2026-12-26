@@ -107,39 +107,43 @@ function editMark(app,base,source,index,mark) {
   field.focus();field.select();
 }
 
+// A quick reference never changes rooms or scroll position. Only the explicit
+// jump into the source pushes the current page onto the reader's history.
+export function reminderButton(app,base,mark,quick=false) {
+  const {source,index}=mark;
+  const open=()=>{
+    const block=source?.blocks[index];
+    const detail=el("div","card-details");
+    if (mark.active) printBlock(app,source,block,detail);
+    const jump=()=>{
+      dismiss();
+      if (base.id===source.id && decision(app.ws,base,"story").row.id===base.id) app.navigate(base);
+      else if (base.id===source.id) app.navigate(base,"compare");
+      else app.navigate(base,"compare",source.id);
+      const panel=document.getElementById("panel");
+      const col=base.id===source.id ? panel : panel.querySelectorAll(".compare-column")[1];
+      if (mark.active) {
+        const target=col?.querySelector('[data-block="'+index+'"]');
+        if (target?.tagName==="DETAILS") target.open=true;
+        target?.scrollIntoView({block:"center"});
+        target?.classList.add("target");
+      }
+    };
+    dialog((quick?(base.code||base.title)+" · ":"")+mark.label,
+      mark.active ? el("small","origin",origin(source)+" › "+source.title) :
+      hint("Richiamo sospeso. Verifica la fonte e l’edizione."),
+      mark.active && detail,row(
+        source?.book.enabled && !source.old && button(mark.active?"Vai al passaggio":"Verifica fonte",jump,"","book"),
+        mark.active ? button("Modifica",()=>editMark(app,base,source,index,mark),"","pen") :
+          button("Rimuovi",async()=>{await app.edit(base.id,c=>c.marks.splice(mark.number,1));dismiss();})));
+  };
+  return button(mark.label,open,mark.active?"":"alert","bookmark",mark.active?origin(source):"Richiamo sospeso");
+}
+
 function reminders(app,base,panel) {
   const list=highlights(app.ws,base);
   if (!list.length) return;
-  const strip=el("div","reminders");
-  for (const mark of list) {
-    const {source,index}=mark;
-    const open=()=>{
-      const block=source?.blocks[index];
-      const detail=el("div","card-details");
-      if (mark.active) printBlock(app,source,block,detail);
-      const jump=()=>{
-        dismiss();
-        if (base.id===source.id && decision(app.ws,base,"story").row.id===base.id) app.navigate(base);
-        else if (base.id===source.id) app.navigate(base,"compare");
-        else app.navigate(base,"compare",source.id);
-        const col=base.id===source.id ? panel : panel.querySelectorAll(".compare-column")[1];
-        if (mark.active) {
-          const target=col?.querySelector('[data-block="'+index+'"]');
-          if (target?.tagName==="DETAILS") target.open=true;
-          target?.scrollIntoView({block:"center"});
-          target?.classList.add("target");
-        }
-      };
-      dialog(mark.label,mark.active ? el("small","origin",origin(source)+" › "+source.title) :
-        hint("Richiamo sospeso. Verifica la fonte e l’edizione."),
-        mark.active && detail,row(
-          source?.book.enabled && !source.old && button(mark.active?"Vai al passaggio":"Verifica fonte",jump,"","book"),
-          mark.active ? button("Modifica",()=>editMark(app,base,source,index,mark),"","pen") :
-            button("Rimuovi",async()=>{await app.edit(base.id,c=>c.marks.splice(mark.number,1));dismiss();})));
-    };
-    strip.append(button(mark.label,open,mark.active?"":"alert","bookmark",mark.active?origin(source):"Richiamo sospeso"));
-  }
-  panel.append(strip);
+  panel.append(el("div","reminders",...list.map(mark=>reminderButton(app,base,mark))));
 }
 
 function content(app,section,base,onlyRead=false,compare=false) {
@@ -308,16 +312,36 @@ function compare(app,base,other) {
     body.setAttribute("aria-label",origin(section)+" · "+section.title);
     const col=el("div","compare-column",el("div","compare-heading",el("small","origin",origin(section)),
       el("h3","",section.title),actions),body);
-    if (matchMedia("(max-width: 610px)").matches) {
-      actions.append(button(section===base?"Altra fonte":"Torna alla base",()=>{
-        const next=section===base?pair.lastElementChild:pair.firstElementChild;
-        next.scrollIntoView({block:"start"});
-        next.querySelector("article").focus({preventScroll:true});
-      },"","compare"));
-    }
     pair.append(col);
   }
   return el("div","comparison",head,pair);
+}
+
+// A narrow comparison is one continuous scroll. Keep a return point per
+// source, even if an edit redraws the view. A short last section may never
+// reach the top, so its switch point is the last possible scroll position.
+function compactSources(panel,tabs,location) {
+  const [a,b]=panel.querySelectorAll(".compare-column");
+  const place=document.querySelector("header .grow");
+  const labels=[a,b].map(col=>col.querySelector(".origin").textContent);
+  const start=column=>Math.min(panel.scrollHeight-panel.clientHeight,Math.max(0,
+    panel.scrollTop+column.getBoundingClientRect().top-panel.getBoundingClientRect().top-tabs.offsetHeight));
+  const update=()=>{
+    const text=labels[Number(panel.scrollTop+1>=start(b))];
+    if (place.textContent!==text) place.textContent=text;
+  };
+  panel.onscroll=update;
+  update();
+  return ()=>{
+    const boundary=start(b);
+    const second=panel.scrollTop+1>=boundary;
+    const saved=location.positions??=[];
+    saved[Number(second)]=panel.scrollTop;
+    panel.scrollTop=second ? Math.min(saved[0]??start(a),Math.max(0,boundary-2))
+      : Math.max(saved[1]??boundary,boundary);
+    (second?a:b).querySelector("article").focus({preventScroll:true});
+    update();
+  };
 }
 
 export function reader(app,panel,base,location) {
@@ -361,7 +385,14 @@ export function reader(app,panel,base,location) {
   panel.classList.toggle("comparing",location.view==="compare");
   panel.append(heading,tabs);
   if (location.view==="compare") {
-    panel.append(compare(app,base,location.other));
+    const comparison=compare(app,base,location.other);
+    panel.append(comparison);
+    if (comparison.querySelector(".compare-column")) {
+      const current=tabs.querySelector(".active");
+      current.classList.add("wide-compare");
+      current.after(button("Cambia fonte",compactSources(panel,tabs,location),"compact-compare active","compare",
+        "Passa all’altro testo conservando il punto"));
+    }
     return;
   }
   const combat=decision(ws,base,"combat");
