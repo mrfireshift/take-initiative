@@ -358,6 +358,22 @@ test("single-heal applica una sola mutazione HP, mantiene spell/concentrazione e
   assert.equal(options.history.payload.causality.concentrationAction, undefined);
 });
 
+test("CH5c · Aura di Vitalità, bonus per ogni cura e nessun nuovo Guaritore Benedetto",async()=>{
+  for (const [level,expected] of [[6,13],[17,18]]) {
+    resetScene();
+    const card={characterBuild:[{classId:"chierico",level,subclassId:"chierico-dominio-della-vita"}]};
+    items.get("caster").metadata[META_KEY].initiativeCard=card;
+    items.get("target").metadata[META_KEY].hpMax=50;
+    await executeSpellActiveResolution({payload:payload(),targetIds:["target"],damageRoll:7,
+      sceneEpoch:7,isCurrent:()=>true});
+    const [{options}]=mutationCalls;
+    assert.equal(options.metadataPatches.length,1);
+    assert.equal(options.metadataPatches[0].id,"target");
+    assert.equal(options.metadataPatches[0].fields.hp.value,6+expected);
+    assert.equal(options.history.payload.causality.targets[0].appliedHpDelta,expected);
+  }
+});
+
 test("single-heal rifiuta il bersaglio fuori dall'aura mobile prima della mutazione", async () => {
   resetScene({ targetX: 1000 });
 

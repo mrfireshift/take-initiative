@@ -65,10 +65,19 @@ async function plan(areaCommand, items) {
 
 const {createSpellPanelSession}=await import("../src/spellUnifiedPanelCore.js");
 const {buildUnifiedPanelViewModel}=await import("../src/spellUnifiedPanelViewCore.js");
-const {lifeDomain,lifeCast}=await import("../src/clericHealing.js");
+const {lifeDomain,lifeRepeat,lifeCast}=await import("../src/clericHealing.js");
 const character=level=>({characterBuild:[{classId:"chierico",level,subclassId:"chierico-dominio-della-vita"}],
   abilityModifiers:{wis:3}});
 const caster=level=>token("caster",5,{hpMax:70,initiativeCard:character(level)});
+test("CH5c · Bacche Benefiche, una cura da 4 PF ciascuna con lo slot del 1°",()=>{
+  const card=character(1);
+  card.characterBuild.push({classId:"druido",level:1});
+  assert.deepEqual(lifeRepeat(card,"goodberry",1),{fixed:1,bonus:3});
+  assert.deepEqual(lifeRepeat(card,"goodberry",2),{fixed:1,bonus:4});
+  assert.equal(lifeRepeat({...card,classFeaturesConfigured:true,enabledClassFeatureIds:[]},"goodberry",1),null);
+  assert.equal(lifeRepeat(character(17),"guiding-bolt",3),null);
+});
+
 const resultHp=result=>Object.fromEntries(result.entries.map(e=>[e.item.id,e.change.afterHP]));
 test("CH5b · Cura Ferite con slot superiore, nessun bonus a Guaritore Benedetto prima del 6° o su di sé",async()=>{
   for (const [level,expected] of [[5,{target:20}],[6,{target:20,caster:10}]]) {

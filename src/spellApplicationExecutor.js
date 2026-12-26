@@ -55,6 +55,7 @@ import {
   spellDamageTypes,
 } from "./spellDamageDefenseCore.js";
 import { evasionForItem, featResistanceBypassForItem } from "./damageDefensesCore.js";
+import { lifeRepeat } from "./clericHealing.js";
 import { spellCastHealingDice, spellCastTemporaryHpAmount, spellCastTemporaryHpRule } from "./spellTemporaryHpRules.js";
 import {
   resolveZeroHPUnconsciousAction,
@@ -2021,6 +2022,13 @@ export async function executeSpellActiveResolution({
         roll: damageRoll,
       });
       if (!healing.valid) throw new Error("active-resolution-healing-invalid");
+      const source=sharedHpSceneItems.find(i=>i.id===payload.casterId);
+      const life=lifeRepeat(source?.metadata?.[`${ID}/meta`]?.initiativeCard,payload.spellId,payload.slotLevel);
+      if (life) {
+        if (life.fixed===null && (!Number.isInteger(Number(damageRoll)) || healing.roll<2 || healing.roll>12))
+          throw new Error("Aura di Vitalità · inserisci il totale di 2d6.");
+        healing.amount=(life.fixed ?? healing.roll)+life.bonus;
+      }
       if (!item
         || !Object.prototype.hasOwnProperty.call(meta, "hp")
         || !Object.prototype.hasOwnProperty.call(meta, "hpMax")) {

@@ -53,7 +53,9 @@ Suddividere i lotti in parti verificabili quando una meccanica coinvolge più fl
 | CH4b | Completato | Alternativa di Tasha, bersaglio e limite fino al proprio turno. |
 | CH5a | Completato | Vita. Distribuzione di 30 PF al 6° con un solo Annulla. |
 | CH5b | Completato | Discepolo della Vita, Guaritore Benedetto e Guarigione Suprema al lancio. |
-| CH5c | Aperto | Cure differite, ripetute e dipendenti dai danni. |
+| CH5c | Completato | Bacche Benefiche e Aura di Vitalità. |
+| CH5d | Aperto | Rigenerazione, Spirito Guaritore e Aura di Vita. |
+| CH5e | Aperto | Cure dipendenti dai danni. |
 | CH6 | Aperto | Conoscenza, Natura e Inganno. Durate, bersagli, concentrazione e comandi. |
 | CH7 | Aperto | Guerra, Tempesta e Luce. Azioni, reazioni, danni, resistenze e aure. |
 | CH8 | Aperto | Forgia e Tomba. Potenziamenti, difese, cure e consumo degli effetti al colpo. |
@@ -123,3 +125,9 @@ Dalla scheda si apre la console sulla capacità. Sulla selezione entro 9 m si di
 Per Parola Guaritrice, Cura Ferite, Preghiera di Guarigione, le due forme di massa, Guarigione, Guarigione di Massa e Parola del Potere Guarire, il pannello considera lo slot e i privilegi attivi. Discepolo della Vita aggiunge 2 più il livello dello slot alla cura di ogni destinatario. Guaritore Benedetto cura il lanciatore una sola volta se almeno un altro recupera PF. Il beneficio si somma alla sua quota nelle cure di gruppo. Guarigione Suprema mostra il massimo dei dadi nella formula. Il DM indica il totale di base con eventuali modificatori, anche in multiclasse.
 
 [Prove di anteprima e risoluzione](../../test/clericHealing.test.js), suite e build di entrambe le versioni. Nel VTT Parola Guaritrice di 2° con totale base 11 porta il bersaglio da 5 a 20 e il Chierico da 5 a 9 PF. Confrontate le schede di Vita, di un altro dominio e di un multiclasse.
+
+## CH5c · Bacche e Aura di Vitalità
+
+Discepolo della Vita si applica al consumo di ogni bacca, per 4 PF con uno slot di 1° secondo il [Sage Advice Compendium 2014](https://www.dndbeyond.com/sources/dnd/sac/sage-advice-compendium). Per Aura di Vitalità ogni azione bonus cura 2d6 più il bonus dello slot usato, anche se superiore al 3°. Con Guarigione Suprema il valore dei dadi è già 12. Il totale nell’azione mostra il bonus automatico. Nessuna delle due attivazioni ripete Guaritore Benedetto.
+
+[Prove di risoluzione delle attivazioni](../../test/spellActiveResolutionExecution.test.js), suite e build delle due versioni. Nel VTT l’aura lanciata con slot di 4° porta il bersaglio da 5 a 23 PF. Il lanciatore rimane a 5 PF. Confrontati il comando e le tre schede prima e dopo.

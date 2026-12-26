@@ -27,6 +27,17 @@ export function lifeCast(features,id,slot) {
   return {bonus,self,max,formula};
 }
 
+// The berry or the later bonus action heals now. Neither is another casting.
+export function lifeRepeat(card,id,slot) {
+  const features=lifeDomain(card);
+  const berry=id==="goodberry";
+  if (!features || (!berry && id!=="phb2014-aura-di-vitalita")) return null;
+  const level=Math.min(9,Math.max(berry?1:3,Math.trunc(Number(slot)) || 0));
+  const bonus=features.disciple ? 2+level : 0;
+  const fixed=berry && bonus ? 1 : !berry && features.supreme ? 12 : null;
+  return bonus || fixed ? {bonus,fixed} : null;
+}
+
 export function healingLabel(base,cast) {
   if (!cast?.formula) return base;
   return "Cura · "+(cast.max || cast.formula)+(cast.bonus?" · +"+cast.bonus+" automatici":"");
