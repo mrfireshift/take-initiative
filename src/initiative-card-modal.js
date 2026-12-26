@@ -161,6 +161,7 @@ import { syncRangerCompanion } from "./classFeatureRuntime.js";
 import { UA_AWARE, awarenessPanel } from "./rangerRevisedAwareness.js";
 import { revisedAwarenessReport } from "./classFeatureRuntime.js";
 import { rangerSpellStatus, revisedSpellChange } from "./rangerSpells.js";
+import { bardSpellStatus } from "./bardSpells.js";
 import { paladinSpellStatus } from "./paladinSpells.js";
 import { thirdCasterStatus } from "./thirdCaster.js";
 import { MIGHTY, PUSH_SWARM, STEP_SWARM, DISPERSE } from "./rangerSwarm.js";
@@ -5303,6 +5304,8 @@ function renderSpellbookSubclassHelp(draft) {
   const rows=thirdCasterStatus(bookProfile);
   const ranger=rangerSpellStatus(bookProfile,profile);
   const paladin=paladinSpellStatus(bookProfile);
+  const bard=bardSpellStatus(bookProfile);
+  if (bard?.warnings.length) rows.push(bard);
   if (ranger) rows.push(ranger);
   if (paladin) rows.push(paladin);
   const expanded=third.querySelector("details")?.open;
@@ -5313,11 +5316,18 @@ function renderSpellbookSubclassHelp(draft) {
     return line;
   }));
   const casters=spellbookCasters(bookProfile.characterBuild);
-  const assignable=casters.length>1 ? spellbookGroupsForProfile(bookProfile).flatMap(g=>g.spells).filter(s=>!s.granted) : [];
+  const shared=casters.length>1;
+  const stored=draftSpellbook.bardSecrets || {};
+  const assignable=shared || bard?.tiers.length || draftSpellbook.bardSecrets
+    ? spellbookGroupsForProfile(bookProfile).flatMap(g=>g.spells).filter(s=>!s.granted && (shared || bard?.options(s).length))
+    : [];
+  for (const id of Object.keys(stored)) {
+    if (!assignable.some(s=>s.id===id)) assignable.push(spellbookSpell(id));
+  }
   third.hidden=!rows.length && !assignable.length;
   if (assignable.length) {
     const details=document.createElement("details"),summary=document.createElement("summary");
-    summary.textContent="Classe degli incantesimi · "+assignable.filter(s=>!s.bookClass).length+" da assegnare";
+    summary.textContent=shared ? "Classe degli incantesimi · "+assignable.filter(s=>!s.bookClass && !stored[s.id]).length+" da assegnare" : "Segreti Magici";
     details.open=!!expanded;
     details.append(summary);
     for (const spell of assignable) {
@@ -5326,10 +5336,17 @@ function renderSpellbookSubclassHelp(draft) {
       select.setAttribute("aria-label","Classe di "+spell.label);
       select.add(new Option("Da assegnare",""));
       for (const id of casters) select.add(new Option(id[0].toUpperCase()+id.slice(1),id));
-      select.value=spell.bookClass || "";
+      const tiers=bard?.options(spell) || [];
+      const current=stored[spell.id];
+      if (current && !tiers.includes(current)) select.add(new Option("Segreto "+current+"° · non disponibile","secret-"+current));
+      for (const tier of tiers) select.add(new Option(tier===6?"Sapienza · 6°":"Segreti Magici · "+tier+"°","secret-"+tier));
+      select.value=current?"secret-"+current:spell.bookClass || "";
       select.onchange=()=>{
+        const tier=Number(select.value.split("secret-")[1]);
+        if (tier && !tiers.includes(tier)) return;
         draftSpellbook=sanitizeSpellbook({...draftSpellbook,
-          classBySpell:{...draftSpellbook.classBySpell,[spell.id]:select.value}});
+          bardSecrets:{...stored,[spell.id]:tier || undefined},
+          classBySpell:{...draftSpellbook.classBySpell,[spell.id]:tier?"bardo":select.value}});
         renderSpellbookEditor();
       };
       field.append(spell.label,select);

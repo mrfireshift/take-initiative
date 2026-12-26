@@ -444,6 +444,7 @@ function importedSpells(data, unresolved) {
   const spellIds = [];
   const pinnedIds = [];
   const unpreparedIds = [];
+  const classBySpell={},bardSecrets={};
   for (const entry of entries) {
     const raw = entry && typeof entry === "object" ? entry : { name: entry };
     const name = text(raw.name ?? raw.nome ?? raw.id);
@@ -454,12 +455,14 @@ function importedSpells(data, unresolved) {
       continue;
     }
     if (!spellIds.includes(spell.id)) spellIds.push(spell.id);
+    if (raw.classId) classBySpell[spell.id]=raw.classId;
+    if (raw.bardSecretLevel) bardSecrets[spell.id]=raw.bardSecretLevel;
     if (raw.pinned === true && !pinnedIds.includes(spell.id)) pinnedIds.push(spell.id);
     // A spell in the book but not prepared today (a wizard's spellbook): spellPreparationCore.js.
     if (raw.prepared === false && !unpreparedIds.includes(spell.id)) unpreparedIds.push(spell.id);
   }
   if (spellIds.length > MAX_SPELLBOOK_SPELLS) unresolved.push(`${spellIds.length - MAX_SPELLBOOK_SPELLS} incantesimi oltre il limite di ${MAX_SPELLBOOK_SPELLS}`);
-  const spellbook = sanitizeSpellbook({ spellIds, pinnedIds, unpreparedIds });
+  const spellbook = sanitizeSpellbook({ spellIds, pinnedIds, unpreparedIds, classBySpell, bardSecrets });
   return spellbook.spellIds.length ? spellbook : null;
 }
 
@@ -708,9 +711,10 @@ export function mergeImportedSpellbook(current, imported, mode = "add") {
   // the others).
   const manualIds = [...(incoming.manualIds || []), ...(base.manualIds || [])];
   const classBySpell = { ...base.classBySpell, ...incoming.classBySpell };
+  const bardSecrets = { ...base.bardSecrets, ...incoming.bardSecrets };
   if (mode === "replace") {
     return sanitizeSpellbook({
-      classBySpell,
+      classBySpell, bardSecrets,
       spellIds: incoming.spellIds,
       pinnedIds: [...incoming.pinnedIds, ...base.pinnedIds],
       unpreparedIds: incoming.unpreparedIds || [],
@@ -719,7 +723,7 @@ export function mergeImportedSpellbook(current, imported, mode = "add") {
   }
   const importedIds = new Set(incoming.spellIds);
   return sanitizeSpellbook({
-    classBySpell,
+    classBySpell, bardSecrets,
     spellIds: [...base.spellIds, ...incoming.spellIds],
     pinnedIds: [...base.pinnedIds, ...incoming.pinnedIds],
     unpreparedIds: [...(base.unpreparedIds || []).filter((id) => !importedIds.has(id)), ...(incoming.unpreparedIds || [])],

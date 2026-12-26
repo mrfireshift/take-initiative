@@ -41,6 +41,7 @@ import { spellCasterHealingChange } from "./spellDamageHealingCore.js";
 import { sanitizeQuickAction, sanitizeQuickActions, QUICK_ACTION_ATTACK_DAMAGE_TYPES, QUICK_ACTION_VERSION, quickActionRechargeState,
   quickActionUsesLeft } from "./quickActionsCore.js";
 import { pcAttackBreathActionId, pcAttackBreathFeatureId, pcAttackBreathVariant } from "./pcAttackBreathId.js";
+import { activeBardBook } from "./bardSpells.js";
 import { sanitizeSpellbook } from "./spellbookCore.js";
 import {
   isBossActionCreature, isBossActionTargetItem, bossMetadataSnapshot, bossConditionAppliedAt,
@@ -533,7 +534,7 @@ export function pcAttackActionWeaponCantripIds(action, card = null) {
 export function pcAttackWeaponCantripIds(action, card = {}) {
   const attack = pcAttackAction(action);
   if (!attack || ["cantrip", "spell"].includes(attack.source?.kind) || attack.range !== "melee") return [];
-  const book = sanitizeSpellbook(card?.spellbook);
+  const book = sanitizeSpellbook(activeBardBook(card));
   const known = new Set(book.spellIds);
   if (book.pact?.cantrips && getEnabledClassFeatureIds(card).has("warlock-dono-del-patto-patto-del-tomo")) {
     for (const id of book.pact.cantrips) known.add(id);

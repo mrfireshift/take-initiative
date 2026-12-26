@@ -41,7 +41,7 @@ La [prova di progressione](../../test/bardProgression.test.js) verifica l’acce
 | --- | --- | --- |
 | BD0 | Completato | Fonti, catalogo, accesso e livelli dei sette collegi. |
 | BD1 | Completato | Ispirazione, Fonte e Superiore. Verificare anche multiclasse, assordamento, scadenza, riposi e Annulla. |
-| BD2 | Aperto | Libro, rituali e Segreti Magici della classe e della Sapienza. Verificare apprendimento, limiti e accesso dopo importazione. |
+| BD2 | Completato | Libro, rituali e Segreti Magici della classe e della Sapienza. Verificare apprendimento, limiti e accesso dopo importazione. |
 | BD3 | Aperto | Canto di Riposo, Controfascino, Factotum e interazioni con le capacità comuni. |
 | BD4 | Aperto | Sapienza e Valore. Reazioni, modifiche del tiro e Magia da Battaglia. |
 | BD5 | Aperto | Incanto. Risolvere i PF temporanei e separare le reazioni facoltative dei beneficiari. |
@@ -58,3 +58,13 @@ La scheda e la console verificano la disponibilità dell’azione bonus in comba
 Al 20° il GM può confermare un nuovo tiro di iniziativa a riserva vuota dalla capacità o dalla console. Si recupera un solo uso. La proposta della console decade se l’iniziativa cambia. Avanzare il turno non dà usi.
 
 [Prove di turno, spesa, riposi e iniziativa](../../test/bardInspirationTurn.test.js). Verificate entrambe le build e le suite dei due host. Nel VTT, confronto prima e dopo su Sapienza 5, Eloquenza 20 e Ladro 11/Mago 9. Verificati concessione, azione bonus, recupero e assenza di comandi estranei.
+
+## BD2 · Incantesimi, rituali e Segreti Magici
+
+Il libro controlla la [lista del Bardo](https://dnd5e.wikidot.com/spells:bard-core) limitata a PHB e Xanathar, 132 incantesimi compresi i trucchetti. Gli avvisi riguardano il livello da Bardo, la lista e il limite dei conosciuti. L’estensione facoltativa di Tasha è in BD8. Le eccezioni segnate dal GM restano possibili.
+
+Nel libro in modifica, scegli il Segreto nella provenienza dell’incantesimo. Si possono attribuire due incantesimi per soglia del Bardo, trucchetti inclusi. Al 10°, 14° e 18° si arriva al massimo al 5°, 7° e 9° e le scelte contano fra gli incantesimi conosciuti. Al 6° la Sapienza consente due scelte aggiuntive fino al 3°. Il cambio di livello o collegio sospende i Segreti non più disponibili, senza perdere le scelte in modifica. Il lancio usa il libro comune e conserva eventuali concessioni indipendenti.
+
+La provenienza esplicita impedisce che i conosciuti del Bardo consumino preparazioni del Mago. Nei libri condivisi il Bardo può lanciare come rituali gli incantesimi attribuiti alla sua classe. Gli altri privilegi rituali rimangono indipendenti. L’import legge per ogni incantesimo `classId` e, per il Bardo, `bardSecretLevel` numerico. I vecchi libri non vengono riassegnati automaticamente.
+
+[Prove di accesso, importazione, preparazione e attacchi](../../test/bardSpells.test.js). Build e suite su entrambe le versioni. Nel VTT confronto dell’editor prima e dopo su Sapienza 6, Eloquenza 14/Mago 6 e Ladro 11/Mago 9, incluso salvataggio di Allarme come Segreto della Sapienza.

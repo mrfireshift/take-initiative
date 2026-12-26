@@ -79,11 +79,16 @@ export function sanitizeSpellbook(value) {
     const origin=source.classBySpell?.[id];
     return casters.includes(origin)?[[id,origin]]:[];
   }));
+  const bardSecrets=Object.fromEntries(spellIds.flatMap(id=>{
+    const tier=source.bardSecrets?.[id];
+    return classBySpell[id]==="bardo" && [6,10,14,18].includes(tier) ? [[id,tier]] : [];
+  }));
   const pact = sanitizePact(source.pact);
   return {
     spellIds,
     pinnedIds,
     ...(pact ? { pact } : {}),
+    ...(Object.keys(bardSecrets).length ? { bardSecrets } : {}),
     ...(unpreparedIds.length ? { unpreparedIds } : {}),
     ...(manualIds.length ? { manualIds } : {}),
     ...(Object.keys(classBySpell).length ? { classBySpell } : {}),

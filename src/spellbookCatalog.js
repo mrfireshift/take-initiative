@@ -8,6 +8,7 @@ import { PC_ATTACK_CANTRIPS } from "./pcAttackCantripCatalog.js";
 import { PC_ATTACK_SPELLS, getPcAttackSpell } from "./pcAttackSpellCatalog.js";
 import { QUICK_ACTION_VERSION, sanitizeQuickAction } from "./quickActionsCore.js";
 import { sanitizeSpellbook, spellbookAttackActionId, spellbookQuickActionId } from "./spellbookCore.js";
+import { activeBardBook } from "./bardSpells.js";
 import { spellbookCasters } from "./spellSlotCore.js";
 import { spellPreparationClasses, spellPreparationLimit } from "./spellPreparationCore.js";
 import { getEnabledClassFeatures } from "./classFeatureCatalog.js";
@@ -147,7 +148,8 @@ export function spellbookRitualCastable(profile, spell) {
       (["chierico","druido"].includes(spell.bookClass) && spell.prepared);
   }
   if (classes.has("mago") && !spell.granted) return true;
-  if (classes.has("bardo")) return true;
+  if (classes.has("bardo") && !spell.granted && spellbookCasters(profile.characterBuild).length===1 &&
+    profile.spellbook?.spellIds?.includes(spell.id)) return true;
   return (classes.has("chierico") || classes.has("druido")) && spell.prepared;
 }
 
@@ -250,7 +252,7 @@ function totemRituals(profile) {
 export function spellbookGroupsForProfile(profile) {
   const casters=spellbookCasters(profile?.characterBuild);
   const preparing=spellPreparationClasses(profile?.characterBuild);
-  const groups=spellbookGroups(profile?.spellbook, {
+  const groups=spellbookGroups(activeBardBook(profile), {
     preparing: preparing.length>0,
     // The subclass's spells, and those a feat lets cast with the slots too (Fey Touched's Misty Step: lot F3a).
     granted: [...theftGrants(profile), ...subclassGrantedSpells(profile), ...featGrantedSpells(profile), ...pactSpells(profile, spellbookSpell), ...totemRituals(profile)],
