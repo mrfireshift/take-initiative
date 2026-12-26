@@ -140,6 +140,32 @@ test("una riserva senza modello non impedisce la prima posa",async()=>{
   assert.equal(added.length,1);
 });
 
+test("l’ingombro della singola bozza non modifica il modello e le note del modello non vengono pubblicate",async()=>{
+  added=[];assertAtSend=null;
+  const draft=structuredClone(plan);
+  draft.rows[0].size="medium";
+  const app={where:async()=>at,edit:async(id,fn)=>fn({plan:draft})};
+  await deploy(app,base,section,draft,false,at);
+  assert.equal(added[0][0].scale.x,1);
+  assert.equal(profiles[0].card.monster.tokenSize,"large");
+  assert.doesNotMatch(JSON.stringify(added),/NOTA_PRIVATA/);
+  draft.rows[0].size="__proto__";
+  await assert.rejects(deploy(app,base,section,draft,false,at),/dimensione/);
+});
+
+test("l’ingombro della singola bozza non modifica il modello e le note del modello non vengono pubblicate",async()=>{
+  added=[];assertAtSend=null;
+  const draft=structuredClone(plan);
+  draft.rows[0].size="medium";
+  const app={where:async()=>at,edit:async(id,fn)=>fn({plan:draft})};
+  await deploy(app,base,section,draft,false,at);
+  assert.equal(added[0][0].scale.x,1);
+  assert.equal(profiles[0].card.monster.tokenSize,"large");
+  assert.doesNotMatch(JSON.stringify(added),/NOTA_PRIVATA/);
+  draft.rows[0].size="__proto__";
+  await assert.rejects(deploy(app,base,section,draft,false,at),/dimensione/);
+});
+
 test("il comando del menu conserva il filtro dei legami e si ferma al cambio di scena",async()=>{
   const {addInitiativeItems}=await import("../src/addInitiativeItems.js");
   const pair=[{id:"a",metadata:{}},{id:"b",metadata:{[ACTOR_META_KEY]:{sharedHpSourceId:"a",sharedHpExcludeFromInitiative:true}}}];

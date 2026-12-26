@@ -4,6 +4,7 @@ import { ADVENTURE_ID } from "./open.js";
 import { openNotebook, search } from "./workspace.js";
 import { fold } from "./import.js";
 import { excerpt, indexRange, annotations } from "./reading.js";
+import { itinerary, moveStar } from "./markers.js";
 import { library } from "./sources.js";
 import { reader } from "./reader.js";
 import { bindMap } from "./map.js";
@@ -36,7 +37,7 @@ function mount(ws) {
   }
   function matches() {
     if (!stars) return search(ws,query,source,filter);
-    const saved=[...ws.rows.values()].filter(r=>r.book.enabled && (ws.state.cards[r.id]?.star || (r.old && ws.state.cards[r.id])));
+    const saved=itinerary(ws);
     return saved.filter(r=>!query || fold([r.title,r.body,...annotations(ws,r)].join(" ")).includes(fold(query)));
   }
   function list(keep=false,around=false) {
@@ -57,13 +58,13 @@ function mount(ws) {
       first=Math.max(0,first-80);list(true);
       results.scrollTop+=results.scrollHeight-previous;
     },"more"));
-    for (const r of hits.slice(first,limit)) {
-      if (last!==r.book.id && (!source || stars)) {
+    for (const [offset,r] of hits.slice(first,limit).entries()) {
+      if (last!==r.book.id && !source && !stars) {
         results.append(el("h3","group",r.book.name));
         last=r.book.id;
       }
       const parent=r.trail[0] ?? "";
-      if (parent && parent!==lastParent && (query || stars || filter || first)) results.append(el("small","path",parent));
+      if (!stars && parent && parent!==lastParent && (query || filter || first)) results.append(el("small","path",parent));
       lastParent=parent||r.title;
       const active=r.id===location?.id;
       const item=button("",()=>navigate(r),"entry"+(r.depth===1?" chapter":"")+(active?" current":""));
@@ -72,12 +73,28 @@ function mount(ws) {
       item.title=[r.book.name,...r.trail,r.title].join(" › ");
       item.append(row(title,card?.star&&icon("star"),card?.locations?.length>0&&icon("pin")));
       if (active) item.setAttribute("aria-current","page");
+      if (stars) item.append(el("small","origin",r.book.name));
       if (r.old) item.append(el("small","alert","Edizione precedente"));
-      else if (query || stars) {
+      else if (query || (stars && card.note)) {
         const str=excerpt(ws,r,query);
         if (str) item.append(el("small","excerpt",str));
       }
-      results.append(item);
+      if (!stars || query || !card?.star) {results.append(item);continue;}
+      const position=first+offset;
+      const shift=(step,glyph,label)=>{
+        const to=hits[position+step];
+        const control=tool(glyph,label,async()=>{
+          await ws.edit(d=>moveStar(d,r.id,to.id));
+          list(true);
+          const moved=results.querySelectorAll(".agenda-item")[position+step-first];
+          moved?.scrollIntoView({block:"nearest"});
+          moved?.querySelector("button")?.focus({preventScroll:true});
+        });
+        control.disabled=!to || !ws.state.cards[to.id]?.star;
+        return control;
+      };
+      results.append(el("div","agenda-item",item,el("span","shift",
+        shift(-1,"up","Anticipa nella scaletta"),shift(1,"down","Posticipa nella scaletta"))));
     }
     if (hits.length>limit) results.append(button("Altre sezioni",()=>{limit+=100;list(true);},"more"));
     if (!hits.length) results.append(hint(stars?"Aggiungi alla scaletta con la stella sulla sezione.":"Nessun risultato. Prova un nome o un codice stanza."));
@@ -107,7 +124,8 @@ function mount(ws) {
     if (keep) results.scrollTop=previous;
   }
 
-  function display(top=0) {
+  const offsets=()=>[...panel.querySelectorAll(".compare-column .content")].map(node=>node.scrollTop);
+  function display(top=0,columns=[]) {
     back.disabled=!history.length;
     const base=ws.rows.get(location?.id);
     panel.replaceChildren();
@@ -124,11 +142,12 @@ function mount(ws) {
     byId("bar").hidden=false;
     reader(app,panel,base,location);
     panel.scrollTop=top;
+    panel.querySelectorAll(".compare-column .content").forEach((node,i)=>{node.scrollTop=columns[i]??0;});
   }
   function navigate(r,view="read",other="",push=true) {
     if (!r?.book.enabled) return;
     if (push && location && (location.id!==r.id || view!==location.view || other!==location.other)) {
-      history.push({...location,top:panel.scrollTop,source,filter,stars,query,index:!side.hidden});
+      history.push({...location,top:panel.scrollTop,columns:offsets(),source,filter,stars,query,index:!side.hidden});
       if (history.length>60) history.shift();
     }
     location={id:r.id,view,other};
@@ -154,6 +173,7 @@ function mount(ws) {
     toggleIndex(item.index);
     navigate(ws.rows.get(item.id),item.view,item.other,false);
     panel.scrollTop=item.top;
+    panel.querySelectorAll(".compare-column .content").forEach((node,i)=>{node.scrollTop=item.columns[i]??0;});
   }
   function find(term) {
     stars=false;
@@ -187,7 +207,7 @@ function mount(ws) {
     encounter:(...args)=>import("./encounter.js").then(m=>m.encounter(app,...args)),
     get current(){return ws.rows.get(location?.id);},
     get query(){return query;},
-    refresh(keep=true) {refreshIndex(false,true);display(keep?panel.scrollTop:0); app.changed?.();},
+    refresh(keep=true) {refreshIndex(false,true);display(keep?panel.scrollTop:0,keep?offsets():[]); app.changed?.();},
     async edit(id,change,repaint=true) {
       await ws.edit(d=>{
         const card=d.cards[id] ??= {};

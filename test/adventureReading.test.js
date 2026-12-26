@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { openNotebook, prepareSource, search, candidates, linkSections, choose, decision, restoreNotebook } from "../src/adventure/workspace.js";
 import { versionKey, reading, updateReading, availableReadings, contextBefore, excerpt, indexRange, passages, insertReading, joinedReadings } from "../src/adventure/reading.js";
+import { markPassage, highlights, itinerary, setStar, moveStar } from "../src/adventure/markers.js";
 
 async function notebook() {
   let snapshot;
@@ -129,4 +130,47 @@ test("aggiungere un brano di un'altra fonte crea un riferimento puntuale, mai un
   await restoreNotebook(other,ws.export());
   assert.equal(joinedReadings(other,other.current[0],other.current[0])[0].active,false);
   assert.throws(()=>insertReading(card,base,base,1,source,0,""));
+});
+
+test("un richiamo GM alla tattica conserva solo la posizione e la versione della fonte, anche dopo un ripristino",async()=>{
+  const ws=await notebook();await add(ws);
+  const guide=await add(ws,"# C1. Soglia\n> [!note] Se cede il ponte.\n> Salta il turno di guardia.");
+  const base=ws.current[0],source=ws.current.at(-1);
+  await ws.edit(d=>{
+    const card=d.cards[base.id]={};
+    markPassage(card,base,source,0,"Tattica");
+    markPassage(card,base,source,0,"Allarme");
+  });
+  assert.equal(highlights(ws,base).length,1);
+  assert.equal(highlights(ws,base)[0].active,true);
+  assert.doesNotMatch(JSON.stringify(ws.state.cards),/guardia/);
+  assert.equal(search(ws,"allarme")[0].id,base.id);
+  const good=ws.export(),bad=ws.export();
+  bad.state.cards[base.id].marks[0].index=10;
+  const copy=await notebook();
+  await assert.rejects(restoreNotebook(copy,bad),/valido/);
+  await restoreNotebook(copy,good);
+  assert.equal(highlights(copy,copy.current[0])[0].source.id,source.id);
+  await ws.edit(d=>{d.books[1].enabled=false;});
+  assert.equal(highlights(ws,base)[0].active,false);
+  await add(ws,"# C1. Soglia\nUna versione diversa.",guide.id);
+  assert.equal(highlights(ws,base)[0].active,false);
+});
+
+test("la scaletta conserva l’ordine scelto, anche con libri sospesi e preferiti creati prima dell’ordinamento",async()=>{
+  const ws=await notebook();await add(ws);
+  await add(ws,"# Parte terza\nFinale.");
+  const [a,b,c]=ws.current;
+  await ws.edit(d=>{d.cards[b.id]={star:true};});
+  await ws.edit(d=>{setStar(d,c.id,true);setStar(d,a.id,true);});
+  const order=()=>itinerary(ws).map(r=>r.id);
+  assert.deepEqual(order(),[b.id,c.id,a.id]);
+  await ws.edit(d=>{d.books[1].enabled=false;});
+  assert.deepEqual(order(),[b.id,a.id]);
+  await ws.edit(d=>moveStar(d,a.id,b.id));
+  assert.deepEqual(order(),[a.id,b.id]);
+  await ws.edit(d=>{d.books[1].enabled=true;setStar(d,b.id,false);});
+  assert.deepEqual(order(),[a.id,c.id]);
+  await ws.edit(d=>setStar(d,a.id,true));
+  assert.deepEqual(order(),[a.id,c.id]);
 });

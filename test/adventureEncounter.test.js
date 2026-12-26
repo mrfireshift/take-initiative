@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { offerGroups, matchesFor, propose, validatePlan, placement, planStatus, publicModels } from "../src/adventure/encounterCore.js";
+import { knownPieces, reapplyTable } from "../src/adventure/roster.js";
 const models=[
   {name:"Sentry",key:"sentry|a",book:"A",names:["Vedetta"],stamp:"1"},
   {name:"Sentry",key:"sentry|b",book:"B",stamp:"2"},
@@ -72,4 +73,32 @@ test("gruppi grandi, taglie pari e dispari rispettano la griglia e gli ingombri,
   }
   assert.throws(()=>placement({x:0,y:0},0,[1],[]));
   assert.throws(()=>placement({x:0,y:0},150,Array(65).fill(1),[]));
+});
+
+test("pedine già presenti con nomi locali, edizioni o alias differenti danno avvisi senza fondere identità",()=>{
+  const m={name:"Watchman",names:["Vedetta"],ref:"Watchman|A"};
+  const seen=knownPieces([m],[
+    {id:"a",name:"Guardia 1",ref:"watchman|A",visible:false},
+    {id:"b",name:"Vedetta",ref:"Watchman|B",visible:true},
+    {id:"c",name:"Watchman",ref:"Watchman|A",attitude:"pc"},
+    {id:"d",name:"Guardia 3",ref:"Watchman|B",visible:true},
+    {id:"e",name:"Vedetta",ref:"",visible:true},
+    {id:"f",name:"Vedetta",attitude:"ally",visible:true},
+  ]);
+  assert.deepEqual(seen.map(p=>[p.id,p.exact]),[["a",true],["b",false],["d",false],["e",false]]);
+  const variant={name:"Custode",ref:"sc-1",originRef:"Watchman|A"};
+  const [old]=knownPieces([variant],[{id:"g",name:"Guardia 2",ref:"Watchman|B"}]);
+  assert.ok(old && !old.exact);
+});
+
+test("cambiare colonna mantiene solo modelli e riserve non ambigui e ricalcola il numero",()=>{
+  const previous=[{...propose({name:"Giant Crab",count:2},models),reserve:true,size:"medium"},
+    {...propose({name:"Sentry",book:"A",count:5},models),book:"",reserve:true},{...propose({name:"Sentry",book:"B",count:2},models),book:""}];
+  const rows=reapplyTable(previous,[propose({name:"Giant Crab",count:4},models),propose({name:"Sentry",count:3},models)]);
+  assert.equal(rows[0].count,4);
+  assert.equal(rows[0].size,"medium");
+  assert.equal(rows[0].reserve,true);
+  assert.equal(rows[1].key,"");
+  assert.equal(rows[1].reserve,false);
+  assert.equal(previous[0].count,2);
 });

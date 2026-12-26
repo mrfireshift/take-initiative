@@ -174,6 +174,8 @@ function validate(state,parsed) {
   const block=(digest,id,index)=>Number.isInteger(index) && index>=0 && part(digest,id)!=null &&
     (!parsed || !!parsed.get(digest)?.[part(digest,id)]?.blocks[index]);
   valid(state.last==="" || owned.has(state.last));
+  valid(state.order==null || Array.isArray(state.order) && new Set(state.order).size===state.order.length &&
+    state.order.every(id=>owned.has(id) && state.cards[id]?.star));
   for (const [id,card] of Object.entries(state.cards)) {
     valid(owned.has(id) && card && typeof card === "object" && !Array.isArray(card));
     valid(card.star==null || typeof card.star==="boolean");
@@ -197,6 +199,9 @@ function validate(state,parsed) {
       (join.after===-1 || block(join.edition,join.story,join.after)) && block(join.digest,join.id,join.index) &&
       (!parsed || parsed.get(join.digest)[part(join.digest,join.id)].blocks[join.index].kind==="read") &&
       typeof join.cue==="string" && join.cue.length<=600));
+    valid(card.marks==null || Array.isArray(card.marks) && card.marks.length<=200 && card.marks.every(mark=>mark &&
+      part(mark.base,id)!=null && block(mark.digest,mark.id,mark.index) &&
+      typeof mark.label==="string" && mark.label.trim() && mark.label.length<=100));
     const plan=card.plan;
     if (plan!=null) valid(validatePlan(plan) && part(plan.base,id)!=null && part(plan.digest,plan.source)!=null &&
       (plan.index===-1 || block(plan.digest,plan.source,plan.index)));

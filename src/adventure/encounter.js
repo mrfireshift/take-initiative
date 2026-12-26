@@ -3,7 +3,9 @@ import { offerGroups, propose, planStatus, validatePlan, matchesFor } from "./en
 import { catalog, labelOf, summaryOf } from "./bestiary.js";
 import { picker, inspect } from "./monsterPicker.js";
 import { decision, linkSections, choose } from "./workspace.js";
-import { deploy, pieces, selectGroup, assertHere } from "./deploy.js";
+import { deploy, pieces, selectGroup, assertHere, possibleMatches } from "./deploy.js";
+import { reapplyTable } from "./roster.js";
+import { MONSTER_TOKEN_SIZES, monsterTokenSizeText } from "../tokenSizeCore.js";
 import { button, tool, el, dialog, dismiss, row, hint, status, select } from "./ui.js";
 
 const countOf=rows=>rows.reduce((n,r)=>n+(r.count||0),0);
@@ -85,9 +87,13 @@ async function confirmDeployment(app,base,section,plan,reserve,models,back) {
   const card=app.ws.state.cards[base.id];
   const receipt=sent(card,reserve,at);
   if (receipt) return showSent(app,base,receipt,back);
-  const existing=await pieces(at);
+  const [existing,scene]=await Promise.all([pieces(at),pieces(null)]);
   const picked=members.map(member=>models.find(m=>m.key===member.key));
-  const namesakes=existing.filter(i=>picked.some(m=>i.name===m.name));
+  const namesakes=possibleMatches(picked,existing);
+  const floorIds=new Set(existing.map(i=>i.id));
+  const elsewhere=possibleMatches(picked,scene.filter(i=>!floorIds.has(i.id)));
+  const visible=namesakes.filter(i=>i.visible);
+  const similar=namesakes.length-namesakes.filter(i=>i.exact).length;
   const send=button("Posa visibile · "+count,async()=>{
     send.disabled=true;
     const modal=document.getElementById("modal");
@@ -105,8 +111,17 @@ async function confirmDeployment(app,base,section,plan,reserve,models,back) {
   const cancel=button("Indietro",back);
   dialog("Conferma la posa visibile",
     el("strong","origin",[at.name,at.level].filter(Boolean).join(" · ") || "Mappa aperta"),
-    ...members.map((m,i)=>el("div","",m.count+" × "+labelOf(picked[i]))),
-    namesakes.length>0 && el("p","alert","Ci sono già "+namesakes.length+" pedine con questi nomi su questo piano."),
+    ...members.map((m,i)=>el("div","",m.count+" × "+labelOf(picked[i])+(m.size?" · "+monsterTokenSizeText(m.size):""))),
+    elsewhere.length>0 && el("p","alert","Possibili corrispondenze su altri piani · "+elsewhere.length+
+      " · "+[...new Set(elsewhere.map(i=>i.name))].slice(0,5).join(" · ")),
+    namesakes.length>0 && el("section","source",
+      el("strong","alert","Possibili doppioni su questo piano · "+namesakes.length),
+      hint("Stessa scheda · "+(namesakes.length-similar)+" · Nome o variante simile · "+similar+
+        " · Visibili · "+visible.length+". La posa aggiunge altre pedine."),
+      hint([...new Set(namesakes.map(i=>i.name))].slice(0,8).join(" · ")),
+      visible.length>0 && button("Seleziona le presenti visibili",async()=>{
+        await assertHere(app,at);await selectGroup(visible.map(i=>i.id));dismiss();status("Nessuna nuova pedina");
+      },"","check")),
     hint("Giocatori e TV potranno vedere nomi e ritratti. Le statistiche di gioco seguiranno le normali regole delle schede. Appunti, testi e altre ondate restano privati."),
     hint("Le pedine occuperanno caselle libere attorno al punto scelto. Controlla pareti e terreno dopo la posa."),
     row(cancel,send));
@@ -244,10 +259,20 @@ export async function encounter(app,base,requested=-1,from=null,selected=null) {
       reserve.setAttribute("aria-pressed",String(member.reserve));
       const inspectBtn=tool("book","Scheda · "+member.name,()=>inspect(m,show));
       inspectBtn.disabled=!m;
-      const subtitle=[member.name!==m?.name && member.name,m && summaryOf(m)].filter(Boolean).join(" · ");
+      const subtitle=[member.name!==m?.name && member.name,m && summaryOf(m),member.size && MONSTER_TOKEN_SIZES[member.size]?.label].filter(Boolean).join(" · ");
+      const size=tool("resize","Dimensione sulla mappa · "+member.name,()=>{
+        const sizes=[["","Dal modello"],...Object.keys(MONSTER_TOKEN_SIZES).map(s=>[s,monsterTokenSizeText(s)])];
+        const choice=select("Dimensione della pedina",sizes,member.size||"",()=>{});
+        dialog("Dimensione · "+member.name,choice,hint("Solo per le nuove pedine di questa riga. La libreria resta invariata."),
+          row(button("Annulla",show),button("Conferma dimensione",()=>{
+            if (choice.value) member.size=choice.value;
+            else delete member.size;
+            show();
+          },"primary","check")));
+      },member.size?"active":"");
       const line=el("div","member",count,el("div","grow",model,
         subtitle && el("small","",subtitle)),
-        inspectBtn,reserve,tool("close","Togli "+member.name,()=>{plan.rows.splice(i,1);show();}));
+        inspectBtn,size,reserve,tool("close","Togli "+member.name,()=>{plan.rows.splice(i,1);show();}));
       if (m && member.stamp!==m.stamp) line.append(button("Usa revisione corrente",()=>{member.stamp=m.stamp;show();},"review"));
       rows.append(line);
     }
@@ -260,10 +285,15 @@ export async function encounter(app,base,requested=-1,from=null,selected=null) {
         const next=waves.find(w=>w.index===plan.index);
         dialog("Aggiorna per "+party+" PG",
           hint(next?details(next):"Nessuna colonna della tabella per questo gruppo. Verifica le quantità a mano."),
-          next && hint("Usando la tabella riparti dalle quantità indicate. Verifica di nuovo modelli e riserve."),
+          next && hint("La tabella sostituisce le quantità e rimuove le righe aggiunte. Per le righe riconosciute mantiene modelli e riserve."),
           row(button("Annulla",()=>{party=plan.party;waves=offerGroups(section,party);show();}),
           button("Mantieni quantità",()=>{plan.party=party;show();}),
-          next && button("Usa tabella",()=>{use(next);show();},"primary")));
+          next && button("Usa tabella",()=>{
+            const previous=plan.rows;
+            use(next);
+            plan.rows=reapplyTable(previous,plan.rows);
+            show();
+          },"primary")));
       } else {plan.party=party;show();}
     });
     const modal=dialog("Incontro · "+(base.code || base.title),

@@ -10,6 +10,7 @@ import { tokenImage } from "../monsterModelPlacement.js";
 import { MONSTER_TOKEN_SIZES, tokenCells, setTokenCells } from "../tokenSizeCore.js";
 import { publicModels, placement, planStatus } from "./encounterCore.js";
 import { catalog, resolveModel } from "./bestiary.js";
+import { knownPieces } from "./roster.js";
 
 const onLevel=(a,b)=>a && b && a.scene===b.scene && a.floor===b.floor;
 export async function assertHere(app,at) {
@@ -22,6 +23,13 @@ export async function pieces(at) {
   const tokens=await OBR.scene.items.getItems(i=>i.type==="IMAGE" && i.layer==="CHARACTER" && !i.attachedTo);
   const levels=floors();
   return tokens.filter(i=>!levels || !at?.floor || (levels.items[i.id]??levels.ground)===at.floor);
+}
+
+export function possibleMatches(models,existing) {
+  return knownPieces(models,existing.map(item=>{
+    const meta=item.metadata?.[ACTOR_META_KEY];
+    return {id:item.id,name:item.name,visible:item.visible,attitude:meta?.attitude,ref:meta?.initiativeCard?.monster?.ref};
+  }));
 }
 
 export async function selectGroup(ids) {
@@ -97,7 +105,11 @@ export async function deploy(app,base,section,plan,reserve,at) {
   if (problems.length) throw Error(problems[0]);
   const group=plan.rows.filter(r=>r.reserve===reserve);
   if (!group.length) throw Error("Gruppo vuoto.");
-  const models=await Promise.all(group.map(r=>resolveModel(list.find(m=>m.key===r.key))));
+  const models=await Promise.all(group.map(async r=>{
+    const model=await resolveModel(list.find(m=>m.key===r.key));
+    if (!r.size) return model;
+    return {...model,card:{...model.card,monster:{...model.card.monster,tokenSize:r.size}}};
+  }));
   const items=await buildGroup(models,group.map(r=>r.count),at);
   await assertHere(app,at);
   const ids=items.map(i=>i.id);

@@ -103,7 +103,7 @@ mark {background:#f5cf7f;color:#191426;border-radius:2px}
 .subheading {margin:16px 0 6px}
 .children,.next {border-top:1px solid var(--edge);margin-top:15px}
 .next {color:var(--bright);padding:12px 5px}
-.compare-top {display:grid;gap:6px;min-width:0;padding:0 0 10px;border-bottom:1px solid var(--edge)}
+.compare-top {display:grid;grid-template-columns:minmax(0,1fr);gap:6px;min-width:0;padding:0 0 8px;border-bottom:1px solid var(--edge)}
 .alternatives button {white-space:nowrap;flex-shrink:0;max-width:none}
 .compare {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
 .compare-column {min-width:0}
@@ -135,7 +135,7 @@ dialog.encounter {width:min(640px,96%);grid-template-columns:minmax(0,1fr)}
 .wave small {min-width:88px}
 .members {display:grid;gap:5px}
 .member {border-top:1px solid var(--edge);padding-top:6px;display:grid;align-items:center;
-  grid-template-columns:54px minmax(0,1fr) 28px auto 28px;gap:5px}
+  grid-template-columns:54px minmax(0,1fr) 28px 28px auto 28px;gap:5px}
 .member input {padding:4px;text-align:center;font-size:var(--obrt-type-card-title)}
 .member .pick-model {max-width:100%;text-align:left}
 .member small {padding-left:4px;margin-top:3px}
@@ -145,9 +145,9 @@ dialog.encounter {width:min(640px,96%);grid-template-columns:minmax(0,1fr)}
 .encounter-actions {display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
 .encounter-actions button:first-child {margin-right:auto}
 @media (max-width:460px) {
-  .member {grid-template-columns:48px minmax(0,1fr) 28px 28px}
+  .member {grid-template-columns:42px minmax(0,1fr) 28px 28px 28px}
   .member>button[aria-pressed] {grid-row:2;grid-column:2;width:fit-content}
-  .member>button:last-of-type {grid-row:1;grid-column:4}
+  .member>button:last-of-type {grid-row:1;grid-column:5}
   .member .review {grid-row:3}
 }
 .field {gap:4px}
@@ -179,6 +179,43 @@ dialog.encounter {width:min(640px,96%);grid-template-columns:minmax(0,1fr)}
 .compare-heading {position:sticky;top:32px;z-index:1;background:var(--paper);padding:5px 4px;border-radius:6px}
 .compare-column .story .prose {margin-right:0}
 .compare-column .content {padding:0 4px}
+.compare-column .prose {overflow-wrap:anywhere}
+.block .mark-button {position:absolute;top:3px;right:5px;width:24px;min-height:22px;color:var(--tone,var(--muted))}
+.mark-button svg {width:14px;height:14px}
+.block:is(.story,.list,.table) .mark-button {top:0;right:-4px}
+.block:has(.adapt) .mark-button {right:17px}
+.block:is(.story,.list,.table):has(.mark-button)>.prose {margin-right:20px}
+.block:is(.story,.list):has(.mark-button):has(.adapt)>.prose {margin-right:40px}
+.block.table:has(.mark-button) .grid-wrap {padding-right:20px}
+.block.target {outline:1px solid var(--note);outline-offset:3px}
+.card-details .prose,.card-details .grid-wrap {overflow-wrap:anywhere}
+.card-details .prose {white-space:pre-line}
+.reminders {display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin:2px 0 8px}
+.reminders button {font-size:var(--obrt-type-secondary);color:var(--note);border-color:#f0cd9133;overflow-wrap:anywhere;text-align:left}
+.reminders button.alert {color:#ffb6ad}
+.reminders button svg {width:14px;height:14px}
+.agenda-item {display:grid;grid-template-columns:minmax(0,1fr) 24px;align-items:center;gap:2px}
+.shift {display:flex;flex-direction:column}
+.shift button.icon {width:24px;min-height:22px;padding:2px}
+.agenda-item .origin {margin-top:3px}
+@media (hover:hover) {
+  .block:not(:hover):not(:focus-within):not(.aside,.secret,.stats,.combat) .mark-button:not(.saved),
+  .agenda-item:not(:hover):not(:focus-within) .shift {opacity:0}
+}
+@media (min-width:611px) and (min-height:480px) {
+  /* The two sources rarely have comparable lengths. Keep the left page in
+     sight while scrolling to a distant passage in the other one. */
+  #panel.comparing {display:flex;flex-direction:column;overflow:auto;min-height:0;padding-bottom:8px}
+  .comparing .reader-head {display:flex;align-items:center;gap:10px}
+  .comparing .reader-head .crumbs,.comparing .reader-head .origin {display:none}
+  .comparing .reader-head h2 {order:-1;flex:1;font-size:var(--obrt-type-panel-title);margin:0}
+  .comparing .tabs {position:static;margin-bottom:0}
+  .comparison {display:flex;flex-direction:column;flex:1;min-height:270px}
+  .compare {flex:1;min-height:0;grid-template-rows:minmax(0,1fr);gap:12px}
+  .compare-column {display:flex;flex-direction:column;min-height:0}
+  .compare-heading {position:static;flex:none;margin:7px 0 3px;padding:6px 9px}
+  .compare-column .content {flex:1;min-height:90px;overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable;padding:5px 8px}
+}
 @media (max-height:480px) {
   .tabs,.compare-heading {position:static}
 }
@@ -193,6 +230,7 @@ dialog.encounter {width:min(640px,96%);grid-template-columns:minmax(0,1fr)}
   #panel {padding:8px 12px 14px}
   .compare {grid-template-columns:minmax(0,1fr)}
   .compare-heading {position:static}
+  .compare-column {scroll-margin-top:46px}
   .tabs {top:-8px}
   .tabs button {padding:4px 6px}
 }

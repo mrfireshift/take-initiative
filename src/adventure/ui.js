@@ -9,6 +9,9 @@ export function el(tag, cls, ...children) {
 const icons = {
   index:"M3 5h18M3 12h18M3 19h18M9 5v14",
   prev:"m15 5-7 7 7 7", next:"m9 5 7 7-7 7",
+  up:"m5 15 7-7 7 7", down:"m5 9 7 7 7-7",
+  bookmark:"M6 3H18V21L12 17L6 21Z",
+  resize:"M14 4h6v6m0-6-7 7M10 20H4v-6m0 6 7-7",
   back:"M20 12H4m7-7-7 7 7 7",
   star:"M12 2.5 15 9l7 .8-5.2 4.9 1.4 7L12 18l-6.2 3.7 1.4-7L2 9.8 9 9Z",
   pin:"M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0M15 10a3 3 0 1 1-6 0 3 3 0 1 1 6 0",
