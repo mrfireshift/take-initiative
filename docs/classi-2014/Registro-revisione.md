@@ -19,7 +19,7 @@ Confrontare il catalogo con PHB 2014, Xanathar e Tasha distinguendo opzioni, ver
 | Ladro | [L0–L10](Completamento-Ladro.md) conclusi. Nove archetipi e 180 profili verificati. |
 | Ranger | [R0–R12](Completamento-Ranger.md) conclusi. Verificati 7 archetipi, 84 voci e 140 profili. |
 | Paladino | [P0–P10](Completamento-Paladino.md) conclusi. Sette giuramenti, 62 voci, 70 concessioni di incantesimi e 140 profili verificati. |
-| Bardo | [BD0–BD8b](Completamento-Bardo.md) conclusi. Verificati privilegi comuni, Sapienza, Valore, Incanto, Spade, Sussurri, opzioni di Tasha e Granello di Potenziale. Prossimo lotto BD8c, Compimento e Crescendo Creativo. |
+| Bardo | [BD0–BD8c](Completamento-Bardo.md) conclusi. Verificati privilegi comuni, Sapienza, Valore, Incanto, Spade, Sussurri, opzioni di Tasha, Granello, Compimento e Crescendo. Prossimo lotto BD8d, Creazione Animata. |
 | Chierico | Verificare domini, Incanalare Divinità, distruzione dei non morti e riposi. |
 | Druido | Verificare Forma Selvatica, circoli e recuperi. |
 | Stregone | Verificare conversioni di slot e varianti di Metamagia al lancio. |
@@ -28,6 +28,8 @@ Confrontare il catalogo con PHB 2014, Xanathar e Tasha distinguendo opzioni, ver
 Le righe indicano da dove partire. Per ciascuna classe estendere il controllo a tutti i suoi privilegi e sottoclassi.
 
 ## Dubbi da risolvere insieme a fine revisione
+
+- **Bardo, BD8c · Crescendo Creativo**. Il limite complessivo può lasciare in vita parte di una creazione precedente. Tracciare ogni oggetto richiederebbe un inventario e decisioni sulla mappa. Raccomando una scadenza per azione e la scelta degli oggetti al tavolo. Quando l’intero gruppo sparisce in anticipo il GM chiude la relativa voce in Attive. Nessuna pedina esistente viene eliminata.
 
 - **Bardo, BD6c · Virtuosismi sul critico**. Sul critico il tiro dei danni include due dadi. Per la CA, la spinta massima e il danno secondario si può usare il totale o chiedere separatamente il risultato del primo dado. Raccomando il totale inserito, come nella console attuale. Evita un campo in più e rende più forte l’effetto associato sul critico. Il bonus CA e la spinta si basano sul tiro prima di resistenze o immunità.
 

@@ -1,6 +1,36 @@
+import { proficiencyBonusForLevel, totalCharacterLevel } from "./abilityModifiersCore.js";
+
 export const CREATION="bardo-collegio-della-creazione";
 export const MOTE=CREATION+"-granello-di-potenziale";
+export const CREATE_ITEM=CREATION+"-compimento-della-creazione";
+export const CRESCENDO=CREATION+"-crescendo-creativo";
+
+export function creationSlots(slots,minimum=2) {
+  return slots.filter(s=>s.level>=minimum && s.current>0).map(s=>({
+    label:"Slot "+(s.pact?"del Patto ":"")+s.level+"° · "+s.current+" disponibili",
+    value:s.poolId,slotLevel:s.level,slotPact:s.pact
+  }));
+}
+
+export function creationPayment(options,value) {
+  const selected=options.find(s=>s.value===value);
+  return selected ? {slotLevel:selected.slotLevel,slotPact:selected.slotPact} : null;
+}
+
+export function creationUse(feature,card,daily,slots,level,pact) {
+  const hours=proficiencyBonusForLevel(totalCharacterLevel(card.characterBuild));
+  const result={...feature,duration:{rounds:600*hours}};
+  if (daily && level==null && !pact) return result;
+  const slot=creationSlots(slots).find(s=>s.slotLevel===level && s.slotPact===pact);
+  if (daily || !slot) throw new Error("Controlla l’uso gratuito o scegli uno slot disponibile di almeno 2° livello.");
+  return {...result,resourceCosts:[{poolId:slot.value,amount:1}]};
+}
+
 export function creationFeature(feature) {
+  if (feature.id===CREATE_ITEM) return {...feature,trackingMode:"active",
+    description:"Crea su un sostegno adeguato entro 3 m un oggetto non magico di valore fino a 20 mo per livello da Bardo. Taglia massima Media, Grande dal 6°, Enorme dal 14°. Dura un numero di ore pari al bonus di competenza. Un nuovo uso sostituisce il precedente. Crescendo modifica valore e quantità. Dopo il primo uso spendi uno slot di almeno 2° livello."};
+  if (feature.id===CRESCENDO) return {...feature,activation:{primary:"passiva"},
+    description:"Compimento può creare e mantenere fino al modificatore di Carisma di oggetti (minimo due), senza limite di valore. Uno solo di taglia massima, gli altri Piccoli o Minuscoli. Scegli tu quali spariscono oltre il limite."};
   if (feature.id!==MOTE) return feature;
   return {...feature,activation:{primary:"passiva"},trackedResourcePoolIds:[],resourceCosts:[],
     description:"Puoi accompagnare il dado con un granello. Su una prova il destinatario può ritirarlo e scegliere. Su un attacco il granello può infliggere danni da tuono. Su un TS dà PF temporanei. Dura quanto il dado."};

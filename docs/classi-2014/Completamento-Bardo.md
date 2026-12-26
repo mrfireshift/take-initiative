@@ -58,8 +58,10 @@ La [prova di progressione](../../test/bardProgression.test.js) verifica l’acce
 | BD7c | Completato | Sussurri. Manto di Sussurri. |
 | BD8a | Completato | Opzioni di Tasha. Lista ampliata, Ispirazione Magica e Versatilità Bardica. |
 | BD8b | Completato | Creazione. Granello di Potenziale. |
-| BD8c | Aperto | Creazione. Compimento e Crescendo Creativo. |
-| BD8d | Aperto | Creazione Animata. Slot, durata e comando. |
+| BD8c | Completato | Creazione. Compimento e Crescendo Creativo. |
+| BD8d | Aperto | Creazione Animata. Azione, slot, portata e sostituzione. |
+| BD8e | Aperto | Oggetto Danzante. Statistiche, PF e fine dell’effetto. |
+| BD8f | Aperto | Oggetto Danzante. Iniziativa, ordini e Danza. |
 | BD9 | Aperto | Eloquenza. Conservazione e trasmissione del dado, reazioni, usi e slot. |
 | BD10 | Aperto | Audit esteso, controlli delle due versioni, profili, dubbi e registro comune. |
 
@@ -208,3 +210,11 @@ La concessione del dado continua a costare una sola Ispirazione. Il granello è 
 - Sul tiro per colpire, anche se manca, chi usa il dado sceglie quali creature visibili entro 1,5 m dal bersaglio tentano il TS di Costituzione. Il GM seleziona sulla mappa solo chi ha fallito. Il tuono applica il valore del dado e le difese di ciascuno. Se nessuno fallisce basta «Dado speso».
 
 Un solo Annulla ripristina sia il dado sia i PF coinvolti. [Prove](../../test/bardInspirationTurn.test.js) di annullamento, limiti del dado, selezione, resistenza e altri collegi. Suite e build sulle due versioni. Nel VTT confronto della scheda del destinatario e spesa del d8 sul TS con 7 PF temporanei, senza un secondo addebito.
+
+## BD8c · Compimento della Creazione e Crescendo Creativo
+
+L’azione consuma prima l’uso gratuito per riposo lungo. Dopo la spesa, scheda e console offrono gli slot disponibili dal 2° livello, distinguendo il Patto. Il comando verifica nuovamente disponibilità e turno. La durata è in ore di competenza complessiva, comprese le altre classi. Prima di Crescendo un nuovo uso chiude il precedente. Con Crescendo abilitato possono coesistere più scadenze. Il GM termina una creazione in Attive quando sparisce l’ultimo oggetto di quell’uso.
+
+Posizione su un sostegno valido entro 3 m, valore, taglia, quantità ed eventuale scelta di quali oggetti far sparire si risolvono al tavolo. Non si aggiungono inventari né si cancellano pedine. L’animazione rimane agganciabile a una pedina selezionata entro 3 m.
+
+[Prove di turno, durata, costi e Annulla](../../test/bardCreation.test.js) e [fine e riavvio degli effetti visivi](../../test/bardCollegesVisual.test.js). Suite e build sulle due versioni. Confronto VTT con Creazione 14, Eloquenza 15/Guerriero 5 e Ladro 11/Mago 9.

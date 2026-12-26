@@ -194,7 +194,7 @@ import { companionSave, COMPANION as RANGER_COMPANION, TRAINING as BEAST_TRAININ
 import { monkBonusPlan } from "./monkTurn.js";
 import { creatureCanReact } from "./reactionCandidatesCore.js";
 import { oathCapstone, fifthSlot, legendReaction } from "./paladinCapstone.js";
-import { MOTE } from "./bardOptions.js";
+import { MOTE, CREATE_ITEM, creationSlots, creationPayment } from "./bardOptions.js";
 import { WHISPER_MANTLE, shadowCount, shadowPool, TERROR, SHADOW_LORE, whisperNote } from "./bardWhispers.js";
 import { GUARD as SWORD_GUARD } from "./bardSwords.js";
 import { bardSpellDC, COMBAT_INSPIRATION, COUNTERCHARM, MANTLE, MAJESTY, UNBREAKABLE, PERFORMANCE, performanceNote } from "./bardSongs.js";
@@ -4580,6 +4580,19 @@ function renderClassFeatures() {
           };
           appendFeatureControl(scan);
           appendFeatureControl(report);
+        } else if (isGM && feature.id===CREATE_ITEM) {
+          const daily=classFeatureResourceRemaining(feature,state)>0;
+          const slots=daily?[]:creationSlots(spellSlotStatus(profile.characterBuild,state.resources));
+          const slot=document.createElement("select");
+          if (slots.length) {
+            slot.setAttribute("aria-label","Slot per "+feature.name);
+            for (const row of slots) slot.add(new Option(row.label,row.value));
+            appendFeatureControl(slot);
+          }
+          if (daily || slots.length) appendFeatureControl(classFeatureButton(daily?"Crea":"Crea · spendi lo slot",
+            "Crea entro 3 m. La durata dipende dal bonus di competenza.",
+            ()=>activateClassFeature({sourceId:item.id,featureId:feature.id,...creationPayment(slots,slot.value)}),
+            "Creazione attiva."));
         } else if (isGM && feature.id===PRIMEVAL) {
           const slot=document.createElement("select");
           slot.setAttribute("aria-label","Slot per Consapevolezza Primordiale");

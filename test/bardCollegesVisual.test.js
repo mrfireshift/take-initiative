@@ -292,17 +292,22 @@ test("from the card: the two secrets hold and end; the creation lands on the obj
     await until(() => events.length === 2, featureId);
     assert.deepEqual([events[1].mode, events[1].lifecycleId], ["end", instanceId]);
   }
-  scene.metadata = { ...scene.metadata, [ID+"/state"]: { ...scene.metadata[ID+"/state"], current: 3 } };
+  scene.metadata = { ...scene.metadata, [ID+"/state"]: { ...scene.metadata[ID+"/state"], current: 2 } };
+  let previous;
   const pool = `${CREATING}-usi`;
   for (const [picked, targets, shown] of [[["maker", "blade"], ["blade"], ["f-voice-B", "f-create-B"]], [["maker"], [], ["f-voice-B"]], [["far"], [], ["f-voice-B"]]]) {
     events.length = 0;
     selection = picked;
-    await activateClassFeature({ sourceId: "maker", featureId: CREATING });
-    await until(() => events.length === 1, picked.join());
-    assert.deepEqual([events[0].targetIds, clips(events[0])], [targets, shown], picked.join());
+    const { instance } = await activateClassFeature({ sourceId: "maker", featureId: CREATING });
+    await until(() => events.length === (previous ? 2 : 1), picked.join());
+    if (previous) assert.deepEqual(events.filter(e => e.mode === "end").map(e => e.lifecycleId), [previous]);
+    const start = events.find(e => e.mode === "start");
+    assert.deepEqual([start.lifecycleId, start.targetIds, clips(start)], [instance.instanceId, targets, shown], picked.join());
+    previous = instance.instanceId;
     assert.equal(meta("maker").classFeatureState.resources[pool].current, 0, "the use is spent either way");
     rested("maker");
   }
+  scene.metadata[ID+"/state"].current = 3;
 });
 
 test("Cutting Words: on the creature that rolled, once a Bard, from the damage's own command or spent by hand", async () => {

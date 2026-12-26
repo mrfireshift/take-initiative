@@ -6,6 +6,8 @@ import { SHIELD } from "./monkOptions.js";
 import { sunShieldOff } from "./monkDefenseCore.js";
 import { monkBonusPlan } from "./monkTurn.js";
 import { TIRELESS } from "./rangerOptions.js";
+import { CREATE_ITEM, creationSlots, creationPayment } from "./bardOptions.js";
+import { featureVisualHint } from "./featureScores.js";
 import { PRIMEVAL } from "./rangerAwareness.js";
 import { HUNTER_SENSE } from "./rangerHunterSense.js";
 import { rangerTrainingView, terrains } from "./rangerTraining.js";
@@ -50,6 +52,12 @@ export function featureChoices(feature,state,context) {
     (v,actor,targetIds)=>targetIds.length!==1?invalid(oneTarget)
       :activate(actor,{targetIds,visibleTarget:true,protectedTarget:v.protectedTarget===true}),
     {selectionTargets:true,resetOnTarget:["visibleTarget","protectedTarget"],disabledReason:remaining});
+  if(id===CREATE_ITEM) {
+    const slots=remaining?creationSlots(context.spellSlots || []):[];
+    return choiceForm(remaining?"Spendi lo slot":"Crea",remaining?[selectChoice("creationSlot","Slot",slots.map(s=>[s.value,s.label]))]:[],
+      featureVisualHint(id),(v,actor)=>activate(actor,remaining?creationPayment(slots,v.creationSlot):{}),
+      {disabledReason:remaining && !slots.length?"Nessuno slot disponibile di almeno 2° livello.":""});
+  }
   if(id===PRIMEVAL) {
     if(active) {
       const training=rangerTrainingView(card,(state.enabledIds || []).map(id=>({id})));
