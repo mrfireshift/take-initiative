@@ -81,6 +81,7 @@ function collector(positions) {
     if (!supplemental) positions?.at(-1).push(current.blocks.length);
     const links=String(raw).includes("[[")?[...String(raw).matchAll(WIKI)].map(m=>noteLink(m[1])).filter(l=>l.title && l.label):[];
     current.blocks.push({text, kind:kind || classify(text), ...extra,...(links.length?{links}:{})});
+    return true;
   }
   return {section, block, result};
 }
@@ -223,12 +224,12 @@ function structured(source, out, legacy) {
     if (Array.isArray(value)) return value.map(v => inline(v, depth+1)).join(" ");
     return inline(value.entry ?? value.roll?.exact ?? value.entries ?? value.name, depth+1);
   };
-  function visit(node, depth, room = false, style, page, pointer, supplemental=false) {
+  function visit(node, depth, room = false, style, page, pointer, supplemental=false, continued=false) {
     if (depth > 24) throw Error("Documento troppo annidato.");
     if (typeof node === "string" || typeof node === "number") {
       const {value, refs, creatures, spells} = rich(node);
-      out.block(value, style, {refs, creatures, page,...(spells.length?{spells}:{})}, supplemental);
-      return;
+      return out.block(value, style, {refs, creatures, page,...(spells.length?{spells}:{}),
+        ...(continued?{continued:true}:{})}, supplemental);
     }
     if (!node || typeof node !== "object") return;
     const {type, id} = node;
@@ -266,8 +267,14 @@ function structured(source, out, legacy) {
     } else if (title) out.block(title, "heading", {native, page:number}, supplemental);
     const kind = ({__proto__:null,insetReadaloud:"read", inset:"aside", quote:"quote", list:"list", secret:"secret",
       read:"read", combat:"combat", statblock:"stats"})[type] || style;
+    // Keep each line addressable. Only consecutive printed strings in the same
+    // explicit box share a label. A blank, nested object or new box breaks it.
+    const box=["insetReadaloud","read","inset","quote"].includes(type);
+    let previous=false;
     for (const [i,child] of parts(node.entries ?? node.items ?? node.entry ?? node.text ?? node.blocks).entries()) {
-      visit(child, depth + 1, room || isRoom, kind, number,[...pointer,i],supplemental);
+      const line=box && typeof child==="string";
+      const printed=visit(child,depth+1,room || isRoom,kind,number,[...pointer,i],supplemental,line && previous);
+      previous=line && printed;
     }
     // Wrappers group inline material and have no independent outline or
     // pointer. Preserve the order, including intervening GM instructions.

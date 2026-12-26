@@ -16,6 +16,13 @@ export function works(books) {
 
 export const inPrintOrder=books=>works(books).flatMap(group=>group.books);
 
+// Suspended volumes keep their place when more chapters arrive.
+export function nextVolumePosition(books,work) {
+  let position=1;
+  for(const book of books)if(book.shelf?.work===work)position=Math.max(position,book.shelf.order+1);
+  return position;
+}
+
 export function nextInWork(ws,row,step) {
   if(row.old || !row.book.enabled || ![-1,1].includes(step))return;
   const edition=row.book.editions.find(e=>e.digest===row.digest);
