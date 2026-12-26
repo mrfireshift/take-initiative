@@ -24,7 +24,7 @@ test("VFX-001A: il renderer non sintetizza più fallback outro generici", () => 
   assert.doesNotMatch(source, /MarkerLightOutro_01_Regular_Blue/u);
 });
 
-test("VFX-001A: un end senza outro esplicito sfuma il loop", () => {
+test("VFX-001A: un end senza outro esplicito sfuma e rimuove il loop con DEFAULT_END_FADE_MS", () => {
   const block = functionBlock("renderEvent");
   assert.match(
     block,
