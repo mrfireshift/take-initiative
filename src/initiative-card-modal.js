@@ -192,7 +192,9 @@ import { companionOrdersFor, autonomousCompanion } from "./rangerCommands.js";
 import { companionSave, COMPANION as RANGER_COMPANION, TRAINING as BEAST_TRAINING, FURY as BEAST_FURY } from "./rangerCompanion.js";
 import { monkBonusPlan } from "./monkTurn.js";
 import { creatureCanReact } from "./reactionCandidatesCore.js";
-import { INSPIRING, ALACRITY, ATHLETE, GLORIOUS } from "./paladinGlory.js";
+import { oathCapstone, fifthSlot, legendReaction } from "./paladinCapstone.js";
+import { legendReroll } from "./classFeatureRuntime.js";
+import { INSPIRING, ALACRITY, ATHLETE, GLORIOUS, LEGEND, MORTAL_BULWARK } from "./paladinGlory.js";
 import { BLESSED, blessedCantrips, clericCantrips, HARNESS, recoverableSlots } from "./paladinOptions.js";
 import { CONQUERING } from "./paladinConquest.js";
 import { ABJURE } from "./paladinVengeance.js";
@@ -4177,6 +4179,7 @@ function renderClassFeatures() {
         const intervention = [PROTECT, INVEST, REBUKE].includes(invocationRuleId(feature));
         // Keep rule text and the short operational hint in one place. Only live state belongs in the heading.
         const automaticOath = {
+          [LEGEND]:"Per 1 minuto hai vantaggio alle prove di Carisma. Una volta nel tuo turno puoi trasformare un mancato con arma in un colpo. Puoi usare la reazione per ripetere un TS fallito e devi tenere il nuovo esito.",
           [ALACRITY]:"Velocità a piedi +3 m. Con l’aura attiva, anche gli alleati che iniziano il turno nell’area ottengono il beneficio fino a fine turno, salvo tua incapacità.",
           [ATHLETE]:"Per 10 minuti hai vantaggio in Atletica e Acrobazia, raddoppi i pesi che puoi muovere e salti 3 m in più spendendo il normale movimento.",
           [GLORIOUS]:"Contro un colpo su di te o su una creatura visibile entro 3 m, aggiungi Carisma alla CA, minimo +1. Se il colpo manca puoi attaccare con un’arma in portata."
@@ -4663,6 +4666,19 @@ function renderClassFeatures() {
               appendFeatureControl(classFeatureButton("Cresci · "+label,"Se manca spazio cresci solo quanto possibile. Verifica le pareti al tavolo.",
                 ()=>activateClassFeature({sourceId:item.id,featureId:GIANT,choiceId}),
                 "Potenza del Gigante attiva.",blocked));
+            }
+          } else if (oathCapstone(feature.id)) {
+            const current=active.find(i=>i.featureId===feature.id);
+            if (current) {
+              if (feature.id===LEGEND && legendReaction(item,featureTurn))
+                appendFeatureControl(classFeatureButton("Ripeti TS fallito","Spendi la reazione. Usa il nuovo esito.",
+                  ()=>legendReroll(item.id),"Reazione spesa. Usa il nuovo esito."));
+            } else if (!monkBonusPlan(item,featureTurn,feature.id)?.reason &&
+                !hasEffectiveCondition(getConditionInstances(currentMeta?.conditions || {}),"Incapacitato")) {
+              const daily=classFeatureResourceRemaining(feature,state)>0;
+              if (daily || fifthSlot(spellSlotStatus(profile.characterBuild,state.resources)))
+                appendFeatureControl(classFeatureButton(daily?"Attiva":"Attiva · slot 5°","Azione bonus · 1 minuto",
+                  ()=>activateClassFeature({sourceId:item.id,featureId:feature.id,...(daily?{}:{slotLevel:5})}),feature.name+" attiva."));
             }
           } else if (feature.id===INSPIRING) {
             if (classFeatureResourceRemaining(feature,state)>0 && !monkBonusPlan(item,featureTurn,INSPIRING)?.reason &&
@@ -8161,7 +8177,7 @@ function subscribeToSceneStateChanges() {
     );
     const next=metadata?.[`${ID}/state`] ?? null;
     const bonusChanged=item && profile?.characterBuild?.some(row=>row.classId==="paladino") &&
-      [HARNESS,INSPIRING].some(id=>monkBonusPlan(item,featureTurn,id)?.reason!==monkBonusPlan(item,next,id)?.reason);
+      [HARNESS,INSPIRING,LEGEND,MORTAL_BULWARK].some(id=>monkBonusPlan(item,featureTurn,id)?.reason!==monkBonusPlan(item,next,id)?.reason);
     featureTurn=next;
     if (nextRound === currentRoundValue && !bonusChanged) return;
     currentRoundValue = nextRound;

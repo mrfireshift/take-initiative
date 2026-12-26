@@ -3,6 +3,7 @@ import { warlockPact } from "./warlockPact.js";
 import { STROKE, strokeCheck } from "./rogueLuck.js";
 import { PROTECT, INVEST, REBUKE, pactIntervention } from "./warlockLinks.js";
 import { camouflagePill } from "./rangerCamouflage.js";
+import { oathCapstone, capstoneUse, legendReaction } from "./paladinCapstone.js";
 import { INSPIRING, ATHLETE, GLORIOUS } from "./paladinGlory.js";
 import { HARNESS, recoverableSlots } from "./paladinOptions.js";
 import { VIOLENT } from "./paladinRedemption.js";
@@ -3928,6 +3929,7 @@ export async function activateClassFeature({
   const palm = feature.id===PREY ? endPrey(before) : studying && !studyFailed ? replaceStudy(before)
     : feature.id===MARK ? renewMark(before,(await OBR.scene.items.getItems(resolvedTargetIds))[0])
     : feature.id===BRAMBLES ? replaceBrambles(before) : feature.id === SHARPEN ? replaceSharpen(before) : replacePalm(before,feature.id,resolvedTargetIds[0]);
+  if (oathCapstone(feature.id)) feature=capstoneUse(feature,sourceItem,slotLevel,round);
   const remainingTrinkets=feature.id===GHOST_WALK ? ghostPayment(sourceItem.metadata[META_KEY],before,trinketId) : null;
   activation = planClassFeatureActivation({
     state: palm.state,
@@ -5036,6 +5038,19 @@ export async function bestialAdaptation(sourceId,mode,total=null) {
     ...(turnKey && total!==null?{sceneMetadataPreconditions:["round","current"].map(field=>({key:STATE_KEY,field,value:state[field]}))}:{})}));
   await refreshConditionLabels([sourceId]);
   return meters;
+}
+
+export async function legendReroll(sourceId) {
+  const sceneEpoch=currentSceneEpoch();
+  const [[item],{state}]=await Promise.all([OBR.scene.items.getItems([sourceId]),currentTurnState()]);
+  const plan=legendReaction(item,state);
+  if (!plan) throw new Error("Servono Leggenda Vivente attiva e la reazione disponibile.");
+  requireAppliedEffectsMutation(await runEffectsMutation(plan.operations,{
+    sceneEpoch,kind:"class-feature",targetIds:[sourceId],label:"Leggenda Vivente · ripeti il TS fallito",
+    metadataPatches:[{id:sourceId,fields:{[CLASS_FEATURE_STATE_FIELD]:{mode:"assert",
+      expected:metadataFieldExpectation(item.metadata[META_KEY],CLASS_FEATURE_STATE_FIELD)}}}],
+    sceneMetadataPreconditions:["round","current"].map(field=>({key:STATE_KEY,field,value:state[field]}))}));
+  await refreshConditionLabels([sourceId]);
 }
 
 // The defense costs the reaction, even if the attack still lands. Its optional attack costs nothing more.

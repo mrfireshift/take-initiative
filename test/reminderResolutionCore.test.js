@@ -69,7 +69,7 @@ function zoneResolution(overrides = {}) {
   });
 }
 
-function planForZone({ outcome, indomitable = false, drunkLuck = false, diamondSoul = false, damageRoll = 0, targetMeta = {}, resolution = zoneResolution() }) {
+function planForZone({ outcome, legendReroll = false, indomitable = false, drunkLuck = false, diamondSoul = false, damageRoll = 0, targetMeta = {}, resolution = zoneResolution() }) {
   return buildReminderResolutionPlan({
     notice: {
       activationId: "zone-activation",
@@ -80,12 +80,28 @@ function planForZone({ outcome, indomitable = false, drunkLuck = false, diamondS
     drunkLuck,
     diamondSoul,
     indomitable,
+    legendReroll,
     outcome,
     damageRoll,
-    sceneMetadata: { [STATE_KEY]: { round: 1, current: 0 } },
+    sceneMetadata: { [STATE_KEY]: { round: 1, current: 0, ...(legendReroll?{order:["caster","target"]}:{}) } },
     now: 100,
   });
 }
+
+test("P9c · il promemoria risolve il secondo esito e spende la reazione nello stesso comando",()=>{
+  const path="paladino-giuramento-di-gloria",featureId=path+"-leggenda-vivente";
+  const targetMeta={hp:12,hpMax:12,initiativeCard:{characterBuild:[{classId:"paladino",level:20,subclassId:path}]},
+    classFeatureState:{version:1,resources:{},instances:[{instanceId:"living",featureId,sourceId:"target",targetIds:["target"],startedRound:1,expiresRound:10}]}};
+  const resolve=outcome=>planForZone({outcome,damageRoll:5,targetMeta,legendReroll:true});
+  for (const outcome of ["passed","failed"]) {
+    const plan=resolve(outcome);
+    assert.equal(plan.status,"ready",plan.message);
+    assert.equal(plan.operations.filter(o=>o.conditionName==="Reazione usata").length,1);
+  }
+  assert.equal(resolve("immune").status,"unsupported");
+  targetMeta.conditions={version:2,instances:[{id:"r",condition:"Reazione usata"}]};
+  assert.equal(resolve("passed").status,"unsupported");
+});
 
 test("Fortuna dell’Ubriacone costa 2 ki solo sul TS selezionato",()=>{
   const path="monaco-via-del-maestro-ubriaco";

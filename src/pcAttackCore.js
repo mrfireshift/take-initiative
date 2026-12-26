@@ -107,7 +107,8 @@ import { resolveSpeedCheckTurn } from "./speedCheckCore.js";
 import { NO_OPPORTUNITY_FROM_PREFIX, noOpportunityFromIds } from "./opportunityAttackCore.js";
 import { activeTransformation, transformedCardView } from "./transformationFormsCore.js";
 import { transformationPreviewReturn, transformationStashForMeta } from "./transformationHpCore.js";
-import { INSPIRING, inspiringHpUpdates } from "./paladinGlory.js";
+import { legendError } from "./paladinCapstone.js";
+import { INSPIRING, inspiringHpUpdates, LEGEND } from "./paladinGlory.js";
 import { SMITE, IMPROVED_SMITE, smiteRollError, smiteTarget, thrownMeleeWeapon } from "./paladinSmite.js";
 import { spellSlotMaximums } from "./spellSlotCore.js";
 import { PC_ATTACK_RIDERS, PC_ATTACK_SPELL_RIDERS, getPcAttackRider, pcAttackHasPotentCantrip, pcAttackRiderDice, pcAttackRiderFeatureActive, pcAttackRidersForCard, pcAttackRiderSlotLevels } from "./pcAttackRiderCatalog.js";
@@ -1696,7 +1697,8 @@ export function pcAttackPreview({
   const slayer=slayerPlan(foeSlayer,sourceItem,targetItem,turnState,outcome,foeRoll,foe.marking);
   const monk=monkMode || isBlade(attack.id) ? monkAttackPlan(sourceItem,turnState,attack,monkMode,weaponCantrip || attackMode,targetItem?.id,targetItem) : {};
   const ambush=assassination(assassin,sourceItem,targetItem,turnState,action,spellId,outcome,pcAttackOutcomesFor(attack).includes("miss"));
-  const reason = ambush.reason || strokeError(stroke,sourceItem,targetItem,action,spellId,ambush.record?"hit":outcome,pcAttackOutcomesFor(attack).includes("miss"))
+  const reason = ambush.reason || (stroke?.legend?legendError(stroke,sourceItem,turnState,attack,targetItem,outcome)
+    :strokeError(stroke,sourceItem,targetItem,action,spellId,ambush.record?"hit":outcome,pcAttackOutcomesFor(attack).includes("miss")))
     || duelistError(duelist,sourceItem,targetItem,action,spellId,outcome,pcAttackOutcomesFor(attack).includes("miss"))
     || foeChoiceError(foe,favoredFoe,outcome,foeRoll) || slayer.reason || command.reason || style.reason || kensei.reason || aim.reason
     || soulAttackCost(sourceItem?.metadata?.[META_KEY]?.classFeatureState,aim,focusOutcome,Array.isArray(activations)?activations:[]) || (drunkLuck && (!luckAvailable(sourceItem) || !pcAttackOutcomesFor(attack).includes("miss"))
@@ -1971,7 +1973,8 @@ export function buildPcAttackMutation({
   const slayer=slayerPlan(foeSlayer,sourceItem,targetItem,turnState,outcome,foeRoll,foe.marking);
   const ambush=assassination(assassin,sourceItem,targetItem,turnState,action,spellId,outcome,pcAttackOutcomesFor(attack).includes("miss"));
   if (ambush.reason) throw new Error(ambush.reason);
-  const invalidStroke=strokeError(stroke,sourceItem,targetItem,action,spellId,ambush.record?"hit":outcome,pcAttackOutcomesFor(attack).includes("miss"));
+  const invalidStroke=(stroke?.legend?legendError(stroke,sourceItem,turnState,attack,targetItem,outcome)
+    :strokeError(stroke,sourceItem,targetItem,action,spellId,ambush.record?"hit":outcome,pcAttackOutcomesFor(attack).includes("miss")));
   if (invalidStroke) throw new Error(invalidStroke);
   const invalidDuel=duelistError(duelist,sourceItem,targetItem,action,spellId,outcome,pcAttackOutcomesFor(attack).includes("miss"));
   if (invalidDuel) throw new Error(invalidDuel);
@@ -2108,7 +2111,7 @@ export function buildPcAttackMutation({
   if (soulError) throw new Error(soulError);
   const guidedHit=!!aim.bladeRoll && focusOutcome==="hit";
   const planar=chosenRiders.some(r=>r.id===PLANAR) && planarBond(sourceMeta,targetItem.id,turn);
-  const featureStateChanged = !!foe.marking || !!planar || guidedHit || !!duelist || !!stroke || activationPlan.stateChanged || monsterSpend.changed || kiCost > 0 || !!monk.markBonus;
+  const featureStateChanged = !!foe.marking || !!planar || guidedHit || !!duelist || (!!stroke && !stroke.legend) || activationPlan.stateChanged || monsterSpend.changed || kiCost > 0 || !!monk.markBonus;
   let featureState = monsterSpend.changed ? monsterSpend.state : activationPlan.state;
   if (kiCost) {
     const card = sourceMeta.initiativeCard;
@@ -2123,7 +2126,7 @@ export function buildPcAttackMutation({
       card.characterBuild,{delta:-1},card.abilityModifiers).state;
   }
   if (duelist) featureState=spendDuelist(sourceItem,featureState);
-  if (stroke) featureState=spendStroke(sourceItem,featureState);
+  if (stroke && !stroke.legend) featureState=spendStroke(sourceItem,featureState);
   if (monk.markBonus) {
     const card=sourceMeta.initiativeCard;
     featureState=planClassFeatureResourceAdjustment(featureState ?? sourceMeta[CLASS_FEATURE_STATE_FIELD],getClassFeatureResourcePool(MARK+"-usi"),
@@ -2266,6 +2269,7 @@ export function buildPcAttackMutation({
   const newUses = turn ? chosenRiders.filter((rider) => rider.option.limit && (rider.id!==FOE || requestedDamage>0)).map((rider) => ({
     riderId: rider.id, turnKey: turn.turnKey, ...(rider.id===DREAD && dreadMode(monkMode)?{dreadMode:monkMode}:{}), ...(rider.option.limit.scope === "target" || (rider.id===SNEAK && suddenStrike(sourceMeta.initiativeCard)) ? { targetId: targetItem.id } : {}),
   })) : [];
+  if (stroke?.legend) newUses.push({riderId:LEGEND,turnKey:turn.turnKey});
   if (naturalHeal) newUses.push({riderId:BITE,turnKey:turn.turnKey});
   const riderUses = [...currentRiderUses(sourceMeta, turn?.turnKey), ...newUses, ...activationPlan.uses];
   if (aimReady(sourceItem,turn?.turnKey) && pcAttackOutcomesFor(attack).includes("miss"))
@@ -2311,7 +2315,7 @@ export function buildPcAttackMutation({
     ...(kensei.added || kensei.bonus || parryId || accuracy ? {kensei:{shotRoll,bonus:kensei.bonus,parryId,accuracy}} : {}),
     ...(ambush.record ? {assassin:ambush.record} : {}),
     ...(duelist ? {duelist:{from:"miss",to:stroke?"miss":outcome,advantage:true}} : {}),
-    ...(stroke ? {stroke:{from:"miss",to:outcome}} : {}),
+    ...(stroke?.legend ? {legend:{from:"miss",to:outcome}} : stroke ? {stroke:{from:"miss",to:outcome}} : {}),
     ...(drunkLuck ? {drunkLuck:{ki:2}} : {}),
     ...(aim.ki || aim.bladeRoll ? {focus:aim} : {}),
     ...(monk.label ? { monk:{mode:monkMode,label:monk.label,ki:monk.spend ? 1 : 0} } : {}),
@@ -2589,7 +2593,7 @@ export function buildPcAttackMutation({
           ...(pcAttackOutcomesFor(attack).includes("miss") && !attack.mode &&
               sideOf(sourceItem)!=="neutral" && sideOf(targetItem)!=="neutral" && sideOf(sourceItem)!==sideOf(targetItem)
             ? rageActivityFields(sourceItem.id,sourceMeta,turnState) : {}),
-          ...(naturalAttack(attack.id) && !featureStateChanged ? {[CLASS_FEATURE_STATE_FIELD]:{mode:"assert",
+          ...((naturalAttack(attack.id) || stroke?.legend) && !featureStateChanged ? {[CLASS_FEATURE_STATE_FIELD]:{mode:"assert",
             expected:bossMetadataSnapshot(sourceMeta, CLASS_FEATURE_STATE_FIELD)}} : {}),
           ...(activationPlan.phantomTrinkets ? {phantomTrinkets:{mode:"set",
             expected:bossMetadataSnapshot(sourceMeta,"phantomTrinkets"),value:activationPlan.phantomTrinkets}} : {}),

@@ -201,3 +201,11 @@ Dal 15° livello, [Difesa Gloriosa](https://dnd5e.wikidot.com/paladin:glory) pro
 Dopo la registrazione di un mancato, Attacchi e Boss offrono l’attacco con un’arma in portata. L’apertura mantiene il bersaglio e la stessa reazione. Il comando verifica di nuovo turno, identità della reazione, arma e distanza. Senza gittata in una vecchia scheda, il tavolo controlla la portata. Se la difesa si risolve a voce si può registrare la sola spesa.
 
 [Avviso](../../test/reactionPrompt.test.js) e [sequenza completa con Annulla](../../test/pcAttackExecutionIntegration.test.js).
+
+## P9c · Leggenda Vivente e riuso dei privilegi di 20° di Tasha
+
+[Leggenda Vivente](https://dnd5e.wikidot.com/paladin:glory) e [Baluardo dei Mortali](https://dnd5e.wikidot.com/paladin:watchers) richiedono l’azione bonus, durano dieci round e si recuperano con il riposo lungo. Esaurito l’uso giornaliero, scheda e console offrono esplicitamente il costo di uno slot di 5°. La conferma ricontrolla la disponibilità e rifiuta il cambio di costo a finestra aperta. Annulla comprende risorsa e azione bonus.
+
+Con Leggenda attiva, Attacchi consente di trasformare un mancato con arma in un colpo normale una volta in ciascun turno del Paladino. Il secondo esito di un TS fallito si registra nel promemoria spendendo la reazione. Per i TS al tavolo si può registrare la sola reazione nella capacità. Le prove di Carisma con vantaggio restano al giocatore.
+
+[Durata, riposi e riuso](../../test/paladinCapstone.test.js), [attacchi](../../test/pcAttackExecutionIntegration.test.js) e [tiri salvezza](../../test/reminderResolutionCore.test.js).

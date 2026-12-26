@@ -1,4 +1,6 @@
 import { INDOMITABLE } from "./classProgression.js";
+import { legendReaction, oathActive } from "./paladinCapstone.js";
+import { LEGEND } from "./paladinGlory.js";
 import { indomitableSpend } from "./fighterCore.js";
 import { DIAMOND, LUCK } from "./monkOptions.js";
 import { slowFallReduction, monkHighLevelOperation } from "./monkDefenseCore.js";
@@ -190,6 +192,7 @@ const resolutionDrafts = new Map<string, {
   outcome: string;
   damageRoll: string;
   slowFall: boolean;
+  legendReroll: boolean;
   indomitable: boolean;
   diamondSoul: boolean;
   drunkLuck: boolean;
@@ -439,6 +442,7 @@ function resolutionDraftFor(activationId: string) {
     outcome: "",
     damageRoll: "",
     slowFall: false,
+    legendReroll: false,
     indomitable: false,
     diamondSoul: false,
     drunkLuck: false,
@@ -907,14 +911,17 @@ function buildResolutionControls(line: HTMLElement, row: any) {
 
   const outcomes = document.createElement("div");
   if (defenseTargetId && row.resolution?.save?.ability && !row.resolution.mode) {
-    void OBR.scene.items.getItems([defenseTargetId]).then(([actor]) => {
+    void OBR.scene.items.getItems([defenseTargetId]).then(async ([actor]) => {
+      const turn=oathActive(actor,LEGEND,undefined)
+        ? (await OBR.scene.getMetadata())[ID+"/state"] : null;
       const choices = [
+        ["legendReroll", LEGEND, " Leggenda Vivente · reazione dopo un fallimento, usa il secondo esito"],
         ["drunkLuck", LUCK, " Fortuna dell’Ubriacone · 2 ki per annullare lo svantaggio di questo TS"],
         ["indomitable", INDOMITABLE, " Indomito · dopo un fallimento consuma un uso e indica il secondo esito"],
         ["diamondSoul", DIAMOND, " Anima Adamantina · dopo un fallimento spendi 1 ki e indica il secondo esito"],
       ] as const;
       for (const [key,featureId,description] of choices) {
-        if (!(featureId===INDOMITABLE ? indomitableSpend(actor) : monkHighLevelOperation(actor,featureId))) { draft[key] = false; continue; }
+        if (!(featureId===LEGEND ? turn && legendReaction(actor,turn) : featureId===INDOMITABLE ? indomitableSpend(actor) : monkHighLevelOperation(actor,featureId))) { draft[key] = false; continue; }
         const label = document.createElement("label");
         const box = document.createElement("input");
         box.type = "checkbox";
@@ -923,7 +930,7 @@ function buildResolutionControls(line: HTMLElement, row: any) {
         label.append(box,description);
         outcomes.before(label);
       }
-    }).catch(() => { draft.indomitable = draft.diamondSoul = draft.drunkLuck = false; });
+    }).catch(() => { draft.legendReroll = draft.indomitable = draft.diamondSoul = draft.drunkLuck = false; });
   }
   outcomes.className = "zone-resolution-outcomes";
 
@@ -1048,6 +1055,7 @@ function buildResolutionControls(line: HTMLElement, row: any) {
         outcome: draft.outcome,
         damageRoll: draft.damageRoll,
         ...(draft.slowFall ? { slowFall: true } : {}),
+        ...(draft.legendReroll ? {legendReroll:true} : {}),
         ...(draft.indomitable ? { indomitable:true } : {}),
         ...(draft.diamondSoul ? { diamondSoul:true } : {}),
         ...(draft.drunkLuck ? { drunkLuck:true } : {}),

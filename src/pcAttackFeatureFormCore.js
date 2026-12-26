@@ -51,6 +51,7 @@ import {
 import { activationVisualHint, featureVisualElements, featureVisualHint, isManualFeatureVisual } from "./featureScores.js";
 import { damageTypeLabel } from "./damageDefensesCore.js";
 import { getSpellDefinition } from "./spells-srd.js";
+import { oathCapstone, fifthSlot } from "./paladinCapstone.js";
 import { GLORIOUS } from "./paladinGlory.js";
 import { isReactionClassFeature } from "./reactionTrackerCore.js";
 import { transformationTemplateOf } from "./transformationFormsCore.js";
@@ -358,6 +359,12 @@ function baseFeatureForm(feature, state, { canCamouflage=false, characterBuild =
   const targeting = classFeatureTargeting(feature, characterBuild);
   const selectionTargets = targeting.mode === "single-target";
 
+  if (oathCapstone(feature.id) && !active.length) {
+    const slot=remaining===0?fifthSlot(spellSlots):null;
+    return {kind:"activate",fields:[],label:slot?"Attiva · slot 5°":"Attiva",call:"activateClassFeature",
+      ...(slot?{capstoneSlot:5}:{}),
+      disabledReason:remaining===0 && !slot?"Uso giornaliero e slot di 5° esauriti.":""};
+  }
   if (feature.id===GLORIOUS) return {kind:"activate",label:"Registra uso al tavolo",fields:[],call:"activateClassFeature",
     disabledReason:reaction.used || reaction.blocked?"Reazione non disponibile.":remaining===0?"Nessun uso rimasto.":"",
     note:"Spendi la reazione e un uso di Difesa Gloriosa."};
@@ -523,6 +530,7 @@ export function pcAttackFeatureRequest(feature, form, values = {}, { sourceId = 
   }
   if (form.kind === "feature-spell") return form.disabledReason ? {error:form.disabledReason}
     : {featureSpell:{featureId:feature.id, spellId:form.spellId}};
+  if (oathCapstone(feature.id) && form.capstoneSlot===5) return {fn:"activateClassFeature",params:{sourceId,featureId:feature.id,slotLevel:5}};
   if (feature.id===UNSTABLE) {
     if (!values.trigger || !values.choice) return {error:"Indica l’innesco e il nuovo esito."};
     const wildDice=values.wildDie1 || values.wildDie2 ? [values.wildDie1,values.wildDie2] : null;

@@ -116,6 +116,7 @@ import { isEpicActionId, isLairId, splitParagonId } from "./initiativeSelectionP
 import { requestSpellAreaPlacement, cancelSpellAreaPlacementRequest, createSpellAreaPlacementRequestId } from "./spellAreaPlacementClient.js";
 import { MIRROR_IMAGE_DESTROY_ACTION_ID, mirrorImageNotice, mirrorImageShortNotice, mirrorImageState } from "./mirrorImageCore.js";
 import { renderAttackReactions } from "./attackReactionsView.js";
+import { legendHit } from "./paladinCapstone.js";
 import { offerGloryCounter } from "./gloriousDefense.js";
 import { reactionMissVisual, showMissVisual } from "./reactionMissVisual.js";
 import { REACTION_PROMPT_CONSOLE_HINT, createReactionPrompt, reactionPromptEffectText, reactionVisualTargetIds } from "./reactionPromptView.js";
@@ -926,6 +927,20 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       (corrected!==undefined ? "Totale "+corrected+(plan.expected?" contro CA "+plan.record.ac:" · indica l’esito.")
         : "Una volta nel tuo turno. Inserisci i valori senza il bonus."));
   }
+  const legend=$("paladin-legend");
+  const legendKey=()=>draft?.targetId && legendHit(presentation?.item,presentation?.turnState,resolved());
+  legend?.addEventListener("change",()=>{
+    if (!draft || busy || invalidated) return;
+    const turn=legendKey();
+    if (legend.checked && draft.outcome==="miss" && turn) {
+      draft.stroke={targetId:draft.targetId,actionId:presentation.action.id,spellId:"",legend:turn};
+      draft.outcome="hit";
+    } else if (draft.stroke?.legend) {
+      delete draft.stroke;
+      draft.outcome="miss";
+    }
+    renderOutcomes();renderDamage();updateWoven();updateRiders();updateActivations();renderState();
+  });
   const stroke=$("rogue-stroke");
   stroke?.addEventListener("change",()=>{
     if (!draft || busy || invalidated) return;
@@ -955,6 +970,19 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       duelist.parentElement.hidden=!duelist.checked && (!draft?.targetId || draft.outcome!=="miss" || !duelistAvailable(presentation?.item));
       duelist.disabled=busy || invalidated;
     }
+    if (legend) {
+      const turn=legendKey();
+      const used=draft?.stroke?.legend;
+      if (used && (used!==turn || draft.stroke.targetId!==draft.targetId || draft.stroke.actionId!==presentation?.action?.id)) {
+        if (draft.stroke.targetId!==draft.targetId) setStatus("Leggenda Vivente rimossa sul nuovo bersaglio. Verifica l’esito.","warn");
+        delete draft.stroke;
+        if (draft.outcome==="hit") draft.outcome="";
+        renderOutcomes();renderDamage();updateRiders();updateActivations();
+      }
+      legend.checked=!!draft?.stroke?.legend;
+      legend.parentElement.hidden=!legend.checked && (!turn || draft.outcome!=="miss");
+      legend.disabled=busy || invalidated;
+    }
     if (stroke) {
       const used=draft?.stroke;
       if (used && (draft.targetId!==used.targetId || (draft.spellId || "")!==used.spellId
@@ -965,7 +993,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
         if (targetSwitched) setStatus("Colpo di Fortuna rimosso sul nuovo bersaglio: verifica l’esito.","warn");
         renderOutcomes();renderDamage();updateRiders();updateActivations();
       }
-      stroke.checked=!!draft?.stroke;
+      stroke.checked=!!draft?.stroke && !draft.stroke.legend;
       stroke.parentElement.hidden=!stroke.checked && (!draft?.targetId || draft.outcome!=="miss" || !strokeAvailable(presentation?.item));
       stroke.disabled=busy || invalidated;
     }
@@ -2499,7 +2527,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       form.auraMeters?`Aura ${form.auraMeters} m`:targeting==="aura"?"Aura":targeting==="single-target"?"Su un bersaglio":entry.mode==="activate"?"Su di sé":"");
     const remaining=active[0]?.remainingRounds;
     const firstPool=(state.resources?.[entry.featureId] || [])[0];
-    const spent=["activate","toggle"].includes(form.kind) && !active.length && firstPool && !firstPool.unlimited && firstPool.current===0;
+    const spent=!form.capstoneSlot && ["activate","toggle"].includes(form.kind) && !active.length && firstPool && !firstPool.unlimited && firstPool.current===0;
     // Lot T4a: an action of the Azioni tab granted by the feature, on the creature's own turn only, as Registra there.
     // Lot T4b: a movement without opportunity attacks, in combat; on the creature's own turn for an action or a bonus action.
     const disabledReason=form.disabledReason
@@ -4625,7 +4653,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     renderAim();
     renderKensei();
     if(modifiersBox) {
-      const missRecovery=draft?.outcome==="miss" && ((!aimBox?.hidden) || (!duelist?.parentElement?.hidden) || (!stroke?.parentElement?.hidden));
+      const missRecovery=draft?.outcome==="miss" && ((!aimBox?.hidden) || (!duelist?.parentElement?.hidden) || (!stroke?.parentElement?.hidden) || (legend && !legend.parentElement.hidden));
       modifiersBox.dataset.priority=missRecovery?"top":"";
     }
     if(damageHead) damageHead.hidden=isArea() || !(typedAttack()?.components?.length);

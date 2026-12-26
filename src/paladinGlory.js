@@ -4,6 +4,7 @@ export const INSPIRING=oath+"incanalare-divinita-punizione-ispiratrice";
 export const ALACRITY=oath+"aura-di-alacrita";
 export const GLORIOUS=oath+"difesa-gloriosa";
 export const LEGEND=oath+"leggenda-vivente";
+export const MORTAL_BULWARK="paladino-giuramento-delle-sentinelle-baluardo-dei-mortali";
 
 export const alacritySpeed={addMeters:3,appliesTo:["walk"],label:"Aura di Alacrità (+3 m)"};
 

@@ -11,6 +11,7 @@ import {
 } from "./exhaustionCore.js";
 import { normalizeSaveSpellAutomation } from "./saveSpellCore.js";
 import { carriageExitOf, spellCarriageExit } from "./zoneCarriageCore.js";
+import { legendReaction } from "./paladinCapstone.js";
 import { indomitableSpend } from "./fighterCore.js";
 import { DIAMOND, LUCK } from "./monkOptions.js";
 import { slowFallReduction, monkHighLevelOperation } from "./monkDefenseCore.js";
@@ -1747,6 +1748,7 @@ export function buildReminderResolutionPlan({
   outcome = "",
   damageRoll = 0,
   slowFall = false,
+  legendReroll = false,
   indomitable = false,
   diamondSoul = false,
   drunkLuck = false,
@@ -2082,6 +2084,13 @@ export function buildReminderResolutionPlan({
   // The homebrew's cost: the source's reaction, in the same command, so one Undo gives both back. Nothing when its own
   // turn has begun since the turn that ended (the creature just before it, answered on its turn): it is back by then.
   let reaction = null;
+  if (legendReroll) {
+    const spend=resolution.save?.ability && !resolution.mode && ["passed","failed"].includes(normalizedOutcome)
+      && !indomitable && !diamondSoul && !reduction && legendReaction(target,sceneMetadata?.[ID+"/state"]);
+    if (!spend) return {status:"unsupported",message:"Leggenda Vivente richiede una reazione e il nuovo esito del TS."};
+    operations.push(...spend.operations);
+    reaction={sourceId:targetId,sourceName:text(target.name,"",100)};
+  }
   if (reduction) {
     const spend = planReactionSpend({ casterId: targetId, casterName: target.name,
       conditions: { instances: conditionInstances(target) }, initiativeState: sceneMetadata?.[`${ID}/state`] });

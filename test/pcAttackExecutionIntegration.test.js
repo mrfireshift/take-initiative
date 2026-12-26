@@ -577,6 +577,28 @@ test("Maneuvering Attack: the ally chosen gets «No AdO: <target>» and its reac
   assert.equal(meta("ghoul").hp, 30);
 });
 
+test("P9c · Leggenda Vivente trasforma un mancato con arma solo una volta per turno",async()=>{
+  const {activateClassFeature}=await import("../src/classFeatureRuntime.js");
+  const {LEGEND}=await import("../src/paladinGlory.js");
+  const {legendHit}=await import("../src/paladinCapstone.js");
+  const turn=sceneMetadata["com.thebigpicture.initiative/state"];
+  Object.assign(meta("aria").initiativeCard,{characterBuild:[{classId:"paladino",level:20,subclassId:"paladino-giuramento-di-gloria"}]});
+  await activateClassFeature({sourceId:"aria",featureId:LEGEND});
+  const stroke={legend:legendHit(sceneItems[0],turn,sword),actionId:"holy-sword",targetId:"ghoul",spellId:""};
+  assert.ok(stroke.legend);
+  await assert.rejects(attack({attackInstanceId:"critical",stroke,outcome:"critical"}),/Leggenda/);
+  await assert.rejects(attack({attackInstanceId:"other",stroke:{...stroke,targetId:"other"}}),/Leggenda/);
+  await attack({attackInstanceId:"legend",stroke});
+  assert.equal(meta("ghoul").hp,13);
+  assert.equal(meta("aria").pcAttackState.riderUses[0].riderId,LEGEND);
+  assert.equal(legendHit(sceneItems[0],turn,sword),"");
+  await assert.rejects(attack({attackInstanceId:"second",stroke}),/Leggenda/);
+  assert.ok(legendHit(sceneItems[0],{...turn,round:3},sword));
+  await history.undoHistoryThrough((await attackEntry()).id,{sceneEpoch:currentSceneEpoch()});
+  assert.equal(meta("ghoul").hp,30);
+  assert.equal(legendHit(sceneItems[0],turn,sword),stroke.legend);
+});
+
 test("P9b · Difesa Gloriosa protegge anche una creatura neutrale, lega l’attacco alla reazione e supporta Annulla",async()=>{
   const {gloriousDefense}=await import("../src/classFeatureRuntime.js");
   const {GLORIOUS}=await import("../src/paladinGlory.js");
