@@ -73,7 +73,7 @@ Suddividere i lotti in parti verificabili quando una meccanica coinvolge più fl
 | CH7e | Completato | Luce. Trucchetto Bonus. |
 | CH7f | Completato | Luce. Lampo e avvisi delle due console. |
 | CH7g | Completato | Luce. Fulgore dell’Alba. |
-| CH7h | Aperto | Luce. Corona di Luce. |
+| CH7h | Completato | Luce. Corona di Luce. |
 | CH8 | Aperto | Forgia e Tomba. Potenziamenti, difese, cure e consumo degli effetti al colpo. |
 | CH9 | Aperto | Ordine, Pace e Crepuscolo, compresa la variante del tavolo. |
 | CH10 | Aperto | Audit trasversale dei domini, opzioni, importazione, riposi e dubbi residui. |
@@ -261,3 +261,9 @@ Le due console propongono la reazione prima dell’esito se il Chierico vede l�
 La scheda apre la console sull’area centrata sul Chierico. Propone i nemici entro 9 m. Il DM esclude chi ha copertura totale e può correggere le ostilità. Un tiro fisico di 2d10 più il livello da Chierico, TS Costituzione su CD Saggezza, metà per chi supera. La conferma ricontrolla la distanza e registra danni, azione e Incanalare in un’unica voce annullabile. Solo oscurità spende le stesse risorse senza bersagli. Il DM termina le aree di oscurità magica coinvolte.
 
 [Prove di risoluzione](../../test/clericLight.test.js), [distanze e ripetizione](../../test/pcAttackExecutionIntegration.test.js), suite e build delle due versioni. Nel VTT verificati proposta dei nemici, danno e spesa singola.
+
+## CH7h · Corona di Luce
+
+Attivare o congedare l’aura dalla scheda costa un’azione. La scadenza dopo dieci round e la rimozione correttiva del DM restano gratuite. Entro 18 m la luce solare intensa interessa i nemici. I 9 m ulteriori di luce fioca restano al tavolo. Le console riportano lo svantaggio ai TS per gli incantesimi con danni da fuoco o radiosi identificabili. Per danni non tipizzati il DM valuta il tiro.
+
+[Prove di turno e annullamento](../../test/clericLight.test.js), [TS nel pannello](../../test/spellUnifiedPanelViewCore.test.js), suite e build delle due versioni. Nel VTT verificati spesa, sola creatura ostile e congedo nel turno successivo.

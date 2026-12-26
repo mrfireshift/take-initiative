@@ -247,6 +247,7 @@ test("from the sheet: each feature starts and ends with its clips; the two sente
     events.length = 0;
     const state=scene.metadata[ID+"/state"];
     const previous=state.current;
+    if (featureId===CORONA) state.round++;
     if (featureId===CHARM || featureId===CLOAK) state.current=state.order.indexOf(sourceId);
     await activateClassFeature({ sourceId, featureId, targetIds, ...([TURN,CHARM].includes(featureId) ? { mode: "failed-targets" } : {}) });
     scene.metadata[ID+"/state"].current=previous;

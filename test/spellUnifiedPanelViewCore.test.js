@@ -42,9 +42,17 @@ function modelFor(spellId, sessionPatch = {}, options = {}) {
     catalogEntries: options.catalogEntries || [],
     selectedCatalogKey: spellId,
     casterOptions: CASTERS,
-    targetCandidates: TARGETS,
+    targetCandidates: options.targets || TARGETS,
   });
 }
+
+test("CH7h · Corona di Luce nel tiro di Palla di Fuoco, solo per il nemico nell’aura",()=>{
+  const targets=[{...TARGETS[0],inCorona:true},TARGETS[1]];
+  const rows=id=>modelFor(id,{targetIds:targets.map(t=>t.key)},{targets}).targets.candidates;
+  assert.match(rows("fireball")[0].saveNote,/Corona di Luce/);
+  assert.equal(rows("fireball")[1].saveNote,undefined);
+  assert.equal(rows("thunderwave")[0].saveNote,undefined);
+});
 
 test("catalogo UI deduplica per chiave e deriva i filtri dai dati", () => {
   const entries = [

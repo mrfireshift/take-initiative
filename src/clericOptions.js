@@ -16,6 +16,15 @@ export const warPriestPool={id:WAR_PRIEST+"-usi",name:"Sacerdote di Guerra",
   owner:{classId:"chierico"},capacity:{type:"formula",expression:"max(1, modificatore_saggezza)",class_id:"chierico"},
   refresh:[{event:"riposo_lungo",amount:"massimo"}]};
 
+export const CORONA="chierico-dominio-della-luce-corona-di-luce";
+export function inCorona(meta) {
+  const effects=meta?.conditions?.instances ?? meta?.conditions;
+  return Array.isArray(effects) && effects.some(e=>e?.active!==false && e?.effectId===CORONA+":area");
+}
+export function coronaNote(affected,types) {
+  if (!affected || !types?.some(type=>type==="fire" || type==="radiant")) return "";
+  return "Svantaggio al TS (Corona di Luce)";
+}
 export const DAWN="chierico-dominio-della-luce-incanalare-divinita-fulgore-dell-alba";
 export const WARDING_FLARE="chierico-dominio-della-luce-lampo-di-interdizione";
 export const IMPROVED_FLARE="chierico-dominio-della-luce-lampo-migliorato";
@@ -64,6 +73,7 @@ export function clericFeature(feature) {
     description:"All’aperto voli alla tua attuale velocità a piedi. Termina il beneficio quando entri in un edificio o nel sottosuolo."};
   if (feature.id==="chierico-dominio-della-tempesta-colpo-del-tuono-e-del-fulmine") return {...feature,
     description:"Quando infliggi danni da fulmine a una creatura di taglia Grande o inferiore puoi spingerla fino a 3 m lontano da te."};
+  if (feature.id===CORONA) return {...feature,description:"Luce solare intensa entro 18 m e fioca per altri 9 m. I nemici nella luce intensa hanno svantaggio ai TS contro incantesimi che infliggono danni da fuoco o radiosi. Un’azione per congedarla."};
   if (feature.id===DAWN) return {...feature,quickActionEligible:false,
     breath:{shape:"sphere",damageType:"radiant",save:"con",half:true,dawn:true},
     description:"Mostra il simbolo sacro. Dissolvi l’oscurità magica entro 9 m. I nemici senza copertura totale subiscono 2d10 danni radiosi più il livello da Chierico, metà se superano il TS Costituzione."};

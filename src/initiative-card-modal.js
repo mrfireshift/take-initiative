@@ -161,7 +161,7 @@ import { syncRangerCompanion } from "./classFeatureRuntime.js";
 import { UA_AWARE, awarenessPanel } from "./rangerRevisedAwareness.js";
 import { revisedAwarenessReport } from "./classFeatureRuntime.js";
 import { rangerSpellStatus, revisedSpellChange } from "./rangerSpells.js";
-import { DAWN, WAR_PRIEST, MOVE_COPY, DUPLICITY, NATURE_MASTER, CHARM_NATURE, natureSave, READ_THOUGHTS, thoughtSave, VISIONS, visionFocus, PRESERVE_LIFE, CLERIC_HARNESS, INTERVENTION, automaticIntervention } from "./clericOptions.js";
+import { CORONA, DAWN, WAR_PRIEST, MOVE_COPY, DUPLICITY, NATURE_MASTER, CHARM_NATURE, natureSave, READ_THOUGHTS, thoughtSave, VISIONS, visionFocus, PRESERVE_LIFE, CLERIC_HARNESS, INTERVENTION, automaticIntervention } from "./clericOptions.js";
 import { clericSpellStatus } from "./clericSpells.js";
 import { bardSpellStatus } from "./bardSpells.js";
 import { paladinSpellStatus } from "./paladinSpells.js";
@@ -4236,7 +4236,7 @@ function renderClassFeatures() {
           end.type = "button";
           end.className = "class-feature-end";
           setIconContent(end, "close.svg");
-          end.title = feature?.id===PRIMAL_BEAST?"Congeda la bestia e rimuovi il token evocato":feature?.id===ETHEREAL?"Rimuovi come GM senza usare l’azione":feature?.id===GHOST_WALK?"Rimuovi come GM senza usare il bonus":`Termina ${feature?.name || "capacità"}`;
+          end.title = feature?.id===PRIMAL_BEAST?"Congeda la bestia e rimuovi il token evocato":[ETHEREAL,CORONA].includes(feature?.id)?"Rimuovi come GM senza usare l’azione":feature?.id===GHOST_WALK?"Rimuovi come GM senza usare il bonus":`Termina ${feature?.name || "capacità"}`;
           end.setAttribute("aria-label", end.title);
           end.disabled = classFeatureMutating;
           end.addEventListener("click", () => void runClassFeatureMutation(
@@ -5205,6 +5205,7 @@ function renderClassFeatures() {
                 ? "Disattiva"
                 : "Attiva";
           if (runtimeSupport.ready && adapter==="stormborn") activate.textContent="All’aperto";
+          if (runtimeSupport.ready && feature.id===CORONA && alreadyActive) activate.textContent="Congeda · azione";
           if (runtimeSupport.ready && feature.id===TWIST) activate.textContent="TS fallito";
           const requiredFeatureIds = Array.from(new Set([
             ...(classFeatureAutoActivateParentFeatureId(feature)
@@ -5237,7 +5238,7 @@ function renderClassFeatures() {
           activate.addEventListener("click", () => void runClassFeatureMutation(
             async () => {
               if (isAuraToggle && activeInstance) {
-                await deactivateClassFeature(item.id, activeInstance.instanceId);
+                await deactivateClassFeature(item.id, activeInstance.instanceId,{voluntary:feature.id===CORONA});
                 return;
               }
               const unrolled = classFeatureUnrolledControl([choiceControl, ...autoChoiceControls.values()]);

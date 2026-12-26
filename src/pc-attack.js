@@ -202,7 +202,7 @@ export function chosenRiders(draft) {
 }
 // Activations (maneuvers, Arcane Shot, Stunning Strike…): only with an attack roll. On a miss the console keeps only
 // those used on the roll itself (Precision Attack, Guided Strike): the others are unticked as unavailable.
-import { DAWN } from "./clericOptions.js";
+import { inCorona, coronaNote, DAWN } from "./clericOptions.js";
 import { ARMS, HARM, BURST, FOCUS, OPEN_HAND, SHADOW_STEP } from "./monkOptions.js";
 import { monkSummary } from "./monkCore.js";
 import { MOBILE_BLADE, SLASH, mobileDistances } from "./bardSwords.js";
@@ -4862,6 +4862,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       row.querySelector('[data-area-field="amount"]').textContent=damage?.amount || "";
       // Shield Master (lot F8-1): on a Dexterity save of a damage, no damage with its reaction if it succeeds.
       const hint=[pcAttackSave(attack) && elderMagicNote(item,presentation.item,attack.spell?.spellId || attack.cantrip?.spellId),
+        pcAttackSave(attack) && (attack.cantrip || attack.spell) && coronaNote(inCorona(item?.metadata?.[META_KEY]),attack.components.map(c=>c.type)),
         (attack.cantrip || attack.spell) && nimbusSaveNote(item,presentation.item),pcAttackSave(attack) && greaterSaveNote(item,presentation.item),pcAttackSave(attack) && preySaveNote(item,sourceId),classSaveNote(item,pcAttackSave(attack)),fearHint(item,attack.monster?.onFail)].filter(Boolean).join(" · ");
       const notes=[...(hint?[hint]:[]),...(dodgeSaveAdvantage(item,pcAttackSave(attack))?[DODGE_SAVE_NOTE]:[]),
         ...((attack.cantrip || attack.spell) && ambushSources(item).includes(presentation.item.id)?[AMBUSH_NOTE]:[]),

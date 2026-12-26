@@ -10,6 +10,7 @@ import { spellCastTemporaryHpHint, spellCastTemporaryHpRollRange, spellCastTempo
 import { ID } from "./constants.js";
 import { buildSharedHpPreview } from "./sharedHpViewCore.js";
 import { PRISMATIC_SPRAY_SPELL_ID, prismaticSprayDamageRays } from "./prismaticSprayRules.js";
+import { coronaNote } from "./clericOptions.js";
 import { damageReactionAppliesTo, spellDamageWithReactions } from "./damageReactionCore.js";
 import {
   spellActionDamageTypes,
@@ -350,6 +351,7 @@ function normalizeTargetCandidates(
       ...(candidate?.ambushSources?.length ? { ambushSources:candidate.ambushSources } : {}),
       ...(candidate?.eldritchSources?.length ? { eldritchSources:candidate.eldritchSources } : {}),
       ...(candidate?.warriorOfGods ? { warriorOfGods:true } : {}),
+      ...(candidate?.inCorona ? {inCorona:true} : {}),
       ...(candidate?.classSaveHints ? { classSaveHints:candidate.classSaveHints } : {}),
       ...(candidate?.dodging === true ? { dodging: true } : {}),
       ...(candidate?.shieldMaster === true ? { shieldMaster: true } : {}),
@@ -1390,6 +1392,10 @@ export function buildUnifiedPanelViewModel({
   const candidates = filteredCandidates.map((candidate) => {
     const preview = hpPreviewByKey.get(candidate.key) || null;
     const hint = ["save","attack-and-save"].includes(outcomeMode) && candidate.classSaveHints?.[saveDescriptor?.ability];
+    const parts=candidate.inCorona && !session?.triggerRuntime?.damage
+      ? spellCastDamageParts(contract?.spell?.id,{slotLevel:session?.slotLevel,choiceValue:session?.variant}) : [];
+    const corona=candidate.inCorona && ["save","attack-and-save"].includes(outcomeMode) && coronaNote(true,
+      parts.length?parts.map(part=>part.type):spellPanelDamageTypes(contract?.spell?.id,session?.triggerRuntime));
     const deceit=candidate.soulOfDeceit && deceitNote(contract?.spell?.id);
     const saveNotes = [
       ...(["attack","attack-and-save"].includes(outcomeMode) && candidate.uaFirst &&
@@ -1403,6 +1409,7 @@ export function buildUnifiedPanelViewModel({
       ...(candidate.steelWill && fearSpellHint(contract?.spell?.id)?[fearSpellHint(contract.spell.id)]:[]),
       ...(candidate.landStride && ["entangle","phb2014-colpo-intrappolante","phb2014-rampicante-afferrante"].includes(contract?.spell?.id)
         ? ["Andatura sul Territorio · vantaggio al TS contro piante magiche che ostacolano il movimento."] : []),
+      ...(corona?[corona]:[]),
       ...(deceit?[deceit]:[]),
       ...(hint ? [hint] : []),
       ...(dexSave && candidate.dodging ? [DODGE_SAVE_NOTE] : []),

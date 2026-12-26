@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {reset,cleanup,token,items,meta,history,sdk} from "../test-support/sharedHpHarness.js";
 import {currentSceneEpoch} from "../src/sceneEpoch.js";
-import {DAWN,CLERIC_CHANNEL,WARDING_FLARE,flarePool} from "../src/clericOptions.js";
+import {CORONA,inCorona,coronaNote,DAWN,CLERIC_CHANNEL,WARDING_FLARE,flarePool} from "../src/clericOptions.js";
 import {ID} from "../src/constants.js";
 const {takeGroupRest}=await import("../src/classFeatureRuntime.js");
 const {reactionPromptCandidates}=await import("../src/reactionPromptView.js");
@@ -70,8 +70,33 @@ test("CH7f · la reazione guidata passa bersaglio e danno alla Collera, senza se
 
 const {pcAttackBreathActionsForCard,pcAttackResolvedAction,buildPcAttackAreaMutation}=await import("../src/pcAttackCore.js");
 const {runEffectsMutation,requireAppliedEffectsMutation}=await import("../src/effectsMutations.js");
-const {activateClassFeature}=await import("../src/classFeatureRuntime.js");
+const {activateClassFeature,deactivateClassFeature}=await import("../src/classFeatureRuntime.js");
 const turn={...state,current:1};
+test("CH7h · Corona impiega un’azione per avviarla e una per congedarla. Annulla ripristina l’aura",async()=>{
+  await setup(17);
+  await sdk.scene.setMetadata({[ID+"/state"]:turn});
+  await activateClassFeature({sourceId:"c",featureId:CORONA});
+  const aura=()=>meta("c").classFeatureState.instances.find(i=>i.featureId===CORONA);
+  assert.equal(meta("c").pcAttackState.monkTurn.actionFeature,CORONA);
+  const close=()=>deactivateClassFeature("c",aura().instanceId,{voluntary:true});
+  await assert.rejects(close,/Azione/);
+  await sdk.scene.setMetadata({[ID+"/state"]:{...turn,round:2}});
+  await close();
+  assert.ok(!aura());
+  assert.equal(meta("c").pcAttackState.monkTurn.actionFeature,CORONA);
+  await history.undoHistoryThrough((await history.getHistoryEntries()).at(-1).id,{sceneEpoch:currentSceneEpoch()});
+  assert.ok(aura());
+  await close();
+});
+test("CH7h · il promemoria richiede l’effetto dell’area sul bersaglio e un danno pertinente",()=>{
+  const marked=(id,active=true)=>inCorona({conditions:{instances:[{effectId:id,active}]}});
+  assert.equal(marked(CORONA),false);
+  assert.equal(marked(CORONA+":area",false),false);
+  assert.match(coronaNote(marked(CORONA+":area"),["bludgeoning","fire"]),/Svantaggio/);
+  assert.match(coronaNote(true,["radiant"]),/Svantaggio/);
+  assert.equal(coronaNote(true,["cold"]),"");
+  assert.equal(coronaNote(false,["fire"]),"");
+});
 const dawn=()=>pcAttackBreathActionsForCard(meta("c").initiativeCard).find(a=>a.source.featureId===DAWN);
 const uses=()=>meta("c").classFeatureState?.resources?.[CLERIC_CHANNEL]?.current ?? 2;
 test("CH7g · Fulgore usa il livello da Chierico, un’azione e un solo Incanalare per l’intera area",async()=>{
