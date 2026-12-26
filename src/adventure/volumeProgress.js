@@ -44,13 +44,9 @@ export function volumeProgress(app) {
     document.getElementById("workspace").before(panel);
     const active={controller,options,key};
     job=active;
-    let last=0;
     function onProgress(p) {
       if(signal.aborted || job!==active)return;
       active.progress=p;
-      const now=performance.now();
-      if(last && now-last<150 && !p.saving && p.ready<p.total)return;
-      last=now;
       bar.max=p.total;bar.value=p.ready;
       label.textContent=(p.saving?"Salvo":"Traduzione "+options.to.toUpperCase())+" · "+count(p)+" · "+p.name;
       label.title=label.textContent;

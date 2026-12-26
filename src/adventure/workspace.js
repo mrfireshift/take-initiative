@@ -7,6 +7,7 @@ import { includesBook, inPrintOrder, workKey } from "./shelves.js";
 import { validShelf, languageKeys, readVolumes } from "./languageVolumes.js";
 import { identity, occurrences, priorEditions, carryEdits, accepts } from "./editions.js";
 import { references } from "./references.js";
+import { figureKeys, readFigures } from "./figureStore.js";
 import { validTopics } from "./topicCore.js";
 import { validTranslation } from "./translationRecords.js";
 import { layouts } from "./pdfLayout.js";
@@ -30,6 +31,7 @@ function uid() {
 const empty = () => ({schema:1, books:[], cards:{}, last:"", party:4});
 const hash = async text => crypto.subtle ? bytesHex(new Uint8Array(await crypto.subtle.digest("SHA-256",
   text instanceof Uint8Array?text:new TextEncoder().encode(text)))) : sourceHash(text);
+export { hash as contentDigest };
 const serializedSize=value=>new TextEncoder().encode(JSON.stringify(value)).length;
 const sizeOf=values=>Object.values(values).reduce((sum,value)=>sum+serializedSize(value)+128,0);
 export const MAX_BACKUP=88*1024*1024;
@@ -293,6 +295,7 @@ function validate(state,parsed) {
       p.ids.every(token=>typeof token==="string" && token.length>0 && token.length<=200)));
   }
   languageKeys(state,digests);
+  figureKeys(state,digests);
   return digests;
 }
 
@@ -312,7 +315,7 @@ async function unpack(state, sources, restoring=false) {
     parsed.set(v.digest, v.format==="json"?readStructured(text,v,state):readMarkdown(text,v,state));
   }
   validate(state,parsed);
-  return {...index(state, parsed, sources),languages:readVolumes(state,sources,parsed)};
+  return {...index(state, parsed, sources),languages:readVolumes(state,sources,parsed),figures:readFigures(state,sources,parsed)};
 }
 
 export async function restoreNotebook(ws, copy) {

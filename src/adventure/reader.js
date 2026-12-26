@@ -4,6 +4,7 @@ import { nextInWork } from "./shelves.js";
 import { mentions } from "./topicCore.js";
 import { openTopic } from "./topics.js";
 import { showSource } from "./sources.js";
+import { illustrated } from "./figures.js";
 import { reviewBlock } from "./editions.js";
 import { candidates, choose, decision, search, linkSections, childrenOf, readyReadings } from "./workspace.js";
 import { passages, reading, contextBefore, availableReadings, joinedReadings, priorReadings, adaptable } from "./reading.js";
@@ -148,6 +149,8 @@ function printBlock(app,section,block,base,text=block.text) {
   const part=el("div","table-text");
   const links=linkActions(app,section,block,base,text!==block.text);
   const fragment=str=>paragraph(app,section,block,str,base,links);
+  const gallery=block.links && illustrated(app.ws,section,block,text,fragment);
+  if(gallery){links.attach(gallery);return gallery;}
   if (kind==="table") part.append(renderTable(text.split("\n"),fragment));
   else if (text.startsWith("|") || text.includes("\n|")) {
     let rows=[];

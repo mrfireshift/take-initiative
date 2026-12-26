@@ -1,6 +1,8 @@
 import { prepareSource, restoreNotebook, MAX_BACKUP } from "./workspace.js";
 import { LANGUAGE_FILE, LANGUAGE_LIMIT } from "./languageVolumes.js";
 import { inPrintOrder } from "./shelves.js";
+import { figureList, rasterName } from "./figureStore.js";
+import { figureDialog } from "./figures.js";
 import { arrangeVolume } from "./shelfView.js";
 import { previewChanges,showChanges } from "./review.js";
 import { PDF_LIMIT,pdfRows } from "./pdfLayout.js";
@@ -298,8 +300,10 @@ export function library(app) {
     };
     const backup=button("Esporta copia privata",()=>download("avventura-privata.json",JSON.stringify(ws.export())));
     const pop=dialog("Fonti dell’avventura",row(filter),list,
-      row(button("Aggiungi fonte",()=>pick(),"primary","add"),button("Incolla testo",paste),ws.state.books.length?backup:button("Ripristina copia",()=>pick("",true))),
-      hint("Markdown, testo o JSON di avventura · UTF-8, max 8 MiB. PDF testuale · max 16 MiB e 360 pagine. La copia contiene testi e appunti. Conservala in privato."));
+      row(button("Aggiungi fonte",()=>pick(),"primary","add"),button("Incolla testo",paste),
+        figureList(ws).size>0 && button("Collega figure",()=>figureDialog(app),"","link"),
+        ws.state.books.length?backup:button("Ripristina copia",()=>pick("",true))),
+      hint("Markdown, testo o JSON di avventura · UTF-8, max 8 MiB. PDF testuale · max 16 MiB e 360 pagine. La copia contiene testi, appunti e figure. Conservala in privato."));
     pop.classList.add("library-dialog");
     filter.hidden=catalog.length<5;
   }
@@ -312,7 +316,9 @@ export function library(app) {
     event.preventDefault();
     if (byId("modal").open || !event.dataTransfer?.files.length) return;
     target="";restore=false;
-    await readFiles(Array.from(event.dataTransfer.files));
+    const files=Array.from(event.dataTransfer.files);
+    if(files.every(f=>rasterName(f.name)) && figureList(ws).size)return figureDialog(app,files);
+    await readFiles(files);
   }));
   return {show,pick,paste};
 }
