@@ -23,7 +23,7 @@ function marked(node, text, query) {
   node.append(text.slice(at));
 }
 
-function paragraph(app,section,block,raw=block.text) {
+function paragraph(app,section,block,raw=block.text,base=section) {
   const {ws}=app;
   const text=el("div","prose");
   const words=new Map();
@@ -55,10 +55,10 @@ function paragraph(app,section,block,raw=block.text) {
     const inline=button("",()=>{
       if (inline.closest("dialog[open]")) {
         dismiss();
-        if (creature && app.current?.id!==section.id) app.passage({row:section,index:section.blocks.indexOf(block)});
+        if (creature && app.current?.id!==base.id) app.navigate(base);
       }
       if (link) app.navigate(link);
-      else if (creature && app.creature) return app.creature(section,creature,section.blocks.indexOf(block));
+      else if (creature && app.creature) return app.creature(section,creature,section.blocks.indexOf(block),base);
       else app.find(target.term??creature?.name??label);
     },creature?"inline creature":"inline","",link?.title ?? (creature?"Creatura · "+creature.name:"Cerca rimando"));
     marked(inline,label,app.query);
@@ -81,9 +81,9 @@ function renderTable(lines,cell) {
   return el("div","grid-wrap",table);
 }
 
-function printBlock(app,section,block,part) {
+function printBlock(app,section,block,part,base) {
   const {text,kind}=block;
-  const fragment=str=>paragraph(app,section,block,str);
+  const fragment=str=>paragraph(app,section,block,str,base);
   if (kind==="table") part.append(renderTable(text.split("\n"),fragment));
   else if (text.startsWith("|") || text.includes("\n|")) {
     let rows=[];
@@ -120,7 +120,7 @@ export function reminderButton(app,base,mark,quick=false) {
   const open=()=>{
     const block=source?.blocks[index];
     const detail=el("div","card-details");
-    if (mark.active) printBlock(app,source,block,detail);
+    if (mark.active) printBlock(app,source,block,detail,base);
     const review=!mark.active && source?.book.enabled && reviewBlock(app.ws,source,mark.digest,index);
     const available=review?.index>=0 && !base.old && !highlights(app.ws,base).some(m=>
       m.active && m.id===source.id && m.index===review.index);
@@ -183,7 +183,7 @@ function content(app,section,base,onlyRead=false,compare=false) {
       node.append(el("section","block read joined",row(el("strong","tag grow",tag),
         tool("pen","Cambia collegamento",()=>includeDialog(app,base,story,source,index,join))),
         cue && el("aside","cue",el("strong","tag","Condizione · GM"),el("div","prose",cue)),
-        paragraph(app,source,source.blocks[index])));
+        paragraph(app,source,source.blocks[index],source.blocks[index].text,base)));
     }
   };
   if (!compare) for (const join of joins.filter(j=>!j.active)) {
@@ -222,8 +222,8 @@ function content(app,section,base,onlyRead=false,compare=false) {
     if (kind==="stats" && app.query && fold(text).includes(fold(app.query))) part.open=true;
     if (edit) {
       if (edit.text) {const own=el("div","prose");marked(own,edit.text,app.query);part.append(own);}
-      if (!onlyRead) part.append(el("details","original",el("summary","","Originale · "+origin(section)),paragraph(app,section,block)));
-    } else printBlock(app,section,block,part);
+      if (!onlyRead) part.append(el("details","original",el("summary","","Originale · "+origin(section)),paragraph(app,section,block,block.text,base)));
+    } else printBlock(app,section,block,part,base);
     if (kind==="read" && compare && section.id!==story.id) {
       const joined=joins.find(j=>j.active && j.id===section.id && j.index===i);
       part.append(button(joined?"Nella lettura":"Aggiungi alla lettura",()=>includeDialog(app,base,story,section,i,joined),

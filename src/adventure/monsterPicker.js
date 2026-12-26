@@ -5,7 +5,7 @@ import { fold } from "./import.js";
 import { ADVENTURE_ID } from "./open.js";
 import { matchesFor } from "./encounterCore.js";
 import { labelOf, summaryOf, resolveModel, statblock } from "./bestiary.js";
-import { button, el, dialog, row, hint, tool, run } from "./ui.js";
+import { button, el, byId, subdialog, row, hint, tool, run } from "./ui.js";
 
 function beside() {
   const pos=windowState(ADVENTURE_ID);
@@ -13,7 +13,9 @@ function beside() {
 }
 
 export async function inspect(m,back,action) {
+  const modal=byId("modal"),parent=modal.firstElementChild;
   const [model,view]=await Promise.all([resolveModel(m),statblock(m)]);
+  if (!modal.open || modal.firstElementChild!==parent) return;
   const body=el("section","card-details",el("strong","origin",summaryOf(model)));
   for (const f of view?.header??[]) body.append(el("div","",[f.label,f.text].filter(Boolean).join(" ")));
   if (model.card.notes) body.append(el("p","prose",model.card.notes));
@@ -27,7 +29,7 @@ export async function inspect(m,back,action) {
     body.append(hint("Il testo esteso non è presente in questa libreria."));
   }
   if(model.warnings?.length) body.append(hint("Controlla la conversione del libro · "+model.warnings.length+" avvisi."));
-  dialog(labelOf(m),row(button("Indietro",back,"","back"),
+  subdialog(back,labelOf(m),row(button("Indietro",back,"","back"),
     !m.manual && button("Apri scheda",()=>openMonsterModelEditor(m.ref,{beside:beside()}),"","book"),
     action && button(action.label,()=>action.run(m),"primary","check")),body);
 }
@@ -56,7 +58,7 @@ export function picker(models,member,back,choose,refresh,term=member.name) {
     else if (list.length>80) results.append(hint("Prime 80 voci. Scrivi per restringere la ricerca."));
   }
   const show=()=>{
-    dialog("Scegli un mostro",row(button("Indietro",back,"","back"),button("Dati",()=>openDataCenter({section:"mostri"})),
+    subdialog(back,"Scegli un mostro",row(button("Indietro",back,"","back"),button("Dati",()=>openDataCenter({section:"mostri"})),
       button("Nuovo mostro",()=>openMonsterModelEditor("",{beside:beside()})),
       button("Aggiorna",async()=>{models=await refresh();paint();})),field,results);
     paint();field.focus();field.select();

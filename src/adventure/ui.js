@@ -120,6 +120,13 @@ export function dialog(title, ...children) {
   return modal;
 }
 export const dismiss = ()=>byId("modal").close();
+// The browser uses one native dialog for every level. Esc and the title
+// bar go back one level so that an underlying draft stays alive.
+export function subdialog(back,title,...children) {
+  const modal=dialog(title,...children);
+  modal.oncancel=event=>{event.preventDefault();run(back)();};
+  return modal;
+}
 export function download(filename,text) {
   const href=URL.createObjectURL(new Blob([text],{type:"application/octet-stream"}));
   const link=el("a");
