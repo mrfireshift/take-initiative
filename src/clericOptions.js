@@ -70,6 +70,7 @@ export const MOVE_COPY=DUPLICITY+"-move";
 export const IMPROVED_DUPLICITY="chierico-dominio-dell-inganno-duplicato-migliorato";
 export const TRICKSTER="chierico-dominio-dell-inganno-benedizione-dell-ingannatore";
 export const TRICKERY_CLOAK="chierico-dominio-dell-inganno-incanalare-divinita-manto-di-ombre";
+export const VIGILANT_BLESSING="chierico-dominio-del-crepuscolo-benedizione-vigile";
 export const NIGHT_EYES="chierico-dominio-del-crepuscolo-occhi-della-notte";
 export const BALM="chierico-dominio-della-pace-incanalare-divinita-balsamo-della-pace";
 export const PEACE_BOND="chierico-dominio-della-pace-legame-incoraggiante";
@@ -174,6 +175,12 @@ export function clericFeature(feature) {
     description:"Quando lanci un incantesimo di almeno 1° livello che ripristina PF a un’altra creatura, recuperi 2 PF più il livello dell’incantesimo."};
   if (feature.id==="chierico-dominio-della-vita-guarigione-suprema") return {...feature,
     description:"Quando tiri dadi per ripristinare PF con un incantesimo, usa il valore massimo di ciascun dado."};
+  if (feature.id===VIGILANT_BLESSING) return {...feature,automationLevel:"assistita",missingForExecution:[],
+    description:"Tocca una creatura, anche te stesso. Ha vantaggio al prossimo tiro di iniziativa. Termina dopo il tiro o se usi di nuovo questa benedizione.",
+    runtimeSupport:{status:"implemented",adapter:"condition",reason:null},quickActionEligible:false,
+    targetMode:"selection",targeting:{mode:"single-target",rangeMeters:1.5,maxTargets:1,excludeSource:false},
+    trackingMode:"active",duration:{rounds:null},effectPlan:{kind:"condition",conditionName:"Benedizione Vigile",
+      detail:"Vantaggio al prossimo tiro di iniziativa. Rimuovi dopo il tiro."}};
   if (feature.id===NIGHT_EYES) return {...feature,quickActionEligible:false,automationLevel:"assistita",
     description:"Hai scurovisione fino a 90 m. Con un’azione condividila per un’ora con creature consenzienti visibili entro 3 m, fino al tuo modificatore di Saggezza (minimo una). Dopo il primo uso spendi uno slot. Recuperi l’uso gratuito al riposo lungo.",
     runtimeSupport:{status:"implemented",adapter:"night-eyes",reason:null},missingForExecution:[],

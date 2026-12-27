@@ -20,7 +20,7 @@ Confrontare il catalogo con PHB 2014, Xanathar e Tasha distinguendo opzioni, ver
 | Ranger | [R0–R12](Completamento-Ranger.md) conclusi. Verificati 7 archetipi, 84 voci e 140 profili. |
 | Paladino | [P0–P10](Completamento-Paladino.md) conclusi. Sette giuramenti, 62 voci, 70 concessioni di incantesimi e 140 profili verificati. |
 | Bardo | [BD0–BD10](Completamento-Bardo.md) conclusi. Sette collegi, 49 voci e 140 profili verificati. |
-| Chierico | [CH0–CH9g](Completamento-Chierico.md) conclusi. Verificati classe, libro, danni dei dodici domini, PHB, Xanathar, Ordine nella console PG, Pace e Occhi della Notte. Prossimo lotto CH9g2, Benedizione Vigile. |
+| Chierico | [CH0–CH9g2](Completamento-Chierico.md) conclusi. Verificati classe, libro, danni dei dodici domini, PHB, Xanathar, Ordine nella console PG, Pace e Crepuscolo fino alla Benedizione. Prossimo lotto CH9h, Passi nella Notte. |
 | Druido | Verificare Forma Selvatica, circoli e recuperi. |
 | Stregone | Verificare conversioni di slot e varianti di Metamagia al lancio. |
 | Mago | Verificare libro, scuole, Portento e Recupero Arcano. |
@@ -28,6 +28,8 @@ Confrontare il catalogo con PHB 2014, Xanathar e Tasha distinguendo opzioni, ver
 Le righe indicano da dove partire. Per ciascuna classe estendere il controllo a tutti i suoi privilegi e sottoclassi.
 
 ## Dubbi da risolvere insieme a fine revisione
+
+- **Chierico, CH9g2 · Benedizione Vigile.** Il tracker riceve anche correzioni di iniziativa senza tiro. Si può consumare il vantaggio al primo cambio di valore, chiedere conferma o chiudere l’effetto dal comando esistente dopo il tiro fisico. Raccomando la chiusura manuale. Evita richieste nelle correzioni e il consumo prematuro, ma il GM deve ricordare la rimozione.
 
 - **Chierico, CH9f · Legame Protettivo.** Lo spazio libero per il teletrasporto e l’ordine delle resistenze possono cambiare l’esito. Si potrebbe aprire un selettore di casella o far spostare la pedina al DM, trasferire il danno già ridotto sul protetto o usare le difese del protettore. Raccomando lo spostamento al tavolo e le difese di chi prende il danno dopo il TS originario. Il DM conferma che il salto sia possibile prima di usare la reazione. Si evita una seconda finestra e la stessa resistenza si applica una volta.
 

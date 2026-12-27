@@ -69,7 +69,6 @@ const REFERENCE_IDS = [
   "chierico-aumento-dei-punteggi-di-caratteristica",
   "chierico-distruggere-non-morti",
   "chierico-dominio-del-crepuscolo-competenze-bonus",
-  VIGILANT_BLESSING,
   "chierico-dominio-del-crepuscolo-colpo-divino",
   "chierico-dominio-del-crepuscolo-sudario-del-crepuscolo",
 ];

@@ -92,7 +92,7 @@ Suddividere i lotti in parti verificabili quando una meccanica coinvolge più fl
 | CH9e | Completato | Pace. Balsamo della Pace, movimento e cure. |
 | CH9f | Completato | Pace. Legame Protettivo e resistenza del Legame Espansivo. |
 | CH9g | Completato | Crepuscolo. Scurovisione personale e condivisa. |
-| CH9g2 | Aperto | Crepuscolo. Benedizione Vigile e tiro di iniziativa. |
+| CH9g2 | Completato | Crepuscolo. Benedizione Vigile e tiro di iniziativa. |
 | CH9h | Aperto | Crepuscolo. Santuario, variante del tavolo, volo e copertura. |
 | CH9i | Aperto | Ordine. Controllo dei colpi alleati fuori dalla console PG. |
 | CH10 | Aperto | Audit trasversale dei domini, opzioni, importazione, riposi e dubbi residui. |
@@ -394,3 +394,9 @@ La reazione è di un altro partecipante allo stesso legame. Controlla origine, i
 La scurovisione personale arriva a 90 m. Condividi concede la stessa portata per un’ora alle creature consenzienti visibili entro 3 m scelte dal giocatore, fino al modificatore di Saggezza con minimo uno. Una sola azione per il gruppo. Dopo l’uso gratuito giornaliero il selettore esistente propone gli slot disponibili, compresi quelli del Patto. Annulla ripristina risorse e destinatari.
 
 [Prove di Occhi della Notte](../../test/clericNight.test.js), suite e build delle due versioni. Nel VTT verificati dalla scheda la condivisione, la durata, il consumo gratuito e l’azione. Il controllo dei rinvii ha segnalato un passaggio superfluo alla scheda. Ora anche la console usa la selezione del gruppo e, dopo l’uso gratuito, lo slot scelto.
+
+## CH9g2 · Benedizione Vigile
+
+Un’azione per toccare una sola creatura entro 1,5 m, anche se stessi. La benedizione successiva sostituisce la precedente. Il giocatore tira l’iniziativa con vantaggio al tavolo e il GM conclude l’effetto dopo il tiro. Un ritocco del valore nel tracker non consuma il beneficio. Annulla ripristina il destinatario precedente.
+
+[Prove di Benedizione Vigile](../../test/clericNight.test.js), suite e build delle due versioni. Nel VTT verificati l’azione e il trasferimento del beneficio dalla scheda alla creatura selezionata.

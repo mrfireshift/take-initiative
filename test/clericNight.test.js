@@ -20,6 +20,31 @@ const eyes=(targetIds,slotLevel,slotPact=false)=>activateClassFeature({sourceId:
 const undo=async()=>history.undoHistoryThrough((await history.getHistoryEntries()).at(-1).id,{sceneEpoch:currentSceneEpoch()});
 const senses=id=>effectSenses(items.find(i=>i.id===id)).darkvision;
 const uses=key=>meta("c").classFeatureState?.resources?.[key]?.current;
+test("CH9g2 · Benedizione Vigile a contatto, una sola alla volta, nessun cambio all’iniziativa",async()=>{
+  const {VIGILANT_BLESSING}=await import("../src/clericOptions.js");
+  const bless=(...targetIds)=>activateClassFeature({sourceId:"c",featureId:VIGILANT_BLESSING,targetIds});
+  const blessing=id=>meta(id).conditions?.instances?.find(i=>i.effectId===VIGILANT_BLESSING && i.active!==false);
+  await setup();
+  meta("a").initiative=12;
+  await assert.rejects(bless("a","b"));
+  await assert.rejects(bless("scomparso"));
+  const {instance}=await bless("a");
+  assert.equal(blessing("a").expiry.mode,"manual");
+  assert.equal(blessing("a").parentEffectId,instance.instanceId);
+  assert.equal(meta("a").initiative,12);
+  await assert.rejects(bless("c"),/azione/i);
+  await turn(2);
+  await bless("c");
+  assert.ok(blessing("c") && !blessing("a"));
+  await undo();
+  assert.ok(!blessing("c") && blessing("a"));
+  assert.equal(meta("a").initiative,12);
+  const a=items.find(i=>i.id==="b");
+  a.position.x=1600;
+  await assert.rejects(bless("b"));
+  assert.ok(blessing("a"));
+});
+
 test("CH9g · scurovisione personale, Saggezza, un solo uso, slot e Annulla",async()=>{
   await setup();
   assert.equal(characterSenses(card).darkvision,90);
