@@ -59,7 +59,8 @@ export function retaliationDamage(wards,item,amount,defense) {
     ...(remaining<amount ? {wardAbsorbed:amount-remaining} : {})};
 }
 
-export const retaliationWardText=row=>row?.wardAbsorbed ? " · Interdizione −"+row.wardAbsorbed : "";
+export const wardAbsorptionText=ward=>ward?.absorbed ? " · Interdizione −"+ward.absorbed : "";
+export const retaliationWardText=row=>wardAbsorptionText({absorbed:row?.wardAbsorbed});
 
 // The recipient of Protective Bond takes the original components. The caller
 // applies its own defenses (including Expansive Bond) to the remainder.

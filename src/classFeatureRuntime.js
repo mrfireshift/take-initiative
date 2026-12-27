@@ -1,6 +1,7 @@
 import { GAZE, renewalState, pushAway } from "./warlockCombat.js";
 import { warlockPact } from "./warlockPact.js";
 import { STROKE, strokeCheck } from "./rogueLuck.js";
+import { absorbWard, wardAbsorptionText } from "./wizardWardDamage.js";
 import { PROTECT, INVEST, REBUKE, pactIntervention } from "./warlockLinks.js";
 import { camouflagePill } from "./rangerCamouflage.js";
 import { unsettlingBlocker } from "./bardInspiration.js";
@@ -3353,9 +3354,12 @@ export async function resolveStormFury(sourceId,targetId,choice,save,instanceId)
     const hp=target.metadata?.[META_KEY];
     if (!Number.isFinite(hp?.hp) || !(hp.hpMax>0)) throw classFeatureError("hp-invalid");
     const {level}=stormStats(card,choice);
-    const value=componentDamageAfterDefense(Math.floor(level/2),"full",damageDefenseFor(damageDefensesForItem(target,META_KEY),"fire"));
+    const incoming=Math.floor(level/2);
+    const ward=absorbWard(target,incoming);
+    if (ward) operations.push(ward.operation);
+    const value=componentDamageAfterDefense(ward?.remaining ?? incoming,"full",damageDefenseFor(damageDefensesForItem(target,META_KEY),"fire"));
     const change=calculateQuickHPChange({value,hp:hp.hp,hpMax:hp.hpMax,tempHp:hp.tempHp,deathSaveDamage:takesDeathSaveDamage(hp)});
-    effect=value+" danni da fuoco";
+    effect=value+(value===1?" danno da fuoco":" danni da fuoco")+wardAbsorptionText(ward);
     if (change.changed) operations.push({type:"hp:set",updates:[{itemId:targetId,hp:change.afterHP,hpMax:change.hpMax,
       tempHp:change.afterTempHp,hpIntent:{mode:"damage",amount:value,eventId},
       expectedHP:metadataFieldExpectation(hp,"hp"),expectedHPMax:metadataFieldExpectation(hp,"hpMax")}]});
@@ -3855,8 +3859,9 @@ export async function unarmedGrapple({sourceId,targetIds,value}) {
   const meta=target?.metadata?.[META_KEY] || {};
   if (!target || !conditionInstancesForMeta(meta).some(c=>c.active!==false && c.sourceId===sourceId && (c.condition || c.name)==="Afferrato"))
     throw new Error("Scegli una creatura afferrata da te.");
-  const amount=componentDamageAfterDefense(value,"full",damageDefenseFor(damageDefensesForItem(target,META_KEY),"bludgeoning"));
-  const operations=[];
+  const ward=absorbWard(target,value);
+  const amount=componentDamageAfterDefense(ward?.remaining ?? value,"full",damageDefenseFor(damageDefensesForItem(target,META_KEY),"bludgeoning"));
+  const operations=ward?[ward.operation]:[];
   if (amount) {
     if (!Number.isFinite(meta.hp) || !(meta.hpMax>0)) throw classFeatureError("hp-invalid");
     const change=calculateQuickHPChange({mode:"damage",value:amount,hp:meta.hp,hpMax:meta.hpMax,tempHp:meta.tempHp});
@@ -3866,7 +3871,7 @@ export async function unarmedGrapple({sourceId,targetIds,value}) {
   }
   const metadataPatches=[{id:sourceId,fields:{pcAttackState:{mode:"set",expected:metadataFieldExpectation(sourceMeta,"pcAttackState"),
     value:{...prior,version:1,turnActions:{...actions,grappleDamage:true}}}}}];
-  requireAppliedEffectsMutation(await runEffectsMutation(operations,{sceneEpoch,kind:"class-feature",label:"Danno della presa",targetIds:ids,metadataPatches}));
+  requireAppliedEffectsMutation(await runEffectsMutation(operations,{sceneEpoch,kind:"class-feature",label:"Danno della presa"+wardAbsorptionText(ward),targetIds:ids,metadataPatches}));
   await refreshConditionLabels(ids);
   return amount;
 }
@@ -3882,7 +3887,10 @@ export async function sunShieldReaction(sourceId,targetId) {
     conditions:source.metadata[META_KEY].conditions,initiativeState:turn});
   if (reaction.alreadyUsed) throw new Error(reaction.message);
   const operations = [...reaction.operations];
-  const amount = componentDamageAfterDefense(Math.max(0,5+wis),"full",damageDefenseFor(damageDefensesForItem(target,META_KEY),"radiant"));
+  const incoming=Math.max(0,5+wis);
+  const ward=absorbWard(target,incoming);
+  if (ward) operations.push(ward.operation);
+  const amount = componentDamageAfterDefense(ward?.remaining ?? incoming,"full",damageDefenseFor(damageDefensesForItem(target,META_KEY),"radiant"));
   if (amount) {
     if (!Number.isFinite(meta.hp) || !(meta.hpMax>0)) throw classFeatureError("hp-invalid");
     const change = calculateQuickHPChange({mode:"damage",value:amount,hp:meta.hp,hpMax:meta.hpMax,tempHp:meta.tempHp});
@@ -3890,7 +3898,7 @@ export async function sunShieldReaction(sourceId,targetId) {
       hpIntent:{mode:"damage",amount,eventId:classFeatureStateOperationId("sun")},
       expectedHP:metadataFieldExpectation(meta,"hp"),expectedHPMax:metadataFieldExpectation(meta,"hpMax")}]});
   }
-  if (operations.length) requireAppliedEffectsMutation(await runEffectsMutation(operations,options));
+  if (operations.length) requireAppliedEffectsMutation(await runEffectsMutation(operations,{...options,label:options.label+wardAbsorptionText(ward)}));
   await refreshConditionLabels(options.targetIds);
   return amount;
 }
@@ -3954,10 +3962,11 @@ export async function resolvePactIntervention({ sourceId, featureId, damage, met
     if (dpi > 0 && scale?.parsed?.multiplier > 0) distance = reactionDistanceFunction({ dpi,scale })(source,target);
     if (meters) move = pushAway({ source:wearer,target,meters,dpi,scale });
   }
-  const { mode,amount } = pactIntervention({ featureId,pact,targetId,hp:meta.hp,damage,distance,
+  const ward=absorbWard(target,featureId===REBUKE ? pact.limit : featureId===INVEST && Number.isSafeInteger(damage) ? damage : 0);
+  const { mode,amount } = pactIntervention({ featureId,pact,targetId,hp:meta.hp,damage,distance,ward,
     defenses:featureId === REBUKE ? damageDefensesForItem(target,META_KEY) : undefined });
   const eventId = attackInstanceId ? [attackInstanceId,"pact",featureId,sourceId,targetId].join(":") : classFeatureStateOperationId("pact");
-  const operations = [];
+  const operations = ward ? [ward.operation] : [];
   if (featureId === PROTECT) {
     operations.push({ type:"class-feature:adjust-resource", sourceId, operationId:eventId,
       pool:CLASS_FEATURE_RESOURCE_POOL_BY_ID.get(feature.resourceCosts[0].poolId), characterBuild:profile.characterBuild,
@@ -3984,7 +3993,7 @@ export async function resolvePactIntervention({ sourceId, featureId, damage, met
   if (!isCurrentSceneEpoch(sceneEpoch)) throw new Error("Scena cambiata. Riapri la scheda.");
   if (!operations.length && !move) return;
   const mutation = await runEffectsMutation(operations, {
-    kind:"class-feature", label:feature.name, targetIds:itemIds, sceneEpoch, commandId:eventId,
+    kind:"class-feature", label:feature.name+wardAbsorptionText(ward), targetIds:itemIds, sceneEpoch, commandId:eventId,
     metadataPatches:[{id:sourceId,fields:{
       initiativeCard:{mode:"assert",expected:metadataFieldExpectation(sourceMeta,"initiativeCard")},
       conditions:{mode:"assert",expected:metadataFieldExpectation(sourceMeta,"conditions")}}},

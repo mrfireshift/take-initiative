@@ -211,6 +211,14 @@ Le [prove sulle difese](../../test/spellDamageDefense.test.js) includono resiste
 
 Superate entrambe le build, 1.902 prove mirate e 79 controlli specifici. Due verifiche dei testi privati sono state saltate per l’assenza delle fonti. Nel VTT 23 controlli prima e 23 dopo, ripetuti dopo aver allineato il testo dell’assorbimento a quello dei danni.
 
+## MG4b15 · Ritorsioni manuali e danni diretti
+
+Il comando della console per Armatura di Agathys e Scudo di Fuoco mostra il danno effettivo e la parte assorbita. Per i danni diretti di Scudo Solare, Castigo del Talismano, presa e Tempesta Furibonda si applica lo stesso [ordine delle difese](https://www.dndbeyond.com/sources/dnd/sac/sage-advice-compendium). Se la riserva copre tutto, il comando registra ugualmente la spesa e l’eventuale reazione. Il [Palmo Tremante](https://dnd5e.wikidot.com/monk:open-hand) consuma la riserva solo per il danno necrotico sul tiro riuscito. L’azzeramento dei PF sul fallimento e la fine volontaria delle vibrazioni non la consumano.
+
+Le [prove della scheda e delle ritorsioni](../../test/wizardWardFeatures.test.js) verificano anche i PF temporanei e Annulla. I casi di [Palmo Tremante](../../test/pcAttackActivations.test.js) e [Tempesta Furibonda](../../test/speciesHpTraitsIntegration.test.js) controllano i diversi esiti del tiro. Nel VTT un Abiuratore con 2 punti di protezione e resistenza al freddo riceve 10 danni da Armatura di Agathys. Perde 4 PF anziché 5. Annulla ripristina i suoi 20 PF e i 2 punti della riserva, senza modificare i PF temporanei del Warlock.
+
+Superate entrambe le build, 124 verifiche specifiche e 3.644 prove mirate. In questo secondo gruppo tre prove riservate al VTT e due sui testi privati sono state saltate. Nel VTT 11 verifiche prima e 11 dopo, compreso Annulla.
+
 ## Piano
 
 | Lotto | Consegna e criterio di verifica |
@@ -219,7 +227,7 @@ Superate entrambe le build, 1.902 prove mirate e 79 controlli specifici. Due ver
 | MG1 | Recupero Arcano verificato nella scheda e nel riposo di gruppo. Il contatore non si spende dalla console Attacchi. |
 | MG2 | Libro e rituali verificati in MG2a, Formule per Trucchetti in MG2b, Maestria e Incantesimi Personali in MG2c, compresi multiclasse, reazioni e riposi. |
 | MG3 | Portento, Portento Superiore e Terzo Occhio verificati in MG3a. Divinazione Esperta verificata in MG3b. |
-| MG4 | Abiurazione Migliorata verificata in MG4a. Creazione, ricarica e riposo verificati in MG4b. Assorbimento nella console Effetti verificato in MG4b2. Attacchi singoli e aree della console Attacchi verificati in MG4b3. Console Boss verificata in MG4b4. Dardo Incantato verificato in MG4b5. Danni ordinari del pannello verificati in MG4b6. Colpo ed esplosione verificati in MG4b7. Spruzzo Prismatico verificato in MG4b8. Muro Prismatico verificato in MG4b9. Attacchi ripetuti, azioni degli incantesimi attivi e punizioni verificati in MG4b10. Vincolo di Interdizione verificato in MG4b11. Reazioni di trasferimento verificate in MG4b12. Ritorsioni verificate in MG4b13. Promemoria di turno e di zona verificati in MG4b14. Restano le capacità con danno diretto, gli altri effetti successivi, Interdizione Proiettata e Resistenza agli Incantesimi. Provare assorbimento, eccedenza, alleato, concentrazione e annullamento senza alterare la sincronizzazione dei PF. |
+| MG4 | Abiurazione Migliorata verificata in MG4a. Creazione, ricarica e riposo verificati in MG4b. Assorbimento nella console Effetti verificato in MG4b2. Attacchi singoli e aree della console Attacchi verificati in MG4b3. Console Boss verificata in MG4b4. Dardo Incantato verificato in MG4b5. Danni ordinari del pannello verificati in MG4b6. Colpo ed esplosione verificati in MG4b7. Spruzzo Prismatico verificato in MG4b8. Muro Prismatico verificato in MG4b9. Attacchi ripetuti, azioni degli incantesimi attivi e punizioni verificati in MG4b10. Vincolo di Interdizione verificato in MG4b11. Reazioni di trasferimento verificate in MG4b12. Ritorsioni verificate in MG4b13. Promemoria di turno e di zona verificati in MG4b14. Danni diretti e ritorsioni manuali verificati in MG4b15. Restano i danni di gruppo, gli altri effetti successivi, Interdizione Proiettata e Resistenza agli Incantesimi. Provare assorbimento, eccedenza, alleato, concentrazione e annullamento senza alterare la sincronizzazione dei PF. |
 | MG5 | Invocazione ed Evocazione. Verificare aree con alleati, danni ripetuti, spostamenti ed evocati. |
 | MG6 | Ammaliamento e Illusione. Verificare bersagli, reazioni e conclusione degli stati. |
 | MG7 | Negromanzia e Trasmutazione. Verificare limiti per turno, creature e portatore della pietra. |

@@ -3165,6 +3165,7 @@ export function buildPcAttackQuiveringPalmMutation({
   if (outcome !== "none" && (!Number.isFinite(targetMeta.hp) || !Number.isFinite(targetMeta.hpMax) || targetMeta.hp < 0 || targetMeta.hpMax < 0))
     throw new Error("Il bersaglio non ha PF canonici validi.");
   const name = getClassFeatureDefinition(PC_ATTACK_QUIVERING_PALM_FEATURE_ID)?.name || "Palmo Tremante";
+  const wards=new Map();
   let damageComponents = [];
   let change = null;
   if (outcome === "failed") {
@@ -3174,7 +3175,7 @@ export function buildPcAttackQuiveringPalmMutation({
   } else if (outcome === "passed") {
     if (!validAmount(amount)) throw new Error("Inserisci i danni necrotici (10d10).");
     damageComponents = defendedComponents([{ id: "c1", type: "necrotic", source: { kind: "class-feature", featureId: PC_ATTACK_QUIVERING_PALM_FEATURE_ID, name } }],
-      { c1: damageAmount(amount) }, "full", targetItem, ignoredDefenses, expectedDefenses,false,{source:sourceItem});
+      { c1: damageAmount(amount) }, "full", targetItem, ignoredDefenses, expectedDefenses,false,{source:sourceItem,wards});
     change = calculateQuickHPChange({ value: damageComponents.reduce((sum, component) => sum + component.amount, 0), hp: targetMeta.hp, hpMax: targetMeta.hpMax, tempHp: targetMeta.tempHp,
       deathSaveDamage: takesDeathSaveDamage(targetMeta) });
   }
@@ -3191,6 +3192,7 @@ export function buildPcAttackQuiveringPalmMutation({
     actor: { id: sourceItem.id, tokenId: sourceItem.id, name: sourceName, role: "attacker" },
     cause: { kind: PC_ATTACK_HISTORY_KIND, actionName: name, attackInstanceId, featureId: PC_ATTACK_QUIVERING_PALM_FEATURE_ID },
     action: { id: PC_ATTACK_QUIVERING_PALM_FEATURE_ID, label: name },
+    ...(wards.size ? {damageReactions:wardRecords(wards)} : {}),
     quiveringPalm: { outcome, dice: palm.dice, ...(palm.dc ? { dc: palm.dc } : {}) },
     ...(outcome !== "none" ? { save: { ability: "con", outcome, ...(palm.dc ? { dc: palm.dc } : {}) } } : {}),
     ...(turn ? { turn } : {}),
@@ -3203,7 +3205,7 @@ export function buildPcAttackQuiveringPalmMutation({
     operations: [...(change?.changed ? [{ type: "hp:set", updates: [{ itemId: targetItem.id, hp: change.afterHP, hpMax: change.hpMax, tempHp: change.afterTempHp,
       hpIntent: { mode: "damage", amount: change.requested, eventId: attackInstanceId },
       expectedHP: bossMetadataSnapshot(targetMeta, "hp"), expectedHPMax: bossMetadataSnapshot(targetMeta, "hpMax") }] }] : []),
-    { type: "condition:remove-instances", removals: [{ itemId: targetItem.id, instanceId: palm.instanceId }] }],
+    ...wardOperations(wards), { type: "condition:remove-instances", removals: [{ itemId: targetItem.id, instanceId: palm.instanceId }] }],
     options: {
       commandId: attackInstanceId, correlationId: attackInstanceId, sourceId: sourceItem.id, targetIds: [targetItem.id],
       kind: PC_ATTACK_HISTORY_KIND, label,
@@ -3213,9 +3215,10 @@ export function buildPcAttackQuiveringPalmMutation({
           ...(deactivation.changed ? { [CLASS_FEATURE_STATE_FIELD]: { value: deactivation.state,
             expected: bossMetadataSnapshot(sourceMeta, CLASS_FEATURE_STATE_FIELD) } } : {}),
         } },
-        ...(outcome === "passed" && change?.changed ? [targetProfileAssert(targetItem)] : []),
+        ...(outcome === "passed" && (change?.changed || wards.size) ? [targetProfileAssert(targetItem)] : []),
       ],
-      history: { kind: PC_ATTACK_HISTORY_KIND, label, payload: { causality, damageComponents: structuredClone(damageComponents) } },
+      history: { kind: PC_ATTACK_HISTORY_KIND, label, payload: { causality, damageComponents: structuredClone(damageComponents),
+        ...(wards.size ? {damageReactions:wardRecords(wards)} : {}) } },
     },
   };
 }

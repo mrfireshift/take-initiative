@@ -395,6 +395,14 @@ test("Quivering Palm: the vibrations on a hit (3 Ki), then ending them apart: 0 
   const defenses = { resistances: ["necrotic"], immunities: [], vulnerabilities: [] };
   const passed = end("passed", { amount: 50, targetItem: vibrating({ initiativeCard: { damageDefenses: defenses } }), expectedDefenses: defenses });
   assert.deepEqual([passed.damageComponents[0].amount, passed.change.afterHP], [25, 15]);
+  const abjurer=vibrating({initiativeCard:{damageDefenses:defenses,characterBuild:[
+    {classId:"mago",level:9,subclassId:"mago-scuola-di-abiurazione"}],abilityModifiers:{int:4}},
+    classFeatureState:{resources:{"mago-interdizione-arcana-pf":{current:12,maximum:22}}}});
+  const warded=outcome=>end(outcome,{amount:50,targetItem:abjurer,expectedDefenses:defenses});
+  assert.equal(warded("passed").change.afterHP,21);
+  assert.equal(warded("passed").operations.find(op=>op.type==="class-feature:adjust-resource")?.adjustment.current,0);
+  assert.equal(warded("failed").change.afterHP,0);
+  for(const outcome of ["failed","none"]) assert.ok(!warded(outcome).operations.some(op=>op.type==="class-feature:adjust-resource"));
   const none = end("none");
   assert.equal(none.change, null);
   assert.deepEqual(none.operations.map((operation) => operation.type), ["condition:remove-instances"]);

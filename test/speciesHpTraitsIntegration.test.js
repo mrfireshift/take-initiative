@@ -497,6 +497,23 @@ const furious=async choice=>{
   metaOf("herald").initiativeCard.enabledClassFeatureIds.push(furyId);
   return entry;
 };
+test("MG4b15 · Tempesta Furibonda applica il fuoco all’Interdizione prima della resistenza",async()=>{
+  await furious("deserto");
+  const target=metaOf("near");
+  target.initiativeCard={characterBuild:[{classId:"mago",level:9,subclassId:"mago-scuola-di-abiurazione"}],
+    abilityModifiers:{int:4},damageDefenses:{resistances:["fire"]}};
+  const ward="mago-interdizione-arcana-pf";
+  target.classFeatureState={resources:{[ward]:{current:3,maximum:22}}};
+  scene.metadata[STATE_KEY].current=1;
+  await classFeatureRuntime.resolveStormFury("herald","near","deserto","failed");
+  assert.equal(metaOf("near").hp,18);
+  assert.equal(metaOf("near").classFeatureState.resources[ward].current,0);
+  await history.undoHistoryThrough((await waitForHistoryCount(3)).at(-1).id,{sceneEpoch:currentSceneEpoch()});
+  assert.equal(metaOf("near").hp,20);
+  assert.equal(metaOf("near").classFeatureState.resources[ward].current,3);
+  assert.ok(!conditionNames("herald").includes("Reazione usata"));
+});
+
 test("BA7b3 · Deserto spende una reazione, dimezza per resistenza al fuoco e Annulla ripristina i PF",async()=>{
   await furious("deserto");
   metaOf("near").initiativeCard.damageDefenses={resistances:["fire"]};

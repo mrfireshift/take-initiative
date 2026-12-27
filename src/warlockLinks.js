@@ -13,7 +13,7 @@ export function signed(data, field, id, limit) {
 }
 
 // The GM confirms the triggering event. Never infer identity from display names.
-export function pactIntervention({ featureId, pact, targetId, hp, damage, distance, defenses }) {
+export function pactIntervention({ featureId, pact, targetId, hp, damage, distance, defenses, ward }) {
   const { data, limit } = pact;
   if (featureId === PROTECT) {
     if (!signed(data,"protected",targetId,limit)) throw new Error("Seleziona un firmatario collegato alla pagina del Dono.");
@@ -23,10 +23,10 @@ export function pactIntervention({ featureId, pact, targetId, hp, damage, distan
   if (featureId === INVEST) {
     if (!signed(data,"familiar",targetId,limit)) throw new Error("Seleziona il famiglio collegato.");
     if (!Number.isSafeInteger(damage) || damage <= 0) throw new Error("Inserisci il danno intero prima della resistenza.");
-    return { mode:"damage", amount:Math.floor(damage / 2) };
+    return { mode:"damage", amount:Math.floor((ward?.remaining ?? damage) / 2) };
   }
   if (featureId !== REBUKE) throw new Error("Supplica non valida.");
   if (!signed(data,"wearer",data.links?.find(l=>l.field==="wearer")?.id,limit)) throw new Error("Collega il portatore in Modifica → Incantesimi.");
   if (!Number.isFinite(distance) || distance > 9) throw new Error("L’attaccante deve essere entro 9 m dal warlock.");
-  return { mode:"damage", amount:componentDamageAfterDefense(limit,"full",damageDefenseFor(defenses,"psychic")) };
+  return { mode:"damage", amount:componentDamageAfterDefense(ward?.remaining ?? limit,"full",damageDefenseFor(defenses,"psychic")) };
 }
