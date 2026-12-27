@@ -1,3 +1,7 @@
+export const DIVINE_MAGIC="stregone-anima-divina-magia-divina";
+export const divineAffinitySpells=Object.freeze({
+  bene:"cure-wounds", male:"inflict-wounds", legge:"bless", caos:"bane", neutralita:"protection-from-evil-and-good",
+});
 export const MAGICAL_GUIDANCE="stregone-guida-magica";
 export const EXTRA_SORCERER="stregone-incantesimi-aggiuntivi";
 export const SORCERER_VERSATILITY="stregone-versatilita-stregonesca";
@@ -23,6 +27,10 @@ export const BOMBARDMENT="stregone-magia-selvaggia-bombardamento-magico";
 export const BOMBARDMENT_NOTE="Un dado al massimo? Ritiralo e somma il risultato una volta per turno.";
 export const BEND_LUCK="stregone-magia-selvaggia-piegare-la-fortuna";
 export const DRAGON_PRESENCE="stregone-discendenza-draconica-presenza-draconica";
+export const EMPOWERED_HEALING="stregone-anima-divina-guarigione-potenziata";
+export const FAVORED="stregone-anima-divina-prescelto-dagli-dei";
+export const UNEARTHLY_RECOVERY="stregone-anima-divina-recupero-ultraterreno";
+export const DIVINE_WINGS="stregone-anima-divina-ali-ultraterrene";
 export const DRAGON_WINGS="stregone-discendenza-draconica-ali-di-drago";
 export const RESILIENCE="stregone-discendenza-draconica-resilienza-draconica";
 export const ANCESTOR="stregone-discendenza-draconica-antenato-draconico";
@@ -56,6 +64,10 @@ export function sorcererFeature(feature) {
       effectPlan:presence(feature.effectPlan),
       choiceOptions:feature.choiceOptions.map(option=>({...option,effectPlan:presence(option.effectPlan)}))};
   }
+  if (feature.id===FAVORED) return {...feature,description:"Dopo un tiro salvezza fallito o un attacco mancato, aggiungi 2d4 al tiro. Recuperi l’uso al termine di un riposo breve o lungo."};
+  if (feature.id===EMPOWERED_HEALING) return {...feature,description:"Una volta per turno, se tu o un alleato entro 1,5 m tirate i dadi di cura di un incantesimo, puoi spendere 1 punto stregoneria per ritirare una volta i dadi che scegli."};
+  if (feature.id===UNEARTHLY_RECOVERY) return {...feature,description:"Quando hai meno di metà dei PF massimi, puoi usare un’azione bonus per recuperarne metà. Recuperi l’uso al termine di un riposo lungo."};
+  if (feature.id===DIVINE_WINGS) return {...feature,description:"Con un’azione bonus puoi spiegare o congedare le ali. Voli a 9 m finché non diventi incapacitato, muori o le congedi."};
   if (feature.id===DRAGON_WINGS) return {...feature,description:"Nel tuo turno puoi usare un’azione bonus per spiegare o congedare le ali. Voli alla tua velocità attuale. Se indossi un’armatura, deve essere adattata alle ali."};
   if (feature.id===RESILIENCE) return {...feature,description:"Aggiungi 1 PF al massimo per ogni livello da Stregone. Senza armatura puoi usare CA 13 + Des al posto di un’altra formula di CA."};
   if (feature.id===ANCESTOR) return {...feature,description:"Il tuo antenato determina il tipo di danno di Affinità Elementale. Conosci il Draconico e raddoppi il bonus di competenza, quando applicabile, nelle prove di Carisma con i draghi."};

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {reset,cleanup,token,meta,sdk,history,items} from "../test-support/sharedHpHarness.js";
+import {reset,cleanup,token,meta,sdk,history,items,apply} from "../test-support/sharedHpHarness.js";
 import {currentSceneEpoch} from "../src/sceneEpoch.js";
 import {ID} from "../src/constants.js";
 import {resolveMovementProfile} from "../src/movementProfileCore.js";
@@ -9,6 +9,48 @@ const {getClassFeatureDefinition}=await import("../src/classFeatureCatalog.js");
 const {pcAttackFeatureForm,pcAttackFeatureRequest}=await import("../src/pcAttackFeatureFormCore.js");
 test.after(cleanup);
 const id="stregone-discendenza-draconica-ali-di-drago",feature=getClassFeatureDefinition(id);
+const divineId="stregone-anima-divina-ali-ultraterrene";
+const divineWings=()=>meta("s").classFeatureState?.instances?.find(i=>i.featureId===divineId);
+const spread=()=>activateClassFeature({sourceId:"s",featureId:divineId});
+async function setupDivine(){
+  const characterBuild=[{classId:"stregone",level:14,subclassId:"stregone-anima-divina"},{classId:"barbaro",level:3}];
+  await reset([token("s",{attitude:"pc",inInitiative:true,initiativeCard:{characterBuild,barbarianEquipment:"heavy"},hp:17,hpMax:31}),token("a")]);
+  await turn();
+}
+test("ST6c · Ali Ultraterrene, bonus per volo e congedo, 9 m anche in armatura",async()=>{
+  await setupDivine();
+  await turn(1,1);
+  await assert.rejects(spread(),/turno/);
+  await turn();
+  await spread();
+  const speed=()=>resolveMovementProfile(12,meta("s").conditions.instances,[],"fly").modes.fly?.speedMeters;
+  assert.equal(speed(),9);
+  assert.equal(bonus(),"divineWings");
+  const feature=getClassFeatureDefinition(divineId);
+  const form=pcAttackFeatureForm(feature,{},{item:items[0],sourceId:"s",card:meta("s").initiativeCard,turnState:state()});
+  assert.match(form.disabledReason,/bonus/);
+  const request=pcAttackFeatureRequest(feature,{kind:"end",instanceId:divineWings().instanceId},{},{sourceId:"s"});
+  assert.equal(request.args[2].voluntary,true);
+  await assert.rejects(deactivateClassFeature(...request.args),/bonus/);
+  await turn(2);
+  await deactivateClassFeature(...request.args);
+  assert.equal(bonus(),"divineWings");
+  assert.ok(!divineWings());
+  await undo();
+  assert.ok(divineWings());
+  assert.equal(speed(),9);
+});
+for (const condition of ["Incapacitato","Stordito","Morto"]) test("ST6c · fine delle Ali Ultraterrene per "+condition,async()=>{
+  await setupDivine();
+  await spread();
+  await turn(2);
+  await apply([{type:"condition:add-instances",instancesByTarget:{s:[{id:"stop",type:"manual",active:true,condition}]}}]);
+  assert.ok(!divineWings());
+  assert.ok(!meta("s").conditions.instances.some(c=>c.effectId===divineId));
+  await assert.rejects(spread(),/incapacitat|morto/i);
+  await undo();
+  assert.ok(divineWings());
+});
 const state=(round=1,current=0)=>({order:["s","a"],round,current});
 const turn=(...args)=>sdk.scene.setMetadata({[ID+"/state"]:state(...args)});
 const undo=async()=>history.undoHistoryThrough((await history.getHistoryEntries()).at(-1).id,{sceneEpoch:currentSceneEpoch()});

@@ -17,7 +17,8 @@ import { astralState } from "./monkAstral.js";
 import { WHISPER_BLADES, whisperBladeBlock } from "./bardWhispers.js";
 import { hawkSpirit } from "./druidSpiritAura.js";
 import { faithfulTrigger } from "./druidFaithful.js";
-import { BEND_LUCK, DRAGON_WINGS } from "./sorcererOptions.js";
+import { unearthlyRecovery, empoweredHealing } from "./sorcererDivine.js";
+import { BEND_LUCK, EMPOWERED_HEALING, FAVORED, UNEARTHLY_RECOVERY, DRAGON_WINGS, DIVINE_WINGS } from "./sorcererOptions.js";
 import { bendLuckBlocker } from "./reactionCandidatesCore.js";
 import { INFEST, FAITHFUL_SUMMONS, HAWK_SPIRIT, SPIRIT_TOTEM, SPREAD } from "./druidOptions.js";
 import { COUNTERCHARM, UNBREAKABLE } from "./bardSongs.js";
@@ -316,11 +317,22 @@ export function pcAttackFeatureForm(feature, state = {}, options = {}) {
   }
   if (feature?.id===BALM && options.item) return balmForm(baseFeatureForm(feature,state,options),options);
   if (feature?.id===MANTLE && options.item) return mantleForm(baseFeatureForm(feature,state,options),options);
-  if (feature?.id===DRAGON_WINGS && options.item) {
+  if (feature?.id===FAVORED) return {...baseFeatureForm(feature,state,options),label:"Aggiungi 2d4"};
+  if (feature?.id===EMPOWERED_HEALING && options.item) {
+    const form=baseFeatureForm(feature,state,options);
+    return {...form,label:"Spendi 1 punto",disabledReason:empoweredHealing(options.item,options.turnState).reason || form.disabledReason || ""};
+  }
+  if (feature?.id===UNEARTHLY_RECOVERY && options.item) {
+    const form=baseFeatureForm(feature,state,options);
+    const {amount,reason}=unearthlyRecovery(options.item,options.turnState);
+    return {...form,label:amount?"Recupera "+amount+" PF · bonus":form.label,
+      disabledReason:reason || form.disabledReason || ""};
+  }
+  if ([DRAGON_WINGS,DIVINE_WINGS].includes(feature?.id) && options.item) {
     const form=baseFeatureForm(feature,state,options);
     return {...form,label:form.instanceId?"Congeda · bonus":"Spiega le ali · bonus",
       disabledReason:astralState(options.item).blocked ? "Sei incapacitato." :
-        monkBonusPlan(options.item,options.turnState,DRAGON_WINGS)?.reason || form.disabledReason || ""};
+        monkBonusPlan(options.item,options.turnState,feature.id)?.reason || form.disabledReason || ""};
   }
   if (feature?.id===SPREAD && options.item) {
     const form=baseFeatureForm(feature,state,options);
@@ -708,7 +720,7 @@ export function pcAttackFeatureRequest(feature, form, values = {}, { sourceId = 
       done: create ? `Slot di ${slotLevel}° creato.` : `Slot di ${slotLevel}° convertito in punti.` };
   }
   if ((form.kind === "toggle" && form.instanceId) || form.kind === "end") {
-    return { fn: "deactivateClassFeature", args: [sourceId, form.instanceId, ...(feature.id==="barbaro-ira" || feature.id===SPREAD || feature.id===DRAGON_WINGS || wildForm(feature.id) ? [{voluntary:true}] : [])] };
+    return { fn: "deactivateClassFeature", args: [sourceId, form.instanceId, ...(feature.id==="barbaro-ira" || feature.id===SPREAD || [DRAGON_WINGS,DIVINE_WINGS].includes(feature.id) || wildForm(feature.id) ? [{voluntary:true}] : [])] };
   }
   if (feature.id===SPREAD) return {fn:"activateClassFeature",
     cell:{ruleId:"boss-action-area:teleport:30ft",meters:9,prompt:"Scegli la prima casella del cubo entro 9 m."},

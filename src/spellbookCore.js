@@ -84,10 +84,13 @@ export function sanitizeSpellbook(value) {
     return classBySpell[id]==="bardo" && [6,10,14,18].includes(tier) ? [[id,tier]] : [];
   }));
   const pact = sanitizePact(source.pact);
+  const affinity = spellIdValue(source.divineMagic?.affinity);
+  const spellId = spellIdValue(source.divineMagic?.spellId);
   return {
     spellIds,
     pinnedIds,
     ...(pact ? { pact } : {}),
+    ...(affinity && spellId ? { divineMagic: { affinity, spellId } } : {}),
     ...(Object.keys(bardSecrets).length ? { bardSecrets } : {}),
     ...(unpreparedIds.length ? { unpreparedIds } : {}),
     ...(manualIds.length ? { manualIds } : {}),
@@ -97,7 +100,7 @@ export function sanitizeSpellbook(value) {
 
 export function hasSpellbook(value) {
   const book = sanitizeSpellbook(value);
-  return !!book.pact || book.spellIds.length > 0;
+  return !!book.pact || !!book.divineMagic || book.spellIds.length > 0;
 }
 
 export function spellbookQuickActionId(spellId) {

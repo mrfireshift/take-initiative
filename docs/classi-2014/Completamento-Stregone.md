@@ -101,7 +101,11 @@ L’audit iniziale con `node scripts/audit-class2014.mjs stregone` segnala 35 ve
 | ST5l | Completato | Tempo di lancio e componenti verbali. |
 | ST5m | Completato | Effetti sul prossimo incantesimo. |
 | ST5n | Completato | Distanze e Reincarnazione. Chiusura dei 50 esiti della tabella. |
-| ST6 | Aperto | Anima Divina. |
+| ST6a | Completato | Magia Divina, lista e affinità. |
+| ST6b | Completato | Sostituzione per Magia Divina. |
+| ST6c | Completato | Ali Ultraterrene. |
+| ST6d | Completato | Recupero Ultraterreno. |
+| ST6e | Completato | Guarigione Potenziata e Prescelto dagli Dèi. |
 | ST7 | Aperto | Magia delle Ombre. |
 | ST8 | Aperto | Stregoneria della Tempesta. |
 | ST9 | Aperto | Mente Aberrante e Anima Meccanica, incluse le sostituzioni. |
@@ -558,3 +562,33 @@ Con le bolle rosa del 49–50 il pannello blocca una componente verbale nota. Ce
 Verificati i 50 intervalli della [tabella 2014](https://dnd5e.wikidot.com/sorcerer:wild-magic) con il [piano degli effetti](../../src/wildMagicSurgeCore.js). Oltre ai casi ST5a–m, gli incantesimi aprono il pannello esistente, il 39–40 usa il totale fisico, il 59–60 e il 99–00 ripristinano risorse. Il DM gestisce la vista, le creature evocate sotto il suo controllo, il punto libero dei teletrasporti, il ritorno dal Piano Astrale e gli effetti sugli oggetti. Per il 43–44 il promemoria dura dieci round e il tavolo gestisce la bonus e lo spostamento. Aspetto, età, prove di Percezione e conseguenze narrative restano al tavolo.
 
 [Prove di integrazione](../../test/wildMagicSurgeIntegration.test.js). 445 test mirati superati e due build riuscite. VTT 14/14 prima e 15/15 dopo. Il 95–96 prima colpiva tutte e tre le pedine, compresa quella lontana. Ora blocca la selezione, consente la correzione senza ritirare il d100 e coinvolge solo Alessia e Bruno. Controllate le tre schede multiclasse e la finestra dell’Impulso.
+
+## ST6a · Anima Divina, lista e affinità
+
+Il [libro dello Stregone](../../src/sorcererSpells.js) propone anche trucchetti e incantesimi della lista base del Chierico con Magia Divina attiva. Si usa il livello da Stregone, senza ereditare i privilegi opzionali del Chierico. Le cinque affinità concedono rispettivamente Cura ferite, Infliggi ferite, Benedizione, Anatema e Protezione dal bene e dal male per Bene, Male, Legge, Caos e Neutralità. La [concessione](../../src/subclassSpellsCatalog.js) segue la scelta esistente e non consuma il limite di incantesimi conosciuti, anche se il libro importato conteneva già lo stesso incantesimo. Senza scelta non si presume alcuna affinità.
+
+[Prove di lista e concessioni](../../test/sorcererDivine.test.js). 410 test mirati superati e due build riuscite. VTT 22/22 prima e 24/24 dopo. Verificate le schede Stregone 20, Stregone 2/Warlock 18 e Ladro 11/Mago 9. Bene e Caos mostrano le concessioni nel libro. Dardo tracciante rimane appreso come incantesimo dello Stregone dopo il salvataggio.
+
+## ST6b · Sostituzione per Magia Divina
+
+Dal 2° livello da Stregone, scegliendo nel [libro](../../src/initiative-card-modal.js) un incantesimo di livello accessibile del Chierico si può sostituire la concessione invece di apprenderlo normalmente. La scelta vale soltanto per l’affinità attuale, resta fuori dal conteggio e si può tornare alla concessione iniziale. Si controllano anche gli import e la riduzione di livello. La progressione di livello viene dichiarata al tavolo. Si conservano eventuali copie di un’altra classe, quelle manuali e quelle di origine incerta nei multiclasse.
+
+[Prove di sostituzione](../../test/sorcererDivine.test.js). 572 test mirati, due build riuscite e VTT 23/23 prima e 25/25 dopo. Bruno, Stregone 2/Warlock 18, sostituisce Anatema con Dardo tracciante. Verificati anteprima, salvataggio con lista ordinaria vuota e riapertura. La scelta è assente per i trucchetti e per le altre classi.
+
+## ST6c · Ali Ultraterrene
+
+Dal 14° la scheda e la console Attacchi offrono attivazione e congedo volontario con la stessa azione bonus delle altre capacità. Restano il volo di 9 m indipendente dal passo, anche in armatura, e la correzione del DM senza addebito. Incapacitazione, stordimento e morte tolgono il volo e l’istanza attiva insieme. Le Ali di Drago mantengono le proprie regole.
+
+[Prove di ali e turni](../../test/sorcererWings.test.js). 705 test mirati, entrambe le build e VTT 14/14 prima e 18/18 dopo. Verificati il pulsante fuori turno, il congedo al turno successivo, il ripristino con Annulla e tre schede multiclasse di livello 20.
+
+## ST6d · Recupero Ultraterreno
+
+Al 18° [Recupero Ultraterreno](../../src/sorcererDivine.js) verifica i PF attuali e massimi, la capacità di agire e l’azione bonus. Sotto metà dei PF massimi restituisce metà del massimo arrotondata per difetto, con un uso per riposo lungo. Cura, bonus e risorsa sono nello stesso comando. La scheda offre il valore effettivo, la console Attacchi usa le stesse verifiche.
+
+[Prove di cura, soglia e riposi](../../test/sorcererRecovery.test.js). 802 test mirati superati e due build riuscite. VTT 11/11 prima e 17/17 dopo. Da 10 su 21 si passa a 20 su 21, i 3 PF temporanei restano e Annulla ripristina anche la bonus e l’uso. Con 10 su 20 la cura non è disponibile. Verificate le descrizioni delle Ali e del Recupero e le schede multiclasse.
+
+## ST6e · Guarigione Potenziata e Prescelto dagli Dèi
+
+Il DM conferma al tavolo l’incantesimo di cura e l’eventuale alleato entro 1,5 m. [Guarigione Potenziata](../../src/sorcererDivine.js) richiede un punto, vieta l’uso in caso di incapacità e registra un solo rilancio per turno in iniziativa, anche nel turno di altri. La cura si risolve una volta sola col totale definitivo dei dadi fisici. Prescelto dagli Dèi ricorda i 2d4 dopo un attacco mancato o un TS fallito e registra un uso per riposo breve o lungo.
+
+[Prove di innesco e recupero](../../test/sorcererDivineTriggers.test.js). 771 test mirati, entrambe le build e VTT 11/11 prima e 17/17 dopo. Controllati costo, nessuna variazione autonoma dei PF, limite per turno, disponibilità fuori turno, Annulla e assenza di controlli sulle altre classi.

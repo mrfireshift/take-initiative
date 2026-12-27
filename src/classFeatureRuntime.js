@@ -61,7 +61,8 @@ import { wildfireOrderPlan, dancingOrderPlan, classActionTurn, arcaneChargeTurn,
 import { KI_POOL } from "./monkCore.js";
 import { PANACHE, panacheContest, panacheChoice } from "./roguePanache.js";
 import { SOUL_POWER, SOUL_DICE, SOUL_RECOVER, KNACK, psiBoost, PSYCHIC_WHISPERS, VEIL, soulPowerUse, PSI_TELEPORT, psychicDestination } from "./soulknife.js";
-import { BEND_LUCK, DRAGON_WINGS, DRAGON_PRESENCE } from "./sorcererOptions.js";
+import { unearthlyRecovery, empoweredHealing } from "./sorcererDivine.js";
+import { BEND_LUCK, EMPOWERED_HEALING, UNEARTHLY_RECOVERY, DIVINE_WINGS, DRAGON_WINGS, DRAGON_PRESENCE } from "./sorcererOptions.js";
 import { GHOST_WALK, ghostPayment, COMPANION, TRINKETS, soulTrinkets, updateTrinkets } from "./phantom.js";
 import { ELEGANT, EYE } from "./rogueOptions.js";
 import { STUDY, studyContest, replaceStudy } from "./rogueInquisitive.js";
@@ -5078,8 +5079,9 @@ export async function activateClassFeature({
   }
   const monk = feature.id===EAGLE_SPIRIT ? null : monkBonusPlan(sourceItem, turnState.state, moonBonus ? WILD_SHAPE+"-bonus" : feature.id);
   if (monk?.reason) throw new Error(monk.reason);
+  if ([DIVINE_WINGS,DRAGON_WINGS].includes(feature.id) && astralState(sourceItem).blocked)
+    throw new Error("Non puoi agire mentre sei incapacitato.");
   if (feature.id===DRAGON_WINGS) {
-    if (astralState(sourceItem).blocked) throw new Error("Non puoi agire mentre sei incapacitato.");
     const armored=profile.characterBuild.some(c=>c.classId==="monaco" && profile.monkEquipment==="armor" ||
       (c.classId==="barbaro" || c.subclassId==="chierico-dominio-della-forgia") && ["armor","heavy"].includes(profile.barbarianEquipment));
     if (armored && !await askGame(OBR,{actorId:sourceId,current:()=>isCurrentSceneEpoch(originEpoch),
@@ -5096,11 +5098,13 @@ export async function activateClassFeature({
   if (feature.id==="barbaro-ira" && monk && getEnabledClassFeatures(profile).some(f=>f.id===POUNCE))
     monk.next.instinctivePounce=true;
   if (feature.id===BOND && monk) monk.next.bondedWeaponId=weaponId;
-  if (monk || maneuver.turnActions) {
+  const rerollPlan=feature.id===EMPOWERED_HEALING ? empoweredHealing(currentById.get(sourceId),turnState.state) : null;
+  if (rerollPlan?.reason) throw new Error(rerollPlan.reason);
+  if (monk || maneuver.turnActions || rerollPlan?.next) {
     const meta = sourceItem.metadata?.[META_KEY] || {};
     metadataPatches[0].fields.pcAttackState = {
       mode:"set", expected:metadataFieldExpectation(meta, "pcAttackState"),
-      value:{...meta.pcAttackState, version:1, ...(monk?{monkTurn:monk.next}:{turnActions:maneuver.turnActions})},
+      value:{...meta.pcAttackState, version:1, ...(monk?{monkTurn:monk.next}:{turnActions:rerollPlan?.next || maneuver.turnActions})},
     };
   }
   const gainedIds = [];
@@ -5283,9 +5287,11 @@ export async function activateClassFeature({
     itemIds.push(...targets.map(t=>t.id));
   }
   activationOperations.unshift(...palm.operations,...(maneuver.operations || []));
-  if (feature.id === WHOLENESS || feature.id === QUICK_HEAL || feature.id===SECOND_WIND) {
+  if (feature.id === WHOLENESS || feature.id === QUICK_HEAL || feature.id===SECOND_WIND || feature.id===UNEARTHLY_RECOVERY) {
     const meta = currentById.get(sourceItem.id)?.metadata?.[META_KEY] || {};
-    const amount = feature.id===SECOND_WIND ? secondWindAmount(profile,value) : feature.id === QUICK_HEAL ? quickHealing(profile,value) : wholenessAmount(profile);
+    const recovery=feature.id===UNEARTHLY_RECOVERY ? unearthlyRecovery(currentById.get(sourceItem.id),turnState.state) : null;
+    if (recovery?.reason) throw new Error(recovery.reason);
+    const amount = recovery ? recovery.amount : feature.id===SECOND_WIND ? secondWindAmount(profile,value) : feature.id === QUICK_HEAL ? quickHealing(profile,value) : wholenessAmount(profile);
     const change = calculateQuickHPChange({mode:QUICK_HP_MODES.HEAL,value:amount,hp:meta.hp,hpMax:meta.hpMax,tempHp:meta.tempHp});
     if (!change.changed) throw new Error("Nessun PF da recuperare.");
     activationOperations.push({type:"hp:set",updates:[{
@@ -5330,7 +5336,7 @@ export async function activateClassFeature({
       ...(endsCamouflage?{camouflageAction:{actor:sourceItem.id,pill:endsCamouflage.id}}:{}),
       ...(command?{sceneMetadataPreconditions:command.checks}:{}),
       ...(lastStand?{sceneMetadataPreconditions:lastStand.sceneMetadataPreconditions}:{}),
-      ...(((usedDie || feature.id===INFEST) && turnState.turnKey) || backlash || stone || reckless || presence || (captureShadow && turnState.turnKey) || actionPatch || (feature.id===TWIST && turnState.turnKey) || ([FORM,HUNT].includes(feature.id) && turnState.turnKey) || (feature.id===PROTECTORS && turnState.turnKey) || (feature.id===WOLF_TRIP && monk) || (autoActivateParentFeatureId && turnState.turnKey) || ([DRAGON_WINGS,SPREAD,SPIRIT_TOTEM,SUMMER_BALM,HARNESS,CLERIC_HARNESS,UNSETTLING,UNBREAKABLE,BARDIC_INSPIRATION_FEATURE_ID,"barbaro-ira",ZEALOUS,AIM,STUDY,ELEGANT,GHOST_WALK,PLANAR,ETHEREAL,PREY,TIDE].includes(feature.id) && monk) ? {sceneMetadataPreconditions:["round","current"].map(field=>({key:STATE_KEY,field,value:turnState.state[field]}))}:{}),
+      ...(((usedDie || feature.id===INFEST || rerollPlan?.next) && turnState.turnKey) || backlash || stone || reckless || presence || (captureShadow && turnState.turnKey) || actionPatch || (feature.id===TWIST && turnState.turnKey) || ([FORM,HUNT].includes(feature.id) && turnState.turnKey) || (feature.id===PROTECTORS && turnState.turnKey) || (feature.id===WOLF_TRIP && monk) || (autoActivateParentFeatureId && turnState.turnKey) || ([UNEARTHLY_RECOVERY,DIVINE_WINGS,DRAGON_WINGS,SPREAD,SPIRIT_TOTEM,SUMMER_BALM,HARNESS,CLERIC_HARNESS,UNSETTLING,UNBREAKABLE,BARDIC_INSPIRATION_FEATURE_ID,"barbaro-ira",ZEALOUS,AIM,STUDY,ELEGANT,GHOST_WALK,PLANAR,ETHEREAL,PREY,TIDE].includes(feature.id) && monk) ? {sceneMetadataPreconditions:["round","current"].map(field=>({key:STATE_KEY,field,value:turnState.state[field]}))}:{}),
       ...(feature.id===SPELL_THIEF && deniedCast?.metamagic ? {sceneMetadataPreconditions:deniedCast.metamagic.checks} : {}),
       targetIds: arrival ? [...new Set([...itemIds,...arrival.ids])] : itemIds,
       metadataPatches,
@@ -5491,9 +5497,9 @@ export async function deactivateClassFeature(sourceId, instanceId, { automatic =
   let bonus = null, turn;
   if (voluntary) {
     const id=removedEntries.find(i=>i.instanceId===instanceId)?.featureId;
-    if (!wildForm(id) && !["barbaro-ira",GHOST_WALK,ETHEREAL,WHISPER_MANTLE,CORONA,SPREAD,DRAGON_WINGS].includes(id)) throw new Error("Capacità non attiva.");
+    if (!wildForm(id) && !["barbaro-ira",GHOST_WALK,ETHEREAL,WHISPER_MANTLE,CORONA,SPREAD,DIVINE_WINGS,DRAGON_WINGS].includes(id)) throw new Error("Capacità non attiva.");
     turn = (await currentTurnState()).state;
-    if ([SPREAD,DRAGON_WINGS].includes(id) && astralState(sourceItem).blocked) throw new Error("Non puoi agire mentre sei incapacitato.");
+    if ([SPREAD,DIVINE_WINGS,DRAGON_WINGS].includes(id) && astralState(sourceItem).blocked) throw new Error("Non puoi agire mentre sei incapacitato.");
     if (wildForm(id)) {
       if (astralState(sourceItem).blocked) throw new Error("Non puoi agire mentre sei incapacitato.");
       bonus=monkBonusPlan(sourceItem,turn,WILD_SHAPE+"-end");

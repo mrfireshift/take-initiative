@@ -2,7 +2,10 @@ import { getEnabledClassFeatures } from "./classFeatureCatalog.js";
 import { spellbookCasters } from "./spellSlotCore.js";
 import { spellbookGroupsForProfile } from "./spellbookCatalog.js";
 import { getSpellDefinition } from "./spells-srd.js";
-import { EXTRA_SORCERER,extraSorcererSpells } from "./sorcererOptions.js";
+import { clericSpells } from "./clericSpellList.js";
+import { divineMagicGrant } from "./subclassSpellsCatalog.js";
+import { sanitizeSpellbook } from "./spellbookCore.js";
+import { DIVINE_MAGIC, EXTRA_SORCERER,extraSorcererSpells } from "./sorcererOptions.js";
 
 // PHB 2014 and Xanathar, in spell level order.
 export const sorcererSpells=Object.freeze([
@@ -46,13 +49,26 @@ export const sorcererSpells=Object.freeze([
 ]);
 const known=[0,2,3,4,5,6,7,8,9,10,11,12,12,13,13,14,14,15,15,15,15];
 
+export function replaceDivineSpell(profile,spellId) {
+  const grant=divineMagicGrant(profile);
+  if (!grant?.canReplace(spellId) || !sorcererSpellStatus(profile)?.choices.includes(spellId)) return null;
+  const book=sanitizeSpellbook(profile.spellbook);
+  const {affinity,original,spellId:old}=grant;
+  const origin=book.classBySpell?.[old];
+  // An imported grant can also be listed as known. Leave another caster's copy alone.
+  if (!book.manualIds?.includes(old) && (origin==="stregone" || (!origin && spellbookCasters(profile.characterBuild).length===1)))
+    book.spellIds=book.spellIds.filter(id=>id!==old);
+  return sanitizeSpellbook({...book,divineMagic:spellId===original ? null : {affinity,spellId}});
+}
+
 export function sorcererSpellStatus(profile) {
   const build=profile?.characterBuild || [];
   const level=build.find(c=>c.classId==="stregone")?.level;
   if (!known[level]) return null;
   const enabled=new Set(getEnabledClassFeatures(profile).map(f=>f.id));
   if (!enabled.has("stregone-incantesimi")) return null;
-  const list=enabled.has(EXTRA_SORCERER) ? [...sorcererSpells,...extraSorcererSpells] : sorcererSpells;
+  const base=enabled.has(EXTRA_SORCERER) ? [...sorcererSpells,...extraSorcererSpells] : sorcererSpells;
+  const list=enabled.has(DIVINE_MAGIC) ? [...new Set([...base,...clericSpells])] : base;
   const maximum=Math.min(9,Math.ceil(level/2));
   const shared=spellbookCasters(build).length>1;
   const spells=spellbookGroupsForProfile(profile).flatMap(group=>group.spells);

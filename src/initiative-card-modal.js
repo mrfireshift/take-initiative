@@ -78,7 +78,7 @@ import {
   loadSpellbookSpellReference,
 } from "./spellbookCatalog.js";
 import { theftProfile, theftNote } from "./spellTheft.js";
-import { subclassGrantedSpells, subclassSuggestedSpells } from "./subclassSpellsCatalog.js";
+import { subclassGrantedSpells, subclassSuggestedSpells, divineMagicGrant } from "./subclassSpellsCatalog.js";
 import { PROTECT, INVEST, REBUKE } from "./warlockLinks.js";
 import { renderPactEditor } from "./warlockPactEditor.js";
 import { monkSummary } from "./monkCore.js";
@@ -168,9 +168,10 @@ import { NIGHT_STEPS, BALM, ORDER_DEMAND, orderSave, GRAVE_SOUL, GRAVE_EYES, FOR
 import { currentInitiativeTurnKey } from "./turnBoundaryCore.js";
 import { faithfulTrigger } from "./druidFaithful.js";
 import { BLAZING_REVIVAL, revivalParent, CAUTERIZING_FLAMES, FIRE_SPIRIT, FULL_OF_STARS, COSMIC_OMEN, STARRY, INFEST, SPREAD, FAITHFUL_SUMMONS, GUARDIAN_SPIRIT, UNICORN_SPIRIT, MIGHTY_SUMMONER, SPIRIT_TOTEM, DREAM_WALKER, dreamScrying, HIDDEN_PATHS, NATURAL_RECOVERY, SUMMER_BALM, STAR_MAP, THOUSAND_FORMS, wildForm } from "./druidOptions.js";
-import { BEND_LUCK, MAGICAL_GUIDANCE, DRAGON_WINGS, DRAGON_PRESENCE, ANCESTOR, AFFINITY, ancestryTypes, draconicElement } from "./sorcererOptions.js";
+import { unearthlyRecovery, empoweredHealing } from "./sorcererDivine.js";
+import { BEND_LUCK, EMPOWERED_HEALING, FAVORED, UNEARTHLY_RECOVERY, MAGICAL_GUIDANCE, DIVINE_WINGS, DRAGON_WINGS, DRAGON_PRESENCE, ANCESTOR, AFFINITY, ancestryTypes, draconicElement } from "./sorcererOptions.js";
 import { sorcerySlotOptions } from "./sorcererFont.js";
-import { sorcererSpellStatus } from "./sorcererSpells.js";
+import { sorcererSpellStatus, replaceDivineSpell } from "./sorcererSpells.js";
 import { druidSpellStatus } from "./druidSpells.js";
 import { clericSpellStatus } from "./clericSpells.js";
 import { bardSpellStatus } from "./bardSpells.js";
@@ -3251,6 +3252,18 @@ function forgeControl(feature) {
 }
 
 function buildResourceOnlyControls(feature) {
+  if (feature.id===FAVORED || feature.id===EMPOWERED_HEALING) {
+    const favor=feature.id===FAVORED;
+    if (!(classFeatureResourceRemaining(feature)>0) || (!favor && empoweredHealing(item,featureTurn).reason)) return null;
+    return classFeatureButton(favor?"Aggiungi 2d4":"Spendi 1 punto",favor?"Somma i dadi al tiro fisico.":"Ritira i dadi di cura al tavolo.",
+      ()=>activateClassFeature({sourceId:item.id,featureId:feature.id}),feature.name+" · uso registrato.");
+  }
+  if (feature.id===UNEARTHLY_RECOVERY) {
+    const {amount}=unearthlyRecovery(item,featureTurn);
+    if (!amount || !(classFeatureResourceRemaining(feature)>0)) return null;
+    return classFeatureButton("Recupera "+amount+" PF · bonus","Recupera metà dei PF massimi.",
+      ()=>activateClassFeature({sourceId:item.id,featureId:feature.id}),"Recupero Ultraterreno applicato.");
+  }
   if (feature.id===BLAZING_REVIVAL) {
     if (!revivalParent(item,META_KEY) || !(classFeatureResourceRemaining(feature)>0)) return null;
     const amount=Math.floor(item.metadata[META_KEY].hpMax/2);
@@ -4121,7 +4134,7 @@ function renderClassFeatures() {
         if (isGM && feature?.id===SPREAD && !astralState(item).blocked && !monkBonusPlan(item,featureTurn,SPREAD)?.reason)
           row.append(classFeatureButton("Congeda · bonus","Termina Diffusione di Spore",
             ()=>deactivateClassFeature(item.id,instance.instanceId,{voluntary:true}),"Diffusione di Spore terminata."));
-        if (isGM && feature?.id===DRAGON_WINGS && !astralState(item).blocked && !monkBonusPlan(item,featureTurn,DRAGON_WINGS)?.reason)
+        if (isGM && [DRAGON_WINGS,DIVINE_WINGS].includes(feature?.id) && !astralState(item).blocked && !monkBonusPlan(item,featureTurn,feature.id)?.reason)
           row.append(classFeatureButton("Congeda · bonus","Ripiega le ali nel tuo turno",
             ()=>deactivateClassFeature(item.id,instance.instanceId,{voluntary:true}),"Ali congedate."));
         if (isGM && feature?.id===GHOST_WALK)
@@ -4271,7 +4284,7 @@ function renderClassFeatures() {
           end.type = "button";
           end.className = "class-feature-end";
           setIconContent(end, "close.svg");
-          end.title = feature?.id===PRIMAL_BEAST?"Congeda la bestia e rimuovi il token evocato":[ETHEREAL,CORONA].includes(feature?.id)?"Rimuovi come GM senza usare l’azione":[GHOST_WALK,SPREAD,DRAGON_WINGS].includes(feature?.id) || wildForm(feature?.id)?"Rimuovi come GM senza usare il bonus":`Termina ${feature?.name || "capacità"}`;
+          end.title = feature?.id===PRIMAL_BEAST?"Congeda la bestia e rimuovi il token evocato":[ETHEREAL,CORONA].includes(feature?.id)?"Rimuovi come GM senza usare l’azione":[GHOST_WALK,SPREAD,DRAGON_WINGS,DIVINE_WINGS].includes(feature?.id) || wildForm(feature?.id)?"Rimuovi come GM senza usare il bonus":`Termina ${feature?.name || "capacità"}`;
           end.setAttribute("aria-label", end.title);
           end.disabled = classFeatureMutating;
           end.addEventListener("click", () => void runClassFeatureMutation(
@@ -5288,7 +5301,7 @@ function renderClassFeatures() {
                 ? "Disattiva"
                 : "Attiva";
           if (runtimeSupport.ready && feature.id===FIRE_SPIRIT) activate.textContent=activeInstance?"Sostituisci · azione":"Evoca · azione";
-          if (runtimeSupport.ready && feature.id===DRAGON_WINGS) activate.textContent="Spiega le ali · bonus";
+          if (runtimeSupport.ready && [DRAGON_WINGS,DIVINE_WINGS].includes(feature.id)) activate.textContent="Spiega le ali · bonus";
           if (runtimeSupport.ready && feature.id===STARRY) activate.textContent=activeInstance?"Sostituisci · bonus":"Attiva · bonus";
           if (runtimeSupport.ready && feature.id===SPREAD) activate.textContent=activeInstance?"Sostituisci · bonus":"Scegli il cubo";
           if (runtimeSupport.ready && adapter==="stormborn") activate.textContent="All’aperto";
@@ -5379,7 +5392,7 @@ function renderClassFeatures() {
           // Some reviewed actions are resolved only by another console.
           const canInspire=feature.id!==BARDIC_INSPIRATION_FEATURE_ID || !inspirationBlocker(item,featureTurn);
           const canPerform=feature.id!==COUNTERCHARM || alreadyActive || !countercharmBlocker(item,featureTurn);
-          const canAssume=![UNBREAKABLE,NIGHT_STEPS,SPIRIT_TOTEM,SPREAD,DRAGON_WINGS].includes(feature.id) || (feature.id!==DRAGON_WINGS || !alreadyActive) && (!astralState(item).blocked && !monkBonusPlan(item,featureTurn,feature.id)?.reason);
+          const canAssume=![UNBREAKABLE,NIGHT_STEPS,SPIRIT_TOTEM,SPREAD,DRAGON_WINGS,DIVINE_WINGS].includes(feature.id) || (![DRAGON_WINGS,DIVINE_WINGS].includes(feature.id) || !alreadyActive) && (!astralState(item).blocked && !monkBonusPlan(item,featureTurn,feature.id)?.reason);
           let canSummon=true;
           if (feature.id===FIRE_SPIRIT) {
             try { classActionTurn(item,featureTurn,FIRE_SPIRIT); }
@@ -5720,9 +5733,28 @@ function renderSpellbookSubclassHelp(draft) {
       field.append(replace);
     }
     field.append(select,add);
+    if (classId==="stregone") {
+      const current=divineMagicGrant(bookProfile);
+      if (current) {
+        const replace=document.createElement("button");
+        replace.type="button";
+        replace.textContent="Sostituisci "+spellbookSpell(current.spellId).label;
+        replace.style.gridColumn="1 / -1";
+        select.onchange=()=>{replace.hidden=!current.canReplace(select.value);};
+        replace.onclick=()=>{
+          const next=replaceDivineSpell(bookProfile,select.value);
+          if (!next) return;
+          draftSpellbook=next;
+          setSpellbookEditStatus("Magia Divina aggiornata. Premi Salva per conservarla.","success");
+          renderSpellbookEditor();
+        };
+        select.onchange();
+        field.append(replace);
+      }
+    }
     third.append(field);
   }
-  const granted = subclassGrantedSpells(draft);
+  const granted = subclassGrantedSpells(bookProfile);
   const note = $("spellbookGrantedNote");
   note.hidden = !granted.length;
   const sources=[...new Set(granted.map(entry=>entry.source || "sottoclasse"))];

@@ -4,6 +4,8 @@
 // from: its spells are suggestions, never added by themselves. Derived from the class build on every read: the
 // spellbook never stores them.
 import { BLESSED, blessedCantrips } from "./paladinOptions.js";
+import { clericSpells } from "./clericSpellList.js";
+import { DIVINE_MAGIC, divineAffinitySpells } from "./sorcererOptions.js";
 import { STAR_MAP } from "./druidOptions.js";
 import { DRUIDIC_WARRIOR, druidicChoices } from "./rangerOptions.js";
 import { getAdditionalSubclassSpellEntries, getEnabledClassFeatures } from "./classFeatureCatalog.js";
@@ -50,10 +52,32 @@ function subclassSpells(profile, classes) {
   return spells;
 }
 
+// A cleric spell learnt in place of the affinity spell still belongs to the sorcerer.
+export function divineMagicGrant(profile) {
+  const level=profile?.characterBuild?.find?.(c=>c.classId==="stregone" && c.subclassId==="stregone-anima-divina")?.level;
+  if (!level) return null;
+  const features=getEnabledClassFeatures(profile);
+  const selected=features.find(f=>f.parentFeatureId===DIVINE_MAGIC);
+  const affinity=selected?.id.slice(DIVINE_MAGIC.length+1);
+  const original=divineAffinitySpells[affinity];
+  if (!original || !features.some(f=>f.id===DIVINE_MAGIC)) return null;
+  const choice=profile.spellbook?.divineMagic;
+  const canReplace=id=>{
+    if (level<2 || !clericSpells.includes(id)) return false;
+    const spellLevel=getSpellDefinition(id)?.level;
+    return spellLevel>0 && spellLevel<=Math.min(9,Math.ceil(level/2));
+  };
+  const spellId=choice?.affinity===affinity && canReplace(choice.spellId) ? choice.spellId : original;
+  return {spellId,affinity,original,canReplace,source:"Magia Divina · "+selected.name};
+}
+
 // The spells the subclasses of the build give for good, up to the class level reached:
 // [{ spellId, classId, source, classLevel }].
 export function subclassGrantedSpells(profile) {
   const spells=subclassSpells(profile, GRANTING_CLASSES);
+  const divine=divineMagicGrant(profile);
+  if (divine && !spells.some(s=>s.spellId===divine.spellId))
+    spells.push({spellId:divine.spellId,classId:"stregone",source:divine.source,classLevel:1});
   if (profile?.characterBuild?.some?.(c=>c.subclassId==="druido-circolo-delle-stelle")) {
     const map=getEnabledClassFeatures(profile).find(f=>f.id===STAR_MAP);
     if (map) for (const spellId of ["guidance","guiding-bolt"]) {
