@@ -30,6 +30,90 @@ const makeImage=(image,grid)=>{
 };
 const place=(x=300,extra={})=>summon({position:{x,y:0},makeImage,askWildfire:async()=>false,...extra});
 const pets=()=>items.filter(i=>i.metadata[ID+"/meta"]?.wildfireSpirit);
+const revival="druido-circolo-della-fiamma-recupero-ardente";
+const recover=()=>activateClassFeature({sourceId:"d",featureId:revival});
+const daily=()=>meta("d").classFeatureState?.resources?.[revival+"-usi"]?.current;
+async function down(level=14) {
+  await setup();
+  meta("d").initiativeCard.characterBuild[0].level=level;
+  meta("d").initiativeCard.characterBuild[1].level=20-level;
+  meta("d").hpMax=37;
+  await place(600);
+  await turn(1,1);
+  await apply([{type:"condition:add",targetIds:["d"],conditionName:"Prono",instanceIds:{d:"prone"},options:{manualRemoval:true}},
+    {type:"hp:set",updates:[{itemId:"d",hp:0,hpMax:37,hpIntent:{mode:"damage",amount:30,eventId:"attack"}}]}]);
+  assert.equal(meta("d").hp,0);
+  assert.ok(meta("d").conditions.instances.some(c=>c.type==="hp-zero"));
+  return pets()[0].id;
+}
+test("DR9k · il Druido a terra si rialza a metà dei PF massimi, senza reazione, con un unico Annulla",async()=>{
+  const pet=await down();
+  const before=await history.getHistoryEntries();
+  await recover();
+  assert.equal((await history.getHistoryEntries()).length,before.length+1);
+  assert.equal(meta("d").hp,18);
+  assert.equal(daily(),0);
+  assert.equal(uses(),1);
+  assert.equal(active().length,0);
+  assert.equal(pets().length,0);
+  assert.ok(!meta("d").conditions?.instances?.some(c=>["Privo di sensi","Reazione usata","Prono"].includes(c.condition)));
+  await assert.rejects(recover());
+  await undo();
+  assert.equal(meta("d").hp,0);
+  assert.equal(pets()[0].id,pet);
+  assert.equal(active().length,1);
+  assert.equal(daily()??1,1);
+  assert.ok(meta("d").conditions.instances.some(c=>c.condition==="Prono"));
+  assert.ok(meta("d").conditions.instances.some(c=>c.type==="hp-zero"));
+});
+
+test("DR9k · 36 m inclusi, spirito di un altro, uso esaurito, morte e soglia da Druido",async()=>{
+  await down(13);
+  await assert.rejects(recover());
+  await down();
+  const pet=pets()[0];
+  pet.position.x=2500;
+  await assert.rejects(recover());
+  pet.position.x=2400;
+  const owner=meta(pet.id).wildfireSpirit;
+  owner.sourceId="b";
+  await assert.rejects(recover());
+  owner.sourceId="d";
+  meta("d").classFeatureState.resources[revival+"-usi"]={current:0};
+  await assert.rejects(recover());
+  delete meta("d").classFeatureState.resources[revival+"-usi"];
+  const list=meta("d").conditions.instances;
+  list.push({id:"dead",condition:"Morto",active:true});
+  await assert.rejects(recover());
+  list.pop();
+  assert.equal(meta("d").hp,0);
+  await recover();
+  assert.equal(meta("d").hp,18);
+});
+
+test("DR9k · Recupero Ardente si ricarica al riposo lungo, non al breve",async()=>{
+  const {shortRestClassFeatureResources,resetClassFeatureResources}=await import("../src/classFeatureRuntime.js");
+  await down();
+  await recover();
+  assert.equal(daily(),0);
+  await shortRestClassFeatureResources("d");
+  assert.equal(daily(),0);
+  await resetClassFeatureResources("d",{longRest:true});
+  assert.equal(daily()??1,1);
+});
+
+test("DR9k · a terra senza perdita di sensi dovuta ai PF o senza lo spirito non basta",async()=>{
+  await down();
+  const pill=meta("d").conditions.instances.find(c=>c.type==="hp-zero");
+  pill.type="manual";
+  await assert.rejects(recover());
+  pill.type="hp-zero";
+  meta(pets()[0].id).hp=0;
+  await assert.rejects(recover());
+  assert.equal(daily()??1,1);
+  assert.equal(meta("d").hp,0);
+});
+
 test("DR9b · spirito entro 9 m, statistiche da druido, bonus del multiclasse e Annulla",async()=>{
   await setup();
   const {instance}=await place(600);

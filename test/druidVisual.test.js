@@ -406,9 +406,8 @@ test("in the game: the flames wait, more than one, and the nearest one is used",
   await placeClassFeatureVisual({ sourceId: "wildfire", featureId: SPIRIT, position: { x: 300, y: 150 }, targetIds: ["ogre"] });
   assert.deepEqual(clips(events[0]), ["f-wildfire-rises-A", "f-wildfire-burns-A"]);
   fresh("wildfire", ["ally"]);
-  await activateClassFeature({ sourceId: "wildfire", featureId: REVIVAL });
-  await until(() => events.length === 1, "the revival");
-  assert.deepEqual(cast(events[0]).map((row) => row.slice(0, 2)), [["f-wildfire-yields-A", "ally"], ["f-blazing-revival-A", "caster"]]);
+  await assert.rejects(activateClassFeature({sourceId:"wildfire",featureId:REVIVAL}));
+  assert.equal(events.length,0,"un alleato selezionato non sostituisce lo spirito");
 });
 
 test("in the game: the symbiosis goes with its temporary hit points, the cube with its feature", async () => {

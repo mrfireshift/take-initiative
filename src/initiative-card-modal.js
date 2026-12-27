@@ -167,7 +167,7 @@ import { soulSpent } from "./clericStrikes.js";
 import { NIGHT_STEPS, BALM, ORDER_DEMAND, orderSave, GRAVE_SOUL, GRAVE_EYES, FORGE_BLESSING, FORGE_SAINT, CORONA, DAWN, WAR_PRIEST, MOVE_COPY, DUPLICITY, NATURE_MASTER, CHARM_NATURE, natureSave, READ_THOUGHTS, thoughtSave, VISIONS, visionFocus, PRESERVE_LIFE, CLERIC_HARNESS, INTERVENTION, automaticIntervention } from "./clericOptions.js";
 import { currentInitiativeTurnKey } from "./turnBoundaryCore.js";
 import { faithfulTrigger } from "./druidFaithful.js";
-import { CAUTERIZING_FLAMES, FIRE_SPIRIT, FULL_OF_STARS, COSMIC_OMEN, STARRY, INFEST, SPREAD, FAITHFUL_SUMMONS, GUARDIAN_SPIRIT, UNICORN_SPIRIT, MIGHTY_SUMMONER, SPIRIT_TOTEM, DREAM_WALKER, dreamScrying, HIDDEN_PATHS, NATURAL_RECOVERY, SUMMER_BALM, STAR_MAP, THOUSAND_FORMS, wildForm } from "./druidOptions.js";
+import { BLAZING_REVIVAL, revivalParent, CAUTERIZING_FLAMES, FIRE_SPIRIT, FULL_OF_STARS, COSMIC_OMEN, STARRY, INFEST, SPREAD, FAITHFUL_SUMMONS, GUARDIAN_SPIRIT, UNICORN_SPIRIT, MIGHTY_SUMMONER, SPIRIT_TOTEM, DREAM_WALKER, dreamScrying, HIDDEN_PATHS, NATURAL_RECOVERY, SUMMER_BALM, STAR_MAP, THOUSAND_FORMS, wildForm } from "./druidOptions.js";
 import { druidSpellStatus } from "./druidSpells.js";
 import { clericSpellStatus } from "./clericSpells.js";
 import { bardSpellStatus } from "./bardSpells.js";
@@ -3301,6 +3301,12 @@ function forgeControl(feature) {
 }
 
 function buildResourceOnlyControls(feature) {
+  if (feature.id===BLAZING_REVIVAL) {
+    if (!revivalParent(item,META_KEY) || !(classFeatureResourceRemaining(feature)>0)) return null;
+    const amount=Math.floor(item.metadata[META_KEY].hpMax/2);
+    return classFeatureButton("Rialzati · "+amount+" PF","Sacrifica lo spirito entro 36 m e recupera metà dei PF massimi.",
+      ()=>activateClassFeature({sourceId:item.id,featureId:feature.id}),"Recupero Ardente · +"+amount+" PF.");
+  }
   if (feature.id===COSMIC_OMEN) {
     if (!creatureCanReact(item) || !classFeatureResourceRemaining(feature)) return null;
     return classFeatureButton("Reazione · Profezia","Conferma il presagio prima del tiro di una creatura visibile entro 9 m.",

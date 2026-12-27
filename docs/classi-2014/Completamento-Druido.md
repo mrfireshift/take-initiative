@@ -90,7 +90,7 @@ Il catalogo iniziale comprende 56 voci. Il PHB ne conta 27, otto di classe, quat
 | DR9j2 | Completato | Fiamme Cauterizzanti, reazione, danno o cura. |
 | DR9j3 | Completato | Morte confermata, casella e portata per l’accensione. |
 | DR9j4 | Completato | Mostri senza tiri salvezza contro morte. |
-| DR9k | Aperto | Recupero Ardente e riposo lungo. |
+| DR9k | Completato | Recupero Ardente e riposo lungo. |
 | DR10 | Aperto | Verifica finale, multiclasse, importazione e registro dei dubbi. |
 
 ## DR1 · Preparazione e lista di classe
@@ -506,3 +506,9 @@ Il passaggio alla condizione Morto accende automaticamente una fiamma se è nota
 Il VTT considera morti a 0 PF i mostri ordinari senza tiri contro morte anche quando non viene aggiunta la condizione Morto. Il controllo usa il risultato definitivo dopo protezioni e cambi di forma. Restano esclusi i PG e gli alleati ricorrenti che tirano contro morte, le pedine incantesimo, i bersagli stabili o privi di sensi. Se il tavolo decide di risparmiare un mostro senza registrarlo fra le condizioni, il DM può spegnere la fiamma.
 
 [Prove di risoluzione](../../test/druidVisual.test.js) incluse nei 751 test mirati superati. Riuscite entrambe le build. VTT 17/17 prima e 18/18 dopo, con confronto di schede, attacco e mappa. Un nemico con 5/20 PF subisce 7 danni e lascia una fiamma di dieci round. Un solo Annulla ripristina i PF e rimuove la fiamma.
+
+## DR9k · Recupero Ardente
+
+A zero PF, se il Druido perde i sensi e il suo spirito è vivo entro 36 m, la scheda offre di sacrificarlo per recuperare metà dei PF massimi e rialzarsi. Verifica di nuovo distanza, proprietario, disponibilità e identità dello spirito alla conferma. Un uso per riposo lungo.
+
+[Prove di Recupero Ardente](../../test/druidWildfireSpirit.test.js) incluse nei 767 test mirati superati. Riuscite entrambe le build. Nel VTT 16/16 prima e 20/20 dopo. Un primo scenario duplicava l’immagine del Druido e associava lo spirito al profilo del personaggio dopo Annulla. Ripetuto il confronto con l’evocazione dalla scheda. Dopo un attacco da 29 danni a 5/37 PF il Druido si rialza a 18 PF e lo spirito scompare. Annulla ripristina lo spirito a 75/75, i sensi perduti, i PF a zero e l’uso.

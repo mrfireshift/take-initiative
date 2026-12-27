@@ -1300,6 +1300,9 @@ async function buildSceneVisualEvent({
     normalizeIdList([normalizedCasterId, ...normalizedTargetIds, ...(spellId === "spiritual-weapon" ? [zoneId] : [])]),
     sceneDpi,
   );
+  if (facts?.sacrificed && normalizedTargetIds.length===1 && !geometry.some(g=>g.id===normalizedTargetIds[0])) {
+    geometry.push({id:normalizedTargetIds[0],center:facts.sacrificed,diameter:sceneDpi});
+  }
   if (spellId === "spiritual-weapon" && zoneId) {
     const root = geometry.find(g => g.id === zoneId)?.center;
     if (root) facts = { ...facts, root };

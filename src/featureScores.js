@@ -1234,7 +1234,7 @@ export const featureScores = [
     answer("f-ember-heals-A", 50, 16, 0, 0, { when: "mend" }),
     burns("ember", 0, { when: "burn" }),
   ] },
-  { ...fighter, id: `${WILDFIRE}recupero-ardente`, name: "Recupero Ardente", level: 14, optionalTargetMeters: 36, hint: "Per l'animazione, seleziona lo spirito della fiamma.", phases: [
+  { ...fighter, id: `${WILDFIRE}recupero-ardente`, name: "Recupero Ardente", level: 14, optionalTargetMeters: 36, phases: [
     answer("f-wildfire-yields-A", 44, 12, 0, 0, { aim: "home" }),
     gesture("f-blazing-revival-A", "c", 68, 33, 12),
   ] },

@@ -18,7 +18,7 @@ import { hawkSpirit, inSpiritAura } from "./druidSpiritAura.js";
 import { spiritCondition, spiritPoint, spiritGeometry } from "./druidTotem.js";
 import { faithfulTrigger } from "./druidFaithful.js";
 import { lockedTemporaryHpPill } from "./transformationHpCore.js";
-import { CAUTERIZING_FLAMES, FIRE_SPIRIT, FULL_OF_STARS, COSMIC_OMEN, STARRY, INFEST, SPREAD, SYMBIOSIS, FAITHFUL_SUMMONS, MIGHTY_SUMMONER, shepherdSummon, HAWK_SPIRIT, SPIRIT_TOTEM, HIDDEN_PATHS, SUMMER_BALM, summerBalmError, WILD_COMPANION, WILD_SHAPE, wildForm } from "./druidOptions.js";
+import { BLAZING_REVIVAL, revivalParent, enhancedBondSpirit, CAUTERIZING_FLAMES, FIRE_SPIRIT, FULL_OF_STARS, COSMIC_OMEN, STARRY, INFEST, SPREAD, SYMBIOSIS, FAITHFUL_SUMMONS, MIGHTY_SUMMONER, shepherdSummon, HAWK_SPIRIT, SPIRIT_TOTEM, HIDDEN_PATHS, SUMMER_BALM, summerBalmError, WILD_COMPANION, WILD_SHAPE, wildForm } from "./druidOptions.js";
 import { rageCastingBlock } from "./barbarianRage.js";
 import { wildCastBlock } from "./druidCasting.js";
 import { theftCastingBlock } from "./spellTheft.js";
@@ -3023,6 +3023,46 @@ export async function commandNature(sourceId,expectedTurn) {
     metadataPatches:[{id:sourceId,fields},...recipients.map(i=>({id:i.id,fields:{conditions:guard(i.metadata[META_KEY],"conditions")}}))]}));
 }
 
+async function blazingRevival(sourceId,sceneEpoch) {
+  const [turn,[source],dpi,scale,role]=await Promise.all([currentTurnState(),OBR.scene.items.getItems([sourceId]),
+    OBR.scene.grid.getDpi(),OBR.scene.grid.getScale(),OBR.player.getRole()]);
+  const feature=getClassFeatureDefinition(BLAZING_REVIVAL);
+  const meta=source?.metadata?.[META_KEY],profile=source && getInitiativeCard(source);
+  const enabledFeatureIds=profile ? getEnabledClassFeatures(profile).map(entry=>entry.id) : [];
+  const parent=revivalParent(source,META_KEY);
+  if (role!=="GM" || !parent || !enabledFeatureIds.includes(feature.id) ||
+      !activeClassFeatureInstances(getClassFeatureState(source),turn.round).some(i=>i.instanceId===parent.parentEffectId && i.featureId===FIRE_SPIRIT))
+    throw new Error("Serve lo spirito attivo quando il Druido perde i sensi a 0 PF.");
+  const petId=parent.mechanics.wildfireId;
+  const pet=enhancedBondSpirit(source,await OBR.scene.items.getItems([petId]),META_KEY);
+  const distance=pet?.position && source.position && reactionDistanceFunction({dpi,scale})(source,pet);
+  if (!Number.isFinite(distance) || distance>36) throw new Error("Serve il tuo spirito entro 36 m.");
+  const eventId=classFeatureStateOperationId("revival");
+  const activation=planClassFeatureActivation({state:meta[CLASS_FEATURE_STATE_FIELD],feature,
+    poolsById:CLASS_FEATURE_RESOURCE_POOL_BY_ID,characterBuild:profile.characterBuild,abilityModifiers:profile.abilityModifiers,
+    sourceId,targetIds:[sourceId],currentRound:turn.round,currentTurnKey:turn.turnKey,instanceId:eventId,enabledFeatureIds});
+  if (!activation.ok) throw classFeatureError(activation.reason || "invalid-activation",activation.poolId);
+  const removals=conditionInstancesForMeta(meta).filter(c=>c.id===parent.id || c.condition==="Prono" && c.active!==false)
+    .map(c=>({itemId:sourceId,instanceId:c.id}));
+  const amount=Math.floor(meta.hpMax/2);
+  const guard=(data,field)=>({mode:"assert",expected:metadataFieldExpectation(data,field)});
+  const label=feature.name+" · "+source.name+" +"+amount+" PF";
+  const applied=await runEffectsMutation([{type:"condition:remove-instances",removals},
+    {type:"hp:set",updates:[{itemId:sourceId,hp:amount,hpMax:meta.hpMax,
+      hpIntent:{mode:"heal",amount,eventId},expectedHP:metadataFieldExpectation(meta,"hp"),expectedHPMax:metadataFieldExpectation(meta,"hpMax")}]}],
+    {kind:"class-feature",sourceId,targetIds:[sourceId,petId],sceneEpoch,label,
+      history:{kind:"class-feature",label,payload:{featureId:feature.id,amount,petId}},
+      sceneMetadataPreconditions:["round","current","order"].filter(field=>turn.state[field]!=null)
+        .map(field=>({key:STATE_KEY,field,value:turn.state[field]})),
+      metadataPatches:[{id:sourceId,fields:{initiativeCard:guard(meta,"initiativeCard"),conditions:guard(meta,"conditions"),
+        [CLASS_FEATURE_STATE_FIELD]:{mode:"set",expected:metadataFieldExpectation(meta,CLASS_FEATURE_STATE_FIELD),value:activation.state}}},
+        {id:petId,fields:{wildfireSpirit:guard(pet.metadata[META_KEY],"wildfireSpirit"),hp:guard(pet.metadata[META_KEY],"hp")}}]});
+  requireAppliedEffectsMutation(applied);
+  await emitMatchedClassFeatureVisual({featureId:feature.id,casterId:sourceId,targetIds:[petId],eventId,lifecycleId:eventId,
+    sceneEpoch,facts:{sacrificed:pet.position}});
+  return {...applied,feature,instance:activation.instance};
+}
+
 export async function commandWildfire(sourceId,instanceId,expectedTurn) {
   const sceneEpoch=currentSceneEpoch();
   if (await OBR.player.getRole()!=="GM") throw new Error("Comando riservato al GM.");
@@ -3999,6 +4039,7 @@ export async function activateClassFeature({
 } = {}) {
   const originEpoch = Number.isInteger(sceneEpoch) ? sceneEpoch : currentSceneEpoch();
   let feature = featureOverride || getClassFeatureDefinition(featureId);
+  if (feature?.id===BLAZING_REVIVAL) return blazingRevival(sourceId,originEpoch);
   if (feature?.id===HIDDEN_PATHS) throw new Error("Scegli la destinazione dalla scheda.");
   if (feature?.id===PRIMAL_BEAST) throw new Error("Scegli una forma nella scheda del Ranger.");
   if (!featureOverride && feature?.runtimeSupport?.adapter === "spell-thief") {

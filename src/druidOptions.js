@@ -1,5 +1,13 @@
 export const STARRY="druido-circolo-delle-stelle-forma-siderale";
 export const STAR_ARROW=STARRY+"-arciere";
+export const BLAZING_REVIVAL="druido-circolo-della-fiamma-recupero-ardente";
+export function revivalParent(item,key) {
+  const data=item?.metadata?.[key],list=data?.conditions?.instances ?? data?.conditions;
+  if (data?.hp!==0 || !Number.isFinite(data.hpMax) || data.hpMax<2 || !Array.isArray(list) ||
+      list.some(c=>c.active!==false && c.condition==="Morto") ||
+      !list.some(c=>c.active!==false && c.condition==="Privo di sensi" && ["hp-zero","zero-hp-unconscious"].includes(c.type))) return null;
+  return enhancedBondParent(item,key);
+}
 export const CAUTERIZING_FLAMES="druido-circolo-della-fiamma-fiamme-cauterizzanti";
 export const FIRE_SPIRIT="druido-circolo-della-fiamma-evocare-spirito-della-fiamma";
 // The link is reciprocal so a token left over from an older summoning cannot grant the die.
