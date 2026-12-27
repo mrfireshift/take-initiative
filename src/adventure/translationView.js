@@ -384,6 +384,7 @@ export function translationView(app) {
     return node;
   }
   return {begin(){cancel();visible=[];document.querySelector("#bar .switch-language")?.remove();},
+    get showing(){return enabled;},
     register,mount,close,reset,searchIndex,selection,titleNode,title,bookName,linkLabel,text,shown,
     addFile(data,name){
       if(preparation.active)throw Error("Metti in pausa la traduzione prima di importare un altro file di traduzioni.");

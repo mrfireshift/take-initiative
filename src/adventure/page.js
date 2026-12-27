@@ -127,7 +127,7 @@ function mount(ws) {
       const up=shift(-1,"up","Anticipa nella scaletta"),down=shift(1,"down","Posticipa nella scaletta");
       const box=el("div","agenda-item",item,el("span","shift",up,down));
       if (!r.old) {
-        const label=r.code||r.title;
+        const label=r.code||app.translations.title(r);
         const actions=el("div","agenda-tools");
         if (locate) actions.append(tool("pin","Localizza · "+label,()=>{
           navigate(r);

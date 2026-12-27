@@ -9,10 +9,10 @@ import { alternative, availability } from "./arrivals.js";
 
 // Show recorded dispatches, including a partial dispatch on another floor.
 // Receipts are not proof that the tokens are still present on the map.
-export function dispatchSummary(ws,id,reserve,at) {
+export function dispatchSummary(ws,id,reserve,at,title=row=>row.title) {
   const {rows,peer,elsewhere,receipts,stamp}=availability(ws.state,id,ws.state.cards[id].plan,reserve,at);
   const target=peer && ws.rows.get(peer.id);
-  const name=target?.book.enabled && !target.old ? target.code||target.title : "altra sezione";
+  const name=target?.book.enabled && !target.old ? target.code||title(target) : "altra sezione";
   let label="";
   if (receipts.length) {
     const sent=receipts.reduce((n,r)=>n+r.ids.length,0);

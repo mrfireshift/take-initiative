@@ -1,8 +1,8 @@
 import { sessionRecap, dispatchSummary } from "./recap.js";
 import { el, tool, button, row, hint, dialog, dismiss } from "./ui.js";
 
-function group(ws,id,reserve,at) {
-  const {rows:members,label}=dispatchSummary(ws,id,reserve,at);
+function group(app,id,reserve,at) {
+  const {rows:members,label}=dispatchSummary(app.ws,id,reserve,at,app.translations.title);
   if (!members.length) return null;
   return el("div","group-line",el("strong","",reserve?"Riserva":"Inizio"),
     el("span","grow",members.map(m=>(m.count??"?")+" × "+m.name).join(" · ")),
@@ -17,15 +17,17 @@ const sections=[
 ];
 
 function detail(app,section,{base,card,source,issues},at) {
-  const name=base.code||base.title;
+  const t=app.translations;
+  const title=t.title(base);
+  const name=base.code||title;
   const open=()=>{
     dismiss();
     if (section==="note" || section==="fact") app.passage({row:base,index:-1,kind:section});
     else app.navigate(base);
   };
-  const top=row(button(base.title,open,"jump grow","book","Apri · "+name));
+  const top=row(button(title,open,"jump grow","book","Apri · "+name));
   const body=el("section","source recap-item",top,el("small","origin",
-    [base.book.name,base.old?"Edizione precedente":"",base.page?"p. "+base.page:base.line?"riga "+base.line:""].filter(Boolean).join(" · ")));
+    [base.old?base.book.name:t.bookName(base.book),base.old?"Edizione precedente":"",base.page?"p. "+base.page:base.line?"riga "+base.line:""].filter(Boolean).join(" · ")));
   if (section==="fact" || section==="note") {
     body.append(el("div","prose",card[section]));
     return body;
@@ -33,11 +35,11 @@ function detail(app,section,{base,card,source,issues},at) {
   if (card.plan) {
     if (!base.old) top.append(button("Incontro",()=>{dismiss();return app.encounter(base);},"","swords","Incontro · "+name));
     if (section==="plan") {
-      const label=source && source.id!==base.id ? source.book.name+" › "+source.title : "";
+      const label=source && source.id!==base.id ? (source.old?source.book.name:t.bookName(source.book))+" › "+t.title(source) : "";
       body.querySelector(".origin").append(el("span","draft-origin"," · "+
         [card.plan.party+" PG",label].filter(Boolean).join(" · ")));
       for (const reserve of [false,true]) {
-        const members=group(app.ws,base.id,reserve,at);
+        const members=group(app,base.id,reserve,at);
         if (members) body.append(members);
       }
     }

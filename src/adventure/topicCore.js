@@ -46,25 +46,25 @@ export function mentions(ws,row,topic,translations) {
 
 // Show a single short quotation from each matching block, not one row for every
 // repeat of a name. The reader can jump to the exact passage and back.
-export function occurrencesOf(ws,topic,translations) {
+export function occurrencesOf(ws,topic,translations,showTranslation=true) {
   const terms=termsOf(topic), found=[];
   for (const row of ws.current) {
     if (!row.book.enabled) continue;
     const linked=topic.links.includes(row.id);
     const add=(text,index,kind,force=false)=>{
       const local=kind==="note"?undefined:translated?.get(index);
-      const translatedHit=local && match(local,terms);
-      const hit=translatedHit || match(text,terms);
+      const shown=showTranslation && local ? local : text;
+      const visible=match(shown,terms);
+      const hit=visible || (local && match(showTranslation?text:local,terms));
       if (!hit && !force) return;
-      // A lookup by the wording in the source still opens its translation.
-      // Never reuse source offsets inside a translation with a different length.
-      const shown=local && (hit || force)?local:text;
-      const visible=shown===text?hit:translatedHit;
+      // The hit can belong only to the other language. Its offsets do not
+      // identify the same words in the excerpt the GM is reading.
+      const alternate=!visible && hit ? (showTranslation?"source":"translation") : undefined;
       text=shown;
       const start=Math.max(0,(visible?.start??0)-55);
       const end=Math.min(text.length,Math.max(start+160,(visible?.end??0)+55));
       const prefix=start?"…":"";
-      found.push({row,index,kind,linked,term:hit?.term??"",
+      found.push({row,index,kind,linked,term:hit?.term??"",alternate,
         highlight:visible && [visible.start-start+prefix.length,visible.end-start+prefix.length],
         excerpt:prefix+text.slice(start,end)+(end<text.length?"…":"")});
     };

@@ -41,7 +41,7 @@ export function bindMap(app) {
       if (!section?.book.enabled || section.old) continue;
       for (const point of card.locations ?? []) if (!point.review) pins.push({
         scene:point.scene, floor:point.floor, x:point.x,y:point.y,
-        id, label:visible?(section.code || section.title.slice(0,24)):"", active:app.current?.id===id,
+        id, label:visible?(section.code || app.translations.title(section).slice(0,24)):"", active:app.current?.id===id,
       });
     }
     switchPins.hidden=!pins.length;
@@ -69,7 +69,7 @@ export function bindMap(app) {
   }
   async function mark(section,replace=-1,series=false) {
     dismiss();
-    const at=await point("Indica "+(section.code||section.title.slice(0,48))+(series?" · Esc per terminare":""));
+    const at=await point("Indica "+(section.code||app.translations.title(section).slice(0,48))+(series?" · Esc per terminare":""));
     if (!at) {status("Collegamento annullato");return;}
     await app.edit(section.id,c=>{
       const list=c.locations ??= [];
@@ -81,7 +81,7 @@ export function bindMap(app) {
         r.code && !ws.state.cards[r.id]?.locations?.length);
       if(next) {app.navigate(next);return mark(next,-1,true);}
     }
-    status("Punto collegato · "+(section.code||section.title));
+    status("Punto collegato · "+(section.code||app.translations.title(section)));
   }
   async function go(at) {
     if (at.review) throw Error("Verifica prima il punto sulla mappa di questa campagna.");
@@ -139,7 +139,7 @@ export function bindMap(app) {
           app.locations(section);
         }));
     });
-    dialog("Punti · "+section.title,...list,
+    dialog("Punti · "+app.translations.title(section),...list,
       row(button(service?(points.length?"Collega altro punto":"Collega punto"):"Collega centro vista",()=>mark(section),"primary","add"),
         service && section.code && button("Continua in serie",()=>mark(section,-1,true)),
         service && button(visible?"Nascondi indicatori":"Mostra indicatori",()=>{dismiss();toggle();})),
