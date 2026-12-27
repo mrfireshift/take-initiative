@@ -8,7 +8,7 @@ Il censimento VFX, la stima delle animazioni e lo sviluppo di nuovi effetti visi
 
 - Leggi `AGENTS.md`, il [registro](Registro-revisione.md), l’[indice](README.md) e il piano della classe. Controlla commit, modifiche locali, copie di prova, processi e risultati effettivi. Distingui cosa è sviluppato, verificato, integrato nel ramo principale e disponibile nell’app. Riparti dal primo punto ancora aperto. Preserva il lavoro altrui.
 - Procedi per lotti coerenti, classe per classe. Porta avanti le verifiche di un lotto mentre prepari il successivo quando i due lavori sono indipendenti. Prima di ripetere una prova lunga controlla se è ancora attiva e se i risultati esistenti coprono la versione da integrare.
-- Alla fine di ogni lotto aggiorna il piano con esito, verifiche e prossimo passo. Registra un commit locale distinto. Prosegui senza attendere conferma. Una domanda di stato o un chiarimento lasciano attivo il lavoro. Integra i nuovi vincoli anche nelle verifiche dei lotti precedenti.
+- Alla fine di ogni lotto aggiorna il piano con esito, verifiche e prossimo passo. Registra un commit locale distinto. Prosegui senza attendere conferma. Una domanda di stato o un chiarimento lasciano attivo il lavoro. Applica i criteri di interfaccia ai flussi modificati nel lotto. Il riesame generale dei lotti precedenti seguirà i cambiamenti dell’autore alla console Attacchi.
 - Comunica i progressi attraverso esempi di gioco, risultati verificati e ostacoli concreti. Se una prova fallisce, riproduci il problema, correggilo e riprova. Se una dipendenza esterna blocca un punto, procedi sulle parti indipendenti. Rispetta eventuali richieste di pausa, le autorizzazioni e le regole dei repository. Niente push, pubblicazioni o aggiornamenti dell’installazione senza richiesta.
 
 ## Cosa spetta al plugin
@@ -22,7 +22,7 @@ Take Initiative aiuta il DM al tavolo con mappe proiettate, dadi fisici e schede
 
 Prima di introdurre un dato, una scelta o un controllo, individua il comportamento di gioco che ne dipende. Mantieni ciò che determina attacchi, danni, resistenze, tiri salvezza gestiti, incantesimi, risorse, reazioni, condizioni, movimento, aure ed evocazioni. Lascia ai giocatori maestrie e competenze nelle abilità, lingue, strumenti, giochi, prove interamente fisiche, scelte narrative e benefici che riguardano soltanto la scheda cartacea. Evita sottosistemi creati per rendere rilevante una scelta altrimenti priva di effetti.
 
-## Piccola revisione UX/UI
+## Criteri UX/UI per i flussi modificati
 
 Assumi come riferimenti la scheda personaggio dopo `b36b89fe` e la console Attacchi attuale. Applica la stessa cura alle capacità di classe, alle sottoclassi e ai talenti collegati. Limita le modifiche a ciò che migliora riconoscibilità, leggibilità e rapidità d’uso. Mantieni il linguaggio visivo e terminologico di Take Initiative.
 
@@ -47,8 +47,13 @@ Assumi come riferimenti la scheda personaggio dopo `b36b89fe` e la console Attac
 - Confronta visivamente schermate reali prima e dopo, a parità di personaggio e situazione. Controlla la scheda compatta, la console pertinente, un multiclasse di alto livello e un personaggio estraneo alla modifica. Dove applicabile verifica l’uso disponibile, quello esaurito, il cambio di scelta e Annulla. Cerca costi sui pulsanti, comandi estranei, testi troncati, disallineamenti, scorrimento orizzontale o salti di layout. Correggi e ripeti la prova.
 - Annota nel piano cosa cambia al tavolo, le prove effettivamente svolte, i limiti e cosa resta da fare. Non dichiarare disponibile nell’app una modifica provata soltanto in una copia di sviluppo.
 
-## Dubbi e conclusione
+## Consegna e punto di arresto
 
-Risolvi autonomamente le decisioni ordinarie. In caso di dubbio progettuale scegli la soluzione meno invasiva e annota capacità, problema, alternative, raccomandazione e conseguenze per gioco e interfaccia. Al termine presenta un solo resoconto dei dubbi residui.
+Risolvi autonomamente le decisioni ordinarie. In caso di dubbio progettuale scegli la soluzione meno invasiva e annota capacità, problema, alternative, raccomandazione e conseguenze per gioco e interfaccia nel registro comune.
 
-Concludi quando tutte le capacità nel perimetro hanno un livello di supporto motivato, tutti i lotti sono verificati e integrati, la verifica trasversale delle classi e la passata UX/UI sono concluse e il piano coincide con il codice. Riporta cosa vedrà il DM, le verifiche effettuate, i limiti rimasti e lo stato delle versioni. Il censimento VFX resta fuori dai criteri di chiusura.
+L’autore ha autorizzato la consegna dopo MG10, compresi commit, push e integrazione nelle build di produzione e sviluppo.
+
+1. Concludi i lotti del Mago, verifica entrambe le versioni del plugin e porta in `main` i lotti delle classi con la loro documentazione. Controlla cosa entrerà nel push, incluse le modifiche già presenti nella cronologia. Preserva le modifiche di altre attività.
+2. Esegui le prove del VTT sulla versione candidata. Dopo l’esito positivo aggiorna `ti.lock` nel `main` di Take Initiative VTT al commit verificato del plugin. Registra gli aggiornamenti di consegna e verifica il push dei rami interessati confrontando i commit remoti con quelli locali.
+3. Integra la stessa revisione nella build di sviluppo e in quella di produzione dell’app desktop. Verifica le versioni effettivamente caricate e prova nel VTT i flussi interessati. Riporta commit, prove, limiti e stato delle due build. Tieni distinta la pubblicazione su Owlbear dalle build dell’app.
+4. Fermati alla consegna verificata. L’autore modifica autonomamente l’interfaccia della console Attacchi. La verifica trasversale delle dodici classi, la revisione UX/UI complessiva e la discussione dei dubbi residui ripartiranno dopo quei cambiamenti, su richiesta dell’autore. Il censimento VFX resta un’attività separata.

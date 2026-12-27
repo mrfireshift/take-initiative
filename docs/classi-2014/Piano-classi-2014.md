@@ -2,6 +2,12 @@
 
 > Fotografia iniziale al commit `6e7a4464`. Per lo stato dei lotti vedi [Avanzamento](./README.md).
 
+## Consegna dopo il Mago
+
+1. Completare il [Mago fino a MG10](Completamento-Mago.md), mantenendo le prove di ogni lotto e i controlli sulle interazioni modificate.
+2. Integrare in `main` tutto il lavoro sulle classi. Verificare i commit, eseguire il push e controllare il riferimento remoto. Verificare la build di sviluppo e quella di produzione dell’app desktop sulla stessa revisione del plugin. Seguire la [procedura di consegna](Prompt-revisione-persistente.md#consegna-e-punto-di-arresto).
+3. Chiudere qui questa fase. Dopo gli interventi indipendenti dell’autore sulla console Attacchi, riprendere in un’attività successiva la verifica trasversale e la revisione UX/UI sulla nuova interfaccia. Conservare i dubbi nel [registro](Registro-revisione.md). Il censimento VFX resta separato.
+
 **Audit e piano di completamento proposto** · Plugin `6e7a4464` · [Registro filtrabile delle 440 voci](./Registro-classi-2014.html) · [Dati e verifiche](./risultati-classi.json) · [Approfondimento sul Warlock](./Audit-Warlock-2014.md)
 
 ## Cosa conviene fare prima
