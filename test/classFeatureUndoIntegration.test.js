@@ -481,6 +481,7 @@ test("W6: Forma Selvatica da Combattimento: azione bonus; in forma la cura spend
   effects.requireAppliedEffectsMutation(hit);
   await assert.rejects(classFeatureRuntime.activateClassFeature({ sourceId: "druid", featureId: COMBAT_WILD_SHAPE_ID, slotLevel: 2,
     value: 17 }), /da 2 a 16/);
+  scene.metadata[STATE_KEY].round++; // The bonus action on entry was spent on the transformation.
   await classFeatureRuntime.activateClassFeature({ sourceId: "druid", featureId: COMBAT_WILD_SHAPE_ID, slotLevel: 2, value: 11 });
   const { spellSlotPoolId } = await import("../src/spellSlotCore.js");
   const slotsLeft = () => druidMeta().classFeatureState.resources?.[spellSlotPoolId(2)]?.current;

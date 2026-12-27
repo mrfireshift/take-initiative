@@ -363,6 +363,7 @@ test("in the game: the constellation, the arrow, the balm by hand, the slot in a
   await activateClassFeature({ sourceId: "moon", featureId: SHAPE, transformationForm: form("Wolf", "medium") });
   await until(() => events.length === 1);
   edit("moon", (value) => { value.hp = 5; });
+  turnOf(["moon"], 2); // Combat Wild Shape already spent the first turn’s bonus action.
   events.length = 0;
   await activateClassFeature({ sourceId: "moon", featureId: COMBAT, slotLevel: 1, value: 6 });
   await until(() => events.length === 1, "the heal");

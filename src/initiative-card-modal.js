@@ -164,7 +164,7 @@ import { rangerSpellStatus, revisedSpellChange } from "./rangerSpells.js";
 import { forgeOptions } from "./clericForge.js";
 import { soulSpent } from "./clericStrikes.js";
 import { NIGHT_STEPS, BALM, ORDER_DEMAND, orderSave, GRAVE_SOUL, GRAVE_EYES, FORGE_BLESSING, FORGE_SAINT, CORONA, DAWN, WAR_PRIEST, MOVE_COPY, DUPLICITY, NATURE_MASTER, CHARM_NATURE, natureSave, READ_THOUGHTS, thoughtSave, VISIONS, visionFocus, PRESERVE_LIFE, CLERIC_HARNESS, INTERVENTION, automaticIntervention } from "./clericOptions.js";
-import { wildForm } from "./druidOptions.js";
+import { THOUSAND_FORMS, wildForm } from "./druidOptions.js";
 import { druidSpellStatus } from "./druidSpells.js";
 import { clericSpellStatus } from "./clericSpells.js";
 import { bardSpellStatus } from "./bardSpells.js";
@@ -3061,6 +3061,8 @@ function buildSpeciesSpellControls(feature, state) {
     note.textContent=spellbookSpell(feature.innateSpell.spellId).label+" · senza slot · "+feature.innateSpell.note;
   } else if (feature.id===CONSULT) {
     note.textContent=spellbookSpell(feature.innateSpell.spellId).label+" · Saggezza · senza slot né materiali.";
+  } else if (feature.id===THOUSAND_FORMS) {
+    note.hidden=true;
   } else if (isWarlockSpell(feature)) {
     const spell = spellbookSpell(feature.innateSpell.spellId);
     note.textContent = [spell.label, feature.innateSpell.self && "su di sé", note.textContent, feature.innateSpell.note]

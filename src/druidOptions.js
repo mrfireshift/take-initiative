@@ -1,6 +1,16 @@
 export const EXTRA_DRUID="druido-incantesimi-aggiuntivi";
 export const WILD_COMPANION="druido-compagno-selvatico";
 export const WILD_SHAPE="druido-forma-selvatica";
+export const THOUSAND_FORMS="druido-circolo-della-luna-mille-forme";
+export function druidFeature(feature) {
+  if (feature.id!==THOUSAND_FORMS) return feature;
+  return {...feature,innateSpell:{spellId:"alter-self",slotLevel:2,self:true,ability:"wis"},
+    activation:{primary:"azione"},quickActionEligible:true,trackingMode:"instant",automationLevel:"assistita",
+    description:"Puoi lanciare Alterare Se Stesso su di te a volontà, senza spendere slot.",
+    runtimeSupport:{status:"implemented",adapter:"resource-only"},missingForExecution:[],
+    trackedResourcePoolIds:[],resourceCosts:[]};
+}
+export const COMBAT_SHAPE="druido-circolo-della-luna-forma-selvatica-da-combattimento";
 export const ELEMENTAL_SHAPE="druido-circolo-della-luna-forma-selvatica-elementale";
 export const wildForm=id=>id===WILD_SHAPE || id===ELEMENTAL_SHAPE;
 export const WILD_USES="druido-forma-selvatica-usi";

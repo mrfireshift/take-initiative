@@ -1,4 +1,4 @@
-import { wildForm } from "./druidOptions.js";
+import { COMBAT_SHAPE, wildForm } from "./druidOptions.js";
 import { BALM } from "./clericOptions.js";
 import { balmForm, balmRequest } from "./clericBalm.js";
 import { MANTLE } from "./bardSongs.js";
@@ -293,6 +293,11 @@ export function pcAttackFeatureForm(feature, state = {}, options = {}) {
     return {...form,disabledReason:whisperBladeBlock(options.item,options.turnState) || form.disabledReason || "",
       note:"Solo per un colpo con arma già risolto al tavolo."};
   }
+  if (feature?.id===COMBAT_SHAPE && options.item) {
+    const form=baseFeatureForm(feature,state,options);
+    return {...form,disabledReason:form.disabledReason || (astralState(options.item).blocked ? "Sei incapacitato." :
+      monkBonusPlan(options.item,options.turnState,COMBAT_SHAPE)?.reason || "")};
+  }
   if (feature?.id===BALM && options.item) return balmForm(baseFeatureForm(feature,state,options),options);
   if (feature?.id===MANTLE && options.item) return mantleForm(baseFeatureForm(feature,state,options),options);
   if (feature?.id===UNBREAKABLE && options.item && !state.active?.[feature.id]?.length) {
@@ -460,17 +465,19 @@ function baseFeatureForm(feature, state, { canCamouflage=false, characterBuild =
   // Trasformazioni, lotto W6: Combat Wild Shape's healing, in a form: a slot left, and its 1d8 per level rolled at the table.
   if (adapter === "wild-shape-slot-heal") {
     const required = classFeatureRequiredActiveFeatureId(feature);
-    const inForm = !required || (state.activeFeatureIds || []).includes(required);
-    const levels = [1, 2, 3, 4, 5, 6, 7, 8, 9]
-      .filter((level) => !Array.isArray(spellSlots) || spellSlots.some((row) => row.level === level && row.current > 0));
+    const inForm=(state.activeFeatureIds || []).some(wildForm);
+    const slots=Array.isArray(spellSlots) ? spellSlots.filter(s=>s.current>0)
+      : Array.from({length:9},(_,i)=>({level:i+1}));
+    const options=slots.map(({level,pact})=>({value:(pact?"pact-":"")+level,
+      label:(pact?"Slot del Patto di ":"Slot di ")+level+"° · "+level+"d8"}));
     return { kind: "activate", label: "Cura", call: "activateClassFeature",
-      fields: levels.length ? [
-        { id: "slotLevel", type: "select", label: "Slot", options: levels.map((level) => ({ value: String(level), label: `Slot di ${level}° · ${level}d8` })) },
-        { id: "value", type: "number", label: "PF recuperati (tirati al tavolo)", min: 1, max: levels.at(-1) * 8, value: "" },
+      fields: options.length ? [
+        { id: "slotLevel", type: "select", label: "Slot", options },
+        { id: "value", type: "number", label: "PF recuperati (tirati al tavolo)", min: 1, max: Math.max(...slots.map(s=>s.level))*8, value: "" },
       ] : [],
-      note: "Azione bonus, in forma: 1d8 per livello dello slot, sui PF della forma.",
+      note: "Azione bonus in forma, 1d8 per livello dello slot sui PF della forma.",
       disabledReason: !inForm ? `Richiede prima ${CLASS_FEATURE_BY_ID.get(required)?.name || "la Forma Selvatica"}.`
-        : levels.length ? "" : "Nessuno slot rimasto." };
+        : options.length ? "" : "Nessuno slot rimasto." };
   }
   // Sorcerous Restoration: 4 points back, never above the maximum.
   if (adapter === "sorcerous-restoration") {
@@ -702,10 +709,13 @@ export function pcAttackFeatureRequest(feature, form, values = {}, { sourceId = 
   }
   const adapter = adapterOf(feature);
   if (adapter === "wild-shape-slot-heal") {
-    const slotLevel = Number(values.slotLevel || form.fields?.[0]?.options?.[0]?.value);
-    if (!Number.isInteger(slotLevel)) return { error: "Scegli lo slot." };
+    const options=form.fields?.[0]?.options || [];
+    const key=String(values.slotLevel || options[0]?.value || "");
+    if (!options.some(o=>o.value===key)) return {error:"Scegli lo slot."};
+    const slotLevel=Number(key.replace(/^pact-/,""));
     if (!String(values.value ?? "").trim()) return { error: `Inserisci il risultato dei ${slotLevel}d8.` };
-    return { fn: "activateClassFeature", params: { sourceId, featureId: feature.id, slotLevel, value: Number(values.value) } };
+    return { fn: "activateClassFeature", params: { sourceId, featureId: feature.id, slotLevel,
+      ...(key.startsWith("pact-")?{slotPact:true}:{}),value:Number(values.value) } };
   }
   if (adapter === "unsettling-words") {
     if (!String(values.value ?? "").trim()) return { error: "Inserisci il risultato del dado." };

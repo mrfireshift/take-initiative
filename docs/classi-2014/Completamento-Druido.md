@@ -27,7 +27,8 @@ Il catalogo iniziale comprende 56 voci. Il PHB ne conta 27, otto di classe, quat
 | DR2b | Completato | Compagno Selvatico. |
 | DR2c | Completato | Forma Selvatica, azioni, ritorno e PF. |
 | DR2d | Completato | Ritorno per perdita di sensi o morte con PF residui. |
-| DR3 | Aperto | Luna. |
+| DR3a | Completato | Luna, cura in forma e slot. |
+| DR3b | Completato | Luna, Mille Forme. |
 | DR4 | Aperto | Terra. |
 | DR5 | Aperto | Sogni. |
 | DR6 | Aperto | Pastore. |
@@ -67,3 +68,15 @@ La trasformazione usa l’azione oppure il bonus se il privilegio della Luna lo 
 Se si applica Privo di sensi o Morto anche quando la forma ha ancora PF, il comando rimuove la trasformazione da Druido e ripristina i PF messi da parte. Restano le condizioni e la carica spesa. Non si usa il bonus del ritorno volontario. Lo stordimento da solo non interrompe la forma.
 
 [Verifiche di condizione e Annulla](../../test/druidShapeTurn.test.js). Prima della correzione il lupo conservava 11 PF su 11 invece di ripristinare i 17 su 31 del personaggio. Nel VTT verificato il ritorno dal menu delle condizioni anche fuori dalla console.
+
+## DR3a · Cura in forma della Luna
+
+Il selettore degli slot distingue quelli normali da quelli del Patto anche a parità di livello. La cura accetta solo Forma Selvatica e Forma Selvatica Elementale. Richiede il bonus libero e il risultato fisico dei d8. La conferma ricontrolla forma, turno e risorse. Annulla ripristina insieme PF della forma, slot scelto e bonus.
+
+[Prove di cura e turno](../../test/druidShapeTurn.test.js). Nel VTT verificato un Druido 17 e Warlock 3 con entrambi gli slot di 2°. Spendendo lo slot del Patto e il bonus il lupo è passato da 3 a 12 su 20 PF. Le prove precedenti ora usano la cura nel turno successivo alla trasformazione con il bonus.
+
+## DR3b · Mille Forme
+
+Dal 14° livello della Luna la scheda e la console aprono Alterare Se Stesso su chi lo lancia. Il pannello identifica la capacità del Druido e mantiene le scelte dell’incantesimo. Il lancio ricontrolla circolo e livello, senza consumare slot del Druido o del Patto né aggiungere una voce al libro. In Forma Selvatica valgono i limiti di Incantesimi Bestiali.
+
+[Prove di Mille Forme](../../test/druidMoon.test.js). Nel VTT un Druido 14 e Warlock 6 ha applicato Adattamento acquatico senza spendere slot. La capacità resta assente con tredici livelli nella Luna e sul personaggio senza Druido.

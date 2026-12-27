@@ -2417,7 +2417,7 @@ export async function convertClassFeatureSpellSlot({
 // bonus action and a spell slot give back 1d8 hit points per level of the slot, rolled at the table: the form's hit points
 // (meta.hp, lotto W5), as a heal through the coordinator, and the slot out of the inventory in the same command, so one
 // Undo gives both back.
-async function healWildShapeWithSlot({ feature, sourceItem, profile, slotLevel, value } = {}) {
+async function healWildShapeWithSlot({ feature, sourceItem, profile, slotLevel, slotPact, value } = {}) {
   const level = Number(slotLevel);
   if (!Number.isInteger(level) || level < 1 || level > 9) throw classFeatureError("spell-slot-level-invalid");
   const amount = Number(value);
@@ -2425,13 +2425,17 @@ async function healWildShapeWithSlot({ feature, sourceItem, profile, slotLevel, 
     throw new Error(`Scrivi il risultato dei ${level}d8: da ${level} a ${level * 8}.`);
   }
   const meta = sourceItem.metadata?.[META_KEY] || {};
-  if (!transformationHpPill(meta.conditions)) {
+  if (!wildForm(transformationHpPill(meta.conditions)?.effectId)) {
     throw new Error("Serve una Forma Selvatica scelta dalla console: la cura va sui PF della forma.");
   }
   const slots = spellSlotStatus(profile.characterBuild, getClassFeatureState(sourceItem).resources)
     .filter((row) => row.level === level && row.current > 0);
-  const slot = slots.find((row) => !row.pact) || slots[0] || null;
+  const slot=slots.find(row=>!!row.pact===slotPact);
   if (!slot) throw classFeatureError("spell-slot-unavailable");
+  const turn=await currentTurnState();
+  const bonus=monkBonusPlan(sourceItem,turn.state,feature.id);
+  if (bonus?.reason) throw new Error(bonus.reason);
+  if (astralState(sourceItem).blocked) throw new Error("Non puoi agire mentre sei incapacitato.");
   const change = calculateQuickHPChange({ mode: QUICK_HP_MODES.HEAL, value: amount, hp: meta.hp, hpMax: meta.hpMax,
     tempHp: meta.tempHp });
   const operationId = classFeatureStateOperationId("wild-shape-slot-heal");
@@ -2457,6 +2461,13 @@ async function healWildShapeWithSlot({ feature, sourceItem, profile, slotLevel, 
   }], {
     kind: "class-feature",
     label: `${feature.name}: +${healed} PF, slot di ${slot.level}°${slot.pact ? " del Patto" : ""}`,
+    ...(bonus ? {sceneMetadataPreconditions:["round","current","order"].map(field=>({key:STATE_KEY,field,value:turn.state[field]}))} : {}),
+    metadataPatches:[{id:sourceItem.id,fields:{
+      conditions:{mode:"assert",expected:metadataFieldExpectation(meta,"conditions")},
+      initiativeCard:{mode:"assert",expected:metadataFieldExpectation(meta,"initiativeCard")},
+      ...(bonus?{pcAttackState:{mode:"set",expected:metadataFieldExpectation(meta,"pcAttackState"),
+        value:{...meta.pcAttackState,version:1,monkTurn:bonus.next}}}:{}),
+    }}],
     targetIds: [sourceItem.id],
   });
   const result = requireClassFeatureStateMutation(mutation, operationId);
@@ -3841,7 +3852,7 @@ export async function activateClassFeature({
     });
   }
   if (adapter === "wild-shape-slot-heal") {
-    return healWildShapeWithSlot({ feature, sourceItem, profile, slotLevel, value });
+    return healWildShapeWithSlot({ feature, sourceItem, profile, slotLevel, slotPact, value });
   }
   if (adapter === "lay-on-hands") {
     return applyLayOnHandsResolved({

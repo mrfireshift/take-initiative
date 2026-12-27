@@ -1,6 +1,6 @@
 import { activeTransformation } from "./transformationFormsCore.js";
 import { druidSpells } from "./druidSpells.js";
-import { EXTRA_DRUID,extraDruidSpells } from "./druidOptions.js";
+import { THOUSAND_FORMS,EXTRA_DRUID,extraDruidSpells } from "./druidOptions.js";
 import { subclassGrantedSpells } from "./subclassSpellsCatalog.js";
 
 // Mechanical flags only. The SRD component strings are not in the runtime book.
@@ -43,6 +43,8 @@ export function beastSpells(profile,level) {
   const archdruid=level>=20 && has("druido-arcidruido");
   const extra=profile?.classFeaturesConfigured && has(EXTRA_DRUID);
   const known=new Set(subclassGrantedSpells(profile).filter(g=>g.classId==="druido").map(g=>g.spellId));
+  if (has(THOUSAND_FORMS) && profile?.characterBuild?.some(c=>c.classId==="druido" && c.subclassId==="druido-circolo-della-luna" && c.level>=14))
+    known.add("alter-self");
   return id=>{
     const origin=profile?.spellbook?.classBySpell?.[id];
     if (!known.has(id) && (origin && origin!=="druido" || !druidSpells.includes(id) && !(extra && extraDruidSpells.includes(id))))

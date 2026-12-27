@@ -55,6 +55,7 @@ import {
 } from "./spells-srd.js";
 import { shareOffer, resolveShare } from "./rangerShare.js";
 import { planSpellCastCost, spellSlotChoices } from "./spellSlotSpendCore.js";
+import { THOUSAND_FORMS } from "./druidOptions.js";
 import { planSpeciesSpellCost, speciesSpellCast, speciesSpellFeatureId } from "./speciesInnateSpellCore.js";
 import { CONSULT } from "./ancestralGuardian.js";
 import { EMPTY_BODY } from "./monkOptions.js";
@@ -650,6 +651,7 @@ export function bootSpellUnifiedPanel(
         options: [{ value: "species", label: speciesCast.psiCost ? speciesCast.psiCost + uses + " · prova di Intelligenza" : Number.isInteger(ki)
           ? speciesCast.feature.name + " · " + (ki ? ki + " ki" : "gratis") + (speciesCast.self ? " · personale" : dc)
           : speciesCast.feature.innateSpell.rangerFreeCast ? speciesCast.feature.innateSpell.rangerFreeCast+" · senza slot"+uses
+          : speciesCast.feature.id===THOUSAND_FORMS ? "Mille Forme · senza slot"
           : speciesCast.feature.id===CONSULT ? "Consultare gli Spiriti · Saggezza · senza slot"+uses
           : invocation
           ? [cost + dc + uses, speciesCast.feature.innateSpell.note].filter(Boolean).join(" · ")
