@@ -383,6 +383,9 @@ export function reactionCandidates(event, { items = [], state = null, options = 
 
   for (const entry of reactionTriggerEntriesFor(value.trigger)) {
     if (event.groupAttack && !["hawk-spirit","cosmic-omen"].includes(entry.id)) continue;
+    // Subtle Spell without material components hides the casting, not its effect on a target.
+    if (value.trigger === "spell-cast" && event.unseenCast === true &&
+        ["counterspell","magic-users-nemesis","mage-slayer"].includes(entry.id)) continue;
     if (entry.id === "counterspell" && value.spellLevel === 0 && !opts.counterspellCantrips) continue;
     if (["targeted", "hit", "damage", "miss"].includes(value.trigger) && !filtersMatch(entry, value)) continue;
     for (const reactor of reactors) {

@@ -103,7 +103,7 @@ function renderOutcomeButtons(documentRef, target, callbacks) {
       className: `unified-outcome-button is-${option.value}`,
       value: option.value,
       pressed: target.outcome?.value === option.value,
-      disabled: target.eligible === false || (target.disabled === true && target.selected !== true),
+      disabled: (target.saveMetamagic?.picked === true && !target.saveMetamagic.physical) || target.eligible === false || (target.disabled === true && target.selected !== true),
       attributes: { "data-outcome": option.value },
     });
     button.addEventListener("click", (event) => {
@@ -465,12 +465,23 @@ export function renderTargetMatrix(documentRef, model, callbacks = {}) {
     }));
     // A defense's chip beside the name: on one line when both fit, below when they do not, so a long name is never cut.
     const defenseChips = renderDefenseChips(documentRef, target, callbacks);
-    row.append(defenseChips
+    const identity = defenseChips || target.saveMetamagic
       ? createNode(documentRef, "div", {
         className: "unified-target-row__identity",
-        children: [label, defenseChips],
+        children: [label],
       })
-      : label);
+      : label;
+    if (target.saveMetamagic) {
+      const {picked,label:caption} = target.saveMetamagic;
+      const button = createButton(documentRef, {
+        label:caption, pressed:picked, className:"unified-filter-button", ariaLabel:caption+" · "+target.label,
+        attributes:{"data-save-metamagic":target.key},
+      });
+      button.addEventListener("click", () => callbacks.onSaveMetamagic?.(target.key));
+      identity.append(button);
+    }
+    if (defenseChips) identity.append(defenseChips);
+    row.append(identity);
     const hpChange = targetHPChangeLabel(target);
     if (hpChange) {
       row.append(createNode(documentRef, "span", {
@@ -484,7 +495,7 @@ export function renderTargetMatrix(documentRef, model, callbacks = {}) {
     }
     if (targets.outcomes.visible) {
       const primaryOutcome = renderOutcomeButtons(documentRef, target, callbacks);
-      if (target.counterSave && target.eligible!==false && (!target.disabled || target.selected) && callbacks.counterGuard) {
+      if ((!target.saveMetamagic?.picked || target.saveMetamagic.physical) && target.counterSave && target.eligible!==false && (!target.disabled || target.selected) && callbacks.counterGuard) {
         row.append(counterButton(documentRef,target.key,target.counterId,callbacks.counterGuard(),
           ()=>callbacks.onOutcomeChange(target.key,"passed")));
       }

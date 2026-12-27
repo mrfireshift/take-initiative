@@ -55,7 +55,10 @@ L’audit iniziale con `node scripts/audit-class2014.mjs stregone` segnala 35 ve
 | ST3e7 | Completato | Trasmutato per Palla di Fuoco Ritardata. |
 | ST3e8 | Completato | Trasmutato per Freccia Folgorante e posizione del bersaglio. |
 | ST3e9 | Completato | Trasmutato per Punizione Incandescente e Punizione Tonante. |
-| ST3f e seguenti | Aperto | Preciso, Intensificato, Celato, Raddoppiato, Mirato, Potenziato e verifica delle console. |
+| ST3f | Completato | Preciso per i tiri salvezza al lancio. |
+| ST3g | Completato | Intensificato per il primo tiro salvezza al lancio. |
+| ST3h | Completato | Celato e percezione del lancio. |
+| ST3i e seguenti | Aperto | Raddoppiato, Mirato, Potenziato e verifica delle console. |
 | ST4 | Aperto | Discendenza Draconica. |
 | ST5 | Aperto | Magia Selvaggia e tabella degli esiti. |
 | ST6 | Aperto | Anima Divina. |
@@ -209,3 +212,21 @@ Il colpo e l’esplosione conservano lo stesso elemento, con tiri e difese separ
 L’elemento scelto al lancio determina il tipo del danno aggiuntivo al colpo. Per Punizione Incandescente cambia anche quello del d6 a inizio turno. Il tiro salvezza su Forza di Punizione Tonante, la spinta e la condizione Prono restano invariati. Il pannello usa la CD del lancio anche per l’effetto differito. Se la scheda non fornisce la CD, il promemoria evita di indicare zero.
 
 [Prove di Trasmutato](../../test/sorcererTransmuted.test.js) e [CD del promemoria](../../test/spellApplicationPlanCore.test.js) incluse nei 1.608 test mirati superati. Una prova sui testi privati di 41 incantesimi è stata saltata in loro assenza. Riuscite entrambe le build. VTT per Punizione Incandescente 26/26 prima, 29/29 dopo con il freddo e 27/27 con il fuoco e CD 16. Con tiri da 10 e 6 contro resistenza al fuoco, da 18 a 13 e poi 10 PF con il fuoco, da 18 a 8 e poi 2 PF con il freddo. VTT per Punizione Tonante 23/23 prima e 25/25 dopo. Su un bersaglio resistente al tuono, 5 danni con il tuono e 10 con il freddo, Prono in entrambi i casi sul TS fallito.
+
+## ST3f · Incantesimo Preciso
+
+Quando il pannello richiede un TS al lancio, Preciso abilita Proteggi sui bersagli selezionati fino al modificatore di Carisma, minimo uno. Protetto imposta un successo e lo conserva anche se si impostano gli esiti in blocco. Revocare la scelta ripristina il risultato precedente. Si applicano gli effetti del successo previsti nel 2014, compresi dimezzamento ed Elusione. Il pannello ricontrolla i bersagli e il punto della classe o del talento prima della spesa.
+
+[Prove di Preciso](../../test/sorcererSaveMetamagic.test.js) incluse nei 1.610 test mirati superati. Una prova saltata per assenza dei testi privati. Riuscite entrambe le build. VTT 23/23 prima e 32/32 dopo. Con Palla di Fuoco da 10, il bersaglio protetto passa da 18 a 13 PF. Verificati anche la revoca sul Ladro, il limite di un bersaglio con Carisma +1 e Annulla di PF, slot e punto. Il comando usa lo stile dei filtri nella stessa riga del nome.
+
+## ST3g · Incantesimo Intensificato
+
+La [regola del 2014](https://www.dndbeyond.com/sources/dnd/basic-rules-2014/classes#Metamagic) dà svantaggio a un solo bersaglio sul primo tiro salvezza. Se il pannello richiede quel tiro, la riga selezionata segnala Svantaggio senza imporre un esito. Il risultato rimane quello del dado fisico. La scelta si può revocare e spostare. Non si aggiungono condizioni permanenti. Per i TS risolti interamente al tavolo rimane la spesa in scheda. Per il talento vale D14, con il dubbio sulle riserve miste in registro.
+
+[Prove di Intensificato](../../test/sorcererSaveMetamagic.test.js) incluse nei 1.611 test mirati superati. Una prova saltata per assenza dei testi privati. Riuscite entrambe le build. VTT 23/23 prima e 31/31 dopo. Palla di Fuoco con due bersagli, svantaggio spostato dal primo al secondo e risultato fisico conservato. Annulla ripristina i tre punti, lo slot e i PF.
+
+## ST3h · Incantesimo Celato
+
+Il [Sage Advice Compendium 2014](https://www.dndbeyond.com/sources/dnd/sac/sage-advice-compendium) distingue un lancio privo di componenti da uno che mantiene la componente materiale. Celato rimuove V e S. Se manca M, il pannello non propone le reazioni alla percezione del lancio, conservando Ladro di Incantesimi e le reazioni al danno. Nessuna modifica alle condizioni e agli effetti già applicati.
+
+[Prove di Celato](../../test/sorcererSubtle.test.js) e [reazioni](../../test/reactionPrompt.test.js) incluse nei 1.660 test mirati superati. Una prova saltata per assenza dei testi privati. Verificate le componenti su 477 incantesimi. Riuscite entrambe le build. VTT 19/19 prima e 21/21 dopo per ciascuna delle due prove con incantatori avversari. Controincantesimo scompare per Inaridire e rimane per Disintegrazione. Verificati slot, punto e Annulla.

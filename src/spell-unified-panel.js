@@ -80,7 +80,8 @@ import { authorityCast, voiceAllies, voiceReaction } from "./clericAuthority.js"
 import { ORDER_LAW } from "./clericOptions.js";
 import { chainCastRule } from "./chainLightningTargetingCore.js";
 import { extendedTargetRange } from "./metamagicRange.js";
-import { DISTANT, mayUseMetamagic, metamagicOffers, metamagicSpend } from "./metamagicCast.js";
+import { castSaveAvailable, reconcileSavePicks, PHYSICAL_SAVE } from "./metamagicSaves.js";
+import { CAREFUL, HEIGHTENED, DISTANT, mayCastSubtle, mayUseMetamagic, metamagicOffers, metamagicSpend } from "./metamagicCast.js";
 import { elderOffer, elderSpend, elderCastBlock } from "./elderCast.js";
 import { readiedHoldName } from "./reactionTrackerCore.js";
 import { isCounterspell } from "./counterspellCore.js";
@@ -606,8 +607,15 @@ export function bootSpellUnifiedPanel(
     patchSession({castContext,durationTurns:state.contract.presentation.duration.defaultTurns});
   };
   let distantPlacementId="", distantStepDestination=null;
+  let spellComponents = null;
+  const savePicks = new Map();
+  let saveOwner = "";
+  const saveOwnerKey = () => JSON.stringify([state.session?.casterId,state.contract?.spell?.id,state.session?.variant]);
   const metamagicTargets = () => {
-    const {targeting,placement,teleportStep}=state.contract?.presentation || {};
+    const {placement,teleportStep}=state.contract?.presentation || {};
+    const targeting = {...state.contract?.presentation?.targeting,
+      components:spellComponents?.[state.contract?.spell?.id]?.components,
+      initialSave:castSaveAvailable(state.contract?.presentation),savePicks:[...savePicks.keys()]};
     if (teleportStep?.destinationRuleId) return {...targeting,stepRange:teleportStep.rangeMeters};
     const rule=placement?.rules?.[0];
     return rule?.origin==="point" && rule.range?.unit==="m" && rule.range.value>=1.5 &&
@@ -1005,6 +1013,10 @@ export function bootSpellUnifiedPanel(
     if (destroyed) return null;
     const assumedSaveOutcome = state.contract?.spell?.id === state.assumedSaveSpellId ? state.assumedSaveOutcome : "";
     state.session = withAssumedSaveOutcomes(state.session, state.contract, assumedSaveOutcome);
+    if (savePicks.size) {
+      if (saveOwner !== saveOwnerKey()) savePicks.clear();
+      state.session = reconcileSavePicks(state.session, selectedMetamagic(), savePicks);
+    }
     const model = buildUnifiedPanelViewModel({
       contract: contractWithCasterRange(),
       session: sessionWithDamageReactions(withTransmutation(state.session,selectedMetamagic()?.transmutedType)),
@@ -1024,6 +1036,18 @@ export function bootSpellUnifiedPanel(
       activeOverview: state.activeOverview,
     });
     decorateSpellSlotControls(model);
+    const option = selectedMetamagic();
+    if ([CAREFUL,HEIGHTENED].includes(option?.id) && model.targets?.outcomes?.visible) {
+      for (const target of model.targets.candidates) {
+        if (!target.selected || target.eligible === false || target.outcome?.value === "immune") continue;
+        const picked = savePicks.has(target.key);
+        if (picked || savePicks.size < option.limit) {
+          target.saveMetamagic = option.id === HEIGHTENED
+            ? {picked, physical:true, label:picked ? "Svantaggio" : "Intensifica"}
+            : {picked, label:picked ? "Protetto" : "Proteggi"};
+        }
+      }
+    }
     state.model = model;
     renderSpellUnifiedPanel(documentRef, root, model, callbacks);
     const key = mockeryKey();
@@ -1697,6 +1721,11 @@ export function bootSpellUnifiedPanel(
       const scene=await Promise.resolve().then(()=>OBR.scene.getMetadata()).catch(()=>null);
       if (!sceneLifecycle.isCurrent(operation)) return false;
       metamagicState=scene ? scene[ID+"/state"] || {} : null;
+      if (!spellComponents && casters.some(mayCastSubtle)) {
+        const reference = await import("./spellReferenceItData.js").catch(()=>null);
+        if (!sceneLifecycle.isCurrent(operation)) return false;
+        spellComponents = reference?.default?.spells || null;
+      }
     }
     state.casters = Array.isArray(casters) ? casters : [];
     const candidateItems = Array.isArray(targetItems) ? targetItems : state.casters;
@@ -3535,6 +3564,7 @@ export function bootSpellUnifiedPanel(
   let castReactionChecking = false;
   const castReactionKey = () => JSON.stringify([
     state.session?.casterId || "", state.contract?.spell?.id || "", state.session?.slotLevel ?? null, state.slotSource,
+    selectedMetamagic()?.unseenCast === true,
   ]);
   function labelCastResume() {
     if (!castReaction.phase || castReaction.key !== castReactionKey()) return;
@@ -4024,6 +4054,7 @@ export function bootSpellUnifiedPanel(
       // Lot R3b-5 (decision F2): the reactions to the cast's damage in the same prompt, at the same click.
       const event = [{ trigger: "spell-cast", casterId: state.session?.casterId || "", spellId: spell.id || "",
         spellName: castSpellName(), spellLevel: castSpellLevel(),
+        ...(selectedMetamagic()?.unseenCast ? {unseenCast:true} : {}),
         spellTargetIds: Array.isArray(state.session?.targetIds) ? state.session.targetIds : [] }, ...castDamageEvents()];
       const skip = reactionPromptCandidates({ ...context, event }).filter((candidate) => !castPromptHandles(candidate))
         .map((candidate) => candidate.key);
@@ -4074,6 +4105,13 @@ export function bootSpellUnifiedPanel(
     }
     const actionId = model?.workflow?.primaryAction?.id;
     if (!["apply", "prepare"].includes(actionId)) return;
+    const saveOption = selectedMetamagic()?.id;
+    if ([CAREFUL,HEIGHTENED].includes(saveOption) && !savePicks.size) {
+      const message = saveOption === CAREFUL ? "Scegli chi proteggere con Incantesimo Preciso."
+        : "Scegli il bersaglio di Incantesimo Intensificato.";
+      patchSession({feedback:{state:"info", message}}, {clearFeedback:false});
+      return;
+    }
     // Counterspell names what it counters in its own popup (counterspell.html), which casts it with the slot and
     // the reaction: the panel hands it the caster and the slot chosen here.
     if (actionId === "apply" && isCounterspell(state.contract?.spell?.id) && slotSpendApplies()) {
@@ -4336,6 +4374,7 @@ export function bootSpellUnifiedPanel(
         return;
       }
       if (state.contract?.spell?.id==="tasha-evoca-folletto" && state.session.castContext?.feyMinute) setFeyMinute(false);
+      state.session = reconcileSavePicks(state.session, null, savePicks);
       const isArea = usesPersistentCastAdapter();
       ++targetingSelectionSequence;
       provider.clearTargetingReference?.();
@@ -4388,6 +4427,7 @@ export function bootSpellUnifiedPanel(
       if (state.session.placement?.state==="pending") return;
       const previous=selectedMetamagic();
       const wasDistant=previous?.id===DISTANT;
+      state.session = reconcileSavePicks(state.session, null, savePicks);
       metamagicChoice=value;
       if (previous?.transmutedType!==selectedMetamagic()?.transmutedType) {
         castDamageReactions=[];
@@ -4476,6 +4516,7 @@ export function bootSpellUnifiedPanel(
       render();
     },
     onVariantChange: async (variant) => {
+      state.session = reconcileSavePicks(state.session, null, savePicks);
       const nextContract = buildContract(state.contract.spell.id, {
         phase: state.session.phase,
         variant,
@@ -4626,7 +4667,27 @@ export function bootSpellUnifiedPanel(
       const revision=state.revision;
       return ()=>!destroyed && !state.committing && sceneAvailable() && revision===state.revision;
     },
+    onSaveMetamagic: key => {
+      if (state.committing || commitPreparing || !state.session.targetIds.includes(key)) return;
+      const option = selectedMetamagic();
+      if (![CAREFUL,HEIGHTENED].includes(option?.id)) return;
+      const outcomes = {...state.session.outcomes};
+      if (savePicks.has(key)) {
+        const old = savePicks.get(key);
+        if (old === undefined) delete outcomes[key];
+        else if (old !== PHYSICAL_SAVE) outcomes[key] = old;
+        savePicks.delete(key);
+      } else {
+        if (savePicks.size >= option.limit || outcomes[key] === "immune") return;
+        saveOwner = saveOwnerKey();
+        savePicks.set(key, option.id === HEIGHTENED ? PHYSICAL_SAVE : outcomes[key]);
+        if (option.id === CAREFUL) outcomes[key] = "passed";
+      }
+      patchSession({outcomes, targetContext:pruneInactiveTargetContext(state.contract,state.session.targetContext,outcomes)});
+    },
     onOutcomeChange: async (key, value) => {
+      if (savePicks.has(key) && savePicks.get(key) !== PHYSICAL_SAVE) return;
+      if (value === "immune") savePicks.delete(key);
       const candidate = state.model?.targets?.candidates?.find((entry) => entry.key === key);
       if (!candidate || candidate.eligible === false
         || (candidate.disabled && candidate.selected !== true)) return;
@@ -4667,7 +4728,9 @@ export function bootSpellUnifiedPanel(
         patchSession({ attackOutcome: value });
         return;
       }
-      const nextOutcomes = Object.fromEntries(selectedIds.map((key) => [key, value]));
+      if (value === "immune" && selectedMetamagic()?.id === HEIGHTENED) savePicks.clear();
+      const nextOutcomes = Object.fromEntries(selectedIds.map((key) =>
+        [key, savePicks.has(key) && savePicks.get(key) !== PHYSICAL_SAVE ? "passed" : value]));
       patchSession({
         outcomes: nextOutcomes,
         targetContext: pruneInactiveTargetContext(

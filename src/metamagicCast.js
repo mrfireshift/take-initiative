@@ -11,6 +11,9 @@ export const DISTANT="stregone-metamagia-incantesimo-distante";
 import { TRANSMUTABLE_TYPES, spellDamageTypes } from "./spellDamageDefenseCore.js";
 import { damageTypeLabel } from "./damageDefensesCore.js";
 
+const SUBTLE="stregone-metamagia-incantesimo-celato";
+export const HEIGHTENED="stregone-metamagia-incantesimo-intensificato";
+export const CAREFUL="stregone-metamagia-incantesimo-preciso";
 const TRANSMUTED="stregone-metamagia-incantesimo-trasmutato";
 // Casts with a known damage type throughout the initial and any later damage.
 const TYPED_CASTS = new Set([
@@ -32,6 +35,12 @@ export function mayUseMetamagic(caster) {
   return card?.characterBuild?.some(c=>c.classId==="stregone") ||
     card?.feats?.some(f=>f.id==="adepto-di-metamagia");
 }
+export function mayCastSubtle(caster) {
+  if (!mayUseMetamagic(caster)) return false;
+  return getEnabledClassFeatures(caster.metadata[ID+"/meta"].initiativeCard)
+    .some(feature=>(feature.sourceFeatureId || feature.id)===SUBTLE);
+}
+
 function quickenTurn(caster,state) {
   if (!state?.order?.length) return {};
   const turnKey=currentInitiativeTurnKey(state);
@@ -58,12 +67,30 @@ export function metamagicOffers(caster,spell,state,session,targeting) {
       const context={...session?.castContext,slotLevel:session?.slotLevel,extendedSpell:false};
       const duration=getSpellChoiceTiming(spell,session?.variant,context)?.defaultTurns ?? getSpellDurationTurns(spell,context);
       if (!extendedSpellTurns(spell,duration,context)) continue;
+    } else if (id===SUBTLE) {
+      // Only the list before the parenthesized material description contains component codes.
+      const codes = String(targeting?.components || spell.italianReference?.components || "").split("(")[0];
+      if (!/\b[VS]\b/u.test(codes)) continue;
+      if (!classFeatureResourceStatus(feature,card,meta.classFeatureState).ready) continue;
+      const {amount,poolId}=feature.resourceCosts[0];
+      offers.push({id,amount,poolId,unseenCast:!/\bM\b/u.test(codes),
+        value:JSON.stringify([caster.id,spell.id,feature.id,currentInitiativeTurnKey(state)]),
+        label:"Celato · 1 punto"+(feature.sourceFeatureId?" (Adepto)":"")});
+      continue;
+    } else if (id===CAREFUL || id===HEIGHTENED) {
+      if (!targeting?.initialSave) continue;
     } else if (id===TRANSMUTED) {
       if (!TYPED_CASTS.has(spell.id)) continue;
     } else continue;
     if (!classFeatureResourceStatus(feature,card,meta.classFeatureState).ready) continue;
     const {amount,poolId}=feature.resourceCosts[0];
     const key=[caster.id,spell.id,feature.id,currentInitiativeTurnKey(state)];
+    if (id===CAREFUL || id===HEIGHTENED) {
+      const limit=id===HEIGHTENED ? 1 : Math.max(1,Math.trunc(Number(card.abilityModifiers?.cha) || 0));
+      offers.push({value:JSON.stringify(key),id,amount,poolId,limit,
+        label:(id===HEIGHTENED ? "Intensificato · 3 punti" : "Preciso · 1 punto")+(feature.sourceFeatureId?" (Adepto)":"")});
+      continue;
+    }
     if (id===TRANSMUTED) {
       // Storm Sphere's initial bludgeoning is unchanged. Its later bolts deal lightning.
       const original=spell.id==="xanathar-sfera-della-tempesta" ? "lightning"
@@ -86,6 +113,13 @@ export function metamagicOffers(caster,spell,state,session,targeting) {
 export function metamagicSpend(caster,spell,state,session,choice,operationId,targeting) {
   const option=metamagicOffers(caster,spell,state,session,targeting).find(o=>o.value===choice);
   if (!option) throw new Error("Metamagia non più disponibile. Verifica turno, azione bonus e punti.");
+  if (option.id===CAREFUL || option.id===HEIGHTENED) {
+    const ids=targeting?.savePicks || [];
+    if (!ids.length || ids.length>option.limit || new Set(ids).size!==ids.length ||
+        ids.some(id=>!session.targetIds?.includes(id) || (option.id===CAREFUL ? session.outcomes?.[id]!=="passed" : session.outcomes?.[id]==="immune"))) {
+      throw new Error("Verifica i bersagli di "+(option.id===CAREFUL ? "Incantesimo Preciso." : "Incantesimo Intensificato."));
+    }
+  }
   const meta=caster.metadata[ID+"/meta"],card=meta.initiativeCard;
   const fields={initiativeCard:{mode:"assert",expected:bossMetadataSnapshot(meta,"initiativeCard")}};
   const checks=["round","current","order"].filter(field=>state[field]!==undefined)
@@ -94,6 +128,9 @@ export function metamagicSpend(caster,spell,state,session,choice,operationId,tar
   if (turn.turnKey) fields.pcAttackState={expected:bossMetadataSnapshot(meta,"pcAttackState"),
     value:{...meta.pcAttackState,version:1,monkTurn:{...turn,bonus:option.id,elderSpell:spell.id,immediate:false}}};
   const details=option.id===TRANSMUTED ? {transmutedType:option.transmutedType,spent:"1 punto · Trasmutato in "+damageTypeLabel(option.transmutedType)}
+    : option.id===SUBTLE ? {spent:"1 punto · Celato"}
+    : option.id===HEIGHTENED ? {spent:"3 punti · Intensificato"}
+    : option.id===CAREFUL ? {spent:"1 punto · Preciso"}
     : option.id===EXTENDED ? {extendedSpell:true,spent:"1 punto · Esteso"}
     : option.id===DISTANT ? {distantSpell:true,spent:"1 punto · Distante"} : {spent:"2 punti · azione bonus"};
   return {patch:{id:caster.id,fields},checks,...details,

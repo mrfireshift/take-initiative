@@ -170,6 +170,9 @@ test("a spell cast: Counterspell and Magic-User's Nemesis within 18 m, Spell Thi
   assert.match(reactionPromptEffectText(counterspell), /automatico fino al livello dello slot/u);
   assert.equal(reactionPromptEffectText(list[0], scene), "TS Saggezza CD 15: se lo fallisce, l'incantesimo fallisce e lo slot è perso");
   const onThief = reactionPromptCandidates({ event: { ...event, spellTargetIds: ["thief"] }, items: scene, state: castState, distance: () => 12 }, "before");
+  const unseen = reactionPromptCandidates({event:{...event,unseenCast:true,spellTargetIds:["thief"]},
+    items:scene,state:castState,distance:()=>1}, "before");
+  assert.deepEqual(unseen.map(candidate=>candidate.reactionId),["spell-thief"],"ST3h · il bersaglio reagisce all’effetto, gli altri non vedono il lancio");
   const stolen = onThief.find((candidate) => candidate.reactionId === "spell-thief");
   assert.equal(stolen.featureId, "ladro-mistificatore-arcano-ladro-di-incantesimi");
   assert.match(reactionPromptEffectText(stolen, scene), /CD 16: se lo fallisce, non ha effetto sul ladro, che lo ruba/u);
