@@ -300,6 +300,61 @@ test("Death Ward in the coordinator: damage that would drop to 0 leaves 1 HP and
   assert.deepEqual(pills("hero"), ["Interdizione alla morte"]);
 });
 
+test("ST3i11 · due danni simultanei raggiungono il caster una volta ciascuno", async () => {
+  const {previewReactionHp}=await import("../src/reactionHpCore.js");
+  const {calculateQuickHPChange}=await import("../src/quickHpCore.js");
+  for (const saved of [false,true]) {
+    await resetScene([token(CASTER,10,30,saved?ward(CASTER):{}),token("hero",40,40,bond("hero")),token("ally",40,40,bond("ally"))]);
+    const entries=["hero","ally"].map((id,i)=>({item:sceneState.items.find(item=>item.id===id),
+      change:calculateQuickHPChange({mode:"damage",value:5+i,hp:40,hpMax:40})}));
+    const preview=previewReactionHp({entries,items:sceneState.items});
+    assert.equal(preview.byId.get(CASTER).bondDamage,11);
+    assert.equal(preview.byId.get(CASTER).hp,saved?1:0);
+    assert.equal(preview.notes.some(note=>note.includes("il vincolo termina")),!saved);
+    const updates=entries.map(({item,change})=>({itemId:item.id,hp:change.afterHP,hpMax:40,
+      hpIntent:{mode:"damage",amount:change.requested,eventId:"hit-"+item.id}}));
+    const result=await clientEffects.runEffectsMutation([{type:"hp:set",updates}],
+      {kind:"hp",label:"Danno",targetIds:["hero","ally"],history:{kind:"hp",label:"Danno"}});
+    clientEffects.requireAppliedEffectsMutation(result);
+    await convergeDeferredEffectsHistory();
+    assert.equal(meta(CASTER).hp,saved?1:0);
+    for (const target of ["hero","ally"]) assert.deepEqual(pills(target),saved?["Vincolo di interdizione"]:[]);
+    await undoLast();
+    assert.deepEqual([meta("hero").hp,meta("ally").hp,meta(CASTER).hp],[40,40,10]);
+  }
+});
+
+test("ST3i11 · Vincolo Raddoppiato termina per entrambi i protetti quando il caster arriva a zero", async () => {
+  for (const id of ["hero", CASTER, "area"]) {
+    const other=conditions([pill("third-bond","Vincolo di interdizione",{wardingBond:true},{targetId:"third",sourceId:"other"})]);
+    await resetScene([token(CASTER,6,30),token("hero",40,40,bond("hero")),token("ally",32,40,bond("ally")),
+      token("wizard",30,30),token("other",30,30),token("third",30,30,other)]);
+    if (id==="area") await castOn("disintegrate",6,"hero",{amount:7,outcome:"failed"});
+    else await damage(id,7);
+    assert.equal(meta(CASTER).hp,0);
+    assert.deepEqual(pills("hero"),[],id);
+    assert.deepEqual(pills("ally"),[],id);
+    assert.deepEqual(pills("third"),["Vincolo di interdizione"]);
+    await undoLast();
+    assert.deepEqual([meta("hero").hp,meta(CASTER).hp],[40,6]);
+    for (const target of ["hero","ally"]) assert.deepEqual(pills(target),["Vincolo di interdizione"]);
+  }
+});
+
+test("ST3i11 · Interdizione alla Morte salva il caster e conserva entrambi i vincoli", async () => {
+  for (const area of [false,true]) {
+    await resetScene([token(CASTER,6,30,ward(CASTER)),token("hero",40,40,bond("hero")),
+      token("ally",32,40,bond("ally")),token("wizard",30,30)]);
+    if (area) await castOn("disintegrate",6,"hero",{amount:7,outcome:"failed"});
+    else await damage("hero",7);
+    assert.equal(meta(CASTER).hp,1);
+    for (const target of ["hero","ally"]) assert.deepEqual(pills(target),["Vincolo di interdizione"]);
+    await damage("ally",2);
+    assert.equal(meta(CASTER).hp,0);
+    for (const target of ["hero","ally"]) assert.deepEqual(pills(target),[]);
+  }
+});
+
 test("Warding Bond in the coordinator: the caster takes the same damage in the same command; at 0 HP the bond ends", async () => {
   await resetScene([token(CASTER, 12, 30), token("hero", 40, 40, bond("hero"))]);
   await damage("hero", 7);

@@ -1537,10 +1537,24 @@ function itemMatchesSingleSaveTarget(item) {
   return true;
 }
 
+function linkedPair() {
+  return payload?.action?.id === "witch-bolt-repeat" && payload.linkedTargetIds?.length === 2
+    ? payload.linkedTargetIds : null;
+}
+
+function selectedSaveIds() {
+  return selectedSaveTarget ? linkedPair() || [selectedSaveTarget] : [];
+}
+
 async function singleSaveTargetData() {
   const operation = sceneLifecycle.capture({ operationId: sceneOperationId("single-save-read") });
   if (!sceneLifecycle.isCurrent(operation)) return [];
   const linkedTargetId = String(payload?.linkedTargetId || "").trim();
+  const pair = linkedPair();
+  if (pair) {
+    const targets = sceneItems.filter(item => pair.includes(item.id) && itemMatchesSingleSaveTarget(item));
+    return targets.length === 2 ? targets : [];
+  }
   if (linkedTargetId) {
     const linkedTarget = sceneItems.find((item) => (
       item.id === linkedTargetId && itemMatchesSingleSaveTarget(item)
@@ -1704,14 +1718,14 @@ async function renderSingleSave() {
   const requiredEffect = !!requiredEffectId;
   const linkedTargetId = String(payload?.linkedTargetId || "").trim();
   const automaticLinkedTarget = linkedTargetId && entries.some((entry) => entry.id === linkedTargetId);
-  const automaticRequiredTarget = (requiredEffect || automaticLinkedTarget) && entries.length === 1;
+  const pair = linkedPair();
+  const automaticRequiredTarget = pair ? entries.length === 2
+    : (requiredEffect || automaticLinkedTarget) && entries.length === 1;
   selectedSaveTarget = automaticRequiredTarget
     ? entries[0].id
     : spellActiveResolutionSelectedTargetId(entries, currentPlayerSelection, previous);
   select.value = selectedSaveTarget;
-  // Le azioni legate a un unico effetto persistente (es. Stritola) usano
-  // direttamente il bersaglio già collegato alla stessa istanza della spell.
-  select.hidden = automaticRequiredTarget;
+  select.hidden = automaticRequiredTarget || !!pair;
   const manualSave = manualSaveAtTable();
   const abilityOptions = Array.isArray(payload?.action?.save?.abilityOptions)
     ? payload.action.save.abilityOptions
@@ -1763,7 +1777,10 @@ async function renderSingleSave() {
           ? "Nessun bersaglio attualmente trattenuto dalla mano."
           : "Nessun bersaglio collegato a questa istanza."
     : "";
-  if (selectedSaveTarget) {
+  if (pair && selectedSaveTarget) {
+    $("targetLine").querySelector(".form-label").textContent = "Bersagli";
+    renderTargetLine(entries.map(item => formatCompactTarget(displayName(item))).join(" · "));
+  } else if (selectedSaveTarget) {
     const targetItem = entries.find((item) => item?.id === selectedSaveTarget);
     const label = targetItem ? formatCompactTarget(displayName(targetItem)) : "";
     const extra = maximilianLinkedTarget ? " [TRATTENUTO]" : "";
@@ -2566,7 +2583,7 @@ function damageDefenseSubjects() {
       ...currentTargetItems().map((item) => ({ item, outcome: outcomes.get(item.id), roll: $("damage").value })),
     ];
   }
-  if (kind === "single-save") return byId(selectedSaveTarget, saveOutcome, $("saveDamage").value);
+  if (kind === "single-save") return selectedSaveIds().flatMap(id => byId(id, saveOutcome, $("saveDamage").value));
   if (kind !== "single-attack") return [];
   // Before the outcome a defense is said as for a hit, so that it is seen before the number is written. A miss deals nothing.
   if (!isMultiAttack()) {
@@ -3269,7 +3286,7 @@ async function apply() {
         : payload.action.resolutionKind === "single-attack"
         ? [selectedAttackTarget]
         : payload.action.resolutionKind === "single-save"
-          ? [selectedSaveTarget]
+          ? selectedSaveIds()
           : payload.action.resolutionKind === "single-heal"
             ? [selectedHealTarget]
           : currentTargetItems().map((item) => item.id),
@@ -3278,7 +3295,7 @@ async function apply() {
         : isTelekinesisContest()
         ? { [selectedTelekinesisTarget]: telekinesisOutcome }
         : payload.action.resolutionKind === "single-save"
-        ? { [selectedSaveTarget]: saveOutcome }
+        ? Object.fromEntries(selectedSaveIds().map(id => [id, saveOutcome]))
         : payload.action.resolutionKind === "single-heal"
           ? {}
         : Object.fromEntries(outcomes),

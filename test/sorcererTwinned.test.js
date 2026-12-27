@@ -19,6 +19,17 @@ function spend([pc,spell,state,session,targeting],choice) {
   return metamagicSpend(pc,spell,state,session,choice,"test",targeting);
 }
 
+test("ST3i11 · due destinatari di Vincolo di Interdizione con un solo costo",()=>{
+  const c=context("warding-bond",2);
+  const [option]=metamagicOffers(...c);
+  assert.equal(option?.amount,2);
+  assert.equal(spend(c,option.value).pointCost.adjustment.delta,-2);
+  const contract=twinContract(buildSpellUnifiedPanelContract({spellId:"warding-bond",phase:"cast"}));
+  const session=createSpellPanelSession({contract,casterId:"a",targetIds:["b","c"],slotLevel:2});
+  const request=buildSpellUnifiedLifecycleRequest({contract,session});
+  assert.deepEqual(request.targetIds,["b","c"]);
+});
+
 test("ST3i7 · Metamorfosi ammette due creature, Metamorfosi Pura consente anche oggetti",()=>{
   for(const [id,level,allowed] of [["polymorph",4,true],["true-polymorph",9,false]]) {
     const c=context(id,level);

@@ -194,6 +194,10 @@ function validationErrors(contract, session, targetIds, phasePlan, slotLevel, du
     && !requiredTargetContextComplete(contract, targetIds, session.targetContext)) {
     add("target-context", "target-context-required");
   }
+  if (contract.presentation?.targeting?.twinnedContagion &&
+      (targetIds.length !== 2 || targetIds.some(id => !["failed","immune"].includes(session.outcomes?.[id])))) {
+    add("outcomes", "attack-outcome-required");
+  }
   if (inputs.placement?.required && !placementConfirmed(contract, session)) {
     add("placement", "placement-required");
   }
@@ -303,13 +307,16 @@ export function buildSpellUnifiedLifecycleRequest({
     );
   }
 
+  // Range checks still see both attempted targets in the session. Only hits get the recurring saves.
+  const pairedTouch = contract.presentation?.targeting?.twinnedContagion === true;
+  const hits = pairedTouch ? targetIds.filter(id => session.outcomes[id] === "failed") : targetIds;
   return {
     spell: runtimeSpell,
     enteredName: text(session.enteredName)
       || text(runtimeSpell.displayName || runtimeSpell.name || contract.spell.label),
     turns: Math.max(1, durationTurns || 1),
     casterId: text(session.casterId),
-    targetIds: uniqueIds(targetIds),
+    targetIds: uniqueIds(hits.length ? hits : targetIds),
     ignoreTargetLimit: session.ignoreTargetLimit === true,
     castContext: mergedCastContext,
     selectedChoice,
@@ -326,7 +333,7 @@ export function buildSpellUnifiedLifecycleRequest({
     attackOutcome: attackOutcomeRequired
       ? text(session.attackOutcome)
       : undefined,
-    saveOutcomes: session.outcomes,
+    saveOutcomes: pairedTouch ? undefined : session.outcomes,
     damageValue: session.hpValues?.damage,
     // CAP-TEMP, lotto T3b: False Life's 1d4, rolled at the table.
     ...(hasValue(session.hpValues?.temporaryHp) ? { temporaryHpRoll: session.hpValues.temporaryHp } : {}),
@@ -336,7 +343,7 @@ export function buildSpellUnifiedLifecycleRequest({
     ...(appliedAt !== undefined ? { appliedAt } : {}),
     ...(text(casterName) ? { casterName: text(casterName) } : {}),
     // A spell the plugin does not automate: the executor records the cast (spellCastRecord.js).
-    ...(contract.execution?.recordOnly === true ? { recordOnly: true } : {}),
+    ...(contract.execution?.recordOnly === true || (pairedTouch && !hits.length) ? { recordOnly: true } : {}),
     // The release of a readied spell (lot T6c of docs/STUDIO_AZIONI_DI_TURNO.md): its hold, read again by the executor
     // and ended by the panel's operations, and its words in the History.
     ...(text(session.readiedRelease?.instanceId) ? {

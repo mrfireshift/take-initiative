@@ -45,13 +45,16 @@ test("U3a: il caster tra i bersagli somma il proprio danno e quello del vincolo,
   assert.equal(byId.get("omar").bondDamage, 7);
 });
 
-test("U3a: il vincolo che porta il caster a 0 PF passa anche dalla sua Interdizione alla morte", () => {
+test("U3a: Interdizione alla morte lascia il caster a 1 PF e il vincolo continua", () => {
   const omar = creature("omar", "Omar", 5, 40, [deathWard]);
   const kios = creature("kios", "Kios", 20, 40, [bondFrom("omar")]);
   const { byId, notes } = previewReactionHp({ entries: [damage(kios, 9)], items: [omar, kios] });
   assert.equal(byId.get("omar").hp, 1);
   assert.equal(byId.get("omar").ward, true);
-  assert.equal(notes.length, 3, "the shared damage, the bond ending at 0 HP and the ward");
+  assert.deepEqual(notes, [
+    "Vincolo di interdizione: Omar subisce 9 danni con Kios.",
+    "Interdizione alla morte: Omar resta a 1 PF e l'interdizione termina.",
+  ]);
 });
 
 test("U3a: senza reazioni l'anteprima resta quella del calcolo semplice, e una cura non tocca il vincolo", () => {

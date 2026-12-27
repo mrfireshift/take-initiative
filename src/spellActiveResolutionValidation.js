@@ -630,6 +630,28 @@ function itemHasLinkedEffect(item, { parentEffectId = "", effectId = "" } = {}) 
   ));
 }
 
+async function validateLinkedSave(input) {
+  const { payload, targetIds, outcomes, allItems } = input;
+  if (payload.action.id !== "witch-bolt-repeat") return validateSingleSave(input);
+  const links = allItems.filter(item => itemHasLinkedEffect(item, {
+    parentEffectId: payload.instanceId, effectId: "witch-bolt-link",
+  })).map(item => item.id);
+  if (links.length < 2 && !payload.linkedTargetIds) return validateSingleSave(input);
+  // One pulse for both live links. Never accept a stale pair or a replacement target.
+  if (links.length !== 2 || targetIds.length !== 2 ||
+      links.some(id => !targetIds.includes(id) || !payload.linkedTargetIds?.includes(id))) {
+    return { valid: false, errors: ["target-required-effect-missing"] };
+  }
+  if (Object.keys(outcomes || {}).length !== 2 || links.some(id => outcomes?.[id] !== "failed")) {
+    return { valid: false, errors: ["outcomes-incomplete"] };
+  }
+  const checks = await Promise.all(links.map(id => validateSingleSave({
+    ...input, targetIds: [id], outcomes: { [id]: outcomes[id] },
+  })));
+  const errors = [...new Set(checks.flatMap(check => check.errors))];
+  return { valid: !errors.length, errors };
+}
+
 async function validateSingleSave({
   payload,
   targetIds,
@@ -1218,7 +1240,7 @@ export async function validateSpellActiveResolutionCommit({
     : payload.action.resolutionKind === "single-heal"
       ? await validateSingleHeal({ payload, targetIds: ids, damageRoll, allItems })
     : payload.action.resolutionKind === "single-save"
-      ? await validateSingleSave({
+      ? await validateLinkedSave({
         payload,
         targetIds: ids,
         outcomes,

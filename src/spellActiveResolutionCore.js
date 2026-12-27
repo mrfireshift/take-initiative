@@ -548,6 +548,7 @@ export function buildSpellActiveResolutionPayload({
       }
       : {}),
     ...(linkedTargetIds.length === 1 ? { linkedTargetId: linkedTargetIds[0] } : {}),
+    ...(action.id === "witch-bolt-repeat" && linkedTargetIds.length === 2 ? { linkedTargetIds } : {}),
     ...(String(zoneItemId || "").trim() ? { zoneItemId: String(zoneItemId).trim() } : {}),
     ...(String(turnKey || "").trim() ? { turnKey: String(turnKey).trim() } : {}),
   };

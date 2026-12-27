@@ -55,7 +55,7 @@ import {
 import { CLEANSE_SPELL_ID_SET, massHealSkipped, planCleanseTarget } from "./cleanseSpellRules.js";
 import { spellHpRelationChanges, spellHpRelationRule } from "./spellHpRelationCore.js";
 import { MASS_HEAL_SPELL_ID, massHealAllocation, massHealAllocationText } from "./massHealCore.js";
-import { deathWardPill, planDeathWard, planWardingBondDamage } from "./reactionHpCore.js";
+import { deathWardPill, planDeathWard, planWardingBondDamage, wardingBondEnd } from "./reactionHpCore.js";
 import {
   TRANSFORMATION_REVERTED_FLAG,
   lockedTemporaryHpPill,
@@ -823,7 +823,6 @@ async function applyAreaReactionHp(entries, allItems, wardedIds, spell, command,
     entries.push({ item, outcome: "", change: calculateQuickHPChange({ mode: QUICK_HP_MODES.DAMAGE, value: write.damage,
       factor: QUICK_HP_FACTORS.FULL, hp: meta.hp, hpMax: meta.hpMax, tempHp: meta.tempHp, deathSaveDamage: takesDeathSaveDamage(meta) }) });
   }
-  if (bond.removals.length) operations.push({ type: "condition:remove-instances", removals: bond.removals });
   notes.push(...bond.notes);
   records.push(...bond.records);
   if (!await areaFortitude(OBR,entries,spell,command,ask,records)) return null;
@@ -843,6 +842,13 @@ async function applyAreaReactionHp(entries, allItems, wardedIds, spell, command,
     wardsUsed.add(entry.item.id);
     notes.push(ward.note);
     records.push(ward.record);
+  }
+  for (const { item, change } of entries) {
+    const ending = wardingBondEnd(item, change.afterHP, itemsById.values());
+    if (!ending) continue;
+    operations.push({ type: "condition:remove-instances", removals: ending.removals });
+    notes.push(ending.note);
+    records.push(ending.record);
   }
   // A death negated without damage (Power Word Kill, Divine Word): the ward ends all the same.
   for (const itemId of wardedIds) {
@@ -2645,10 +2651,10 @@ async function buildPlan(command, runtime) {
       : strike ? strike.id : targetIds.length===1 ? targetIds[0] : "";
     const hit=primary ? command.hp?.primaryAttackOutcome : strike ? "hit" : attackResolution?.outcome;
     // Direct spells collapse critical to hit for their on-hit effects. Check the original roll before applying damage.
-    const critical=primary ? hit==="critical" : attackResolution && command.outcomes?.attack==="critical";
+    const critical=primary ? hit==="critical" : (attackResolution || strike) && command.outcomes?.attack==="critical";
     if (critical && foeTarget && fungalCriticalGuard(liveById.get(foeTarget)))
       return {valid:false,errors:[{code:"fungal-body",message:FUNGAL_HIT}]};
-    const bonusFoe=!foe && (attackResolution || primary) && foeTarget && !spell.concentration
+    const bonusFoe=!foe && (attackResolution || primary || strike) && foeTarget && !spell.concentration
       ? await spellFoe({source:caster,target:liveById.get(foeTarget),state:stateMetadata?.[ID+"/state"],
         command,primary,instanceId:spellInstanceId || command.commandId || runtime.operationId || crypto.randomUUID(),
         appliedAt,ask:runtime.askFoe}) : null;
@@ -2660,7 +2666,7 @@ async function buildPlan(command, runtime) {
       effectSubjectIds.push(casterId);
     }
     // Resolve only the immediate attack. A miss can still deal acid damage and Ice Knife has a separate save.
-    if (command.hp && foeTarget && (primary || attackResolution)) {
+    if (command.hp && foeTarget && (primary || attackResolution || strike)) {
       const wrath=await spellWrath(caster,liveById.get(foeTarget),hit,runtime.askOrderWrath);
       if (wrath?.reason) return {valid:false,errors:[{code:"order-wrath",message:wrath.reason}]};
       if (wrath) {
@@ -2687,7 +2693,7 @@ async function buildPlan(command, runtime) {
     // Ice Knife: only the direct hit can return damage. The explosion is a separate save.
     entries.push(...changes);
     const directHit=changes.find(e=>e.item.id===foeTarget);
-    const returned=emissaryReturn(directHit?.item,caster,primary?command.hp?.primaryAttackOutcome:attackResolution?.outcome,
+    const returned=emissaryReturn(directHit?.item,caster,hit,
       primary?directHit?.change?.primaryRequested:directHit?.change?.requested);
     if (returned) hitRetaliations.push(returned);
     if (returned?.damage && !returned.manual) returnedDamage+=returned.damage;
@@ -2786,6 +2792,11 @@ async function buildPlan(command, runtime) {
     : { operations: [], notes: [], records: [] };
   if (!reactionHp) return {valid:false,errors:[{code:"fortitude-cancelled",message:"Tempra dei Non Morti annullata."}]};
   effectOperations.push(...reactionHp.operations);
+  for (const operation of reactionHp.operations) {
+    if (operation.type === "condition:remove-instances") {
+      effectSubjectIds.push(...operation.removals.map(removal => removal.itemId));
+    }
+  }
   // CAP-TEMP, lotto T3a: the pill that ends when the temporary hit points it gave are gone (Armor of Agathys), for the
   // HP this command writes itself (the coordinator does it for its own).
   if (!sharedHpPreview.groups.length && !isTeleportSpell(spell.id)) {

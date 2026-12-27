@@ -1311,7 +1311,7 @@ export function buildUnifiedPanelViewModel({
       outcomeOptions,
     placementCandidateIds,
   );
-  if (session?.twinAttacks) for (const candidate of allCandidates) {
+  if (session?.twinAttacks && outcomeMode==="attack") for (const candidate of allCandidates) {
     const value=session.twinAttacks[candidate.key]?.outcome;
     candidate.outcome=value ? {value,label:outcomeOptions.find(o=>o.value===value)?.label} : null;
   }

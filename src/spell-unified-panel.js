@@ -79,7 +79,7 @@ import { bardCastPatch } from "./bardCast.js";
 import { authorityCast, voiceAllies, voiceReaction } from "./clericAuthority.js";
 import { ORDER_LAW } from "./clericOptions.js";
 import { chainCastRule } from "./chainLightningTargetingCore.js";
-import { TWINNED, twinContract, twinAttackSession } from "./metamagicTwinned.js";
+import { TWINNED, attackWithSaveRows, twinContract, twinAttackSession } from "./metamagicTwinned.js";
 import { extendedTargetRange } from "./metamagicRange.js";
 import { castSaveAvailable, reconcileSavePicks, PHYSICAL_SAVE } from "./metamagicSaves.js";
 import { CAREFUL, HEIGHTENED, DISTANT, mayCastSubtle, mayUseMetamagic, metamagicOffers, metamagicSpend } from "./metamagicCast.js";
@@ -631,6 +631,7 @@ export function bootSpellUnifiedPanel(
   };
   const twinRolls=new Map();
   const usingTwinAttacks=()=>selectedMetamagic()?.id===TWINNED && state.contract?.presentation?.outcomes?.mode==="attack";
+  const usingTwinSaves=()=>selectedMetamagic()?.id===TWINNED && attackWithSaveRows(state.contract?.spell?.id);
   const setTwinOutcome=(ids,value,targetIds)=>{
     let guarded=false;
     for (const id of ids) {
@@ -950,8 +951,9 @@ export function bootSpellUnifiedPanel(
         castContext: { ...(state.session.castContext || {}), slotLevel: slotSpend.slotLevel },
       }
       : state.session;
-    if(slotSpend?.elderCast?.twinned && state.contract?.presentation?.outcomes?.mode==="attack")
-      session=twinAttackSession(session,twinRolls);
+    if(slotSpend?.elderCast?.twinned && (state.contract?.presentation?.outcomes?.mode==="attack" ||
+      attackWithSaveRows(state.contract?.spell?.id)))
+      session=twinAttackSession(session,twinRolls,state.contract.spell.id);
     session=withTransmutation(session,slotSpend?.elderCast?.transmutedType);
     if (slotSpend?.elderCast?.extendedSpell)
       session={...session,castContext:{...session.castContext,extendedSpell:true}};
@@ -1035,9 +1037,13 @@ export function bootSpellUnifiedPanel(
       if (saveOwner !== saveOwnerKey()) savePicks.clear();
       state.session = reconcileSavePicks(state.session, selectedMetamagic(), savePicks);
     }
-    const paired=usingTwinAttacks();
+    const paired=usingTwinAttacks() || usingTwinSaves();
     for(const id of twinRolls.keys()) if (!paired || !state.session.targetIds.includes(id)) twinRolls.delete(id);
-    const displaySession=paired ? twinAttackSession(state.session,twinRolls) : state.session;
+    if (usingTwinSaves()) for (const id of state.session.targetIds) {
+      if (!["failed","passed"].includes(state.session.outcomes?.[id])) twinRolls.delete(id);
+      else if (!twinRolls.has(id)) twinRolls.set(id,{outcome:"hit"});
+    }
+    const displaySession=paired ? twinAttackSession(state.session,twinRolls,state.contract.spell.id) : state.session;
     const model = buildUnifiedPanelViewModel({
       contract: contractWithCasterRange(),
       session: sessionWithDamageReactions(withTransmutation(displaySession,selectedMetamagic()?.transmutedType)),
@@ -1060,6 +1066,10 @@ export function bootSpellUnifiedPanel(
     const option = selectedMetamagic();
     if (option?.id===TWINNED) {
       model.targets.limit.bypassable=false;
+      if (usingTwinSaves()) for (const target of model.targets.candidates) {
+        const row=twinRolls.get(target.key);
+        if (row && target.selected) target.saveMetamagic={picked:row.outcome==="critical",physical:true,label:"Critico"};
+      }
       if (state.session.targetIds.length!==2) model.workflow={...model.workflow,disabled:true};
     }
     if ([CAREFUL,HEIGHTENED].includes(option?.id) && model.targets?.outcomes?.visible) {
@@ -3910,11 +3920,11 @@ export function bootSpellUnifiedPanel(
     const base = { trigger: "damage", attackerId: state.session?.casterId || "", range: "",
       damageTypes: spellPanelDamageTypes(state.contract?.spell?.id, state.session?.triggerRuntime,
         selectedMetamagic()?.transmutedType ?? state.session?.castContext?.transmutedType) };
-    if (!["attack", "attack-and-save"].includes(state.model?.targets?.outcomes?.mode)) {
+    if (!usingTwinSaves() && !["attack", "attack-and-save"].includes(state.model?.targets?.outcomes?.mode)) {
       return [{ ...base, targetIds: targets.map((target) => target.id), attackRoll: false, critical: false }];
     }
     return targets.flatMap((target) => {
-      const event = { ...base, targetIds: [target.id], attackRoll: true, critical: target.outcome === "critical" };
+      const event = { ...base, targetIds: [target.id], attackRoll: true, critical: (usingTwinSaves()?twinRolls.get(target.id)?.outcome:target.outcome) === "critical" };
       return [{ ...event, trigger: "hit" }, event];
     });
   };
@@ -4697,6 +4707,11 @@ export function bootSpellUnifiedPanel(
     onSaveMetamagic: key => {
       if (state.committing || commitPreparing || !state.session.targetIds.includes(key)) return;
       const option = selectedMetamagic();
+      if (usingTwinSaves() && twinRolls.has(key)) {
+        const outcome=twinRolls.get(key).outcome==="critical"?"hit":"critical";
+        setTwinOutcome([key],outcome,state.session.targetIds);
+        return;
+      }
       if (![CAREFUL,HEIGHTENED].includes(option?.id)) return;
       const outcomes = {...state.session.outcomes};
       if (savePicks.has(key)) {
@@ -5001,7 +5016,7 @@ export function bootSpellUnifiedPanel(
       }, { clearFeedback: false });
     },
     onHpChange: (field,value) => {
-      if (usingTwinAttacks() && /^twin[01]$/.test(field)) {
+      if ((usingTwinAttacks() || usingTwinSaves()) && /^twin[01]$/.test(field)) {
         const id=state.session.targetIds[Number(field.at(-1))];
         if (!twinRolls.has(id)) return;
         twinRolls.set(id,{...twinRolls.get(id),damage:numeric(value)});

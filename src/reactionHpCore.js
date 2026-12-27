@@ -51,13 +51,28 @@ export function wardingBondPill(item) {
   return activePills(item).find((pill) => pill.mechanics?.wardingBond === true && pill.sourceId) || null;
 }
 
+// Resolve the end only after the caster's final HP are known (including Death Ward).
+export function wardingBondEnd(caster, hpAfter, items) {
+  if (hpAfter !== 0 || !(caster?.metadata?.[META_KEY]?.hp > 0)) return null;
+  const removals = [];
+  for (const item of items) {
+    for (const pill of activePills(item)) {
+      if (pill.mechanics?.wardingBond === true && pill.sourceId === caster.id) {
+        removals.push({ itemId: item.id, instanceId: String(pill.id) });
+      }
+    }
+  }
+  if (!removals.length) return null;
+  return { removals, note: `Vincolo di interdizione: ${caster.name || "il caster"} è a 0 PF, il vincolo termina.`,
+    record: { id: caster.id, kind: "warding-bond", text: "Vincolo di interdizione: a 0 PF, il vincolo termina" } };
+}
+
 // The damage the warded creatures of these writes take, mirrored on their casters.
 // writes: [{ itemId, damage }]; hpById, tempHpById: the HP and temporary hit points of the casters before (or after
 // other writes of the same command). The caster's temporary hit points take the damage first (CAP-TEMP).
-// Returns the casters' writes ({ itemId, hp, hpMax, tempHp, damage, sources }) and the bonds that end (their pills).
+// Returns the casters' writes ({ itemId, hp, hpMax, tempHp, damage, sources }).
 export function planWardingBondDamage({ writes = [], itemsById = new Map(), hpById = new Map(), tempHpById = new Map() } = {}) {
   const casterWrites = new Map();
-  const removals = [];
   const notes = [];
   const records = [];
   for (const write of Array.isArray(writes) ? writes : []) {
@@ -85,13 +100,8 @@ export function planWardingBondDamage({ writes = [], itemsById = new Map(), hpBy
     notes.push(`Vincolo di interdizione: ${caster.name || "il caster"} subisce ${damage} danni con ${target.name || "il protetto"}.`);
     records.push({ id: casterId, protectedId: target.id, kind: "warding-bond",
       text: `Vincolo di interdizione: ${damage} danni con ${target.name || "il protetto"}` });
-    if (hpBefore > 0 && hp <= 0) {
-      removals.push({ itemId: target.id, instanceId: String(bond.id) });
-      notes.push(`Vincolo di interdizione: ${caster.name || "il caster"} è a 0 PF, il vincolo termina.`);
-      records.push({ id: casterId, kind: "warding-bond", text: "Vincolo di interdizione: a 0 PF, il vincolo termina" });
-    }
   }
-  return { writes: [...casterWrites.values()], removals, notes, records };
+  return { writes: [...casterWrites.values()], notes, records };
 }
 
 // Lot U3a of the system UX audit: what these two spells do to an Effetti console command, for its preview. The
@@ -124,7 +134,11 @@ export function previewReactionHp({ entries = [], items = [] } = {}) {
     const item = itemsById.get(itemId);
     const damage = Math.max(0, integer(item?.metadata?.[META_KEY]?.hp) - result.hp);
     const ward = planDeathWard({ item, hpAfter: result.hp, damage });
-    if (!ward) continue;
+    if (!ward) {
+      const ending = wardingBondEnd(item, result.hp, itemsById.values());
+      if (ending) notes.push(ending.note);
+      continue;
+    }
     result.hp = ward.hp;
     result.ward = true;
     notes.push(ward.note);

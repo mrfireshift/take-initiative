@@ -1642,7 +1642,7 @@ export function buildSpellAreaResolutionCommand(input = {}) {
   }
 
   const paired=sourceKind==="cast" && contract?.presentation?.targeting?.twinnedAttack===true;
-  const attacks=paired ? pairedAttacks(spellId,targetIds,sourceInput.twinAttacks) : null;
+  const attacks=paired ? pairedAttacks(spellId,targetIds,sourceInput.twinAttacks,outcomes.byTarget) : null;
   if (paired && !attacks) addError(errors,SPELL_AREA_RESOLUTION_ERROR_CODES.ATTACK_OUTCOME_REQUIRED);
   const twinnedSave=sourceKind==="cast" && contract?.presentation?.targeting?.twinnedSave===true;
   const workflowRule = isChainLightning ? null : twinnedSaveRule(getSpellSaveWorkflowRule(spellId),twinnedSave);

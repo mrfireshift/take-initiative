@@ -74,7 +74,7 @@ import { BEYOND, beyondDeath } from "./zealot.js";
 import { DEATH_SAVES_FIELD, deathDeferred, deathSaveConditionOperation, planDeathSaveHpChange } from "./deathSaveCore.js";
 import { askFortitude, fortitudeResult } from "./druidFortitude.js";
 import { fungalZombie } from "./druidOptions.js";
-import { planDeathWard, planWardingBondDamage } from "./reactionHpCore.js";
+import { planDeathWard, planWardingBondDamage, wardingBondEnd } from "./reactionHpCore.js";
 import {
   quickHPStateOf,
   quickHPTempHpChangeMode,
@@ -1034,7 +1034,7 @@ function withWardingBondWrites(operations, itemsById) {
     }
   }
   const bond = planWardingBondDamage({ writes, itemsById, hpById, tempHpById });
-  if (!bond.writes.length) return { operations, removals: [], records: [] };
+  if (!bond.writes.length) return { operations, records: [] };
   const pending = new Map(bond.writes.map((write) => [write.itemId, write]));
   const next = operations.map((operation) => {
     if (operation?.type !== "hp:set") return operation;
@@ -1058,7 +1058,7 @@ function withWardingBondWrites(operations, itemsById) {
       hpIntent: { mode: "damage", amount: write.damage, eventId: "warding-bond" },
       expectedHP: metadataFieldSnapshot(meta, "hp"), expectedHPMax: metadataFieldSnapshot(meta, "hpMax") };
   });
-  return { operations: [...next, ...(added.length ? [{ type: "hp:set", updates: added }] : [])], removals: bond.removals,
+  return { operations: [...next, ...(added.length ? [{ type: "hp:set", updates: added }] : [])],
     records: bond.records };
 }
 
@@ -1999,7 +1999,6 @@ export async function prepareEffectsMutation(operations = [], {
   // CAP-TEMP: a write of the old encoding (hp above hpMax) puts the part above in its temporary hit points.
   const bonded = withWardingBondWrites(operations.map((operation) => (operation?.type === "hp:set"
     ? { ...operation, updates: (operation.updates || []).map(quickHPWriteWithinMax) } : operation)), hpItemsById);
-  if (bonded.removals.length) hpOperations.push({ type: "condition:remove-instances", removals: bonded.removals });
   reactionRecords.push(...bonded.records);
   for (const operation of bonded.operations) {
     if (operation?.type !== "hp:set") {
@@ -2200,7 +2199,13 @@ export async function prepareEffectsMutation(operations = [], {
   // The token itself is removed only after the usual patch preconditions are checked.
   for (const {id,fields} of [...hpPatches,...metadataPatches]) {
     if (fields.hp?.mode==="assert" || fields.hp?.value!==0) continue;
-    const spirit=sceneItems.find(i=>i.id===id)?.metadata?.[META_KEY];
+    const source=sceneItems.find(i=>i.id===id);
+    const ending=wardingBondEnd(source,fields.hp.value,sceneItems);
+    if (ending) {
+      hpOperations.push({ type: "condition:remove-instances", removals: ending.removals });
+      reactionRecords.push(ending.record);
+    }
+    const spirit=source?.metadata?.[META_KEY];
     const link=spirit?.wildfireSpirit;
     if (!link?.instanceId || !link.sourceId || !(spirit.hp>0)) continue;
     const owner=hpItemsById.get(link.sourceId)?.metadata?.[META_KEY];

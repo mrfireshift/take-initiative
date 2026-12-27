@@ -281,6 +281,30 @@ test("un nuovo cast in concentrazione sostituisce sempre l'istanza precedente", 
   assert.doesNotMatch(decision, /activeConcentration|"extend"/);
 });
 
+test("ST3i12 · una sola illusione, due TS e nessun bersaglio ricavato dalla sagoma", async () => {
+  const {twinContract}=await import("../src/metamagicTwinned.js");
+  const spellId="phb2014-allucinazione-di-forza";
+  const single=buildSpellUnifiedPanelContract({spellId});
+  const contract=twinContract(single);
+  const placement=placementFor(contract,spellId);
+  placement.targetIds=["bystander"];
+  placement.preview.targetIds=["bystander"];
+  const args={contract,spellId,phase:"cast",source:{kind:"cast",sceneEpoch:3},casterId:"caster-1",
+    slotLevel:2,targetIds:["target-1","target-2"],candidateTargetIds:["target-1","target-2","bystander"],
+    outcomes:{"target-1":"failed","target-2":"passed"},placement,targetLocked:true,
+    sceneEpoch:3,currentSceneEpoch:3,spatialValidation:{casterDistancesMeters:{"target-1":4,"target-2":15}}};
+  const command=buildSpellAreaResolutionCommand(args);
+  assert.ok(command.valid,JSON.stringify(command.errors));
+  assert.deepEqual(command.targeting.targetIds,args.targetIds);
+  assert.deepEqual(command.outcomes.byTarget,args.outcomes);
+  assert.deepEqual(command.placement.targetIds,["bystander"]);
+  assert.equal(buildSpellAreaResolutionCommand({...args,contract:single}).valid,false);
+  assert.equal(buildSpellAreaResolutionCommand({...args,placement:null}).valid,false);
+  assert.equal(buildSpellAreaResolutionCommand({...args,outcomes:{"target-1":"failed"}}).valid,false);
+  assert.equal(buildSpellAreaResolutionCommand({...args,
+    spatialValidation:{casterDistancesMeters:{"target-1":4,"target-2":19}}}).valid,false);
+});
+
 test("Allucinazione di Forza conserva il bersaglio manuale dopo il placement", () => {
   const contract = buildSpellUnifiedPanelContract({
     spellId: "phb2014-allucinazione-di-forza",

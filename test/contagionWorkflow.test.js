@@ -169,6 +169,40 @@ function turnEndNotice(items) {
   }).find((notice) => notice.target?.id === "target");
 }
 
+test("ST3i13 · i due attacchi di Contagio avviano i TS solo sulle creature colpite",async()=>{
+  const {twinContract}=await import("../src/metamagicTwinned.js");
+  const {createSpellPanelSession}=await import("../src/spellUnifiedPanelCore.js");
+  const {buildSpellUnifiedLifecycleRequest,executeSpellUnifiedLifecycle}=await import("../src/spellUnifiedLifecycleAdapter.js");
+  const original=buildSpellUnifiedPanelContract({spellId:"contagion",phase:"cast"});
+  const contract=twinContract(original);
+  assert.equal(original.presentation.inputs.outcomes.visible,false);
+  assert.equal(contract.presentation.inputs.outcomes.required,true);
+  const targetIds=["target","other"];
+  const roll=(target,other)=>createSpellPanelSession({contract,casterId:"caster",targetIds,slotLevel:5,
+    variant:"viscous-devastation",outcomes:{target,other}});
+  for (const [first,second] of [["failed","failed"],["failed","immune"],["immune","failed"],["immune","immune"]]) {
+    const session=roll(first,second);
+    const request=buildSpellUnifiedLifecycleRequest({contract,session});
+    const hits=targetIds.filter(id=>session.outcomes[id]==="failed");
+    assert.equal(request.recordOnly===true,hits.length===0);
+    assert.deepEqual(request.targetIds,hits.length?hits:targetIds);
+    assert.equal(request.saveOutcomes,undefined);
+    if (!hits.length) continue;
+    const intent=buildSpellApplicationIntent(request);
+    const plan=buildSpellApplicationPlan({intent,instanceId:"contagion-test",casterName:"Alessia"});
+    const disease=plan.operations.find(row=>row.type==="condition:add");
+    assert.deepEqual(disease.targetIds,hits);
+    assert.equal(disease.options.mechanics.contagionDiseaseId,"viscous-devastation");
+  }
+  for(const other of ["","passed"]) assert.throws(()=>buildSpellUnifiedLifecycleRequest({contract,session:roll("failed",other)}));
+  let seen;
+  const rejected=await executeSpellUnifiedLifecycle({contract,session:roll("failed","immune"),runtime:{
+    validateCasterRange:input=>{seen=input.session.targetIds;return {valid:false};},
+    executor:()=>assert.fail("il mancato fuori portata blocca anche la spesa")}});
+  assert.deepEqual(seen,targetIds);
+  assert.equal(rejected.error.code,"caster-range-exceeded");
+});
+
 test("Contagio usa il lifecycle persistente standard: un target, Contatto misurato, scelta obbligatoria, nessun attacco automatico", () => {
   const spell = getSpellDefinition("contagion");
   const contract = buildSpellUnifiedPanelContract({ spell });

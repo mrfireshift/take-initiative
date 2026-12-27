@@ -65,7 +65,13 @@ L’audit iniziale con `node scripts/audit-class2014.mjs stregone` segnala 35 ve
 | ST3i5 | Completato | Raddoppiato per i lanci registrati. |
 | ST3i6 | Completato | Raddoppiato per le Parole del Potere e gli effetti su una creatura. |
 | ST3i7 | Completato | Metamorfosi con due forme indipendenti. |
-| ST3i8 e seguenti | Aperto | Incantesimi con attacco e salvezza o con effetti collegati, Mirato, Potenziato e verifica delle console. |
+| ST3i8 | Completato | Raggio di Infermità e Raggio di Indebolimento. |
+| ST3i9 | Completato | Dardo Stregato e ripetizione dell’azione. |
+| ST3i10 | Completato | Flusso di Energia Negativa e Duello Obbligato. |
+| ST3i11 | Completato | Vincolo di Interdizione con due protetti e fine a 0 PF. |
+| ST3i12 | Completato | Allucinazione di Forza e bersagli indipendenti dalla sagoma. |
+| ST3i13 | Completato | Contagio e verifica dei criteri per Raddoppiato. |
+| ST3j e seguenti | Aperto | Mirato, Potenziato e verifica delle console. |
 | ST4 | Aperto | Discendenza Draconica. |
 | ST5 | Aperto | Magia Selvaggia e tabella degli esiti. |
 | ST6 | Aperto | Anima Divina. |
@@ -281,3 +287,41 @@ Ogni bersaglio usa il proprio selettore di forma e i propri limiti. Una sola con
 [Prova di integrazione delle forme](../../test/transformationHpIntegration.test.js) con ritorno ai PF originali alla fine della concentrazione. 1.902 test mirati superati e una prova saltata per assenza dei testi privati. Riuscite entrambe le build. VTT 21/21 prima e 25/25 dopo. Bruno diventa un lupo con 11 PF e Clara un orso con 34. Annulla ripristina rispettivamente 9 e 18 PF e restituisce lo slot e i quattro punti.
 
 Nel catalogo di 477 incantesimi, 95 identificativi sono ammessi dal controllo di Raddoppiato al livello base, compresa Deflagrazione Occulta per un personaggio sotto il 5° livello. La disponibilità in partita richiede anche il livello, le scelte e le risorse del personaggio. Restano da verificare i casi con attacco seguito da salvezza o collegamenti persistenti.
+
+## ST3i8 · Raggi con Incantesimo Raddoppiato
+
+Il [Raggio di Infermità del 2014](https://dnd5e.wikidot.com/spell:ray-of-sickness) richiede due attacchi, danni distinti e un tiro salvezza per ogni colpo a segno. Il TS decide solo l’avvelenamento. [Raggio di Indebolimento](https://www.dndbeyond.com/sources/dnd/basic-rules-2014/spells#RayofEnfeeblement) mantiene l’effetto soltanto su chi viene colpito.
+
+[Prove di attacco](../../test/sorcererTwinnedAttacks.test.js) incluse nei 1.904 test mirati superati. Una prova saltata per assenza dei testi privati. Riuscite entrambe le build. VTT 24/24 prima e 31/31 dopo. Clara subisce 6 danni e resta avvelenata, Bruno subisce 8 danni da critico e supera il TS. Verificati reazione, slot, punto e Annulla.
+
+## ST3i9 · Dardo Stregato
+
+[Dardo Stregato](https://dnd5e.wikidot.com/spell:witch-bolt) usa due attacchi distinti. La ripetizione applica un solo d12 ai bersagli ancora collegati allo stesso lancio. La conferma ricontrolla i due legami e le distanze. Se uno dei bersagli è stato mancato al lancio, si usa il flusso ordinario per l’unico legame. Il DM gestisce la copertura totale e la fine del legame come per il lancio semplice.
+
+[Prove di attacco e ripetizione](../../test/sorcererTwinnedAttacks.test.js) incluse nei 1.959 test mirati superati. Una prova saltata per assenza dei testi privati. Riuscite entrambe le build. VTT 29/29 prima e 36/36 dopo. Con un 6 sul dado Clara perde 3 PF grazie alla resistenza e Bruno perde 6 PF. Annulla ripristina i PF senza toccare la concentrazione e i costi del lancio iniziale.
+
+## ST3i10 · Due esiti diversi con un lancio
+
+[Flusso di Energia Negativa](https://dnd5e.wikidot.com/spell:negative-energy-flood) risolve il danno sul vivente e i PF temporanei sul non morto con lo stesso tiro, rispettando le difese e i PF temporanei preesistenti. [Duello Obbligato](https://dnd5e.wikidot.com/spell:compelled-duel) applica le restrizioni ai soli bersagli che falliscono il TS. Le altre cause di fine anticipate restano alla valutazione del tavolo.
+
+[Prove di risoluzione](../../test/sorcererTwinnedAttacks.test.js) incluse nei 1.991 test mirati superati. Una prova saltata per assenza dei testi privati. Riuscite entrambe le build. VTT 22/22 prima e 26/26 dopo. Clara scende da 18 a 5 PF e Bruno ottiene 6 PF temporanei senza perdere PF. Verificati costo di cinque punti, uno slot e ripristino con Annulla.
+
+## ST3i11 · Vincolo di Interdizione
+
+[Vincolo di Interdizione](https://www.dndbeyond.com/sources/dnd/basic-rules-2014/spells#WardingBond) applica le difese ai due destinatari dello stesso lancio. Il danno subito da ciascuno raggiunge una volta il lanciatore. Se a fine risoluzione il lanciatore cade a 0 PF, si chiudono entrambi i vincoli. [Interdizione alla Morte](https://www.dndbeyond.com/sources/dnd/basic-rules-2014/spells#DeathWard) lascia invece il lanciatore a 1 PF e conserva i vincoli. La distanza durante il mantenimento, gli anelli e i lanci successivi restano alla verifica del tavolo.
+
+[Prove di integrazione](../../test/reactionHpIntegration.test.js) con danni simultanei, danni diretti e ad area, difesa salvavita, vincolo di un altro incantatore e Annulla. Aggiornata anche l’anteprima che annunciava la fine del vincolo a 1 PF. 2.221 test mirati superati e una prova saltata per assenza dei testi privati. Riuscite entrambe le build. VTT 22/22 prima e 25/25 dopo. Verificati due protetti, un’ora senza concentrazione, un solo slot, due punti e Annulla.
+
+## ST3i12 · Allucinazione di Forza
+
+[Allucinazione di Forza](https://dnd5e.wikidot.com/spell:phantasmal-force) conserva i due bersagli scelti prima del posizionamento. Un singolo fenomeno ha una sola sagoma. La posizione decide quando ricordare il danno, mentre ogni TS decide chi percepisce l’illusione. Il tavolo verifica che non si tratti di costrutti o non morti.
+
+[Prove di risoluzione e posizionamento](../../test/spellAreaResolutionExecutor.test.js) incluse nei 2.255 test mirati superati. Una prova saltata per assenza dei testi privati. Riuscite entrambe le build. VTT 26/26 prima e 31/31 dopo. Clara fallisce il TS e percepisce l’illusione. Bruno supera il TS. Il lanciatore nella sagoma resta escluso. Verificati slot, due punti, una concentrazione e Annulla.
+
+## ST3i13 · Contagio e verifica di Raddoppiato
+
+[Contagio](https://www.dndbeyond.com/sources/dnd/basic-rules-2014/spells#Contagion) richiede due attacchi fisici. Il pannello chiede i due esiti solo con Raddoppiato, conserva la verifica della portata per entrambi e avvia il tracciamento esistente sui soli colpiti. Due mancati registrano il lancio e la spesa. La sequenza della malattia preesistente è discussa nel [registro](Registro-revisione.md).
+
+Su 477 incantesimi del catalogo, il controllo dell’opzione al livello base ne ammette 103 prima di verificare le risorse e i livelli del singolo personaggio. Di questi, 52 passano dalla risoluzione ad area e 51 dalla gestione del lancio, inclusi quelli risolti al tavolo. La disponibilità effettiva dipende anche dal livello dello slot e, per Deflagrazione Occulta, dal livello complessivo. Seguiti i criteri del [Sage Advice Compendium](https://www.dndbeyond.com/sources/dnd/sac/sage-advice-compendium) per i casi dubbi. Debilitazione e Trasferimento di Vita coinvolgono anche i PF del lanciatore con lo stesso tiro, quindi la gestione di eventuali eccezioni resta al DM.
+
+[Prove di Contagio](../../test/contagionWorkflow.test.js) con i quattro esiti possibili, portata e costo del lancio incluse nei 2.264 test mirati superati. Una prova saltata per assenza dei testi privati. Riuscite entrambe le build. VTT 24/24 prima e 29/29 dopo. Clara viene colpita e Bruno mancato. Verificati slot, cinque punti e Annulla.
