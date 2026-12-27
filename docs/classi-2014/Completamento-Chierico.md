@@ -99,7 +99,7 @@ Suddividere i lotti in parti verificabili quando una meccanica coinvolge più fl
 | CH9h4 | Completato | Fine di un singolo effetto nel Santuario ufficiale. |
 | CH9i | Completato | Ordine. Attacchi dei mostri, singoli e di gruppo. |
 | CH9i2 | Completato | Ordine. Attacchi nel pannello di lancio. |
-| CH9i3 | Aperto | Ordine. Attacchi di incantesimi attivi e applicazioni preparate. |
+| CH9i3 | Completato | Ordine. Attacchi di incantesimi attivi e applicazioni preparate. |
 | CH10 | Aperto | Audit trasversale dei domini, opzioni, importazione, riposi e dubbi residui. |
 
 CH0 nel VTT confronta Vita 6, Crepuscolo 17/Paladino 3 e Ladro 11/Mago 9. L’audit per fonte parte da 31 voci dei supplementi ancora da classificare. Le classificazioni PHB preesistenti saranno riesaminate durante i lotti.
@@ -441,3 +441,9 @@ Sui colpi a segno di un alleato si indicano i danni psichici nello stesso gruppo
 Dopo la conferma di un attacco con incantesimo, solo per il colpo idoneo, il pannello chiede il totale dei dadi psichici. Le difese si applicano per tipo. In Coltello di Ghiaccio il danno aggiuntivo riguarda solo il frammento. L’esplosione si risolve a parte. Annullare la domanda lascia intatti PF, maledizione e risorse.
 
 [Prove di lancio e Annulla](../../test/clericPath.test.js), suite e build delle due versioni. Nel VTT verificati il tiro contestuale e i PF dopo Dardo Tracciante da 5 più 7 psichici.
+
+## CH9i3 · Ira dell’Ordine con incantesimi attivi e preparati
+
+Per un attacco risolto da un incantesimo attivo o preparato si chiede il tiro al primo colpo idoneo. In caso di critico si usano quattro dadi. I colpi successivi della Lama del Disastro sulla stessa creatura non ripetono il beneficio. La spesa può coincidere con Verso la Tomba e Annulla ripristina gli effetti e i PF.
+
+[Incantesimi attivi e Punizione Marchiante](../../test/clericPath.test.js), suite e build delle due versioni. Il primo giro nel VTT ha rivelato che mancava il collegamento alla domanda del tiro fisico. Corretto e riprovato con Arma Spirituale da 5 e 7 psichici, da 18 a 6 PF.

@@ -54,6 +54,7 @@ import {
   spellDamagePartsDefenses,
   spellDamageTypes,
 } from "./spellDamageDefenseCore.js";
+import { spellWrath } from "./clericWrath.js";
 import { graveHit, evasionForItem, featResistanceBypassForItem } from "./damageDefensesCore.js";
 import { lifeRepeat, drainBonus, lifeCast, lifeDomain, applyLifeCast, healed } from "./clericHealing.js";
 import { spellCastHealingDice, spellCastTemporaryHpAmount, spellCastTemporaryHpRule } from "./spellTemporaryHpRules.js";
@@ -726,12 +727,25 @@ async function buildCastTemporaryHpMutation({ spell, phase = "", targetIds = [],
 // A smite's damage, written apart from the weapon's: each target's defense against its type counts, as in every other spell
 // (spellDamageDefenseCore.js), unless the GM ignored it with a click on its chip (ignoredDefenses, by target).
 // bypass (lot F7-2 of docs/STUDIO_TALENTI.md): the resistances the caster's spells ignore.
+async function attackWrath({source,item,outcome,ask,current,grave,ignoredTypes,operations}) {
+  const wrath=await spellWrath(source,item,outcome,ask || (async question=>{
+    const {askGame}=await import("./gameQuestion.js");
+    return askGame(OBR,{actorId:source.id,current,...question});
+  }));
+  if (!wrath) return null;
+  if (wrath.reason || !current()) throw new Error(wrath.reason || "scene-epoch-stale-before-attack");
+  const defenses=spellDamageDefenseRows({types:["psychic"],
+    defenses:magicalDamageDefensesForItem(item,ID+"/meta",{source,grave}),ignoredTypes});
+  operations.push(wrath.operation);
+  return {amount:spellDamageAfterDefense(wrath.amount,"full",spellDamageDefenseApplied(defenses)),defenses};
+}
+
 async function buildPreparedInitialDamageMutation({
   targetIds = [],
   amount = null,
   damageTypes = [],
   ignoredDefenses = {},
-  source, attackOutcome, instanceId,
+  source, attackOutcome, instanceId, askOrderWrath, currentScene,
 } = {}) {
   const damage = manualDamageValue(amount);
   if (damage === null || damage <= 0) {
@@ -767,7 +781,10 @@ async function buildPreparedInitialDamageMutation({
       defenses: magicalDamageDefensesForItem(item, `${ID}/meta`, { source, grave:spent.length>0, bypass:featResistanceBypassForItem(source, `${ID}/meta`, { spell:true }) }),
       ignoredTypes: ignoredDefenses?.[targetId],
     });
-    const taken = spellDamageAfterDefense(damage, "full", spellDamageDefenseApplied(defenses));
+    const wrath=await attackWrath({source,item,outcome:attackOutcome,ask:askOrderWrath,current:currentScene,
+      grave:spent.length>0,ignoredTypes:ignoredDefenses?.[targetId],operations});
+    const taken = spellDamageAfterDefense(damage, "full", spellDamageDefenseApplied(defenses))+(wrath?.amount || 0);
+    if (wrath) defenses.push(...wrath.defenses);
     const returned=emissaryReturn(item,source,attackOutcome,taken);
     if (returned) hitRetaliations.push(returned);
     const hpChange = calculateQuickHPChange({
@@ -1446,6 +1463,7 @@ async function executeTelekinesisContestResolution({
 
 export async function executeSpellActiveResolution({
   askFoe = null,
+  askOrderWrath = null,
   payload = null,
   placement = null,
   targetIds = [],
@@ -2092,7 +2110,7 @@ export async function executeSpellActiveResolution({
         ...(directHitEntry ? [{ ...directHitEntry, directHit: true }] : []),
       ];
       const currentHpById = new Map();
-      const consumed=new Set();
+      const consumed=new Set(),wrathSpent=new Set();
       for (const entry of resolutionEntries) {
         const targetId = entry.targetId;
         const item = byId.get(targetId);
@@ -2143,7 +2161,7 @@ export async function executeSpellActiveResolution({
           defenses: magicalDamageDefensesForItem(item, `${ID}/meta`, {...options,grave:spent.length>0}),
           ignoredTypes: ignoredDefenses?.[targetId],
         });
-        const damage = direct
+        let damage = direct
           ? resolveSpellActiveResolutionDirectHitDamage({
             action,
             slotLevel: payload.slotLevel,
@@ -2160,6 +2178,16 @@ export async function executeSpellActiveResolution({
             evasion: evasionForItem(item, `${ID}/meta`),
           });
         if (!damage.valid) throw new Error(direct ? "active-resolution-direct-hit-invalid" : "active-resolution-damage-invalid");
+        if (attack && !wrathSpent.has(targetId)) {
+          const wrath=await attackWrath({source:options.source,item,outcome,ask:askOrderWrath,
+            current:()=>!isCurrent || sceneEpoch==null || isCurrent(sceneEpoch),grave:spent.length>0,
+            ignoredTypes:ignoredDefenses?.[targetId],operations});
+          if (wrath) {
+            wrathSpent.add(targetId);
+            damage={...damage,amount:damage.amount+wrath.amount};
+            defenses.push(...wrath.defenses);
+          }
+        }
         if (foe && attack && foe.record.targetId===targetId && !foeTurnPatch) foeTurnPatch=foe.turnPatch(damage.amount);
         resolutionDamageByTarget.set(targetId, { damage, outcome, defenses });
         sharedHpIntents.push({ targetId, mode: "damage", amount: damage.amount,
@@ -2698,6 +2726,7 @@ export async function executeSpellBoardTokenRecreate({
 }
 
 export async function executeSpellApplication({
+  askOrderWrath = null,
   spell,
   enteredName = "",
   turns = 1,
@@ -2905,7 +2934,8 @@ export async function executeSpellApplication({
       amount: manualDamage,
       damageTypes: spellDamageTypes(spell?.id),
       ignoredDefenses,
-      attackOutcome:intent.attackOutcome, instanceId,
+      attackOutcome:intent.attackOutcome, instanceId, askOrderWrath,
+      currentScene:()=>!isCurrent || sceneEpoch==null || isCurrent(sceneEpoch),
       source: (await OBR.scene.items.getItems([casterId]).catch(() => []))[0],
     })
     : { metadataPatches: [], operations: [], applied: 0, targets: [] };

@@ -126,6 +126,47 @@ async function activeSpell(blade=false) {
   return {...buildSpellActiveResolutionPayload({spell,action:spell.activeActions.find(a=>a.resolutionKind==="single-attack"),
     group:{...parent,casterName:"Alleato"},sceneEpoch:currentSceneEpoch()}),zoneItemId:"weapon"};
 }
+test("CH9i3 · Arma Spirituale, critico, annullamento e ripristino del vantaggio di squadra",async()=>{
+  const payload=await activeSpell();
+  meta("b").conditions.instances.push(order());
+  const resolve=askOrderWrath=>executeSpellActiveResolution({payload,targetIds:["b"],attackOutcome:"critical",damageRoll:5,askOrderWrath});
+  await assert.rejects(resolve(()=>null),/annullata/);
+  assert.ok(cursed() && marked());
+  await resolve(q=>{assert.equal(q.field.max,32);return "6";});
+  assert.equal(meta("b").hp,8);
+  assert.ok(!cursed() && !marked());
+  await history.undoHistoryThrough((await history.getHistoryEntries()).at(-1).id,{sceneEpoch:currentSceneEpoch()});
+  assert.ok(cursed() && marked());
+  assert.equal(meta("b").hp,30);
+});
+test("CH9i3 · Lama del Disastro, un solo tiro di Ira per il primo colpo a segno",async()=>{
+  for (const [first,left] of [["hit",9],["miss",10]]) {
+    const payload=await activeSpell(true);
+    meta("b").conditions.instances.push(order());
+    const attacks=[{targetId:"b",attackOutcome:first,damageRoll:first==="hit"?4:0},{targetId:"b",attackOutcome:"hit",damageRoll:7}];
+    let count=0;
+    await executeSpellActiveResolution({payload,targetIds:["b"],attacks,askOrderWrath:()=>{count++;return "3";}});
+    assert.equal(count,1);
+    assert.equal(meta("b").hp,left);
+    assert.ok(!cursed());
+  }
+});
+test("CH9i3 · Punizione Marchiante preparata e danni psichici sullo stesso bersaglio",async()=>{
+  await setup({resistances:["psychic"]});
+  meta("b").conditions={instances:[order()]};
+  const {executeSpellApplication}=await import("../src/spellApplicationExecutor.js");
+  const {getSpellCastPhasePlan}=await import("../src/spellCastPhaseCore.js");
+  const spell=getSpellDefinition("Punizione Marchiante"),castContext={slotLevel:2,phase:"resolve"};
+  const parent={spellId:spell.id,instanceId:"brand",casterId:"a",targets:["a"],turns:9,conc:true,castContext:{...castContext,phase:"prepare"}};
+  meta("a")[ID+"/spells"]=[parent];
+  meta("a")[ID+"/concentration"]={brand:parent};
+  await executeSpellApplication({spell,casterId:"a",targetIds:["b"],castContext,turns:9,
+    phasePlan:getSpellCastPhasePlan(spell,"resolve",castContext),activeConcentration:parent,
+    attackOutcome:"hit",damageValue:8,manualAttackOutcomeRequired:true,requestedConcentration:true,askOrderWrath:()=>"5"});
+  assert.equal(meta("b").hp,20);
+  assert.ok(!cursed());
+});
+
 test("CH8g2 · critico dell’Arma Spirituale, Annulla restituisce la maledizione",async()=>{
   const payload=await activeSpell();
   await executeSpellActiveResolution({payload,targetIds:["b"],attackOutcome:"critical",damageRoll:10});
