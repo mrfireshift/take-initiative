@@ -1,4 +1,9 @@
 export const EXTRA_DRUID="druido-incantesimi-aggiuntivi";
+export const WILD_COMPANION="druido-compagno-selvatico";
+export const WILD_SHAPE="druido-forma-selvatica";
+export const ELEMENTAL_SHAPE="druido-circolo-della-luna-forma-selvatica-elementale";
+export const wildForm=id=>id===WILD_SHAPE || id===ELEMENTAL_SHAPE;
+export const WILD_USES="druido-forma-selvatica-usi";
 export const DRUID_VERSATILITY="druido-versatilita-dei-trucchetti";
 export const LAND_CANTRIP="druido-circolo-della-terra-trucchetto-bonus";
 export const extraDruidSpells=Object.freeze([
@@ -16,6 +21,13 @@ const optional={
   trackedResourcePoolIds:[],resourceCosts:[],
 };
 export const optionalDruidFeatures=[
+  {...optional,id:WILD_COMPANION,minimumLevel:2,name:"Compagno Selvatico",
+    description:"Con un’azione spendi un uso di Forma Selvatica per lanciare Trova Famiglio senza componenti materiali. Il famiglio è un folletto e scompare dopo un numero di ore pari a metà del tuo livello da Druido.",
+    activation:{primary:"azione"},targeting:{mode:"self",rangeMeters:null,maxTargets:1,excludeSource:false},
+    automationLevel:"assistita",runtimeSupport:{status:"implemented",adapter:"condition",reason:null},
+    trackedResourcePoolIds:[WILD_USES],resourceCosts:[{poolId:WILD_USES,amount:1}],
+    trackingMode:"active",duration:{rounds:null},breaksConcentration:false,
+    effectPlan:{kind:"condition",conditionName:"Compagno Selvatico",detail:"Trova Famiglio · folletto."}},
   {...optional,id:EXTRA_DRUID,minimumLevel:1,name:"Incantesimi del Druido aggiuntivi",
     description:"La lista del Druido comprende i sedici incantesimi aggiuntivi di Tasha. Per usarli devi prepararli."},
   {...optional,id:DRUID_VERSATILITY,minimumLevel:4,name:"Versatilità dei Trucchetti",

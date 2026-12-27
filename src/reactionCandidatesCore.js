@@ -24,6 +24,7 @@ import { swornEnemy } from "./paladinVengeance.js";
 import { giantSize } from "./rangerHunter.js";
 import { hasRagingSurge } from "./barbarianWild.js";
 import { rageCastingBlock } from "./barbarianRage.js";
+import { wildCastBlock } from "./druidCasting.js";
 import { theftCastingBlock } from "./spellTheft.js";
 import { vigilantAvailable } from "./cavalier.js";
 import { hasReactionUsed, reactionBlocked } from "./reactionTrackerCore.js";
@@ -166,7 +167,7 @@ function hasActiveSpell(item, spellId) {
 // plugin (a monster, an innate spell: the GM knows). Only a creature whose slots are all spent is kept out.
 export function reactionSpellAvailable(item, spellId, slotLevel = 1) {
   const meta = metaOf(item);
-  if (rageCastingBlock(meta) || theftCastingBlock(meta,spellId)) return false;
+  if (rageCastingBlock(meta) || theftCastingBlock(meta,spellId) || wildCastBlock(meta,spellId)) return false;
   const card = meta.initiativeCard || {};
   const resources = meta[CLASS_FEATURE_STATE_FIELD]?.resources || {};
   const actions = (Array.isArray(card.quickActions) ? card.quickActions : []).map((action) => sanitizeQuickAction(action))

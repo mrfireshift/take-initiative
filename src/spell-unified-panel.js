@@ -3,6 +3,7 @@ import { canResumeCast, castResumeLabel, reactionTurn } from "./spellReactionRes
 import { glyphControls } from "./glyphVisual.js";
 import { askGame } from "./gameQuestion.js";
 import { ID } from "./constants.js";
+import { wildCastBlock } from "./druidCasting.js";
 import { theftCastingBlock, theftMode, theftEndsCast } from "./spellTheft.js";
 import { rageCastingBlock } from "./barbarianRage.js";
 import {
@@ -700,7 +701,7 @@ export function bootSpellUnifiedPanel(
       patchSession({feedback:{state:"error",message:"Rinforzi Fatati non è più disponibile. Verifica la concentrazione."}},{clearFeedback:false});
       return null;
     }
-    const block = rageCastingBlock(meta) || theftCastingBlock(meta,spell?.id,resuming);
+    const block = rageCastingBlock(meta) || theftCastingBlock(meta,spell?.id,resuming) || !resuming && wildCastBlock(meta,spell?.id);
     if (block) {
       patchSession({ feedback: { state:"error", message:block } }, { clearFeedback:false });
       return null;
@@ -3892,7 +3893,7 @@ export function bootSpellUnifiedPanel(
       castReactionItems = context.items;
       const spell = state.contract?.spell || {};
       const caster=context.items.find(item=>item.id===state.session?.casterId);
-      const block=theftCastingBlock(caster?.metadata?.[ID+"/meta"],spell.id);
+      const block=theftCastingBlock(caster?.metadata?.[ID+"/meta"],spell.id) || wildCastBlock(caster?.metadata?.[ID+"/meta"],spell.id);
       if (block && key===castReactionKey()) {
         patchSession({feedback:{state:"error",message:block}},{clearFeedback:false});
         return true;

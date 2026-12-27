@@ -1,3 +1,4 @@
+import { wildForm } from "./druidOptions.js";
 import { BALM } from "./clericOptions.js";
 import { balmForm, balmRequest } from "./clericBalm.js";
 import { MANTLE } from "./bardSongs.js";
@@ -517,7 +518,7 @@ function baseFeatureForm(feature, state, { canCamouflage=false, characterBuild =
     return { kind: "toggle", label: "Disattiva", fields: [], instanceId: active[0].instanceId, auraMeters: targeting.rangeMeters ?? null };
   }
   if (active.length && !repeatable) {
-    return { kind: "end", label: feature.id==="barbaro-ira" ? "Fine Ira · bonus" : "Termina", fields: [], instanceId: active[0].instanceId };
+    return { kind: "end", label: feature.id==="barbaro-ira" ? "Fine Ira · bonus" : wildForm(feature.id) ? "Ritorna · bonus" : "Termina", fields: [], instanceId: active[0].instanceId };
   }
   const required = [...new Set([
     ...(classFeatureAutoActivateParentFeatureId(feature) ? [] : [classFeatureDurationParentFeatureId(feature)]),
@@ -681,7 +682,7 @@ export function pcAttackFeatureRequest(feature, form, values = {}, { sourceId = 
     return { fn: "applySorcerousRestoration", params: { sourceId, featureId: feature.id }, done: "Ripristino Stregonesco applicato." };
   }
   if ((form.kind === "toggle" && form.instanceId) || form.kind === "end") {
-    return { fn: "deactivateClassFeature", args: [sourceId, form.instanceId, ...(feature.id==="barbaro-ira" ? [{voluntary:true}] : [])] };
+    return { fn: "deactivateClassFeature", args: [sourceId, form.instanceId, ...(feature.id==="barbaro-ira" || wildForm(feature.id) ? [{voluntary:true}] : [])] };
   }
   const targets = form.selectionTargets && Array.isArray(targetIds) && (targetIds.length || feature.id===WATCHERS_WILL) ? { targetIds } : {};
   if (form.call === "applyLayOnHands") {

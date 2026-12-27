@@ -101,6 +101,7 @@ import { rageImmunities, hasEffectiveCondition } from "./conditionRulesCore.js";
 import { INFECTION, infectionError } from "./beastOptions.js";
 import { HUNT, huntRollError, BITE, naturalAttack, beastAttack, biteHealing } from "./beastForm.js";
 import { rageActivityFields, rageCastingBlock } from "./barbarianRage.js";
+import { wildCastBlock } from "./druidCasting.js";
 import { theftCastingBlock } from "./spellTheft.js";
 import { classActionTurn, suddenStrike, warMagicTurn, flurryTechnique, luckAvailable, attackFocus, kiActionTurn, monkAttackPlan, monkBonusPlan, monkStrike } from "./monkTurn.js";
 import { coverSave, STRIKE, ADEPT, withThrust } from "./psiWarrior.js";
@@ -718,7 +719,7 @@ export function pcAttackSpellCastPlan({ attack, sourceItem, targetItem = null, s
   // A readied spell going off (lot T6d): a new cast at the hold's slot, already spent; its next rays go on as any cast's.
   const release = continuing ? null : pcAttackReadiedRelease({ sourceItem, spellId: spell.spellId, turnState });
   if (!continuing && !release) {
-    const block=rageCastingBlock(sourceMeta) || theftCastingBlock(sourceMeta,spell.spellId);
+    const block=rageCastingBlock(sourceMeta) || theftCastingBlock(sourceMeta,spell.spellId) || wildCastBlock(sourceMeta,spell.spellId);
     if (block) return blocked(block);
   }
   const requested = Math.floor(Number(release ? Math.max(spell.level, release.slotLevel || spell.level) : spellCast?.slotLevel));
@@ -1757,7 +1758,7 @@ export function pcAttackPreview({
   const attack = withPrimalCharge(monkStrike(baseAttack,sourceItem?.metadata?.[META_KEY]?.initiativeCard || {},monkAbility),primalCharge);
   const castingBlock = turnedActionBlock(sourceItem,turnState)
     || (pcAttackOutcomesFor(attack).includes("hit") && majestyAttempt(sourceItem,targetItem,turnState)?.blocked && "Maestà Inviolabile. Cambia bersaglio o perdi l’attacco.")
-    || (attack.cantrip || weaponCantrip) && rageCastingBlock(sourceItem?.metadata?.[META_KEY]);
+    || (attack.cantrip || weaponCantrip) && (rageCastingBlock(sourceItem?.metadata?.[META_KEY]) || wildCastBlock(sourceItem?.metadata?.[META_KEY],attack.cantrip?.spellId || weaponCantrip?.spellId));
   if (castingBlock) return {ready:false,blocker:castingBlock,defenses:[],profileDefenses:{},total:0,hp:null};
   // Stroke of Luck only follows a miss, including after a failed Homing Strike.
   const focusOutcome=stroke?"miss":outcome;
@@ -2045,7 +2046,7 @@ export function buildPcAttackMutation({
   const attack = withPrimalCharge(monkStrike(baseAttack, sourceItem.metadata?.[META_KEY]?.initiativeCard || {}, monkAbility),primalCharge);
   const castingBlock = turnedActionBlock(sourceItem,turnState)
     || (pcAttackOutcomesFor(attack).includes("hit") && majestyAttempt(sourceItem,targetItem,turnState)?.blocked && "Maestà Inviolabile. Cambia bersaglio o perdi l’attacco.")
-    || (attack.cantrip || weaponCantrip) && rageCastingBlock(sourceItem.metadata?.[META_KEY]);
+    || (attack.cantrip || weaponCantrip) && (rageCastingBlock(sourceItem.metadata?.[META_KEY]) || wildCastBlock(sourceItem.metadata?.[META_KEY],attack.cantrip?.spellId || weaponCantrip?.spellId));
   if (castingBlock) throw new Error(castingBlock);
   if (monkAbility && attack === baseAttack) throw new Error("Arti Marziali non disponibili. Verifica equipaggiamento e modificatori.");
   const monk = monkAttackPlan(sourceItem, turnState, attack, monkMode, (useReaction && !["retaliation","giant-killer","soul-vengeance","slayer-counter"].includes(monkMode)) || vigilant || weaponCantrip || attackMode,targetItem.id,targetItem);
@@ -3182,7 +3183,7 @@ export function pcAttackAreaPreview({
 } = {}) {
   const raw = pcAttackResolvedAction(action, spellId, attackMode);
   const attack = pcAttackMagicArrow(raw,sourceItem?.metadata?.[META_KEY]?.initiativeCard) ? {...raw,magical:true} : raw;
-  const castingBlock = turnedActionBlock(sourceItem,turnState) || attack?.cantrip && rageCastingBlock(sourceItem?.metadata?.[META_KEY]);
+  const castingBlock = turnedActionBlock(sourceItem,turnState) || attack?.cantrip && (rageCastingBlock(sourceItem?.metadata?.[META_KEY]) || wildCastBlock(sourceItem?.metadata?.[META_KEY],attack.cantrip?.spellId));
   if (castingBlock) return {ready:false,blocker:castingBlock,rows:[],total:0};
   if (!attack?.area) return { ready: false, blocker: "Non è un attacco ad area.", rows: [], total: 0 };
   const card = sourceItem?.metadata?.[META_KEY]?.initiativeCard || {};
@@ -3270,7 +3271,7 @@ export function buildPcAttackAreaMutation({
   if (!pcAttackAction(action)) throw new Error("Azione rapida di attacco non valida.");
   const raw = pcAttackResolvedAction(action, spellId, attackMode);
   const attack = pcAttackMagicArrow(raw,sourceItem.metadata?.[META_KEY]?.initiativeCard) ? {...raw,magical:true} : raw;
-  const castingBlock = turnedActionBlock(sourceItem,turnState) || attack?.cantrip && rageCastingBlock(sourceItem.metadata?.[META_KEY]);
+  const castingBlock = turnedActionBlock(sourceItem,turnState) || attack?.cantrip && (rageCastingBlock(sourceItem.metadata?.[META_KEY]) || wildCastBlock(sourceItem.metadata?.[META_KEY],attack.cantrip?.spellId));
   if (castingBlock) throw new Error(castingBlock);
   if (!attack?.area) throw new Error("Non è un attacco ad area: riapri l'attacco.");
   const list = Array.isArray(members) ? members : [];

@@ -2,6 +2,7 @@ import { wardBlocks } from "./paladinWard.js";
 import { ANIMATE_ITEM, DANCING_DODGE } from "./bardOptions.js";
 import { UNBREAKABLE } from "./bardSongs.js";
 import { STORM } from "./runeKnight.js";
+import { wildForm } from "./druidOptions.js";
 import { astralForm } from "./monkOptions.js";
 import {
   conditionKey,
@@ -2221,6 +2222,12 @@ export function buildEffectsMutationPlan(items = [], operations = [], options = 
     if (state.conditions.some(c=>c.effectId===DANCING_DODGE) && !state.conditions.some(c=>c.effectId===ANIMATE_ITEM))
       state.conditions=state.conditions.filter(c=>c.effectId!==DANCING_DODGE);
     const before = original.get(id);
+    // A non-damaging loss of consciousness also ends Wild Shape. Remove it before the
+    // normal transformation and class-feature cleanup restores the druid's stashed HP.
+    if (state.conditions.some(c=>wildForm(c.effectId) && c.active!==false) && !sameValue(before.conditions,state.conditions)
+      && (hasEffectiveCondition(state.conditions,"Privo di sensi") || hasEffectiveCondition(state.conditions,"Morto"))) {
+      state.conditions=state.conditions.filter(c=>!wildForm(c.effectId) || c.active===false);
+    }
     if (state.conditions.some(c=>astralForm(c.effectId) || c.effectId===STORM || c.effectId===UNBREAKABLE) && !sameValue(before.conditions,state.conditions)
       && (hasEffectiveCondition(state.conditions,"Incapacitato") || hasEffectiveCondition(state.conditions,"Morto"))) {
       state.conditions = state.conditions.filter(c=>!astralForm(c.effectId) && c.effectId!==STORM && c.effectId!==UNBREAKABLE);

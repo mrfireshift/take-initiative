@@ -164,6 +164,7 @@ import { rangerSpellStatus, revisedSpellChange } from "./rangerSpells.js";
 import { forgeOptions } from "./clericForge.js";
 import { soulSpent } from "./clericStrikes.js";
 import { NIGHT_STEPS, BALM, ORDER_DEMAND, orderSave, GRAVE_SOUL, GRAVE_EYES, FORGE_BLESSING, FORGE_SAINT, CORONA, DAWN, WAR_PRIEST, MOVE_COPY, DUPLICITY, NATURE_MASTER, CHARM_NATURE, natureSave, READ_THOUGHTS, thoughtSave, VISIONS, visionFocus, PRESERVE_LIFE, CLERIC_HARNESS, INTERVENTION, automaticIntervention } from "./clericOptions.js";
+import { wildForm } from "./druidOptions.js";
 import { druidSpellStatus } from "./druidSpells.js";
 import { clericSpellStatus } from "./clericSpells.js";
 import { bardSpellStatus } from "./bardSpells.js";
@@ -4088,6 +4089,9 @@ function renderClassFeatures() {
         if (isGM && feature?.id===WHISPER_MANTLE)
           row.append(classFeatureButton("Termina · bonus","Termina il travestimento nel tuo turno",
             ()=>deactivateClassFeature(item.id,instance.instanceId,{voluntary:true}),"Travestimento terminato."));
+        if (isGM && wildForm(feature?.id))
+          row.append(classFeatureButton("Ritorna · bonus","Riprendi la forma normale nel tuo turno",
+            ()=>deactivateClassFeature(item.id,instance.instanceId,{voluntary:true}),"Forma normale ripristinata."));
         if (isGM && feature?.id===GHOST_WALK)
           row.append(classFeatureButton("Fine Cammino · bonus","Termina la forma nel tuo turno",
             ()=>deactivateClassFeature(item.id,instance.instanceId,{voluntary:true}),"Cammino Fantasma terminato."));
@@ -4235,7 +4239,7 @@ function renderClassFeatures() {
           end.type = "button";
           end.className = "class-feature-end";
           setIconContent(end, "close.svg");
-          end.title = feature?.id===PRIMAL_BEAST?"Congeda la bestia e rimuovi il token evocato":[ETHEREAL,CORONA].includes(feature?.id)?"Rimuovi come GM senza usare l’azione":feature?.id===GHOST_WALK?"Rimuovi come GM senza usare il bonus":`Termina ${feature?.name || "capacità"}`;
+          end.title = feature?.id===PRIMAL_BEAST?"Congeda la bestia e rimuovi il token evocato":[ETHEREAL,CORONA].includes(feature?.id)?"Rimuovi come GM senza usare l’azione":feature?.id===GHOST_WALK || wildForm(feature?.id)?"Rimuovi come GM senza usare il bonus":`Termina ${feature?.name || "capacità"}`;
           end.setAttribute("aria-label", end.title);
           end.disabled = classFeatureMutating;
           end.addEventListener("click", () => void runClassFeatureMutation(

@@ -15,7 +15,7 @@ const wolf = { name: "Wolf", ref: "Wolf|MM", source: "5etools", type: "beast", c
   abilities: { str: 12, dex: 15, con: 12, int: 3, wis: 12, cha: 6 }, speeds: { walk: 12 }, conditionImmunities: ["avvelenato"],
   actions: [bite] };
 const scimitar = { id: "scimitar", label: "Scimitarra", kind: "attack", range: "melee", components: [{ type: "slashing", formula: "1d6+2" }] };
-const cantrips = { id: "cantrip", label: "Trucchetto", kind: "attack", source: { kind: "cantrip", spellIds: ["fire-bolt"] } };
+const cantrips = { id: "cantrip", label: "Trucchetto", kind: "attack", source: { kind: "cantrip", spellIds: ["fire-bolt","produce-flame"] } };
 
 function druid({ level = 4, circle = "", form = wolf, active = true } = {}) {
   return {

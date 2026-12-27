@@ -1,3 +1,4 @@
+import { beastSpells } from "./druidCasting.js";
 import { isSecondBlade } from "./soulknife.js";
 import { sanitizeQuickActions } from "./quickActionsCore.js";
 import { pcAttackAction, pcAttackKiWeapon, pcAttackPactWeapon, pcAttackBreathActionsForCard, pcAttackCantripIds, pcAttackSpellIds } from "./pcAttackCore.js";
@@ -49,7 +50,11 @@ export function pcAttackPickerEntries(card, { activeSpellIds = [], grantedAction
   // actions: the turn's actions and Grapple and Shove, the same for every creature, which the console adds itself.
   const entries = { attacks: [], spells: [], features: [], actions: [] };
   const seen = new Set();
+  const level=grantedActions?.transformation?.beastLevel;
+  const blocked=level ? beastSpells(profile,level) : null;
   const add = (tab, actionId, spellId, label, extra = {}) => {
+    if (spellId && blocked && blocked(spellId) &&
+        !(activeSpellIds.includes(spellId) && getPcAttackSpell(spellId)?.fromActiveSpell)) return;
     const unique = spellId ? `${tab}::${spellId}` : pcAttackPickerKey(actionId);
     if (seen.has(unique)) return;
     seen.add(unique);
@@ -82,9 +87,19 @@ export function pcAttackPickerEntries(card, { activeSpellIds = [], grantedAction
     });
   }
   const allFeatures = pcAttackFeatureEntries(profile);
-  const spellFeatures = allFeatures.filter((entry) => entry.tab === "spells");
+  const spellFeatures = blocked ? [] : allFeatures.filter((entry) => entry.tab === "spells");
   entries.features = allFeatures.filter((entry) => entry.tab === "features");
-  if (transformation && !transformation.canCast) return PC_ATTACK_PICKER_TABS.flatMap((tab) => entries[tab.id]);
+  if (transformation && !transformation.canCast) {
+    // An attack belonging to a spell already in effect is not another casting.
+    if (!activeSpellIds.length) return PC_ATTACK_PICKER_TABS.flatMap((tab) => entries[tab.id]);
+    const action=spellbookAttackAction(profile,spellbookAttackActionId("spell"));
+    for (const id of activeSpellIds) if (getPcAttackSpell(id)?.fromActiveSpell) {
+      const current=spellbookSpellAttackAction(quickActions,id) || action;
+      if (current && pcAttackSpellIds(current).includes(id))
+        add("spells",current.id,id,attackLabel(id),{level:getPcAttackSpell(id).level});
+    }
+    return PC_ATTACK_PICKER_TABS.flatMap((tab) => entries[tab.id]);
+  }
   // A monster's innate spell with a recharge ("Entangling Plants (Recharge 5–6)", the Vine Blight): launched as the 🪄
   // menu does, with the card's own action, which spends the recharge (spellSlotSpendCore.js). Its other innate spells
   // stay on the ⚡ button.

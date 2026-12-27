@@ -23,7 +23,10 @@ Il catalogo iniziale comprende 56 voci. Il PHB ne conta 27, otto di classe, quat
 |---|---|---|
 | DR0 | Completato | Audit iniziale e prove di progressione. |
 | DR1 | Completato | Lista, preparazione, trucchetti e opzioni di magia. |
-| DR2 | Aperto | Forma Selvatica, Compagno Selvatico, privilegi di classe superiori. |
+| DR2a | Completato | Incantesimi Bestiali e Arcidruido. |
+| DR2b | Completato | Compagno Selvatico. |
+| DR2c | Completato | Forma Selvatica, azioni, ritorno e PF. |
+| DR2d | Completato | Ritorno per perdita di sensi o morte con PF residui. |
 | DR3 | Aperto | Luna. |
 | DR4 | Aperto | Terra. |
 | DR5 | Aperto | Sogni. |
@@ -40,3 +43,27 @@ Il [libro](../../src/druidSpells.js) propone 110 incantesimi PHB e 40 di Xanatha
 Nel calcolo della preparazione contano livello da Druido e Saggezza. I trucchetti hanno soglie 2, 3, 4 ai livelli 1, 4, 10 e la Terra ne aggiunge uno al 2°. Le magie concesse dal circolo rimangono preparate e libere dal limite. Le eccezioni manuali sono conservate. Il multiclasse usa la classe d’origine già presente nel libro.
 
 [Prove di lista, preparazione e rituali](../../test/druidSpells.test.js). Nel VTT verificati il Druido della Fiamma di 20°, la Terra di 2° con Warlock di 18° e la scheda Ladro e Mago. Salvataggio e rilettura di Individuazione del Magico con origine Druido.
+
+## DR2a · Incantesimi Bestiali e Arcidruido
+
+Il [controllo dei lanci](../../src/druidCasting.js) si applica alla Forma Selvatica animale ed elementale. Fino al 17° sospende i nuovi lanci. Dal 18° accetta le magie da Druido prive di materiali e al 20° ammette anche i materiali senza costo che non si consumano. Considera origine, lista selezionata e concessioni del circolo. Se manca un’origine esplicita, conserva le magie della lista del Druido. Gli attacchi di un incantesimo già lanciato restano separati. La verifica si ripete alla conferma, prima di spendere lo slot.
+
+[Prove di trasformazione e componenti](../../test/druidCasting.test.js) con i dati locali di riferimento. Nel VTT il Druido di 20° mantiene Bacche Benefiche e perde Ristorare Superiore in forma. Sul Druido 18 e Warlock 2 spariscono anche Bacche Benefiche e Sortilegio.
+
+## DR2b · Compagno Selvatico
+
+La terza opzione di Tasha è indipendente dalle altre e si può abilitare dal 2°. L’attivazione consuma un’azione e un uso di Forma Selvatica senza spendere slot, interrompere la concentrazione o trasformare il Druido. Il famiglio è un folletto e si segue in Attive per metà livello da Druido in ore, arrotondato per difetto. Si termina prima se scompare. La scelta dell’animale e il posizionamento restano al tavolo come per Trova Famiglio.
+
+[Prove di riserva, turno e annullamento](../../test/druidCompanion.test.js). Nel VTT un Druido 7 e Guerriero 13 ha usato un’azione e una carica per tre ore. Verificata anche la scheda senza opzione e senza Druido.
+
+## DR2c · Forma Selvatica e ritorno volontario
+
+La trasformazione usa l’azione oppure il bonus se il privilegio della Luna lo prevede. Per Forma Elementale si mantiene il costo già adottato dal progetto, un’azione e due usi. Tornare volontariamente richiede il bonus nel proprio turno. In Attive la rimozione del GM rimane distinta per scadenze e correzioni.
+
+[Prove di turno e PF](../../test/druidShapeTurn.test.js). Le prove precedenti ora attivano la forma nel turno del Druido. Verificati anche ritorno fuori turno per scadenza, due Annulla separati, slot, danno in eccesso e difese. Nel VTT il ritorno ha ripristinato 29 PF su 36 senza cambiare la scheda di controllo.
+
+## DR2d · Perdita di sensi o morte in forma
+
+Se si applica Privo di sensi o Morto anche quando la forma ha ancora PF, il comando rimuove la trasformazione da Druido e ripristina i PF messi da parte. Restano le condizioni e la carica spesa. Non si usa il bonus del ritorno volontario. Lo stordimento da solo non interrompe la forma.
+
+[Verifiche di condizione e Annulla](../../test/druidShapeTurn.test.js). Prima della correzione il lupo conservava 11 PF su 11 invece di ripristinare i 17 su 31 del personaggio. Nel VTT verificato il ritorno dal menu delle condizioni anche fuori dalla console.

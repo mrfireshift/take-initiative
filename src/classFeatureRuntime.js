@@ -12,6 +12,10 @@ import { SUPERIOR_INSPIRATION, superiorInspiration } from "./bardInspiration.js"
 import { VIGILANT, WATCHERS_WILL } from "./paladinWatchers.js";
 import { oathCapstone, capstoneUse, legendReaction } from "./paladinCapstone.js";
 import { INSPIRING, ATHLETE, GLORIOUS } from "./paladinGlory.js";
+import { WILD_COMPANION, WILD_SHAPE, wildForm } from "./druidOptions.js";
+import { rageCastingBlock } from "./barbarianRage.js";
+import { wildCastBlock } from "./druidCasting.js";
+import { theftCastingBlock } from "./spellTheft.js";
 import { CLERIC_HARNESS, INTERVENTION, automaticIntervention } from "./clericOptions.js";
 import { HARNESS, recoverableSlots } from "./paladinOptions.js";
 import { VIOLENT } from "./paladinRedemption.js";
@@ -3702,6 +3706,13 @@ export async function activateClassFeature({
     };
   }
   let { sourceItem, profile } = await loadEnabledClassFeatureSource(sourceId, feature);
+  if (feature.id===WILD_COMPANION) {
+    const meta=sourceItem.metadata[META_KEY];
+    const reason=rageCastingBlock(meta) || wildCastBlock(meta,"find-familiar") || theftCastingBlock(meta,"find-familiar");
+    if (reason) throw new Error(reason);
+    const level=profile.characterBuild.find(c=>c.classId==="druido").level;
+    feature={...feature,duration:{rounds:Math.floor(level/2)*600}};
+  }
   if (feature.id===WAR_PRIEST) throw new Error("Usa Sacerdote di Guerra in Attacchi.");
   if (feature.id===INTERVENTION) {
     const state=getClassFeatureState(sourceItem);
@@ -4192,7 +4203,10 @@ export async function activateClassFeature({
   }
   if (feature.id===COUNTERCHARM && silenced(conditionInstancesForMeta(sourceItem.metadata?.[META_KEY])))
     throw new Error("Non puoi esibirti nel silenzio.");
-  if (presence || twilightSanctuary(feature.id) || feature.id===VIGILANT_BLESSING || feature.id===NIGHT_EYES || feature.id===PEACE_BOND || feature.id===CORONA || feature.id===DAWN || feature.id===DUPLICITY || feature.id===TRICKSTER || feature.id===TRICKERY_CLOAK || feature.id===ORDER_DEMAND || feature.id===CHARM_NATURE || feature.id===READ_THOUGHTS || feature.id===PRESERVE_LIFE || feature.id===INTERVENTION || feature.id===SPEECH || feature.id===CREATE_ITEM || feature.id===ANIMATE_ITEM || (feature.id===WHISPER_MANTLE && !captureShadow) || feature.id===SHADOW_LORE || feature.id===COUNTERCHARM || (feature.id===GAZE && renewInstanceId) || feature.id===CONQUERING || feature.id===CONQUEROR || feature.id===ANGEL || feature.id===ABJURE || feature.id===ELDER || feature.id===VINES || feature.id===NIMBUS || turnsCreatures(feature.id) || feature.id===WATCHERS_WILL || feature.id===SACRED_WEAPON || feature.id===GRAVE_PATH || feature.id===GRAVE_EYES || feature.id===DIVINE_SENSE || feature.id===TIRELESS || feature.id===HUNTER_SENSE || feature.id===PORTAL || feature.id===PRIMEVAL || feature.id===AWARENESS || feature.id===BOLSTER || feature.id===EYE || feature.id===PANACHE || feature.id===PSYCHIC_WHISPERS || feature.id===VEIL) {
+  const wild=wildForm(feature.id);
+  const moonBonus=wild && getEnabledClassFeatures(profile).some(f=>f.id===feature.id && f.activation?.primary==="azione_bonus");
+  if (moonBonus && astralState(sourceItem).blocked) throw new Error("Non puoi agire mentre sei incapacitato.");
+  if ((wild && !moonBonus) || presence || feature.id===WILD_COMPANION || twilightSanctuary(feature.id) || feature.id===VIGILANT_BLESSING || feature.id===NIGHT_EYES || feature.id===PEACE_BOND || feature.id===CORONA || feature.id===DAWN || feature.id===DUPLICITY || feature.id===TRICKSTER || feature.id===TRICKERY_CLOAK || feature.id===ORDER_DEMAND || feature.id===CHARM_NATURE || feature.id===READ_THOUGHTS || feature.id===PRESERVE_LIFE || feature.id===INTERVENTION || feature.id===SPEECH || feature.id===CREATE_ITEM || feature.id===ANIMATE_ITEM || (feature.id===WHISPER_MANTLE && !captureShadow) || feature.id===SHADOW_LORE || feature.id===COUNTERCHARM || (feature.id===GAZE && renewInstanceId) || feature.id===CONQUERING || feature.id===CONQUEROR || feature.id===ANGEL || feature.id===ABJURE || feature.id===ELDER || feature.id===VINES || feature.id===NIMBUS || turnsCreatures(feature.id) || feature.id===WATCHERS_WILL || feature.id===SACRED_WEAPON || feature.id===GRAVE_PATH || feature.id===GRAVE_EYES || feature.id===DIVINE_SENSE || feature.id===TIRELESS || feature.id===HUNTER_SENSE || feature.id===PORTAL || feature.id===PRIMEVAL || feature.id===AWARENESS || feature.id===BOLSTER || feature.id===EYE || feature.id===PANACHE || feature.id===PSYCHIC_WHISPERS || feature.id===VEIL) {
     if (astralState(sourceItem).blocked && !presence) throw new Error("Non puoi agire mentre sei incapacitato.");
     const next=classActionTurn(sourceItem,turnState.state,feature.id);
     if (next) {
@@ -4569,7 +4583,7 @@ export async function activateClassFeature({
     const blocked=unsettlingBlocker(sourceItem,turnState.state);
     if (blocked) throw new Error(blocked);
   }
-  const monk = feature.id===EAGLE_SPIRIT ? null : monkBonusPlan(sourceItem, turnState.state, feature.id);
+  const monk = feature.id===EAGLE_SPIRIT ? null : monkBonusPlan(sourceItem, turnState.state, moonBonus ? WILD_SHAPE+"-bonus" : feature.id);
   if (monk?.reason) throw new Error(monk.reason);
   if (feature.id===ELEGANT && (!monk || !turnState.turnKey)) throw new Error("Manovra Elegante richiede il tuo turno.");
   if (feature.id===AIM) {
@@ -4903,9 +4917,12 @@ export async function deactivateClassFeature(sourceId, instanceId, { automatic =
   let bonus = null, turn;
   if (voluntary) {
     const id=removedEntries.find(i=>i.instanceId===instanceId)?.featureId;
-    if (!["barbaro-ira",GHOST_WALK,ETHEREAL,WHISPER_MANTLE,CORONA].includes(id)) throw new Error("Capacità non attiva.");
+    if (!wildForm(id) && !["barbaro-ira",GHOST_WALK,ETHEREAL,WHISPER_MANTLE,CORONA].includes(id)) throw new Error("Capacità non attiva.");
     turn = (await currentTurnState()).state;
-    if (id===ETHEREAL || id===CORONA) {
+    if (wildForm(id)) {
+      if (astralState(sourceItem).blocked) throw new Error("Non puoi agire mentre sei incapacitato.");
+      bonus=monkBonusPlan(sourceItem,turn,WILD_SHAPE+"-end");
+    } else if (id===ETHEREAL || id===CORONA) {
       if (astralState(sourceItem).blocked) throw new Error("Non puoi agire mentre sei incapacitato.");
       const next=classActionTurn(sourceItem,turn,id);
       if (next) bonus={next};

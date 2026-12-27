@@ -98,7 +98,8 @@ function transformationGrant(item) {
       ...(primalStrike ? { magical: true } : {}) }));
   return {
     actions,
-    transformation: Object.freeze({ name: text(form.name), canCast: template.canCast === true || (wildShape && druidLevel >= 18) }),
+    transformation: Object.freeze({ name: text(form.name), canCast: template.canCast === true || (wildShape && druidLevel >= 18),
+      ...(wildShape && druidLevel>=18 ? {beastLevel:druidLevel} : {}) }),
   };
 }
 

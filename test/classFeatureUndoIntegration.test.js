@@ -349,6 +349,8 @@ test("Usa reazione: a reaction feature with nothing to spend marks only the reac
 const WILD_SHAPE_ID = "druido-forma-selvatica";
 const WILD_SHAPE_POOL_ID = "druido-forma-selvatica-usi";
 function druidToken(level) {
+  // Wild Shape now spends an action. Play these activations on the druid's turn.
+  scene.metadata[STATE_KEY] = { order: ["druid","sorcerer","rogue"], current: 0, round: 2 };
   return {
     id: "druid",
     name: "Druida",

@@ -36,9 +36,9 @@ Le istruzioni di interfaccia nei resoconti precedenti descrivono le prove di que
 
 Una meccanica può coprire solo parte della regola. Per esempio il pannello può registrare un lancio e spendere le risorse mentre il GM risolve gli effetti. Le 54 voci del Warlock nel PHB e le 54 suppliche disponibili sommando i tre manuali sono due conteggi diversi. Le suppliche sono 32 del PHB, 14 di Xanathar e 8 di Tasha.
 
-### Druido · DR0–DR1 completati
+### Druido · DR0–DR2d completati
 
-[Audit e piano del Druido](Completamento-Druido.md). DR0 verifica la progressione dei sette circoli e le concessioni di Terra, Spore e Fiamma. DR1 collega preparazione, trucchetto della Terra e opzioni di Tasha al libro.
+[Audit e piano del Druido](Completamento-Druido.md). DR0 verifica la progressione dei sette circoli e le concessioni di Terra, Spore e Fiamma. DR1 collega preparazione, trucchetto della Terra e opzioni di Tasha al libro. DR2a verifica le componenti materiali e le magie di altre classi in Forma Selvatica. DR2b collega Compagno Selvatico all’azione e alla riserva di Forma Selvatica. DR2c distingue trasformazione e ritorno volontario dalle scadenze. DR2d ripristina i PF se il Druido perde i sensi anche senza danni.
 
 ### Chierico · CH0–CH10 completati
 
