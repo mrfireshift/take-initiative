@@ -2666,7 +2666,7 @@ function buildTwinnedSpellControls(feature) {
   input.value = "0";
   label.appendChild(input);
   const button = classFeatureButton(
-    "Conferma consumo",
+    "Registra uso",
     "Costo: 1 per trucchetto, altrimenti pari al livello dell'incantesimo",
     () => {
       const cost = classFeatureTwinnedSpellCost(input.value);
@@ -3314,14 +3314,14 @@ function buildResourceOnlyControls(feature) {
     controls.append(label,inspect,warning);
     return controls;
   }
-  if (feature.id===PORTAL) return classFeatureButton("Azione · Cerca portali",
+  if (feature.id===PORTAL) return classFeatureButton("Cerca portali",
     "Seleziona i portali planari da confrontare entro 1,5 km. Senza selezione registra solo l’uso.",
     ()=>detectPortal(item.id,OBR,activateClassFeature),"Ricerca completata.");
   // Lot F5-1 of docs/STUDIO_TALENTI.md: a card that gives temporary hit points (Inspiring Leader's speech, the Chef's
   // treat) says so; the command reads the creatures selected on the map.
   const temporaryHp = !!feature?.effectPlan?.temporaryHp;
   const button = classFeatureButton(
-    temporaryHp ? "Usa" : "Conferma consumo",
+    temporaryHp ? "Usa" : "Registra uso",
     temporaryHp ? "Dà i PF temporanei alle creature selezionate (nessuna: il personaggio) e spende l'uso, se ne ha uno"
       : "Consuma soltanto la risorsa; non crea etichette o effetti automatici",
     () => activateClassFeature({ sourceId: item.id, featureId: feature.id }),
@@ -4711,7 +4711,7 @@ function renderClassFeatures() {
           }
           const running=active.some(i=>i.featureId===PRIMEVAL);
           if (!running && slot.length) appendFeatureControl(slot);
-          appendFeatureControl(classFeatureButton(running?"Già attiva":slot.length?"Azione · spendi lo slot":"Nessuno slot disponibile",
+          appendFeatureControl(classFeatureButton(running?"Già attiva":slot.length?"Attiva":"Nessuno slot disponibile",
             "In Attive puoi controllare le presenze sulla mappa.",
             ()=>activateClassFeature({sourceId:item.id,featureId:PRIMEVAL,slotLevel:Number(slot.value)}),
             "Consapevolezza Primordiale attiva.",running || !slot.length));
@@ -4967,6 +4967,7 @@ function renderClassFeatures() {
             die.type="number";
             die.min="1";
             die.max="3";
+            die.className="class-feature-die";
             die.placeholder="d3";
             die.setAttribute("aria-label","Dado di recupero · 1d3");
             die.hidden=true;
