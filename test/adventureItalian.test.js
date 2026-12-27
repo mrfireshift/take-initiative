@@ -41,3 +41,38 @@ test("rispetta termini specifici del GM e non cambia i testi per altre lingue",a
   assert.equal(await translateUnit("Roll | Wind",preferences,[{label:"Roll",value:"Lancio"}],model),"Lancio | Vento");
   assert.equal(await translateUnit("Roll",preferences,[],model),"Rotolo");
 });
+
+test("EN → IT · nei volumi un tiro riuscito dimezza i danni una volta sola",async()=>{
+  const model={translate:s=>s.replaceAll("half as much damage","metà della metà dei danni")};
+  const text="22 (4d10) on a failed save, or half as much damage on a successful one.";
+  assert.equal(await translateUnit(text,preferences,[],model),
+    "22 (4d10) se fallisce il tiro salvezza, o la metà dei danni se lo supera.");
+  assert.equal(local("B3 | 2d8 on a failure and half as much damage on a success"),
+    "B3 | 2d8 in caso di fallimento e la metà dei danni in caso di successo");
+  assert.equal(local("on a failed saving throw or half damage on a success"),
+    "se fallisce il tiro salvezza, o la metà dei danni se lo supera");
+  assert.equal(local("on a failure or half as much on a success"),
+    "in caso di fallimento o la metà in caso di successo");
+  assert.equal(local("half as much as last winter, half damage reduction, on a successful hunt"),
+    "half as much as last winter, half damage reduction, on a successful hunt");
+  assert.equal(local("On a failure, roll again."),"In caso di fallimento, roll again.");
+  const plain=protect(text,[],{},preferences);
+  assert.equal(plain.restore(plain.input),text,"l’impronta delle traduzioni singole resta compatibile");
+});
+
+test("EN → IT · arnesi e oggetti solo in contesto, precedenza al glossario del GM",async()=>{
+  assert.equal(local("a DC 18 Dexterity (Thieves’ Tools) check"),"una prova di Destrezza (arnesi da scasso) con CD 18");
+  assert.equal(local("DC 14 Dexterity (thieves' tools) check"),"Prova di Destrezza (arnesi da scasso) con CD 14");
+  assert.equal(local("DC 14 Dexterity (Navigator’s Tools) check"),"DC 14 Dexterity (Navigator’s Tools) check");
+  assert.equal(local("4 crossbow bolts, 3 Hit Dice, 1 Hit Die"),"4 quadrelli per balestra, 3 Dadi Vita, 1 Dado Vita");
+  assert.equal(local("The chest contains 16 sp. An iron chest."),"Il forziere contiene 16 ma. Un forziere di ferro.");
+  assert.equal(local("a wooden chest, a treasure chest, a locked chest, a wooden trunk"),
+    "un forziere di legno, un forziere del tesoro, un forziere chiuso a chiave, un baule di legno");
+  assert.equal(local("his chest, her chest, iron chestplate, bat, trunk, bolts, hit a die, the chest contains two lungs"),
+    "his chest, her chest, iron chestplate, bat, trunk, bolts, hit a die, the chest contains two lungs");
+  const model={translate:s=>s};
+  assert.equal(await translateUnit("a wooden chest",preferences,[{label:"wooden chest",value:"cofano"}],model),"a cofano");
+  assert.equal(await translateUnit("a DC 14 Dexterity (Thieves’ Tools) check",preferences,
+    [{label:"Thieves’ Tools",value:"Grimaldelli"}],model),"a DC 14 Dexterity (Grimaldelli) check");
+  assert.equal(await translateUnit("a wooden chest",{...preferences,to:"fr"},[],model),"a wooden chest");
+});
