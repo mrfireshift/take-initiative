@@ -13,7 +13,7 @@ import { VIGILANT, WATCHERS_WILL } from "./paladinWatchers.js";
 import { oathCapstone, capstoneUse, legendReaction } from "./paladinCapstone.js";
 import { INSPIRING, ATHLETE, GLORIOUS } from "./paladinGlory.js";
 import { askGame } from "./gameQuestion.js";
-import { naturalRecoveryChoices } from "./druidRecovery.js";
+import { naturalRecoveryChoices, arcaneRecoveryChoices } from "./druidRecovery.js";
 import { hawkSpirit, inSpiritAura } from "./druidSpiritAura.js";
 import { spiritCondition, spiritPoint, spiritGeometry } from "./druidTotem.js";
 import { faithfulTrigger } from "./druidFaithful.js";
@@ -6275,13 +6275,13 @@ export async function resetClassFeatureResources(sourceId, { meditated = true, l
   return resetCharacterResources(sourceId, { meditated, longRest });
 }
 
-export async function chooseNaturalRecovery(sourceIds,current) {
+async function askSlotRecovery(items,current,title,choicesFor) {
   const selected=new Map();
-  const items=await OBR.scene.items.getItems(sourceIds);
   for (const item of items) {
-    const choices=naturalRecoveryChoices(getInitiativeCard(item),getClassFeatureState(item));
+    if (!current()) return null;
+    const choices=choicesFor(getInitiativeCard(item),getClassFeatureState(item),item.id);
     if (!choices.length) continue;
-    const value=await askGame(OBR,{actorId:item.id,current,title:"Recupero Naturale",action:"Riposo breve",
+    const value=await askGame(OBR,{actorId:item.id,current,title,action:"Riposo breve",
       field:{label:"Slot da recuperare",value:"none",options:[{value:"none",label:"Non usare"},...choices]}});
     if (value==null) return null;
     if (value!=="none") selected.set(item.id,value);
@@ -6289,29 +6289,46 @@ export async function chooseNaturalRecovery(sourceIds,current) {
   return current() ? Object.fromEntries(selected) : null;
 }
 
-function recoverNaturalSlots(item,profile,choice,metadataPatches) {
-  if (!choice) return [];
+export async function chooseNaturalRecovery(sourceIds,current,items) {
+  return askSlotRecovery(items ?? await OBR.scene.items.getItems(sourceIds),current,"Recupero Naturale",naturalRecoveryChoices);
+}
+
+export async function chooseRestRecovery(sourceIds,current) {
+  const items=await OBR.scene.items.getItems(sourceIds);
+  const naturalRecovery=await chooseNaturalRecovery(sourceIds,current,items);
+  if (!naturalRecovery) return null;
+  const arcaneRecovery=await askSlotRecovery(items,current,"Recupero Arcano",(profile,state,id)=>
+    arcaneRecoveryChoices(profile,state,naturalRecovery[id]));
+  return arcaneRecovery ? {naturalRecovery,arcaneRecovery} : null;
+}
+
+function recoverNaturalSlots(item,profile,choice,metadataPatches,arcaneChoice) {
+  if (!choice && !arcaneChoice) return [];
   const state=getClassFeatureState(item);
-  const pick=naturalRecoveryChoices(profile,state).find(c=>c.value===choice);
-  if (!pick) throw new Error("Recupero Naturale non disponibile per gli slot selezionati.");
+  const pick=choice && naturalRecoveryChoices(profile,state).find(c=>c.value===choice);
+  if (choice && !pick) throw new Error("Recupero Naturale non disponibile per gli slot selezionati.");
+  const arcane=arcaneChoice && arcaneRecoveryChoices(profile,state,choice).find(c=>c.value===arcaneChoice);
+  if (arcaneChoice && !arcane) throw new Error("Recupero Arcano non disponibile per gli slot selezionati.");
   const meta=item.metadata[META_KEY];
   metadataPatches.push({id:item.id,fields:{[CLASS_FEATURE_STATE_FIELD]:{mode:"assert",
     expected:metadataFieldExpectation(meta,CLASS_FEATURE_STATE_FIELD)},
     initiativeCard:{mode:"assert",expected:metadataFieldExpectation(meta,"initiativeCard")}}});
-  const changes=new Map([["druido-recupero-naturale-usi",-1]]);
-  for(const level of pick.levels) {
+  const changes=new Map();
+  if (pick) changes.set("druido-recupero-naturale-usi",-1);
+  if (arcane) changes.set("mago-recupero-arcano-usi",-1);
+  for(const level of [...(pick?.levels??[]),...(arcane?.levels??[])]) {
     const key=spellSlotPoolId(level);
     changes.set(key,(changes.get(key)||0)+1);
   }
   return Array.from(changes,([id,delta])=>({
-    type:"class-feature:adjust-resource",sourceId:item.id,operationId:classFeatureStateOperationId("natural-recovery"),
+    type:"class-feature:adjust-resource",sourceId:item.id,operationId:classFeatureStateOperationId(arcane ? "arcane-recovery" : "natural-recovery"),
     pool:getClassFeatureResourcePool(id),characterBuild:profile.characterBuild,abilityModifiers:profile.abilityModifiers,
     adjustment:{delta},requireAvailable:delta<0,
   }));
 }
 
-export async function shortRestClassFeatureResources(sourceId, { meditated = false, naturalRecovery } = {}) {
-  return resetCharacterResources(sourceId, { shortRest: true, meditated, naturalRecovery });
+export async function shortRestClassFeatureResources(sourceId, { meditated = false, naturalRecovery, arcaneRecovery } = {}) {
+  return resetCharacterResources(sourceId, { shortRest: true, meditated, naturalRecovery, arcaneRecovery });
 }
 
 function trinketPatch(item,tokens) {
@@ -6445,7 +6462,7 @@ function primalRest(item,longRest) {
     value:{...saved,replacementReady:true}}}}];
 }
 
-async function resetCharacterResources(sourceId, { shortRest = false, meditated, longRest = false, naturalRecovery } = {}) {
+async function resetCharacterResources(sourceId, { shortRest = false, meditated, longRest = false, naturalRecovery, arcaneRecovery } = {}) {
   const [sourceItem] = await OBR.scene.items.getItems([sourceId]);
   if (!sourceItem) throw classFeatureError("source-not-found");
   const profile = getInitiativeCard(sourceItem);
@@ -6458,7 +6475,7 @@ async function resetCharacterResources(sourceId, { shortRest = false, meditated,
   const sceneItems=longRest ? await OBR.scene.items.getItems() : [];
   const blessing=longRest ? [...forgeEnding(sceneItems,sourceId),...bastionEnding(sceneItems,sourceId)] : [];
   const endSoul=[...blessing,...soulRest(sourceItem),...prey.operations,...(shortRest?tirelessRest(sourceItem,profile,metadataPatches):[])];
-  if (shortRest) endSoul.push(...restoreSorcery(sourceItem,profile),...recoverNaturalSlots(sourceItem,profile,naturalRecovery,metadataPatches));
+  if (shortRest) endSoul.push(...restoreSorcery(sourceItem,profile),...recoverNaturalSlots(sourceItem,profile,naturalRecovery,metadataPatches,arcaneRecovery));
   if (!reset && !metadataPatches.length && !endSoul.length) return null;
   const operationId = classFeatureStateOperationId(shortRest ? "short-rest" : "reset-resources");
   const mutation = await runEffectsMutation([...endSoul,...(reset ? [{
@@ -6483,7 +6500,7 @@ async function resetCharacterResources(sourceId, { shortRest = false, meditated,
 // member's resources as its sheet's rest restores them, and its HP (groupRestCore.js). sourceIds: the members chosen;
 // recovered: { [id]: HP } of a short rest. Returns the History entry, the HP writes (for the HP memory and the map
 // bars) and the members who prepare their spells (a long rest asks to review them, as the sheet does).
-export async function takeGroupRest({ sourceIds = [], longRest = false, recovered = {}, meditatedIds = [], naturalRecovery = {} } = {}) {
+export async function takeGroupRest({ sourceIds = [], longRest = false, recovered = {}, meditatedIds = [], naturalRecovery = {}, arcaneRecovery = {} } = {}) {
   const meditated = new Set(Array.isArray(meditatedIds) ? meditatedIds : []);
   const wanted = new Set((Array.isArray(sourceIds) ? sourceIds : []).map(String));
   const sceneItems = await OBR.scene.items.getItems();
@@ -6505,8 +6522,8 @@ export async function takeGroupRest({ sourceIds = [], longRest = false, recovere
     if (!longRest) {
       resourceOperations.push(...restoreSorcery(item,profile));
       wards.push(...tirelessRest(item,profile,metadataPatches));
-      if (Object.hasOwn(naturalRecovery,member.id))
-        wards.push(...recoverNaturalSlots(item,profile,naturalRecovery[member.id],metadataPatches));
+      if (Object.hasOwn(naturalRecovery,member.id) || Object.hasOwn(arcaneRecovery,member.id))
+        wards.push(...recoverNaturalSlots(item,profile,naturalRecovery[member.id],metadataPatches,arcaneRecovery[member.id]));
     }
     const pools = restPools(item, profile, !longRest, meditated.has(member.id));
     if (longRest) wards.push(...tranquilityRest(member.id, item.metadata?.[META_KEY]?.conditions,

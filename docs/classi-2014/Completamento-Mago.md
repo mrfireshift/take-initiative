@@ -37,12 +37,24 @@ Per le otto scuole del PHB il privilegio di specializzazione nella copia degli i
 | [Canto della Lama](https://dnd5e.wikidot.com/wizard:bladesinging) | Arte della Guerra e del Canto resta descrittiva per le competenze. Verificare stato e durata di Melodia della Lama, Attacco Extra con trucchetto, slot e riduzione di Canzone di Difesa già presente, bonus di Canzone di Vittoria. |
 | [Ordine degli Scribi](https://dnd5e.wikidot.com/wizard:order-of-scribes) | Calamo Incantato resta al tavolo. Libro degli Incantesimi Risvegliato, Mente Manifesta e Comunione con il Testo hanno contatori. Verificare tipi di danno, rituali, origine del lancio, pergamena dello Scrivano Arcano e indisponibilità temporanea degli incantesimi. |
 
+## MG1 · Recupero Arcano
+
+Al termine del riposo breve, dalla scheda o dal gruppo, il menu propone solo combinazioni valide per gli slot ordinari effettivamente spesi. La prima voce è **Non usare**. Annullando la finestra si annulla il riposo. Senza combinazioni possibili la finestra non compare.
+
+Il limite dipende solo dai livelli da Mago. La Magia del Patto si ricarica separatamente. Se il personaggio possiede anche Recupero Naturale, sceglie prima gli slot da Druido e poi quelli da Mago tra i rimanenti. Prima di applicare il riposo, il sistema verifica nuovamente entrambe le scelte sulla scheda corrente. Un unico annullamento ripristina gli usi, gli slot e le eventuali cure di gruppo.
+
+In Attacchi, entrambi i recuperi sono tra le altre capacità. La risorsa resta correggibile sulla scheda. In assenza di calendario resta la ricarica al riposo lungo, con il caso del cambio di giorno registrato tra i [dubbi finali](Registro-revisione.md).
+
+- [Combinazioni](../../src/druidRecovery.js) e [applicazione del riposo](../../src/classFeatureRuntime.js).
+- [Prove](../../test/wizardRecovery.test.js) su Mago puro e multiclasse, rinuncia, dati variati, doppia assegnazione, riposo di gruppo, annullamento e console.
+- VTT, Mago 5 / Warlock 3 con gli slot esauriti. Sei combinazioni valide e rinuncia. La scelta di 1° e 2° restituisce uno slot per livello oltre ai due del Patto. Nessuna seconda proposta dopo la spesa. Controllo dell’Abiuratore a risorse piene e dello Stregone senza livelli da Mago.
+
 ## Piano
 
 | Lotto | Consegna e criterio di verifica |
 | --- | --- |
 | MG0 | Inventario e confronto della scheda iniziale. Verificati 220 profili, con livelli restanti da Guerriero e nessuna tradizione disponibile prima del 2°. |
-| MG1 | Recupero Arcano al riposo breve. Provare combinazioni, rinuncia, dati cambiati, assenza di slot e separazione dalla Magia del Patto. |
+| MG1 | Recupero Arcano verificato nella scheda e nel riposo di gruppo. Il contatore non si spende dalla console Attacchi. |
 | MG2 | Libro, rituali, opzioni di Tasha, Maestria e Personali. Provare anche un multiclasse con lo stesso incantesimo in due liste. |
 | MG3 | Divinazione. Provare due risultati uguali, sostituzione di un solo dado, ricarica e recupero di slot. |
 | MG4 | Abiurazione. Provare colpo assorbito, eccedenza, alleato, concentrazione e annullamento senza alterare la sincronizzazione dei PF. |

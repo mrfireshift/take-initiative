@@ -150,6 +150,9 @@ const parents = new Set(CLASS_FEATURES.filter(f => f.source === "phb2014").map(f
 export function phbCoverage(f) {
   if (f?.source !== "phb2014" || !f.classId) return null;
   const { id } = f;
+  if (id==="mago-recupero-arcano") return {kind:"Meccanica",
+    notes:"Al termine del riposo breve scegli gli slot da recuperare. Un uso al giorno.",
+    files:["druidRecovery.js","classFeatureRuntime.js","group-rest.js"]};
   if (id.endsWith("-aumento-dei-punteggi-di-caratteristica")) {
     return {kind:"Meccanica",notes:"Soglie della classe e calcolo dei modificatori in Modifica → Statistiche.",files:["classProgression.js","warlockChecks.js"]};
   }

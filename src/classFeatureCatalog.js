@@ -38,6 +38,7 @@ import { FEATS, FEATS_FIELD, FEAT_FEATURES, FEAT_RESOURCE_POOLS, FEAT_THEME, fea
 import { SPELL_SLOT_RESOURCE_POOLS } from "./spellSlotCore.js";
 import { LAND_CHOICE, LAND_CIRCLE, landSpellsByLevel } from "./landCircleSpells.js";
 import { cavalcadePool, trancePool, implosionPool, windSoulPool, ANCESTOR, ancestryTypes, draconicElement, optionalSorcererFeatures, sorcererFeature } from "./sorcererOptions.js";
+import { wizardFeature } from "./wizardOptions.js";
 import { druidFeature, optionalDruidFeatures, starMapPool } from "./druidOptions.js";
 import { clericReplacement, optionalClericFeatures, clericHarnessPool, clericFeature, interventionPool, warPriestPool, wrathPool, graveEyesPool, sentinelPool, flarePool } from "./clericOptions.js";
 import { creationFeature, optionalBardFeatures } from "./bardOptions.js";
@@ -67,7 +68,7 @@ const CLASS_FEATURE_ENDS_ON_ATTACK = Object.freeze({
   "ladro-lama-spirituale-velo-psichico": "damage-or-save",
 });
 export const CLASS_FEATURES = Object.freeze(
-  [...catalog.features, ...OPTIONAL_WARLOCK_FEATURES, ...optionalMonkFeatures, ...optionalBarbarianFeatures, optionalAim, ...optionalRangerFeatures, ...optionalPaladinFeatures, ...optionalBardFeatures, ...optionalClericFeatures, ...optionalDruidFeatures, ...optionalSorcererFeatures, ...ironChoices, ...additionalManeuvers, ...optionalFighterFeatures].map(withWarlockRules).map(withMonkRules).map(withFighterRules).map(withRuneRules).map(withPsiRules).map(withBeastRules).map(withWildRules).map(withRogueRules).map(withPrimevalAwareness).map(withCompanionRules).map(withGloomRules).map(withHunterSense).map(withFeyMagic).map(withSwarmRules).map(withDivineSense).map(withPaladinHealth).map(withTurning).map(withAncients).map(withConquest).map(withRedemption).map(withGlory).map(withWatchers).map(withBardSongs).map(swordFeature).map(whisperFeature).map(creationFeature).map(clericFeature).map(druidFeature).map(sorcererFeature).map((feature) => Object.freeze(
+  [...catalog.features, ...OPTIONAL_WARLOCK_FEATURES, ...optionalMonkFeatures, ...optionalBarbarianFeatures, optionalAim, ...optionalRangerFeatures, ...optionalPaladinFeatures, ...optionalBardFeatures, ...optionalClericFeatures, ...optionalDruidFeatures, ...optionalSorcererFeatures, ...ironChoices, ...additionalManeuvers, ...optionalFighterFeatures].map(withWarlockRules).map(withMonkRules).map(withFighterRules).map(withRuneRules).map(withPsiRules).map(withBeastRules).map(withWildRules).map(withRogueRules).map(withPrimevalAwareness).map(withCompanionRules).map(withGloomRules).map(withHunterSense).map(withFeyMagic).map(withSwarmRules).map(withDivineSense).map(withPaladinHealth).map(withTurning).map(withAncients).map(withConquest).map(withRedemption).map(withGlory).map(withWatchers).map(withBardSongs).map(swordFeature).map(whisperFeature).map(creationFeature).map(clericFeature).map(druidFeature).map(sorcererFeature).map(wizardFeature).map((feature) => Object.freeze(
     Object.hasOwn(CLASS_FEATURE_ENDS_ON_ATTACK, feature?.id) ? { ...feature, endsOnAttack: CLASS_FEATURE_ENDS_ON_ATTACK[feature.id] } : feature))
 );
 const ancestor=CLASS_FEATURES.find(f=>f.id===ANCESTOR);

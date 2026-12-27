@@ -1,4 +1,5 @@
-import { COMBAT_SHAPE, wildForm } from "./druidOptions.js";
+import { ARCANE_RECOVERY } from "./wizardOptions.js";
+import { COMBAT_SHAPE, NATURAL_RECOVERY, wildForm } from "./druidOptions.js";
 import { BALM } from "./clericOptions.js";
 import { balmForm, balmRequest } from "./clericBalm.js";
 import { MANTLE } from "./bardSongs.js";
@@ -114,9 +115,12 @@ export const PC_ATTACK_SHEET_ADAPTERS = Object.freeze(new Set([
 const spendCost = (feature) => (Array.isArray(feature?.resourceCosts) ? feature.resourceCosts : [])
   .find((cost) => cost?.poolId && CLASS_FEATURE_RESOURCE_POOL_BY_ID.get(cost.poolId)) || null;
 
+// Rest commands restore the selected slots and spend the use together.
+const restRecovery = feature => feature?.id===ARCANE_RECOVERY || feature?.id===NATURAL_RECOVERY;
+
 // A feature the console cannot automate but whose resource it can spend (reference only, or not automated yet).
 export function pcAttackFeatureSpendable(feature) {
-  return !!feature && ![GRAVE_SENTINEL,WARDING_FLARE,TEMPEST_WRATH].includes(feature.id) && !pcAttackFeatureUsable(feature) && !!spendCost(feature);
+  return !!feature && !restRecovery(feature) && ![GRAVE_SENTINEL,WARDING_FLARE,TEMPEST_WRATH].includes(feature.id) && !pcAttackFeatureUsable(feature) && !!spendCost(feature);
 }
 
 // Spendi: the pool's uses or points, by hand (adjustClassFeatureResource, as the sheet's − button): a fixed cost, or
@@ -164,6 +168,7 @@ const adapterOf = (feature) => String(feature?.runtimeSupport?.adapter || "").tr
 // Whether the console's Capacità tab lists it among the usable ones: the sheet's rule (not reference only, automated);
 // a feature that grants an action of the Azioni tab too (lot T4a), which the console does itself.
 export function pcAttackFeatureUsable(feature) {
+  if (restRecovery(feature)) return false;
   // Linking needs the sheet editor, and camouflage is a choice inside Hide.
   if (["harness","emissary","protective-spirit","hit-retaliation","guardian","sorcerous-restoration"].includes(adapterOf(feature))) return false;
   if (feature?.id===ANIMAL || feature?.id==="ranger-revised-nascondersi-in-piena-vista") return false;
@@ -289,6 +294,7 @@ function sheetFeature(feature,options) {
 }
 
 export function pcAttackFeatureForm(feature, state = {}, options = {}) {
+  if (restRecovery(feature)) return { kind:"reference", fields:[], label:"" };
   if (feature?.id===CAVALCADE) {
     let blocked="";
     if (options.item) {

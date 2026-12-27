@@ -15,11 +15,11 @@ Le istruzioni di interfaccia nei resoconti precedenti descrivono le prove di que
 
 [Prove di regressione della scheda](../../test/classSheetChoices.test.js)
 
-## Mago · MG0
+## Mago · MG0–MG1
 
 [Audit e piano MG0–MG10](Completamento-Mago.md) · [Prove sulle tradizioni](../../test/wizardInventory.test.js)
 
-Le 61 voci importate coprono tutte le undici tradizioni. Restano da verificare le due opzioni generali di Tasha e il comportamento durante il gioco. Il primo intervento riguarda la restituzione degli slot con Recupero Arcano.
+Le 61 voci importate coprono tutte le undici tradizioni. Restano da verificare le due opzioni generali di Tasha e il comportamento durante il gioco. [Recupero Arcano](../../test/wizardRecovery.test.js) restituisce gli slot scelti al riposo breve, anche di gruppo.
 
 ## Stregone · ST0–ST10 completati
 
@@ -32,16 +32,16 @@ Il catalogo comprende 61 voci dello Stregone. Sono 24 del PHB 2014, 21 di Xanath
 - ST6–ST8 riguardano Anima Divina, Magia delle Ombre e Stregoneria della Tempesta.
 - ST9–ST10 verificano le due origini di Tasha, i costi successivi al primo uso, il cambio di origine e i testi disponibili senza pacchetti privati.
 
-## Risultato dopo lo Stregone · ST10
+## Risultato dopo Recupero Arcano · MG1
 
 | Perimetro PHB 2014 | Voci | Meccanica | Ausilio | Scelta | Solo scheda |
 |---|---:|---:|---:|---:|---:|
-| Tutte le classi | 440 | 335 | 40 | 37 | 28 |
+| Tutte le classi | 440 | 336 | 39 | 37 | 28 |
 | Barbaro e due cammini | 32 | 26 | 2 | 4 | 0 |
 | Bardo e due collegi | 19 | 13 | 3 | 3 | 0 |
 | Chierico e sette domini | 47 | 39 | 6 | 2 | 0 |
 | Druido e due circoli | 27 | 23 | 2 | 2 | 0 |
-| Mago e otto scuole | 46 | 11 | 6 | 1 | 28 |
+| Mago e otto scuole | 46 | 12 | 5 | 1 | 28 |
 | Stregone e due origini | 24 | 20 | 0 | 4 | 0 |
 | Guerriero e tre archetipi | 46 | 41 | 1 | 4 | 0 |
 | Ladro e tre archetipi | 28 | 22 | 5 | 1 | 0 |

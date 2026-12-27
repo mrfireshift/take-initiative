@@ -168,6 +168,7 @@ import { NIGHT_STEPS, BALM, ORDER_DEMAND, orderSave, GRAVE_SOUL, GRAVE_EYES, FOR
 import { currentInitiativeTurnKey } from "./turnBoundaryCore.js";
 import { faithfulTrigger } from "./druidFaithful.js";
 import { BLAZING_REVIVAL, revivalParent, CAUTERIZING_FLAMES, FIRE_SPIRIT, FULL_OF_STARS, COSMIC_OMEN, STARRY, INFEST, SPREAD, FAITHFUL_SUMMONS, GUARDIAN_SPIRIT, UNICORN_SPIRIT, MIGHTY_SUMMONER, SPIRIT_TOTEM, DREAM_WALKER, dreamScrying, HIDDEN_PATHS, NATURAL_RECOVERY, SUMMER_BALM, STAR_MAP, THOUSAND_FORMS, wildForm } from "./druidOptions.js";
+import { ARCANE_RECOVERY } from "./wizardOptions.js";
 import { unearthlyRecovery, empoweredHealing } from "./sorcererDivine.js";
 import { CAVALCADE, cavalcadeOffer, TRANCE, tranceOffer, BASTION, bastionOptions, BALANCE, IMPLOSION, implosionOffer, REVELATION, revelationBenefits, TELEPATHIC_SPEECH, WIND_SOUL, STORM_HEART, stormHeartNote, TEMPEST_FLIGHT, UMBRAL_FORM, SHADOW_WALK, SHADOW_HOUND, GRAVE_STRENGTH, BEND_LUCK, EMPOWERED_HEALING, FAVORED, UNEARTHLY_RECOVERY, MAGICAL_GUIDANCE, DIVINE_WINGS, DRAGON_WINGS, DRAGON_PRESENCE, ANCESTOR, AFFINITY, ancestryTypes, draconicElement } from "./sorcererOptions.js";
 import { sorcerySlotOptions } from "./sorcererFont.js";
@@ -301,7 +302,7 @@ import {
   purifyClassFeatureSpell,
   restoreWildMagicTidesOfChaos,
   resetClassFeatureResources,
-  chooseNaturalRecovery,
+  chooseRestRecovery,
   shortRestClassFeatureResources,
   keepGraveSoul, resolveStormHeart, showClassFeatureVisual,
   placeClassFeatureVisual,
@@ -1432,9 +1433,9 @@ async function takeRest(shortRest, statusId, meditated) {
   status.dataset.tone = "";
   try {
     const sourceId=item.id;
-    const choices=shortRest ? await chooseNaturalRecovery([sourceId],()=>sceneLifecycle.isCurrent(sceneOperation) && item?.id===sourceId) : {};
+    const choices=shortRest ? await chooseRestRecovery([sourceId],()=>sceneLifecycle.isCurrent(sceneOperation) && item?.id===sourceId) : {};
     if (!choices) { status.textContent=""; return; }
-    await (shortRest ? shortRestClassFeatureResources : resetClassFeatureResources)(sourceId, { meditated, longRest:!shortRest, naturalRecovery:choices[sourceId] });
+    await (shortRest ? shortRestClassFeatureResources : resetClassFeatureResources)(sourceId, { meditated, longRest:!shortRest, naturalRecovery:choices.naturalRecovery?.[sourceId], arcaneRecovery:choices.arcaneRecovery?.[sourceId] });
     if (!sceneLifecycle.isCurrent(sceneOperation)) throw new Error("Scena cambiata: riapri la scheda.");
     await refreshClassFeatureItem();
     if (!sceneLifecycle.isCurrent(sceneOperation)) throw new Error("Scena cambiata: riapri la scheda.");
@@ -5297,7 +5298,7 @@ function renderClassFeatures() {
               if (classFeatureResourceRemaining(feature,state)>0) appendFeatureControl(classFeatureButton(
                 "Registra uso","Ritira il d20 al tavolo dopo una prova fallita.",
                 ()=>activateClassFeature({sourceId:item.id,featureId:feature.id}),"Guida Magica applicata."));
-            } else if (![NATURAL_RECOVERY,CAUTERIZING_FLAMES].includes(feature.id) &&
+            } else if (![NATURAL_RECOVERY,ARCANE_RECOVERY,CAUTERIZING_FLAMES].includes(feature.id) &&
                 (!(feature.sourceFeatureId || feature.id).startsWith("stregone-metamagia-incantesimo-") ||
                  classFeatureResourceRemaining(feature,state)>=(feature.resourceCosts?.[0]?.amount || 1))) {
               appendFeatureControl(buildResourceOnlyControls(feature,meta));
