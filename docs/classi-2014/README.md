@@ -15,9 +15,9 @@ Le istruzioni di interfaccia nei resoconti precedenti descrivono le prove di que
 
 [Prove di regressione della scheda](../../test/classSheetChoices.test.js)
 
-## Stregone · ST0 completato
+## Stregone · ST0–ST1 completati
 
-[Audit e piano ST0–ST10](Completamento-Stregone.md). Verificati 140 profili, le sette origini e le 21 concessioni di Mente Aberrante e Anima Meccanica.
+[Audit e piano ST0–ST10](Completamento-Stregone.md). Verificati 140 profili, le sette origini e le 21 concessioni di Mente Aberrante e Anima Meccanica. ST1 verifica la lista e le aggiunte facoltative nel libro.
 
 ## Risultato dopo il Druido · DR10
 

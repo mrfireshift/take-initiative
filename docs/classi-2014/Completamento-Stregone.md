@@ -32,7 +32,7 @@ L’audit iniziale con `node scripts/audit-class2014.mjs stregone` segnala 35 ve
 | Lotto | Stato | Risultato atteso |
 |---|---|---|
 | ST0 | Completato | Soglie delle sette origini e incantesimi iniziali di Tasha. |
-| ST1 | Aperto | Lista, libro, limiti, ampliamento facoltativo e Versatilità. |
+| ST1 | Completato | Lista, libro, limiti, ampliamento facoltativo e Versatilità. |
 | ST2 | Aperto | Fonte di Magia, punti, Guida Magica, conversioni, riposi e Ripristino. |
 | ST3 | Aperto | Dieci opzioni di Metamagia, scelte, talento e applicazione al lancio. |
 | ST4 | Aperto | Discendenza Draconica. |
@@ -44,3 +44,11 @@ L’audit iniziale con `node scripts/audit-class2014.mjs stregone` segnala 35 ve
 | ST10 | Aperto | Copertura di tutte le voci, importazione, multiclasse e registro finale. |
 
 [Prove di progressione](../../test/sorcererProgression.test.js) su 140 profili, con livelli da Mago fino al 20° complessivo. Verificate le soglie 1, 6, 14 e 18 e i singoli incantesimi concessi ai livelli 1, 3, 5, 7 e 9. Superati 124 test mirati e le due build. VTT 14/14 prima e dopo, con confronto di Mente Aberrante 20, Ombre 14 con Warlock 6 e Ladro 11 con Mago 9.
+
+## ST1 · Incantesimi conosciuti, trucchetti e Versatilità
+
+Il libro offre la [lista da Stregone](../../src/sorcererSpells.js) nei limiti del livello della classe. Alle 129 voci PHB e 55 di Xanathar si possono aggiungere 21 incantesimi con l’[opzione di Tasha](../../src/sorcererOptions.js). Versatilità Stregonesca è indipendente. La sostituzione di un trucchetto o di una scelta di Metamagia si effettua negli editor esistenti. Il DM verifica al tavolo il passaggio di livello.
+
+L’editor tiene separati trucchetti e incantesimi conosciuti. Gli avvisi non cancellano scelte importate. Le concessioni di sottoclasse non occupano posti e un libro multiclasse conserva la classe di apprendimento. Le eccezioni delle singole origini sono previste nei lotti ST6–ST9.
+
+[Prove del libro](../../test/sorcererSpells.test.js) incluse nei 188 test mirati superati. Riuscite entrambe le build. VTT 16/16 prima e 22/22 dopo. Mente Aberrante 20 esclude le concessioni già presenti. Ombre 2 con Warlock 18 può apprendere Individuazione del Magico e conserva la classe dopo il salvataggio, senza accedere a Passo Velato dalla lista da Stregone. La scheda del Ladro 11 con Mago 9 rimane invariata.
