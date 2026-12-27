@@ -15,6 +15,29 @@ async function setup(){
   sdk.scene.grid={getDpi:async()=>100,getScale:async()=>({parsed:{multiplier:5,unit:"ft"}})};
   await turn();
 }
+test("CH9c2 · il critico consuma Ira con i danni, un solo Annulla ripristina entrambi",async()=>{
+  const {createPcAttackRuntime}=await import("../src/pcAttackExecution.js");
+  const {ORDER_WRATH}=await import("../src/clericOptions.js");
+  await setup();
+  const action={id:"x",kind:"attack",targetMode:"selection",label:"Spada",range:"melee",components:[{id:"c1",type:"slashing",formula:"1d8+4"}]};
+  Object.assign(meta("a"),{inInitiative:true,attitude:"ally",initiativeCard:{quickActions:[action]}});
+  Object.assign(meta("b"),{attitude:"enemy",hp:40,hpMax:40});
+  await activateClassFeature({sourceId:"c",featureId:ORDER_WRATH,targetIds:["b"]});
+  const curse=()=>meta("b").conditions?.instances?.find(i=>i.effectId===ORDER_WRATH);
+  const id=curse().id;
+  await sdk.scene.setMetadata({[ID+"/state"]:{order:["c","a","b"],round:1,current:1}});
+  const runtime=createPcAttackRuntime({postDamage:async()=>[],refreshLabels:async()=>{}});
+  const {sceneIdentity}=await runtime.getPcAttackPresentation("a","x");
+  const request={sourceId:"a",actionId:"x",attackInstanceId:"ira",sceneIdentity,targetId:"b",outcome:"critical",
+    componentAmounts:{c1:7},orderRoll:{id,amount:19}};
+  await runtime.executePcAttack(request);
+  assert.equal(meta("b").hp,14);
+  assert.ok(!curse());
+  await assert.rejects(runtime.executePcAttack({...request,orderRoll:{id,amount:18}}),/decisioni/);
+  await undo();
+  assert.equal(meta("b").hp,40);
+  assert.equal(curse().id,id);
+});
 const {elderOffer,elderSpend,elderCastBlock}=await import("../src/elderCast.js");
 const {planSpellCastCost}=await import("../src/spellSlotSpendCore.js");
 const {getSpellDefinition}=await import("../src/spells-srd.js");

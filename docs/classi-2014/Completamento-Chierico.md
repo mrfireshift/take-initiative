@@ -87,8 +87,13 @@ Suddividere i lotti in parti verificabili quando una meccanica coinvolge più fl
 | CH9a | Completato | Pretesa dell’Ordine. |
 | CH9b | Completato | Incarnazione della Legge. |
 | CH9c | Completato | Voce dell’Autorità. |
-| CH9c2 | Aperto | Ira dell’Ordine. |
-| CH9d | Aperto | Pace e Crepuscolo, compresa la variante del tavolo. |
+| CH9c2 | Completato | Ira dell’Ordine. |
+| CH9d | Aperto | Pace. Legame Incoraggiante e portata del Legame Espansivo. |
+| CH9e | Aperto | Pace. Balsamo della Pace, movimento e cure. |
+| CH9f | Aperto | Pace. Legame Protettivo e resistenza del Legame Espansivo. |
+| CH9g | Aperto | Crepuscolo. Scurovisione condivisa e iniziativa. |
+| CH9h | Aperto | Crepuscolo. Santuario, variante del tavolo, volo e copertura. |
+| CH9i | Aperto | Ordine. Controllo dei colpi alleati fuori dalla console PG. |
 | CH10 | Aperto | Audit trasversale dei domini, opzioni, importazione, riposi e dubbi residui. |
 
 CH0 nel VTT confronta Vita 6, Crepuscolo 17/Paladino 3 e Ladro 11/Mago 9. L’audit per fonte parte da 31 voci dei supplementi ancora da classificare. Le classificazioni PHB preesistenti saranno riesaminate durante i lotti.
@@ -358,3 +363,9 @@ Il pannello di lancio offre l’azione bonus per una magia di Ammaliamento da un
 Dopo un lancio confermato con slot nel pannello incantesimi, il Chierico sceglie al massimo un alleato fra i bersagli ancora in grado di reagire. L’elenco viene ricalcolato dopo le cure e la disponibilità viene ricontrollata alla conferma nello stesso turno. Si può ignorare la proposta. La reazione ha un proprio Annulla. Il tavolo risolve l’attacco con arma contro una creatura visibile indicata dal Chierico.
 
 [Prove di Voce dell’Autorità](../../test/clericAuthority.test.js), suite e build delle due versioni. Nel VTT verificati Eroismo, spesa dello slot e reazione della sola alleata scelta.
+
+## CH9c2 · Ira dell’Ordine nella console degli attacchi
+
+La console verifica che Colpo Divino abbia inflitto danni e conserva lo schieramento di chi maledice. Il primo alleato che colpisce inserisce i danni psichici nello stesso attacco, 2d8 o 4d8 in caso di critico. Il totale passa dalle difese del bersaglio. Un colpo mancato, il Chierico stesso o un avversario lasciano la maledizione. Per un tiro fisico esterno alla console resta il comando Colpo subito.
+
+[Prove di attivazione](../../test/pcAttackActivations.test.js) e [conferma con Annulla](../../test/clericOrder.test.js), suite e build delle due versioni. Il primo giro nel VTT ha rivelato la perdita del tiro fra anteprima e conferma. Corretta la trasmissione, il colpo da 5 più 7 psichici porta Clara da 18 a 6 PF e chiude la maledizione.

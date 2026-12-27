@@ -1,3 +1,4 @@
+import { wrathOnHit } from "./clericWrath.js";
 import { lifeDomain } from "./clericHealing.js";
 import { BLESSED_STRIKES } from "./clericOptions.js";
 import { MANTLE, mantleSummary } from "./bardSongs.js";
@@ -716,7 +717,8 @@ export function bootPcAttack(documentRef=document,overrides={}) {
   shot?.addEventListener("input",()=>{draft.shotRoll=shot.value;renderState();});
   function kenseiRequest() {
     if(!draft)return {};
-    return {...(["hit","critical"].includes(draft.outcome) && draft.commandRoll ? {commandRoll:Number(draft.commandRoll)} : {}),
+    return {...(["hit","critical"].includes(draft.outcome) && draft.orderRoll ? {orderRoll:draft.orderRoll} : {}),
+      ...(["hit","critical"].includes(draft.outcome) && draft.commandRoll ? {commandRoll:Number(draft.commandRoll)} : {}),
       ...(draft.parryId && draft.monkMode==="attack"?{parryId:draft.parryId}:{}),
       ...(draft.accuracy?{accuracy:true}:{}),
       ...(["hit","critical"].includes(draft.outcome) && draft.shotRoll?{shotRoll:Number(draft.shotRoll)}:{})};
@@ -4511,6 +4513,19 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       // No damage to enter on a miss or a passed save (half on a passed save with Potent Cantrip).
       input.disabled=busy || !!draft.outcome && pcAttackDamageFactor(attack,draft.outcome,attackerCard())==="zero";
       input.addEventListener("input",()=>{draft.amounts[component.id]=input.value.trim();renderState();});
+      if (index===0) {
+        const [curse]=wrathOnHit(presentation.item,targetById(draft.targetId),draft.outcome);
+        if (draft.orderRoll?.id!==curse?.id) draft.orderRoll=null;
+        if (curse) {
+          const label=draft.outcome==="critical" ? "Ira dell’Ordine · 4d8 psichici" : "Ira dell’Ordine · 2d8 psichici";
+          const roll=amountInput(draft.orderRoll?.amount || "",label);
+          roll.min=draft.outcome==="critical"?"4":"2";
+          roll.max=draft.outcome==="critical"?"32":"16";
+          roll.disabled=busy || invalidated;
+          roll.addEventListener("input",()=>{draft.orderRoll={id:curse.id,amount:Number(roll.value)};renderState();});
+          body.append(node("span",label,"component-meta"),roll);
+        }
+      }
       const command=index===0 && commandStrike(presentation?.item,presentation?.turnState);
       if (command && ["hit","critical"].includes(draft.outcome)) {
         const count=draft.outcome==="critical"?2:1;

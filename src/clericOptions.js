@@ -70,6 +70,8 @@ export const MOVE_COPY=DUPLICITY+"-move";
 export const IMPROVED_DUPLICITY="chierico-dominio-dell-inganno-duplicato-migliorato";
 export const TRICKSTER="chierico-dominio-dell-inganno-benedizione-dell-ingannatore";
 export const TRICKERY_CLOAK="chierico-dominio-dell-inganno-incanalare-divinita-manto-di-ombre";
+export const ORDER_WRATH="chierico-dominio-dell-ordine-ira-dell-ordine";
+export const ORDER_STRIKE="chierico-dominio-dell-ordine-colpo-divino";
 export const AUTHORITY="chierico-dominio-dell-ordine-voce-dell-autorita";
 export const ORDER_LAW="chierico-dominio-dell-ordine-incarnazione-della-legge";
 export const ORDER_DEMAND="chierico-dominio-dell-ordine-incanalare-divinita-pretesa-dell-ordine";
@@ -143,6 +145,7 @@ export function clericFeature(feature) {
   if (feature.id==="chierico-dominio-della-natura-accolito-della-natura") return {...feature,
     description:"Aggiungi dal libro un trucchetto da Druido come trucchetto extra da Chierico. Scegli sulla scheda una competenza tra Addestrare Animali, Natura e Sopravvivenza."};
   if (feature.id===NATURE_MASTER) return {...feature,description:"Con una sola azione bonus puoi ordinare a ciascuna creatura affascinata dal tuo Charme su Animali e Vegetali cosa fare nel prossimo turno."};
+  if (feature.id===ORDER_WRATH) return {...feature,description:"Una volta nel tuo turno, quando infliggi danni con Colpo Divino, puoi maledire il bersaglio fino all’inizio del tuo prossimo turno. Il primo alleato che lo colpisce con un attacco infligge 2d8 danni psichici aggiuntivi e termina la maledizione."};
   if (feature.id===AUTHORITY) return {...feature,description:"Dopo aver lanciato una magia con slot su uno o più alleati, scegline uno. Può usare subito la reazione per un attacco con arma contro una creatura che vedi e indichi."};
   if (feature.id===ORDER_LAW) return {...feature,description:"Quando spendi uno slot per una magia di Ammaliamento da un’azione puoi lanciarla come azione bonus. Puoi scegliere al lancio. Usi pari al modificatore di Saggezza, minimo uno per riposo lungo."};
   if (feature.id===ORDER_DEMAND) return {...feature,targetRemovalMode:"single",

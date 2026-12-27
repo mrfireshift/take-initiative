@@ -452,7 +452,7 @@ export function createPcAttackRuntime({
         activations:request.activations ?? null,attackMode:request.attackMode || "",modeAmount:request.modeAmount ?? null,
         expectedBurstDefenses:request.expectedBurstDefenses ?? null,castWithoutSlot:request.castWithoutSlot===true,
         volleyCenter:request.volleyCenter ?? null,favoredFoe:request.favoredFoe ?? null,foeSlayer:request.foeSlayer ?? null,assassin:request.assassin ?? null,stroke:request.stroke ?? null,duelist:request.duelist ?? null,monkMode:request.monkMode || "",monkAbility:request.monkAbility || "",focus:request.focus ?? null,drunkLuck:request.drunkLuck===true,
-        parryId:request.parryId || "",accuracy:request.accuracy===true,shotRoll:request.shotRoll ?? null,commandRoll:request.commandRoll ?? null,
+        parryId:request.parryId || "",accuracy:request.accuracy===true,shotRoll:request.shotRoll ?? null,commandRoll:request.commandRoll ?? null,orderRoll:request.orderRoll ?? null,
         avenger:request.avenger===true,vigilant:request.vigilant===true,useReaction:request.useReaction===true,damageReactions:request.damageReactions ?? null,
         spellCast:request.spellCast ?? null,hitEffect:request.hitEffect ?? null,reappliedDefenses:request.reappliedDefenses ?? null});
       let draft=drafts.get(attackInstanceId);
@@ -462,7 +462,7 @@ export function createPcAttackRuntime({
       if(!draft) {
         const plan=buildPcAttackMutation({action,sourceItem:scope.item,targetItem,outcome:request.outcome,primalCharge:request.primalCharge,
           volleyCenter:request.volleyCenter ?? null,favoredFoe:request.favoredFoe ?? null,foeSlayer:request.foeSlayer ?? null,assassin:request.assassin ?? null,stroke:request.stroke ?? null,duelist:request.duelist ?? null,monkMode:request.monkMode,monkAbility:request.monkAbility,focus:request.focus,drunkLuck:request.drunkLuck===true,
-          parryId:request.parryId,accuracy:request.accuracy===true,shotRoll:request.shotRoll,commandRoll:request.commandRoll,avenger:request.avenger===true,vigilant:request.vigilant===true,useReaction:request.useReaction===true,
+          parryId:request.parryId,accuracy:request.accuracy===true,shotRoll:request.shotRoll,commandRoll:request.commandRoll,orderRoll:request.orderRoll,avenger:request.avenger===true,vigilant:request.vigilant===true,useReaction:request.useReaction===true,
           componentAmounts:request.componentAmounts || {},attackInstanceId,ignoredDefenses:request.ignoredDefenses || [],
           expectedDefenses:request.expectedDefenses,turnState:scope.turnState,riders:request.riders || [],extras:request.extras || [],
           spellId:request.spellId || "",weaponCantrip:request.weaponCantrip || null,secondaryItem:secondaryItem || null,

@@ -78,7 +78,8 @@ import { PC_ATTACK_CANTRIPS, PC_ATTACK_SAVE_LABELS, getPcAttackCantrip, pcAttack
 import { PC_ATTACK_SPELLS, getPcAttackSpell, pcAttackSpellCount, pcAttackSpellDice } from "./pcAttackSpellCatalog.js";
 import { abilityModifier, abilitySaveDC, classSpellDC, proficiencyBonusForLevel, totalCharacterLevel, weaponAttackBonusFromDamage } from "./abilityModifiersCore.js";
 import { acolyteCast } from "./clericNature.js";
-import { DAWN, warPriestPool, BLESSED_STRIKES } from "./clericOptions.js";
+import { wrathDamage } from "./clericWrath.js";
+import { ORDER_STRIKE, ORDER_WRATH, graveSide, DAWN, warPriestPool, BLESSED_STRIKES } from "./clericOptions.js";
 import { blessedState,blessedSpent,blessedComponents,blessedRollError,blessedDamageError } from "./clericStrikes.js";
 import { BLESSED, blessedCantrips, clericCantrips } from "./paladinOptions.js";
 import { DRUIDIC_WARRIOR, druidicChoices } from "./rangerOptions.js";
@@ -1735,7 +1736,7 @@ function pcAttackBypassRows(defenses, raw, bypass, kept, types) {
 // What the GM sees before committing: the defenses that apply, the damage after them and the HP it leaves.
 // The commit recomputes everything from live state; this is a read model only.
 export function pcAttackPreview({
-  primalCharge = null, favoredFoe = null, foeSlayer = null, assassin = null, stroke = null, duelist = null, monkMode = "", monkAbility = "", focus = null, drunkLuck = false, parryId = "", accuracy = false, shotRoll = null, commandRoll = null,
+  primalCharge = null, favoredFoe = null, foeSlayer = null, assassin = null, stroke = null, duelist = null, monkMode = "", monkAbility = "", focus = null, drunkLuck = false, parryId = "", accuracy = false, shotRoll = null, commandRoll = null, orderRoll = null,
   action, spellId = "", sourceItem = null, targetItem = null, outcome = "", amounts = {}, ignoredDefenses = [], linkItems = [],
   riders = [], extras = [], turnState = null, weaponCantrip = null, secondaryItem = null, activations = [], tempHpItems = [],
   attackMode = "", modeAmount = "", burstItems = [], spellCast = null, hitEffect = null, reappliedDefenses = [],
@@ -1765,6 +1766,7 @@ export function pcAttackPreview({
   const forge=forgeBonus(sourceItem,attack);
   const style = fightingStyleDamage(sourceItem?.metadata?.[META_KEY]?.initiativeCard,attack);
   const command=commandDamage(sourceItem,turnState,attack,outcome,commandRoll);
+  const wrath=wrathDamage(pcAttackOutcomesFor(attack).includes("miss")?sourceItem:null,targetItem,outcome,orderRoll);
   const foe=foeView(sourceItem,targetItem,turnState,favoredFoe);
   const foeRoll=pcAttackOutcomesFor(attack).includes("miss");
   const slayer=slayerPlan(foeSlayer,sourceItem,targetItem,turnState,outcome,foeRoll,foe.marking);
@@ -1773,7 +1775,7 @@ export function pcAttackPreview({
   const reason = ambush.reason || (stroke?.legend?legendError(stroke,sourceItem,turnState,attack,targetItem,outcome)
     :strokeError(stroke,sourceItem,targetItem,action,spellId,ambush.record?"hit":outcome,pcAttackOutcomesFor(attack).includes("miss")))
     || duelistError(duelist,sourceItem,targetItem,action,spellId,outcome,pcAttackOutcomesFor(attack).includes("miss"))
-    || foeChoiceError(foe,favoredFoe,outcome,foeRoll) || slayer.reason || command.reason || style.reason || kensei.reason || aim.reason
+    || foeChoiceError(foe,favoredFoe,outcome,foeRoll) || slayer.reason || command.reason || wrath.reason || style.reason || kensei.reason || aim.reason
     || soulAttackCost(sourceItem?.metadata?.[META_KEY]?.classFeatureState,aim,focusOutcome,Array.isArray(activations)?activations:[]) || (drunkLuck && (!luckAvailable(sourceItem) || !pcAttackOutcomesFor(attack).includes("miss"))
     ? "Fortuna dell’Ubriacone non disponibile." : "")
     || monk.reason;
@@ -1804,8 +1806,10 @@ export function pcAttackPreview({
   const modeOption = attack.mode && sourceItem ? modeOptionFor(getPcAttackActivation(attack.mode.id), { sourceItem, turnState }) : null;
   if (modeOption && outcome && factor !== "zero") chosenActivations.push({ id: modeOption.id, type: modeOption.types[0], amount: modeAmount, option: { ...modeOption, save: null } });
   const components = planarComponents(attackComponents(attack, chosenRiders, chosenExtras, woven, chosenActivations.filter((activation) => activation.option)),chosenRiders);
+  if (wrath.component) components.push(wrath.component);
   const allAmounts = {
     ...amounts,
+    ...(wrath.component ? {"order-wrath":wrath.amount} : {}),
     ...(woven ? { [`w:${woven.spellId}`]: weaponCantrip.amount } : {}),
     ...Object.fromEntries(chosenActivations.filter((activation) => activation.option?.damage).map((activation) => [`a:${activation.id}`, activation.amount])),
     ...Object.fromEntries(chosenRiders.map((rider) => [`r:${rider.id}`, rider.amount])),
@@ -2012,7 +2016,7 @@ function carryTurn(meta, turn, next = null) {
 }
 
 export function buildPcAttackMutation({
-  volleyCenter = null, primalCharge = null, favoredFoe = null, foeSlayer = null, assassin = null, stroke = null, duelist = null, monkMode = "", monkAbility = "", focus = null, drunkLuck = false, parryId = "", accuracy = false, shotRoll = null, commandRoll = null, useReaction = false, vigilant = false, avenger = false,
+  volleyCenter = null, primalCharge = null, favoredFoe = null, foeSlayer = null, assassin = null, stroke = null, duelist = null, monkMode = "", monkAbility = "", focus = null, drunkLuck = false, parryId = "", accuracy = false, shotRoll = null, commandRoll = null, orderRoll = null, useReaction = false, vigilant = false, avenger = false,
   action, sourceItem, targetItem, outcome = "", componentAmounts = {}, attackInstanceId,
   ignoredDefenses = [], expectedDefenses, turnState = null, riders = [], extras = [], spellId = "",
   weaponCantrip = null, secondaryItem = null, expectedSecondaryDefenses, activations = [], tempHpItems = [],
@@ -2054,6 +2058,7 @@ export function buildPcAttackMutation({
   const forge=forgeBonus(sourceItem,attack);
   const style = fightingStyleDamage(sourceItem.metadata?.[META_KEY]?.initiativeCard,attack);
   const command=commandDamage(sourceItem,turnState,attack,outcome,commandRoll);
+  const wrath=wrathDamage(pcAttackOutcomesFor(attack).includes("miss")?sourceItem:null,targetItem,outcome,orderRoll);
   const foe=foeView(sourceItem,targetItem,turnState,favoredFoe);
   const foeRoll=pcAttackOutcomesFor(attack).includes("miss");
   const slayer=slayerPlan(foeSlayer,sourceItem,targetItem,turnState,outcome,foeRoll,foe.marking);
@@ -2065,6 +2070,7 @@ export function buildPcAttackMutation({
   const invalidDuel=duelistError(duelist,sourceItem,targetItem,action,spellId,outcome,pcAttackOutcomesFor(attack).includes("miss"));
   if (invalidDuel) throw new Error(invalidDuel);
   if (command.reason) throw new Error(command.reason);
+  if (wrath.reason) throw new Error(wrath.reason);
   const foeError=foeChoiceError(foe,favoredFoe,outcome,foeRoll);
   if (foeError) throw new Error(foeError);
   if (slayer.reason) throw new Error(slayer.reason);
@@ -2234,7 +2240,9 @@ export function buildPcAttackMutation({
   if (!miss && Object.keys(amounts).some((id) => !attack.components.some((component) => component.id === id)))
     throw new Error("Componente di danno sconosciuta.");
   const components = planarComponents(attackComponents(attack, chosenRiders, chosenExtras, woven?.amount !== null && woven ? woven : null, activationPlan.chosen),chosenRiders);
+  if (wrath.component) components.push(wrath.component);
   const inputs = Object.fromEntries([
+    ...(wrath.component ? [["order-wrath",wrath.amount]] : []),
     ...attack.components.map((component) => [component.id, miss ? null : damageAmount(amounts[component.id])]),
     ...(woven && woven.amount !== null ? [[`w:${woven.spellId}`, woven.amount]] : []),
     ...chosenRiders.map((rider) => [`r:${rider.id}`, rider.amount]),
@@ -2265,6 +2273,12 @@ export function buildPcAttackMutation({
       bypass: pcAttackResistanceBypass(sourceItem, pcAttackSpellDamage(attack)), kept: reappliedDefenses }), ...hitPlan.components];
   if (chosenRiders.some(r=>r.id===BLESSED_STRIKES) &&
     !damageComponents.some(c=>["weapon","cantrip"].includes(c.source?.kind) && c.amount>0)) throw new Error(blessedDamageError);
+  if (activationPlan.chosen.some(a=>a.id===ORDER_WRATH)) {
+    if (!damageComponents.some(c=>c.id==="r:"+ORDER_STRIKE && c.amount>0))
+      throw new Error("Ira dell’Ordine richiede danni da Colpo Divino.");
+    for (const pill of activationPlan.instancesByTarget[targetItem.id] || [])
+      if (pill.effectId===ORDER_WRATH) pill.mechanics={...pill.mechanics,orderSide:graveSide(sourceMeta.attitude)};
+  }
   if (activationPlan.chosen.some(a=>a.id===REND) && !damageComponents.some(c=>c.id==="r:"+SNEAK && c.amount>0))
     throw new Error("Squarciare la Mente richiede i danni del Furtivo.");
   if (activationPlan.secondary?.id===WAILS && !damageComponents.some(c=>c.id==="r:"+SNEAK && c.amount>0))
@@ -2680,6 +2694,7 @@ export function buildPcAttackMutation({
       }] : []),
     ]) }] : []), ...(canStrike?strike.operations:[]), ...opportunity, ...markReady, ...strikeRemoval, ...conditionOperations, ...hitPlan.operations,
     ...graveHit(attackSource,targetItem,META_KEY,outcome),
+    ...(wrath.removals ? [{type:"condition:remove-instances",removals:wrath.removals}] : []),
     ...(pcAttackOutcomesFor(attack).includes("miss") ? hunterDefenseOperations(sourceItem,targetItem,appliedAt,outcome,attackInstanceId) : []),
     ...(conditionOperations.length || hitPlan.operations.length ? [{ type: "condition:automate", subjectIds: [targetItem.id] }] : []), ...cantripOperations,
     ...(activationPlan.removals || []), ...activationPillOperations, ...biteBonusOperations, ...(noOpportunity ? [noOpportunity.operation] : []),

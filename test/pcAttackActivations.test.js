@@ -30,6 +30,46 @@ const after = (result, item) => ({ ...item, metadata: { [META]: { ...item.metada
   ...(sourcePatch(result)[CLASS_FEATURE_STATE_FIELD] ? { [CLASS_FEATURE_STATE_FIELD]: sourcePatch(result)[CLASS_FEATURE_STATE_FIELD].value } : {}) } } });
 const menacing = (saveOutcome, amount = 6) => ({ id: MANEUVER("attacco-minaccioso"), type: "slashing", amount, saveOutcome });
 
+const orderDomain="chierico-dominio-dell-ordine";
+const strikeId=orderDomain+"-colpo-divino", wrathId=orderDomain+"-ira-dell-ordine";
+const orderCleric=()=>actor("chierico",17,[strikeId,wrathId],{attitude:"pc"},orderDomain);
+const curseTarget=(overrides={})=>plan(orderCleric(),[{id:wrathId}],{
+  riders:[{id:strikeId,type:"psychic",amount:8}],...overrides
+});
+function wrathFixture() {
+  const pill=curseTarget().operations.find(op=>op.type==="condition:add-instances").instancesByTarget.ghoul[0];
+  const targetItem=ghoul();
+  targetItem.metadata[META].conditions={instances:[pill]};
+  const ally=creature("ally","Alleato",{attitude:"ally",initiativeCard:{quickActions:[sword]}});
+  return {ally,targetItem,orderRoll:{id:pill.id,amount:6}};
+}
+
+test("CH9c2 · l’immunità a Colpo Divino impedisce di maledire il bersaglio",()=>{
+  const expectedDefenses={immunities:["psychic"],resistances:[],vulnerabilities:[]};
+  const targetItem=creature("ghoul","Ghoul",{initiativeCard:{damageDefenses:expectedDefenses}});
+  assert.throws(()=>curseTarget({targetItem,expectedDefenses}),/danni da Colpo Divino/);
+});
+test("CH9c2 · il primo colpo alleato applica il danno psichico e consuma la maledizione",()=>{
+  const {ally,targetItem,orderRoll}=wrathFixture();
+  const result=plan(ally,[],{targetItem,orderRoll});
+  assert.equal(result.change.afterHP,25);
+  assert.deepEqual(result.operations.find(op=>op.type==="condition:remove-instances").removals,
+    [{itemId:targetItem.id,instanceId:orderRoll.id}]);
+  assert.throws(()=>plan(ally,[],{targetItem}),/Ira dell/);
+  const expectedDefenses={resistances:["psychic"],immunities:[],vulnerabilities:[]};
+  targetItem.metadata[META].initiativeCard={damageDefenses:expectedDefenses};
+  assert.equal(plan(ally,[],{targetItem,orderRoll,expectedDefenses}).change.afterHP,28);
+});
+test("CH9c2 · il chierico, un nemico e un colpo mancato non consumano Ira dell’Ordine",()=>{
+  const {ally,targetItem,orderRoll}=wrathFixture();
+  for(const [source,outcome] of [[orderCleric(),"hit"],[ally,"miss"],[creature("foe","Nemico",
+    {attitude:"enemy",initiativeCard:{quickActions:[sword]}}),"hit"]]){
+    const result=plan(source,[],{targetItem,outcome});
+    assert.ok(!result.operations.some(op=>op.type==="condition:remove-instances"));
+  }
+  assert.throws(()=>plan(ally,[],{targetItem:ghoul(),orderRoll}),/non più disponibile/);
+});
+
 test("a Battle Master's maneuvers: superiority die, save DC, the dice left and the effect", () => {
   const minaccioso = option(options(battleMaster()), MANEUVER("attacco-minaccioso"));
   assert.deepEqual([minaccioso.label, minaccioso.dice, minaccioso.types, minaccioso.available], ["Attacco Minaccioso", "1d10", ["slashing"], true]);
