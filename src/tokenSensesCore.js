@@ -10,6 +10,7 @@
 //   takes it away.
 // Pure: no SDK, no DOM, no writes.
 import { ID } from "./constants.js";
+import { SHADOW_EYES } from "./sorcererOptions.js";
 import { NIGHT_EYES } from "./clericOptions.js";
 import { DEEP_MAGIC, UMBRAL } from "./rangerGloom.js";
 import { STONE } from "./runeKnight.js";
@@ -119,6 +120,7 @@ export function characterSenses(card, { deafened = false } = {}) {
   for (const feature of features) {
     const id = feature?.sourceFeatureId || feature?.id;
     if (deafened && id === "ladro-percezione-cieca") continue;
+    if (id===SHADOW_EYES) join(senses,{darkvision:36});
     if (id===NIGHT_EYES) join(senses,{darkvision:90});
     if (id===DEEP_MAGIC) join(senses,{darkvision:darkvision?darkvision+9:27});
     if (id===UMBRAL) join(senses,{darkvision:darkvision?darkvision+9:18});

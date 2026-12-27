@@ -5,7 +5,7 @@
 // spellbook never stores them.
 import { BLESSED, blessedCantrips } from "./paladinOptions.js";
 import { clericSpells } from "./clericSpellList.js";
-import { DIVINE_MAGIC, divineAffinitySpells } from "./sorcererOptions.js";
+import { SHADOW_EYES, DIVINE_MAGIC, divineAffinitySpells } from "./sorcererOptions.js";
 import { STAR_MAP } from "./druidOptions.js";
 import { DRUIDIC_WARRIOR, druidicChoices } from "./rangerOptions.js";
 import { getAdditionalSubclassSpellEntries, getEnabledClassFeatures } from "./classFeatureCatalog.js";
@@ -75,6 +75,9 @@ export function divineMagicGrant(profile) {
 // [{ spellId, classId, source, classLevel }].
 export function subclassGrantedSpells(profile) {
   const spells=subclassSpells(profile, GRANTING_CLASSES);
+  if (profile?.characterBuild?.some?.(c=>c.classId==="stregone" && c.subclassId==="stregone-magia-delle-ombre" && c.level>=3)
+      && !spells.some(s=>s.spellId==="darkness") && getEnabledClassFeatures(profile).some(f=>f.id===SHADOW_EYES))
+    spells.push({spellId:"darkness",classId:"stregone",source:"Occhi dell’Oscuro",classLevel:3});
   const divine=divineMagicGrant(profile);
   if (divine && !spells.some(s=>s.spellId===divine.spellId))
     spells.push({spellId:divine.spellId,classId:"stregone",source:divine.source,classLevel:1});

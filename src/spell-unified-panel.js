@@ -55,6 +55,7 @@ import {
   getSpellDefinition,
 } from "./spells-srd.js";
 import { shareOffer, resolveShare } from "./rangerShare.js";
+import { shadowCost } from "./sorcererShadow.js";
 import { planSpellCastCost, spellSlotChoices } from "./spellSlotSpendCore.js";
 import { DREAM_WALKER, STAR_MAP, THOUSAND_FORMS } from "./druidOptions.js";
 import { planSpeciesSpellCost, speciesSpellCast, speciesSpellFeatureId } from "./speciesInnateSpellCore.js";
@@ -771,6 +772,9 @@ export function bootSpellUnifiedPanel(
       return choice ? { ...option, label: `${option.label} · ${choice.current}/${choice.maximum}` } : option;
     });
     const pact = choices.find((choice) => choice.pact);
+    const shadow=shadowCost({caster,spellId:candidateSpell?.id,slotLevel:state.session.slotLevel,
+      action:meta.initiativeCard?.quickActions?.find(a=>a.id===route?.quickActionId && a.spellId===candidateSpell?.id)});
+    if (state.slotSource==="shadow" && candidateSpell?.id!=="darkness") state.slotSource="";
     model.context.slotSpend = {
       visible: slot.visible === true,
       label: "Spendi",
@@ -778,6 +782,7 @@ export function bootSpellUnifiedPanel(
       options: [
         { value: "", label: "Automatico" },
         ...(pact ? [{ value: "pact", label: pact.label }] : []),
+        ...(shadow || state.slotSource==="shadow" ? [{value:"shadow",label:shadow?"2 punti · Occhi dell’Oscuro":"Occhi dell’Oscuro non disponibile"}] : []),
         { value: "none", label: "Senza slot" },
       ],
     };
@@ -840,6 +845,7 @@ export function bootSpellUnifiedPanel(
       if (!sceneLifecycle.isCurrent(operation) || state.session.targetIds.length !== 1 || state.session.targetIds[0] !== target.id) return null;
       targetOperation = check.operation;
     }
+    const shadow=state.slotSource==="shadow" && !speciesCast;
     let cost = speciesCast
       ? planSpeciesSpellCost({ cast: speciesCast, sourceId: caster?.id, card: meta.initiativeCard,
         resources: meta.classFeatureState?.resources, phase: state.session.phase })
@@ -851,7 +857,7 @@ export function bootSpellUnifiedPanel(
         resources: meta.classFeatureState?.resources,
         spellLevel: spell?.level,
         slotLevel: state.session.slotLevel,
-        source: state.slotSource,
+        source: shadow ? "none" : state.slotSource,
         phase: state.session.phase,
       });
     if (speciesCast && (cost.exhausted ||
@@ -951,6 +957,16 @@ export function bootSpellUnifiedPanel(
       patchSession({feedback:{state:"error",message:error.message}},{clearFeedback:false});
       return null;
     }
+    if (shadow) {
+      const reserved=[elderCast?.pointCost,elderCast?.rollCost].reduce((sum,op)=>
+        op?.pool?.id==="stregone-punti-stregoneria" ? sum-op.adjustment.delta : sum,0);
+      cost=shadowCost({caster,spellId:spell?.id,slotLevel:state.session.slotLevel,action:quickAction,
+        operationId:operation.operationId,reserved});
+      if (!cost) {
+        patchSession({feedback:{state:"error",message:"Occhi dell’Oscuro richiede 2 punti disponibili e un lancio di 2° livello."}},{clearFeedback:false});
+        return null;
+      }
+    }
     const ends = monkCastEnds(caster, hostile);
     const surge = surgeRolls(caster,state.contract,state.session);
     if (surge) ends.push(surge.operation);
@@ -1010,6 +1026,9 @@ export function bootSpellUnifiedPanel(
       attackWithSaveRows(state.contract?.spell?.id)))
       session=twinAttackSession(session,twinRolls,state.contract.spell.id);
     session=withTransmutation(session,slotSpend?.elderCast?.transmutedType);
+    // Area commands take their cast context from the session, including placement.
+    if (slotSpend?.castContext?.shadowDarkness)
+      session={...session,castContext:{...session.castContext,shadowDarkness:slotSpend.castContext.shadowDarkness}};
     if (slotSpend?.elderCast?.empoweredSpell || slotSpend?.elderCast?.seekingSpell)
       session={...session,castContext:{...session.castContext,
         ...(slotSpend.elderCast.empoweredSpell?{empoweredSpell:true}:{}),
@@ -4507,6 +4526,7 @@ export function bootSpellUnifiedPanel(
     },
     onCasterChange: async (casterId) => {
       if (grantId && casterId !== grantOwner) return;
+      if (state.slotSource==="shadow" && casterId!==state.session.casterId) state.slotSource="";
       if (state.session.monsterActionContext && casterId !== state.session.casterId) {
         patchSession({ feedback: { state: "info", message: "Questa azione appartiene al token reale del boss." } }, { clearFeedback: false });
         return;
@@ -4605,7 +4625,7 @@ export function bootSpellUnifiedPanel(
       render();
     },
     onSlotSourceChange: (value) => {
-      state.slotSource = ["pact", "none"].includes(value) ? value : "";
+      state.slotSource = ["pact", "none", "shadow"].includes(value) ? value : "";
       state.revision += 1;
       render();
     },

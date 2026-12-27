@@ -825,7 +825,7 @@ async function applyAreaReactionHp(entries, allItems, wardedIds, spell, command,
   }
   notes.push(...bond.notes);
   records.push(...bond.records);
-  if (!await areaFortitude(OBR,entries,spell,command,ask,records)) return null;
+  if (!await areaFortitude(OBR,entries,spell,command,ask,records,operations)) return null;
   const reverts = applyAreaTransformationReverts(entries);
   operations.push(...reverts.operations);
   records.push(...reverts.records);
@@ -1185,7 +1185,7 @@ function castContextFor({ spell, resolution, command, mobileAura, boardToken, pl
     .some((choice) => choice.summaryLabel && choice.id === text(command?.spell?.choiceValue))
     ? text(command.spell.choiceValue)
     : "";
-  if (!command?.spell?.castContext?.transmutedType && !hasActiveResolution && !hasScaledReminder && !mobileAura && !boardToken
+  if (!command?.spell?.castContext?.shadowDarkness && !command?.spell?.castContext?.transmutedType && !hasActiveResolution && !hasScaledReminder && !mobileAura && !boardToken
     && !resolution?.targeting && !resolution?.choice && !keptChoice) return null;
   const context = {
     ...(command?.spell?.castContext && typeof command.spell.castContext === "object"
@@ -2459,6 +2459,7 @@ async function buildPlan(command, runtime) {
         rule: placementRule,
         ruleChoice: placementRuleChoice,
         desiredTargetIds: passiveTargetIds,
+        castContext: command?.spell?.castContext,
         items: membershipItems,
         metaKey: META_KEY,
         sourceName: itemName(caster),

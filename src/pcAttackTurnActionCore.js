@@ -191,6 +191,7 @@ export function pcTurnActionBlocker({ commanderId = "", kind = "", sourceItem = 
     if (spent?.turnKey && spent.turnKey===currentInitiativeTurnKey(turnState) && (spent.attacks || spent.actionFeature))
       return "Azione dello spirito già usata.";
   }
+  if (spiritMeta.shadowHound) return "Il Segugio può usare solo Morso.";
   if (fungalZombie(sourceItem?.metadata?.[META_KEY])) return "Lo zombi può usare solo Schianto.";
   if (wildfireDodging(sourceItem?.metadata?.[META_KEY]) && turnState?.order?.length)
     return "Senza ordini lo spirito usa Schivata.";

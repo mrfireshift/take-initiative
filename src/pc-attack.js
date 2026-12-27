@@ -5123,7 +5123,9 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       }
       if (link(loaded)) orders.push({...entry,key:"order::"+entry.featureId,tab:"actions",label:"Ordini al compagno"});
     }
-    if (fungalZombie(loaded.item?.metadata?.[META_KEY])) {
+    if (loaded.item?.metadata?.[META_KEY]?.shadowHound) {
+      loaded.picker=(loaded.picker || []).filter(e=>e.tab==="attacks" && e.actionId==="shadow-hound-bite");
+    } else if (fungalZombie(loaded.item?.metadata?.[META_KEY])) {
       const slam=firstFormAttackId(loaded.item);
       loaded.picker=(loaded.picker || []).filter(e=>e.tab==="attacks" && e.actionId===slam);
     } else loaded.picker=[...(loaded.picker || []),...traits,...pcAttackTurnActionEntries(loaded.item),...orders,...pcAttackManeuverEntries()];

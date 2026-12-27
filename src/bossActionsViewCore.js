@@ -24,7 +24,10 @@ export function isBossActionSourceItem(item) {
 }
 
 export function bossActionTargets(items = [], sourceId = "") {
-  return (Array.isArray(items) ? items : [])
+  const scene=Array.isArray(items) ? items : [];
+  const prey=scene.find(i=>i.id===sourceId)?.metadata?.[META_KEY]?.shadowHound?.targetId;
+  return scene
+    .filter(item=>!prey || item.id===prey)
     .filter((item) => (isBossActionSourceItem(item) && item.id !== sourceId
       && (item.metadata?.[META_KEY]?.inInitiative === true || !!item.metadata?.[META_KEY]?.sharedHpSourceId
         || !!fungalZombie(item.metadata?.[META_KEY]) || !!wildfireSource(item.metadata?.[META_KEY])))

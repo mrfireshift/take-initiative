@@ -1819,7 +1819,7 @@ export function pcAttackPreview({
   const foe=foeView(sourceItem,targetItem,turnState,favoredFoe);
   const foeRoll=pcAttackOutcomesFor(attack).includes("miss");
   const slayer=slayerPlan(foeSlayer,sourceItem,targetItem,turnState,outcome,foeRoll,foe.marking);
-  const monk=monkMode || attack.id===STAR_ARROW || isBlade(attack.id) || wildfireSource(sourceItem?.metadata?.[META_KEY]) || fungalZombie(sourceItem?.metadata?.[META_KEY]) ? monkAttackPlan(sourceItem,turnState,attack,monkMode,weaponCantrip || attackMode,targetItem?.id,targetItem) : {};
+  const monk=monkMode || sourceItem?.metadata?.[META_KEY]?.shadowHound || attack.id===STAR_ARROW || isBlade(attack.id) || wildfireSource(sourceItem?.metadata?.[META_KEY]) || fungalZombie(sourceItem?.metadata?.[META_KEY]) ? monkAttackPlan(sourceItem,turnState,attack,monkMode,weaponCantrip || attackMode,targetItem?.id,targetItem) : {};
   const ambush=assassination(assassin,sourceItem,targetItem,turnState,action,spellId,outcome,pcAttackOutcomesFor(attack).includes("miss"));
   const reason = ambush.reason || (stroke?.legend?legendError(stroke,sourceItem,turnState,attack,targetItem,outcome)
     :strokeError(stroke,sourceItem,targetItem,action,spellId,ambush.record?"hit":outcome,pcAttackOutcomesFor(attack).includes("miss")))

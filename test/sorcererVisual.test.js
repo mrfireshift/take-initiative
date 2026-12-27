@@ -271,9 +271,20 @@ test("in the game: the wings keep the look the sheet gives, the affinity its typ
   await until(() => events.length === 1, "the affinity");
   assert.deepEqual(clips(events[0]), ["f-scales-acid-A", "f-scales-acid-held-A"]);
   fresh("shadow");
-  await activateClassFeature({ sourceId: "shadow", featureId: HOUND, targetIds: ["ogre"] });
-  await until(() => events.length === 1, "the omen");
-  assert.deepEqual(cast(events[0]).map((row) => row.slice(0, 2)), [["f-hound-omen-A", "ogre"], ["f-hound-omen-held-A", "ogre"]]);
+  turnOf(["shadow","ogre"]);
+  const makeImage=(image,grid)=>{
+    const item={type:"IMAGE",image,grid};
+    const builder={build:()=>item};
+    for (const key of ["name","id","plainText","position","layer","visible","metadata"])
+      builder[key]=value=>{item[key]=value;return builder};
+    return builder;
+  };
+  await activateClassFeature({ sourceId: "shadow", featureId: HOUND, targetIds: ["ogre"],position:{x:450,y:0},makeImage });
+  assert.ok(scene.items.some(i=>i.metadata[META_KEY]?.shadowHound?.targetId==="ogre"));
+  await until(() => events.length === 2, "the omen and the hound");
+  assert.ok(events.some(e=>clips(e).includes("f-hound-rises-A")));
+  const omen=events.find(e=>clips(e).includes("f-hound-omen-A"));
+  assert.deepEqual(cast(omen).map((row) => row.slice(0, 2)), [["f-hound-omen-A", "ogre"], ["f-hound-omen-held-A", "ogre"]]);
 });
 
 test("the ward is raised, struck and ended from the card, and is still there after a reload", async () => {

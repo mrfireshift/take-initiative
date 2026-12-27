@@ -31,7 +31,7 @@ import { PLANAR, ETHEREAL, PREY, DISTANT, HORIZON, distantMode, distantProgress,
 import { SCOUT, deepAttack, deepFeature, DREAD, GLOOM, STALKER, dreadMode, gloomAttack } from "./rangerGloom.js";
 import { hunterAttack, hunterModes } from "./rangerMultiattack.js";
 import { hunterId, HUNTER, HORDE, hordeAttack, GIANT_KILLER, giantSize } from "./rangerHunter.js";
-import { DRAGON_WINGS, DIVINE_WINGS, UNEARTHLY_RECOVERY } from "./sorcererOptions.js";
+import { SHADOW_HOUND, DRAGON_WINGS, DIVINE_WINGS, UNEARTHLY_RECOVERY } from "./sorcererOptions.js";
 import { GHOST_WALK } from "./phantom.js";
 import { ELEGANT, DETAILS } from "./rogueOptions.js";
 import { STUDY } from "./rogueInquisitive.js";
@@ -69,6 +69,7 @@ BONUS.set(HIDDEN_PATHS,"hiddenPaths");
 BONUS.set(SUMMER_BALM,"summerBalm");
 BONUS.set("stregone-fonte-di-magia","sorcery");
 BONUS.set(DRAGON_WINGS,"dragonWings");
+BONUS.set(SHADOW_HOUND,"shadowHound");
 BONUS.set(DIVINE_WINGS,"divineWings");
 BONUS.set(UNEARTHLY_RECOVERY,"unearthlyRecovery");
 BONUS.set(WILD_SHAPE+"-bonus","wildShape");
@@ -325,6 +326,14 @@ export function luckAvailable(item) {
 
 export function monkAttackPlan(item, turnState, attack, mode, outside = false, targetId = "", targetItem = null) {
   const {meta,card,own,state} = turnInfo(item,turnState);
+  if (meta?.shadowHound) {
+    if (targetId!==meta.shadowHound.targetId) return {reason:"Il Segugio può attaccare solo la sua preda."};
+    if (mode || attack?.id!=="shadow-hound-bite") return {reason:"Il Segugio può usare solo Morso."};
+    if (outside || !state.turnKey) return {};
+    if (!own) return {reason:"Fuori turno il Segugio può compiere un attacco di opportunità."};
+    if (state.attacks || state.actionFeature) return {reason:"Morso già usato in questo turno."};
+    return {next:{...state,attacks:1}};
+  }
   if (attack?.id===STAR_ARROW) {
     if (outside || mode || !starArrow(item,turnState)) return {reason:"Serve la Forma Siderale dell’Arciere."};
     if (!state.turnKey) return {};

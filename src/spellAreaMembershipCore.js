@@ -258,6 +258,7 @@ export function areaMembershipPlan({
   rule = null,
   ruleChoice = "",
   desiredTargetIds = [],
+  castContext = null,
   items = [],
   metaKey = "",
   sourceName = "",
@@ -310,6 +311,8 @@ export function areaMembershipPlan({
       items,
       metaKey,
     }));
+    if (effectId==="darkness-obscured" && sourceId && castContext?.shadowDarkness===sourceId)
+      desiredForEffect.delete(sourceId);
     for (const targetId of desiredForEffect) effectDesired.add(targetId);
     const currentForEffect = new Map();
     for (const item of Array.isArray(items) ? items : []) {

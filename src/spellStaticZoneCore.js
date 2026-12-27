@@ -340,6 +340,13 @@ export function staticSpellZoneItemsEndedByPlan(zoneItems = [], plan = null) {
   });
 }
 
+export function darknessCastContext(caster,zone) {
+  if (!caster || zone?.spellId!=="darkness" || caster.id!==zone.casterId || !zone.instanceId) return null;
+  const spells=caster.metadata?.[ID+"/meta"]?.[ID+"/spells"];
+  if (!Array.isArray(spells)) return null;
+  return spells.find(s=>s.instanceId===zone.instanceId && s.spellId==="darkness")?.castContext ?? null;
+}
+
 export function activeSpellInstanceIds(items = [], {
   metaKey = `${ID}/meta`,
   spellsKey = `${ID}/spells`,

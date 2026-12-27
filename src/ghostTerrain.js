@@ -21,9 +21,11 @@ export function endsInside(items,target,dpi,heightOf) {
 }
 
 export function ghostTerrain(items,target,dpi,heightOf) {
-  if (!ghostWalking(target?.metadata?.[ID+"/meta"])) return [];
+  const meta=target?.metadata?.[ID+"/meta"];
+  const hound=meta?.shadowHound?.instanceId;
+  if (!hound && !ghostWalking(meta)) return [];
   const cells=obstacles(items,target,dpi,heightOf);
   if (!cells.length) return [];
   return [{id:"ghost-walk:"+target.id,sourceId:target.id,costMultiplier:2,
-    label:"Cammino Fantasma · terreno difficile",area:{cells}}];
+    label:hound?"Segugio · terreno difficile":"Cammino Fantasma · terreno difficile",area:{cells}}];
 }

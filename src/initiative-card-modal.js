@@ -169,7 +169,7 @@ import { currentInitiativeTurnKey } from "./turnBoundaryCore.js";
 import { faithfulTrigger } from "./druidFaithful.js";
 import { BLAZING_REVIVAL, revivalParent, CAUTERIZING_FLAMES, FIRE_SPIRIT, FULL_OF_STARS, COSMIC_OMEN, STARRY, INFEST, SPREAD, FAITHFUL_SUMMONS, GUARDIAN_SPIRIT, UNICORN_SPIRIT, MIGHTY_SUMMONER, SPIRIT_TOTEM, DREAM_WALKER, dreamScrying, HIDDEN_PATHS, NATURAL_RECOVERY, SUMMER_BALM, STAR_MAP, THOUSAND_FORMS, wildForm } from "./druidOptions.js";
 import { unearthlyRecovery, empoweredHealing } from "./sorcererDivine.js";
-import { BEND_LUCK, EMPOWERED_HEALING, FAVORED, UNEARTHLY_RECOVERY, MAGICAL_GUIDANCE, DIVINE_WINGS, DRAGON_WINGS, DRAGON_PRESENCE, ANCESTOR, AFFINITY, ancestryTypes, draconicElement } from "./sorcererOptions.js";
+import { SHADOW_HOUND, GRAVE_STRENGTH, BEND_LUCK, EMPOWERED_HEALING, FAVORED, UNEARTHLY_RECOVERY, MAGICAL_GUIDANCE, DIVINE_WINGS, DRAGON_WINGS, DRAGON_PRESENCE, ANCESTOR, AFFINITY, ancestryTypes, draconicElement } from "./sorcererOptions.js";
 import { sorcerySlotOptions } from "./sorcererFont.js";
 import { sorcererSpellStatus, replaceDivineSpell } from "./sorcererSpells.js";
 import { druidSpellStatus } from "./druidSpells.js";
@@ -3251,17 +3251,19 @@ function forgeControl(feature) {
   return box;
 }
 
-function buildResourceOnlyControls(feature) {
+function buildResourceOnlyControls(feature,meta) {
+  if (feature.id===GRAVE_STRENGTH) return null;
   if (feature.id===FAVORED || feature.id===EMPOWERED_HEALING) {
     const favor=feature.id===FAVORED;
     if (!(classFeatureResourceRemaining(feature)>0) || (!favor && empoweredHealing(item,featureTurn).reason)) return null;
-    return classFeatureButton(favor?"Aggiungi 2d4":"Spendi 1 punto",favor?"Somma i dadi al tiro fisico.":"Ritira i dadi di cura al tavolo.",
+    return classFeatureButton(favor?"Aggiungi 2d4":"Registra uso",favor?"Somma i dadi al tiro fisico.":"Ritira i dadi di cura al tavolo.",
       ()=>activateClassFeature({sourceId:item.id,featureId:feature.id}),feature.name+" · uso registrato.");
   }
   if (feature.id===UNEARTHLY_RECOVERY) {
     const {amount}=unearthlyRecovery(item,featureTurn);
     if (!amount || !(classFeatureResourceRemaining(feature)>0)) return null;
-    return classFeatureButton("Recupera "+amount+" PF · bonus","Recupera metà dei PF massimi.",
+    meta.textContent+=" · +"+amount+" PF";
+    return classFeatureButton("Recupera PF","Recupera metà dei PF massimi.",
       ()=>activateClassFeature({sourceId:item.id,featureId:feature.id}),"Recupero Ultraterreno applicato.");
   }
   if (feature.id===BLAZING_REVIVAL) {
@@ -3272,7 +3274,7 @@ function buildResourceOnlyControls(feature) {
   }
   if (feature.id===BEND_LUCK) {
     if (bendLuckBlocker(item) || classFeatureResourceRemaining(feature)<2) return null;
-    return classFeatureButton("Reazione · 2 punti","Applica +1d4 o −1d4 al tiro fisico prima dell’esito.",
+    return classFeatureButton("Modifica tiro","Applica +1d4 o −1d4 al tiro fisico prima dell’esito.",
       ()=>activateClassFeature({sourceId:item.id,featureId:feature.id}),"Piegare la Fortuna · ±1d4.");
   }
   if (feature.id===COSMIC_OMEN) {
@@ -5202,12 +5204,12 @@ function renderClassFeatures() {
           } else if (adapter === "resource-only") {
             if (feature.id===MAGICAL_GUIDANCE) {
               if (classFeatureResourceRemaining(feature,state)>0) appendFeatureControl(classFeatureButton(
-                "Spendi 1 punto","Ritira il d20 al tavolo dopo una prova fallita.",
+                "Registra uso","Ritira il d20 al tavolo dopo una prova fallita.",
                 ()=>activateClassFeature({sourceId:item.id,featureId:feature.id}),"Guida Magica applicata."));
             } else if (![NATURAL_RECOVERY,CAUTERIZING_FLAMES].includes(feature.id) &&
                 (!(feature.sourceFeatureId || feature.id).startsWith("stregone-metamagia-incantesimo-") ||
                  classFeatureResourceRemaining(feature,state)>=(feature.resourceCosts?.[0]?.amount || 1))) {
-              appendFeatureControl(buildResourceOnlyControls(feature));
+              appendFeatureControl(buildResourceOnlyControls(feature,meta));
             }
           } else if (transformationTemplateOf(feature) && runtimeSupport.ready) {
             appendFeatureControl(buildTransformationConsoleControl(feature));
@@ -5291,7 +5293,7 @@ function renderClassFeatures() {
               appendFeatureControl(change);
             }
           }
-          const alreadyActive = Boolean(activeInstance) && feature.id!==BULWARK && feature.id!==TWIST && feature.id!==SPREAD && feature.id!==INFEST && feature.id!==STARRY && feature.id!==FIRE_SPIRIT;
+          const alreadyActive = Boolean(activeInstance) && feature.id!==BULWARK && feature.id!==TWIST && feature.id!==SPREAD && feature.id!==INFEST && feature.id!==STARRY && feature.id!==FIRE_SPIRIT && feature.id!==SHADOW_HOUND;
           const canGrantInspiration = adapter === "bardic-inspiration";
           activate.textContent = !runtimeSupport.ready
             ? "Non disponibile"
@@ -5302,6 +5304,7 @@ function renderClassFeatures() {
                 : "Attiva";
           if (runtimeSupport.ready && feature.id===FIRE_SPIRIT) activate.textContent=activeInstance?"Sostituisci · azione":"Evoca · azione";
           if (runtimeSupport.ready && [DRAGON_WINGS,DIVINE_WINGS].includes(feature.id)) activate.textContent="Spiega le ali · bonus";
+          if (runtimeSupport.ready && feature.id===SHADOW_HOUND) activate.textContent="Evoca Segugio";
           if (runtimeSupport.ready && feature.id===STARRY) activate.textContent=activeInstance?"Sostituisci · bonus":"Attiva · bonus";
           if (runtimeSupport.ready && feature.id===SPREAD) activate.textContent=activeInstance?"Sostituisci · bonus":"Scegli il cubo";
           if (runtimeSupport.ready && adapter==="stormborn") activate.textContent="All’aperto";
@@ -5340,6 +5343,15 @@ function renderClassFeatures() {
               if (isAuraToggle && activeInstance) {
                 await deactivateClassFeature(item.id, activeInstance.instanceId,{voluntary:feature.id===CORONA});
                 return;
+              }
+              if (feature.id===SHADOW_HOUND) {
+                const sourceId=item.id,expectedTurn=currentInitiativeTurnKey(featureTurn);
+                const targetIds=(await classFeatureSelectionTargetIds(feature) || []).filter(id=>id!==sourceId);
+                if (targetIds.length!==1) throw new Error("Seleziona una sola preda sulla mappa.");
+                const position=await pickFeatureCell(targetIds[0],speciesTeleportRuleId({speciesTeleport:{rangeFeet:30}}),
+                  {cancelled:"Evocazione annullata."});
+                if (!position || item?.id!==sourceId) throw new Error("Evocazione annullata.");
+                return activateClassFeature({sourceId,featureId:SHADOW_HOUND,targetIds,position,expectedTurn});
               }
               if (feature.id===FIRE_SPIRIT) {
                 const sourceId=item.id,expectedTurn=currentInitiativeTurnKey(featureTurn);
@@ -5394,6 +5406,8 @@ function renderClassFeatures() {
           const canPerform=feature.id!==COUNTERCHARM || alreadyActive || !countercharmBlocker(item,featureTurn);
           const canAssume=![UNBREAKABLE,NIGHT_STEPS,SPIRIT_TOTEM,SPREAD,DRAGON_WINGS,DIVINE_WINGS].includes(feature.id) || (![DRAGON_WINGS,DIVINE_WINGS].includes(feature.id) || !alreadyActive) && (!astralState(item).blocked && !monkBonusPlan(item,featureTurn,feature.id)?.reason);
           let canSummon=true;
+          if (feature.id===SHADOW_HOUND) canSummon=!astralState(item).blocked &&
+            classFeatureResourceRemaining(feature)>=3 && !monkBonusPlan(item,featureTurn,feature.id)?.reason;
           if (feature.id===FIRE_SPIRIT) {
             try { classActionTurn(item,featureTurn,FIRE_SPIRIT); }
             catch { canSummon=false; }
@@ -5437,7 +5451,7 @@ function renderClassFeatures() {
           (Array.isArray(enabled) ? enabled : []).map((entry) => entry.id)) : null;
         if (repeated && feature.id!==FIRE_SPIRIT && !(feature.id===WILD_SURGE && result==="8")) appendFeatureControl(buildRepeatedVisualControls(repeated, { over: !result && Boolean(waiting) }));
         // Telekinetic Adept: a leap and a push, each with its own point to choose.
-        if (isGM && feature.id!==FIRE_SPIRIT) for (const score of placedFeatureVisuals(feature.id, result)) appendFeatureControl(buildRepeatedVisualControls(score));
+        if (isGM && feature.id!==FIRE_SPIRIT && feature.id!==SHADOW_HOUND) for (const score of placedFeatureVisuals(feature.id, result)) appendFeatureControl(buildRepeatedVisualControls(score));
         // A species' natural weapon, passive or not: added to the attacks from here.
         if (isGM && feature.naturalWeapon) appendFeatureControl(buildNaturalWeaponControl(feature));
         card.appendChild(head);

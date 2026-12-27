@@ -62,7 +62,7 @@ import { KI_POOL } from "./monkCore.js";
 import { PANACHE, panacheContest, panacheChoice } from "./roguePanache.js";
 import { SOUL_POWER, SOUL_DICE, SOUL_RECOVER, KNACK, psiBoost, PSYCHIC_WHISPERS, VEIL, soulPowerUse, PSI_TELEPORT, psychicDestination } from "./soulknife.js";
 import { unearthlyRecovery, empoweredHealing } from "./sorcererDivine.js";
-import { BEND_LUCK, EMPOWERED_HEALING, UNEARTHLY_RECOVERY, DIVINE_WINGS, DRAGON_WINGS, DRAGON_PRESENCE } from "./sorcererOptions.js";
+import { SHADOW_HOUND, BEND_LUCK, EMPOWERED_HEALING, UNEARTHLY_RECOVERY, DIVINE_WINGS, DRAGON_WINGS, DRAGON_PRESENCE } from "./sorcererOptions.js";
 import { GHOST_WALK, ghostPayment, COMPANION, TRINKETS, soulTrinkets, updateTrinkets } from "./phantom.js";
 import { ELEGANT, EYE } from "./rogueOptions.js";
 import { STUDY, studyContest, replaceStudy } from "./rogueInquisitive.js";
@@ -4601,7 +4601,7 @@ export async function activateClassFeature({
   }
   if (feature.id===COUNTERCHARM && silenced(conditionInstancesForMeta(sourceItem.metadata?.[META_KEY])))
     throw new Error("Non puoi esibirti nel silenzio.");
-  if (feature.id===FIRE_SPIRIT && expectedTurn!==undefined && turnState.turnKey!==expectedTurn)
+  if ([SHADOW_HOUND,FIRE_SPIRIT].includes(feature.id) && expectedTurn!==undefined && turnState.turnKey!==expectedTurn)
     throw new Error("Turno cambiato. Ricontrolla l’evocazione.");
   const wild=wildForm(feature.id);
   const moonBonus=wild && getEnabledClassFeatures(profile).some(f=>f.id===feature.id && f.activation?.primary==="azione_bonus");
@@ -4803,6 +4803,13 @@ export async function activateClassFeature({
   }
   const currentItems = await OBR.scene.items.getItems(itemIds);
   const currentById = new Map(currentItems.map((item) => [item.id, item]));
+  if (feature.id===SHADOW_HOUND) {
+    if (astralState(sourceItem).blocked || resolvedTargetIds.length!==1)
+      throw new Error("Per evocare il Segugio devi poter agire e scegliere una sola preda.");
+    const {houndToken}=await import("./sorcererHound.js");
+    summonedSpirit=houndToken(sourceItem,profile,currentById.get(resolvedTargetIds[0]),
+      additions.find(c=>c.effectId===SHADOW_HOUND),position,makeImage);
+  }
   let cube=null;
   if (feature.id===SPREAD && position) {
     const [dpi,scale]=await Promise.all([OBR.scene.grid.getDpi(),OBR.scene.grid.getScale()]);
@@ -5371,6 +5378,10 @@ export async function activateClassFeature({
       lifecycleId:instanceId,sceneEpoch:originEpoch,preview:{start:position,destination:position,type:"circle"}})
       .catch(error=>console.warn("[druido] spirito",error));
   }
+  if (feature.id===SHADOW_HOUND && summonedSpirit && !classFeatureMutation.duplicate && isCurrentSceneEpoch(originEpoch))
+    void emitMatchedClassFeatureVisual({featureId:SHADOW_HOUND+"-arrivo",casterId:sourceId,targetIds:[],
+      eventId:instanceId+"-arrival",sceneEpoch:originEpoch,preview:{start:position,destination:position,type:"circle"}})
+      .catch(error=>console.warn("[stregone] arrivo del Segugio",error));
   if (cube && !classFeatureMutation.duplicate && isCurrentSceneEpoch(originEpoch))
     void emitMatchedClassFeatureVisual({featureId:SPREAD,casterId:sourceId,targetIds:[],eventId:cube.instanceId,
       lifecycleId:cube.instanceId,sceneEpoch:originEpoch,preview:{start:cube.point,destination:cube.point,type:"circle"}})

@@ -143,6 +143,7 @@ function incapacitated(item) {
 export function pcManeuverBlocker({ kind = "", sourceItem = null, targetItem = null, outcome = "", effect = "" } = {}) {
   if (!PC_MANEUVER_KINDS.includes(kind)) return "Scegli Lotta o Spinta.";
   if (wildfireDodging(sourceItem?.metadata?.[META_KEY])) return "Senza ordini lo spirito usa Schivata.";
+  if (sourceItem?.metadata?.[META_KEY]?.shadowHound) return "Il Segugio può usare solo Morso.";
   if (fungalZombie(sourceItem?.metadata?.[META_KEY])) return "Lo zombi può usare solo Schianto.";
   if (!isBossActionCreature(sourceItem)) return "L'attaccante non è un token creatura nella scena.";
   if (!targetItem) return "Scegli il bersaglio.";

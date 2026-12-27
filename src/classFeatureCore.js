@@ -2,6 +2,7 @@ import { AFFINITY, draconicElement } from "./sorcererOptions.js";
 import { SPREAD } from "./druidOptions.js";
 import { ALACRITY, alacritySpeed } from "./paladinGlory.js";
 import { CREATE_ITEM, CRESCENDO } from "./bardOptions.js";
+import { SHADOW_HOUND } from "./sorcererOptions.js";
 import { BULWARK } from "./psiWarrior.js";
 import { BRAMBLES } from "./classProgression.js";
 import { gridRangeDistance } from "./distance3dCore.js";
@@ -1322,7 +1323,7 @@ export function planClassFeatureActivation({
     if (duplicate && feature.id===CREATE_ITEM) {
       if (!enabledFeatureIds?.includes(CRESCENDO))
         next.instances=next.instances.filter(entry=>entry.featureId!==CREATE_ITEM);
-    } else if (duplicate && feature.id!==BULWARK) {
+    } else if (duplicate && feature.id!==BULWARK && feature.id!==SHADOW_HOUND) {
       return { ok: false, reason: "feature-already-active" };
     }
   }

@@ -7,6 +7,7 @@ import { panacheBreaks, panachePairs } from "./roguePanache.js";
 import { presencePairs } from "./berserker.js";
 import { hasPurity, wardSource } from "./paladinWard.js";
 import { revisedCreatureType } from "./rangerRevised.js";
+import { SHADOW_HOUND } from "./sorcererOptions.js";
 import { FIRE_SPIRIT, hasNatureWard } from "./druidOptions.js";
 import { ENMITY } from "./paladinVengeance.js";
 import { forgeEnding } from "./clericForge.js";
@@ -2024,7 +2025,7 @@ export async function prepareEffectsMutation(operations = [], {
       const boardToken = spellBoardTokenHpTarget(item);
       if (checkRageActivity(formMeta.initiativeCard) && hpWriteDamage(update,formMeta)>0) rageDamage.add(item);
       // Trasformazioni, lotto W5b: a form brought to 0 HP ends first; what follows sees the creature with its own HP.
-      const fortitude=fortitudeResult(item,update,command,reactionRecords);
+      const fortitude=fortitudeResult(item,update,command,reactionRecords,hpOperations);
       if (fortitude==="stale") return {status:EFFECTS_MUTATION_STATUS.CONFLICT,reason:"stale-fortitude"};
       if (fortitude==="saved") update={...update,hp:1};
       const shaped = boardToken || hpWriteIsRest(update) ? null : transformationRevertedWrite(item, update, formMeta);
@@ -2155,7 +2156,7 @@ export async function prepareEffectsMutation(operations = [], {
     }
     // Trasformazioni, lotto W5b: the return of the hp:set block above, on the patch's copy: its HP, its maximum (the
     // creature's own, with the expectation the patch had) and its intents.
-    const fortitude=item && fortitudeResult(item,patchWrite,command,reactionRecords);
+    const fortitude=item && fortitudeResult(item,patchWrite,command,reactionRecords,hpOperations);
     if (fortitude==="stale") return {status:EFFECTS_MUTATION_STATUS.CONFLICT,reason:"stale-fortitude"};
     if (fortitude==="saved") {
       patchWrite={...patchWrite,hp:1};
@@ -2215,6 +2216,13 @@ export async function prepareEffectsMutation(operations = [], {
       reactionRecords.push(ending.record);
     }
     const spirit=source?.metadata?.[META_KEY];
+    const hound=spirit?.shadowHound;
+    const target=hound ? sceneItems.find(i=>i.id===hound.targetId) : source;
+    const marks=getConditionInstances(target?.metadata?.[META_KEY]?.conditions || {}).filter(c=>
+      c.effectId===SHADOW_HOUND && c.active!==false && (!hound || (c.sourceId===hound.sourceId &&
+        c.parentEffectId===hound.instanceId && c.mechanics?.houndId===id)));
+    if (marks.length) hpOperations.push({type:"condition:remove-instances",
+      removals:marks.map(c=>({itemId:target.id,instanceId:c.id}))});
     const link=spirit?.wildfireSpirit;
     if (!link?.instanceId || !link.sourceId || !(spirit.hp>0)) continue;
     const owner=hpItemsById.get(link.sourceId)?.metadata?.[META_KEY];
@@ -2580,6 +2588,9 @@ export async function prepareEffectsMutation(operations = [], {
   // The snapshot used to plan a simultaneous hit must still match at removal.
   if (plan.changes.some(c=>c.fields?.conditions && c.before?.conditions?.some(p=>p.mechanics?.wildfireId))) {
     plan.wildfireSnapshots=sceneItems.filter(i=>i.metadata?.[META_KEY]?.wildfireSpirit);
+  }
+  if (plan.changes.some(c=>c.fields?.conditions && c.before?.conditions?.some(p=>p.mechanics?.houndId))) {
+    plan.houndSnapshots=sceneItems.filter(i=>i.metadata?.[META_KEY]?.shadowHound);
   }
   mutationStats.plans += 1;
   mutationStats.commands += preparedOperations.length;
@@ -3791,6 +3802,18 @@ async function showZoneEjectionNotices(notices) {
 async function prepareEffectsSideEffects(plan, command) {
   const descriptors = Array.isArray(command?.sideEffects) ? command.sideEffects : [];
   const prepared = [];
+  if (descriptors.some(d=>d?.type==="hound:create") || plan.houndSnapshots?.length) {
+    const {prepareHounds}=await import("./sorcererHound.js");
+    const hounds=await prepareHounds(plan,descriptors);
+    for (const {type,item} of hounds) {
+      if (type!=="hound:remove") continue;
+      const snapshot=plan.houndSnapshots?.find(i=>i.id===item.id);
+      if (!snapshot || !sameValue(snapshot,item)) throw new Error("Segugio cambiato.");
+      plan.changes=plan.changes.filter(c=>c.id!==item.id);
+      plan.changedIds=plan.changedIds.filter(id=>id!==item.id);
+    }
+    prepared.push(...hounds);
+  }
   if (descriptors.some(d=>d?.type==="wildfire:create") ||
       plan.changes.some(c=>c.fields?.conditions && c.before?.conditions?.some(p=>p.mechanics?.wildfireId))) {
     const {prepareWildfire}=await import("./druidWildfire.js");
@@ -3806,7 +3829,7 @@ async function prepareEffectsSideEffects(plan, command) {
     prepared.push(...wildfire);
   }
   for (const descriptor of descriptors) {
-    if (descriptor?.type==="wildfire:create") continue;
+    if (descriptor?.type==="wildfire:create" || descriptor?.type==="hound:create") continue;
     if (descriptor?.type === "spell-active-resolution:validate") {
       const { validateSpellActiveResolutionCommit } = await import(
         "./spellActiveResolutionValidation.js"
@@ -4849,7 +4872,7 @@ async function applyPreparedSideEffect(sideEffect, isCurrent) {
       after: clone(after),
     }];
   }
-  if (sideEffect.type === "spell-board-token:create" || sideEffect.type==="ranger-beast:create" || sideEffect.type==="wildfire:create") {
+  if (sideEffect.type === "spell-board-token:create" || sideEffect.type==="ranger-beast:create" || sideEffect.type==="wildfire:create" || sideEffect.type==="hound:create") {
     const item = sideEffect.item;
     if (!item?.id) return [];
     const [existing] = await OBR.scene.items.getItems([item.id]);
@@ -4861,7 +4884,7 @@ async function applyPreparedSideEffect(sideEffect, isCurrent) {
     await OBR.scene.items.addItems([clone(item)]);
     return [{ id: item.id, type: "item", before: null, after: clone(item) }];
   }
-  if (sideEffect.type === "spell-board-token:remove" || sideEffect.type==="ranger-beast:remove" || sideEffect.type==="wildfire:remove") {
+  if (sideEffect.type === "spell-board-token:remove" || sideEffect.type==="ranger-beast:remove" || sideEffect.type==="wildfire:remove" || sideEffect.type==="hound:remove") {
     const expected = sideEffect.item;
     if (!expected?.id) return [];
     const [actual] = await OBR.scene.items.getItems([expected.id]);
@@ -6170,7 +6193,7 @@ export async function runEffectsMutation(operations = [], options = {}) {
     ));
     const sceneIdentity = options.sceneIdentity || await requestBackgroundSceneIdentity(commandId);
     const saves=await askFortitude(OBR,serializableOperations,serializableOptions);
-    if (saves===null) throw new Error("Tempra dei Non Morti annullata.");
+    if (saves===null) throw new Error("Tiro salvezza a 0 PF annullato.");
     if (saves.length) serializableOptions.fortitudeSaves=saves;
     const {
       sceneEpoch: _clientSceneEpoch,

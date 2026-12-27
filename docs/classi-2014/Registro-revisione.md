@@ -1,12 +1,16 @@
 # Revisione delle dodici classi 2014
 
-[Piano comune](Piano-classi-2014.md) · [Conteggi correnti](README.md)
+[Piano comune](Piano-classi-2014.md) · [Conteggi correnti](README.md) · [Prompt di lavoro e criteri UX/UI](Prompt-revisione-persistente.md)
 
 ## Criterio di chiusura
 
 Per ogni voce separare quello che la scheda conserva, quello che il plugin può osservare durante il gioco e quello che il tavolo decide. Con una scelta del giocatore o una conferma del GM si possono comunque calcolare costo, CD, distanza, modificatori e durata, registrare gli effetti e annullarli insieme. Usare le funzioni esistenti in entrambe le versioni. Per un innesco esterno bastano un comando esplicito e lo stato necessario a proseguire. Per un privilegio puramente narrativo basta renderlo consultabile quando serve.
 
 Confrontare il catalogo con PHB 2014, Xanathar e Tasha distinguendo opzioni, versioni e testi da verificare. Controllare anche le voci già classificate come meccaniche. Provare almeno soglie, multiclasse, scelta esclusiva, risorse, riposi e annullamento dove pertinenti. Conservare il quadro iniziale del piano comune e aggiornare i risultati correnti nell’indice. Chiudere con una verifica trasversale e una sola lista dei dubbi residui.
+
+## Controllo dell’interfaccia
+
+Verificare anche i lotti già integrati. Confrontare scheda e console Attacchi, rimuovere i costi dalle etichette dei pulsanti e assicurarsi che siano leggibili prima del clic. Controllare i flussi condivisi, le azioni contestuali, i talenti collegati e i multiclasse. Il censimento VFX è separato.
 
 ## Avanzamento
 
@@ -22,7 +26,7 @@ Confrontare il catalogo con PHB 2014, Xanathar e Tasha distinguendo opzioni, ver
 | Bardo | [BD0–BD10](Completamento-Bardo.md) conclusi. Sette collegi, 49 voci e 140 profili verificati. |
 | Chierico | [CH0–CH10](Completamento-Chierico.md) conclusi. Dodici domini, 82 voci e 240 profili verificati. Variante privata del Santuario verificata a parte. |
 | Druido | [DR0–DR10](Completamento-Druido.md) conclusi. Sette circoli, 59 voci e 140 profili verificati. |
-| Stregone | [ST0–ST6e](Completamento-Stregone.md) conclusi. Segue ST7, Magia delle Ombre. |
+| Stregone | [ST0–ST7d2](Completamento-Stregone.md) conclusi. Segue ST7d3, tiri salvezza della preda. |
 | Mago | Verificare libro, scuole, Portento e Recupero Arcano. |
 
 Le righe indicano da dove partire. Per ciascuna classe estendere il controllo a tutti i suoi privilegi e sottoclassi.

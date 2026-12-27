@@ -106,7 +106,13 @@ L’audit iniziale con `node scripts/audit-class2014.mjs stregone` segnala 35 ve
 | ST6c | Completato | Ali Ultraterrene. |
 | ST6d | Completato | Recupero Ultraterreno. |
 | ST6e | Completato | Guarigione Potenziata e Prescelto dagli Dèi. |
-| ST7 | Aperto | Magia delle Ombre. |
+| ST7a | Completato | Scurovisione e Oscurità nel libro. |
+| ST7b | Completato | Oscurità a punti. |
+| ST7c | Completato | Forza della Tomba. |
+| ST7c UI | Completato | Quattro comandi nella scheda dello Stregone. |
+| ST7d | Completato | Evocazione, pedina e fine del legame del Segugio. |
+| ST7d2 | Completato | Morso e TS Forza della preda. |
+| ST7d3 e seguenti | Aperto | Svantaggio ai TS, Camminare nelle Ombre e Forma d’Ombra. |
 | ST8 | Aperto | Stregoneria della Tempesta. |
 | ST9 | Aperto | Mente Aberrante e Anima Meccanica, incluse le sostituzioni. |
 | ST10 | Aperto | Copertura di tutte le voci, importazione, multiclasse e registro finale. |
@@ -592,3 +598,41 @@ Al 18° [Recupero Ultraterreno](../../src/sorcererDivine.js) verifica i PF attua
 Il DM conferma al tavolo l’incantesimo di cura e l’eventuale alleato entro 1,5 m. [Guarigione Potenziata](../../src/sorcererDivine.js) richiede un punto, vieta l’uso in caso di incapacità e registra un solo rilancio per turno in iniziativa, anche nel turno di altri. La cura si risolve una volta sola col totale definitivo dei dadi fisici. Prescelto dagli Dèi ricorda i 2d4 dopo un attacco mancato o un TS fallito e registra un uso per riposo breve o lungo.
 
 [Prove di innesco e recupero](../../test/sorcererDivineTriggers.test.js). 771 test mirati, entrambe le build e VTT 11/11 prima e 17/17 dopo. Controllati costo, nessuna variazione autonoma dei PF, limite per turno, disponibilità fuori turno, Annulla e assenza di controlli sulle altre classi.
+
+## ST7a · Occhi dell’Oscuro
+
+[Scurovisione](../../src/tokenSensesCore.js) entro 36 m dal 1° livello, senza ridurre una portata maggiore e senza estendere alla normale scurovisione i benefici della Vista del Diavolo. Al 3° da Stregone [il libro](../../src/subclassSpellsCatalog.js) concede Oscurità senza incidere sul numero di incantesimi conosciuti, anche se il profilo importato la conteneva già.
+
+[Verifica dei livelli](../../test/sorcererShadow.test.js). 453 test mirati, entrambe le build e VTT 22/22 prima e dopo. Oscurità compare fra le concessioni dello Stregone 20. Non compare per Stregone 2/Warlock 18. Controllata anche la scheda Ladro 11/Mago 9.
+
+## ST7b · Oscurità a punti
+
+Nel menu Spendi di Oscurità di 2° livello si può scegliere di spendere due punti stregoneria di classe. Solo quel lancio evita al suo autore Accecato nella zona. Il [ricalcolo dell’area](../../src/spellStaticZoneCore.js) rilegge l'istanza attiva sul token anche al rientro e distingue la zona creata con uno slot.
+
+[Verifica di costi e zone](../../test/sorcererShadow.test.js). 742 test mirati, entrambe le build e VTT 20/20 prima e 22/22 dopo. Nella stessa zona Alessia passa da 4 a 2 punti, mantiene 3 slot e solo Bruno è accecato. Annulla ripristina il costo e rimuove l’effetto. Verificate anche le schede multiclasse.
+
+**Decisione da riesaminare a fine revisione**. La visione dinamica del VTT tratta l'area oscurata in modo globale. Consiglio di mantenere l’eccezione nel tracker per il singolo lancio e affidare al DM la visibilità sulla mappa. Per rendere visibile quella zona solo al lanciatore servirebbe estendere il contratto del VTT. Attribuirgli la Vista del Diavolo estenderebbe il beneficio anche alle altre oscurità.
+
+## ST7c · Forza della Tomba
+
+Il [tiro a 0 PF](../../src/druidFortitude.js) distingue il TS Carisma dello Stregone da Tempra dei Non Morti. Il DM indica l’esito alla risoluzione dei danni. Interdizione alla Morte ha la precedenza. Il tracker esclude critici e radiosi riconosciuti e ricorda le esclusioni quando la causa manca. Solo il successo lascia il personaggio a 1 PF e consuma l’uso fino al riposo lungo. Nessun comando di consumo duplicato nella scheda.
+
+[Prove di colpi, scritture dirette, danni ad area e Annulla](../../test/sorcererGrave.test.js). 771 prove mirate, entrambe le build e VTT 19/19 prima, 23/23 dopo. Debilitazione da 14 danni su Alessia a 4 PF propone CD 19. Il successo salva a 1 PF e Annulla restituisce PF e uso. Verificate le schede di due multiclasse Stregone e di un Ladro/Mago.
+
+### ST7c UI · Comandi dello Stregone
+
+Nella [scheda](../../src/initiative-card-modal.js) il pulsante di Recupero Ultraterreno indica «Recupera PF». La quantità prevista compare accanto ai dati dell’azione quando il recupero è disponibile. Piegare la Fortuna offre «Modifica tiro». Guarigione Potenziata e Guida Magica usano «Registra uso» perché il dado si ritira al tavolo. I costi si leggono nel testo della capacità.
+
+815 test mirati e due build. VTT 15/15 prima e 20/20 dopo. Provati Stregone 18/Mago 2, Stregone 19/Warlock 1 e Ladro 11/Mago 9. Con 10 PF su 21 la cura riporta a 20, mantiene 3 PF temporanei e consuma l’uso e l’azione bonus. Il comando scompare e Annulla ripristina lo stato di partenza.
+
+## ST7d · Segugio dei Presagi Nefasti
+
+Dopo la selezione della preda entro 36 m, «Evoca Segugio» chiede una casella libera entro 9 m dalla preda. [La pedina](../../src/sorcererHound.js) usa il [Lupo Feroce 2014](https://www.dndbeyond.com/monsters/16841-dire-wolf) con le modifiche della [Magia delle Ombre](https://dnd5e.wikidot.com/sorcerer:shadow-magic). Taglia Media, mostruosità, 37 PF, CA 14 e PF temporanei pari a metà dei livelli da Stregone arrotondati per difetto. L’iniziativa è individuale, col tiro del tavolo. Il terreno occupato dalle creature ha costo doppio. Al DM restano visibilità, percorso diretto, oggetti disegnati sulla mappa e i 5 danni da forza se termina il turno al loro interno.
+
+[Prove di creazione, congedo, danno e Annulla](../../test/sorcererHound.test.js). Controllati anche due Segugi sulla stessa preda e uno spostamento della preda prima della conferma. 872 test mirati, entrambe le build e VTT 16/16 prima, 22/22 dopo. Una Stregona 7/Maga 13 passa da 7 a 4 punti, spende l’azione bonus, conserva il turno e crea la pedina con 3 PF temporanei. Nessun comando estraneo sul Druido e sul Ladro/Mago.
+
+## ST7d2 · Morso
+
+La [console Attacchi](../../src/pc-attack.js) del Segugio offre soltanto Morso contro la preda. Un attacco in turno anche se manca. La preda resta l’unico bersaglio ammesso per un attacco di opportunità. Dopo un colpo il DM indica il TS Forza CD 13 e il fallimento applica Prono se il bersaglio non è immune. L’arrivo del Segugio usa la stessa casella dell’evocazione, senza dover scegliere due volte il punto.
+
+[Verifiche](../../test/sorcererHound.test.js). 1265 test mirati, entrambe le build e VTT 24/24 prima e 28/28 dopo. La scheda ha un unico comando per l’evocazione. Verificato anche il Morso su Bruno da 5 a 2 PF, Prono e azione spesa.
