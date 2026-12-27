@@ -9,6 +9,24 @@ export const extraSorcererSpells=Object.freeze([
   "tasha-lama-del-disastro",
 ]);
 
+// Short rules for a table without the optional text packs. Imported entries keep precedence.
+const metamagicText={
+  celato:"Per 1 punto puoi lanciare l’incantesimo senza componenti verbali o somatiche. Servono ancora gli eventuali materiali.",
+  distante:"Per 1 punto raddoppi una gittata di almeno 1,5 m. Se l’incantesimo è a contatto, la gittata diventa 9 m.",
+  esteso:"Per 1 punto raddoppi una durata di almeno 1 minuto, fino a un massimo di 24 ore.",
+  intensificato:"Per 3 punti scegli un bersaglio. Ha svantaggio al primo tiro salvezza contro l’incantesimo.",
+  potenziato:"Quando tiri i danni, per 1 punto puoi ritirare fino a un numero di dadi pari al modificatore di Carisma (minimo uno). Tieni i nuovi risultati. Puoi usarlo insieme a un’altra Metamagia.",
+  preciso:"Per 1 punto scegli fino a un numero di creature pari al modificatore di Carisma (minimo una). Superano automaticamente il tiro salvezza contro l’incantesimo. Si applicano gli eventuali effetti del successo.",
+  raddoppiato:"Se al livello usato l’incantesimo può bersagliare una sola creatura e non ha gittata personale, puoi scegliere una seconda creatura entro gittata. Spendi tanti punti quanti i livelli dell’incantesimo, oppure 1 per un trucchetto.",
+};
+export function sorcererFeature(feature) {
+  if (feature.id==="stregone-metamagia") return {...feature,
+    description:"Scegli due opzioni al 3° livello e una in più al 10° e al 17°. Per ogni lancio puoi usare una sola opzione, salvo eccezioni indicate nel testo."};
+  if (feature.parentFeatureId!=="stregone-metamagia" || feature.description) return feature;
+  const description=metamagicText[feature.id.slice("stregone-metamagia-incantesimo-".length)];
+  return description ? {...feature,description} : feature;
+}
+
 const optional={
   classId:"stregone",subclassId:"",collection:"privilegi",source:"tasha",
   sourceLabel:"Calderone Omnicomprensivo di Tasha · opzionale",defaultEnabled:false,

@@ -18,6 +18,11 @@ export const CHAIN_LIGHTNING_TARGETING = Object.freeze({
   additionalSecondaryPerSlotAbove: 1,
 });
 
+export function chainCastRule(context, rule=CHAIN_LIGHTNING_TARGETING) {
+  return context?.distantSpell===true
+    ? {...rule,primaryRangeMeters:CHAIN_LIGHTNING_TARGETING.primaryRangeMeters*2} : rule;
+}
+
 export function chainLightningSecondaryMaximum(
   slotLevel,
   rule = CHAIN_LIGHTNING_TARGETING,

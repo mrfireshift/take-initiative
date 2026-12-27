@@ -46,6 +46,70 @@ function scene(positions, { unit = "m", multiplier = 1.5 } = {}) {
   };
 }
 
+test("ST3c · Distante modifica soltanto la portata dal lanciatore alla selezione e alla conferma",async()=>{
+  for (const [spellId,limit] of [["cure-wounds",6],["heroism",6],["disintegrate",24],["blindness-deafness",12],["eldritch-blast",48]]) {
+    const obr=scene({caster:[0,0],edge:[limit,0],beyond:[limit+1,0]});
+    const items=await obr.scene.items.getItems();
+    const caster=items[0],contract=contractOf(spellId);
+    for(const [id,distantSpell,valid] of [["edge",false,false],["edge",true,true],["beyond",true,false]]){
+      const targetIds=[id],castContext={distantSpell},session={casterId:caster.id,targetIds,castContext};
+      const check=spellId+" "+id+" "+distantSpell;
+      assert.equal((await validateSpellUnifiedTargetSelection(obr,{contract,session,targetIds})).valid,valid,"selection "+check);
+      assert.equal((await validateSpellCasterRange(obr,{contract,session,items})).valid,valid,"cast "+check);
+      const command={source:{kind:"cast"},spell:{spellId,casterId:caster.id,slotLevel:6,castContext,
+        choiceValue:spellId==="blindness-deafness"?"accecato":""},targeting:{mode:"discrete",targetIds}};
+      const result=await validateSpellAreaSceneSpatial(obr,{command,spell:getSpellDefinition(spellId),items,targetIds,caster});
+      assert.equal(result.valid,valid,"scene "+check+" "+result.errors);
+    }
+  }
+});
+
+test("ST3c4 · Catena di fulmini estende solo la portata del primo arco al lancio",async()=>{
+  const spellId="chain-lightning",contract=contractOf(spellId),casterId="caster";
+  for(const [cells,jump,distantSpell,valid] of [[30,6,false,true],[31,6,false,false],
+    [60,6,true,true],[61,6,true,false],[60,7,true,false],[30,7,false,false]]) {
+    const obr=scene({caster:[0,0],primary:[cells,0],secondary:[cells,jump]});
+    const items=await obr.scene.items.getItems();
+    const targetIds=["primary","secondary"],castContext={distantSpell},slotLevel=6,primaryTargetId="primary";
+    const session={casterId,slotLevel,primaryTargetId,targetIds,castContext};
+    const msg=[cells,jump,distantSpell].join(" ");
+    const selection=await validateSpellUnifiedTargetSelection(obr,{contract,session,targetIds});
+    assert.equal(selection.valid,valid,"selection "+msg+" "+selection.errors);
+    const command=buildSpellAreaResolutionCommand({contract,session,casterId,slotLevel,primaryTargetId,targetIds,
+      outcomes:{primary:"failed",secondary:"passed"},primaryDistanceMeters:cells*1.5,
+      secondaryDistancesMeters:{secondary:jump*1.5},hpAmount:20});
+    assert.equal(command.valid,valid,"command "+msg+" "+command.errors);
+    assert.equal(command.spell.castContext?.distantSpell,distantSpell);
+    const result=await validateSpellAreaSceneSpatial(obr,{command,spell:getSpellDefinition(spellId),items,targetIds,caster:items[0]});
+    assert.equal(result.valid,valid,"scene "+msg+" "+result.errors);
+    if(valid){
+      assert.equal(command.resolution.targeting.maximumSecondaryTargets,3);
+      assert.equal(command.resolution.targeting.rule.primaryRangeMeters,distantSpell?90:45);
+      assert.equal(command.resolution.targeting.rule.secondaryRangeMeters,9);
+    }
+  }
+});
+
+test("ST3c5 · Porta Dimensionale estende la destinazione fino a 300 m, il passeggero resta adiacente",async()=>{
+  const spellId="dimension-door",contract=contractOf(spellId),casterId="caster";
+  const obr=scene({caster:[0,0],near:[0,1],far:[0,2]});
+  const items=await obr.scene.items.getItems();
+  for(const [cells,distantSpell,passengerId,valid] of [[100,false,"near",true],[101,false,"near",false],
+    [200,true,"near",true],[201,true,"near",false],[150,true,"far",false]]){
+    const x=75+cells*150;
+    const preview={type:"square",position:{x,y:75},start:{x:x-75,y:0},end:{x:x+75,y:150},gridOrigin:{x:0,y:0},dpi:150};
+    const placement={status:"confirmed",confirmed:true,preview},castContext={distantSpell};
+    const session={casterId,passengerId,placement,castContext};
+    const spatial=await getSpellAreaSpatialValidation(obr,{contract,session});
+    const label=[cells,distantSpell,passengerId].join(" ");
+    assert.equal(!spatial.invalidDestination && !spatial.invalidPassengerIds.length,valid,label);
+    assert.equal(spatial.maxMeters,distantSpell?300:150);
+    const command={spell:{spellId,casterId,castContext},placement,teleport:{spellId,passengerId},targeting:{mode:"geometric"}};
+    const result=await validateSpellAreaSceneSpatial(obr,{command,spell:getSpellDefinition(spellId),items,targetIds:[],caster:items[0]});
+    assert.equal(result.valid,valid,label+" "+result.errors);
+  }
+});
+
 const fireKey="com.thebigpicture.initiative/meta";
 async function flameScene(level=6) {
   const obr=scene({caster:[0,0], spirit:[40,0], near:[1,0], far:[41,0], edge:[52,0], beyond:[53,0]});

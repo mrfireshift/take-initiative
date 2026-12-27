@@ -40,7 +40,13 @@ L’audit iniziale con `node scripts/audit-class2014.mjs stregone` segnala 35 ve
 | ST2d | Completato | Guida Magica facoltativa. |
 | ST3a | Completato | Dieci opzioni di Metamagia, scelte di classe e talento. |
 | ST3b | Completato | Incantesimo Rapido e costo al lancio. |
-| ST3c e seguenti | Aperto | Altre opzioni, combinazioni, console e tiri al tavolo. |
+| ST3c | Completato | Distante per i bersagli selezionati singolarmente. |
+| ST3c2 | Completato | Descrizioni delle opzioni senza pacchetti privati. |
+| ST3c3 | Completato | Distante per aree con origine in un punto. |
+| ST3c4 | Completato | Distante per il bersaglio primario di Catena di Fulmini. |
+| ST3c5 | Completato | Distante per Porta Dimensionale e Passo del Tuono. |
+| ST3d | Completato | Incantesimo Esteso. |
+| ST3e e seguenti | Aperto | Altre opzioni, combinazioni, console e tiri al tavolo. |
 | ST4 | Aperto | Discendenza Draconica. |
 | ST5 | Aperto | Magia Selvaggia e tabella degli esiti. |
 | ST6 | Aperto | Anima Divina. |
@@ -102,3 +108,39 @@ Incantesimo Mirato e Incantesimo Trasmutato entrano nelle scelte dello Stregone 
 La finestra di lancio propone Rapido se il tempo è un’azione, anche per un trucchetto. Nell’iniziativa serve il proprio turno con azione bonus libera. Il lancio ricontrolla l’opzione e la riserva prima della spesa. Il comando usa la stessa Cronologia dello slot e registra la restrizione agli altri incantesimi del turno. Fuori iniziativa si spendono solo le risorse. La scheda conserva il consumo manuale per il gioco al tavolo e lo nasconde quando i punti non bastano.
 
 [Prove di Rapido](../../test/sorcererQuickened.test.js) incluse negli 856 test mirati superati. Riuscite entrambe le build. VTT 13/13 prima e 21/21 dopo con Eroismo su un alleato adiacente. Uno slot, due punti e l’azione bonus ripristinati insieme da Annulla. Confrontate le schede di Stregone 5 con Mago 15, Stregone 19 con Warlock 1 e Adepto a zero punti, Ladro 11 con Mago 9.
+
+## ST3c · Incantesimo Distante e bersagli singoli
+
+Per un punto, il contatto raggiunge 9 m e una gittata di almeno 1,5 m raddoppia. Controllo in selezione e alla conferma del lancio, anche con una regola di distanza specifica. Resta invariata la distanza massima tra i bersagli. La riserva è quella dell’opzione selezionata e l’azione bonus rimane libera. Le eccezioni esplicite del DM restano possibili.
+
+[Prove di distanza](../../test/spellCasterRange.test.js) e [di spesa](../../test/sorcererQuickened.test.js) incluse negli 879 test mirati superati. Riuscite entrambe le build. VTT 17/17 prima e 25/25 dopo. Rimossa la selezione iniziale del lanciatore, Eroismo raggiunge Clara oltre il contatto soltanto con Distante. Verificati nome del destinatario, spesa e Annulla di punto e slot.
+
+## ST3c2 · Metamagia senza pacchetti privati
+
+Descrizione breve per il privilegio e per le sette opzioni PHB prive di un testo disponibile senza pacchetti. Le descrizioni importate hanno precedenza. Le scelte di Adepto di Metamagia ereditano il testo della classe. Nessun campo nuovo in scheda.
+
+[Confronto delle dieci opzioni](../../test/sorcererMetamagic.test.js) incluso nei 1.233 test mirati superati. Riuscite entrambe le build. VTT 13/13 prima e 16/16 dopo, con confronto della scheda Stregone e di quella con il talento. Verificata anche la scheda Ladro 11 con Mago 9.
+
+## ST3c3 · Gittata delle aree
+
+La posizione iniziale del centro usa la portata di Distante. Il raggio, la geometria e gli spostamenti successivi della zona restano invariati. Durante il posizionamento la scelta è bloccata. Togliendo Distante prima del lancio si scartano la sagoma e i bersagli selezionati nella finestra. Per la sola anteprima non si spendono punti né slot.
+
+[Prove di Frantumare](../../test/sorcererQuickened.test.js) incluse nei 943 test mirati superati. Riuscite entrambe le build. VTT 14/14 prima e 21/21 dopo con l’alleata a 27 m. Confrontati l’avviso di superamento dei 18 m e la nuova conferma entro 36 m. Verificati il raggio di 3 m, la selezione della sola alleata e il ritorno al posizionamento senza consumi.
+
+## ST3c4 · Gittata di Catena di Fulmini
+
+La distanza dal lanciatore al primo bersaglio passa da 45 a 90 m con Distante. I bersagli secondari restano entro 9 m dal primo. Il numero dipende dal livello dello slot. La stessa portata vale nella selezione, nella preparazione del comando e al controllo finale della mappa. Togliendo Distante si ricontrolla la catena già selezionata.
+
+[Prove di selezione e risoluzione](../../test/spellCasterRange.test.js) incluse nei 948 test mirati superati. Riuscite entrambe le build. VTT 17/17 prima e 23/23 dopo con primo bersaglio a 60 m e secondo a 7,5 m da quest’ultimo. Verificata la rimozione della catena fuori portata dopo la rinuncia a Distante.
+
+## ST3c5 · Gittata dei teletrasporti
+
+Con Distante, Porta Dimensionale accetta una destinazione entro 300 m. Il passeggero deve sempre essere adiacente. Passo del Tuono raggiunge 54 m e mantiene l’area di 3 m intorno alla partenza. Cambiare la scelta di Metamagia invalida la destinazione estesa. Passo Velato e Passo Remoto hanno gittata personale e restano invariati.
+
+[Prove di gittata e passeggeri](../../test/spellCasterRange.test.js) e [controlli sulle destinazioni](../../test/sorcererQuickened.test.js) inclusi nei 1.001 test mirati superati. Riuscite entrambe le build. VTT Porta Dimensionale 14/14 prima, 21/21 dopo con rinuncia e 23/23 con lancio a 225 m e Annulla di posizione, slot e punto. Passo del Tuono 14/14 prima e 20/20 dopo con scelta e revoca della destinazione a 42 m.
+
+## ST3d · Incantesimo Esteso
+
+Un punto raddoppia la durata a partire da un minuto, fino a 24 ore. La scelta segue lo slot e la variante. Sortilegio al quinto livello ha già raggiunto il limite. Immagine Maggiore dal sesto dura fino alla dissoluzione. In entrambi i casi il pannello evita una spesa inutile. Un effetto secondario a tempo non rende ammissibile un incantesimo istantaneo. Per gli effetti che coprono l’intero lancio anche la scadenza segue la durata estesa.
+
+[Prove di Esteso](../../test/sorcererExtended.test.js) incluse nei 1.029 test mirati superati. Riuscite entrambe le build. VTT 19/19 prima e 21/21 dopo con Eroismo su Clara, da 10 a 20 round, concentrazione, punto e slot ripristinati insieme da Annulla. Oltre 10 round il riepilogo nasconde il contatore come per gli altri effetti lunghi. Verificate anche le schede multiclasse e il talento senza punti disponibili.

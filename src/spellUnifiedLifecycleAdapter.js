@@ -9,7 +9,7 @@ import {
   readiedSpellReleaseHistoryLabel,
   spellPhaseAttackOutcomeRequired,
 } from "./spellCastPhaseCore.js";
-import { getSpellChoiceTiming, getSpellDefinition } from "./spells-srd.js";
+import { getSpellChoiceTiming, getSpellDefinition, getSpellDurationTurns } from "./spells-srd.js";
 import { spellExecutionHistoryDetails } from "./spellExecutionHistoryCore.js";
 import {
   SPELL_UNIFIED_PANEL_LANES,
@@ -278,6 +278,7 @@ export function buildSpellUnifiedLifecycleRequest({
     ? integerOrNull(session.durationTurns)
     : integerOrNull(
       choiceTurns
+      ?? (mergedCastContext.extendedSpell ? getSpellDurationTurns(runtimeSpell,mergedCastContext) : null)
       ?? contract.presentation?.duration?.defaultTurns
       ?? runtimeSpell.defaultTurns
       ?? session.durationTurns

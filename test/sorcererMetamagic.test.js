@@ -13,6 +13,24 @@ const choices=["incantesimo-mirato","incantesimo-trasmutato"];
 const profile=level=>({characterBuild:[{classId:"stregone",level}],classFeaturesConfigured:true,
   enabledClassFeatureIds:[parent,"stregone-fonte-di-magia",...choices.map(slug=>parent+"-"+slug)]});
 
+test("ST3c2 · classe e talento si leggono anche in assenza dei pacchetti privati",async()=>{
+  const {classFeatureDescription,loadClassFeatureDescriptions}=await import("../src/classFeatureDescriptions.js");
+  const {getClassFeatureDefinition}=await import("../src/classFeatureCatalog.js");
+  await loadClassFeatureDescriptions();
+  const pc=profile(20);
+  const variants=getAvailableClassFeatures(pc.characterBuild).filter(f=>f.parentFeatureId===parent);
+  assert.equal(variants.length,10);
+  assert.match(classFeatureDescription(getClassFeatureDefinition(parent)),/10°.*17°/);
+  for(const option of variants){
+    const text=classFeatureDescription(option);
+    const copy=getClassFeatureDefinition(option.id.replace(parent,borrowed));
+    assert.ok(text.length>45,option.name);
+    assert.equal(classFeatureDescription(copy),text);
+    if(option.id.endsWith("-distante"))assert.match(text,/1,5 m.*9 m/);
+    if(option.id.endsWith("-preciso"))assert.match(text,/effetti del successo/);
+  }
+});
+
 test("ST3a · dieci opzioni, due scelte al 3°, tre al 10° e quattro al 17°",()=>{
   for(let level=1;level<=20;level++){
     const pc=profile(level);

@@ -15,9 +15,9 @@ Le istruzioni di interfaccia nei resoconti precedenti descrivono le prove di que
 
 [Prove di regressione della scheda](../../test/classSheetChoices.test.js)
 
-## Stregone · ST0–ST3b completati
+## Stregone · ST0–ST3d completati
 
-[Audit e piano ST0–ST10](Completamento-Stregone.md). Verificati 140 profili, le sette origini e le 21 concessioni di Mente Aberrante e Anima Meccanica. ST1 verifica la lista e le aggiunte facoltative nel libro. ST2a collega Ripristino Stregonesco ai riposi brevi. ST2b verifica l’azione bonus per le conversioni. ST2c gestisce più slot temporanei fino alla spesa o al riposo lungo. ST2c2 distingue la fonte dello slot e i punti recuperabili. ST2d aggiunge Guida Magica per le prove fallite al tavolo. ST3a completa le scelte di Metamagia di classe e del talento. ST3b collega Rapido al lancio e ad Annulla.
+[Audit e piano ST0–ST10](Completamento-Stregone.md). Verificati 140 profili, le sette origini e le 21 concessioni di Mente Aberrante e Anima Meccanica. ST1 verifica la lista e le aggiunte facoltative nel libro. ST2a collega Ripristino Stregonesco ai riposi brevi. ST2b verifica l’azione bonus per le conversioni. ST2c gestisce più slot temporanei fino alla spesa o al riposo lungo. ST2c2 distingue la fonte dello slot e i punti recuperabili. ST2d aggiunge Guida Magica per le prove fallite al tavolo. ST3a completa le scelte di Metamagia di classe e del talento. ST3b collega Rapido al lancio e ad Annulla. ST3c applica Distante alle gittate dei bersagli singoli. ST3c2 completa i testi di Metamagia senza pacchetti privati. ST3c3 estende la gittata delle aree senza modificarne il raggio. ST3c4 estende la gittata di Catena di Fulmini senza cambiare la distanza dei salti. ST3c5 applica Distante alle destinazioni di Porta Dimensionale e Passo del Tuono. ST3d applica Esteso alle durate degli incantesimi.
 
 ## Risultato dopo il Druido · DR10
 

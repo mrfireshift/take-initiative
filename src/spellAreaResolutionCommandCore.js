@@ -32,6 +32,7 @@ import {
 } from "./spellBoardTokenCore.js";
 import {
   CHAIN_LIGHTNING_TARGETING,
+  chainCastRule,
   resolveChainLightningTargeting,
 } from "./chainLightningTargetingCore.js";
 import { validateAnimatedObjectComposition } from "./animatedObjectsCore.js";
@@ -806,7 +807,7 @@ function chainSpatialSnapshot(input, primaryTargetId, targetIds) {
 }
 
 function chainTargeting({
-  input,
+  input,castContext,
   slotLevel,
   primaryTargetId,
   targetIds,
@@ -822,6 +823,7 @@ function chainTargeting({
     secondaryIds: targetIds.filter((targetId) => targetId !== primaryTargetId),
     primaryDistanceMeters: spatial.primaryDistanceMeters,
     secondaryDistancesMeters: spatial.secondaryDistancesMeters,
+    rule: chainCastRule(castContext),
     validateDistances: input.validateSpatial !== false,
     ignoreTargetLimit,
     rangeOverrideIds,
@@ -1656,6 +1658,7 @@ export function buildSpellAreaResolutionCommand(input = {}) {
   const chainResult = isChainLightning
     ? chainTargeting({
       input: sourceInput,
+      castContext: {...sourceInput.castContext,...session.castContext},
       slotLevel,
       primaryTargetId,
       targetIds,

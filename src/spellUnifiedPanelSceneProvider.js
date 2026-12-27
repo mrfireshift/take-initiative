@@ -13,6 +13,7 @@ import { areaHitsBounds, buildArea, buildCircleArea } from "./aoeGeometryCore.js
 import { currentSceneEpoch, isCurrentSceneEpoch } from "./sceneEpoch.js";
 import {
   CHAIN_LIGHTNING_TARGETING,
+  chainCastRule,
   resolveChainLightningTargeting,
 } from "./chainLightningTargetingCore.js";
 import { resolveSpellSaveTargeting } from "./spellSaveTargetingCore.js";
@@ -76,6 +77,7 @@ import {
   spellTeleportRelativeOffset,
 } from "./spellTeleportCore.js";
 
+import { extendedTargetRange } from "./metamagicRange.js";
 import { spellRangeForCaster } from "./warlockChecks.js";
 
 const META_KEY = `${ID}/meta`;
@@ -516,7 +518,7 @@ async function spellRangeOrigin(obr, geometry, casterId, ids, maximum, spell, it
 
 // The targets a cast cannot reach from its caster. No caster, a token the scene cannot measure or the GM's exception
 // (rangeOverrideIds: the target chosen again after the refusal) stay with the GM.
-async function targetsBeyondCasterRange(obr, { maxMeters, spellId, casterId, targetIds, items = null, rangeOverrideIds = [] }) {
+async function targetsBeyondCasterRange(obr, { maxMeters, spellId, casterId, targetIds, items = null, rangeOverrideIds = [], castContext }) {
   const overridden = new Set(uniqueSceneIds(rangeOverrideIds));
   const ids = uniqueSceneIds(targetIds).filter((id) => !overridden.has(id));
   let maximum = Number(maxMeters);
@@ -526,7 +528,9 @@ async function targetsBeyondCasterRange(obr, { maxMeters, spellId, casterId, tar
     const card = geometry.items?.find(item => item.id === casterId)?.metadata?.[META_KEY]?.initiativeCard;
     maximum = spellRangeForCaster(spellId, maximum, card);
   }
-  const origin = await spellRangeOrigin(obr, geometry, casterId, ids, maximum, getSpellDefinition(spellId), items);
+  const spell=getSpellDefinition(spellId);
+  maximum=extendedTargetRange(spell,maximum,castContext);
+  const origin = await spellRangeOrigin(obr, geometry, casterId, ids, maximum, spell, items);
   return ids.filter((id) => {
     const distance = distanceBetween(origin, id, geometry);
     return Number.isFinite(distance) && distance > maximum + 1e-6;
@@ -538,6 +542,7 @@ export async function validateSpellCasterRange(obr, { contract = null, session =
   const targeting = contract?.presentation?.targeting;
   const invalidTargetIds = await targetsBeyondCasterRange(obr, {
     spellId: contract?.spell?.id,
+    castContext: session?.castContext,
     maxMeters: targeting?.casterRange?.maxMeters
       ?? (targeting?.spatialRules?.mode === "caster-range" ? targeting.spatialRules.maxMeters : null),
     casterId: session?.casterId,
@@ -640,7 +645,8 @@ export async function getSpellAreaSpatialValidation(
       distanceBetween(primaryId, id, geometry),
     ]));
     const origin = !command || command.source?.kind === "cast"
-      ? await spellRangeOrigin(obr, geometry, casterId, [primaryId], CHAIN_LIGHTNING_TARGETING.primaryRangeMeters, spell, items)
+      ? await spellRangeOrigin(obr, geometry, casterId, [primaryId],
+        chainCastRule(command?.spell?.castContext || session.castContext).primaryRangeMeters, spell, items)
       : casterId;
     return {
       primaryDistanceMeters: distanceBetween(origin, primaryId, geometry),
@@ -653,7 +659,8 @@ export async function getSpellAreaSpatialValidation(
     || !!command?.teleport?.spellId;
   if (teleportMode) {
     const teleportRule = getSpellTeleportRule(spell,session?.castContext || command?.spell?.castContext);
-    const maxMeters = Number(contractSpatial?.maxMeters ?? teleportRule?.rangeMeters);
+    const baseMeters=Number(contractSpatial?.maxMeters ?? teleportRule?.rangeMeters);
+    const maxMeters=extendedTargetRange(spell,baseMeters,command?.spell?.castContext || session?.castContext);
     const passengerMaxMeters = Number(
       contractSpatial?.passengerMaxMeters ?? teleportRule?.passengerMaxDistanceMeters,
     );
@@ -812,7 +819,8 @@ export async function getSpellAreaSpatialValidation(
   if (spatial.mode === "caster-range") {
     const exceptions = new Set(uniqueSceneIds(command?.targeting?.rangeOverrideIds || session?.rangeOverrideIds));
     const origin = !command || command.source?.kind === "cast"
-      ? await spellRangeOrigin(obr, geometry, casterId, targetIds.filter(id => !exceptions.has(id)), spatial.maxMeters, spell, items)
+      ? await spellRangeOrigin(obr, geometry, casterId, targetIds.filter(id => !exceptions.has(id)),
+        extendedTargetRange(spell,spatial.maxMeters,command?.spell?.castContext || session?.castContext),spell,items)
       : casterId;
     return {
       casterDistancesMeters: Object.fromEntries(targetIds.map((id) => [
@@ -870,7 +878,7 @@ export async function validateSpellUnifiedTargetSelection(
         targetIds: normalizedTargetIds,
       },
     });
-    const maximum = Number(spatialRules?.maxMeters);
+    const maximum = extendedTargetRange(getSpellDefinition(contract.spell.id),Number(spatialRules?.maxMeters),session?.castContext);
     const overridden = new Set(uniqueSceneIds(session?.rangeOverrideIds));
     const invalidDistanceTargetIds = normalizedTargetIds.filter((targetId) => {
       if (overridden.has(targetId)) return false;
@@ -919,7 +927,7 @@ export async function validateSpellUnifiedTargetSelection(
     secondaryIds: normalizedTargetIds.filter((id) => id !== primaryId),
     primaryDistanceMeters: spatial.primaryDistanceMeters,
     secondaryDistancesMeters: spatial.secondaryDistancesMeters,
-    rule,
+    rule:chainCastRule(session?.castContext,rule),
     ignoreTargetLimit: session?.ignoreTargetLimit === true,
     rangeOverrideIds: session?.rangeOverrideIds,
   });
@@ -1090,10 +1098,10 @@ export async function validateSpellAreaSceneSpatial(
     },
   });
   if (isChainSpatial({ command })) {
-    const rule = {
+    const rule = chainCastRule(command?.spell?.castContext,{
       ...CHAIN_LIGHTNING_TARGETING,
       ...(command?.resolution?.targeting?.rule || {}),
-    };
+    });
     const primaryId = text(command?.targeting?.primaryTargetId);
     const result = resolveChainLightningTargeting({
       spellId: rule.spellId,
@@ -1129,6 +1137,7 @@ export async function validateSpellAreaSceneSpatial(
   // from each other; a zone trigger, an active action or a prepared resolution has no range from the caster to check.
   if (command?.source?.kind === "cast" && targetingRule?.targeting?.spatial?.mode !== "caster-range") {
     const beyond = await targetsBeyondCasterRange(obr, {
+      castContext:command?.spell?.castContext,
       maxMeters: spellTargetRangeMeters(spell),
       spellId: spell?.id,
       casterId: command?.spell?.casterId || caster?.id,
@@ -1141,7 +1150,11 @@ export async function validateSpellAreaSceneSpatial(
   if (!targetingRule) return { valid: true, errors: [] };
   const result = resolveSpellSaveTargeting({
     spellId: spell.id,
-    rule: targetingRule,
+    rule: command?.source?.kind==="cast" && command.spell?.castContext?.distantSpell &&
+      targetingRule.targeting.spatial.mode==="caster-range"
+      ? {...targetingRule,targeting:{...targetingRule.targeting,spatial:{...targetingRule.targeting.spatial,
+        maxMeters:extendedTargetRange(spell,targetingRule.targeting.spatial.maxMeters,command.spell.castContext)}}}
+      : targetingRule,
     slotLevel: command?.spell?.slotLevel,
     targetIds: uniqueSceneIds(targetIds),
     choiceValue: command?.spell?.choiceValue,

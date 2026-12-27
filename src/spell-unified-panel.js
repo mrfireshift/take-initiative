@@ -78,7 +78,9 @@ import { planSpellReactionSpend } from "./spellReactionCore.js";
 import { bardCastPatch } from "./bardCast.js";
 import { authorityCast, voiceAllies, voiceReaction } from "./clericAuthority.js";
 import { ORDER_LAW } from "./clericOptions.js";
-import { mayUseMetamagic, metamagicOffers, metamagicSpend } from "./metamagicCast.js";
+import { chainCastRule } from "./chainLightningTargetingCore.js";
+import { extendedTargetRange } from "./metamagicRange.js";
+import { DISTANT, mayUseMetamagic, metamagicOffers, metamagicSpend } from "./metamagicCast.js";
 import { elderOffer, elderSpend, elderCastBlock } from "./elderCast.js";
 import { readiedHoldName } from "./reactionTrackerCore.js";
 import { isCounterspell } from "./counterspellCore.js";
@@ -603,6 +605,21 @@ export function bootSpellUnifiedPanel(
     state.contract=buildContract(state.contract.spell.id,{...state.session,castContext});
     patchSession({castContext,durationTurns:state.contract.presentation.duration.defaultTurns});
   };
+  let distantPlacementId="", distantStepDestination=null;
+  const metamagicTargets = () => {
+    const {targeting,placement,teleportStep}=state.contract?.presentation || {};
+    if (teleportStep?.destinationRuleId) return {...targeting,stepRange:teleportStep.rangeMeters};
+    const rule=placement?.rules?.[0];
+    return rule?.origin==="point" && rule.range?.unit==="m" && rule.range.value>=1.5 &&
+      ((rule.mode==="area" && !isTeleportSpell(state.contract.spell.id)) || state.contract.spell.id==="dimension-door")
+      ? {...targeting,areaPoint:rule.range.value} : targeting;
+  };
+  const selectedDistant = () => {
+    if (!metamagicChoice) return false;
+    const caster=state.casters.find(c=>c.id===state.session?.casterId);
+    return metamagicOffers(caster,getSpellDefinition(state.contract?.spell?.id),metamagicState,
+      state.session,metamagicTargets()).some(o=>o.value===metamagicChoice && o.id===DISTANT);
+  };
   const decorateSpellSlotControls = (model) => {
     const slot = model?.context?.slot;
     if (!slot) return;
@@ -614,9 +631,9 @@ export function bootSpellUnifiedPanel(
       !!planSpellCastCost({action:meta.initiativeCard.quickActions?.find(a=>a.id===route?.quickActionId && a.spellId===candidateSpell?.id),
         sourceId:caster.id,characterBuild:meta.initiativeCard.characterBuild,resources:meta.classFeatureState?.resources,
         spellLevel:candidateSpell?.level,slotLevel:state.session?.slotLevel,source:state.slotSource,phase:state.session?.phase}).slotLevel;
-    const options=metamagicOffers(caster,candidateSpell,metamagicState,state.session);
+    const options=metamagicOffers(caster,candidateSpell,metamagicState,state.session,metamagicTargets());
     if (!options.some(o=>o.value===metamagicChoice)) metamagicChoice="";
-    if (options.length && !elderChoice) model.context.metamagic={options,value:metamagicChoice,disabled:state.committing};
+    if (options.length && !elderChoice) model.context.metamagic={options,value:metamagicChoice,disabled:state.committing || state.session.placement?.state==="pending",quickened:options.some(o=>o.value===metamagicChoice && o.id.endsWith("-rapido"))};
     const elder=!metamagicChoice && slotSpendApplies() && !state.session?.castContext?.readied && state.session?.phase!=="resolve" &&
       elderOffer(caster,candidateSpell,null,lawSlot);
     if (elder!==elderChoice) elderChoice="";
@@ -806,6 +823,17 @@ export function bootSpellUnifiedPanel(
         return null;
       }
     }
+    if (distantStepDestination && state.session.teleportDestination && spell?.id==="xanathar-passo-del-tuono" &&
+        (distantStepDestination.casterId!==caster?.id || !selectedDistant())) {
+      distantStepDestination=null;
+      patchSession({teleportDestination:null,feedback:{state:"error",message:"Distante non è più disponibile. Scegli una nuova destinazione."}},{clearFeedback:false});
+      return null;
+    }
+    if (distantPlacementId && state.session.placement?.requestId===distantPlacementId && !selectedDistant()) {
+      patchSession({placement:null,targetIds:[],outcomes:{},targetContext:{},
+        feedback:{state:"error",message:"Distante non è più disponibile. Riposiziona l’area."}},{clearFeedback:false});
+      return null;
+    }
     const elderBlock=elderCastBlock(caster,spell,sceneMetadata?.[ID+"/state"]);
     if (elderBlock) {
       patchSession({feedback:{state:"error",message:elderBlock}},{clearFeedback:false});
@@ -815,7 +843,7 @@ export function bootSpellUnifiedPanel(
     if (metamagicChoice) {
       try {
         elderCast=metamagicSpend(caster,spell,sceneMetadata ? sceneMetadata[ID+"/state"] || {} : null,
-          state.session,metamagicChoice,operation.operationId);
+          state.session,metamagicChoice,operation.operationId,metamagicTargets());
       } catch (error) {
         metamagicChoice="";
         patchSession({feedback:{state:"error",message:error.message}},{clearFeedback:false});
@@ -888,13 +916,17 @@ export function bootSpellUnifiedPanel(
   // The session the cast runs with: a Pact Magic slot casts the spell at its own level, as the quick actions do;
   // an innate spell casts with the species trait's DC.
   const sessionAtSpentSlot = (slotSpend) => {
-    const session = Number.isInteger(slotSpend?.slotLevel) && slotSpend.slotLevel !== state.session.slotLevel
+    let session = Number.isInteger(slotSpend?.slotLevel) && slotSpend.slotLevel !== state.session.slotLevel
       ? {
         ...state.session,
         slotLevel: slotSpend.slotLevel,
         castContext: { ...(state.session.castContext || {}), slotLevel: slotSpend.slotLevel },
       }
       : state.session;
+    if (slotSpend?.elderCast?.extendedSpell)
+      session={...session,castContext:{...session.castContext,extendedSpell:true}};
+    if (slotSpend?.elderCast?.distantSpell)
+      session={...session,castContext:{...session.castContext,distantSpell:true}};
     return Number.isInteger(slotSpend?.spellSaveDC)
       ? { ...session, castContext: { ...(session.castContext || {}), spellSaveDC: slotSpend.spellSaveDC } }
       : session;
@@ -933,10 +965,34 @@ export function bootSpellUnifiedPanel(
   const contractWithCasterRange = () => {
     const { contract } = state;
     const targeting = contract?.presentation?.targeting;
-    if (!["eldritch-blast","spare-the-dying"].includes(contract?.spell?.id) || !targeting?.casterRange) return contract;
+    const distantSpell=selectedDistant();
+    if (distantSpell && contract?.presentation?.teleportStep) {
+      const step=contract.presentation.teleportStep;
+      return {...contract,presentation:{...contract.presentation,teleportStep:{...step,rangeMeters:step.rangeMeters*2}}};
+    }
+    if (distantSpell && contract?.spell?.id==="dimension-door") {
+      const {placement,teleport}=contract.presentation;
+      const rangeMeters=teleport.rangeMeters*2;
+      const rules=placement.rules.map(rule=>({...rule,range:{...rule.range,value:rangeMeters},
+        note:"Scegli una destinazione entro "+rangeMeters+" metri. Il DM verifica che lo spazio sia libero."}));
+      return {...contract,presentation:{...contract.presentation,placement:{...placement,rules},teleport:{...teleport,rangeMeters},
+        targeting:{...targeting,spatialRules:{...targeting.spatialRules,maxMeters:rangeMeters}}}};
+    }
+    if (distantSpell && targeting?.spatialRules?.mode==="primary-and-secondary-range") {
+      const spatialRules=chainCastRule({distantSpell},targeting.spatialRules);
+      const primaryTarget={...targeting.primaryTarget,rangeMeters:spatialRules.primaryRangeMeters};
+      return {...contract,presentation:{...contract.presentation,targeting:{...targeting,spatialRules,primaryTarget}}};
+    }
+    if (distantSpell && targeting?.spatialRules?.mode==="caster-range") {
+      const rule=targeting.spatialRules;
+      const maxMeters=extendedTargetRange(getSpellDefinition(contract.spell.id),rule.maxMeters,{distantSpell});
+      return {...contract,presentation:{...contract.presentation,targeting:{...targeting,spatialRules:{...rule,maxMeters}}}};
+    }
+    if ((!distantSpell && !["eldritch-blast","spare-the-dying"].includes(contract?.spell?.id)) || !targeting?.casterRange) return contract;
     const caster = state.casters.find(item => item.id === state.session?.casterId);
     const card = caster?.metadata?.[`${ID}/meta`]?.initiativeCard;
-    const maxMeters = spellRangeForCaster(contract.spell.id, targeting.casterRange.maxMeters, card);
+    const normal = spellRangeForCaster(contract.spell.id, targeting.casterRange.maxMeters, card);
+    const maxMeters = extendedTargetRange(getSpellDefinition(contract.spell.id),normal,{distantSpell});
     return { ...contract, presentation: { ...contract.presentation, targeting: {
       ...targeting, casterRange: { ...targeting.casterRange, maxMeters },
     } } };
@@ -1188,7 +1244,7 @@ export function bootSpellUnifiedPanel(
   );
 
   const targetingSelectionFeedback = (errors = []) => {
-    const spatial = state.contract?.presentation?.targeting?.spatialRules || {};
+    const spatial = contractWithCasterRange()?.presentation?.targeting?.spatialRules || {};
     if (errors.includes("primary-out-of-range")) {
       return `Il bersaglio primario supera la portata di ${spatial.primaryRangeMeters || ""} m. Scegli lo stesso bersaglio di nuovo per ignorarla.`;
     }
@@ -1203,6 +1259,7 @@ export function bootSpellUnifiedPanel(
 
   const validateTargetSelection = async (input) => {
     try {
+      if (selectedDistant()) input={...input,session:{...input.session,castContext:{...input.session?.castContext,distantSpell:true}}};
       return await provider.validateTargetSelection?.(input) || null;
     } catch {
       return null;
@@ -1386,6 +1443,22 @@ export function bootSpellUnifiedPanel(
     if (requestSequence === targetingSelectionSequence && sceneLifecycle.isCurrent(operation) && !alreadyOnMap(nextIds)) {
       await writeSelection(nextIds);
     }
+  };
+
+  const recheckChainPrimary = async () => {
+    const primary=state.session.primaryTargetId;
+    if (!primary || !usesPrimarySecondarySelection()) return;
+    const operation=captureSceneOperation("spell-panel-chain-distance");
+    const session=state.session;
+    const sequence=++targetingSelectionSequence;
+    const result=await validateTargetSelection({contract:state.contract,session,targetIds:session.targetIds});
+    if (!sceneLifecycle.isCurrent(operation) || destroyed || sequence!==targetingSelectionSequence || state.session.primaryTargetId!==primary ||
+        selectedDistant() || !result?.errors?.includes("primary-out-of-range")) return;
+    provider.clearTargetingReference?.();
+    patchSession({targetIds:[],primaryTargetId:"",outcomes:{},targetContext:{},
+      rangeRefusedIds:uniqueIds([...(session.rangeRefusedIds || []),primary]),
+      feedback:{state:"error",message:targetingSelectionFeedback(result.errors)}},{clearFeedback:false});
+    await writeSelection([]);
   };
 
   const applyTeleportPassengerSelection = async (ids) => {
@@ -2133,7 +2206,8 @@ export function bootSpellUnifiedPanel(
   // tool keeps it within the rule's range; free space and sight stay the GM's.
   let teleportStepRequestId = "";
   const pickTeleportStepDestination = async () => {
-    const step = state.contract?.presentation?.teleportStep;
+    const step = contractWithCasterRange()?.presentation?.teleportStep;
+    const extended=selectedDistant();
     const casterId = String(state.session?.casterId || "").trim();
     if (!step?.destinationRuleId || !casterId || state.committing || teleportStepRequestId) return;
     const operation = captureSceneOperation("spell-panel-teleport-step");
@@ -2156,6 +2230,7 @@ export function bootSpellUnifiedPanel(
           phase: state.session.phase,
           spellId: state.contract?.spell?.id || "",
           slotLevel: state.session.slotLevel,
+          ...(extended ? {distantRangeMeters:step.rangeMeters} : {}),
           pointSelection: true,
           autoConfirmPoint: true,
           directPointSelection: true,
@@ -2171,9 +2246,11 @@ export function bootSpellUnifiedPanel(
       if (teleportStepRequestId === requestId) teleportStepRequestId = "";
     }
     if (destroyed || !sceneLifecycle.isCurrent(operation)) return;
-    const destination = result?.status === "confirmed"
+    if (casterId!==state.session?.casterId || step.spellId!==state.contract?.spell?.id) return;
+    const destination = result?.status === "confirmed" && (!extended || selectedDistant())
       ? spellTeleportDestinationPosition(result.preview)
       : null;
+    if (destination) distantStepDestination=extended ? {casterId} : null;
     patchSession(destination
       ? { teleportDestination: destination, feedback: { state: "success", message: "Destinazione scelta." } }
       : {
@@ -2266,6 +2343,9 @@ export function bootSpellUnifiedPanel(
     try {
       if (!manualTargetSelection) await writeSelection(retainedTargetIds);
       if (!sceneLifecycle.isCurrent(operation)) return;
+      const areaPoint=metamagicTargets()?.areaPoint;
+      const distantMeters=areaPoint && selectedDistant()
+        ? extendedTargetRange(getSpellDefinition(state.contract.spell.id),areaPoint,{distantSpell:true}) : null;
       const result = await requestSpellAreaPlacement({
         requestId,
         ruleId: descriptor.ruleId,
@@ -2275,6 +2355,7 @@ export function bootSpellUnifiedPanel(
           phase: state.session.phase,
           spellId: state.contract?.spell?.id || "",
           slotLevel: state.session.slotLevel,
+          ...(distantMeters ? { distantRangeMeters:distantMeters } : {}),
           ...(preparedHitArea ? { anchorTargetId: primaryTargetId } : {}),
         },
       }, {
@@ -2300,6 +2381,7 @@ export function bootSpellUnifiedPanel(
       const rawError = String(result?.error || "").trim();
       const errorMessage = AREA_FEEDBACK_MESSAGES[rawError]
         || (rawError.includes(" ") ? rawError : "Posizionamento dell'area non riuscito.");
+      distantPlacementId=confirmed && distantMeters ? requestId : "";
       const placement = {
         ...placementIdentity(requestId, status),
         ...result,
@@ -4300,9 +4382,25 @@ export function bootSpellUnifiedPanel(
     },
     onMetamagic: value=>{
       if (state.committing || commitPreparing || elderChoice) return;
+      if (state.session.placement?.state==="pending") return;
+      const wasDistant=selectedDistant();
       metamagicChoice=value;
+      if (distantStepDestination && state.session.teleportDestination && !selectedDistant()) {
+        distantStepDestination=null;
+        patchSession({teleportDestination:null});
+        return;
+      }
+      if (distantPlacementId && distantPlacementId===state.session.placement?.requestId && !selectedDistant()) {
+        distantPlacementId="";
+        patchSession({placement:null,targetIds:[],primaryTargetId:"",outcomes:{},targetContext:{}});
+        return;
+      }
       state.revision+=1;
       render();
+      if (wasDistant && !selectedDistant()) {
+        if (usesPrimarySecondarySelection()) void recheckChainPrimary();
+        else void enforceCasterRange();
+      }
     },
     onElderCast: offer=>{
       if (state.committing || commitPreparing) return;

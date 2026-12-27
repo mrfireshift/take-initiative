@@ -96,7 +96,7 @@ export function renderWorkflowContextBar(documentRef, model, callbacks = {}) {
       options:[{value:"",label:"Nessuna"},...options]});
     input.addEventListener("change",()=>callbacks.onMetamagic?.(input.value));
     grid.append(createField(documentRef,{id:input.id,label:"Metamagia",control:input,
-      hint:value?"Azione bonus · nello stesso turno, solo altri trucchetti da un’azione.":""}));
+      hint:context.metamagic.quickened?"Azione bonus · nello stesso turno, solo altri trucchetti da un’azione.":""}));
   }
   if (context.elder) {
     const {offer,checked,disabled}=context.elder;

@@ -4400,8 +4400,16 @@ export function spellZoneChoiceIsInstant(rule, ruleChoice = "") {
 }
 
 export function getSpellAreaRuleForPlacement(ruleId, ruleChoice = "", castContext = null) {
-  const rule = getSpellAreaRuleById(ruleId);
+  let rule = getSpellAreaRuleById(ruleId);
   if (!rule) return null;
+  // The range circle and every point of the cast share this local rule. Keep the shape and zone intact.
+  if (castContext?.distantRangeMeters && castContext.phase==="cast" && castContext.spellId===rule.spellId &&
+      rule.placement?.origin==="point" && rule.placement.range?.unit==="m" &&
+      rule.placement.range.value>=1.5 && (!isTeleportSpell(rule.spellId) || rule.spellId==="dimension-door")) {
+    const range={...rule.placement.range,value:castContext.distantRangeMeters};
+    if (range.value===rule.placement.range.value*2 || (rule.placement.range.value===1.5 && range.value===9))
+      rule=deepFreeze({...rule,placement:{...rule.placement,range}});
+  }
   const choiceId = String(ruleChoice || "").trim();
   const choice = rule?.placementChoices?.find((entry) => entry.id === choiceId);
   const choiceRule = choice

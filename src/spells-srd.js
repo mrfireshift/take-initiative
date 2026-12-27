@@ -2511,12 +2511,21 @@ function durationTurnsForSlot(spell, castContext = {}) {
 
 export function getSpellDurationTurns(value, castContext = {}) {
   const spell = value && typeof value === "object" ? value : getSpellDefinition(value);
-  return durationTurnsForSlot(spell, castContext)
+  const turns=durationTurnsForSlot(spell, castContext)
     ?? (Number.isFinite(Number(spell?.defaultTurns)) && Number(spell.defaultTurns) > 0
       ? Math.floor(Number(spell.defaultTurns))
       : null)
     ?? durationToRounds(spell?.duration)
     ?? null;
+  return castContext?.extendedSpell ? extendedSpellTurns(spell,turns,castContext) ?? turns : turns;
+}
+
+// Some instantaneous spells track a secondary effect. Its lifetime is not the duration of the spell.
+export function extendedSpellTurns(spell,turns,castContext = {}) {
+  if (Number(spell?.durationBySlot?.manualFromSlot) <= Number(castContext?.slotLevel)) return null;
+  if (!Number.isInteger(turns) || turns<10 || turns>=14400 ||
+      !/\b(?:minutes?|hours?|minut[oi]|or[ae]|rounds?)\b/i.test(spell?.duration || "")) return null;
+  return Math.min(14400,turns*2);
 }
 
 const RAW_SPELLS = Array.isArray(catalogData?.spells) ? catalogData.spells : [];
@@ -2551,9 +2560,9 @@ if (MISSING_ITALIAN_NAMES.length) {
 // 7th-level slot; Geas: until dispelled with a 9th-level one).
 function effectForCastDuration(effect, spell, castContext = {}) {
   const rule = spell?.durationBySlot;
-  if (!rule || effect?.expiry?.mode !== "rounds" || Number(effect.expiry.remaining) !== Number(spell?.defaultTurns)) return effect;
-  if (Number(rule.manualFromSlot) <= Math.floor(Number(castContext?.slotLevel))) return { ...effect, expiry: { mode: "manual" } };
-  const turns = durationTurnsForSlot(spell, castContext);
+  if ((!rule && !castContext?.extendedSpell) || effect?.expiry?.mode !== "rounds" || Number(effect.expiry.remaining) !== Number(spell?.defaultTurns)) return effect;
+  if (Number(rule?.manualFromSlot) <= Math.floor(Number(castContext?.slotLevel))) return { ...effect, expiry: { mode: "manual" } };
+  const turns = getSpellDurationTurns(spell, castContext);
   return turns ? { ...effect, expiry: { ...effect.expiry, remaining: turns } } : effect;
 }
 
@@ -2914,6 +2923,8 @@ export function getSpellChoiceTiming(value, choiceValue = "", castContext = {}) 
       : baseLevel;
     timing.defaultTurns = slotLevel >= 5 ? 14400 : slotLevel >= 3 ? 4800 : 600;
   }
+  if (castContext?.extendedSpell && timing.defaultTurns)
+    timing.defaultTurns=extendedSpellTurns(spell,timing.defaultTurns,castContext) ?? timing.defaultTurns;
   return Object.keys(timing).length ? timing : null;
 }
 
