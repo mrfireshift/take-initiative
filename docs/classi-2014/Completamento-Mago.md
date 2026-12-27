@@ -179,6 +179,14 @@ La stessa [regola dell’Interdizione](https://www.dndbeyond.com/sources/dnd/sac
 
 [Prove di colpi a segno, critici, colpi mancati e Annulla](../../test/wizardWardActive.test.js) e [due bersagli di Freccia Folgorante](../../test/lightningArrowDirectHit.test.js). Superati 1.762 test mirati, due saltati per testi privati assenti. Entrambe le build riuscite. Nel VTT 14 verifiche prima e 14 dopo. Con 8 PF di Interdizione e resistenza alla forza, i tiri 5 e 13 consumano prima 5 e poi 3 PF di protezione. Restano 10 danni, ridotti a 5. Il Mago passa da 18 a 13 PF e Annulla ripristina 18 PF e 8 di protezione.
 
+## MG4b11 · Vincolo di Interdizione
+
+Il [Vincolo di Interdizione](https://www.dndbeyond.com/spells/2296-warding-bond) trasferisce al lanciatore il danno subito dal protetto. Se il lanciatore è un Abiuratore, usa la sua riserva prima dei PF temporanei. Il danno diretto ha la precedenza. Più protetti dello stesso lanciatore condividono il saldo. L’anteprima di Effetti mostra la variazione della riserva nella riga del Vincolo. Un attacco che il protetto ha assorbito interamente non produce trasferimenti.
+
+Il pannello degli incantesimi calcola i trasferimenti per i danni di propria competenza. Quando la riserva comporta una scrittura coordinata dei PF, il coordinatore riconosce i trasferimenti già applicati. Se invece i PF sono condivisi è il coordinatore a determinarli. [Verifiche](../../test/reactionHpIntegration.test.js) di assorbimento completo e parziale, doppio protetto, Interdizione alla Morte, riserva cambiata e Annulla.
+
+Superati 1.896 controlli mirati, 20 prove di integrazione dopo il caso del protetto completamente schermato ed entrambe le build. Nel VTT 18 verifiche prima e 23 dopo. Con 18 PF, 3 PF temporanei e 8 di Interdizione, per 13 danni al protetto il lanciatore rimane a 16 PF. Con 5 danni mantiene tutti i PF, inclusi quelli temporanei, e conserva 3 di Interdizione. Un solo Annulla ripristina entrambe le creature.
+
 ## Piano
 
 | Lotto | Consegna e criterio di verifica |
@@ -187,7 +195,7 @@ La stessa [regola dell’Interdizione](https://www.dndbeyond.com/sources/dnd/sac
 | MG1 | Recupero Arcano verificato nella scheda e nel riposo di gruppo. Il contatore non si spende dalla console Attacchi. |
 | MG2 | Libro e rituali verificati in MG2a, Formule per Trucchetti in MG2b, Maestria e Incantesimi Personali in MG2c, compresi multiclasse, reazioni e riposi. |
 | MG3 | Portento, Portento Superiore e Terzo Occhio verificati in MG3a. Divinazione Esperta verificata in MG3b. |
-| MG4 | Abiurazione Migliorata verificata in MG4a. Creazione, ricarica e riposo verificati in MG4b. Assorbimento nella console Effetti verificato in MG4b2. Attacchi singoli e aree della console Attacchi verificati in MG4b3. Console Boss verificata in MG4b4. Dardo Incantato verificato in MG4b5. Danni ordinari del pannello verificati in MG4b6. Colpo ed esplosione verificati in MG4b7. Spruzzo Prismatico verificato in MG4b8. Muro Prismatico verificato in MG4b9. Attacchi ripetuti, azioni degli incantesimi attivi e punizioni verificati in MG4b10. Restano i danni trasferiti, gli effetti successivi, Interdizione Proiettata e Resistenza agli Incantesimi. Provare assorbimento, eccedenza, alleato, concentrazione e annullamento senza alterare la sincronizzazione dei PF. |
+| MG4 | Abiurazione Migliorata verificata in MG4a. Creazione, ricarica e riposo verificati in MG4b. Assorbimento nella console Effetti verificato in MG4b2. Attacchi singoli e aree della console Attacchi verificati in MG4b3. Console Boss verificata in MG4b4. Dardo Incantato verificato in MG4b5. Danni ordinari del pannello verificati in MG4b6. Colpo ed esplosione verificati in MG4b7. Spruzzo Prismatico verificato in MG4b8. Muro Prismatico verificato in MG4b9. Attacchi ripetuti, azioni degli incantesimi attivi e punizioni verificati in MG4b10. Vincolo di Interdizione verificato in MG4b11. Restano le reazioni di trasferimento, gli effetti successivi, Interdizione Proiettata e Resistenza agli Incantesimi. Provare assorbimento, eccedenza, alleato, concentrazione e annullamento senza alterare la sincronizzazione dei PF. |
 | MG5 | Invocazione ed Evocazione. Verificare aree con alleati, danni ripetuti, spostamenti ed evocati. |
 | MG6 | Ammaliamento e Illusione. Verificare bersagli, reazioni e conclusione degli stati. |
 | MG7 | Negromanzia e Trasmutazione. Verificare limiti per turno, creature e portatore della pietra. |

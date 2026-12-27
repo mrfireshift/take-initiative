@@ -1,3 +1,6 @@
+import { wardState } from "./wizardWard.js";
+import { WARD_HP } from "./wizardOptions.js";
+import { wardedDamage } from "./wizardWardDamage.js";
 import { ID } from "./constants.js";
 import { calculateQuickHPChange, quickHPStateOf } from "./quickHpCore.js";
 
@@ -67,22 +70,38 @@ export function wardingBondEnd(caster, hpAfter, items) {
     record: { id: caster.id, kind: "warding-bond", text: "Vincolo di interdizione: a 0 PF, il vincolo termina" } };
 }
 
+// A direct hit has first claim on the caster's ward. Keep the original operation's
+// preconditions when a bond uses more of that same pool in this command.
+export function priorWardBalances(operations,itemsById) {
+  const balances=new Map();
+  for (const op of operations) {
+    if (op?.type!=="class-feature:adjust-resource" || op.pool?.id!==WARD_HP ||
+        !Object.hasOwn(op,"expectedWard") || !Number.isFinite(op.adjustment?.current)) continue;
+    const ward=wardState(itemsById.get(op.sourceId));
+    if (ward) balances.set(op.sourceId,{ward,after:op.adjustment.current,operation:op});
+  }
+  return balances;
+}
+
 // The damage the warded creatures of these writes take, mirrored on their casters.
 // writes: [{ itemId, damage }]; hpById, tempHpById: the HP and temporary hit points of the casters before (or after
 // other writes of the same command). The caster's temporary hit points take the damage first (CAP-TEMP).
 // Returns the casters' writes ({ itemId, hp, hpMax, tempHp, damage, sources }).
-export function planWardingBondDamage({ writes = [], itemsById = new Map(), hpById = new Map(), tempHpById = new Map() } = {}) {
+export function planWardingBondDamage({ wards = new Map(), writes = [], itemsById = new Map(), hpById = new Map(), tempHpById = new Map() } = {}) {
   const casterWrites = new Map();
   const notes = [];
   const records = [];
   for (const write of Array.isArray(writes) ? writes : []) {
-    const damage = integer(write?.damage);
+    const incoming = integer(write?.damage);
     const target = itemsById.get(String(write?.itemId || ""));
-    const bond = damage > 0 ? wardingBondPill(target) : null;
+    const bond = incoming > 0 ? wardingBondPill(target) : null;
     const casterId = String(bond?.sourceId || "");
     const caster = casterId && casterId !== target?.id ? itemsById.get(casterId) : null;
     const casterMeta = caster?.metadata?.[META_KEY] || {};
     if (!bond || !caster || !Object.hasOwn(casterMeta, "hp") || !Object.hasOwn(casterMeta, "hpMax")) continue;
+    const result=wardedDamage(wards,caster,[{id:"bond"}],{bond:incoming},"full",null);
+    const damage=result?.inputs.bond ?? incoming;
+    const absorbed=incoming-damage;
     const previous = casterWrites.get(casterId);
     const state = quickHPStateOf(casterMeta);
     const hpBefore = previous ? previous.hp : hpById.has(casterId) ? integer(hpById.get(casterId)) : state.hp;
@@ -97,6 +116,14 @@ export function planWardingBondDamage({ writes = [], itemsById = new Map(), hpBy
       damage: (previous?.damage || 0) + damage,
       sources: [...(previous?.sources || []), target.id],
     });
+    if (absorbed) {
+      const after=wards.get(casterId).after;
+      const text=`Interdizione Arcana ${after+absorbed} → ${after} PF · ${damage} danni`;
+      notes.push(`Vincolo con ${target.name || "il protetto"} · ${caster.name || "lanciatore"} · ${text}`);
+      records.push({id:casterId,protectedId:target.id,kind:"warding-bond",
+        text:`Vincolo con ${target.name || "il protetto"} · ${text}`});
+      continue;
+    }
     notes.push(`Vincolo di interdizione: ${caster.name || "il caster"} subisce ${damage} danni con ${target.name || "il protetto"}.`);
     records.push({ id: casterId, protectedId: target.id, kind: "warding-bond",
       text: `Vincolo di interdizione: ${damage} danni con ${target.name || "il protetto"}` });
@@ -125,7 +152,8 @@ export function previewReactionHp({ entries = [], items = [] } = {}) {
     const damage = change.mode === "damage" ? integer(change.requested) : 0;
     if (damage > 0) writes.push({ itemId: item.id, damage });
   }
-  const bond = planWardingBondDamage({ writes, itemsById, hpById, tempHpById });
+  const wards=priorWardBalances((Array.isArray(entries)?entries:[]).map(entry=>entry.change?.ward?.operation),itemsById);
+  const bond = planWardingBondDamage({ writes, itemsById, hpById, tempHpById, wards });
   for (const write of bond.writes) {
     results.set(write.itemId, { hp: write.hp, tempHp: write.tempHp, bondDamage: write.damage, ward: false });
   }

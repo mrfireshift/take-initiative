@@ -75,7 +75,7 @@ import { BEYOND, beyondDeath } from "./zealot.js";
 import { DEATH_SAVES_FIELD, deathDeferred, deathSaveConditionOperation, planDeathSaveHpChange } from "./deathSaveCore.js";
 import { askFortitude, fortitudeResult } from "./druidFortitude.js";
 import { fungalZombie } from "./druidOptions.js";
-import { planDeathWard, planWardingBondDamage, wardingBondEnd } from "./reactionHpCore.js";
+import { planDeathWard, planWardingBondDamage, priorWardBalances, wardingBondEnd } from "./reactionHpCore.js";
 import {
   quickHPStateOf,
   quickHPTempHpChangeMode,
@@ -1020,7 +1020,7 @@ function withWardingBondWrites(operations, itemsById) {
   const hpById = new Map();
   const tempHpById = new Map();
   for (const operation of operations) {
-    if (operation?.type !== "hp:set") continue;
+    if (operation?.type !== "hp:set" || operation.bondResolved) continue;
     for (const update of operation.updates || []) {
       const item = itemsById.get(update.itemId);
       if (!item || !Number.isFinite(update.hp)) continue;
@@ -1034,10 +1034,17 @@ function withWardingBondWrites(operations, itemsById) {
       }
     }
   }
-  const bond = planWardingBondDamage({ writes, itemsById, hpById, tempHpById });
+  if (!writes.length) return {operations,records:[]};
+  const prior=priorWardBalances(operations,itemsById);
+  const wards=new Map(prior);
+  const bond = planWardingBondDamage({ writes, itemsById, hpById, tempHpById, wards });
   if (!bond.writes.length) return { operations, records: [] };
-  const pending = new Map(bond.writes.map((write) => [write.itemId, write]));
+  const pending = new Map(bond.writes.filter(write=>write.damage>0).map((write) => [write.itemId, write]));
   const next = operations.map((operation) => {
+    const direct=prior.get(operation?.sourceId);
+    if (direct && direct.operation===operation && wards.get(operation.sourceId)!==direct) {
+      return {...operation,adjustment:{...operation.adjustment,current:wards.get(operation.sourceId).after}};
+    }
     if (operation?.type !== "hp:set") return operation;
     return { ...operation, updates: (operation.updates || []).map((update) => {
       const write = pending.get(update.itemId);
@@ -1053,6 +1060,7 @@ function withWardingBondWrites(operations, itemsById) {
       ] };
     }) };
   });
+  for (const [id,entry] of wards) if (!prior.has(id)) next.push(entry.operation);
   const added = [...pending.values()].map((write) => {
     const meta = itemsById.get(write.itemId)?.metadata?.[META_KEY] || {};
     return { itemId: write.itemId, hp: write.hp, hpMax: write.hpMax, tempHp: write.tempHp,

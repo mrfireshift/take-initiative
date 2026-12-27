@@ -381,6 +381,95 @@ test("the console's reaction preview matches the coordinator: Warding Bond, then
   assert.deepEqual([meta("hero").hp, meta(CASTER).hp], [31, 1]);
 });
 
+const arcanePool="mago-interdizione-arcana-pf";
+const abjurer=current=>({
+  initiativeCard:{characterBuild:[{classId:"mago",subclassId:"mago-scuola-di-abiurazione",level:9},{classId:"chierico",level:4}],
+    abilityModifiers:{int:4}},
+  classFeatureState:{resources:{[arcanePool]:{current,maximum:22}}}});
+const linkedState=()=>[meta(CASTER).hp,meta(CASTER).tempHp||0,meta(CASTER).classFeatureState.resources[arcanePool].current,meta("hero").hp];
+
+for (const [amount,remaining] of [[5,[18,3,3,35]],[13,[16,0,0,27]]]) {
+  test("MG4b11 · il Vincolo usa la riserva prima dei PF temporanei, anteprima e Annulla "+amount,async()=>{
+    const {previewReactionHp}=await import("../src/reactionHpCore.js");
+    const {calculateQuickHPChange}=await import("../src/quickHpCore.js");
+    await resetScene([token(CASTER,18,30,{tempHp:3,...abjurer(8)}),token("hero",40,40,bond("hero"))]);
+    const change=calculateQuickHPChange({value:amount,hp:40,hpMax:40});
+    const preview=previewReactionHp({entries:[{item:sceneState.items.find(t=>t.id==="hero"),change}],items:sceneState.items});
+    const caster=preview.byId.get(CASTER);
+    assert.deepEqual([caster.hp,caster.tempHp,caster.bondDamage],[remaining[0],remaining[1],Math.max(0,amount-8)]);
+    assert.ok(preview.notes.some(note=>note.includes("Interdizione Arcana")));
+    await damage("hero",amount);
+    assert.deepEqual(linkedState(),remaining);
+    assert.ok((await history.getHistoryEntries()).at(-1).payload.reactions.some(rec=>rec.text.includes("Interdizione Arcana")));
+    await undoLast();
+    assert.deepEqual(linkedState(),[18,3,8,40]);
+  });
+}
+
+test("MG4b11 · danno diretto e due protetti dividono una sola Interdizione",async()=>{
+  const {quickWardChange}=await import("../src/wizardWardDamage.js");
+  const {previewReactionHp}=await import("../src/reactionHpCore.js");
+  await resetScene([token(CASTER,18,30,abjurer(8)),token("hero",40,40,bond("hero")),token("ally",40,40,bond("ally"))]);
+  const entries=sceneState.items.map(item=>({item,change:quickWardChange(item,{value:4,mode:"damage",factor:"full",hp:meta(item.id).hp,hpMax:meta(item.id).hpMax})}));
+  const preview=previewReactionHp({entries,items:sceneState.items});
+  assert.equal(preview.byId.get(CASTER).hp,14);
+  const updates=entries.filter(e=>e.item.id!==CASTER).map(({item,change})=>({itemId:item.id,hp:change.afterHP,hpMax:40,
+    hpIntent:{mode:"damage",amount:4,eventId:item.id}}));
+  const result=await clientEffects.runEffectsMutation([entries.find(e=>e.item.id===CASTER).change.ward.operation,{type:"hp:set",updates}],
+    {kind:"hp",label:"Danno",targetIds:[CASTER,"hero","ally"],history:{kind:"hp",label:"Vincolo"}});
+  clientEffects.requireAppliedEffectsMutation(result);
+  await convergeDeferredEffectsHistory();
+  assert.deepEqual(linkedState(),[14,0,0,36]);
+  assert.equal(meta("ally").hp,36);
+  await undoLast();
+  assert.deepEqual(linkedState(),[18,0,8,40]);
+  assert.equal(meta("ally").hp,40);
+});
+
+for (const own of [0,4]) test("MG4b11 · Disintegrazione e Vincolo, il danno si trasferisce una volta sola, protezione del bersaglio "+own,async()=>{
+  await resetScene([token("wizard",30,30),token(CASTER,18,30,abjurer(5)),
+    token("hero",40,40,{...bond("hero"),...(own?abjurer(own):{})})]);
+  await castOn("disintegrate",6,"hero",{amount:13,outcome:"failed"});
+  assert.deepEqual(linkedState(),[10+own,0,0,27+own]);
+  if (own) assert.equal(meta("hero").classFeatureState.resources[arcanePool].current,0);
+  await undoLast();
+  assert.deepEqual(linkedState(),[18,0,5,40]);
+  if (own) assert.equal(meta("hero").classFeatureState.resources[arcanePool].current,own);
+});
+
+test("MG4b11 · un protetto che assorbe tutto non consuma la riserva del lanciatore",async()=>{
+  await resetScene([token("wizard",30,30),token(CASTER,18,30,abjurer(8)),
+    token("hero",40,40,{...bond("hero"),...abjurer(12)})]);
+  await castOn("disintegrate",6,"hero",{amount:10,outcome:"failed"});
+  assert.deepEqual(linkedState(),[18,0,8,40]);
+  assert.equal(meta("hero").classFeatureState.resources[arcanePool].current,2);
+  await undoLast();
+  assert.equal(meta("hero").classFeatureState.resources[arcanePool].current,12);
+});
+
+test("MG4b11 · il solo Vincolo consuma la riserva del lanciatore fuori area e Annulla la ripristina",async()=>{
+  await resetScene([token("wizard",30,30),token(CASTER,1,30,{...abjurer(8),...ward(CASTER)}),
+    token("hero",40,40,bond("hero"))]);
+  await castOn("disintegrate",6,"hero",{amount:5,outcome:"failed"});
+  assert.deepEqual(linkedState(),[1,0,3,35]);
+  assert.deepEqual(pills(CASTER),["Interdizione alla morte"]);
+  assert.deepEqual(pills("hero"),["Vincolo di interdizione"]);
+  await undoLast();
+  assert.deepEqual(linkedState(),[1,0,8,40]);
+});
+
+test("MG4b11 · il Vincolo conserva il controllo della riserva del colpo diretto",async()=>{
+  const {quickWardChange}=await import("../src/wizardWardDamage.js");
+  await resetScene([token(CASTER,18,30,abjurer(8)),token("hero",40,40,bond("hero"))]);
+  const change=quickWardChange(sceneState.items.find(t=>t.id===CASTER),{mode:"damage",factor:"full",value:4,hp:18,hpMax:30});
+  meta(CASTER).classFeatureState.resources[arcanePool].current=6;
+  const result=await clientEffects.runEffectsMutation([change.ward.operation,{type:"hp:set",updates:[
+    {itemId:"hero",hp:33,hpMax:40,hpIntent:{mode:"damage",amount:7,eventId:"attack"}}]}],
+    {kind:"hp",label:"Danno",targetIds:[CASTER,"hero"],history:{kind:"hp",label:"Vincolo"}});
+  assert.equal(result.status,"conflict");
+  assert.deepEqual(linkedState(),[18,0,6,40]);
+});
+
 test("MG4b6 · Disintegrazione verifica i PF residui senza consumare due volte l’Interdizione",async()=>{
   const pool="mago-interdizione-arcana-pf";
   const mage=current=>token("mage",10,40,{attitude:"pc",...ward("mage"),

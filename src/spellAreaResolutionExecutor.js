@@ -811,13 +811,14 @@ function applyAreaTransformationReverts(entries) {
 
 // CAP-REACTION, lotto 2 (reactionHpCore.js), on the HP this command writes itself: Warding Bond's damage on the
 // caster (its own entry, or on top of it) and Death Ward (1 HP instead of 0, or no death), with their pills removed.
-async function applyAreaReactionHp(entries, allItems, wardedIds, spell, command, ask) {
+async function applyAreaReactionHp(entries, allItems, wardedIds, spell, command, ask, wards) {
   const operations = [];
   const notes = [];
   // Lot U3b: the same reasons, one per creature, for the History's payload.reactions and the combat log.
   const records = [];
   const itemsById = new Map((Array.isArray(allItems) ? allItems : []).filter((item) => item?.id).map((item) => [item.id, item]));
   const bond = planWardingBondDamage({
+    wards,
     writes: entries.map((entry) => ({ itemId: entry.item.id,
       damage: entry.change.mode === QUICK_HP_MODES.DAMAGE && entry.change.withoutDamage !== true ? entry.change.requested : 0 })),
     itemsById,
@@ -825,6 +826,7 @@ async function applyAreaReactionHp(entries, allItems, wardedIds, spell, command,
     tempHpById: new Map(entries.map((entry) => [entry.item.id, entry.change.afterTempHp])),
   });
   for (const write of bond.writes) {
+    if (!write.damage) continue;
     const entry = entries.find((candidate) => candidate.item.id === write.itemId);
     if (entry) {
       const absorbed = Math.max(0, entry.change.afterTempHp - write.tempHp);
@@ -2717,8 +2719,6 @@ async function buildPlan(command, runtime) {
     if (returned?.damage && !returned.manual) returnedDamage+=returned.damage;
   }
   if (cast.outcomes?.attacks) command=cast;
-  effectOperations.push(...wardOperations(wards));
-  effectSubjectIds.push(...wards.keys());
   if (returnedDamage) {
     const meta=itemMeta(caster);
     const prior=entries.find(e=>e.item.id===caster.id);
@@ -2808,9 +2808,12 @@ async function buildPlan(command, runtime) {
   // With shared HP or a teleport the HP go through the coordinator, which applies the death saves, Death Ward and
   // Warding Bond itself.
   const reactionHp = !sharedHpPreview.groups.length && !isTeleportSpell(spell.id)
-    ? await applyAreaReactionHp(entries, allItems, hpBranch?.wardedIds || new Set(), spell, command, runtime.askFortitude)
+    ? await applyAreaReactionHp(entries, allItems, hpBranch?.wardedIds || new Set(), spell, command, runtime.askFortitude, wards)
     : { operations: [], notes: [], records: [] };
   if (!reactionHp) return {valid:false,errors:[{code:"fortitude-cancelled",message:"Tempra dei Non Morti annullata."}]};
+  // Transfers and direct hits spend one balance. Publish it only after both are known.
+  effectOperations.push(...wardOperations(wards));
+  effectSubjectIds.push(...wards.keys());
   effectOperations.push(...reactionHp.operations);
   for (const operation of reactionHp.operations) {
     if (operation.type === "condition:remove-instances") {
@@ -3693,7 +3696,11 @@ export async function executeSpellAreaResolution(
           if (!runtime.isCurrent(sceneEpoch)) throw new Error("scene-epoch-stale-after-hp-commit");
         }
         const operations = [
-          ...(coordinatedHP && entries.length ? [{ type: "hp:set", updates: entries.map(entry => ({
+          ...(coordinatedHP && entries.length ? [{ type: "hp:set",
+            // With shared HP the coordinator alone plans the transfer. Otherwise
+            // applyAreaReactionHp already included it in these same HP values.
+            ...(!plan.sharedHpPreview.groups.length ? {bondResolved:true} : {}),
+            updates: entries.map(entry => ({
             itemId: entry.item.id, hp: entry.change.afterHP, hpMax: entry.change.hpMax, tempHp: entry.change.afterTempHp,
             hpIntents: sharedHpIntents(entry, command.commandId || runtime.operationId || plan.spellInstanceId),
             ...(plan.wardDamage ? {expectedHP:entry.change.hp,expectedHPMax:entry.change.hpMax} : {}),
