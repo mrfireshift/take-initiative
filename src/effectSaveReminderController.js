@@ -1,5 +1,6 @@
 import OBR from "@owlbear-rodeo/sdk";
 import { endsInside } from "./ghostTerrain.js";
+import { inUmbralForm } from "./sorcererOptions.js";
 import { ghostWalking } from "./phantom.js";
 import {
   EFFECT_SAVE_REMINDER_NOTICE_CHANNEL,
@@ -144,10 +145,10 @@ async function reconcileEffectSaveReminders(
     : "";
   let insideObstacle=null;
   if (previousState && initiativeState && reachedPastMark &&
-      items.some(item=>ghostWalking(item?.metadata?.[ID+"/meta"]))) {
+      items.some(item=>ghostWalking(item?.metadata?.[ID+"/meta"]) || inUmbralForm(item?.metadata?.[ID+"/meta"]))) {
     try {
       const [{readAbsoluteElevation},dpi]=await Promise.all([import("./distance3d.js"),OBR.scene.grid.getDpi()]);
-      if (dpi>0) insideObstacle=item=>endsInside(items,item,dpi,readAbsoluteElevation);
+      if (dpi>0) insideObstacle=(item,objectsOnly)=>endsInside(items,item,dpi,readAbsoluteElevation,objectsOnly);
     } catch (error) { console.warn("Cammino Fantasma · griglia non disponibile",error); }
     if (!isCurrentReconcile(sceneEpoch,reconcileRevision)) return;
   }

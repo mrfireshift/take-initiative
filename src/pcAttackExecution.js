@@ -38,7 +38,7 @@ import { mockeryFacts } from "./mockeryFacts.js";
 import { featureScores, strikesOnCue } from "./featureScores.js";
 import { directionFor } from "./spellDirection.js";
 import { appendVengeance, appendHitRetaliations, hitRetaliationVisuals, appendGuardianDamage } from "./ancestralVengeance.js";
-import { pcAttackBreathAction, pcAttackResolvedAction, pcAttackOutcomesFor } from "./pcAttackCore.js";
+import { houndPackAdvantage, pcAttackBreathAction, pcAttackResolvedAction, pcAttackOutcomesFor } from "./pcAttackCore.js";
 import { PC_ATTACK_BREATH_PREFIX } from "./pcAttackBreathId.js";
 import { getInitiativeCard, saveInitiativeCard } from "./initiativeCards.js";
 import { findQuickAction } from "./quickActionsCore.js";
@@ -321,6 +321,13 @@ export function createPcAttackRuntime({
     if(!scope.isCurrent()) throw new Error("Scena cambiata: riapri l'attacco.");
     const round=Number(scope.turnState?.round);
     const targets=bossActionTargets(items,scope.item.id).map(item=>withBossLinkDefenses(item,items.find(entry=>entry.id===item.metadata?.[`${ID}/meta`]?.sharedHpSourceId),round));
+    let packAdvantage=false;
+    const hound=scope.item.metadata?.[ID+"/meta"]?.shadowHound;
+    if (hound && targets.length && api.scene.grid?.getDpi && api.scene.grid?.getScale) {
+      const [dpi,scale]=await Promise.all([api.scene.grid.getDpi(),api.scene.grid.getScale()]);
+      if (!scope.isCurrent()) throw new Error("Scena cambiata. Riapri l’attacco.");
+      if (dpi>0 && scale?.parsed?.multiplier>0) packAdvantage=houndPackAdvantage(scope.item,targets[0],items,reactionDistanceFunction({dpi,scale,squares:true}));
+    }
     // The Capacità tab: each feature's active instances and resources, as the character sheet reads them.
     const featureState=picker.some(entry=>entry.featureId)
       ?pcAttackFeatureState(card,scope.item?.metadata?.[`${ID}/meta`]?.[CLASS_FEATURE_STATE_FIELD],getEnabledClassFeatures(card),Number.isFinite(round)?round:null)
@@ -331,7 +338,7 @@ export function createPcAttackRuntime({
       : undefined;
     // A companion need not have an initiative slot. Keep it separate from valid attack targets.
     const companionItems=featureState?.enabledIds.some(companionFeature)?companionSceneItems(items,scope.item.metadata[ID+"/meta"]):undefined;
-    return {item:scope.item,...(companionItems?{companionItems}:{}),action,actionId:action?.id || "",...(chosen?.spellId?{spellId:chosen.spellId}:{}),picker,featureState,twistSubjects,
+    return {item:scope.item,...(packAdvantage?{packAdvantage}:{}),...(companionItems?{companionItems}:{}),action,actionId:action?.id || "",...(chosen?.spellId?{spellId:chosen.spellId}:{}),picker,featureState,twistSubjects,
       targets,turnState:scope.turnState,sceneIdentity:scope.scene.sceneIdentity};
   }
   // Lot R3b: the operations of the creatures that react to the damage (reactionFeatureRuntime.js).

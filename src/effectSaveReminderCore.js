@@ -3,6 +3,7 @@ import { spellDamageTypes } from "./spellDamageDefenseCore.js";
 import { inCorona, coronaNote } from "./clericOptions.js";
 import { nimbusSaveNote, wardNote } from "./paladinWard.js";
 import { preySaveNote } from "./rangerSlayerDefense.js";
+import { UMBRAL_FORM } from "./sorcererOptions.js";
 import { GHOST_WALK } from "./phantom.js";
 import { rageEndCheck } from "./barbarianRage.js";
 import { tokenPortraitUrl } from "./tokenPortraitCore.js";
@@ -771,6 +772,9 @@ function noticesForTiming(
       if (instance?.active === false || !instance?.id) continue;
       const rage = timing==="turn-end" && instance.effectId==="barbaro-ira" &&
         rageEndCheck(item.metadata?.[META_KEY],instance,eventKey);
+      const umbral=timing==="turn-end" && instance.effectId===UMBRAL_FORM && item.id===boundaryActorId &&
+        insideObstacle?.(item,true) && {timing,actor:"target",mode:"manual-damage",damage:{dice:"5",type:"force"},
+          label:"Forma d’Ombra · se sei dentro un oggetto, applica 5 danni da forza. Altrimenti indica 0."};
       const ghost=timing==="turn-end" && instance.effectId===GHOST_WALK && item.id===boundaryActorId &&
         insideObstacle?.(item)
         && {timing,actor:"target",mode:"manual-damage",damage:{dice:"1d10",type:"force"},
@@ -779,7 +783,7 @@ function noticesForTiming(
         && Number(item.metadata?.[META_KEY]?.elevation)>0 && {timing,actor:"target",mode:"consume",
           label:"Sintonia dell’Aquila · se sei ancora in aria senza altro sostegno, cadi. Verifica la quota."};
       for (const normalizedReminder of normalizeEffectSaveReminders(
-        rage || eagle || ghost || instance.saveReminder,
+        rage || eagle || umbral || ghost || instance.saveReminder,
       )) {
         const fleshReminder = fleshToStoneReminderForInstance({
           instance,

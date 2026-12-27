@@ -1,5 +1,6 @@
 import { ID } from "./constants.js";
 import { gridFootprintSize } from "./distance3dCore.js";
+import { inUmbralForm } from "./sorcererOptions.js";
 import { ghostWalking } from "./phantom.js";
 
 // The same occupied squares as the ruler. Keep the table in charge of scenery painted on the map.
@@ -13,19 +14,24 @@ function obstacles(items,target,dpi,heightOf) {
   });
 }
 
-export function endsInside(items,target,dpi,heightOf) {
+export function endsInside(items,target,dpi,heightOf,objectsOnly=false) {
+  if (objectsOnly) items=items.filter(item=>item?.layer==="PROP");
   const size=gridFootprintSize(target,dpi);
   return obstacles(items,target,dpi,heightOf).some(cell=>
     Math.abs(target.position.x-cell.x-cell.width/2)<(cell.width+size.width)/2-0.1*dpi &&
     Math.abs(target.position.y-cell.y-cell.height/2)<(cell.height+size.height)/2-0.1*dpi);
 }
 
+export function usesGhostTerrain(meta) {
+  return !!meta?.shadowHound?.instanceId || inUmbralForm(meta) || ghostWalking(meta);
+}
+
 export function ghostTerrain(items,target,dpi,heightOf) {
   const meta=target?.metadata?.[ID+"/meta"];
   const hound=meta?.shadowHound?.instanceId;
-  if (!hound && !ghostWalking(meta)) return [];
+  if (!usesGhostTerrain(meta)) return [];
   const cells=obstacles(items,target,dpi,heightOf);
   if (!cells.length) return [];
   return [{id:"ghost-walk:"+target.id,sourceId:target.id,costMultiplier:2,
-    label:hound?"Segugio · terreno difficile":"Cammino Fantasma · terreno difficile",area:{cells}}];
+    label:hound?"Segugio · terreno difficile":inUmbralForm(meta)?"Forma d’Ombra · terreno difficile":"Cammino Fantasma · terreno difficile",area:{cells}}];
 }

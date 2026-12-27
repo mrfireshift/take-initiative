@@ -18,7 +18,7 @@ import { WHISPER_BLADES, whisperBladeBlock } from "./bardWhispers.js";
 import { hawkSpirit } from "./druidSpiritAura.js";
 import { faithfulTrigger } from "./druidFaithful.js";
 import { unearthlyRecovery, empoweredHealing } from "./sorcererDivine.js";
-import { BEND_LUCK, EMPOWERED_HEALING, FAVORED, UNEARTHLY_RECOVERY, DRAGON_WINGS, DIVINE_WINGS } from "./sorcererOptions.js";
+import { UMBRAL_FORM, BEND_LUCK, EMPOWERED_HEALING, FAVORED, UNEARTHLY_RECOVERY, DRAGON_WINGS, DIVINE_WINGS } from "./sorcererOptions.js";
 import { bendLuckBlocker } from "./reactionCandidatesCore.js";
 import { INFEST, FAITHFUL_SUMMONS, HAWK_SPIRIT, SPIRIT_TOTEM, SPREAD } from "./druidOptions.js";
 import { COUNTERCHARM, UNBREAKABLE } from "./bardSongs.js";
@@ -328,9 +328,10 @@ export function pcAttackFeatureForm(feature, state = {}, options = {}) {
     return {...form,label:amount?"Recupera "+amount+" PF · bonus":form.label,
       disabledReason:reason || form.disabledReason || ""};
   }
-  if ([DRAGON_WINGS,DIVINE_WINGS].includes(feature?.id) && options.item) {
+  if ([UMBRAL_FORM,DRAGON_WINGS,DIVINE_WINGS].includes(feature?.id) && options.item) {
     const form=baseFeatureForm(feature,state,options);
-    return {...form,label:form.instanceId?"Congeda · bonus":"Spiega le ali · bonus",
+    const shadow=feature.id===UMBRAL_FORM;
+    return {...form,label:shadow ? (form.instanceId?"Torna alla forma normale":"Trasformati") : (form.instanceId?"Ripiega le ali":"Spiega le ali"),
       disabledReason:astralState(options.item).blocked ? "Sei incapacitato." :
         monkBonusPlan(options.item,options.turnState,feature.id)?.reason || form.disabledReason || ""};
   }
@@ -720,7 +721,7 @@ export function pcAttackFeatureRequest(feature, form, values = {}, { sourceId = 
       done: create ? `Slot di ${slotLevel}° creato.` : `Slot di ${slotLevel}° convertito in punti.` };
   }
   if ((form.kind === "toggle" && form.instanceId) || form.kind === "end") {
-    return { fn: "deactivateClassFeature", args: [sourceId, form.instanceId, ...(feature.id==="barbaro-ira" || feature.id===SPREAD || [DRAGON_WINGS,DIVINE_WINGS].includes(feature.id) || wildForm(feature.id) ? [{voluntary:true}] : [])] };
+    return { fn: "deactivateClassFeature", args: [sourceId, form.instanceId, ...(feature.id==="barbaro-ira" || feature.id===SPREAD || [UMBRAL_FORM,DRAGON_WINGS,DIVINE_WINGS].includes(feature.id) || wildForm(feature.id) ? [{voluntary:true}] : [])] };
   }
   if (feature.id===SPREAD) return {fn:"activateClassFeature",
     cell:{ruleId:"boss-action-area:teleport:30ft",meters:9,prompt:"Scegli la prima casella del cubo entro 9 m."},

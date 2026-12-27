@@ -4494,6 +4494,8 @@ export function bootPcAttack(documentRef=document,overrides={}) {
         targetFacts.append(node("span",note,"target-facts-line target-fact influence"));
     const spirit=!elusive(targetById(draft.targetId)) && spiritAdvantage(presentation.item,attack,draft.monkMode);
     if(spirit)targetFacts.append(node("span",spirit,"target-facts-line target-fact influence"));
+    if(presentation.packAdvantage && attack.id==="shadow-hound-bite")
+      targetFacts.append(node("span","Vantaggio · Tattiche di Branco","target-facts-line target-fact influence"));
     if(markNote)targetFacts.append(node("span",markNote,"target-facts-line target-fact influence"));
     if (ability && (attack.cantrip || (attack.spell && !attack.spell.fromActiveSpell))
       && eldritchMarks(targetById(draft.targetId)).some(i=>i.sourceId===presentation.item.id))
@@ -5181,6 +5183,10 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     // The attacker's card, active features, pills and turn uses decide which riders apply; the targets'
     // HP, defenses and pills (Preda dell'Uccisore, Maledizione) too.
     return JSON.stringify([source.initiativeCard ?? null,source.classFeatureState ?? null,source.conditions ?? null,source.pcAttackState ?? null,
+      source.shadowHound ? items.filter(i=>i.layer==="CHARACTER" && !i.attachedTo).map(i=>{
+        const m=i.metadata?.[META_KEY];
+        return [i.id,i.position,m?.attitude,m?.hp,m?.elevation,m?.conditions];
+      }) : null,
       source.rangerCompanion,source.rangerCompanion?.key?companionSceneItems(items,source).filter(i=>i.id!==sourceId)
         .map(i=>[i.id,i.name,i.layer,i.attachedTo,i.metadata?.[META_KEY]]):null,
       source.phantomTrinkets,source.speedCheckMovement?.turnKey,source.speedCheckMovement?.totalMeters,

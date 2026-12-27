@@ -95,6 +95,55 @@ test("ST7d2 · solo la preda anche fuori turno, Morso una volta e Prono sul TS f
   assert.throws(()=>buildPcAttackMutation(args),/Morso/);
   assert.doesNotThrow(()=>buildPcAttackMutation({...args,useReaction:true,turnState:{...turnState,current:1}}));
 });
+test("ST7d3 · svantaggio ai TS solo contro lo Stregone e solo entro 1,5 m da un Segugio vivo",async()=>{
+  await setup();
+  meta("b").inInitiative=true;
+  meta("d").inInitiative=true;
+  await place();
+  const pet=pets()[0];
+  const {createSpellUnifiedPanelSceneProvider}=await import("../src/spellUnifiedPanelSceneProvider.js");
+  const {buildSpellUnifiedPanelContract,createSpellPanelSession}=await import("../src/spellUnifiedPanelCore.js");
+  const {buildUnifiedPanelViewModel}=await import("../src/spellUnifiedPanelViewCore.js");
+  const provider=createSpellUnifiedPanelSceneProvider(sdk);
+  const view=async(casterId="d",spellId="hold-person")=>{
+    const contract=buildSpellUnifiedPanelContract({spellId});
+    const session=createSpellPanelSession({contract,casterId});
+    const targetCandidates=await provider.getTargetCandidates(spellId);
+    const model=buildUnifiedPanelViewModel({contract,session,casterOptions:[{value:casterId,label:"Fonte"}],targetCandidates});
+    return model.targets.candidates.filter(c=>c.saveNote?.includes("Segugio")).map(c=>c.key);
+  };
+  assert.deepEqual(await view(),["b"]);
+  assert.deepEqual(await view("ally"),[]);
+  assert.deepEqual(await view("d","cure-wounds"),[]);
+  pet.position.x=1300;
+  assert.deepEqual(await view(),[]);
+  pet.position.x=1200;
+  meta(pet.id).hp=0;
+  assert.deepEqual(await view(),[]);
+  meta(pet.id).hp=37;
+  meta(pet.id).shadowHound.instanceId="stale";
+  assert.deepEqual(await view(),[]);
+});
+test("ST7d4 · Tattiche di Branco usa un alleato cosciente vicino alla preda, escluso il Segugio stesso",async()=>{
+  await setup();await place();
+  const {houndPackAdvantage}=await import("../src/pcAttackCore.js");
+  const pet=pets()[0],target=items.find(i=>i.id==="b"),owner=items.find(i=>i.id==="d");
+  const within=(a,b)=>Math.abs(a.position.x-b.position.x)*1.5/100;
+  const pack=()=>houndPackAdvantage(pet,target,items,within);
+  assert.equal(pack(),false);
+  owner.position.x=1000;
+  assert.equal(pack(),true);
+  assert.equal(houndPackAdvantage(pet,owner,items,within),false);
+  assert.equal(houndPackAdvantage(owner,target,items,within),false);
+  meta("d").conditions={instances:[{id:"stun",condition:"Stordito",active:true}]};
+  assert.equal(pack(),false);
+  meta("d").conditions={instances:[]};
+  meta("d").hp=0;
+  assert.equal(pack(),false);
+  meta("d").hp=1;
+  meta("d").attitude="enemy";
+  assert.equal(pack(),false);
+});
 const drop=target=>apply([{type:"hp:set",updates:[{itemId:target,hp:0,hpMax:meta(target).hpMax,tempHp:0,
   hpIntent:{mode:"damage",amount:meta(target).hp+(meta(target).tempHp||0),eventId:"hit"}}]}]);
 for (const who of ["pet","target"]) test("ST7d · a 0 PF sparisce il Segugio, Annulla lo restituisce · "+who,async()=>{

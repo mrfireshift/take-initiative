@@ -130,6 +130,10 @@ test("le ali concedono il volo: copiato dal passo o fisso a 9 m", () => {
   assert.equal(resolveMovementProfile(12, divine.conditions, [], "fly").modes.fly.speedMeters, 9);
 });
 
+test("Camminare nelle Ombre passa dalla scelta sulla mappa", () => {
+  assert.equal(classFeatureIsReferenceOnly(feature("stregone-magia-delle-ombre-camminare-nelle-ombre")), false);
+});
+
 test("costi variabili e incantesimi restano fuori", () => {
   for (const id of [
     "stregone-anima-meccanica-bastione-della-legge",
@@ -139,7 +143,6 @@ test("costi variabili e incantesimi restano fuori", () => {
   }
   for (const id of [
     "stregone-mente-aberrante-stregoneria-psionica",
-    "stregone-magia-delle-ombre-camminare-nelle-ombre",
     "stregone-stregoneria-della-tempesta-furia-della-tempesta",
   ]) {
     assert.equal(classFeatureIsReferenceOnly(feature(id)), true, id);

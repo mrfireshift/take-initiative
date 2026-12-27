@@ -45,8 +45,7 @@ import {
 import { normalizeElevation } from "./distance3dCore.js";
 import { floorRebased } from "./floorFlightCore.js";
 import { activeBossSeamTerrainAreas, bossSeamTerrainSourceItems } from "./bossSeamTerrainCore.js";
-import { ghostWalking } from "./phantom.js";
-import { ghostTerrain } from "./ghostTerrain.js";
+import { ghostTerrain, usesGhostTerrain } from "./ghostTerrain.js";
 import { wildTerrainAreas, wildTerrainSources } from "./barbarianWildTerrain.js";
 import { activePrimalBlizzardTerrainAreas, primalBlizzardTerrainCenter, primalBlizzardTerrainSources } from "./bossAuraTerrainCore.js";
 import { getSpatialSceneSnapshotService } from "./spatialSceneSnapshot.js";
@@ -498,7 +497,7 @@ async function livePrimalBlizzardTerrainModifiers(state) {
   // Use the current full read model: an item event may contain only a changed hero,
   // and no boss event is required before the first movement in a loaded scene.
   const sceneItems=readSceneItemsSnapshot(state.sceneEpoch).items;
-  const ghost=ghostWalking(sceneItems.find(i=>i.id===state.itemId)?.metadata?.[META_KEY]);
+  const ghost=usesGhostTerrain(sceneItems.find(i=>i.id===state.itemId)?.metadata?.[META_KEY]);
   if (!ghost && !primalBlizzardTerrainSources(sceneItems).length && !wildTerrainSources(sceneItems).length) return [];
   const spatial = getSpatialSceneSnapshotService();
   // The tracker runs in a different page from the background aura controller.

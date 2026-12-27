@@ -169,7 +169,7 @@ import { currentInitiativeTurnKey } from "./turnBoundaryCore.js";
 import { faithfulTrigger } from "./druidFaithful.js";
 import { BLAZING_REVIVAL, revivalParent, CAUTERIZING_FLAMES, FIRE_SPIRIT, FULL_OF_STARS, COSMIC_OMEN, STARRY, INFEST, SPREAD, FAITHFUL_SUMMONS, GUARDIAN_SPIRIT, UNICORN_SPIRIT, MIGHTY_SUMMONER, SPIRIT_TOTEM, DREAM_WALKER, dreamScrying, HIDDEN_PATHS, NATURAL_RECOVERY, SUMMER_BALM, STAR_MAP, THOUSAND_FORMS, wildForm } from "./druidOptions.js";
 import { unearthlyRecovery, empoweredHealing } from "./sorcererDivine.js";
-import { SHADOW_HOUND, GRAVE_STRENGTH, BEND_LUCK, EMPOWERED_HEALING, FAVORED, UNEARTHLY_RECOVERY, MAGICAL_GUIDANCE, DIVINE_WINGS, DRAGON_WINGS, DRAGON_PRESENCE, ANCESTOR, AFFINITY, ancestryTypes, draconicElement } from "./sorcererOptions.js";
+import { UMBRAL_FORM, SHADOW_WALK, SHADOW_HOUND, GRAVE_STRENGTH, BEND_LUCK, EMPOWERED_HEALING, FAVORED, UNEARTHLY_RECOVERY, MAGICAL_GUIDANCE, DIVINE_WINGS, DRAGON_WINGS, DRAGON_PRESENCE, ANCESTOR, AFFINITY, ancestryTypes, draconicElement } from "./sorcererOptions.js";
 import { sorcerySlotOptions } from "./sorcererFont.js";
 import { sorcererSpellStatus, replaceDivineSpell } from "./sorcererSpells.js";
 import { druidSpellStatus } from "./druidSpells.js";
@@ -2747,6 +2747,8 @@ function buildRepeatedVisualControls(score, { over = false } = {}) {
   const totem=score.id===SPIRIT_TOTEM;
   const previous=totem && activeFeatureStays(item).find(s=>s.featureId===SPIRIT_TOTEM);
   if (totem && (astralState(item).blocked || previous && monkBonusPlan(item,featureTurn,SPIRIT_TOTEM)?.reason)) return null;
+  const shadow=score.id===SHADOW_WALK;
+  if (shadow && (astralState(item).blocked || monkBonusPlan(item,featureTurn,SHADOW_WALK)?.reason)) return null;
   const pathOther=score.id===HIDDEN_PATHS+"-alleato";
   const path=pathOther || score.id===HIDDEN_PATHS;
   if (path) {
@@ -2768,6 +2770,10 @@ function buildRepeatedVisualControls(score, { over = false } = {}) {
   const place = document.createElement("button");
   place.type = "button";
   place.textContent = leap ? "Teletrasporta" : score.placeLabel || (score.place === "wisp" ? "Evoca lo spirito" : "Sposta");
+  if (shadow) {
+    note.textContent="";
+    place.textContent="Teletrasportati";
+  }
   if (path) {
     note.textContent=pathOther?"Seleziona la creatura consenziente a contatto.":"";
     place.textContent=pathOther?"Altra creatura · azione":"Teletrasportati · bonus";
@@ -2812,7 +2818,7 @@ function buildRepeatedVisualControls(score, { over = false } = {}) {
   place.addEventListener("click", async () => {
     if (!item || classFeatureMutating) return;
     const sourceId = item.id;
-    const expectedTurn=path || totem?currentInitiativeTurnKey(featureTurn):undefined;
+    const expectedTurn=path || totem || shadow?currentInitiativeTurnKey(featureTurn):undefined;
     const expectedSpirit=totem?previous?.instanceId || getClassFeatureState(item).instances.find(i=>i.featureId===SPIRIT_TOTEM)?.instanceId:undefined;
     // Read before the point is chosen: a click on the map may change the selection.
     let targetIds;
@@ -4136,9 +4142,9 @@ function renderClassFeatures() {
         if (isGM && feature?.id===SPREAD && !astralState(item).blocked && !monkBonusPlan(item,featureTurn,SPREAD)?.reason)
           row.append(classFeatureButton("Congeda · bonus","Termina Diffusione di Spore",
             ()=>deactivateClassFeature(item.id,instance.instanceId,{voluntary:true}),"Diffusione di Spore terminata."));
-        if (isGM && [DRAGON_WINGS,DIVINE_WINGS].includes(feature?.id) && !astralState(item).blocked && !monkBonusPlan(item,featureTurn,feature.id)?.reason)
-          row.append(classFeatureButton("Congeda · bonus","Ripiega le ali nel tuo turno",
-            ()=>deactivateClassFeature(item.id,instance.instanceId,{voluntary:true}),"Ali congedate."));
+        if (isGM && [UMBRAL_FORM,DRAGON_WINGS,DIVINE_WINGS].includes(feature?.id) && !astralState(item).blocked && !monkBonusPlan(item,featureTurn,feature.id)?.reason)
+          row.append(classFeatureButton(feature.id===UMBRAL_FORM?"Torna alla forma normale":"Ripiega le ali","Azione bonus nel tuo turno",
+            ()=>deactivateClassFeature(item.id,instance.instanceId,{voluntary:true}),feature.id===UMBRAL_FORM?"Forma terminata.":"Ali congedate."));
         if (isGM && feature?.id===GHOST_WALK)
           row.append(classFeatureButton("Fine Cammino · bonus","Termina la forma nel tuo turno",
             ()=>deactivateClassFeature(item.id,instance.instanceId,{voluntary:true}),"Cammino Fantasma terminato."));
@@ -4286,7 +4292,7 @@ function renderClassFeatures() {
           end.type = "button";
           end.className = "class-feature-end";
           setIconContent(end, "close.svg");
-          end.title = feature?.id===PRIMAL_BEAST?"Congeda la bestia e rimuovi il token evocato":[ETHEREAL,CORONA].includes(feature?.id)?"Rimuovi come GM senza usare l’azione":[GHOST_WALK,SPREAD,DRAGON_WINGS,DIVINE_WINGS].includes(feature?.id) || wildForm(feature?.id)?"Rimuovi come GM senza usare il bonus":`Termina ${feature?.name || "capacità"}`;
+          end.title = feature?.id===PRIMAL_BEAST?"Congeda la bestia e rimuovi il token evocato":[ETHEREAL,CORONA].includes(feature?.id)?"Rimuovi come GM senza usare l’azione":[GHOST_WALK,SPREAD,UMBRAL_FORM,DRAGON_WINGS,DIVINE_WINGS].includes(feature?.id) || wildForm(feature?.id)?"Rimuovi come GM senza usare il bonus":`Termina ${feature?.name || "capacità"}`;
           end.setAttribute("aria-label", end.title);
           end.disabled = classFeatureMutating;
           end.addEventListener("click", () => void runClassFeatureMutation(
@@ -4748,8 +4754,8 @@ function renderClassFeatures() {
           appendFeatureControl(classFeatureButton("Muovi e cura","Scegli le cure lungo il percorso in Attacchi.",
             ()=>openPcAttackConsoleOnEntry(item.id,"feature::"+feature.id),"Scegli i destinatari nella console.",
             classFeatureResourceRemaining(feature)===0));
-        } else if (feature.id===HIDDEN_PATHS) {
-          // Both commands need a map destination and share the same daily uses.
+        } else if (feature.id===HIDDEN_PATHS || feature.id===SHADOW_WALK) {
+          // The map picker below handles these teleports.
         } else if (feature.id===FAITHFUL_SUMMONS && !faithfulTrigger(item)) {
           // The onset and its involuntary nature are confirmed at the table.
         } else if (feature.id===GUARDIAN_SPIRIT) {
@@ -5303,7 +5309,8 @@ function renderClassFeatures() {
                 ? "Disattiva"
                 : "Attiva";
           if (runtimeSupport.ready && feature.id===FIRE_SPIRIT) activate.textContent=activeInstance?"Sostituisci · azione":"Evoca · azione";
-          if (runtimeSupport.ready && [DRAGON_WINGS,DIVINE_WINGS].includes(feature.id)) activate.textContent="Spiega le ali · bonus";
+          if (runtimeSupport.ready && [DRAGON_WINGS,DIVINE_WINGS].includes(feature.id)) activate.textContent="Spiega le ali";
+          if (runtimeSupport.ready && feature.id===UMBRAL_FORM) activate.textContent="Trasformati";
           if (runtimeSupport.ready && feature.id===SHADOW_HOUND) activate.textContent="Evoca Segugio";
           if (runtimeSupport.ready && feature.id===STARRY) activate.textContent=activeInstance?"Sostituisci · bonus":"Attiva · bonus";
           if (runtimeSupport.ready && feature.id===SPREAD) activate.textContent=activeInstance?"Sostituisci · bonus":"Scegli il cubo";
@@ -5404,7 +5411,8 @@ function renderClassFeatures() {
           // Some reviewed actions are resolved only by another console.
           const canInspire=feature.id!==BARDIC_INSPIRATION_FEATURE_ID || !inspirationBlocker(item,featureTurn);
           const canPerform=feature.id!==COUNTERCHARM || alreadyActive || !countercharmBlocker(item,featureTurn);
-          const canAssume=![UNBREAKABLE,NIGHT_STEPS,SPIRIT_TOTEM,SPREAD,DRAGON_WINGS,DIVINE_WINGS].includes(feature.id) || (![DRAGON_WINGS,DIVINE_WINGS].includes(feature.id) || !alreadyActive) && (!astralState(item).blocked && !monkBonusPlan(item,featureTurn,feature.id)?.reason);
+          const canAssume=![UNBREAKABLE,NIGHT_STEPS,SPIRIT_TOTEM,SPREAD,UMBRAL_FORM,DRAGON_WINGS,DIVINE_WINGS].includes(feature.id) || (![UMBRAL_FORM,DRAGON_WINGS,DIVINE_WINGS].includes(feature.id) || !alreadyActive) && (!astralState(item).blocked && !monkBonusPlan(item,featureTurn,feature.id)?.reason);
+          const canTransform=feature.id!==UMBRAL_FORM || classFeatureResourceRemaining(feature)>=6;
           let canSummon=true;
           if (feature.id===SHADOW_HOUND) canSummon=!astralState(item).blocked &&
             classFeatureResourceRemaining(feature)>=3 && !monkBonusPlan(item,featureTurn,feature.id)?.reason;
@@ -5413,7 +5421,7 @@ function renderClassFeatures() {
             catch { canSummon=false; }
             if (astralState(item).blocked || classFeatureResourceRemaining(feature)===0) canSummon=false;
           }
-          if (canStartPresence && canSummon && feature.id!==FULL_OF_STARS && canAssume && canPerform && canInspire && !automaticOath && !revisedNote && (runtimeSupport.ready || (!barbarianExpansionCoverage(feature) && !rangerExpansionCoverage(feature))))
+          if (canStartPresence && canTransform && canSummon && feature.id!==FULL_OF_STARS && canAssume && canPerform && canInspire && !automaticOath && !revisedNote && (runtimeSupport.ready || (!barbarianExpansionCoverage(feature) && !rangerExpansionCoverage(feature))))
             appendFeatureControl(activate);
           }
         }

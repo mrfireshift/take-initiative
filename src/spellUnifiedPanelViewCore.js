@@ -346,6 +346,7 @@ function normalizeTargetCandidates(
       ...(candidate?.evasion === true ? { evasion: true } : {}),
       ...(candidate?.uaFirst?{uaFirst:candidate.uaFirst}:{}),
       ...(candidate?.uaGreater?{uaGreater:candidate.uaGreater}:{}),
+      ...(Array.isArray(candidate?.houndCasters) ? {houndCasters:candidate.houndCasters} : {}),
       ...(candidate?.preyId ? {preyId:candidate.preyId} : {}),
       ...(candidate?.counterId ? {counterId:candidate.counterId} : {}),
       ...(candidate?.steelWill ? {steelWill:true} : {}),
@@ -1474,6 +1475,8 @@ export function buildUnifiedPanelViewModel({
         candidate.uaFirst===session?.casterId?[explorerHint]:[]),
       ...(saveDescriptor?.ability && ["save","attack-and-save"].includes(outcomeMode) && candidate.uaGreater &&
         candidate.uaGreater===casterCandidate?.uaType?[greaterSaveHint]:[]),
+      ...(saveDescriptor?.ability && ["save","attack-and-save"].includes(outcomeMode) && candidate.houndCasters?.includes(session?.casterId)
+        ? ["svant. (Segugio)"] : []),
       ...(saveDescriptor?.ability && ["save","attack-and-save"].includes(outcomeMode) && candidate.preyId && candidate.preyId===session?.casterId ? [PREY_NOTE] : []),
       ...(candidate.countercharm && !candidate.beguiling && !(candidate.steelWill && fearSpellHint(contract?.spell?.id))
         && countercharmSpellHint(contract?.spell?.id)?[countercharmSpellHint(contract.spell.id)]:[]),

@@ -112,7 +112,10 @@ L’audit iniziale con `node scripts/audit-class2014.mjs stregone` segnala 35 ve
 | ST7c UI | Completato | Quattro comandi nella scheda dello Stregone. |
 | ST7d | Completato | Evocazione, pedina e fine del legame del Segugio. |
 | ST7d2 | Completato | Morso e TS Forza della preda. |
-| ST7d3 e seguenti | Aperto | Svantaggio ai TS, Camminare nelle Ombre e Forma d’Ombra. |
+| ST7d3 | Completato | Svantaggio ai TS contro l’evocatore. |
+| ST7d4 | Completato | Tattiche di Branco. |
+| ST7e | Completato | Camminare nelle Ombre. |
+| ST7f | Completato | Forma d’Ombra. |
 | ST8 | Aperto | Stregoneria della Tempesta. |
 | ST9 | Aperto | Mente Aberrante e Anima Meccanica, incluse le sostituzioni. |
 | ST10 | Aperto | Copertura di tutte le voci, importazione, multiclasse e registro finale. |
@@ -636,3 +639,29 @@ Dopo la selezione della preda entro 36 m, «Evoca Segugio» chiede una casella l
 La [console Attacchi](../../src/pc-attack.js) del Segugio offre soltanto Morso contro la preda. Un attacco in turno anche se manca. La preda resta l’unico bersaglio ammesso per un attacco di opportunità. Dopo un colpo il DM indica il TS Forza CD 13 e il fallimento applica Prono se il bersaglio non è immune. L’arrivo del Segugio usa la stessa casella dell’evocazione, senza dover scegliere due volte il punto.
 
 [Verifiche](../../test/sorcererHound.test.js). 1265 test mirati, entrambe le build e VTT 24/24 prima e 28/28 dopo. La scheda ha un unico comando per l’evocazione. Verificato anche il Morso su Bruno da 5 a 2 PF, Prono e azione spesa.
+
+## ST7d3 · Svantaggio ai TS
+
+Il [pannello incantesimi](../../src/spellUnifiedPanelSceneProvider.js) verifica l’identità della preda, il lanciatore, il legame attivo e la distanza da almeno un Segugio vivo. Entro 1,5 m la riga della preda indica lo svantaggio ai tiri salvezza contro gli incantesimi dell’evocatore. Il tiro resta fisico.
+
+[Verifica del vincolo](../../test/sorcererHound.test.js). 433 test mirati, entrambe le build e VTT 26/26 prima e dopo. Blocca Persone mostra l’indicazione solo sotto Bruno a una casella. Nel primo scenario, a 2 m, l’indicazione era assente come previsto.
+
+## ST7d4 · Tattiche di Branco
+
+Nella [console Attacchi](../../src/pc-attack.js) del Segugio il vantaggio appare sotto la CA della preda se accanto a lei c’è almeno un alleato del Segugio in grado di agire. La lista degli alleati è distinta dalla lista dei bersagli. Il Segugio può selezionare solo la sua preda.
+
+[Verifiche](../../test/sorcererHound.test.js). 767 test mirati, entrambe le build e VTT 29/29 prima e dopo. Provate distanza, fazione, alleato stordito o a 0 PF, selezione e risoluzione di Morso con TS.
+
+## ST7e · Camminare nelle Ombre
+
+Dal livello 14 «Teletrasportati» riusa la scelta sulla mappa. La descrizione ricorda al tavolo di verificare luce fioca o oscurità sia alla partenza sia alla destinazione e la visibilità della casella. Il plugin verifica livello, turno, impedimenti, spazio libero e distanza fino a 36 m. Sposta solo lo Stregone e impegna il bonus alla conferma. Annulla ripristina posizione e bonus.
+
+[Verifiche](../../test/sorcererShadowWalk.test.js). 572 test mirati, entrambe le build e VTT 12/12 prima e 16/16 dopo, inclusa la scomparsa del comando dopo il movimento e il controllo multiclasse.
+
+## ST7f · Forma d’Ombra
+
+«Trasformati» usa il bonus e 6 punti stregoneria. Il costo resta nella descrizione. Al turno successivo la riga attiva consente di tornare alla forma normale col bonus. Anche i comandi delle ali indicano solo il gesto. La forma termina dopo dieci round, in caso di incapacità o morte. Restano le resistenze preesistenti, con le eccezioni per forza e radioso.
+
+Il movimento attraverso creature e oggetti alla stessa quota costa il doppio. Il controllo del movimento include anche il Segugio. A fine turno solo la sovrapposizione con un oggetto indipendente sulla mappa propone 5 danni da forza. Il DM verifica che lo Stregone sia davvero all’interno prima di confermare. Per gli ostacoli disegnati sulla mappa la verifica resta al tavolo.
+
+[Verifiche](../../test/sorcererUmbralForm.test.js). 1.051 test mirati, entrambe le build e VTT 15/15 prima e 20/20 dopo. Verificati costo, turno, congedo, Annulla e assenza di comandi sulle altre classi. Con 4 punti il vecchio comando era visibile pur non potendo attivare la forma. Prova aggiuntiva VTT 12/12 dopo la correzione.

@@ -27,6 +27,12 @@ export const BOMBARDMENT="stregone-magia-selvaggia-bombardamento-magico";
 export const BOMBARDMENT_NOTE="Un dado al massimo? Ritiralo e somma il risultato una volta per turno.";
 export const BEND_LUCK="stregone-magia-selvaggia-piegare-la-fortuna";
 export const DRAGON_PRESENCE="stregone-discendenza-draconica-presenza-draconica";
+export const UMBRAL_FORM="stregone-magia-delle-ombre-forma-d-ombra";
+export function inUmbralForm(meta) {
+  const pills=meta?.conditions?.instances ?? meta?.conditions;
+  return Array.isArray(pills) && pills.some(pill=>pill?.effectId===UMBRAL_FORM && pill.active!==false);
+}
+export const SHADOW_WALK="stregone-magia-delle-ombre-camminare-nelle-ombre";
 export const SHADOW_HOUND="stregone-magia-delle-ombre-segugio-dei-presagi-nefasti";
 export const GRAVE_STRENGTH="stregone-magia-delle-ombre-forza-della-tomba";
 export const SHADOW_EYES="stregone-magia-delle-ombre-occhi-dell-oscuro";
@@ -67,6 +73,9 @@ export function sorcererFeature(feature) {
       effectPlan:presence(feature.effectPlan),
       choiceOptions:feature.choiceOptions.map(option=>({...option,effectPlan:presence(option.effectPlan)}))};
   }
+  if (feature.id===UMBRAL_FORM) return {...feature,description:"Spendi 6 punti stregoneria. Per 1 minuto resisti a tutti i danni tranne forza e radiosi. Attraversi creature e oggetti come terreno difficile. Se termini il turno dentro un oggetto subisci 5 danni da forza. Puoi tornare alla forma normale con un’azione bonus."};
+  if (feature.id===SHADOW_WALK) return {...feature,activation:{primary:"azione_bonus"},automationLevel:"assistita",
+    description:"Se sei in luce fioca o oscurità, scegli uno spazio libero che vedi entro 36 m, anch’esso in luce fioca o oscurità."};
   if (feature.id===SHADOW_HOUND) return {...feature,description:"Seleziona una creatura visibile entro 36 m e scegli uno spazio libero entro 9 m da lei. Spendi 3 punti stregoneria. Il Segugio tira la propria iniziativa e insegue solo la preda per 5 minuti. Entro 1,5 m le dà svantaggio ai TS contro i tuoi incantesimi."};
   if (feature.id===GRAVE_STRENGTH) return {...feature,description:"Quando un danno ti riduce a 0 PF, puoi fare un TS Carisma con CD 5 + danni subiti per restare a 1 PF. Esclusi critici e danni radiosi. Dopo un successo recuperi l’uso al termine di un riposo lungo."};
   if (feature.id===SHADOW_EYES) return {...feature,description:"Hai scurovisione entro 36 m. Dal 3° livello conosci anche Oscurità. Se la lanci con 2 punti stregoneria invece dello slot, puoi vedere attraverso quell’oscurità."};

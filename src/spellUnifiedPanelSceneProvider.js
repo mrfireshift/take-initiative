@@ -1,3 +1,4 @@
+import { SHADOW_HOUND } from "./sorcererOptions.js";
 import { ID } from "./constants.js";
 import { counterTarget } from "./rangerCounter.js";
 import { defendedPrey } from "./rangerSlayerDefense.js";
@@ -405,6 +406,23 @@ export async function getSpellTeleportPassengerCandidateIds(
     .map((candidate) => candidate.key);
 }
 
+// Only the marked creature rolls at disadvantage, and only against this summoner.
+function houndCasters(target,hounds,distance) {
+  const conditions=target.metadata?.[META_KEY]?.conditions;
+  const marks=Array.isArray(conditions)?conditions:conditions?.instances;
+  if (!marks?.length || target.metadata[META_KEY].hp===0) return [];
+  const sources=new Set();
+  for (const pet of hounds) {
+    const data=pet.metadata[META_KEY],link=data.shadowHound;
+    if (link.targetId!==target.id || !link.sourceId || !link.instanceId || !(data.hp>0)) continue;
+    if (!marks.some(c=>c.active!==false && c.effectId===SHADOW_HOUND && c.mechanics?.houndId===pet.id &&
+        c.sourceId===link.sourceId && c.parentEffectId===link.instanceId)) continue;
+    const gap=distance(target,pet);
+    if (Number.isFinite(gap) && gap<=1.5) sources.add(link.sourceId);
+  }
+  return [...sources];
+}
+
 async function getAllSpellTargetCandidates(obr, spellId = "") {
   const [items, dpi] = await Promise.all([
     getAllSpellTargetItems(obr, spellId),
@@ -416,9 +434,17 @@ async function getAllSpellTargetCandidates(obr, spellId = "") {
   const rangers=candidates.filter(item=>item.metadata?.[META_KEY]?.initiativeCard?.characterBuild?.some(c=>c.classId==="ranger-revised"));
   const state=rangers.length && obr.scene?.getMetadata ? (await obr.scene.getMetadata().catch(()=>null))?.[STATE_KEY] : null;
   const actor=rangers.find(r=>r.id===getTrackerBaseItemId(currentInitiativeActorId(state)));
+  const hounds=candidates.filter(i=>i.metadata?.[META_KEY]?.shadowHound);
+  const scale=hounds.length ? await obr.scene.grid?.getScale?.().catch(()=>null) : null;
+  const houndDistance=scale?.parsed?.multiplier>0
+    ? (await import("./reactionSceneContext.js")).reactionDistanceFunction({dpi,scale}) : null;
   const spirits=candidates.filter(item=>spiritStay(item.metadata?.[META_KEY]?.conditions)?.element==="orso");
   return candidates.map(item=>{
     const row=targetCandidate(item,dpi,spirits);
+    if (row && houndDistance) {
+      const sources=houndCasters(item,hounds,houndDistance);
+      if (sources.length) row.houndCasters=sources;
+    }
     if (row && enhancedBondSpirit(item,candidates,META_KEY)) row.enhancedBond=true;
     const conditions=item.metadata?.[META_KEY]?.conditions;
     if (row && (Array.isArray(conditions)?conditions:conditions?.instances)?.some(c=>c.effectId===GRAVE_PATH && c.active!==false))

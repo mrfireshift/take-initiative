@@ -457,6 +457,17 @@ export function totemAttackNotes(source,target,range,items=[],{includeElusive=tr
   return notes;
 }
 
+export function houndPackAdvantage(source,target,items,distance) {
+  const link=source?.metadata?.[META_KEY]?.shadowHound;
+  if (!link || link.targetId!==target?.id || !target || !distance || elusive(target)) return false;
+  return pcAttackAllyCandidates({sourceItem:source,targetItem:target,items}).some(ally=>{
+    const data=ally.metadata?.[META_KEY];
+    if (!data || data.hp===0 || hasEffectiveCondition(conditionInstancesOf(ally),"Incapacitato")) return false;
+    const gap=distance(ally,target);
+    return Number.isFinite(gap) && gap<=1.5;
+  });
+}
+
 export function pcAttackAllyCandidates({ sourceItem, targetItem = null, items = [] } = {}) {
   const side = sideOf(sourceItem);
   return (Array.isArray(items) ? items : []).filter((item) => isBossActionCreature(item) && item.id !== sourceItem?.id
