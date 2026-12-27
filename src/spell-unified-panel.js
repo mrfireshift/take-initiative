@@ -614,12 +614,15 @@ export function bootSpellUnifiedPanel(
       ((rule.mode==="area" && !isTeleportSpell(state.contract.spell.id)) || state.contract.spell.id==="dimension-door")
       ? {...targeting,areaPoint:rule.range.value} : targeting;
   };
-  const selectedDistant = () => {
-    if (!metamagicChoice) return false;
+  const selectedMetamagic = () => {
+    if (!metamagicChoice) return null;
     const caster=state.casters.find(c=>c.id===state.session?.casterId);
     return metamagicOffers(caster,getSpellDefinition(state.contract?.spell?.id),metamagicState,
-      state.session,metamagicTargets()).some(o=>o.value===metamagicChoice && o.id===DISTANT);
+      state.session,metamagicTargets()).find(o=>o.value===metamagicChoice);
   };
+  const selectedDistant = () => selectedMetamagic()?.id===DISTANT;
+  const withTransmutation = (session,transmutedType) => transmutedType
+    ? {...session,castContext:{...session.castContext,transmutedType}} : session;
   const decorateSpellSlotControls = (model) => {
     const slot = model?.context?.slot;
     if (!slot) return;
@@ -923,6 +926,7 @@ export function bootSpellUnifiedPanel(
         castContext: { ...(state.session.castContext || {}), slotLevel: slotSpend.slotLevel },
       }
       : state.session;
+    session=withTransmutation(session,slotSpend?.elderCast?.transmutedType);
     if (slotSpend?.elderCast?.extendedSpell)
       session={...session,castContext:{...session.castContext,extendedSpell:true}};
     if (slotSpend?.elderCast?.distantSpell)
@@ -1003,7 +1007,7 @@ export function bootSpellUnifiedPanel(
     state.session = withAssumedSaveOutcomes(state.session, state.contract, assumedSaveOutcome);
     const model = buildUnifiedPanelViewModel({
       contract: contractWithCasterRange(),
-      session: sessionWithDamageReactions(state.session),
+      session: sessionWithDamageReactions(withTransmutation(state.session,selectedMetamagic()?.transmutedType)),
       assumedSaveOutcome,
       catalogEntries: state.catalogEntries,
       catalogState: {
@@ -3849,7 +3853,7 @@ export function bootSpellUnifiedPanel(
     const targets = castDamageTargets();
     if (!targets.length) return [];
     const base = { trigger: "damage", attackerId: state.session?.casterId || "", range: "",
-      damageTypes: spellPanelDamageTypes(state.contract?.spell?.id, state.session?.triggerRuntime) };
+      damageTypes: spellPanelDamageTypes(state.contract?.spell?.id, state.session?.triggerRuntime, selectedMetamagic()?.transmutedType) };
     if (!["attack", "attack-and-save"].includes(state.model?.targets?.outcomes?.mode)) {
       return [{ ...base, targetIds: targets.map((target) => target.id), attackRoll: false, critical: false }];
     }
@@ -4383,8 +4387,13 @@ export function bootSpellUnifiedPanel(
     onMetamagic: value=>{
       if (state.committing || commitPreparing || elderChoice) return;
       if (state.session.placement?.state==="pending") return;
-      const wasDistant=selectedDistant();
+      const previous=selectedMetamagic();
+      const wasDistant=previous?.id===DISTANT;
       metamagicChoice=value;
+      if (previous?.transmutedType!==selectedMetamagic()?.transmutedType) {
+        castDamageReactions=[];
+        state.session={...state.session,ignoredDefenses:{}};
+      }
       if (distantStepDestination && state.session.teleportDestination && !selectedDistant()) {
         distantStepDestination=null;
         patchSession({teleportDestination:null});

@@ -71,13 +71,14 @@ const sceneTokens = () => [
   { key: "mira", label: "mira", hp: 40, hpMax: 40, damageDefenses: {} },
 ];
 
-function panel({ spellId = "flame-strike", slotLevel = 5, variant = "", hpValues = { damage: 13, secondDamage: 15 },
+function panel({ transmutedType, spellId = "flame-strike", slotLevel = 5, variant = "", hpValues = { damage: 13, secondDamage: 15 },
   outcomes = { goblin: "failed", sera: "passed", mira: "failed" }, ignoredDefenses = {} } = {}) {
   const contract = buildSpellUnifiedPanelContract({ spellId, phase: "cast", choiceValue: variant, castContext: { slotLevel } });
   const ruleId = contract.presentation.placement.ruleId;
   const targetIds = Object.keys(outcomes);
   const session = createSpellPanelSession({
     contract, casterId: "caster", slotLevel, variant, targetIds, outcomes, hpValues, ignoredDefenses,
+    castContext: transmutedType ? {transmutedType} : {},
     placement: { status: "confirmed", confirmed: true, ruleId, spellId, casterId: "caster", targetLocked: true, targetIds,
       preview: { type: "circle", start: { x: 0, y: 0 }, end: { x: 70, y: 0 }, radius: 70, gridOrigin: { x: 0, y: 0 }, dpi: 70,
         targetIds, targetLocked: true } },
@@ -148,6 +149,27 @@ test("the command pairs each box with the type of its part, from the rules, and 
   const { contract, session } = panel({ hpValues: { damage: 13 } });
   const missing = buildSpellUnifiedAreaCommand({ contract, session, source: { kind: "cast", sceneEpoch: 3 }, sceneEpoch: 3, currentSceneEpoch: 3 });
   assert.equal(missing.valid, false, "a box left empty stops the cast");
+});
+
+test("ST3e · Trasmutato cambia una sola parte, dalle caselle fino alla risoluzione",async()=>{
+  for (const [spellId,slotLevel,transmutedType,types,hp] of [
+    ["flame-strike",6,"cold",["cold","radiant"],12],
+    ["ice-storm",4,"fire",["bludgeoning","fire"],20],
+    ["meteor-swarm",9,"poison",["poison","bludgeoning"],12],
+    ["phb2014-onda-distruttiva",5,"fire",["fire","necrotic"],19],
+  ]) {
+    const options={spellId,slotLevel,transmutedType,variant:spellId.startsWith("phb")?"necrotic":""};
+    const {view}=panel(options);
+    if(spellId==="flame-strike") {
+      const fields=view.effects.fields.filter(f=>SPELL_DAMAGE_PART_FIELDS.includes(f.id));
+      assert.match(fields[0].label,/Freddo/);
+      assert.match(fields[1].hint,/freddo e radiosi/);
+    }
+    const {command,plan}=await planOf(options);
+    assert.deepEqual(command.hp.parts.map(part=>part.type),types);
+    assert.equal(view.targets.candidates.find(t=>t.key==="goblin").hpPreview.afterHP,hp,spellId);
+    assert.equal(plan.entries.find(e=>e.item.id==="goblin").change.afterHP,hp,spellId);
+  }
 });
 
 test("the commit writes what the preview showed, one damage for each creature, and the log says each defense", async () => {

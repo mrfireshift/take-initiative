@@ -1,5 +1,5 @@
 import { HEAT_METAL_DROP_CHOICE_EFFECT } from "./spellActiveResolutionRules.js";
-import { spellActionDamageTypes, spellDamageAfterDefense } from "./spellDamageDefenseCore.js";
+import { castDamageType, spellActionDamageTypes, spellDamageAfterDefense } from "./spellDamageDefenseCore.js";
 import { damageTypeLabel } from "./damageDefensesCore.js";
 
 const clone = (value) => {
@@ -587,12 +587,12 @@ function damagePartDice(part, slotLevel) {
 }
 
 // The parts of a two-type damage in the order of their boxes, { field, type, label, dice, choice }; [] for any other spell.
-export function spellCastDamageParts(spellOrId, { slotLevel = null, choiceValue = "" } = {}) {
+export function spellCastDamageParts(spellOrId, { slotLevel = null, choiceValue = "", transmutedType } = {}) {
   const definition = SPELL_CAST_DAMAGE_PARTS[spellIdOf(spellOrId)];
   if (!definition) return [];
   const choice = String(choiceValue || "").trim();
   return definition.parts.map((part, index) => {
-    const type = part.types.includes(choice) ? choice : part.types[0];
+    const type = castDamageType(part.types.includes(choice) ? choice : part.types[0], transmutedType);
     return Object.freeze({
       field: SPELL_DAMAGE_PART_FIELDS[index],
       type,
@@ -610,11 +610,12 @@ export function spellCastDamagePartsTypeChoice(spellOrId) {
 }
 
 // Flame Strike above the 5th: its extra dice go where the caster wants, so the panel says it under the boxes (D4).
-export function spellCastDamagePartsHint(spellOrId, slotLevel = null) {
+export function spellCastDamagePartsHint(spellOrId, slotLevel = null, transmutedType) {
   const extra = SPELL_CAST_DAMAGE_PARTS[spellIdOf(spellOrId)]?.choiceDice;
   if (!extra || slotLevel === null || !Number.isFinite(Number(slotLevel))) return "";
   const count = Math.max(0, Math.floor(Number(slotLevel)) - extra.baseSlot) * extra.perSlotAbove;
-  return count ? `Slot superiore: +${count}${extra.die} ${extra.where}, a tua scelta. Scrivili nella casella che scegli.` : "";
+  const where = transmutedType ? `tra ${damageTypeLabel(castDamageType("fire", transmutedType))} e radiosi` : extra.where;
+  return count ? `Slot superiore: +${count}${extra.die} ${where}, a tua scelta. Scrivili nella casella che scegli.` : "";
 }
 
 // A cantrip's dice grow with the character's level, which the panel does not know: the hint says how.

@@ -1,3 +1,5 @@
+import { ID } from "./constants.js";
+import { zoneRuleForTransmutation } from "./metamagicDamage.js";
 import { SPELL_STATIC_ZONE_META_KEY } from "./spellStaticZoneCore.js";
 import {
   mergePlannedSpellZoneTriggerRuntime,
@@ -112,8 +114,12 @@ export function planStaticSpellZoneReminder({
         ? { ...zoneItem.position }
         : null,
     };
+  // Damage comes from this instance, including the frigid sheet of a destroyed ice panel.
+  const owner = itemsById.get(zoneCasterId)?.metadata?.[ID+"/meta"]?.[ID+"/spells"];
+  const cast = zoneMetadata.instanceId && Array.isArray(owner)
+    ? owner.find(entry => entry?.instanceId === zoneMetadata.instanceId) : null;
   const triggerPlan = planSpellZoneTriggers({
-    rule,
+    rule: zoneRuleForTransmutation(rule, cast?.castContext?.transmutedType),
     zoneMetadata,
     runtime: planningRuntime,
     currentTargetIds: scopedDesiredTargetIds,

@@ -1,3 +1,6 @@
+import { castDamageType } from "./metamagicDamage.js";
+import { damageTypeLabel } from "./damageTypes.js";
+
 const ATTACK_RESOLUTIONS = Object.freeze({
   "acid-arrow": Object.freeze({
     baseSlot: 2,
@@ -55,6 +58,8 @@ export function getSpellAttackResolution(spell, choiceValue = "", castContext = 
     definition.baseSlot,
     Math.min(9, Math.floor(Number(castContext?.slotLevel) || definition.baseSlot)),
   );
+  const elemental = spell.id === "acid-arrow" ? "acid" : spell.id === "ray-of-frost" ? "cold" : "";
+  const damageType = elemental ? damageTypeLabel(castDamageType(elemental, castContext?.transmutedType)) : definition.damageType;
   const increments = slotLevel - definition.baseSlot;
   const initialDamage = dice(definition.initialDice + increments, definition.sides);
   const delayedDamage = dice(definition.delayedDice + increments, definition.sides);
@@ -64,7 +69,7 @@ export function getSpellAttackResolution(spell, choiceValue = "", castContext = 
     outcomeLabel: outcome === "hit" ? "Colpito" : "Mancato",
     initialDamage: {
       dice: initialDamage,
-      type: definition.damageType,
+      type: damageType,
       factor: outcome === "hit" ? "full" : definition.missFactor || "half",
     },
     ...(outcome === "hit" && hitEffects(spell).length
@@ -82,8 +87,8 @@ export function getSpellAttackResolution(spell, choiceValue = "", castContext = 
           timing: "turn-end",
           actor: "target",
           anchor: "next-turn",
-          reminder: `${delayedDamage} danni da acido`,
-          damage: { dice: delayedDamage, type: definition.damageType },
+          reminder: `${delayedDamage} danni da ${damageType}`,
+          damage: { dice: delayedDamage, type: damageType },
           provenance: {
             spellId: spell.id,
             spellName: spell.displayName || spell.name,
@@ -93,7 +98,7 @@ export function getSpellAttackResolution(spell, choiceValue = "", castContext = 
           id: "acid-arrow-delayed-acid",
           kind: "debuff",
           label: `Freccia acida: ${delayedDamage} a fine turno`,
-          detail: `Subisce ${delayedDamage} danni da acido alla fine del prossimo turno.`,
+          detail: `Subisce ${delayedDamage} danni da ${damageType} alla fine del prossimo turno.`,
           // Its reminder removes it when resolved: an expiry on the same turn end could take it first, and the damage with it.
           expiry: { mode: "manual" },
           deferredEffect: {
@@ -101,9 +106,9 @@ export function getSpellAttackResolution(spell, choiceValue = "", castContext = 
             timing: "turn-end",
             actor: "target",
             anchor: "next-turn",
-            reminder: `${delayedDamage} danni da acido`,
-            damage: { dice: delayedDamage, type: definition.damageType },
-            resolution: { mode: "manual-damage", damage: { dice: delayedDamage, type: definition.damageType } },
+            reminder: `${delayedDamage} danni da ${damageType}`,
+            damage: { dice: delayedDamage, type: damageType },
+            resolution: { mode: "manual-damage", damage: { dice: delayedDamage, type: damageType } },
             provenance: {
               spellId: spell.id,
               spellName: spell.displayName || spell.name,

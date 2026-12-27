@@ -8,6 +8,22 @@ import { bossMetadataSnapshot } from "./bossActionExecutionCore.js";
 import { extendedSpellTurns, getSpellChoiceTiming, getSpellDurationTurns } from "./spells-srd.js";
 import { distantRange } from "./metamagicRange.js";
 export const DISTANT="stregone-metamagia-incantesimo-distante";
+import { TRANSMUTABLE_TYPES, spellDamageTypes } from "./spellDamageDefenseCore.js";
+import { damageTypeLabel } from "./damageDefensesCore.js";
+
+const TRANSMUTED="stregone-metamagia-incantesimo-trasmutato";
+// Casts with a known damage type throughout the initial and any later damage.
+const TYPED_CASTS = new Set([
+  "acid-arrow", "xanathar-sfera-al-vetriolo", "xanathar-immolazione", "tasha-miscela-caustica-di-tasha",
+  "wall-of-ice", "wall-of-fire", "incendiary-cloud", "xanathar-creare-falo",
+  "heat-metal", "call-lightning", "phb2014-dardo-stregato", "xanathar-minuscole-meteore-di-melf",
+  "xanathar-sfera-della-tempesta",
+  "burning-hands", "chain-lightning", "cone-of-cold", "fire-storm", "fireball", "flame-strike",
+  "hellish-rebuke", "ice-storm", "lightning-bolt", "meteor-swarm", "ray-of-frost", "shatter", "thunderwave",
+  "xanathar-coltello-di-ghiaccio", "xanathar-morsa-del-gelo", "xanathar-passo-del-tuono", "xanathar-rombo-di-tuono",
+  "xanathar-sciame-di-palle-di-neve-di-snilloc", "xanathar-vampa-di-aganazzar",
+  "phb2014-raggio-di-infermita", "phb2014-onda-distruttiva",
+]);
 const EXTENDED="stregone-metamagia-incantesimo-esteso";
 const QUICKENED="stregone-metamagia-incantesimo-rapido";
 export function mayUseMetamagic(caster) {
@@ -41,10 +57,26 @@ export function metamagicOffers(caster,spell,state,session,targeting) {
       const context={...session?.castContext,slotLevel:session?.slotLevel,extendedSpell:false};
       const duration=getSpellChoiceTiming(spell,session?.variant,context)?.defaultTurns ?? getSpellDurationTurns(spell,context);
       if (!extendedSpellTurns(spell,duration,context)) continue;
+    } else if (id===TRANSMUTED) {
+      if (!TYPED_CASTS.has(spell.id)) continue;
     } else continue;
     if (!classFeatureResourceStatus(feature,card,meta.classFeatureState).ready) continue;
     const {amount,poolId}=feature.resourceCosts[0];
-    offers.push({value:JSON.stringify([caster.id,spell.id,feature.id,currentInitiativeTurnKey(state)]),
+    const key=[caster.id,spell.id,feature.id,currentInitiativeTurnKey(state)];
+    if (id===TRANSMUTED) {
+      // Storm Sphere's initial bludgeoning is unchanged. Its later bolts deal lightning.
+      const original=spell.id==="xanathar-sfera-della-tempesta" ? "lightning"
+        : spell.id==="tasha-miscela-caustica-di-tasha" ? "acid"
+        : spellDamageTypes(spell.id).find(type=>TRANSMUTABLE_TYPES.includes(type));
+      if (!original) continue;
+      for (const type of TRANSMUTABLE_TYPES) {
+        if (type===original) continue;
+        offers.push({id,amount,poolId,transmutedType:type,value:JSON.stringify([...key,type]),
+          label:"Trasmutato · "+damageTypeLabel(type)+" · 1 punto"+(feature.sourceFeatureId?" (Adepto)":"")});
+      }
+      continue;
+    }
+    offers.push({value:JSON.stringify(key),
       label:(id===EXTENDED?"Esteso · 1 punto":id===DISTANT?"Distante · 1 punto":"Rapido · 2 punti")+(feature.sourceFeatureId?" (Adepto)":""),id,amount,poolId});
   }
   return offers;
@@ -60,7 +92,8 @@ export function metamagicSpend(caster,spell,state,session,choice,operationId,tar
   const turn=option.id===QUICKENED ? quickenTurn(caster,state) : {};
   if (turn.turnKey) fields.pcAttackState={expected:bossMetadataSnapshot(meta,"pcAttackState"),
     value:{...meta.pcAttackState,version:1,monkTurn:{...turn,bonus:option.id,elderSpell:spell.id,immediate:false}}};
-  const details=option.id===EXTENDED ? {extendedSpell:true,spent:"1 punto · Esteso"}
+  const details=option.id===TRANSMUTED ? {transmutedType:option.transmutedType,spent:"1 punto · Trasmutato in "+damageTypeLabel(option.transmutedType)}
+    : option.id===EXTENDED ? {extendedSpell:true,spent:"1 punto · Esteso"}
     : option.id===DISTANT ? {distantSpell:true,spent:"1 punto · Distante"} : {spent:"2 punti · azione bonus"};
   return {patch:{id:caster.id,fields},checks,...details,
     pointCost:{type:"class-feature:adjust-resource",sourceId:caster.id,operationId:operationId+":metamagic",

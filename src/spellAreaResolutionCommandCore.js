@@ -1648,11 +1648,12 @@ export function buildSpellAreaResolutionCommand(input = {}) {
     && phase === "cast"
     && castResolutionRule?.resolution === "manual-damage";
   const requestedAttackOutcome = normalizeAttackOutcome(sourceInput, session, outcomesInput);
+  const transmutedType = session?.castContext?.transmutedType ?? sourceInput.castContext?.transmutedType;
   const attackResolution = spell
     ? getSpellAttackResolution(
       spell,
       requestedAttackOutcome || choiceValue,
-      { slotLevel },
+      { slotLevel, transmutedType },
     )
     : null;
   const chainResult = isChainLightning
@@ -1771,7 +1772,7 @@ export function buildSpellAreaResolutionCommand(input = {}) {
     false,
     // Two types in one damage: the parts of the cast's own damage, with the type the variant chose (Destructive Wave).
     spell && contract?.presentation?.inputs?.secondDamage?.required === true
-      ? spellCastDamageParts(spell, { slotLevel, choiceValue })
+      ? spellCastDamageParts(spell, { slotLevel, choiceValue, transmutedType })
       : [],
   );
 
@@ -1840,7 +1841,7 @@ export function buildSpellAreaResolutionCommand(input = {}) {
       targetIds,
       outcomes: resolutionOutcomes,
       automation: sourceInput.automation
-        ?? getAreaSaveAutomation(spell, choiceValue)
+        ?? getAreaSaveAutomation(spell, choiceValue, {transmutedType})
         ?? spell.saveAutomation
         ?? null,
       allowEmptyTargets,

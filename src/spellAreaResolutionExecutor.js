@@ -543,8 +543,10 @@ function hpEntries({ command, items, allItems = items, spell, prismaticSprayPlan
     : QUICK_HP_MODES.DAMAGE;
   // Evasion: a Dexterity save that halves the damage takes nothing on a success and half on a failure, for the creature
   // that has it now, as the panel's preview counts it (spellUnifiedPanelViewCore.js).
-  // The save: the zone's or the command's, else the spell's (spellCastSaveAbility), as the panel shows it.
-  const saveAbility = text(command?.outcomes?.save?.ability || spellCastSaveAbility(spell?.id)).toLowerCase();
+  // Match the panel's initial save. A workflow with custom outcome labels can be an attack or a contest.
+  const workflow = command?.outcomes?.required && !command?.outcomes?.attack ? getSpellSaveWorkflowRule(spell?.id) : null;
+  const workflowAbility = workflow?.outcomeLabels?.failed ? "" : workflow?.ability;
+  const saveAbility = text(command?.outcomes?.save?.ability || workflowAbility || spellCastSaveAbility(spell?.id)).toLowerCase();
   const evasionSave = mode === QUICK_HP_MODES.DAMAGE && saveAbility === "dex"
     && (spellSaveDamageFactor(spell?.id, "passed") || QUICK_HP_FACTORS.HALF) === QUICK_HP_FACTORS.HALF;
   // CAP-MAXHP, lotto X2: Harm's damage never takes a creature below 1 hit point (spellCastHpFloor), as the preview shows.
@@ -1175,7 +1177,7 @@ function castContextFor({ spell, resolution, command, mobileAura, boardToken, pl
     .some((choice) => choice.summaryLabel && choice.id === text(command?.spell?.choiceValue))
     ? text(command.spell.choiceValue)
     : "";
-  if (!hasActiveResolution && !hasScaledReminder && !mobileAura && !boardToken
+  if (!command?.spell?.castContext?.transmutedType && !hasActiveResolution && !hasScaledReminder && !mobileAura && !boardToken
     && !resolution?.targeting && !resolution?.choice && !keptChoice) return null;
   const context = {
     ...(command?.spell?.castContext && typeof command.spell.castContext === "object"
@@ -1664,7 +1666,7 @@ async function buildPlan(command, runtime) {
   const attackResolution = getSpellAttackResolution(
     spell,
     text(command?.outcomes?.attack) || text(command?.spell?.choiceValue),
-    { slotLevel: command?.spell?.slotLevel },
+    { slotLevel: command?.spell?.slotLevel, transmutedType:command?.spell?.castContext?.transmutedType },
   );
   const phaseResolution = command?.phaseResolution && typeof command.phaseResolution === "object"
     ? command.phaseResolution

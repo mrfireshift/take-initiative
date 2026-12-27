@@ -481,7 +481,7 @@ function hpPreviewFor(
   const mode = isHealing ? QUICK_HP_MODES.HEAL : QUICK_HP_MODES.DAMAGE;
   // Two types in one damage: one box for each part, each with its own defense, as the commit counts them (hpEntries).
   const damageParts = !isHealing && isDamage && inputs.secondDamage?.visible === true
-    ? spellCastDamageParts(spellId, { slotLevel: session?.slotLevel, choiceValue: session?.variant })
+    ? spellCastDamageParts(spellId, { slotLevel: session?.slotLevel, choiceValue: session?.variant, transmutedType: session?.castContext?.transmutedType })
       .map((part) => ({ type: part.type, amount: numberOrNull(session?.hpValues?.[part.field]) }))
     : [];
   const partsWritten = damageParts.length > 1 && damageParts.every((part) => part.amount !== null && part.amount >= 0);
@@ -606,12 +606,12 @@ function hpPreviewFor(
       const defense = parts || isHealing || immune || attackMiss || noDamage
         ? null
         : spellDamageDefenseApplied(spellDamageDefenseRows({
-          types: spellPanelDamageTypes(spellId, session?.triggerRuntime),
+          types: spellPanelDamageTypes(spellId, session?.triggerRuntime, session?.castContext?.transmutedType),
           defenses: candidate.damageDefenses,
           ignoredTypes: session?.ignoredDefenses?.[candidate.key],
         }));
       // Avvisi di reazione, lot R3b-5: this creature's reactions to the damage, as the commit counts them (hpEntries).
-      const reactionTypes = spellPanelDamageTypes(spellId, session?.triggerRuntime);
+      const reactionTypes = spellPanelDamageTypes(spellId, session?.triggerRuntime, session?.castContext?.transmutedType);
       const reacted = isHealing || immune || attackMiss || noDamage ? null : spellDamageWithReactions({
         parts: partsWritten ? damageParts : [{ type: reactionTypes[0], amount: value }],
         factor,
@@ -759,7 +759,7 @@ function candidateDefenseChips({ candidate, presentation, session, spellId, dama
   if (presentation?.inputs?.damage?.visible !== true || !damageInputVisible) return [];
   // Two types in one damage: a chip for each part a defense meets, with what it did to that part.
   if (presentation?.inputs?.secondDamage?.visible === true) {
-    const parts = spellCastDamageParts(spellId, { slotLevel: session?.slotLevel, choiceValue: session?.variant });
+    const parts = spellCastDamageParts(spellId, { slotLevel: session?.slotLevel, choiceValue: session?.variant, transmutedType: session?.castContext?.transmutedType });
     const counted = new Map((Array.isArray(count?.rows) ? count.rows : []).map((row) => [row.type, row]));
     return parts
       .map((part) => {
@@ -781,7 +781,7 @@ function candidateDefenseChips({ candidate, presentation, session, spellId, dama
       });
   }
   const areaChips = spellDamageDefenseRows({
-    types: spellPanelDamageTypes(spellId, session?.triggerRuntime),
+    types: spellPanelDamageTypes(spellId, session?.triggerRuntime, session?.castContext?.transmutedType),
     defenses: candidate.damageDefenses,
     ignoredTypes: session?.ignoredDefenses?.[candidate.key],
   }).map((row) => {
@@ -1000,9 +1000,9 @@ function normalizeEffectFields(
     const shownFormula = selectedFormula || (!passedFormula || passedFormula === failedFormula ? failedFormula : "");
     // Two types in one damage: a box for each part, named by its type, with its dice ("Fuoco · 4d6", "Radiosi · 4d6").
     const damageParts = inputs.secondDamage?.visible
-      ? spellCastDamageParts(spellId, { slotLevel: session?.slotLevel, choiceValue: session?.variant })
+      ? spellCastDamageParts(spellId, { slotLevel: session?.slotLevel, choiceValue: session?.variant, transmutedType: session?.castContext?.transmutedType })
       : [];
-    const partsHint = damageParts.length > 1 ? spellCastDamagePartsHint(spellId, session?.slotLevel) : "";
+    const partsHint = damageParts.length > 1 ? spellCastDamagePartsHint(spellId, session?.slotLevel, session?.castContext?.transmutedType) : "";
     for (const [index, part] of (damageParts.length > 1 ? damageParts : []).entries()) {
       fields.push({
         id: part.field,
@@ -1377,9 +1377,9 @@ export function buildUnifiedPanelViewModel({
   // the total, so saves, defenses, shared HP and Undo keep the ordinary path.
   if (casterCandidate?.enhancedBond && !workflow.activeAction && !session?.triggerRuntime && phase.plan?.phase!=="prepare") {
     const id=contract?.spell?.id;
-    const parts=spellCastDamageParts(id,{slotLevel:session?.slotLevel,choiceValue:session?.variant});
+    const parts=spellCastDamageParts(id,{slotLevel:session?.slotLevel,choiceValue:session?.variant,transmutedType:session?.castContext?.transmutedType});
     const field=parts.length ? parts.find(p=>p.type==="fire")?.field :
-      spellPanelDamageTypes(id).includes("fire") ? "damage" : "";
+      spellPanelDamageTypes(id,null,session?.castContext?.transmutedType).includes("fire") ? "damage" : "";
     const fire=field && effectFields.find(f=>f.id===field);
     const roll=fire || (healingField && /\d+d\d+/i.test(healingField.label) ? healingField : null);
     if (roll) roll.label+=" + 1d8";
@@ -1424,9 +1424,9 @@ export function buildUnifiedPanelViewModel({
     const preview = hpPreviewByKey.get(candidate.key) || null;
     const hint = ["save","attack-and-save"].includes(outcomeMode) && candidate.classSaveHints?.[saveDescriptor?.ability];
     const parts=candidate.inCorona && !session?.triggerRuntime?.damage
-      ? spellCastDamageParts(contract?.spell?.id,{slotLevel:session?.slotLevel,choiceValue:session?.variant}) : [];
+      ? spellCastDamageParts(contract?.spell?.id,{slotLevel:session?.slotLevel,choiceValue:session?.variant,transmutedType:session?.castContext?.transmutedType}) : [];
     const corona=candidate.inCorona && ["save","attack-and-save"].includes(outcomeMode) && coronaNote(true,
-      parts.length?parts.map(part=>part.type):spellPanelDamageTypes(contract?.spell?.id,session?.triggerRuntime));
+      parts.length?parts.map(part=>part.type):spellPanelDamageTypes(contract?.spell?.id,session?.triggerRuntime,session?.castContext?.transmutedType));
     const deceit=candidate.soulOfDeceit && deceitNote(contract?.spell?.id);
     const saveNotes = [
       ...(["attack","attack-and-save"].includes(outcomeMode) && candidate.uaFirst &&

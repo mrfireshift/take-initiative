@@ -1,3 +1,4 @@
+import { transmutedSpellEffect } from "./metamagicDamage.js";
 import catalogData from "./spells-srd-5.1.json" with { type: "json" };
 import italianData from "./spells-it-2014.json" with { type: "json" };
 import supplementData from "./spells-supplements-runtime.json" with { type: "json" };
@@ -2695,7 +2696,10 @@ function areaSaveAutomationForSpell(spell, choiceValue = "", castContext = {}) {
     ];
     if (rules.length) {
       merged[outcome] = Object.freeze(
-        rules.map((rule) => scopedParentRemovalRule(effectForCastDuration(rule, spell, castContext), spell))
+        rules.map((rule) => {
+          const timed = effectForCastDuration(rule, spell, castContext);
+          return scopedParentRemovalRule(transmutedSpellEffect(timed, castContext?.transmutedType), spell);
+        })
       );
     }
   }
@@ -2934,7 +2938,8 @@ export function getSpellEffects(value, choiceValue = "", castContext = {}) {
   const choices = Array.isArray(spell?.effectChoices) ? spell.effectChoices : [];
   const selected = choices.find((choice) => choice.id === choiceValue) || choices[0] || null;
   return [...fixed, ...(selected?.effects || [])]
-    .map((effect) => resolveSpellEffect(effectForCastDuration(effect, spell, castContext), castContext));
+    .map((effect) => resolveSpellEffect(effectForCastDuration(effect, spell, castContext), castContext))
+    .map((effect) => transmutedSpellEffect(effect, castContext?.transmutedType));
 }
 
 export function getSpellSummaryParts(value, choiceValue = "", castContext = {}) {

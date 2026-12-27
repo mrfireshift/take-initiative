@@ -5,10 +5,11 @@ import { ID } from "../src/constants.js";
 import { buildEffectsMutationPlan } from "../src/effectsMutationCore.js";
 import { buildCoordinatedEffectsUndoPlan } from "../src/effectsMutationUndoCore.js";
 import { planEffectSaveReminderNotices } from "../src/effectSaveReminderCore.js";
-import { buildReminderResolutionPlan } from "../src/reminderResolutionCore.js";
+import { buildReminderResolutionPlan, reminderDamageDefenseRows } from "../src/reminderResolutionCore.js";
 import { resolveConditionSpeed } from "../src/conditionSpeedCore.js";
 import { normalizeSaveSpellAutomation, resolveSaveSpellResolution } from "../src/saveSpellCore.js";
 import {
+  getAreaSaveAutomation,
   getSpellAttackResolution,
   getSpellDefinition,
 } from "../src/spells-srd.js";
@@ -41,6 +42,42 @@ function plainToken(id, overrides = {}) {
     ...overrides,
   };
 }
+
+test("ST3e2 · Sfera al Vetriolo conserva tipo e difese fino al termine del turno successivo",()=>{
+  const id="xanathar-sfera-al-vetriolo";
+  const rule=normalizeSaveSpellAutomation(getAreaSaveAutomation(id,"",{transmutedType:"cold"})).rulesByOutcome.failed[0];
+  const applied=buildEffectsMutationPlan([plainToken("caster"),plainToken("target")],[{
+    type:"condition:add",operationId:"delayed-cold",instanceIds:{target:"cold-target"},targetIds:["target"],
+    conditionName:rule.conditionName,options:{sourceId:"caster",...rule.options},
+  }]);
+  assert.match(rule.conditionName,/freddo/);
+  const items=applied.states.map(sceneItem);
+  const notices=planEffectSaveReminderNotices({
+    items,previousInitiativeState:{order:["caster","target"],current:1,round:1},
+    initiativeState:{order:["caster","target"],current:0,round:2},
+  });
+  assert.equal(notices.length,1);
+  assert.equal(notices[0].saveLabel,"5d4 danni da freddo");
+  assert.equal(notices[0].timing,"turn-end");
+  const target=items.find(i=>i.id==="target");
+  target.metadata[META_KEY].initiativeCard={damageDefenses:{immunities:["acid"],resistances:["cold"]}};
+  const resolution=rule.options.deferredEffects.resolution;
+  const rows=reminderDamageDefenseRows({resolution,target});
+  assert.equal(rows[0].type,"cold");
+  assert.equal(rows[0].defense,"resistance");
+  assert.equal(getAreaSaveAutomation(id).failed[0].deferredEffect.damage.type,"acido");
+});
+test("ST3e2 · Freccia Acida cambia anche i dadi differiti e non li genera sul mancato",()=>{
+  for(const [transmutedType,label] of [["cold","freddo"],["lightning","fulmine"],["poison","veleno"],["fire","fuoco"],["thunder","tuono"]]){
+    const context={slotLevel:5,transmutedType};
+    const hit=getSpellAttackResolution("acid-arrow","hit",context);
+    assert.deepEqual(hit.initialDamage,{dice:"7d4",type:label,factor:"full"});
+    assert.equal(hit.deferredEffect.reminder,"5d4 danni da "+label);
+    assert.equal(hit.effect.deferredEffect.resolution.damage.type,label);
+    assert.ok(!getSpellAttackResolution("acid-arrow","miss",context).deferredEffect);
+  }
+  assert.equal(getSpellAttackResolution("acid-arrow","hit",{transmutedType:"force"}).initialDamage.type,"acido");
+});
 
 test("Sfera al Vetriolo persiste un reminder differito indipendente e lo annuncia prima della scadenza", () => {
   const spell = getSpellDefinition("xanathar-sfera-al-vetriolo");

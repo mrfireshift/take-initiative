@@ -11,7 +11,7 @@ import {
   spellPreparedResolutionAvailable,
   spellPreparedRoundSummaryParts,
 } from "./spellCastPhaseCore.js";
-import { buildSpellActiveResolutionResourceOperations } from "./spellActiveResolutionCore.js";
+import { buildSpellActiveResolutionResourceOperations, spellActiveResolutionActionForCast } from "./spellActiveResolutionCore.js";
 import { NEXT_OWN_TURN_START_EXPIRY, REACTION_USED_CONDITION } from "./reactionTrackerCore.js";
 import { resolveTargetingCapacity } from "./spellTargetingCapacityCore.js";
 import { blinkStateFromCastContext } from "./blinkRules.js";
@@ -174,7 +174,8 @@ export function getSpellOverviewActions({
     (Array.isArray(spell?.boardToken?.actions) ? spell.boardToken.actions : [])
       .map((action) => [String(action?.id || "").trim(), action]),
   );
-  for (const candidate of manualActions(spell)) {
+  for (const declared of manualActions(spell)) {
+    const candidate = castContext?.transmutedType ? spellActiveResolutionActionForCast(declared, castContext) : declared;
     if (candidate.resolutionKind === "blink-return") {
       const blinkState = blinkStateFromCastContext(castContext);
       if (blinkState.plane !== "ethereal") continue;

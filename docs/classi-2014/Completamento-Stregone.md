@@ -46,7 +46,12 @@ L’audit iniziale con `node scripts/audit-class2014.mjs stregone` segnala 35 ve
 | ST3c4 | Completato | Distante per il bersaglio primario di Catena di Fulmini. |
 | ST3c5 | Completato | Distante per Porta Dimensionale e Passo del Tuono. |
 | ST3d | Completato | Incantesimo Esteso. |
-| ST3e e seguenti | Aperto | Altre opzioni, combinazioni, console e tiri al tavolo. |
+| ST3e | Completato | Trasmutato per 21 incantesimi con danni immediati. |
+| ST3e2 | Completato | Trasmutato per Freccia Acida e Sfera al Vetriolo. |
+| ST3e3 | Completato | Trasmutato per le azioni successive di cinque incantesimi. |
+| ST3e4 | Completato | Trasmutato per le aree persistenti di quattro incantesimi. |
+| ST3e5 | Completato | Trasmutato per Immolazione e Miscela Caustica di Tasha, Elusione al lancio. |
+| ST3e6 e seguenti | Aperto | Lanci in più fasi, casi speciali, altre opzioni e console. |
 | ST4 | Aperto | Discendenza Draconica. |
 | ST5 | Aperto | Magia Selvaggia e tabella degli esiti. |
 | ST6 | Aperto | Anima Divina. |
@@ -144,3 +149,35 @@ Con Distante, Porta Dimensionale accetta una destinazione entro 300 m. Il passeg
 Un punto raddoppia la durata a partire da un minuto, fino a 24 ore. La scelta segue lo slot e la variante. Sortilegio al quinto livello ha già raggiunto il limite. Immagine Maggiore dal sesto dura fino alla dissoluzione. In entrambi i casi il pannello evita una spesa inutile. Un effetto secondario a tempo non rende ammissibile un incantesimo istantaneo. Per gli effetti che coprono l’intero lancio anche la scadenza segue la durata estesa.
 
 [Prove di Esteso](../../test/sorcererExtended.test.js) incluse nei 1.029 test mirati superati. Riuscite entrambe le build. VTT 19/19 prima e 21/21 dopo con Eroismo su Clara, da 10 a 20 round, concentrazione, punto e slot ripristinati insieme da Annulla. Oltre 10 round il riepilogo nasconde il contatore come per gli altri effetti lunghi. Verificate anche le schede multiclasse e il talento senza punti disponibili.
+
+## ST3e · Trasmutato al lancio
+
+[Incantesimo Trasmutato](https://dnd5e.wikidot.com/sorcerer) costa un punto. Nel menu della Metamagia compaiono solo gli altri cinque tipi tra acido, freddo, fuoco, fulmine, tuono e veleno. La selezione vale per quel lancio e conserva la fonte dei punti. Anteprima, resistenze, reazioni e Legame Potenziato del Druido seguono il tipo scelto. Cambiarlo annulla le eccezioni alle difese e le reazioni al danno del tipo precedente. Per i danni misti cambia solo la parte pertinente. Restano separati i danni differiti, le azioni successive e gli attacchi in console.
+
+[Scelta e costo](../../test/sorcererTransmuted.test.js) e [danni misti](../../test/spellDamageParts.test.js) inclusi nei 1.090 test mirati superati. Riuscite entrambe le build. VTT 18/18 prima e 22/22 dopo. Morsa del Gelo da 10 contro resistenza al freddo porta da 18 a 13 PF, convertita in fuoco da 18 a 8. Verificate rinuncia, conferma e restituzione del punto e dei PF con un unico Annulla.
+
+## ST3e2 · Trasmutato per il danno differito
+
+La scelta rimane nel promemoria di fine turno e nella risoluzione del danno. Freccia Acida mancata conserva il dimezzamento iniziale e non genera il promemoria. Sfera al Vetriolo applica il danno differito solo a chi fallisce il TS. Le definizioni di base restano invariate per il lancio successivo.
+
+[Prove di danno differito e resistenze](../../test/deferredSpellWorkflow.test.js) incluse nei 1.192 test mirati superati. Riuscite entrambe le build. VTT 21/21 prima e 25/25 dopo. Freccia Acida su un Ladro resistente all’acido con rinuncia a Schivata Prodigiosa, 10 danni da fuoco invece di 5 da acido e promemoria da 2d4 dello stesso tipo. Verificati slot di secondo livello, punto, PF e Annulla.
+
+## ST3e3 · Trasmutato per le azioni successive
+
+Dardo Stregato, Riscaldare il Metallo, Invocare il Fulmine, le meteore di Melf e Sfera della Tempesta mantengono il tipo di danno nella finestra delle azioni successive. Il costo resta sul lancio iniziale. Per Sfera della Tempesta resta contundente il danno dell’area. Solo il fulmine successivo cambia tipo. Per Dardo Stregato anche il legame sulla creatura riporta il tipo scelto.
+
+[Prove di risoluzione e ripetizione](../../test/sorcererTransmuted.test.js) incluse nei 1.247 test mirati superati. Riuscite entrambe le build. VTT 25/25 prima e 29/29 dopo, compreso il turno successivo. Su un bersaglio resistente al fulmine il tiro da 6 produce 3 danni normalmente, 6 con il fuoco. Annullare la ripetizione conserva concentrazione e spesa del primo lancio.
+
+## ST3e4 · Trasmutato per le aree persistenti
+
+Per Nube Incendiaria, Creare Falò, Muro di Fuoco e Muro di Ghiaccio il promemoria legge il tipo di danno dalla specifica istanza dell’incantesimo del lanciatore. La zona mantiene frequenza, geometria e dadi. Il tipo resta negli avvisi in attesa, anche quando si riaprono. Nel catalogo di prova il menu offre cinque alternative per ciascuno dei 32 incantesimi coperti da ST3e–ST3e4.
+
+[Prove di ingresso e fine turno](../../test/spellStaticZoneReminderCore.test.js) incluse nei 1.387 test mirati superati. Riuscite entrambe le build. VTT 24/24 prima e 26/26 dopo. Nube Incendiaria contro un Ladro con Elusione e resistenza al fuoco, due TS falliti e tiri di danno da 10 e 8. Da 18 PF a 16 e 14 con il fuoco, a 13 e 9 con il freddo. Il secondo danno non consuma altri punti o slot.
+
+## ST3e5 · Trasmutato per i danni ricorrenti ed Elusione al lancio
+
+Immolazione mantiene il nuovo tipo di danno nel TS ripetuto a fine turno. Miscela Caustica di Tasha lo conserva nel danno a inizio turno, senza introdurre un danno al lancio. Rimangono invariati l’aumento dei dadi con lo slot e la rimozione manuale della miscela. La scelta è disponibile per 34 incantesimi.
+
+La verifica ha evidenziato anche una differenza tra anteprima e conferma del TS iniziale. Il calcolo dei PF ora considera la caratteristica indicata dal flusso di lancio quando manca nel comando, come fa il pannello. Verificati Immolazione e Intimorire Infernale con il Ladro, sia sul fallimento sia sul successo. Il TS successivo di Immolazione non dimezza il danno sul successo e quindi non attiva Elusione.
+
+[Prove di Elusione](../../test/classFeatureEvasion.test.js) e [promemoria ricorrenti](../../test/sorcererTransmuted.test.js) inclusi nei 1.441 test mirati superati. Riuscite entrambe le build. VTT prima 19/21. Con due TS falliti e tiri da 10 e 8, il Ladro resistente al fuoco scendeva da 18 a 13 e poi a 9 PF. Dopo la correzione 21/21 con il fuoco, da 18 a 16 e poi a 12 PF. Con il freddo 25/25, da 18 a 13 e poi a 5 PF. Nessun costo aggiuntivo al secondo tiro.

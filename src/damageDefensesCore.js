@@ -13,21 +13,8 @@ import { speciesConditionImmunities } from "./speciesConditionImmunityCore.js";
 
 export const DAMAGE_DEFENSES_FIELD = "damageDefenses";
 
-export const DAMAGE_TYPES = Object.freeze([
-  Object.freeze({ id: "acid", label: "acido" }),
-  Object.freeze({ id: "bludgeoning", label: "contundenti" }),
-  Object.freeze({ id: "cold", label: "freddo" }),
-  Object.freeze({ id: "fire", label: "fuoco" }),
-  Object.freeze({ id: "force", label: "forza" }),
-  Object.freeze({ id: "lightning", label: "fulmine" }),
-  Object.freeze({ id: "necrotic", label: "necrotici" }),
-  Object.freeze({ id: "piercing", label: "perforanti" }),
-  Object.freeze({ id: "poison", label: "veleno" }),
-  Object.freeze({ id: "psychic", label: "psichici" }),
-  Object.freeze({ id: "radiant", label: "radiosi" }),
-  Object.freeze({ id: "slashing", label: "taglienti" }),
-  Object.freeze({ id: "thunder", label: "tuono" }),
-]);
+import { DAMAGE_TYPES, damageTypeLabel } from "./damageTypes.js";
+export { DAMAGE_TYPES, damageTypeLabel };
 const TYPE_IDS = new Set(DAMAGE_TYPES.map((type) => type.id));
 // Precedence when a type is listed twice: immunity wins, then resistance, then vulnerability.
 const DEFENSE_LISTS = Object.freeze([
@@ -40,9 +27,6 @@ const DEFENSE_LISTS = Object.freeze([
 export const RESISTANCE_VULNERABILITY = "resistance-vulnerability";
 export const DAMAGE_DEFENSE_LABELS = Object.freeze({ immunity: "Imm.", resistance: "Res.", vulnerability: "Vuln.", [RESISTANCE_VULNERABILITY]: "Res. e Vuln." });
 
-export function damageTypeLabel(type) {
-  return DAMAGE_TYPES.find((entry) => entry.id === type)?.label || String(type || "");
-}
 
 // both: a type keeps its resistance and its vulnerability together (the defenses a creature has from all its sources);
 // without it, as the sheet stores them, one defense for each type.

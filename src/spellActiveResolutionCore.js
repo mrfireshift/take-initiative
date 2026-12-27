@@ -4,7 +4,9 @@ import {
   spellEffectConditionOptions,
 } from "./spellEffectCore.js";
 import { getSpellActiveResolutionActions } from "./spellActiveResolutionRules.js";
-import { spellDamageAfterDefense } from "./spellDamageDefenseCore.js";
+import { damageTypeLabel } from "./damageTypes.js";
+import { castDamageType } from "./metamagicDamage.js";
+import { spellActionDamageTypes, spellDamageAfterDefense } from "./spellDamageDefenseCore.js";
 import { spellTeleportActionSubject } from "./spellTeleportCore.js";
 import {
   TELEKINESIS_CONTEST_RESOLUTION_KIND,
@@ -471,9 +473,20 @@ export function spellActiveResolutionActionForCast(action = null, castContext = 
     ? action.damageTypeByChoice
     : null;
   const chosen = byChoice ? String(byChoice[String(castContext?.choice || "").trim()] || "").trim() : "";
-  return chosen && action?.damage && typeof action.damage === "object"
+  const resolved = chosen && action?.damage && typeof action.damage === "object"
     ? { ...action, damage: { ...action.damage, type: chosen } }
     : action;
+  if (!castContext?.transmutedType) return resolved;
+  const [original] = spellActionDamageTypes(resolved);
+  const type = castDamageType(original, castContext.transmutedType);
+  if (!original || original === type) return resolved;
+  const label = damageTypeLabel(type);
+  return {
+    ...resolved,
+    damage: { ...resolved.damage, type: label },
+    ...(resolved.id === "witch-bolt-repeat" ? {label: "Ripeti Dardo stregato · 1d12 "+label} : {}),
+    ...(resolved.detail ? {detail: resolved.detail.replace("danni da "+damageTypeLabel(original), "danni da "+label)} : {}),
+  };
 }
 
 export function buildSpellActiveResolutionPayload({

@@ -13,6 +13,8 @@ import {
   withResistanceBypass,
   withSpellDamageResistance,
 } from "./damageDefensesCore.js";
+import { castDamageType } from "./metamagicDamage.js";
+export { TRANSMUTABLE_TYPES, castDamageType } from "./metamagicDamage.js";
 import { scaledQuickHPAmount } from "./quickHpCore.js";
 
 const spellsOfType = (type, ids) => ids.map((id) => [id, Object.freeze([type])]);
@@ -79,8 +81,9 @@ export function spellActionDamageTypes(action) {
 }
 
 // The types of a damage written in the panel: a zone's trigger says its own, a cast those of the spell.
-export function spellPanelDamageTypes(spellId, trigger = null) {
-  return trigger?.damage ? spellActionDamageTypes(trigger) : spellDamageTypes(spellId);
+export function spellPanelDamageTypes(spellId, trigger = null, transmutedType = "") {
+  const types = trigger?.damage ? spellActionDamageTypes(trigger) : spellDamageTypes(spellId);
+  return transmutedType ? types.map(type => castDamageType(type, transmutedType)) : types;
 }
 
 // A spell's damage is magical: a defense limited to nonmagical weapons does not count, a monster's (monsterProfileCore.js) or a

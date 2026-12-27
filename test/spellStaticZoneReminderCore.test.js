@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
+import { ID } from "../src/constants.js";
+import { zoneRuleForTransmutation } from "../src/metamagicDamage.js";
 import { getSpellAreaRuleById } from "../src/spellAreaRules.js";
 import { SPELL_STATIC_ZONE_META_KEY } from "../src/spellStaticZoneCore.js";
 import {
@@ -77,6 +79,47 @@ function consume(item, activationId) {
   };
 }
 
+test("ST3e4 · Nube Incendiaria mantiene il tipo del lancio, dal primo avviso fino alla riapertura",()=>{
+  const area=getSpellAreaRuleById("incendiary-cloud:cast");
+  const source={...itemsById.get("caster"),metadata:{[ID+"/meta"]:{[ID+"/spells"]:[
+    {instanceId:"other",castContext:{transmutedType:"lightning"}},
+    {instanceId:"cloud",castContext:{transmutedType:"cold"}},
+  ]}}};
+  const items=new Map(itemsById).set("caster",source);
+  const item=zoneItem(),meta=item.metadata[SPELL_STATIC_ZONE_META_KEY];
+  Object.assign(meta,{ruleId:area.id,spellId:area.spellId,instanceId:"cloud",targetIds:["first"]});
+  const run=current=>planStaticSpellZoneReminder({zoneItem:item,rule:area,desiredTargetIds:["first"],
+    initiativeState:initiativeState(current),itemsById:items,now:100+current});
+  const start=run(1);
+  item.metadata[SPELL_STATIC_ZONE_META_KEY]=mergeStaticSpellZoneReminderMetadata(meta,start);
+  const update=run(2);
+  assert.equal(update.newActivations.length,1);
+  const [activation]=update.newActivations;
+  assert.equal(activation.damage.type,"freddo");
+  assert.equal(activation.resolutionData.damage.type,"freddo");
+  assert.match(activation.failureEffect,/danni da freddo/);
+  assert.equal(update.notices[0].resolution.damage.type,"freddo");
+  const [reopened]=rearmedStaticSpellZoneNotices({zoneItem:item,pendingActivations:update.newActivations,
+    rearmActivationIds:[activation.id],itemsById:items});
+  assert.equal(reopened.resolution.damage.type,"freddo");
+  assert.equal(reopened.resolution.damage.onPassed,"half");
+  assert.equal(area.zonePolicy.triggers[0].damage.type,"fuoco");
+});
+test("ST3e4 · i muri e il falò conservano frequenza, dadi e geometria",()=>{
+  for (const id of ["wall-of-fire:cast","wall-of-ice:frigid-air","xanathar-creare-falo:cast"]){
+    const area=getSpellAreaRuleById(id);
+    assert.equal(zoneRuleForTransmutation(area,"force"),area);
+    const triggers=zoneRuleForTransmutation(area,"acid").zonePolicy.triggers;
+    assert.ok(triggers.length);
+    triggers.forEach((trigger,i)=>{
+      const original=area.zonePolicy.triggers[i];
+      assert.deepEqual(trigger.damage,{...original.damage,type:"acido"});
+      assert.match(trigger.label+" "+trigger.failureEffect,/danni da acido/);
+      assert.equal(trigger.frequency,original.frequency);
+      assert.equal(trigger.targetArea,original.targetArea);
+    });
+  }
+});
 test("Ragnatela consegna reminder persistiti a token e turni successivi", () => {
   const item = zoneItem();
   assert.deepEqual(reconcile(item, 0, 1, 100).notices, []);

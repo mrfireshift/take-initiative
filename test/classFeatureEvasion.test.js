@@ -75,6 +75,34 @@ test("the panel's preview: a monk takes nothing on a passed Fireball and half on
   ]);
 });
 
+test("ST3e5 · il TS di Destrezza del lancio singolo usa Elusione prima delle resistenze",async()=>{
+  for (const [spellId,slotLevel] of [["xanathar-immolazione",5],["hellish-rebuke",1]]) {
+    for(const [outcome,type,remaining] of [["failed","fire",48],["failed","cold",45],["passed","cold",50]]) {
+      const contract=buildSpellUnifiedPanelContract({spellId,phase:"cast",castContext:{slotLevel}});
+      assert.equal(contract.presentation.outcomes.save.ability,"dex");
+      const items=[creature("caster"),creature("rogue",card("ladro",7,"",{damageDefenses:{resistances:["fire"]}}))];
+      const castContext=type==="fire"?{}:{transmutedType:type};
+      const session=createSpellPanelSession({contract,casterId:"caster",slotLevel,targetIds:["rogue"],
+        hpValues:{damage:10},outcomes:{rogue:outcome},castContext});
+      const view=buildUnifiedPanelViewModel({contract,session,targetCandidates:[{key:"rogue",label:"Ladro",hp:50,hpMax:50,evasion:true,
+        damageDefenses:{resistances:["fire"]}}]});
+      assert.equal(view.targets.candidates[0].hpPreview.afterHP,remaining);
+      const command=buildSpellAreaResolutionCommand({
+        contract,spellId,phase:"cast",source:{kind:"cast",sceneEpoch:3},casterId:"caster",slotLevel,
+        targetIds:["rogue"],candidateTargetIds:["rogue"],outcomes:{rogue:outcome},castContext,
+        hp:{mode:"damage",amount:10,damageTypes:[type]},sceneEpoch:3,currentSceneEpoch:3,validateSpatial:false,
+      });
+      assert.equal(command.valid,true,JSON.stringify(command.errors));
+      const plan=await buildSpellAreaResolutionExecutionPlan(command,{
+        sceneEpoch:3,isCurrent:()=>true,readItems:async ids=>items.filter(item=>ids.includes(item.id)),readAllItems:async()=>items,
+        readSceneMetadata:async()=>({}),getInitiativeActorId:async()=>null,createSpellInstanceId:async()=>"instance",
+      });
+      assert.equal(plan.valid,true,JSON.stringify(plan.errors));
+      assert.equal(plan.entries.find(e=>e.item.id==="rogue")?.change?.afterHP??50,remaining,spellId);
+    }
+  }
+});
+
 test("the area's commit: the same numbers, from the creature as it is now", async () => {
   const contract = buildSpellUnifiedPanelContract({ spellId: "fireball", phase: "cast", castContext: { slotLevel: 3 } });
   const items = [creature("caster"), creature("monk", card("monaco", 7)), creature("orc")];
