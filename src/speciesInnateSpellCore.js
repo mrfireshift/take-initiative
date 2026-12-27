@@ -11,7 +11,7 @@ import { planSpellCastCost } from "./spellSlotSpendCore.js";
 import { getSpellDefinition } from "./spells-srd.js";
 // Class sources share the grant route with innate spells.
 import { TELEKINETIC_MASTER, DICE } from "./psiWarrior.js";
-import { DREAM_WALKER, dreamScrying, THOUSAND_FORMS } from "./druidOptions.js";
+import { DREAM_WALKER, dreamScrying, STAR_MAP, THOUSAND_FORMS } from "./druidOptions.js";
 import { CONSULT, consultation } from "./ancestralGuardian.js";
 import { ARC, EMPTY_BODY, SHADOW_ARTS, monkSpellFeature } from "./monkOptions.js";
 import { ARCANUM, arcanumSpellFeature, isWarlockSpell } from "./warlockOptions.js";
@@ -108,7 +108,7 @@ export function speciesSpellCast({ actionId = "", card = {}, resources = {}, spe
   const invocation = isWarlockSpell(feature);
   const psi=feature.id===TELEKINETIC_MASTER;
   const ranger=feature.innateSpell.rangerFreeCast;
-  const druid=feature.id===THOUSAND_FORMS || feature.id===DREAM_WALKER;
+  const druid=feature.id===STAR_MAP || feature.id===THOUSAND_FORMS || feature.id===DREAM_WALKER;
   const available = druid || ranger || invocation || monk || psi || spirits ? getEnabledClassFeatures(card)
     : feature.featId ? featFeaturesForProfile(card) : speciesFeaturesForProfile(card, level);
   if (!available.some((entry) => entry.id === feature.id)) return null;
@@ -149,7 +149,7 @@ export function planSpeciesSpellCost({ cast, sourceId = "", card = {}, resources
     if (!live) return {...nothing,exhausted:true,message:"Mille Forme non disponibile."};
     return {...nothing,slotLevel:live.slotLevel,castContext:{sourceFeatureId:THOUSAND_FORMS,spellcastingAbility:"wis"}};
   }
-  if (spell.rangerFreeCast) {
+  if (spell.rangerFreeCast || cast.feature.id===STAR_MAP) {
     const live=speciesSpellCast({actionId:speciesSpellActionId(cast.feature.id),card,resources,spellId:cast.spellId});
     if (!live?.uses?.current || !cast.uses?.current) return {...nothing,exhausted:true,
       message:"Uso gratuito non disponibile. Per spendere uno slot, lancia l’incantesimo dal libro."};

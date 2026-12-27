@@ -4,6 +4,7 @@
 // from: its spells are suggestions, never added by themselves. Derived from the class build on every read: the
 // spellbook never stores them.
 import { BLESSED, blessedCantrips } from "./paladinOptions.js";
+import { STAR_MAP } from "./druidOptions.js";
 import { DRUIDIC_WARRIOR, druidicChoices } from "./rangerOptions.js";
 import { getAdditionalSubclassSpellEntries, getEnabledClassFeatures } from "./classFeatureCatalog.js";
 import { warlockSpellOptions } from "./warlockOptions.js";
@@ -53,6 +54,13 @@ function subclassSpells(profile, classes) {
 // [{ spellId, classId, source, classLevel }].
 export function subclassGrantedSpells(profile) {
   const spells=subclassSpells(profile, GRANTING_CLASSES);
+  if (profile?.characterBuild?.some?.(c=>c.subclassId==="druido-circolo-delle-stelle")) {
+    const map=getEnabledClassFeatures(profile).find(f=>f.id===STAR_MAP);
+    if (map) for (const spellId of ["guidance","guiding-bolt"]) {
+      if (!spells.some(s=>s.spellId===spellId))
+        spells.push({spellId,classId:"druido",source:map.name,classLevel:map.minimumLevel});
+    }
+  }
   if (profile?.characterBuild?.some?.(c=>c.classId==="ranger" && c.level>=3)) {
     for (const f of getEnabledClassFeatures(profile)) {
       if (!f.innateSpell?.rangerFreeCast || spells.some(s=>s.spellId===f.innateSpell.spellId)) continue;

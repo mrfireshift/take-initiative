@@ -40,6 +40,8 @@ export function askValue({ title, subject = "", action, danger = false, field = 
     add(label,"span",option.label);
     return box;
   });
+  const recipient=field?.recipients ? add(add(dialog,"label","Beneficiario"),"select") : null;
+  if (recipient) for (const option of field.recipients) add(recipient,"option",option.label).value=option.value;
   const input = field && !checks ? add(add(dialog, "label", field.label), field.options ? "select" : "input") : null;
   if (input) {
     for (const option of field.options || []) add(input, "option", option.label).value = option.value;
@@ -83,7 +85,9 @@ export function askValue({ title, subject = "", action, danger = false, field = 
     };
     const submit = () => {
       validate();
-      if (!accept.disabled) finish(checks ? checks.filter(box=>box.checked).map(box=>box.value) : input ? input.value.trim() : true);
+      if (accept.disabled) return;
+      if (recipient) return finish({id:recipient.value,roll:Number(input.value)});
+      finish(checks ? checks.filter(box=>box.checked).map(box=>box.value) : input ? input.value.trim() : true);
     };
     if (cancel) cancel.onclick = () => finish(null);
     if (other) other.onclick = () => finish(false);

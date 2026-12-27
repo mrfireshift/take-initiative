@@ -22,10 +22,11 @@ export function sharedHpIntent(entry, eventId = "shared-hp-preview") {
 }
 
 export function sharedHpIntents(entry, eventId = "shared-hp-preview") {
-  if (entry.unicorn) {
-    const {unicorn,...base}=entry;
-    const original=unicorn.before ? sharedHpIntents({...base,change:unicorn.before},eventId) : [];
-    return [...original,{mode:"heal",amount:unicorn.amount,eventId:eventId+":unicorn"}];
+  if (entry.unicorn || entry.chalice) {
+    const {unicorn,chalice,...base}=entry;
+    const extra=unicorn||chalice;
+    const original=extra.before ? sharedHpIntents({...base,change:extra.before},eventId) : [];
+    return [...original,{mode:"heal",amount:extra.amount,eventId:eventId+(chalice?":chalice":":unicorn")}];
   }
   const intent = sharedHpIntent(entry, eventId);
   if (entry.change.blessedHealer > 0) {

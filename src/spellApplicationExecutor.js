@@ -57,7 +57,7 @@ import {
 import { fungalCriticalGuard, FUNGAL_HIT } from "./druidFungalBody.js";
 import { spellWrath } from "./clericWrath.js";
 import { graveHit, evasionForItem, featResistanceBypassForItem } from "./damageDefensesCore.js";
-import { applyUnicorn, askUnicorn } from "./druidUnicorn.js";
+import { applyDruidHealing, askUnicorn } from "./druidUnicorn.js";
 import { lifeRepeat, drainBonus, lifeCast, lifeDomain, applyLifeCast, healed } from "./clericHealing.js";
 import { spellCastHealingDice, spellCastTemporaryHpAmount, spellCastTemporaryHpRule } from "./spellTemporaryHpRules.js";
 import {
@@ -650,10 +650,12 @@ async function buildCastHealingMutation({ spell, casterId, extraOperations, slot
     entries.push({ item, change: healed(meta, amount) });
   }
   applyLifeCast(entries, caster, metaOf, cast);
-  await applyUnicorn({caster,entries,operations:extraOperations,readItems:()=>OBR.scene.items.getItems(),
+  await applyDruidHealing({caster,entries,operations:extraOperations,readItems:()=>OBR.scene.items.getItems(),
+    readRound:async()=>(await OBR.scene.getMetadata())?.[ID+"/state"]?.round,
     ask:request=>askUnicorn(OBR,request)});
   const updates = [];
-  for (const {item, change, unicorn} of entries) {
+  for (const {item, change, unicorn, chalice} of entries) {
+    const extra=unicorn||chalice;
     const meta = metaOf(item);
     if (!change.changed) continue;
     updates.push({
@@ -661,9 +663,9 @@ async function buildCastHealingMutation({ spell, casterId, extraOperations, slot
       hp: change.afterHP,
       hpMax: change.hpMax,
       tempHp: change.afterTempHp,
-      ...(unicorn ? {hpIntents:[
-        ...(unicorn.before ? [{mode:QUICK_HP_MODES.HEAL,amount:unicorn.before.requested,eventId:"cast-healing:"+spell.id+":"+item.id}] : []),
-        {mode:QUICK_HP_MODES.HEAL,amount:unicorn.amount,eventId:"cast-healing:"+spell.id+":unicorn"},
+      ...(extra ? {hpIntents:[
+        ...(extra.before ? [{mode:QUICK_HP_MODES.HEAL,amount:extra.before.requested,eventId:"cast-healing:"+spell.id+":"+item.id}] : []),
+        {mode:QUICK_HP_MODES.HEAL,amount:extra.amount,eventId:"cast-healing:"+spell.id+(chalice?":chalice":":unicorn")},
       ]} : {hpIntent: { mode: QUICK_HP_MODES.HEAL, amount: change.requested, eventId: `cast-healing:${spell.id}:${item.id}` }}),
       expectedHP: metadataSnapshot(meta, "hp"),
       expectedHPMax: metadataSnapshot(meta, "hpMax"),

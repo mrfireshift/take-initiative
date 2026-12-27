@@ -1,6 +1,7 @@
 import { UNSETTLING, ANIMATE_ITEM, dancingDodgeActive } from "./bardOptions.js";
 import { ATHLETE, INSPIRING, LEGEND, MORTAL_BULWARK } from "./paladinGlory.js";
-import { fungalZombie, COMBAT_SHAPE, SPREAD, SPIRIT_TOTEM, HIDDEN_PATHS, SUMMER_BALM, WILD_SHAPE } from "./druidOptions.js";
+import { starArrow } from "./druidStars.js";
+import { STARRY, STAR_ARROW, fungalZombie, COMBAT_SHAPE, SPREAD, SPIRIT_TOTEM, HIDDEN_PATHS, SUMMER_BALM, WILD_SHAPE } from "./druidOptions.js";
 import { NIGHT_STEPS, WAR_PRIEST, MOVE_COPY, NATURE_MASTER, CLERIC_HARNESS } from "./clericOptions.js";
 import { HARNESS } from "./paladinOptions.js";
 import { PEACE } from "./paladinRedemption.js";
@@ -62,6 +63,7 @@ const BONUS = new Map([[UNSETTLING,"unsettling"],["bardo-ispirazione-bardica","i
 BONUS.set(COMBAT_SHAPE,"moonHeal");
 BONUS.set(SPIRIT_TOTEM,"spiritTotem");
 BONUS.set(SPREAD,"spreadSpores");
+BONUS.set(STARRY,"starry");
 BONUS.set(HIDDEN_PATHS,"hiddenPaths");
 BONUS.set(SUMMER_BALM,"summerBalm");
 BONUS.set(WILD_SHAPE+"-bonus","wildShape");
@@ -312,6 +314,13 @@ export function luckAvailable(item) {
 
 export function monkAttackPlan(item, turnState, attack, mode, outside = false, targetId = "", targetItem = null) {
   const {meta,card,own,state} = turnInfo(item,turnState);
+  if (attack?.id===STAR_ARROW) {
+    if (outside || mode || !starArrow(item,turnState)) return {reason:"Serve la Forma Siderale dell’Arciere."};
+    if (!state.turnKey) return {};
+    if (!own) return {reason:"Arciere richiede il turno del Druido."};
+    if (state.bonus && state.bonus!=="starry") return {reason:"Azione bonus già usata."};
+    return {next:{...state,bonus:"starArrow",immediate:false}};
+  }
   if (fungalZombie(meta)) {
     if (mode || attack?.range!=="melee" || !attack.id || attack.id!==firstFormAttackId(item)) return {reason:"Lo zombi può usare solo Schianto."};
     if (!own) return {};

@@ -28,7 +28,7 @@ import { duelistAvailable, strokeAvailable } from "./rogueLuck.js";
 import { elusive } from "./rogueDefenses.js";
 import { ID } from "./constants.js";
 import { firstFormAttackId } from "./spellGrantedActionsCore.js";
-import { fungalZombie } from "./druidOptions.js";
+import { STAR_ARROW, fungalZombie } from "./druidOptions.js";
 import { featureSheetDestination, sheetId } from "./featureSheetLink.js";
 import { theftProfile } from "./spellTheft.js";
 import { INFECTION } from "./beastOptions.js";
@@ -1087,7 +1087,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     const card=attackerCard(), action=rawAttack(), item=presentation?.item, turn=presentation?.turnState;
     const order=item?.metadata?.[META_KEY]?.pcAttackState?.monkTurn;
     const beast=order?.turnKey===currentInitiativeTurnKey(turn) && order?.beastOrder?.kind==="attack";
-    box.hidden=!!counter?.glory || !draft || !action || !!(action.source || action.save || action.mode || action.spell || action.cantrip)
+    box.hidden=!!counter?.glory || !draft || !action || action.id===STAR_ARROW || !!(action.source || action.save || action.mode || action.spell || action.cantrip)
       || !(beast || canCountAttacks(card) || beastHas(item?.metadata?.[META_KEY],COORDINATED) || beastHas(item?.metadata?.[META_KEY],STORM_UA));
     if(box.hidden)return;
     const monk=card.characterBuild?.some(c=>c.classId==="monaco");

@@ -18,7 +18,7 @@ import { hawkSpirit, inSpiritAura } from "./druidSpiritAura.js";
 import { spiritCondition, spiritPoint, spiritGeometry } from "./druidTotem.js";
 import { faithfulTrigger } from "./druidFaithful.js";
 import { lockedTemporaryHpPill } from "./transformationHpCore.js";
-import { INFEST, SPREAD, SYMBIOSIS, FAITHFUL_SUMMONS, MIGHTY_SUMMONER, shepherdSummon, HAWK_SPIRIT, SPIRIT_TOTEM, HIDDEN_PATHS, SUMMER_BALM, summerBalmError, WILD_COMPANION, WILD_SHAPE, wildForm } from "./druidOptions.js";
+import { STARRY, INFEST, SPREAD, SYMBIOSIS, FAITHFUL_SUMMONS, MIGHTY_SUMMONER, shepherdSummon, HAWK_SPIRIT, SPIRIT_TOTEM, HIDDEN_PATHS, SUMMER_BALM, summerBalmError, WILD_COMPANION, WILD_SHAPE, wildForm } from "./druidOptions.js";
 import { rageCastingBlock } from "./barbarianRage.js";
 import { wildCastBlock } from "./druidCasting.js";
 import { theftCastingBlock } from "./spellTheft.js";
@@ -3937,8 +3937,8 @@ export async function activateClassFeature({
     .some(c=>c.effectId===FLOURISH && c.active!==false)) throw new Error("Velocità del Virtuosismo già applicata.");
   if (feature.id===FAITHFUL_SUMMONS && !faithfulTrigger(sourceItem))
     throw new Error("Evocazioni Fedeli richiede 0 PF o incapacità involontaria.");
-  if ([SPIRIT_TOTEM,SPREAD].includes(feature.id) && astralState(sourceItem).blocked)
-    throw new Error(feature.id===SPREAD?"Non puoi agire mentre sei incapacitato.":"Non puoi evocare lo spirito mentre sei incapacitato.");
+  if ([SPIRIT_TOTEM,SPREAD,STARRY].includes(feature.id) && astralState(sourceItem).blocked)
+    throw new Error(feature.id!==SPIRIT_TOTEM?"Non puoi agire mentre sei incapacitato.":"Non puoi evocare lo spirito mentre sei incapacitato.");
   if (feature.id===UNBREAKABLE && astralState(sourceItem).blocked) throw new Error("Non puoi attivare Maestà Inviolabile mentre sei incapacitato.");
   if ([NIGHT_STEPS,TIDE].includes(feature.id) && astralState(sourceItem).blocked) throw new Error("Non puoi volare mentre sei incapacitato.");
   if (feature.id===ZEALOUS && astralState(sourceItem).blocked) throw new Error("Non puoi gridare mentre sei incapacitato.");
@@ -4473,7 +4473,7 @@ export async function activateClassFeature({
   const before = usedDie || priorPresence || backlash || (restoreCompanionKey && feature.id===RANGER_COMPANION && renewInstanceId) ? planClassFeatureDeactivation(getClassFeatureState(sourceItem),renewInstanceId).state
     : renewalState(sourceItem.metadata?.[META_KEY]?.[CLASS_FEATURE_STATE_FIELD],feature.id,renewInstanceId);
   const palm = feature.id===ANIMATE_ITEM ? replaceAnimatedItem(before)
-    : [TRICKSTER,PEACE_BOND,VIGILANT_BLESSING,SPREAD].includes(feature.id) ? replaceUniqueEffect(before,feature.id)
+    : [TRICKSTER,PEACE_BOND,VIGILANT_BLESSING,SPREAD,STARRY].includes(feature.id) ? replaceUniqueEffect(before,feature.id)
     : feature.id===PREY ? endPrey(before) : studying && !studyFailed ? replaceStudy(before)
     : feature.id===MARK ? renewMark(before,(await OBR.scene.items.getItems(resolvedTargetIds))[0])
     : feature.id===BRAMBLES ? replaceBrambles(before) : feature.id === SHARPEN ? replaceSharpen(before) : replacePalm(before,feature.id,resolvedTargetIds[0]);
@@ -4924,7 +4924,7 @@ export async function activateClassFeature({
     activationOperations.push(...spellLifecycleOperations({casterId:sourceItem.id,targetIds:[sourceItem.id],
       spellId:feature.id,name:feature.name,concentration:true,turns:minutes*10,instanceId,appliedAt:bossConditionAppliedAt(turnState.state)}));
   }
-  if ([SPREAD,SPIRIT_TOTEM].includes(feature.id)) {
+  if ([SPREAD,SPIRIT_TOTEM,STARRY].includes(feature.id)) {
     for (const field of ["conditions","initiativeCard"])
       metadataPatches[0].fields[field]={mode:"assert",expected:metadataFieldExpectation(sourceItem.metadata[META_KEY],field)};
   }

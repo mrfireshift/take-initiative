@@ -65,7 +65,15 @@ Il catalogo iniziale comprende 56 voci. Il PHB ne conta 27, otto di classe, quat
 | DR7i4 | Completato | Limiti alle azioni dello zombi. |
 | DR7i5 | Completato | Tempra dei Non Morti sulle scritture coordinate dei PF. |
 | DR7i6 | Completato | Tempra sugli incantesimi ad area e anteprima dello zombi. |
-| DR8 | Aperto | Stelle. |
+| DR8a | Completato | Carta Celeste e concessioni nel libro. |
+| DR8b | Completato | Dardo Tracciante senza slot. |
+| DR8c | Completato | Forma Siderale, attivazione, durata e interruzioni. |
+| DR8d | Completato | Arciere, attacco e azione bonus. |
+| DR8e | Completato | Calice dopo un incantesimo di cura con slot. |
+| DR8f | Aperto | Drago, concentrazione e volo. |
+| DR8g | Aperto | Profezia Cosmica e reazione. |
+| DR8h | Aperto | Costellazioni Scintillanti e cambio a inizio turno. |
+| DR8i | Aperto | Manto di Stelle e resistenze fisiche. |
 | DR9 | Aperto | Fiamma. |
 | DR10 | Aperto | Verifica finale, multiclasse, importazione e registro dei dubbi. |
 
@@ -332,3 +340,33 @@ La console dei personaggi e quella dei mostri ora includono il bersaglio animato
 La risoluzione diretta dell’incantesimo tiene conto di Tempra dopo le difese e prima di chiudere la trasformazione. Il tiro interessa solo lo zombi colpito. L’annullamento durante il tiro lascia intatti gli altri bersagli. Interdizione alla Morte si consuma al suo posto. L’anteprima non dà per certo il ritorno al cadavere.
 
 [Prove di Palla di Fuoco con due bersagli](../../test/druidFortitudeArea.test.js). Superati 1.870 test mirati e 30 controlli nel VTT. Verificati anteprima della Spada, Debilitazione da 14 danni con CD 19, permanenza a 1 PF e ordine del tracker.
+
+## DR8a · Carta Celeste
+
+Dal 2° livello da Druido delle Stelle, Guida e Dardo Tracciante entrano nel libro senza consumare trucchetti o preparazioni. Il libro evita duplicati e conserva le selezioni manuali quando cambia il circolo. Il giocatore tiene la carta in mano per ottenere i benefici. Il tavolo verifica questo requisito e gestisce l’eventuale sostituzione del focus.
+
+[Prove di progressione e di cambio del circolo](../../test/druidStars.test.js). Superati 416 test mirati e 17 controlli nel VTT. Verificate le concessioni nel libro al 2° livello e l’assenza di voci aggiuntive per Spore con Paladino e Ladro con Mago.
+
+## DR8b · Dardo Tracciante senza slot
+
+La Carta Celeste apre il pannello al 1° livello e usa Saggezza. La spesa avviene solo alla conferma. Gli usi dipendono dal bonus di competenza del personaggio e tornano al riposo lungo. Esauriti gli usi, resta il lancio dal libro con gli slot ordinari.
+
+[Prove di lancio, riposo e cambio di classe](../../test/druidMap.test.js). Superati 901 test mirati e 21 controlli nel VTT. Un Druido 2 e Warlock 18 spende un uso su sei contro Clara, che rinuncia a Schivata Prodigiosa. Danno e spesa tornano indietro con un solo Annulla.
+
+## DR8c · Forma Siderale
+
+Il Druido spende un uso di Forma Selvatica e l’azione bonus del proprio turno. La costellazione dura 100 round, incluso quello dell’attivazione. Un nuovo uso sostituisce la forma precedente e fa ripartire la durata. Il congedo è gratuito. Incapacità e morte chiudono la forma senza cambiare i PF del Druido.
+
+[Prove di turno, durata e interruzioni](../../test/druidStarry.test.js). Superati 1.105 test mirati e 22 controlli nel VTT. Scelto il Drago su Druido 10 e Mago 10, verificati il costo e la chiusura con Privo di sensi.
+
+## DR8d · Arciere nella console
+
+La freccia compare tra gli attacchi solo con la costellazione corretta. Usa Saggezza e competenza, gittata 18 m e danni radiosi che aumentano al 10° livello da druido. Il primo tiro è compreso nell’attivazione, nei turni seguenti occupa l’azione bonus. La conferma ricontrolla turno, scelta, distanza e disponibilità.
+
+[Prove dell’Arciere](../../test/druidArcher.test.js) e regressioni, 1.104 test mirati superati e due build riuscite. Nel VTT 18/18 verifiche prima e 23/23 dopo. Con Druido 10 / Mago 10 il tiro ha +9 e i danni 2d8+3. Registrati 9 radiosi su Bruno. Confrontate anche le schede di Terra 20 e Ladro 11 / Mago 9.
+
+## DR8e · Calice al lancio
+
+Se il lancio spende uno slot e ripristina PF, la finestra chiede un solo beneficiario entro 9 m dal druido e il risultato del tiro fisico. Aggiunge Saggezza quando disponibile e rispetta i PF massimi. È possibile proseguire con il solo incantesimo. Una scelta annullata o scaduta ferma l’intera operazione. I recuperi dei turni successivi non attivano il Calice.
+
+[Prove del Calice](../../test/druidChalice.test.js) e regressioni, 782 test mirati e 30 di [integrazione](../../test/tempHpIntegration.test.js) con Rigenerazione. Entrambe le build riuscite. Nel VTT 16/16 prima e 17/17 dopo. Parola Guaritrice ha curato Clara di 11 PF e il Calice ha curato Alessia di 10. Bruno è rimasto a 5. Un solo Annulla ha ripristinato PF e slot. Confrontate le schede del Druido 10 / Mago 10, del Bardo 15 / Guerriero 5 e del Ladro 11 / Mago 9.

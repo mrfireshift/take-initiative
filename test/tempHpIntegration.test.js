@@ -733,6 +733,38 @@ test("Alter Self: an action swaps the form, one at a time; the spell and the con
   assert.deepEqual([instancesOf(CASTER), spellOf(CASTER, "alter-self")], [[], undefined], "the swapped form ends with the spell");
 });
 
+test("DR8e · Rigenerazione e Calice, solo al lancio. Annulla ripristina anche lo slot",async t=>{
+  const {STARRY}=await import("../src/druidOptions.js");
+  const {spellSlotSpendOperation}=await import("../src/spellSlotSpendCore.js");
+  const {spellSlotPoolId}=await import("../src/spellSlotCore.js");
+  const characterBuild=[{classId:"druido",level:13,subclassId:"druido-circolo-delle-stelle"}];
+  const initiativeCard={characterBuild,abilityModifiers:{wis:4}};
+  const form={instanceId:"parent",featureId:STARRY,sourceId:CASTER,targetIds:[CASTER],choiceId:"calice",startedRound:1,expiresRound:101};
+  const pill={id:"form",type:"class-feature",condition:"Forma Siderale",active:true,effectId:STARRY,
+    sourceId:CASTER,targetId:CASTER,parentEffectId:"parent",choiceId:"calice"};
+  const poolId=spellSlotPoolId(7);
+  const slot=spellSlotSpendOperation({sourceId:CASTER,poolId,characterBuild});
+  let prompts=0;
+  t.mock.module("../src/gameQuestion.js",{exports:{askGame:async (_,request)=>{
+    prompts++;
+    assert.equal(request.title,"Calice");
+    return {id:CASTER,roll:9};
+  }}});
+  await resetScene([token(CASTER,5,30,{initiativeCard,conditions:{version:2,instances:[pill]},
+    classFeatureState:{version:1,instances:[form]}}),token("hero",5,80)]);
+  await castWith("regenerate",7,["hero"],{castHealingValue:30,extraOperations:[slot]});
+  assert.deepEqual([meta("hero").hp,meta(CASTER).hp,prompts],[35,18,1]);
+  assert.equal(meta(CASTER).classFeatureState.resources[poolId].current,0);
+  const applied=await resolveReminder({notice:regenerateNotice(),outcome:"apply",damageRoll:"1",sceneEpoch:currentSceneEpoch()});
+  assert.equal(applied.status,"applied");
+  await convergeDeferredEffectsHistory();
+  assert.deepEqual([meta("hero").hp,meta(CASTER).hp,prompts],[36,18,1]);
+  await undoLast();
+  await undoLast();
+  assert.deepEqual([meta("hero").hp,meta(CASTER).hp,spellOf("hero","regenerate")],[5,5,undefined]);
+  assert.equal(meta(CASTER).classFeatureState.resources?.[poolId],undefined);
+});
+
 test("CH5d · Rigenerazione di 8°, un solo Guaritore Benedetto, turno con PF aggiornati e Annulla", async () => {
   const initiativeCard = { characterBuild: [{ classId: "chierico", level: 15, subclassId: "chierico-dominio-della-vita" }] };
   await resetScene([token(CASTER, 5, 30, { initiativeCard }), token("hero", 5, 80)]);

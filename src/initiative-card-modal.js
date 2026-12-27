@@ -166,7 +166,7 @@ import { soulSpent } from "./clericStrikes.js";
 import { NIGHT_STEPS, BALM, ORDER_DEMAND, orderSave, GRAVE_SOUL, GRAVE_EYES, FORGE_BLESSING, FORGE_SAINT, CORONA, DAWN, WAR_PRIEST, MOVE_COPY, DUPLICITY, NATURE_MASTER, CHARM_NATURE, natureSave, READ_THOUGHTS, thoughtSave, VISIONS, visionFocus, PRESERVE_LIFE, CLERIC_HARNESS, INTERVENTION, automaticIntervention } from "./clericOptions.js";
 import { currentInitiativeTurnKey } from "./turnBoundaryCore.js";
 import { faithfulTrigger } from "./druidFaithful.js";
-import { INFEST, SPREAD, FAITHFUL_SUMMONS, GUARDIAN_SPIRIT, UNICORN_SPIRIT, MIGHTY_SUMMONER, SPIRIT_TOTEM, DREAM_WALKER, dreamScrying, HIDDEN_PATHS, NATURAL_RECOVERY, SUMMER_BALM, THOUSAND_FORMS, wildForm } from "./druidOptions.js";
+import { STARRY, INFEST, SPREAD, FAITHFUL_SUMMONS, GUARDIAN_SPIRIT, UNICORN_SPIRIT, MIGHTY_SUMMONER, SPIRIT_TOTEM, DREAM_WALKER, dreamScrying, HIDDEN_PATHS, NATURAL_RECOVERY, SUMMER_BALM, STAR_MAP, THOUSAND_FORMS, wildForm } from "./druidOptions.js";
 import { druidSpellStatus } from "./druidSpells.js";
 import { clericSpellStatus } from "./clericSpells.js";
 import { bardSpellStatus } from "./bardSpells.js";
@@ -3092,6 +3092,8 @@ function buildSpeciesSpellControls(feature, state) {
     note.textContent=spellbookSpell(feature.innateSpell.spellId).label+" · senza slot · "+feature.innateSpell.note;
   } else if (feature.id===CONSULT) {
     note.textContent=spellbookSpell(feature.innateSpell.spellId).label+" · Saggezza · senza slot né materiali.";
+  } else if (feature.id===STAR_MAP) {
+    note.textContent="Dardo Tracciante · senza slot";
   } else if (feature.id===THOUSAND_FORMS) {
     note.hidden=true;
   } else if (isWarlockSpell(feature)) {
@@ -3103,7 +3105,7 @@ function buildSpeciesSpellControls(feature, state) {
   button.type = "button";
   button.textContent = "Lancia";
   button.title = `Apri il pannello incantesimi · ${slot}`;
-  button.disabled = classFeatureMutating || ((feature.innateSpell.rangerFreeCast || feature.id===CONSULT || cast?.psiCost || ki > 0) && !(cast?.uses?.current >= (ki || 1)));
+  button.disabled = classFeatureMutating || ((feature.innateSpell.rangerFreeCast || feature.id===STAR_MAP || feature.id===CONSULT || cast?.psiCost || ki > 0) && !(cast?.uses?.current >= (ki || 1)));
   button.addEventListener("click", async () => {
     if (!item) return;
     await openSpeciesSpell(feature);
@@ -5268,7 +5270,7 @@ function renderClassFeatures() {
           const activate = document.createElement("button");
           activate.type = "button";
           const activeInstance = active.find((entry) => entry.featureId === feature.id) || null;
-          const alreadyActive = Boolean(activeInstance) && feature.id!==BULWARK && feature.id!==TWIST && feature.id!==SPREAD && feature.id!==INFEST;
+          const alreadyActive = Boolean(activeInstance) && feature.id!==BULWARK && feature.id!==TWIST && feature.id!==SPREAD && feature.id!==INFEST && feature.id!==STARRY;
           const canGrantInspiration = adapter === "bardic-inspiration";
           activate.textContent = !runtimeSupport.ready
             ? "Non disponibile"
@@ -5277,6 +5279,7 @@ function renderClassFeatures() {
               : isAuraToggle && alreadyActive
                 ? "Disattiva"
                 : "Attiva";
+          if (runtimeSupport.ready && feature.id===STARRY) activate.textContent=activeInstance?"Sostituisci · bonus":"Attiva · bonus";
           if (runtimeSupport.ready && feature.id===SPREAD) activate.textContent=activeInstance?"Sostituisci · bonus":"Scegli il cubo";
           if (runtimeSupport.ready && adapter==="stormborn") activate.textContent="All’aperto";
           if (runtimeSupport.ready && feature.id===CORONA && alreadyActive) activate.textContent="Congeda · azione";

@@ -349,6 +349,7 @@ test("in the game: the symbiosis goes with its temporary hit points, the cube wi
 
 test("in the game: the constellation, the arrow, the balm by hand, the slot in a form, the paths", async () => {
   fresh("stars", ["ogre"]);
+  turnOf(["stars","ogre"]);
   await activateClassFeature({ sourceId: "stars", featureId: STARRY, choiceId: "calice" });
   await until(() => events.length === 1, "the stars");
   assert.deepEqual([clips(events[0]), lasting(scene.items, STARRY)[0].facts], [["f-starry-chalice-A", "f-starry-chalice-held-A"], { element: "calice" }]);

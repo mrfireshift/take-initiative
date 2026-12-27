@@ -1,3 +1,8 @@
+export const STARRY="druido-circolo-delle-stelle-forma-siderale";
+export const STAR_ARROW=STARRY+"-arciere";
+export const STAR_MAP="druido-circolo-delle-stelle-carta-celeste";
+export const starMapPool={id:STAR_MAP+"-usi",classId:"druido",name:"Carta Celeste",
+  capacity:{type:"formula",expression:"bonus_competenza"},refresh:[{event:"riposo_lungo",amount:"massimo"}]};
 export const EXTRA_DRUID="druido-incantesimi-aggiuntivi";
 export const WILD_COMPANION="druido-compagno-selvatico";
 export const WILD_SHAPE="druido-forma-selvatica";
@@ -93,6 +98,15 @@ export function summerBalmError(card,dice,total) {
 }
 
 export function druidFeature(feature) {
+  if (feature.id===STARRY+"-calice") return {...feature,description:"Quando lanci con uno slot un incantesimo che ripristina PF, puoi far recuperare a te o a una creatura entro 9 m altri 1d8 PF più il modificatore di Saggezza (2d8 dal 10° livello)."};
+  if (feature.id===STAR_ARROW) return {...feature,description:"Quando assumi questa forma e con un’azione bonus nei turni successivi, puoi effettuare un attacco a distanza con incantesimo entro 18 m. Se colpisci infliggi 1d8 danni radiosi più il modificatore di Saggezza (2d8 dal 10° livello)."};
+  if (feature.id===STARRY) return {...feature,description:"Con un’azione bonus spendi un uso di Forma Selvatica e scegli una costellazione. Mantieni le tue statistiche ed emani luce intensa entro 3 m e fioca per altri 3 m. Dura 10 minuti o finché la congedi senza azioni, diventi incapacitato, muori o la attivi di nuovo."};
+  if (feature.id===STAR_MAP) return {...feature,
+    activation:{primary:"incantesimo"},automationLevel:"assistita",quickActionEligible:true,
+    runtimeSupport:{status:"implemented",adapter:"resource-only",reason:null},
+    innateSpell:{spellId:"guiding-bolt",slotLevel:1,self:false,ability:"wis"},
+    trackedResourcePoolIds:[starMapPool.id],resourceCosts:[{poolId:starMapPool.id,amount:1}],
+    description:"La carta funge da focus druidico. Finché la tieni in mano conosci Guida e hai Dardo Tracciante sempre preparato come incantesimo da Druido. Puoi lanciarlo senza slot un numero di volte pari al bonus di competenza per riposo lungo. Se perdi la carta puoi sostituirla con una cerimonia di 1 ora, anche durante un riposo."};
   if (feature.id==="druido-circolo-delle-spore-alone-di-spore") return {...feature,
     description:"Quando una creatura visibile si sposta in uno spazio entro 3 m o vi inizia il turno, puoi usare la reazione. TS Costituzione o 1d4 necrotici (1d6 al 6°, 1d8 al 10°, 1d10 al 14°). Con Entità Simbiotica tira due dadi. Reazione sospesa durante Diffusione di Spore."};
   if (feature.id===INFEST) return {...feature,description:"Quando muore una bestia o un umanoide di taglia Piccola o Media entro 3 m, puoi usare la reazione per animarlo come zombi con 1 PF. Resta animato per un’ora e agisce subito dopo di te. Obbedisce ai tuoi comandi mentali e può compiere soltanto un attacco in mischia. Usi pari al modificatore di Saggezza (minimo uno) per riposo lungo."};

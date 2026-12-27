@@ -1,4 +1,4 @@
-import { THOUSAND_FORMS } from "./druidOptions.js";
+import { STAR_MAP, THOUSAND_FORMS } from "./druidOptions.js";
 import { beastSpells } from "./druidCasting.js";
 import { isSecondBlade } from "./soulknife.js";
 import { sanitizeQuickActions } from "./quickActionsCore.js";
@@ -89,7 +89,7 @@ export function pcAttackPickerEntries(card, { activeSpellIds = [], grantedAction
   }
   const allFeatures = pcAttackFeatureEntries(profile);
   const spellFeatures = allFeatures.filter(entry=>entry.tab==="spells" &&
-    (!blocked || entry.featureId===THOUSAND_FORMS && !blocked("alter-self")));
+    (!blocked || entry.featureId===THOUSAND_FORMS && !blocked("alter-self") || entry.featureId===STAR_MAP && !blocked("guiding-bolt")));
   entries.features = allFeatures.filter((entry) => entry.tab === "features");
   if (transformation && !transformation.canCast) {
     // An attack belonging to a spell already in effect is not another casting.

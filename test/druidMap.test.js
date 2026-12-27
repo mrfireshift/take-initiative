@@ -1,0 +1,61 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {reset,cleanup,token,meta,history,apply} from "../test-support/sharedHpHarness.js";
+import {currentSceneEpoch} from "../src/sceneEpoch.js";
+import {getClassFeatureDefinition} from "../src/classFeatureCatalog.js";
+import {pcAttackFeatureSpellRequest} from "../src/pcAttackFeatureSpellCore.js";
+import {pcAttackFeatureForm} from "../src/pcAttackFeatureFormCore.js";
+import {pcAttackPickerEntries} from "../src/pcAttackPickerCore.js";
+import {planSpeciesSpellCost} from "../src/speciesInnateSpellCore.js";
+import {subclassGrantedSpells} from "../src/subclassSpellsCatalog.js";
+const {resetClassFeatureResources,shortRestClassFeatureResources}=await import("../src/classFeatureRuntime.js");
+test.after(cleanup);
+const id="druido-circolo-delle-stelle-carta-celeste";
+const stars=level=>({characterBuild:[{classId:"druido",level,subclassId:"druido-circolo-delle-stelle"}],abilityModifiers:{wis:4}});
+const ask=(card,resources,spellId="guiding-bolt")=>pcAttackFeatureSpellRequest({featureId:id,sourceId:"d",spellId,card,resources});
+test("DR8b · Dardo Tracciante gratuito al 1° livello, Saggezza e usi sul livello totale",()=>{
+  assert.ok(ask(stars(1)).error);
+  assert.ok(ask(stars(5),{},"guidance").error);
+  const card=stars(2);
+  card.characterBuild.push({classId:"guerriero",level:15});
+  const {request,cast}=ask(card);
+  assert.ok(request);
+  assert.deepEqual([request.slotSource,request.slotLevel,cast.ability,cast.uses.current],["none",1,"wis",6]);
+  const form=pcAttackFeatureForm(getClassFeatureDefinition(id),{},{card,sourceId:"d"});
+  assert.equal(form.kind,"feature-spell");
+  assert.ok(!form.disabledReason);
+  assert.equal(planSpeciesSpellCost({cast,sourceId:"d",card:stars(1)}).exhausted,true);
+  for(const level of [2,17,18,20]){
+    const grantedActions=[];
+    grantedActions.transformation={canCast:level>=18,beastLevel:level>=18?level:undefined};
+    const has=opts=>pcAttackPickerEntries(stars(level),opts).some(e=>e.tab==="spells" && e.featureId===id);
+    assert.ok(has({}));
+    assert.equal(has({grantedActions}),level>=18);
+  }
+});
+test("DR8b · consumo singolo, Annulla, riposo lungo e lancio dal libro separato",async()=>{
+  const card=stars(2);
+  await reset([token("d",{attitude:"pc",initiativeCard:card})]);
+  const resources=()=>meta("d").classFeatureState?.resources;
+  const initial=ask(card,resources()).cast;
+  assert.equal(initial?.uses?.current,2);
+  const spend=async()=>{
+    const cost=planSpeciesSpellCost({cast:initial,sourceId:"d",card,resources:resources()});
+    assert.equal(cost.operation.pool.id,id+"-usi");
+    assert.equal(cost.operation.requireAvailable,true);
+    const result=await apply([cost.operation],{history:{kind:"spell",label:"Dardo Tracciante"}});
+    assert.equal(result.status,"applied");
+  };
+  await spend();
+  assert.equal(ask(card,resources()).cast.uses.current,1);
+  await history.undoHistoryThrough((await history.getHistoryEntries()).at(-1).id,{sceneEpoch:currentSceneEpoch()});
+  assert.equal(ask(card,resources()).cast.uses.current,2);
+  await spend();await spend();
+  assert.ok(ask(card,resources()).error);
+  assert.ok(planSpeciesSpellCost({cast:initial,sourceId:"d",card,resources:resources()}).exhausted);
+  assert.ok(subclassGrantedSpells(card).some(s=>s.spellId==="guiding-bolt"));
+  await shortRestClassFeatureResources("d");
+  assert.ok(ask(card,resources()).error);
+  await resetClassFeatureResources("d",{longRest:true});
+  assert.equal(ask(card,resources()).cast.uses.current,2);
+});

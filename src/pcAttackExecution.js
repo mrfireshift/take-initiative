@@ -19,6 +19,8 @@ import { isBlade } from "./soulknife.js";
 import { rogueStrikes } from "./rogueAttackVisual.js";
 import { rogue } from "./rogueScores.js";
 import { DAWN } from "./clericOptions.js";
+import { STAR_ARROW } from "./druidOptions.js";
+import { starArrow } from "./druidStars.js";
 import { sunBolt, psychicBlades } from "./monkTurn.js";
 import { astralFist } from "./monkAstral.js";
 import { unarmedStyleAttacks } from "./fightingStyle.js";
@@ -251,6 +253,11 @@ export function createPcAttackRuntime({
       if(!current) throw new Error("Verifica Saggezza e durata delle Braccia astrali.");
       return pcAttackAction(current);
     }
+    if(actionId===STAR_ARROW) {
+      const arrow=starArrow(item,turnState);
+      if(!arrow) throw new Error("Verifica Saggezza e Forma Siderale dell’Arciere.");
+      return pcAttackAction(arrow);
+    }
     if(actionId===BOLT) {
       const bolt=sunBolt(getCard(item));
       if(!bolt) throw new Error("Verifica Destrezza e Dardo del Sole Radioso nella scheda.");
@@ -292,6 +299,8 @@ export function createPcAttackRuntime({
     const missile=missileReturn(scope.item,scope.turnState);
     const arms=astralFist(scope.item,scope.turnState);
     if(arms) grantedActions.push(arms);
+    const arrow=starArrow(scope.item,scope.turnState);
+    if(arrow) grantedActions.push(arrow);
     const bolt=sunBolt(card);
     if(bolt) grantedActions.push(bolt);
     const natural=beastAttack(scope.item,scope.turnState?.round);
@@ -305,7 +314,7 @@ export function createPcAttackRuntime({
       grantedActions});
     // Trasformazioni (docs/PIANO_TRASFORMAZIONI.md): an action a pill gave that is gone (a form ended with Termina or at 0
     // HP, a spell's concentration over) opens the console on the default one, not on an error.
-    const asked=isBlade(actionId) && !picker.some(entry=>entry.actionId===actionId)?"":naturalAttack(actionId) && natural?.id!==actionId?"":actionId===ARMS && !arms?"":isMissileReturn(actionId) && missile?.action.id!==actionId?"":actionId && isSpellGrantActionId(actionId) && !spellGrantedActionForItem(scope.item,actionId)?"":actionId;
+    const asked=actionId===STAR_ARROW && !arrow?"":isBlade(actionId) && !picker.some(entry=>entry.actionId===actionId)?"":naturalAttack(actionId) && natural?.id!==actionId?"":actionId===ARMS && !arms?"":isMissileReturn(actionId) && missile?.action.id!==actionId?"":actionId && isSpellGrantActionId(actionId) && !spellGrantedActionForItem(scope.item,actionId)?"":actionId;
     const chosen=asked?null:pcAttackPickerDefault(picker,{lastAttack:scope.item?.metadata?.[`${ID}/meta`]?.pcAttackState?.lastAttack,attackOnly:true});
     const action=asked || chosen?attackOf(scope.item,asked || chosen.actionId,scope.turnState):null;
     const items=await itemsRead;
@@ -390,6 +399,11 @@ export function createPcAttackRuntime({
       const [rawTargetItem]=targetId?await api.scene.items.getItems([targetId]):[];
       const targetItem=await withLinkDefenses(rawTargetItem,scope.turnState?.round);
       if(!targetItem) throw new Error("Il bersaglio non è più presente nella scena.");
+      if(actionId===STAR_ARROW) {
+        const [dpi,scale]=await Promise.all([api.scene.grid.getDpi(),api.scene.grid.getScale()]);
+        const distance=reactionDistanceFunction({dpi,scale})(scope.item,targetItem);
+        if (!Number.isFinite(distance) || distance>18) throw new Error("Scegli un bersaglio entro 18 m per l’Arciere.");
+      }
       // The second creature (Green-Flame Blade, or an activation's die such as Sweeping Attack), read like the target.
       const secondaryId=request.weaponCantrip?.secondary?.targetId
         || (Array.isArray(request.activations)?request.activations:[]).find(activation=>activation?.secondaryTargetId)?.secondaryTargetId || "";
@@ -570,6 +584,10 @@ export function createPcAttackRuntime({
           const move=getPcAttackActivation(entry.id);
           return move?.group==="manovra" && move.requires?.reaction;
         });
+        if (actionId===STAR_ARROW) {
+          const fields=plan.options.metadataPatches.find(p=>p.id===sourceId).fields;
+          fields.conditions ??= {mode:"assert",expected:bossMetadataSnapshot(scope.item.metadata[ID+"/meta"],"conditions")};
+        }
         if (request.gloryCounter) {
           if (forcedReaction) throw new Error("La reazione è già stata usata per Difesa Gloriosa.");
           const fields=plan.options.metadataPatches.find(p=>p.id===sourceId).fields;
