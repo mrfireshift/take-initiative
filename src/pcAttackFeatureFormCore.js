@@ -16,7 +16,7 @@ import { astralState } from "./monkAstral.js";
 import { WHISPER_BLADES, whisperBladeBlock } from "./bardWhispers.js";
 import { hawkSpirit } from "./druidSpiritAura.js";
 import { faithfulTrigger } from "./druidFaithful.js";
-import { FAITHFUL_SUMMONS, HAWK_SPIRIT, SPIRIT_TOTEM, SPREAD } from "./druidOptions.js";
+import { INFEST, FAITHFUL_SUMMONS, HAWK_SPIRIT, SPIRIT_TOTEM, SPREAD } from "./druidOptions.js";
 import { COUNTERCHARM, UNBREAKABLE } from "./bardSongs.js";
 import { UNSETTLING } from "./bardOptions.js";
 import { INSPIRATION, unsettlingBlocker, inspirationBlocker, countercharmBlocker } from "./bardInspiration.js";
@@ -533,7 +533,7 @@ function baseFeatureForm(feature, state, { canCamouflage=false, characterBuild =
   }
   // The generic path: the variant to choose, the automatic outcomes of the features it activates, an aura that toggles.
   const aura = targeting.mode === "aura" && feature.trackingMode !== "instant";
-  const repeatable = adapter === BARDIC_INSPIRATION_ADAPTER;
+  const repeatable = adapter === BARDIC_INSPIRATION_ADAPTER || feature.id===INFEST;
   if (active.length && aura) {
     return { kind: "toggle", label: "Disattiva", fields: [], instanceId: active[0].instanceId, auraMeters: targeting.rangeMeters ?? null };
   }

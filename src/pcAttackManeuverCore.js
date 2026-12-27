@@ -9,6 +9,7 @@
 import { ELEGANT } from "./rogueOptions.js";
 import { planClassFeatureDeactivation } from "./classFeatureCore.js";
 import { ID } from "./constants.js";
+import { fungalZombie } from "./druidOptions.js";
 import { hasEffectiveCondition } from "./conditionRulesCore.js";
 import { isBossActionCreature, bossMetadataSnapshot, bossConditionAppliedAt, bossGroupConditionInstanceId } from "./bossActionExecutionCore.js";
 import { PC_ATTACK_HISTORY_KIND, PC_ATTACK_STATE_FIELD, PC_ATTACK_STATE_VERSION } from "./pcAttackCore.js";
@@ -141,6 +142,7 @@ function incapacitated(item) {
 // Why the maneuver cannot be registered yet ("" when it can).
 export function pcManeuverBlocker({ kind = "", sourceItem = null, targetItem = null, outcome = "", effect = "" } = {}) {
   if (!PC_MANEUVER_KINDS.includes(kind)) return "Scegli Lotta o Spinta.";
+  if (fungalZombie(sourceItem?.metadata?.[META_KEY])) return "Lo zombi può usare solo Schianto.";
   if (!isBossActionCreature(sourceItem)) return "L'attaccante non è un token creatura nella scena.";
   if (!targetItem) return "Scegli il bersaglio.";
   if (!isBossActionCreature(targetItem)) return "Il bersaglio deve essere una creatura.";

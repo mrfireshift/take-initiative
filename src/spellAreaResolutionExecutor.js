@@ -232,7 +232,8 @@ import {
 import { buildTerminationResumeOperation } from "./spellTerminationGatewayCore.js";
 import { withSpellCastCost } from "./spellCastRecordCore.js";
 
-import { hasNatureWard, natureWardResolution } from "./druidOptions.js";
+import { areaFortitude } from "./druidFortitude.js";
+import { fungalZombie, hasNatureWard, natureWardResolution } from "./druidOptions.js";
 import { revisedCreatureType } from "./rangerRevised.js";
 const META_KEY = `${ID}/meta`;
 const SPELLS_KEY = `${ID}/spells`;
@@ -774,6 +775,7 @@ function applyAreaTransformationReverts(entries) {
         text: `${String(locked.displayLabel || locked.condition || "Forma").trim()}: i PF temporanei della forma non si sostituiscono con altri` });
       continue;
     }
+    if (fungalZombie(meta) && deathWardPill(entry.item)) continue;
     const reverted = transformationRevertedChange({ itemId: entry.item?.id, meta, change: entry.change });
     if (!reverted) continue;
     entry.transformationFormMeta = meta;
@@ -789,7 +791,7 @@ function applyAreaTransformationReverts(entries) {
 
 // CAP-REACTION, lotto 2 (reactionHpCore.js), on the HP this command writes itself: Warding Bond's damage on the
 // caster (its own entry, or on top of it) and Death Ward (1 HP instead of 0, or no death), with their pills removed.
-function applyAreaReactionHp(entries, allItems = [], wardedIds = new Set()) {
+async function applyAreaReactionHp(entries, allItems, wardedIds, spell, command, ask) {
   const operations = [];
   const notes = [];
   // Lot U3b: the same reasons, one per creature, for the History's payload.reactions and the combat log.
@@ -821,6 +823,7 @@ function applyAreaReactionHp(entries, allItems = [], wardedIds = new Set()) {
   if (bond.removals.length) operations.push({ type: "condition:remove-instances", removals: bond.removals });
   notes.push(...bond.notes);
   records.push(...bond.records);
+  if (!await areaFortitude(OBR,entries,spell,command,ask,records)) return null;
   const reverts = applyAreaTransformationReverts(entries);
   operations.push(...reverts.operations);
   records.push(...reverts.records);
@@ -2759,8 +2762,9 @@ async function buildPlan(command, runtime) {
   // With shared HP or a teleport the HP go through the coordinator, which applies the death saves, Death Ward and
   // Warding Bond itself.
   const reactionHp = !sharedHpPreview.groups.length && !isTeleportSpell(spell.id)
-    ? applyAreaReactionHp(entries, allItems, hpBranch?.wardedIds || new Set())
+    ? await applyAreaReactionHp(entries, allItems, hpBranch?.wardedIds || new Set(), spell, command, runtime.askFortitude)
     : { operations: [], notes: [], records: [] };
+  if (!reactionHp) return {valid:false,errors:[{code:"fortitude-cancelled",message:"Tempra dei Non Morti annullata."}]};
   effectOperations.push(...reactionHp.operations);
   // CAP-TEMP, lotto T3a: the pill that ends when the temporary hit points it gave are gone (Armor of Agathys), for the
   // HP this command writes itself (the coordinator does it for its own).

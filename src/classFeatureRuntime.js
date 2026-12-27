@@ -18,7 +18,7 @@ import { hawkSpirit, inSpiritAura } from "./druidSpiritAura.js";
 import { spiritCondition, spiritPoint, spiritGeometry } from "./druidTotem.js";
 import { faithfulTrigger } from "./druidFaithful.js";
 import { lockedTemporaryHpPill } from "./transformationHpCore.js";
-import { SPREAD, SYMBIOSIS, FAITHFUL_SUMMONS, MIGHTY_SUMMONER, shepherdSummon, HAWK_SPIRIT, SPIRIT_TOTEM, HIDDEN_PATHS, SUMMER_BALM, summerBalmError, WILD_COMPANION, WILD_SHAPE, wildForm } from "./druidOptions.js";
+import { INFEST, SPREAD, SYMBIOSIS, FAITHFUL_SUMMONS, MIGHTY_SUMMONER, shepherdSummon, HAWK_SPIRIT, SPIRIT_TOTEM, HIDDEN_PATHS, SUMMER_BALM, summerBalmError, WILD_COMPANION, WILD_SHAPE, wildForm } from "./druidOptions.js";
 import { rageCastingBlock } from "./barbarianRage.js";
 import { wildCastBlock } from "./druidCasting.js";
 import { theftCastingBlock } from "./spellTheft.js";
@@ -4629,6 +4629,18 @@ export async function activateClassFeature({
   }
   const reaction = classFeatureReactionSpend(backlash ? getClassFeatureDefinition(UNSTABLE) : feature,
     currentById.get(sourceItem.id) || sourceItem, turnState.state, spendReaction);
+  if (feature.id===INFEST) {
+    const [{creatureCanReact},{infestationCheck,animateCorpse}]=await Promise.all([
+      import("./reactionCandidatesCore.js"),import("./druidInfestation.js")]);
+    if (!spendReaction || reaction.alreadyUsed || !creatureCanReact(currentById.get(sourceId)))
+      throw new Error("Infestazione Fungina richiede una reazione disponibile.");
+    const target=currentById.get(resolvedTargetIds[0]);
+    const check=infestationCheck(target);
+    if (check.confirm && !await askGame(OBR,{actorId:sourceId,targetIds:resolvedTargetIds,
+      title:"Confermi i requisiti del bersaglio?",subject:check.subject,action:"Anima",current:()=>isCurrentSceneEpoch(originEpoch)}))
+      throw new Error("Infestazione annullata.");
+    animateCorpse(instancesByTarget[target.id]?.find(i=>i.effectId===INFEST),target,await OBR.scene.items.getItems());
+  }
   if (feature.id===WAR_BLESSING) {
     const {creatureCanReact}=await import("./reactionCandidatesCore.js");
     if (!spendReaction || reaction.alreadyUsed || !creatureCanReact(currentById.get(sourceId)))
@@ -4700,6 +4712,13 @@ export async function activateClassFeature({
       if (id===sourceId) metadataPatches[0].fields.conditions=field;
       else metadataPatches.push({id,fields:{conditions:field}});
     }
+  }
+  if (feature.id===INFEST) {
+    const target=currentById.get(resolvedTargetIds[0]);
+    const guards=(item,names)=>Object.fromEntries(names.map(field=>[field,
+      {mode:"assert",expected:metadataFieldExpectation(item.metadata[META_KEY],field)}]));
+    Object.assign(metadataPatches[0].fields,guards(currentById.get(sourceId),["initiativeCard","conditions","hp"]));
+    metadataPatches.push({id:target.id,fields:guards(target,["conditions","hp","hpMax","initiativeCard","creatureType","creatureTypeName","creatureTypeLabel","sharedHpSourceId"])});
   }
   if (feature.id===ANIMATE_ITEM) {
     const id=resolvedTargetIds[0],meta=currentById.get(id).metadata?.[META_KEY] || {};
@@ -5039,7 +5058,7 @@ export async function activateClassFeature({
       ...(endsCamouflage?{camouflageAction:{actor:sourceItem.id,pill:endsCamouflage.id}}:{}),
       ...(command?{sceneMetadataPreconditions:command.checks}:{}),
       ...(lastStand?{sceneMetadataPreconditions:lastStand.sceneMetadataPreconditions}:{}),
-      ...((usedDie && turnState.turnKey) || backlash || stone || reckless || presence || (captureShadow && turnState.turnKey) || actionPatch || (feature.id===TWIST && turnState.turnKey) || ([FORM,HUNT].includes(feature.id) && turnState.turnKey) || (feature.id===PROTECTORS && turnState.turnKey) || (feature.id===WOLF_TRIP && monk) || (autoActivateParentFeatureId && turnState.turnKey) || ([SPREAD,SPIRIT_TOTEM,SUMMER_BALM,HARNESS,CLERIC_HARNESS,UNSETTLING,UNBREAKABLE,BARDIC_INSPIRATION_FEATURE_ID,"barbaro-ira",ZEALOUS,AIM,STUDY,ELEGANT,GHOST_WALK,PLANAR,ETHEREAL,PREY,TIDE].includes(feature.id) && monk) ? {sceneMetadataPreconditions:["round","current"].map(field=>({key:STATE_KEY,field,value:turnState.state[field]}))}:{}),
+      ...(((usedDie || feature.id===INFEST) && turnState.turnKey) || backlash || stone || reckless || presence || (captureShadow && turnState.turnKey) || actionPatch || (feature.id===TWIST && turnState.turnKey) || ([FORM,HUNT].includes(feature.id) && turnState.turnKey) || (feature.id===PROTECTORS && turnState.turnKey) || (feature.id===WOLF_TRIP && monk) || (autoActivateParentFeatureId && turnState.turnKey) || ([SPREAD,SPIRIT_TOTEM,SUMMER_BALM,HARNESS,CLERIC_HARNESS,UNSETTLING,UNBREAKABLE,BARDIC_INSPIRATION_FEATURE_ID,"barbaro-ira",ZEALOUS,AIM,STUDY,ELEGANT,GHOST_WALK,PLANAR,ETHEREAL,PREY,TIDE].includes(feature.id) && monk) ? {sceneMetadataPreconditions:["round","current"].map(field=>({key:STATE_KEY,field,value:turnState.state[field]}))}:{}),
       targetIds: itemIds,
       metadataPatches,
       sceneEpoch: originEpoch,

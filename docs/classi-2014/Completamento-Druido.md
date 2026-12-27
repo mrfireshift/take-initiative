@@ -59,7 +59,12 @@ Il catalogo iniziale comprende 56 voci. Il PHB ne conta 27, otto di classe, quat
 | DR7h2 | Completato | Posizionamento e sostituzione del cubo. |
 | DR7h3 | Completato | Danni limitati a una volta per turno e per bersaglio. |
 | DR7h4 | Completato | Ingresso nel cubo e inizio turno. |
-| DR7i | Aperto | Infestazione Fungina. |
+| DR7i | Completato | Reazione, usi e requisiti di Infestazione Fungina. |
+| DR7i2 | Completato | Scheda dello zombi, PF e scadenza. |
+| DR7i3 | Completato | Turno dello zombi dopo il Druido. |
+| DR7i4 | Completato | Limiti alle azioni dello zombi. |
+| DR7i5 | Completato | Tempra dei Non Morti sulle scritture coordinate dei PF. |
+| DR7i6 | Completato | Tempra sugli incantesimi ad area e anteprima dello zombi. |
 | DR8 | Aperto | Stelle. |
 | DR9 | Aperto | Fiamma. |
 | DR10 | Aperto | Verifica finale, multiclasse, importazione e registro dei dubbi. |
@@ -291,3 +296,39 @@ Il comando sul cubo usa la selezione del DM per chi ha fallito il TS, anche se l
 Con l’opzione Movimento attiva il GM riceve il TS se una creatura entra nel cubo o vi inizia il turno. Sono considerati l’ingombro, la quota rispetto alla base dell’area e gli attraversamenti in un solo trascinamento. Un TS superato non blocca un nuovo ingresso. Dopo il danno non si ripete la richiesta nel turno. Non servono vista o reazioni del Druido. Con gli avvisi spenti il DM conserva il comando sulla scheda.
 
 [Prove di ingresso e inizio turno](../../test/druidCubeTriggers.test.js). Nel VTT Bruno supera il primo TS, esce e rientra, subisce 11 danni e non riceve un secondo avviso al nuovo ingresso. Superati 886 test mirati e 27 controlli nel VTT.
+
+## DR7i · Infestazione Fungina
+
+L’uso richiede una reazione disponibile e una creatura appena morta entro 3 m. Tipo e taglia provengono dalla scheda della creatura se disponibili. Il DM conferma i requisiti non verificabili. Un token a 0 PF non prova da solo il decesso. L’attivazione su un secondo cadavere è ammessa con una nuova reazione e un altro uso disponibile.
+
+[Prove di requisiti, risorse e annullamento](../../test/druidInfestation.test.js). Nel VTT un bandito a 0 PF con tipo noto richiede conferma di morte e taglia. Il Druido spende la reazione e uno dei tre usi, con durata di 600 round. Superati 929 test mirati e 17 controlli nel VTT.
+
+## DR7i2 · Zombi fungino e punti ferita
+
+Il cadavere idoneo con PF noti usa la trasformazione già presente. Inizia con 1 PF su 22, CA 8 e Schianto secondo la [scheda dello zombi del 2014](https://www.dndbeyond.com/monsters/17077-zombie). Alla scadenza o a 0 PF torna il cadavere con i PF originali. Se la scheda è incompleta, condivisa, già trasformata o di un boss, resta il tracciamento del privilegio e il DM gestisce lo zombi.
+
+[Prove di trasformazione, fine e annullamento](../../test/druidZombie.test.js). Superati 1.229 test mirati e 20 controlli nel VTT, inclusi i PF del Bandito e Schianto in console.
+
+## DR7i3 · Turno dello zombi
+
+La trasformazione attiva inserisce il bersaglio dopo il Druido anche quando il cadavere non era nel tracker. La sua fine toglie il vincolo. Il solo promemoria per una scheda gestita dal DM non modifica l’ordine.
+
+[Prove di ingresso, uscita e turni virtuali](../../test/druidZombieOrder.test.js). Nel VTT il Bandito entra dopo Alessia mentre il turno resta a Bruno nel secondo round. Superati 977 test mirati e 22 controlli nel VTT.
+
+## DR7i4 · Schianto
+
+Nella console dello zombi fungino resta il solo attacco in mischia della forma. La registrazione di un colpo mancato esaurisce comunque l’azione. Il conteggio riparte al turno successivo. Si riusa il conteggio degli attacchi, senza comandi supplementari. Il limite vale per l’azione nel suo turno, le reazioni seguono il flusso ordinario.
+
+[Prove di Schianto e blocco delle altre azioni](../../test/druidZombieActions.test.js). Superati 1.699 test mirati e 28 controlli nel VTT. Il Bandito manca Alessia e la console riaperta nello stesso turno blocca il secondo attacco.
+
+## DR7i5 · Tempra dei Non Morti
+
+Con le scritture dei PF inviate dalla finestra del DM, il tiro avviene prima che termini la forma. Il plugin esclude critici e danni radiosi identificabili. Se mancano tipo o esito, il DM verifica le eccezioni. Per più eventi nello stesso aggiornamento conferma la sopravvivenza dopo i tiri al tavolo. Interdizione alla Morte interviene prima della fine della forma. La conferma è vincolata alla stessa trasformazione, ai PF e al danno. I comandi automatici in background senza finestra non aprono domande. In quei casi il DM può annullare il danno se lo zombi supera il tiro.
+
+La console dei personaggi e quella dei mostri ora includono il bersaglio animato anche se il cadavere era fuori iniziativa. La prova nel VTT ha evidenziato questa differenza tra tracker e console. [Prove di Tempra e bersagli](../../test/druidFortitude.test.js). Superati 1.609 test mirati e 29 alla riprova del filtro dei bersagli. Nel VTT 28 controlli superati, inclusa la permanenza del Bandito a 1 PF con CD 10 dopo 5 danni.
+
+## DR7i6 · Tempra negli incantesimi ad area
+
+La risoluzione diretta dell’incantesimo tiene conto di Tempra dopo le difese e prima di chiudere la trasformazione. Il tiro interessa solo lo zombi colpito. L’annullamento durante il tiro lascia intatti gli altri bersagli. Interdizione alla Morte si consuma al suo posto. L’anteprima non dà per certo il ritorno al cadavere.
+
+[Prove di Palla di Fuoco con due bersagli](../../test/druidFortitudeArea.test.js). Superati 1.870 test mirati e 30 controlli nel VTT. Verificati anteprima della Spada, Debilitazione da 14 danni con CD 19, permanenza a 1 PF e ordine del tracker.

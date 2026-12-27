@@ -7,6 +7,7 @@
 // (Aid, Harm, Heroes' Feast) move the stash, never the form's HP (G33). Nothing here reads or writes the scene: the
 // coordinator, the area panel, the rest and the memory put these values in their own writes. Light on purpose (no
 // 5eTools, no catalogs): the background and the memory load it.
+import { INFEST } from "./druidOptions.js";
 import { ANIMATE_ITEM } from "./bardOptions.js";
 import { quickHPStateOf } from "./quickHpCore.js";
 import { planMaxHpChange } from "./maxHpModifierCore.js";
@@ -95,6 +96,7 @@ export function transformationHpPill(conditions) {
 // The creature's own HP while in a form (the memory keeps these, §5.8), or null outside a form.
 export function transformationStashForMeta(meta) {
   const pill = transformationHpPill(meta?.conditions);
+  if (pill?.effectId===INFEST) return {...transformationStashOf(pill),fungalZombie:true};
   if (pill?.effectId===ANIMATE_ITEM) return {...transformationStashOf(pill),dancingItem:true};
   return pill ? transformationStashOf(pill) : null;
 }
@@ -133,7 +135,7 @@ export function planTransformationStart({ itemId = "", pill = null, state = {}, 
     ? { hp: previous.hp, hpMax: previous.hpMax }
     : { hp: Math.max(0, Math.floor(Number(state.hp) || 0)), hpMax: Math.max(1, Math.floor(Number(state.hpMax) || 0)) };
   const capped = previous && pill.mechanics.transformation.kind === "shapechange" && integerAtLeast(currentHp, 0) !== null;
-  const hp = capped ? Math.min(formHp, integerAtLeast(currentHp, 0)) : formHp;
+  const hp = pill.effectId===INFEST ? 1 : capped ? Math.min(formHp, integerAtLeast(currentHp, 0)) : formHp;
   return {
     stash,
     hp,
@@ -223,6 +225,7 @@ export function transformationRevertedChange({ itemId = "", meta = {}, change = 
  */
 export function transformationPreviewReturn({ stash = null, change = null } = {}) {
   if (!stash || change?.mode !== "damage" || !(Number(change.afterHP) <= 0)) return null;
+  if (stash.fungalZombie) return null;
   if (stash.dancingItem) return {before:stash.hp,after:stash.hp,hpMax:stash.hpMax,text:"l’oggetto torna inanimato"};
   const reached = Math.max(0, Math.floor(Number(change.requested) || 0) - Math.max(0, Math.floor(Number(change.absorbedByTempHp) || 0)));
   const excess = Math.max(0, reached - Math.max(0, Math.floor(Number(change.hp) || 0)));

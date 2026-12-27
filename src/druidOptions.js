@@ -3,6 +3,13 @@ export const WILD_COMPANION="druido-compagno-selvatico";
 export const WILD_SHAPE="druido-forma-selvatica";
 export const THOUSAND_FORMS="druido-circolo-della-luna-mille-forme";
 export const NATURAL_RECOVERY="druido-circolo-della-terra-recupero-naturale";
+export const INFEST="druido-circolo-delle-spore-infestazione-fungina";
+export function fungalZombie(meta) {
+  const pills=meta?.conditions?.instances ?? meta?.conditions;
+  return Array.isArray(pills) && pills.find(c=>c?.active!==false && c?.effectId===INFEST &&
+    c.mechanics?.transformation?.form?.type==="undead");
+}
+
 export const SPREAD="druido-circolo-delle-spore-diffusione-di-spore";
 export const SYMBIOSIS="druido-circolo-delle-spore-entita-simbiotica";
 export const FUNGAL_BODY="druido-circolo-delle-spore-corpo-fungino";
@@ -88,6 +95,7 @@ export function summerBalmError(card,dice,total) {
 export function druidFeature(feature) {
   if (feature.id==="druido-circolo-delle-spore-alone-di-spore") return {...feature,
     description:"Quando una creatura visibile si sposta in uno spazio entro 3 m o vi inizia il turno, puoi usare la reazione. TS Costituzione o 1d4 necrotici (1d6 al 6°, 1d8 al 10°, 1d10 al 14°). Con Entità Simbiotica tira due dadi. Reazione sospesa durante Diffusione di Spore."};
+  if (feature.id===INFEST) return {...feature,description:"Quando muore una bestia o un umanoide di taglia Piccola o Media entro 3 m, puoi usare la reazione per animarlo come zombi con 1 PF. Resta animato per un’ora e agisce subito dopo di te. Obbedisce ai tuoi comandi mentali e può compiere soltanto un attacco in mischia. Usi pari al modificatore di Saggezza (minimo uno) per riposo lungo."};
   if (feature.id===SPREAD) return {...feature,duration:{...feature.duration,untilFeatureId:SYMBIOSIS},
     description:"Durante Entità Simbiotica, con un’azione bonus crea un cubo di 3 m entro 9 m. Dura 1 minuto o finché termina Entità, lo sostituisci o lo congedi con un’azione bonus. Chi entra o vi inizia il turno effettua un TS Costituzione o subisce i danni di Alone di Spore, al massimo una volta per turno. Nel frattempo non puoi usare la reazione di Alone."};
   if (feature.id===SYMBIOSIS) return {...feature,description:"Con un’azione spendi un uso di Forma Selvatica e ottieni 4 PF temporanei per livello da Druido. Tira due volte il dado di Alone di Spore. Gli attacchi in mischia con arma infliggono 1d6 necrotici aggiuntivi. Dura 10 minuti, finché perdi questi PF temporanei o finché usi di nuovo Forma Selvatica."};

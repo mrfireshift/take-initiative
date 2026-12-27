@@ -106,6 +106,10 @@ function transformationGrant(item) {
 // The actions this token's pills grant, one per spell record and those of a form (a raw quick action: the console
 // sanitizes it). When the token is in a form the list says so in its property transformation ({ name, canCast }, not an
 // element): the picker sets the card's weapons and spells aside (pcAttackPickerEntries).
+export function firstFormAttackId(item) {
+  return transformationGrant(item)?.actions?.[0]?.id || "";
+}
+
 export function spellGrantedActionsForItem(item) {
   const records = item?.metadata?.[META_KEY]?.[SPELLS_KEY];
   const grant = transformationGrant(item);

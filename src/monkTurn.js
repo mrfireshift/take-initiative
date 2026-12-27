@@ -1,6 +1,6 @@
 import { UNSETTLING, ANIMATE_ITEM, dancingDodgeActive } from "./bardOptions.js";
 import { ATHLETE, INSPIRING, LEGEND, MORTAL_BULWARK } from "./paladinGlory.js";
-import { COMBAT_SHAPE, SPREAD, SPIRIT_TOTEM, HIDDEN_PATHS, SUMMER_BALM, WILD_SHAPE } from "./druidOptions.js";
+import { fungalZombie, COMBAT_SHAPE, SPREAD, SPIRIT_TOTEM, HIDDEN_PATHS, SUMMER_BALM, WILD_SHAPE } from "./druidOptions.js";
 import { NIGHT_STEPS, WAR_PRIEST, MOVE_COPY, NATURE_MASTER, CLERIC_HARNESS } from "./clericOptions.js";
 import { HARNESS } from "./paladinOptions.js";
 import { PEACE } from "./paladinRedemption.js";
@@ -34,6 +34,7 @@ import { GHOST_WALK } from "./phantom.js";
 import { ELEGANT, DETAILS } from "./rogueOptions.js";
 import { STUDY } from "./rogueInquisitive.js";
 import { ID } from "./constants.js";
+import { firstFormAttackId } from "./spellGrantedActionsCore.js";
 import { abilityModifier, proficiencyBonusForLevel, totalCharacterLevel } from "./abilityModifiersCore.js";
 import { classFeatureConditionInstance, characterClassLevel } from "./classFeatureCore.js";
 import { classFeatureResourceStatus, getClassFeatureDefinition, getEnabledClassFeatures } from "./classFeatureCatalog.js";
@@ -311,6 +312,12 @@ export function luckAvailable(item) {
 
 export function monkAttackPlan(item, turnState, attack, mode, outside = false, targetId = "", targetItem = null) {
   const {meta,card,own,state} = turnInfo(item,turnState);
+  if (fungalZombie(meta)) {
+    if (mode || attack?.range!=="melee" || !attack.id || attack.id!==firstFormAttackId(item)) return {reason:"Lo zombi può usare solo Schianto."};
+    if (!own) return {};
+    if (state.attacks || state.actionFeature) return {reason:"Schianto già usato in questo turno."};
+    return {next:{...state,attacks:1}};
+  }
   if (own && !outside && dancingDodgeActive(meta)) return {reason:"Senza ordini l’oggetto usa Schivata."};
   if (isBlade(attack?.id)) {
     if (!has(card,BLADES) || outside) return {reason:"Serve un attacco con Lama Psichica nel tuo turno."};

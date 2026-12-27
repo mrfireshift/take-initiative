@@ -1,3 +1,4 @@
+import { fungalZombie } from "./druidOptions.js";
 import { dancingSource } from "./bardOptions.js";
 import { ID } from "./constants.js";
 import {
@@ -6,6 +7,11 @@ import {
 } from "./sceneItemChangeDispatcherCore.js";
 
 const META_KEY = `${ID}/meta`;
+
+// Both animated objects and fungal zombies take a real turn immediately after their creator.
+export function followingOwner(meta) {
+  return fungalZombie(meta)?.sourceId || dancingSource(meta);
+}
 
 export function planIncrementalTrackerItemRender(event) {
   const trackerChanged = event?.flags?.tracker === true;
@@ -17,8 +23,8 @@ export function planIncrementalTrackerItemRender(event) {
     const afterItem = record?.after?.item;
     const beforeMeta = beforeItem?.metadata?.[META_KEY];
     const afterMeta = afterItem?.metadata?.[META_KEY];
-    const beforeOwner=dancingSource(beforeMeta);
-    const afterOwner=dancingSource(afterMeta);
+    const beforeOwner=followingOwner(beforeMeta);
+    const afterOwner=followingOwner(afterMeta);
     if (beforeOwner!==afterOwner) return {mode:"full",itemIds:[]};
     const wasTracked = beforeMeta?.inInitiative === true || !!beforeOwner;
     const isTracked = afterMeta?.inInitiative === true || !!afterOwner;

@@ -34,7 +34,7 @@ import { DREAD, STALKER, dreadMode, dreadDamage } from "./rangerGloom.js";
 import { hunterModes, multiKey, volleyPoint } from "./rangerMultiattack.js";
 import { hunterDefenseOperations } from "./rangerHunterDefense.js";
 import { fungalCriticalGuard, FUNGAL_HIT } from "./druidFungalBody.js";
-import { hasNatureWard, natureWardBlocks } from "./druidOptions.js";
+import { fungalZombie, hasNatureWard, natureWardBlocks } from "./druidOptions.js";
 import { revisedCreatureType, revisedWeaponBonus } from "./rangerRevised.js";
 import { slayerPlan } from "./rangerSlayer.js";
 import { duelistError, spendDuelist, strokeError, spendStroke } from "./rogueLuck.js";
@@ -1784,7 +1784,7 @@ export function pcAttackPreview({
   const foe=foeView(sourceItem,targetItem,turnState,favoredFoe);
   const foeRoll=pcAttackOutcomesFor(attack).includes("miss");
   const slayer=slayerPlan(foeSlayer,sourceItem,targetItem,turnState,outcome,foeRoll,foe.marking);
-  const monk=monkMode || isBlade(attack.id) ? monkAttackPlan(sourceItem,turnState,attack,monkMode,weaponCantrip || attackMode,targetItem?.id,targetItem) : {};
+  const monk=monkMode || isBlade(attack.id) || fungalZombie(sourceItem?.metadata?.[META_KEY]) ? monkAttackPlan(sourceItem,turnState,attack,monkMode,weaponCantrip || attackMode,targetItem?.id,targetItem) : {};
   const ambush=assassination(assassin,sourceItem,targetItem,turnState,action,spellId,outcome,pcAttackOutcomesFor(attack).includes("miss"));
   const reason = ambush.reason || (stroke?.legend?legendError(stroke,sourceItem,turnState,attack,targetItem,outcome)
     :strokeError(stroke,sourceItem,targetItem,action,spellId,ambush.record?"hit":outcome,pcAttackOutcomesFor(attack).includes("miss")))

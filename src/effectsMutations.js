@@ -70,6 +70,8 @@ import { STORM } from "./runeKnight.js";
 import { LAST_STAND } from "./classProgression.js";
 import { BEYOND, beyondDeath } from "./zealot.js";
 import { DEATH_SAVES_FIELD, deathDeferred, deathSaveConditionOperation, planDeathSaveHpChange } from "./deathSaveCore.js";
+import { askFortitude, fortitudeResult } from "./druidFortitude.js";
+import { fungalZombie } from "./druidOptions.js";
 import { planDeathWard, planWardingBondDamage } from "./reactionHpCore.js";
 import {
   quickHPStateOf,
@@ -1064,6 +1066,9 @@ function withWardingBondWrites(operations, itemsById) {
 // is the one with its own HP for what follows: Death Ward, the death saves, the concentration at 0 (G34). null otherwise.
 function transformationRevertedWrite(item, update, meta) {
   const death = hpWriteInstantDeath(update);
+  // A fungal zombie dies on reversion. A ward on it must prevent that first.
+  if (update.hp===0 && fungalZombie(meta) && planDeathWard({item,hpAfter:0,
+    damage:hpWriteDamageToHp(update,meta),instantDeath:!!death})) return null;
   const revert = planTransformationRevert({ itemId: item.id, meta, hpAfter: update.hp,
     damageToHp: hpWriteDamageToHp(update, meta), instantDeath: !!death });
   if (!revert) return null;
@@ -1992,6 +1997,9 @@ export async function prepareEffectsMutation(operations = [], {
       const boardToken = spellBoardTokenHpTarget(item);
       if (checkRageActivity(formMeta.initiativeCard) && hpWriteDamage(update,formMeta)>0) rageDamage.add(item);
       // Trasformazioni, lotto W5b: a form brought to 0 HP ends first; what follows sees the creature with its own HP.
+      const fortitude=fortitudeResult(item,update,command,reactionRecords);
+      if (fortitude==="stale") return {status:EFFECTS_MUTATION_STATUS.CONFLICT,reason:"stale-fortitude"};
+      if (fortitude==="saved") update={...update,hp:1};
       const shaped = boardToken || hpWriteIsRest(update) ? null : transformationRevertedWrite(item, update, formMeta);
       if (shaped) {
         update = shaped.update;
@@ -2120,6 +2128,13 @@ export async function prepareEffectsMutation(operations = [], {
     }
     // Trasformazioni, lotto W5b: the return of the hp:set block above, on the patch's copy: its HP, its maximum (the
     // creature's own, with the expectation the patch had) and its intents.
+    const fortitude=item && fortitudeResult(item,patchWrite,command,reactionRecords);
+    if (fortitude==="stale") return {status:EFFECTS_MUTATION_STATUS.CONFLICT,reason:"stale-fortitude"};
+    if (fortitude==="saved") {
+      patchWrite={...patchWrite,hp:1};
+      patch={...patch,fields:{...patch.fields,hp:{...hpField,value:1}}};
+      metadataPatches[patchIndex]=patch;
+    }
     const shaped = item && !spellBoardTokenHpTarget(item) && !hpWriteIsRest(patchWrite)
       ? transformationRevertedWrite(item, patchWrite, meta) : null;
     if (shaped) {
@@ -6049,6 +6064,9 @@ export async function runEffectsMutation(operations = [], options = {}) {
       "Runtime background non disponibile.",
     ));
     const sceneIdentity = options.sceneIdentity || await requestBackgroundSceneIdentity(commandId);
+    const saves=await askFortitude(OBR,serializableOperations,serializableOptions);
+    if (saves===null) throw new Error("Tempra dei Non Morti annullata.");
+    if (saves.length) serializableOptions.fortitudeSaves=saves;
     const {
       sceneEpoch: _clientSceneEpoch,
       transportTimeoutMs: _transportTimeoutMs,

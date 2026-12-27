@@ -110,7 +110,6 @@ import {
 import {
   getZeroHPConditionHistoryIds,
 } from "./hpConditionAutomation.js";
-import { dancingSource } from "./bardOptions.js";
 import { hasReflexes } from "./rogueThief.js";
 import { compactMenuPlacement, contextMenuHorizontalOrigin, sidePanelWidth } from "./trackerPlacementCore.js";
 import {
@@ -173,7 +172,7 @@ import {
   initiativeStateResultApplied,
   nextInitiativeStateCommandId,
 } from "./initiativeStateGateway.js";
-import { planIncrementalTrackerItemRender } from "./initiativeIncrementalRenderCore.js";
+import { followingOwner, planIncrementalTrackerItemRender } from "./initiativeIncrementalRenderCore.js";
 import {
   createDirtyItemSet,
   createInitiativeRenderScheduler,
@@ -5832,7 +5831,7 @@ async function readEntries(items = null) {
 
   for (const it of sourceItems) {
     if (seen.has(it?.id)) continue;
-    const source=dancingSource(it.metadata?.[META_KEY]);
+    const source=followingOwner(it.metadata?.[META_KEY]);
     const bard=source && sourceItems.find(i=>i.id===source && i.metadata?.[META_KEY]?.inInitiative===true && !isSharedHpInitiativeExcluded(i));
     const owner=bard && {id:bard.id,initiative:bard.metadata[META_KEY].epic?LAIR_INITIATIVE:Number(bard.metadata[META_KEY].initiative)||0};
     const entry = entryFromSceneItem(it, characterBuildBySourceId, owner);
@@ -12118,7 +12117,7 @@ function __cachedEntriesForIncrementalItems(items, state) {
 
   for (const item of items || []) {
     const entry = refreshSharedHpTrackerChildren(
-      entryFromSceneItem(item, characterBuildBySourceId, nextById.get(dancingSource(item.metadata?.[META_KEY]))), // entryFromSceneItem(item) remains the incremental entry contract.
+      entryFromSceneItem(item, characterBuildBySourceId, nextById.get(followingOwner(item.metadata?.[META_KEY]))), // entryFromSceneItem(item) remains the incremental entry contract.
       nextById.get(item.id),
     );
     if (!entry) return null;

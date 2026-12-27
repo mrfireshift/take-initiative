@@ -2,7 +2,7 @@ import { wardBlocks } from "./paladinWard.js";
 import { ANIMATE_ITEM, DANCING_DODGE } from "./bardOptions.js";
 import { UNBREAKABLE } from "./bardSongs.js";
 import { STORM } from "./runeKnight.js";
-import { natureWardBlocks, SPIRIT_TOTEM, SPREAD, SYMBIOSIS, wildForm } from "./druidOptions.js";
+import { INFEST, natureWardBlocks, SPIRIT_TOTEM, SPREAD, SYMBIOSIS, wildForm } from "./druidOptions.js";
 import { astralForm } from "./monkOptions.js";
 import {
   conditionKey,
@@ -2225,6 +2225,14 @@ export function buildEffectsMutationPlan(items = [], operations = [], options = 
     if (state.conditions.some(c=>c.effectId===DANCING_DODGE) && !state.conditions.some(c=>c.effectId===ANIMATE_ITEM))
       state.conditions=state.conditions.filter(c=>c.effectId!==DANCING_DODGE);
     const before = original.get(id);
+    const zombie=c=>c.effectId===INFEST && c.active!==false && c.mechanics?.transformation?.form;
+    const former=before.conditions.find(zombie);
+    if (!former && state.conditions.some(zombie)) {
+      state.conditions=state.conditions.filter(c=>!["Morto","Privo di sensi","Stabile"].includes(c.condition));
+    } else if (former && !state.conditions.some(zombie) && !hasEffectiveCondition(state.conditions,"Morto")) {
+      state.conditions=state.conditions.filter(c=>c.condition!=="Privo di sensi" && c.condition!=="Stabile");
+      state.conditions.push(conditionInstance({},id,"fungal-end:"+former.id,"Morto",{type:"automatic",manualRemoval:true}));
+    }
     // A cloud belongs to the activation that created it. Older clouds lack the instance link.
     if (state.conditions.some(c=>c.effectId===SPREAD) && !sameValue(before.conditions,state.conditions)) {
       state.conditions=state.conditions.filter(c=>c.effectId!==SPREAD || state.conditions.some(parent=>

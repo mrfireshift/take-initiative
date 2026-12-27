@@ -27,6 +27,8 @@ import { assassinView } from "./rogueAssassin.js";
 import { duelistAvailable, strokeAvailable } from "./rogueLuck.js";
 import { elusive } from "./rogueDefenses.js";
 import { ID } from "./constants.js";
+import { firstFormAttackId } from "./spellGrantedActionsCore.js";
+import { fungalZombie } from "./druidOptions.js";
 import { featureSheetDestination, sheetId } from "./featureSheetLink.js";
 import { theftProfile } from "./spellTheft.js";
 import { INFECTION } from "./beastOptions.js";
@@ -5106,7 +5108,10 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       }
       if (link(loaded)) orders.push({...entry,key:"order::"+entry.featureId,tab:"actions",label:"Ordini al compagno"});
     }
-    loaded.picker=[...(loaded.picker || []),...traits,...pcAttackTurnActionEntries(),...orders,...pcAttackManeuverEntries()];
+    if (fungalZombie(loaded.item?.metadata?.[META_KEY])) {
+      const slam=firstFormAttackId(loaded.item);
+      loaded.picker=(loaded.picker || []).filter(e=>e.tab==="attacks" && e.actionId===slam);
+    } else loaded.picker=[...(loaded.picker || []),...traits,...pcAttackTurnActionEntries(),...orders,...pcAttackManeuverEntries()];
     // Without an action asked for, the runtime picked one (the last attack, else the first weapon).
     const switched=!!presentation && loaded.actionId!==undefined && loaded.actionId!==presentation.actionId;
     const beforeHp=presentation?.item?.metadata?.[META_KEY],afterHp=loaded.item?.metadata?.[META_KEY];
