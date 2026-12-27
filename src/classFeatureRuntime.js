@@ -18,7 +18,7 @@ import { hawkSpirit, inSpiritAura } from "./druidSpiritAura.js";
 import { spiritCondition, spiritPoint, spiritGeometry } from "./druidTotem.js";
 import { faithfulTrigger } from "./druidFaithful.js";
 import { lockedTemporaryHpPill } from "./transformationHpCore.js";
-import { SYMBIOSIS, FAITHFUL_SUMMONS, MIGHTY_SUMMONER, shepherdSummon, HAWK_SPIRIT, SPIRIT_TOTEM, HIDDEN_PATHS, SUMMER_BALM, summerBalmError, WILD_COMPANION, WILD_SHAPE, wildForm } from "./druidOptions.js";
+import { SPREAD, SYMBIOSIS, FAITHFUL_SUMMONS, MIGHTY_SUMMONER, shepherdSummon, HAWK_SPIRIT, SPIRIT_TOTEM, HIDDEN_PATHS, SUMMER_BALM, summerBalmError, WILD_COMPANION, WILD_SHAPE, wildForm } from "./druidOptions.js";
 import { rageCastingBlock } from "./barbarianRage.js";
 import { wildCastBlock } from "./druidCasting.js";
 import { theftCastingBlock } from "./spellTheft.js";
@@ -1098,6 +1098,8 @@ export async function placeClassFeatureVisual({ sourceId, featureId, position, a
   const sceneEpoch = currentSceneEpoch();
   const [sourceItem] = await OBR.scene.items.getItems([sourceId]);
   if (!sourceItem) throw classFeatureError("source-not-found");
+  if (featureId===SPREAD && activeFeatureStays(sourceItem).some(s=>s.featureId===SPREAD))
+    throw new Error("Per sostituire il cubo serve una nuova azione bonus.");
   if (featureId===SPIRIT_TOTEM) return moveSpirit(sourceItem,point,sceneEpoch,expectedTurn,expectedSpirit);
   const wild=[wildLeap,wildWisp].includes(featureId) ? await wildPlacement(sourceItem,featureId,point,targetIds) : null;
   if (!isCurrentSceneEpoch(sceneEpoch)) throw new Error("Scena cambiata.");
@@ -1351,6 +1353,11 @@ export async function useFeatureStay({ sourceId, featureId, cue = "" } = {}) {
   if (!own.length) throw new Error(`${score.name}: scegli prima il punto sulla mappa.`);
   const targetIds = cue ? await visualSelectionIds(sourceId, featureId, Infinity) : [];
   if (cue && !targetIds.length) throw new Error(score.hint || score.placeHint);
+  if (featureId===SPREAD && cue==="spores" && own[0]?.side) {
+    const {resolveCube}=await import("./druidHaloRuntime.js");
+    const result=await resolveCube({sourceId,targetIds,expectedCube:own[0].parentId});
+    if (result===null) throw new Error("Danni annullati.");
+  }
   if (use.ends) {
     let gone = own;
     if (cue) {
@@ -3785,6 +3792,7 @@ export async function activateClassFeature({
   weaponId = "",
   requireInactive = false,
   expectedTurn,
+  expectedCube,
   expectedSamurai,
   expectedWhisperCost,
   checkTotal,
@@ -3929,8 +3937,8 @@ export async function activateClassFeature({
     .some(c=>c.effectId===FLOURISH && c.active!==false)) throw new Error("Velocità del Virtuosismo già applicata.");
   if (feature.id===FAITHFUL_SUMMONS && !faithfulTrigger(sourceItem))
     throw new Error("Evocazioni Fedeli richiede 0 PF o incapacità involontaria.");
-  if (feature.id===SPIRIT_TOTEM && astralState(sourceItem).blocked)
-    throw new Error("Non puoi evocare lo spirito mentre sei incapacitato.");
+  if ([SPIRIT_TOTEM,SPREAD].includes(feature.id) && astralState(sourceItem).blocked)
+    throw new Error(feature.id===SPREAD?"Non puoi agire mentre sei incapacitato.":"Non puoi evocare lo spirito mentre sei incapacitato.");
   if (feature.id===UNBREAKABLE && astralState(sourceItem).blocked) throw new Error("Non puoi attivare Maestà Inviolabile mentre sei incapacitato.");
   if ([NIGHT_STEPS,TIDE].includes(feature.id) && astralState(sourceItem).blocked) throw new Error("Non puoi volare mentre sei incapacitato.");
   if (feature.id===ZEALOUS && astralState(sourceItem).blocked) throw new Error("Non puoi gridare mentre sei incapacitato.");
@@ -4272,6 +4280,12 @@ export async function activateClassFeature({
   }
   const turnState = await currentTurnState();
   const round = turnState.round;
+  if (feature.id===SPREAD) {
+    if (expectedTurn!==undefined && turnState.turnKey!==expectedTurn) throw new Error("Turno cambiato. Ricontrolla il cubo.");
+    const previous=activeClassFeatureInstances(getClassFeatureState(sourceItem),round).find(i=>i.featureId===SPREAD);
+    if ((expectedCube!==undefined && expectedCube!==(previous?.instanceId || "")) || (previous && !position))
+      throw new Error("Ricontrolla la posizione del cubo.");
+  }
   if (feature.id===SPIRIT_TOTEM && expectedTurn!==undefined && turnState.turnKey!==expectedTurn)
     throw new Error("Turno cambiato. Ricontrolla il Totem.");
   if (renewInstanceId && (presence || feature.id===GAZE) && !activeClassFeatureInstances(getClassFeatureState(sourceItem),round)
@@ -4459,7 +4473,7 @@ export async function activateClassFeature({
   const before = usedDie || priorPresence || backlash || (restoreCompanionKey && feature.id===RANGER_COMPANION && renewInstanceId) ? planClassFeatureDeactivation(getClassFeatureState(sourceItem),renewInstanceId).state
     : renewalState(sourceItem.metadata?.[META_KEY]?.[CLASS_FEATURE_STATE_FIELD],feature.id,renewInstanceId);
   const palm = feature.id===ANIMATE_ITEM ? replaceAnimatedItem(before)
-    : [TRICKSTER,PEACE_BOND,VIGILANT_BLESSING].includes(feature.id) ? replaceUniqueEffect(before,feature.id)
+    : [TRICKSTER,PEACE_BOND,VIGILANT_BLESSING,SPREAD].includes(feature.id) ? replaceUniqueEffect(before,feature.id)
     : feature.id===PREY ? endPrey(before) : studying && !studyFailed ? replaceStudy(before)
     : feature.id===MARK ? renewMark(before,(await OBR.scene.items.getItems(resolvedTargetIds))[0])
     : feature.id===BRAMBLES ? replaceBrambles(before) : feature.id === SHARPEN ? replaceSharpen(before) : replacePalm(before,feature.id,resolvedTargetIds[0]);
@@ -4557,6 +4571,22 @@ export async function activateClassFeature({
   }
   const currentItems = await OBR.scene.items.getItems(itemIds);
   const currentById = new Map(currentItems.map((item) => [item.id, item]));
+  let cube=null;
+  if (feature.id===SPREAD && position) {
+    const [dpi,scale]=await Promise.all([OBR.scene.grid.getDpi(),OBR.scene.grid.getScale()]);
+    const cells=scale?.parsed && spellAreaGridCells({value:9,unit:"m"},scale.parsed);
+    if (![position.x,position.y].every(Number.isFinite) || !(cells>0) || !(dpi>0) || !sourceItem.position ||
+        !classFeatureTargetWithinRange({position:sourceItem.position,size:1},{position,size:1},cells,dpi))
+      throw new Error("Scegli la prima casella del cubo entro 9 m.");
+    const pill=additions.find(c=>c.effectId===SPREAD && c.targetId===sourceId);
+    if (!pill?.parentEffectId) throw new Error("Cubo non disponibile.");
+    const half=spellAreaGridCells({value:1.5,unit:"m"},scale.parsed)*dpi/2;
+    const {multiplier,elevation}=spiritGeometry(sourceItem,dpi,scale);
+    cube={instanceId:classFeatureStateOperationId("cube"),parentId:pill.parentEffectId,featureId:SPREAD,
+      dpi,height:4*half*multiplier/dpi,elevation,
+      point:{x:position.x+half,y:position.y+half},side:half*4};
+    pill.mechanics={...pill.mechanics,cube};
+  }
   let spirit=null;
   if (feature.id===SPIRIT_TOTEM) {
     const [dpi,scale]=await Promise.all([OBR.scene.grid.getDpi(),OBR.scene.grid.getScale()]);
@@ -4875,7 +4905,7 @@ export async function activateClassFeature({
     activationOperations.push(...spellLifecycleOperations({casterId:sourceItem.id,targetIds:[sourceItem.id],
       spellId:feature.id,name:feature.name,concentration:true,turns:minutes*10,instanceId,appliedAt:bossConditionAppliedAt(turnState.state)}));
   }
-  if (feature.id===SPIRIT_TOTEM) {
+  if ([SPREAD,SPIRIT_TOTEM].includes(feature.id)) {
     for (const field of ["conditions","initiativeCard"])
       metadataPatches[0].fields[field]={mode:"assert",expected:metadataFieldExpectation(sourceItem.metadata[META_KEY],field)};
   }
@@ -5009,7 +5039,7 @@ export async function activateClassFeature({
       ...(endsCamouflage?{camouflageAction:{actor:sourceItem.id,pill:endsCamouflage.id}}:{}),
       ...(command?{sceneMetadataPreconditions:command.checks}:{}),
       ...(lastStand?{sceneMetadataPreconditions:lastStand.sceneMetadataPreconditions}:{}),
-      ...((usedDie && turnState.turnKey) || backlash || stone || reckless || presence || (captureShadow && turnState.turnKey) || actionPatch || (feature.id===TWIST && turnState.turnKey) || ([FORM,HUNT].includes(feature.id) && turnState.turnKey) || (feature.id===PROTECTORS && turnState.turnKey) || (feature.id===WOLF_TRIP && monk) || (autoActivateParentFeatureId && turnState.turnKey) || ([SPIRIT_TOTEM,SUMMER_BALM,HARNESS,CLERIC_HARNESS,UNSETTLING,UNBREAKABLE,BARDIC_INSPIRATION_FEATURE_ID,"barbaro-ira",ZEALOUS,AIM,STUDY,ELEGANT,GHOST_WALK,PLANAR,ETHEREAL,PREY,TIDE].includes(feature.id) && monk) ? {sceneMetadataPreconditions:["round","current"].map(field=>({key:STATE_KEY,field,value:turnState.state[field]}))}:{}),
+      ...((usedDie && turnState.turnKey) || backlash || stone || reckless || presence || (captureShadow && turnState.turnKey) || actionPatch || (feature.id===TWIST && turnState.turnKey) || ([FORM,HUNT].includes(feature.id) && turnState.turnKey) || (feature.id===PROTECTORS && turnState.turnKey) || (feature.id===WOLF_TRIP && monk) || (autoActivateParentFeatureId && turnState.turnKey) || ([SPREAD,SPIRIT_TOTEM,SUMMER_BALM,HARNESS,CLERIC_HARNESS,UNSETTLING,UNBREAKABLE,BARDIC_INSPIRATION_FEATURE_ID,"barbaro-ira",ZEALOUS,AIM,STUDY,ELEGANT,GHOST_WALK,PLANAR,ETHEREAL,PREY,TIDE].includes(feature.id) && monk) ? {sceneMetadataPreconditions:["round","current"].map(field=>({key:STATE_KEY,field,value:turnState.state[field]}))}:{}),
       targetIds: itemIds,
       metadataPatches,
       sceneEpoch: originEpoch,
@@ -5033,6 +5063,10 @@ export async function activateClassFeature({
     featureId:DESTROY_UNDEAD,casterId:sourceId,targetIds:destroyed,eventId:instanceId+"-destroy",
     lifecycleId:instanceId+"-destroy",sceneEpoch:originEpoch,
   }).catch(error=>console.warn("[chierico] distruzione",error));
+  if (cube && !classFeatureMutation.duplicate && isCurrentSceneEpoch(originEpoch))
+    void emitMatchedClassFeatureVisual({featureId:SPREAD,casterId:sourceId,targetIds:[],eventId:cube.instanceId,
+      lifecycleId:cube.instanceId,sceneEpoch:originEpoch,preview:{start:cube.point,destination:cube.point,type:"circle"}})
+      .catch(error=>console.warn("[druido] cubo",error));
   if (spirit && !classFeatureMutation.duplicate && isCurrentSceneEpoch(originEpoch))
     void displaySpirit(sourceId,spirit,originEpoch).catch(error=>console.warn("[druido] totem",error));
   const showRogue = (!destroyed.length || resolvedTargetIds.length) && (feature.id!==INTERVENTION || mode==="success") && !panacheFailed && !studyFailed && (feature.id !== SPELL_THIEF || feature.trackingMode === "active");
@@ -5153,8 +5187,9 @@ export async function deactivateClassFeature(sourceId, instanceId, { automatic =
   let bonus = null, turn;
   if (voluntary) {
     const id=removedEntries.find(i=>i.instanceId===instanceId)?.featureId;
-    if (!wildForm(id) && !["barbaro-ira",GHOST_WALK,ETHEREAL,WHISPER_MANTLE,CORONA].includes(id)) throw new Error("Capacità non attiva.");
+    if (!wildForm(id) && !["barbaro-ira",GHOST_WALK,ETHEREAL,WHISPER_MANTLE,CORONA,SPREAD].includes(id)) throw new Error("Capacità non attiva.");
     turn = (await currentTurnState()).state;
+    if (id===SPREAD && astralState(sourceItem).blocked) throw new Error("Non puoi agire mentre sei incapacitato.");
     if (wildForm(id)) {
       if (astralState(sourceItem).blocked) throw new Error("Non puoi agire mentre sei incapacitato.");
       bonus=monkBonusPlan(sourceItem,turn,WILD_SHAPE+"-end");

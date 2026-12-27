@@ -3,6 +3,7 @@ export const WILD_COMPANION="druido-compagno-selvatico";
 export const WILD_SHAPE="druido-forma-selvatica";
 export const THOUSAND_FORMS="druido-circolo-della-luna-mille-forme";
 export const NATURAL_RECOVERY="druido-circolo-della-terra-recupero-naturale";
+export const SPREAD="druido-circolo-delle-spore-diffusione-di-spore";
 export const SYMBIOSIS="druido-circolo-delle-spore-entita-simbiotica";
 export const FUNGAL_BODY="druido-circolo-delle-spore-corpo-fungino";
 export const NATURE_WARD="druido-circolo-della-terra-interdizione-della-natura";
@@ -54,6 +55,13 @@ export function shepherdSummon(meta) {
   return Array.isArray(pills) && pills.find(p=>p?.effectId===MIGHTY_SUMMONER && p.sourceId && p.active!==false);
 }
 export const HAWK_SPIRIT=SPIRIT_TOTEM+"-spirito-falco";
+export function cubeStay(conditions) {
+  const pills=Array.isArray(conditions)?conditions:conditions?.instances;
+  const pill=Array.isArray(pills) && pills.find(c=>c?.effectId===SPREAD && c.active!==false);
+  const stay=pill?.mechanics?.cube;
+  return stay?.featureId===SPREAD && stay.parentId===pill.parentEffectId && stay.instanceId &&
+    [stay.point?.x,stay.point?.y].every(Number.isFinite) ? stay : null;
+}
 export function spiritStay(conditions) {
   const pills=Array.isArray(conditions)?conditions:conditions?.instances;
   const pill=Array.isArray(pills) && pills.find(c=>c?.effectId===SPIRIT_TOTEM && c.active!==false);
@@ -78,6 +86,10 @@ export function summerBalmError(card,dice,total) {
 }
 
 export function druidFeature(feature) {
+  if (feature.id==="druido-circolo-delle-spore-alone-di-spore") return {...feature,
+    description:"Quando una creatura visibile si sposta in uno spazio entro 3 m o vi inizia il turno, puoi usare la reazione. TS Costituzione o 1d4 necrotici (1d6 al 6°, 1d8 al 10°, 1d10 al 14°). Con Entità Simbiotica tira due dadi. Reazione sospesa durante Diffusione di Spore."};
+  if (feature.id===SPREAD) return {...feature,duration:{...feature.duration,untilFeatureId:SYMBIOSIS},
+    description:"Durante Entità Simbiotica, con un’azione bonus crea un cubo di 3 m entro 9 m. Dura 1 minuto o finché termina Entità, lo sostituisci o lo congedi con un’azione bonus. Chi entra o vi inizia il turno effettua un TS Costituzione o subisce i danni di Alone di Spore, al massimo una volta per turno. Nel frattempo non puoi usare la reazione di Alone."};
   if (feature.id===SYMBIOSIS) return {...feature,description:"Con un’azione spendi un uso di Forma Selvatica e ottieni 4 PF temporanei per livello da Druido. Tira due volte il dado di Alone di Spore. Gli attacchi in mischia con arma infliggono 1d6 necrotici aggiuntivi. Dura 10 minuti, finché perdi questi PF temporanei o finché usi di nuovo Forma Selvatica."};
   if (feature.id===FUNGAL_BODY) return {...feature,passiveMechanics:{...feature.passiveMechanics,
     conditionImmunities:["Accecato","Assordato","Spaventato","Avvelenato"]},

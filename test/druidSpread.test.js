@@ -1,0 +1,72 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {reset,cleanup,token,meta,sdk,history,apply} from "../test-support/sharedHpHarness.js";
+import {currentSceneEpoch} from "../src/sceneEpoch.js";
+import {ID} from "../src/constants.js";
+import {WILD_SHAPE,WILD_USES} from "../src/druidOptions.js";
+const {activateClassFeature,deactivateClassFeature}=await import("../src/classFeatureRuntime.js");
+test.after(cleanup);
+const turn=(round=1,current=0)=>sdk.scene.setMetadata({[ID+"/state"]:{order:["d","a"],round,current}});
+const state=()=>meta("d").pcAttackState?.monkTurn;
+const uses=()=>meta("d").classFeatureState?.resources?.[WILD_USES]?.current;
+async function setup(tempHp=0){
+  const characterBuild=[{classId:"druido",level:10,subclassId:"druido-circolo-delle-spore"}];
+  await reset([token("d",{attitude:"pc",inInitiative:true,initiativeCard:{characterBuild},hp:17,hpMax:31,tempHp}),token("a")]);
+  await turn();
+}
+const revert=id=>deactivateClassFeature("d",id,{voluntary:true});
+const undo=async()=>history.undoHistoryThrough((await history.getHistoryEntries()).at(-1).id,{sceneEpoch:currentSceneEpoch()});
+const entity="druido-circolo-delle-spore-entita-simbiotica";
+const activate=()=>activateClassFeature({sourceId:"d",featureId:entity});
+const active=()=>meta("d").classFeatureState?.instances?.some(i=>i.featureId===entity);
+const pill=()=>meta("d").conditions?.instances?.find(i=>i.effectId===entity && i.active!==false);
+const write=tempHp=>apply([{type:"hp:set",updates:[{itemId:"d",hp:17,hpMax:31,tempHp}]}]);
+const id="druido-circolo-delle-spore-diffusione-di-spore";
+const cast=()=>activateClassFeature({sourceId:"d",featureId:id});
+const cube=()=>meta("d").classFeatureState?.instances?.find(i=>i.featureId===id);
+const cloud=()=>meta("d").conditions?.instances?.find(i=>i.effectId===id && i.active!==false);
+test("DR7h · il cubo resta al massimo dieci round e segue la sua Entità",async()=>{
+  await setup();
+  await assert.rejects(cast());
+  const parent=await activate();
+  await cast();
+  assert.equal(cube()?.parentInstanceId,parent.instance.instanceId);
+  assert.equal(cube()?.expiresRound,10);
+  assert.ok(cloud());
+  await write(0);
+  assert.ok(!active() && !cube() && !cloud());
+  await undo();
+  assert.ok(active() && cube() && cloud());
+});
+test("DR7h · azione bonus per attivare e congedare, nessuna ulteriore spesa di Forma",async()=>{
+  await setup();
+  await activate();
+  await turn(1,1);
+  await assert.rejects(cast(),/turno/);
+  await turn(2);
+  await cast();
+  assert.equal(state().bonus,"spreadSpores");
+  assert.equal(uses(),1);
+  const old=cube().instanceId;
+  await assert.rejects(revert(old),/bonus/i);
+  await turn(3);
+  await revert(old);
+  assert.equal(state().bonus,"spreadSpores");
+  assert.ok(!cube() && !cloud() && active());
+  await assert.rejects(cast(),/bonus/i);
+  await undo();
+  assert.equal(cube()?.instanceId,old);
+  assert.ok(cloud());
+  assert.equal(meta("d").tempHp,40);
+});
+test("DR7h · se Entità termina prima, il cubo non la supera",async()=>{
+  await setup();await activate();await turn(99);await cast();
+  assert.equal(cube()?.expiresRound,100);
+});
+test("DR7h · il DM può correggere il cubo senza terminare Entità",async()=>{
+  await setup();await activate();await cast();await turn(2);
+  await deactivateClassFeature("d",cube().instanceId);
+  assert.ok(!cloud() && active());
+  await cast();
+  assert.ok(cloud());
+});

@@ -2959,7 +2959,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     }
     if(form.kind==="wild-magic"){openWildMagicSurge();setStatus(`${entry.label}: scrivi il d100 nel popup.`);return;}
     if(card.blocked) return;
-    if(form.kind==="choice" || form.totem) return runChoice(entry,definition,form);
+    if(form.kind==="choice" || form.totem || form.cube) return runChoice(entry,definition,form);
     const values={...(featureValues.get(entry.featureId) || {})};
     let targetIds;
     if(form.call==="purifyClassFeatureSpell") {

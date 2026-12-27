@@ -150,7 +150,7 @@ test("Diffusione di Spore richiede Entità Simbiotica attiva", () => {
   assert.equal(spores.conditions[0].condition, "Diffusione di Spore");
 });
 
-test("DR5b · Balsamo e Sentieri hanno comandi dedicati, Alone resta da verificare", () => {
+test("DR7g · Balsamo e Sentieri hanno comandi dedicati, Alone usa l’avviso di movimento", () => {
   const balm=feature("druido-circolo-dei-sogni-balsamo-della-corte-dell-estate");
   assert.equal(classFeatureRuntimeSupport(balm).ready,true);
   assert.equal(balm.runtimeSupport.adapter,"summer-balm");

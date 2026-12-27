@@ -16,7 +16,7 @@ import { astralState } from "./monkAstral.js";
 import { WHISPER_BLADES, whisperBladeBlock } from "./bardWhispers.js";
 import { hawkSpirit } from "./druidSpiritAura.js";
 import { faithfulTrigger } from "./druidFaithful.js";
-import { FAITHFUL_SUMMONS, HAWK_SPIRIT, SPIRIT_TOTEM } from "./druidOptions.js";
+import { FAITHFUL_SUMMONS, HAWK_SPIRIT, SPIRIT_TOTEM, SPREAD } from "./druidOptions.js";
 import { COUNTERCHARM, UNBREAKABLE } from "./bardSongs.js";
 import { UNSETTLING } from "./bardOptions.js";
 import { INSPIRATION, unsettlingBlocker, inspirationBlocker, countercharmBlocker } from "./bardInspiration.js";
@@ -307,6 +307,12 @@ export function pcAttackFeatureForm(feature, state = {}, options = {}) {
   }
   if (feature?.id===BALM && options.item) return balmForm(baseFeatureForm(feature,state,options),options);
   if (feature?.id===MANTLE && options.item) return mantleForm(baseFeatureForm(feature,state,options),options);
+  if (feature?.id===SPREAD && options.item) {
+    const form=baseFeatureForm(feature,state,options);
+    return {...form,cube:true,label:form.instanceId?"Congeda · bonus":"Scegli il cubo",note:"Prima casella entro 9 m.",
+      disabledReason:astralState(options.item).blocked ? "Sei incapacitato." :
+        monkBonusPlan(options.item,options.turnState,SPREAD)?.reason || form.disabledReason || ""};
+  }
   if ([UNBREAKABLE,SPIRIT_TOTEM].includes(feature?.id) && options.item && !state.active?.[feature.id]?.length) {
     const form=baseFeatureForm(feature,state,options);
     return {...form,disabledReason:astralState(options.item).blocked ? "Sei incapacitato." :
@@ -697,8 +703,11 @@ export function pcAttackFeatureRequest(feature, form, values = {}, { sourceId = 
     return { fn: "applySorcerousRestoration", params: { sourceId, featureId: feature.id }, done: "Ripristino Stregonesco applicato." };
   }
   if ((form.kind === "toggle" && form.instanceId) || form.kind === "end") {
-    return { fn: "deactivateClassFeature", args: [sourceId, form.instanceId, ...(feature.id==="barbaro-ira" || wildForm(feature.id) ? [{voluntary:true}] : [])] };
+    return { fn: "deactivateClassFeature", args: [sourceId, form.instanceId, ...(feature.id==="barbaro-ira" || feature.id===SPREAD || wildForm(feature.id) ? [{voluntary:true}] : [])] };
   }
+  if (feature.id===SPREAD) return {fn:"activateClassFeature",
+    cell:{ruleId:"boss-action-area:teleport:30ft",meters:9,prompt:"Scegli la prima casella del cubo entro 9 m."},
+    params:{sourceId,featureId:SPREAD,expectedCube:""}};
   if (feature.id===SPIRIT_TOTEM) {
     if (!["orso","falco","unicorno"].includes(values.choice)) return {error:"Scegli lo spirito."};
     return {fn:"activateClassFeature",cell:{ruleId:"boss-action-area:teleport:60ft",meters:18,prompt:"Scegli il punto visibile dello spirito entro 18 m."},

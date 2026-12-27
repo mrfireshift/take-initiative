@@ -33,7 +33,7 @@ import {
 import { SPELL_STATIC_ZONE_META_KEY } from "./spellStaticZoneCore.js";
 import { runtimeOptionsService, startRuntimeOptions } from "./options/optionsRuntime.js";
 import { selectEmbersAnimationsEnabled } from "./options/optionsSelectors.js";
-import { spiritStay } from "./druidOptions.js";
+import { cubeStay, spiritStay } from "./druidOptions.js";
 import { wildShapeFacts, wildShapePills, wildShapeShift, wornCells } from "./wildShapeVisual.js";
 import { hostAnimation, hostClock } from "#platform";
 import { layerSchedule, remainingLife, timingMetadata } from "./animationClockCore.js";
@@ -1626,6 +1626,11 @@ export async function emitMatchedVisualEndsFromMutation(
     if (spirit && !spiritStay(change?.after?.conditions)) {
       dismissedSpirits.set(spirit.parentId,spirit);
       addLifecycleEnd(ends,{lifecycleId:spirit.parentId,featureId:spirit.featureId,casterId:itemId,targetIds:[itemId],partial:false});
+    }
+    const cube=cubeStay(change?.before?.conditions);
+    if (cube && cube.instanceId!==cubeStay(change?.after?.conditions)?.instanceId) {
+      dismissedSpirits.set(cube.parentId,cube);
+      addLifecycleEnd(ends,{lifecycleId:cube.parentId,featureId:cube.featureId,casterId:itemId,targetIds:[itemId],partial:false});
     }
     const shapesAfter = wildShapePills(change?.after?.conditions);
     for (const pill of change?.before?.conditions && !shapesAfter.length ? wildShapePills(change.before.conditions) : []) {

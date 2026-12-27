@@ -362,7 +362,7 @@ export const REACTION_TRIGGER_CATALOG = Object.freeze([
   feature({ id: "halo-of-spores", label: "Alone di Spore", featureIds: ["druido-circolo-delle-spore-alone-di-spore"],
     triggers: ["move-enter"], timing: "after", targetsMover: true, lot: "R5",
     effect: { kind: "retaliation", dice: "1d4", type: "necrotic", save: "con" }, short: "1d4 necrotici",
-    rule: "Una creatura entra entro 3 m o vi inizia il turno: TS Costituzione o 1d4 necrotici (di più ai livelli alti)." }),
+    rule: "Una creatura visibile si muove in uno spazio entro 3 m o vi inizia il turno. Un TS Costituzione superato evita i danni." }),
   feature({ id: "skirmisher", label: "Schermagliatore", featureIds: ["ladro-esploratore-schermagliatore"],
     triggers: ["turn-end-near"], timing: "after", targetsMover: true, lot: "R5",
     effect: { kind: "other" }, short: "Metà velocità senza AdO",

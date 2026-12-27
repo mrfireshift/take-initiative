@@ -13,6 +13,7 @@
 //   to the protected ally or to the caster (an unknown distance keeps a reaction on the reactor itself, and drops one
 //   on somebody else), the pill a reaction asks (Rage, Bladesong).
 // The options then drop the triggers and the creatures switched off and the reactions muted ("Non chiedere più").
+import { haloDice, SPREAD } from "./druidHalo.js";
 import { hawkSpirit, inSpiritAura } from "./druidSpiritAura.js";
 import { cuttingBlocker } from "./bardLore.js";
 import { canSeeForDodge } from "./tokenSensesCore.js";
@@ -105,6 +106,7 @@ export function normalizeReactionEvent(event = {}) {
     spellLevel: level(event?.spellLevel),
     spellTargetIds: ids(event?.spellTargetIds),
     moverId: baseId(event?.moverId),
+    ...(trigger==="move-enter" && event?.startTurn===true ? {startTurn:true} : {}),
     reactorIds: ids(event?.reactorIds),
   };
 }
@@ -312,7 +314,7 @@ function why(event, { attacker, caster, mover, target }) {
       return `${nameOf(caster, "Una creatura")} lancia ${spell}${spellLevel}.`;
     }
     case "move-leave": return `${nameOf(mover)} esce dalla portata.`;
-    case "move-enter": return `${nameOf(mover)} si avvicina.`;
+    case "move-enter": return event.startTurn ? `${nameOf(mover)} inizia il turno.` : `${nameOf(mover)} si avvicina.`;
     case "move-within": return `${nameOf(mover)} si muove entro la portata.`;
     case "move-brace":
     case "move-enter-reach": return `${nameOf(mover)} entra nella portata.`;
@@ -429,6 +431,9 @@ export function reactionCandidates(event, { items = [], state = null, options = 
         if (!caster || !hostile(reactor, caster)) continue;
         if (entry.casterRangeMeters && within(distance, reactor, caster, entry.casterRangeMeters) !== true) continue;
         if (entry.requiresSpellTarget && !value.spellTargetIds.includes(baseId(reactor.id))) continue;
+      } else if (entry.id==="halo-of-spores") {
+        if (!mover || !value.reactorIds.includes(baseId(reactor.id)) || !canSeeForDodge(reactor) ||
+            conditionInstances(reactor).some(c=>c.active!==false && c.effectId===SPREAD)) continue;
       } else {
         if (!mover || !hostile(reactor, mover) || !value.reactorIds.includes(baseId(reactor.id))) continue;
       }
@@ -473,6 +478,7 @@ export function reactionCandidates(event, { items = [], state = null, options = 
       // 27/11 (Guardian of the Gulthias): only a form that keeps the creature's own hit points, never while it is in one.
       if (monsterReaction?.kind === "form-when-targeted" && (monsterReaction.keepsHp !== true || activeTransformation(metaOf(reactor)))) continue;
 
+      const halo=entry.id==="halo-of-spores"?haloDice(reactor,state.round):null;
       const absorbed = entry.effect?.variantByType ? value.damageTypes.find((type) => ABSORB_ELEMENTS_CHOICES[type]) : "";
       const targetIds = entry.targetsAttacker ? (value.attackerId ? [value.attackerId] : [])
         : entry.targetsCaster ? (value.casterId ? [value.casterId] : [])
@@ -500,7 +506,9 @@ export function reactionCandidates(event, { items = [], state = null, options = 
           featureId,
           variant: absorbed ? ABSORB_ELEMENTS_CHOICES[absorbed] : "",
           targetIds: entry.targetsHitCreature ? [target.id] : targetIds,
-          short: entry.id==="spirit-shield" ? "− "+spiritDice(metaOf(reactor).initiativeCard)+"d6"
+          ...(halo?{halo}:{}),
+          short: halo ? "TS Cos"+(halo.dc?" CD "+halo.dc:"")+" · "+halo.dice+" necrotici"
+            : entry.id==="spirit-shield" ? "− "+spiritDice(metaOf(reactor).initiativeCard)+"d6"
             : entry.opportunityAttack && escapeHorde(mover) ? entry.short+" · Svantaggio (Sfuggire all’Orda)"
             : entry.opportunityAttack && metaOf(mover).initiativeCard?.barbarianEquipment!=="heavy" &&
             conditionInstances(mover).some(c=>c.effectId===EAGLE_SPIRIT) ? entry.short+" · Svantaggio (Aquila)"

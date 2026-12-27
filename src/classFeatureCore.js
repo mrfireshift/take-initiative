@@ -1,3 +1,4 @@
+import { SPREAD } from "./druidOptions.js";
 import { ALACRITY, alacritySpeed } from "./paladinGlory.js";
 import { CREATE_ITEM, CRESCENDO } from "./bardOptions.js";
 import { BULWARK } from "./psiWarrior.js";
@@ -1354,7 +1355,9 @@ export function planClassFeatureActivation({
   const durationRounds = indefiniteDuration
     ? null
     : parentInstance
-    ? classFeatureRemainingRounds(parentInstance, round)
+    ? feature.id===SPREAD
+      ? Math.min(feature.duration.rounds,classFeatureRemainingRounds(parentInstance,round) ?? feature.duration.rounds)
+      : classFeatureRemainingRounds(parentInstance, round)
     : durationTiming === "next-turn"
       || durationTiming === "next-turn-end"
       || durationTiming === "turn-end"

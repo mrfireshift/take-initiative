@@ -5,8 +5,12 @@
 // "Movimento" switch on (off by default, D3). It writes nothing: it opens the GM's popover (reaction-move.html).
 import OBR from "@owlbear-rodeo/sdk";
 import { ID } from "./constants.js";
+import { currentInitiativeTurnKey } from "./turnBoundaryCore.js";
+import { getEnabledClassFeatures } from "./classFeatureCatalog.js";
+import { HALO } from "./druidHalo.js";
+import { cubeTriggers } from "./druidCube.js";
 import { isScout, scoutEvent } from "./rogueScout.js";
-import { activeTurnCreatureId, movementOnTurn, movementReactionEvents, reactionTurnKey } from "./opportunityAttackCore.js";
+import { HALO_RANGE_METERS, activeTurnCreatureId, movementOnTurn, movementReactionEvents, reactionTurnKey } from "./opportunityAttackCore.js";
 import { loadReactionSceneGrid } from "./reactionSceneContext.js";
 import { createReactionPromptOption } from "./reactionPromptOption.js";
 import { reactionPromptCandidates } from "./reactionPromptView.js";
@@ -45,6 +49,7 @@ async function settle(itemId) {
   const [items, metadata] = await Promise.all([OBR.scene.items.getItems(), OBR.scene.getMetadata()]);
   const state = metadata?.[STATE_KEY] || null;
   const mover = items.find((item) => item.id === itemId);
+  void offerCubes(items,state,mover,entry.points).catch(error=>console.warn("[druido] cubo",error));
   if (!movementOnTurn(mover,state)) return;
   const order = new Set((Array.isArray(state?.order) ? state.order : []).map((id) => String(id || "").replace(/::p\d+$/u, "")));
   const others = items.filter((item) => item.id !== itemId && order.has(item.id));
@@ -54,6 +59,60 @@ async function settle(itemId) {
   const candidates = reactionPromptCandidates({ event: events, items, state, options: opts }, "after");
   if (!candidates.length) return;
   await openMovementPrompt(events,state,candidates,entry.startedAt);
+}
+
+// DR7g2. Only the last real start still current when the boundary tick settles.
+export function haloStartEvent(start,items,state,distance) {
+  if (start?.phase!=="start" || start.turnKey!==currentInitiativeTurnKey(state) ||
+      state?.order?.[state.current]!==start.actorId) return null;
+  const mover=items.find(item=>item.id===start.actorId);
+  if (!mover) return null;
+  const reactorIds=[];
+  for (const item of items) {
+    if (item===mover || !state.order.includes(item.id)) continue;
+    const card=item.metadata?.[ID+"/meta"]?.initiativeCard;
+    if (!card || !getEnabledClassFeatures(card).some(f=>f.id===HALO)) continue;
+    const meters=distance(item,mover);
+    if (Number.isFinite(meters) && meters<=HALO_RANGE_METERS) reactorIds.push(item.id);
+  }
+  return reactorIds.length?{trigger:"move-enter",startTurn:true,moverId:mover.id,reactorIds}:null;
+}
+
+export async function showHaloStart(start,ids,current) {
+  const opts=await readOptions();
+  if (!opts?.enabled || !opts.triggers?.move || !current()) return;
+  const [items,distance,metadata]=await Promise.all([
+    OBR.scene.items.getItems(ids),loadReactionSceneGrid(OBR,{squares:true}),OBR.scene.getMetadata(),
+  ]);
+  const state=metadata?.[STATE_KEY];
+  if (current() && start.turnKey===currentInitiativeTurnKey(state))
+    void offerCubes(items,state,items.find(i=>i.id===start.actorId),null,current).catch(error=>console.warn("[druido] cubo",error));
+  const event=haloStartEvent(start,items,state,distance);
+  if (!event || !current()) return;
+  const candidates=reactionPromptCandidates({event,items,state,options:opts},"after");
+  if (candidates.length) await openMovementPrompt([event],state,candidates,Date.now(),current);
+}
+
+// The saving throw belongs to the cube, independently of any reaction to the same movement.
+async function offerCubes(items,state,target,path,current=()=>true) {
+  const triggers=cubeTriggers(items,state,target,path);
+  if (!triggers.length) return;
+  const [{askGame},{resolveCube}]=await Promise.all([import("./gameQuestion.js"),import("./druidHaloRuntime.js")]);
+  for (const {sourceId,targetId,expectedTurn,expectedCube,halo} of triggers) {
+    if (!current()) return;
+    const targetIds=[targetId];
+    const value=await askGame(OBR,{actorId:sourceId,targetIds,current,title:"Diffusione di Spore",
+      subject:target.name+(path?" entra nel cubo":" inizia il turno nel cubo"),action:"Conferma",
+      field:{label:"TS Cos"+(halo.dc?" CD "+halo.dc:"")+" · "+halo.dice+" necrotici",options:[
+        {label:"Esito del TS…",value:""},{label:"TS superato",value:"passed"},...Array.from({length:halo.max-halo.min+1},(_,i)=>
+          ({label:(i+halo.min)+" danni",value:String(i+halo.min)}))]}});
+    if (value==null || value==="passed" || !current()) continue;
+    try {
+      await resolveCube({sourceId,targetIds,roll:Number(value),expectedCube,expectedTurn,expectedDice:halo.dice});
+    } catch (error) {
+      await OBR.notification.show(error.message,"WARNING");
+    }
+  }
 }
 
 // L8b. A separate GM control, never a stop in the navigation queue.
@@ -90,11 +149,12 @@ export async function showScoutOption(items,state,nextButton,current) {
   if (scoutButton.nextSibling!==nextButton) nextButton.before(scoutButton);
 }
 
-async function openMovementPrompt(events,state,candidates,startedAt) {
+async function openMovementPrompt(events,state,candidates,startedAt,current=()=>true) {
   const [width, height] = await Promise.all([
     Promise.resolve(OBR.viewport.getWidth()).catch(() => 1200),
     Promise.resolve(OBR.viewport.getHeight()).catch(() => 800),
   ]);
+  if (!current()) return;
   const query = new URLSearchParams({ events: JSON.stringify(events), turn: reactionTurnKey(state), at: String(startedAt) });
   if (events[0]?.trigger==="turn-end-near") query.set("entry",state.order[state.current]);
   await OBR.popover.open({

@@ -22,6 +22,7 @@ let events = [];
 try { events = JSON.parse(params.get("events") || "[]"); } catch { events = []; }
 const turnKey = String(params.get("turn") || "");
 let closing = false;
+const haloResults=new Map();
 const option = createReactionPromptOption();
 const expectedScoutTurn={turn:turnKey,entryId:params.get("entry"),moverId:events?.[0]?.moverId};
 
@@ -73,6 +74,23 @@ function drawCards(prompt, itemsById) {
     const answer = row.querySelector(".reaction-prompt-answer");
     if (answer) copy.append(answer);
     const actions = node("div", "", "reaction-card-actions");
+    if (candidate.halo) {
+      const {min,max,dice}=candidate.halo;
+      const use=row.querySelector("[data-reaction-prompt-use]");
+      const select=node("select","","reaction-prompt-select");
+      select.setAttribute("aria-label","TS Costituzione o danni necrotici");
+      select.title="TS superato o totale dei danni ("+dice+")";
+      select.append(new Option("TS…",""),new Option("Superato","passed"));
+      for (let n=min;n<=max;n++) select.append(new Option(n+" danni",String(n)));
+      select.value=haloResults.get(candidate.key) || "";
+      select.disabled=use.disabled;
+      use.disabled=select.disabled || !select.value;
+      select.addEventListener("change",()=>{
+        haloResults.set(candidate.key,select.value);
+        use.disabled=!select.value;
+      });
+      actions.append(select);
+    }
     for (const button of [...row.querySelectorAll("button")].reverse()) {
       button.setAttribute("aria-label", `${button.textContent} · ${candidate.reactorName} · ${candidate.label}`);
       actions.append(button);
@@ -100,6 +118,20 @@ function say(message, state = "ok") {
 }
 
 async function onUse(candidate) {
+  if (candidate.halo) {
+    try {
+      const {resolveHalo}=await import("./druidHaloRuntime.js");
+      if (closing) return;
+      const label=await resolveHalo({sourceId:candidate.reactorId,targetId:candidate.targetIds[0],turn:turnKey,
+        options:option.read(),roll:haloResults.get(candidate.key),expectedDice:candidate.halo.dice});
+      say(label);
+      close(2500);
+    } catch (error) {
+      say(error.message,"error");
+      close(4000);
+    }
+    return;
+  }
   if (candidate.reactionId==="skirmisher") {
     try {
       const [{executePcNoOpportunity},items,metadata,distance]=await Promise.all([

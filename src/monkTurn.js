@@ -1,6 +1,6 @@
 import { UNSETTLING, ANIMATE_ITEM, dancingDodgeActive } from "./bardOptions.js";
 import { ATHLETE, INSPIRING, LEGEND, MORTAL_BULWARK } from "./paladinGlory.js";
-import { COMBAT_SHAPE, SPIRIT_TOTEM, HIDDEN_PATHS, SUMMER_BALM, WILD_SHAPE } from "./druidOptions.js";
+import { COMBAT_SHAPE, SPREAD, SPIRIT_TOTEM, HIDDEN_PATHS, SUMMER_BALM, WILD_SHAPE } from "./druidOptions.js";
 import { NIGHT_STEPS, WAR_PRIEST, MOVE_COPY, NATURE_MASTER, CLERIC_HARNESS } from "./clericOptions.js";
 import { HARNESS } from "./paladinOptions.js";
 import { PEACE } from "./paladinRedemption.js";
@@ -60,6 +60,7 @@ const BONUS = new Map([[UNSETTLING,"unsettling"],["bardo-ispirazione-bardica","i
   [AIM,"aim"],[ZEALOUS,"zealous"],[PULSE,"stormAura"],[WILD_REPEAT,"wildSurge"],[WOLF_TRIP,"wolf"],[EAGLE_SPIRIT,"eagle"],["barbaro-ira","rage"],[BULWARK,"bulwark"],[ADEPT,"leap"],[POWER,"recover"],[SOUL_POWER,"recover"],[PSI_TELEPORT,"psiTeleport"],[GIANT,"giant"],[FROST,"frost"],[HILL,"hill"],[STORM,"storm"],[SPIRIT,"spirit"],[BOND,"bond"],[SECOND_WIND,"windHeal"],[ARMS,"astral"],[VISAGE,"astral"],[AWAKENED,"astral"],[ARC,"arc"],[SHIELD,"light"],[SHOT,"shot"],[SHARPEN,"sharpen"],[SHADOW_STEP,"shadow"],[FLURRY,"flurry"],["monaco-ki-passo-del-vento","wind"],["monaco-ki-difesa-paziente","patient"]]);
 BONUS.set(COMBAT_SHAPE,"moonHeal");
 BONUS.set(SPIRIT_TOTEM,"spiritTotem");
+BONUS.set(SPREAD,"spreadSpores");
 BONUS.set(HIDDEN_PATHS,"hiddenPaths");
 BONUS.set(SUMMER_BALM,"summerBalm");
 BONUS.set(WILD_SHAPE+"-bonus","wildShape");

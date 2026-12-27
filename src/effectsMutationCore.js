@@ -2,7 +2,7 @@ import { wardBlocks } from "./paladinWard.js";
 import { ANIMATE_ITEM, DANCING_DODGE } from "./bardOptions.js";
 import { UNBREAKABLE } from "./bardSongs.js";
 import { STORM } from "./runeKnight.js";
-import { natureWardBlocks, SPIRIT_TOTEM, wildForm } from "./druidOptions.js";
+import { natureWardBlocks, SPIRIT_TOTEM, SPREAD, SYMBIOSIS, wildForm } from "./druidOptions.js";
 import { astralForm } from "./monkOptions.js";
 import {
   conditionKey,
@@ -2225,6 +2225,12 @@ export function buildEffectsMutationPlan(items = [], operations = [], options = 
     if (state.conditions.some(c=>c.effectId===DANCING_DODGE) && !state.conditions.some(c=>c.effectId===ANIMATE_ITEM))
       state.conditions=state.conditions.filter(c=>c.effectId!==DANCING_DODGE);
     const before = original.get(id);
+    // A cloud belongs to the activation that created it. Older clouds lack the instance link.
+    if (state.conditions.some(c=>c.effectId===SPREAD) && !sameValue(before.conditions,state.conditions)) {
+      state.conditions=state.conditions.filter(c=>c.effectId!==SPREAD || state.conditions.some(parent=>
+        parent.active!==false && parent.effectId===SYMBIOSIS && parent.sourceId===c.sourceId &&
+        (!c.parentInstanceId || parent.parentEffectId===c.parentInstanceId)));
+    }
     // A non-damaging loss of consciousness also ends Wild Shape. Remove it before the
     // normal transformation and class-feature cleanup restores the druid's stashed HP.
     if (state.conditions.some(c=>wildForm(c.effectId) && c.active!==false) && !sameValue(before.conditions,state.conditions)

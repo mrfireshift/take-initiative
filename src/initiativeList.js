@@ -78,7 +78,7 @@ import {
 } from "./reactionTrackerCore.js";
 import { broadcastConcentrationSaveWarnings } from "./concentrationSaveReminder.js";
 import { withItemMetaHistory, mountMovementHistoryWatcher, subscribeMovementSegments, undoHistoryThrough } from "./history.js";
-import { handleReactionMoveSegments, showScoutOption } from "./reactionMoveWatcher.js";
+import { handleReactionMoveSegments, showScoutOption, showHaloStart } from "./reactionMoveWatcher.js";
 import { decorateCompositeEffectsHistoryEntry } from "./effectsMutationCompositeHistoryCore.js";
 import { recordCombatTurn } from "./combatLog.js";
 import { shouldHandleHistoryUndoShortcut } from "./historyUndoUiCore.js";
@@ -771,6 +771,10 @@ async function __applyInitiativeTemporalDescriptor(descriptor) {
   requireAppliedEffectsMutation(mutation);
   const starts = (descriptor.conditionBoundaries || []).filter(b => b.phase === "start");
   if (starts.length && !mutation?.duplicate) {
+    if (mutationType === "effects:tick-boundaries") {
+      void showHaloStart(starts.at(-1),descriptor.targetIds,()=>isCurrentSceneEpoch(descriptor.sceneEpoch))
+        .catch(error=>console.warn("[initiative] Alone di Spore",error));
+    }
     void Promise.all([
       import("./partySecondary.js"), import("./embersMatchedVisualRenderer.js"),
       OBR.scene.items.getItems([...new Set(starts.map(b => b.actorId))]),

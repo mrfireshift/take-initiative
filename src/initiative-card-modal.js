@@ -166,7 +166,7 @@ import { soulSpent } from "./clericStrikes.js";
 import { NIGHT_STEPS, BALM, ORDER_DEMAND, orderSave, GRAVE_SOUL, GRAVE_EYES, FORGE_BLESSING, FORGE_SAINT, CORONA, DAWN, WAR_PRIEST, MOVE_COPY, DUPLICITY, NATURE_MASTER, CHARM_NATURE, natureSave, READ_THOUGHTS, thoughtSave, VISIONS, visionFocus, PRESERVE_LIFE, CLERIC_HARNESS, INTERVENTION, automaticIntervention } from "./clericOptions.js";
 import { currentInitiativeTurnKey } from "./turnBoundaryCore.js";
 import { faithfulTrigger } from "./druidFaithful.js";
-import { FAITHFUL_SUMMONS, GUARDIAN_SPIRIT, UNICORN_SPIRIT, MIGHTY_SUMMONER, SPIRIT_TOTEM, DREAM_WALKER, dreamScrying, HIDDEN_PATHS, NATURAL_RECOVERY, SUMMER_BALM, THOUSAND_FORMS, wildForm } from "./druidOptions.js";
+import { SPREAD, FAITHFUL_SUMMONS, GUARDIAN_SPIRIT, UNICORN_SPIRIT, MIGHTY_SUMMONER, SPIRIT_TOTEM, DREAM_WALKER, dreamScrying, HIDDEN_PATHS, NATURAL_RECOVERY, SUMMER_BALM, THOUSAND_FORMS, wildForm } from "./druidOptions.js";
 import { druidSpellStatus } from "./druidSpells.js";
 import { clericSpellStatus } from "./clericSpells.js";
 import { bardSpellStatus } from "./bardSpells.js";
@@ -2886,9 +2886,10 @@ function buildRepeatedVisualControls(score, { over = false } = {}) {
     const position = await pickFeatureCell(score.place === "push" ? targetIds[0] : sourceId, speciesTeleportRuleId({ speciesTeleport: { rangeFeet } }), { cancelled: `${score.name}: annullato.`,spiritOrigin:previous?.point });
     if (position) await runClassFeatureMutation(() => placeClassFeatureVisual({ sourceId, featureId: score.id, position, targetIds, manualSpeed, prone:knockDown, externalDispersal, expectedTurn, expectedSpirit }), `${score.name}: fatto.`);
   });
-  if (note.textContent) controls.append(note);
+  const placedCube=score.id===SPREAD && activeFeatureStays(item).some(s=>s.featureId===SPREAD);
+  if (!placedCube && note.textContent) controls.append(note);
   if (walk) controls.append(walk);
-  if (!over) controls.append(place);
+  if (!placedCube && !over) controls.append(place);
   if (score.id===PUSH_SWARM) controls.append(classFeatureButton("TS superato","Registra l’uso in turno senza spostare il bersaglio.",async()=>{
     const sourceId=item.id;
     const targetIds=await placeTargetIds(sourceId,PUSH_SWARM);
@@ -2903,7 +2904,9 @@ function buildRepeatedVisualControls(score, { over = false } = {}) {
   // What it left on the map: what it does to the creatures selected, and its end.
   const staying = stayingFeatureVisual(score.id) && activeFeatureStays(item).some((stay) => stay.featureId === score.id) ? score.uses || [] : [];
   if (staying.some((use) => use.cue) && score.hint) controls.append(Object.assign(document.createElement("small"), { textContent: score.hint }));
-  controls.append(...staying.map((use) => classFeatureButton(use.label, "Solo animazione: non cambia nulla",
+  const damageCube=score.id===SPREAD && activeFeatureStays(item).some(s=>s.featureId===SPREAD && s.side);
+  controls.append(...staying.map((use) => classFeatureButton(damageCube?"Danni da spore":use.label,
+    damageCube?"Applica i danni a chi ha fallito il tiro salvezza":"Solo animazione: non cambia nulla",
     () => useFeatureStay({ sourceId: item.id, featureId: score.id, cue: use.cue }), `${score.name}: fatto.`)));
   if (waiting) controls.append(score.burstLabel ? classFeatureButton(score.burstLabel, score.burstLabel, () => burstPlacedFeature(item.id), `${score.name}: fatto.`)
     : classFeatureButton("Fai scoppiare", "Lo spirito scoppia adesso", () => burstPlacedFeature(item.id), `${score.name}: scoppiato.`));
@@ -4037,7 +4040,7 @@ function renderClassFeatures() {
             ? "fino alla fine del turno corrente"
           : durationTiming === "target-turn-end"
             ? "fino alla fine del turno del bersaglio"
-          : parentFeature
+          : parentFeature && feature?.id!==SPREAD
             ? `fino al termine di ${parentFeature.name || parentFeatureId}`
           : remaining === null
             ? "durata manuale"
@@ -4139,6 +4142,9 @@ function renderClassFeatures() {
         if (isGM && wildForm(feature?.id))
           row.append(classFeatureButton("Ritorna · bonus","Riprendi la forma normale nel tuo turno",
             ()=>deactivateClassFeature(item.id,instance.instanceId,{voluntary:true}),"Forma normale ripristinata."));
+        if (isGM && feature?.id===SPREAD && !astralState(item).blocked && !monkBonusPlan(item,featureTurn,SPREAD)?.reason)
+          row.append(classFeatureButton("Congeda · bonus","Termina Diffusione di Spore",
+            ()=>deactivateClassFeature(item.id,instance.instanceId,{voluntary:true}),"Diffusione di Spore terminata."));
         if (isGM && feature?.id===GHOST_WALK)
           row.append(classFeatureButton("Fine Cammino · bonus","Termina la forma nel tuo turno",
             ()=>deactivateClassFeature(item.id,instance.instanceId,{voluntary:true}),"Cammino Fantasma terminato."));
@@ -4286,7 +4292,7 @@ function renderClassFeatures() {
           end.type = "button";
           end.className = "class-feature-end";
           setIconContent(end, "close.svg");
-          end.title = feature?.id===PRIMAL_BEAST?"Congeda la bestia e rimuovi il token evocato":[ETHEREAL,CORONA].includes(feature?.id)?"Rimuovi come GM senza usare l’azione":feature?.id===GHOST_WALK || wildForm(feature?.id)?"Rimuovi come GM senza usare il bonus":`Termina ${feature?.name || "capacità"}`;
+          end.title = feature?.id===PRIMAL_BEAST?"Congeda la bestia e rimuovi il token evocato":[ETHEREAL,CORONA].includes(feature?.id)?"Rimuovi come GM senza usare l’azione":[GHOST_WALK,SPREAD].includes(feature?.id) || wildForm(feature?.id)?"Rimuovi come GM senza usare il bonus":`Termina ${feature?.name || "capacità"}`;
           end.setAttribute("aria-label", end.title);
           end.disabled = classFeatureMutating;
           end.addEventListener("click", () => void runClassFeatureMutation(
@@ -5232,7 +5238,7 @@ function renderClassFeatures() {
             appendFeatureControl(label);
           }
           // Clips on tokens the rules do not ask for (the copies of the Cleric).
-          const visualHint = activationVisualHint(feature, enabledList);
+          const visualHint = feature.id===SPREAD ? "" : activationVisualHint(feature, enabledList);
           if (!automaticOath && visualHint && runtimeSupport.ready) {
             const note = document.createElement("small");
             note.textContent = visualHint;
@@ -5262,7 +5268,7 @@ function renderClassFeatures() {
           const activate = document.createElement("button");
           activate.type = "button";
           const activeInstance = active.find((entry) => entry.featureId === feature.id) || null;
-          const alreadyActive = Boolean(activeInstance) && feature.id!==BULWARK && feature.id!==TWIST;
+          const alreadyActive = Boolean(activeInstance) && feature.id!==BULWARK && feature.id!==TWIST && feature.id!==SPREAD;
           const canGrantInspiration = adapter === "bardic-inspiration";
           activate.textContent = !runtimeSupport.ready
             ? "Non disponibile"
@@ -5271,6 +5277,7 @@ function renderClassFeatures() {
               : isAuraToggle && alreadyActive
                 ? "Disattiva"
                 : "Attiva";
+          if (runtimeSupport.ready && feature.id===SPREAD) activate.textContent=activeInstance?"Sostituisci · bonus":"Scegli il cubo";
           if (runtimeSupport.ready && adapter==="stormborn") activate.textContent="All’aperto";
           if (runtimeSupport.ready && feature.id===CORONA && alreadyActive) activate.textContent="Congeda · azione";
           if (runtimeSupport.ready && feature.id===TWIST) activate.textContent="TS fallito";
@@ -5307,6 +5314,13 @@ function renderClassFeatures() {
               if (isAuraToggle && activeInstance) {
                 await deactivateClassFeature(item.id, activeInstance.instanceId,{voluntary:feature.id===CORONA});
                 return;
+              }
+              if (feature.id===SPREAD) {
+                const sourceId=item.id,expectedTurn=currentInitiativeTurnKey(featureTurn);
+                const position=await pickFeatureCell(sourceId,speciesTeleportRuleId({speciesTeleport:{rangeFeet:30}}),
+                  {cancelled:"Cubo annullato."});
+                if (!position || item?.id!==sourceId) throw new Error("Cubo annullato.");
+                return activateClassFeature({sourceId,featureId:SPREAD,position,expectedTurn,expectedCube:activeInstance?.instanceId || ""});
               }
               if (feature.id===SPIRIT_TOTEM) {
                 const sourceId=item.id,expectedTurn=currentInitiativeTurnKey(featureTurn);
@@ -5345,7 +5359,7 @@ function renderClassFeatures() {
           // Some reviewed actions are resolved only by another console.
           const canInspire=feature.id!==BARDIC_INSPIRATION_FEATURE_ID || !inspirationBlocker(item,featureTurn);
           const canPerform=feature.id!==COUNTERCHARM || alreadyActive || !countercharmBlocker(item,featureTurn);
-          const canAssume=![UNBREAKABLE,NIGHT_STEPS,SPIRIT_TOTEM].includes(feature.id) || (!astralState(item).blocked && !monkBonusPlan(item,featureTurn,feature.id)?.reason);
+          const canAssume=![UNBREAKABLE,NIGHT_STEPS,SPIRIT_TOTEM,SPREAD].includes(feature.id) || (!astralState(item).blocked && !monkBonusPlan(item,featureTurn,feature.id)?.reason);
           if (canAssume && canPerform && canInspire && !automaticOath && !revisedNote && (runtimeSupport.ready || (!barbarianExpansionCoverage(feature) && !rangerExpansionCoverage(feature))))
             appendFeatureControl(activate);
           }

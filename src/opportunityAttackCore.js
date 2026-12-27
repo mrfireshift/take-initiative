@@ -2,7 +2,7 @@
 // Pure: the caller gives the creatures, the positions the mover went through and a distance function in squares.
 // - Leaving a reach (Opportunity Attack): a creature had the mover within its reach at a point of the movement and not
 //   at a later one (J2: with the Movimento tool every square counts, so leaving and coming back in one drag provokes).
-// - Entering (Halo of Spores, 3 m): the mover is within 3 m at the end and was not at the start.
+// - Halo of Spores: a new space within 3 m, including movement inside the halo.
 // The mover with "Movimento: no AdO" (Zephyr Strike) or "Disimpegno" (the Disengage action of the attack console's Azioni
 // tab, docs/STUDIO_AZIONI_DI_TURNO.md, D4) provokes nothing; a Disengage taken at the table the plugin cannot know (J3).
 // A reactor with Sentinel (lot F6-2 of docs/STUDIO_TALENTI.md) still reacts to a Disengage; Zephyr Strike, which is not
@@ -151,7 +151,9 @@ export function movementReactionEvents({ mover = null, path = [], others = [], d
     }
     const first = measure(reactor, steps[0]);
     const last = measure(reactor, steps[steps.length - 1]);
-    if (first !== null && last !== null && first > HALO_RANGE_METERS + 1e-6 && last <= HALO_RANGE_METERS + 1e-6) entering.push(reactor.id);
+    const moved=first !== null && first<=HALO_RANGE_METERS+1e-6 && features.some(f=>f.id==="druido-circolo-delle-spore-alone-di-spore")
+      && steps.some(step=>measure(steps[0],step)>=1.5-1e-6);
+    if (first !== null && last !== null && (moved || first > HALO_RANGE_METERS + 1e-6) && last <= HALO_RANGE_METERS + 1e-6) entering.push(reactor.id);
   }
   return [
     ...(leaving.length ? [{ trigger: "move-leave", moverId: mover.id, reactorIds: leaving }] : []),

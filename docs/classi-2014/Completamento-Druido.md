@@ -53,8 +53,12 @@ Il catalogo iniziale comprende 56 voci. Il PHB ne conta 27, otto di classe, quat
 | DR7e | Completato | Entità Simbiotica, PF temporanei e durata. |
 | DR7e2 | Completato | Sostituzione dei PF temporanei precedenti. |
 | DR7f | Completato | Danni necrotici degli attacchi in mischia. |
-| DR7g | Aperto | Alone di Spore. |
-| DR7h | Aperto | Diffusione di Spore. |
+| DR7g | Completato | Alone di Spore sul movimento. |
+| DR7g2 | Completato | Alone di Spore a inizio turno. |
+| DR7h | Completato | Diffusione di Spore, azione bonus e durata. |
+| DR7h2 | Completato | Posizionamento e sostituzione del cubo. |
+| DR7h3 | Completato | Danni limitati a una volta per turno e per bersaglio. |
+| DR7h4 | Completato | Ingresso nel cubo e inizio turno. |
 | DR7i | Aperto | Infestazione Fungina. |
 | DR8 | Aperto | Stelle. |
 | DR9 | Aperto | Fiamma. |
@@ -251,3 +255,39 @@ Con PF temporanei già presenti, il comando mostra i due valori e chiede conferm
 Con Entità Simbiotica attiva, nella console Attacchi il DM inserisce il danno necrotico del colpo in mischia, anche senz’armi. Il dado passa da 1d6 a 2d6 sul critico. Sono esclusi gli attacchi a distanza e gli attacchi con incantesimi. La conferma ricontrolla la stessa attivazione prima di applicare le resistenze per tipo.
 
 [Prove di attacco](../../test/druidSymbioticHit.test.js) con annullamento e attivazione scaduta. Nel VTT un Druido 7 / Guerriero 13 infligge 6 taglienti e 5 necrotici. Il bersaglio passa da 18 a 7 PF. Il Druido conserva 28 PF temporanei. Confronto delle due righe di danno su colpo e critico, 16 controlli superati.
+
+## DR7g · Alone di Spore sul movimento
+
+Con gli avvisi di movimento attivi, quando un'altra creatura entra in uno spazio entro 3 m, il DM può indicare il successo del TS o il totale dei danni tirati. La reazione si consuma in entrambi i casi. La CD usa Saggezza. I dadi seguono i livelli da Druido e raddoppiano durante Entità Simbiotica. Linea di vista e circostanze non rappresentate sulla mappa restano al tavolo.
+
+[Prove di Alone di Spore](../../test/druidHalo.test.js) con accecamento, Diffusione di Spore, resistenze, PF temporanei, conferma a turno scaduto e annullamento. Nel VTT la reazione del Druido 7 / Guerriero 13 mostra CD 17 e 2d6. Con 9 danni il bersaglio scende da 18 a 9 PF e la reazione risulta spesa.
+
+## DR7g2 · Alone a inizio turno
+
+Gli avvisi di movimento comprendono l’inizio del turno di un’altra creatura entro 3 m. L’avviso segue l’avanzamento confermato del GM. Usa solo l’ultimo inizio di turno ancora attuale, esclude le voci virtuali e non è riproposto dal conteggio del round. La navigazione prosegue anche senza risposta.
+
+[Prove di turno](../../test/druidHalo.test.js) con opzione disattivata, voce Paragon, distanza sconosciuta, reazione già spesa e turno superato. Nel VTT il comando Turno successivo passa da Alessia a Bruno e propone la reazione su Bruno senza muovere pedine. Confronto delle schede, del tracker e dell’avviso. Superati 18 controlli.
+
+## DR7h · Diffusione di Spore, durata e congedo
+
+L’attivazione e il congedo volontario spendono ciascuno un’azione bonus, senza costi aggiuntivi di Forma Selvatica. Il cubo resta collegato all’istanza di Entità Simbiotica che lo ha generato. Termina al più tardi dopo dieci round, anche se Entità dura più a lungo. Il comando di correzione del GM resta distinto dal congedo.
+
+[Prove di durata e ripristino](../../test/druidSpread.test.js) con Entità appena attivata, prossima alla scadenza e perdita dei PF temporanei. Nel VTT un Druido 10 / Guerriero 10 attiva il cubo nel secondo round e lo congeda nel terzo. Entità rimane attiva con i suoi 40 PF temporanei. Il contatore passa da 10 a 9 round. Superati 631 test mirati e 20 controlli nel VTT.
+
+## DR7h2 · Posizione del cubo
+
+La scheda e la console Attacchi chiedono la prima casella entro 9 m prima di spendere l’azione bonus. Dalla scheda un nuovo uso riparte con la durata corretta, chiude l’area precedente e sostituisce la posizione senza consumare un altro uso di Forma Selvatica. Un turno cambiato, un cubo sostituito da un altro comando o una scelta fuori portata impediscono la conferma.
+
+[Prove di posizione](../../test/druidCube.test.js), congedo e Annulla. Nel VTT il Druido 10 / Guerriero 10 sceglie due punti diversi in turni consecutivi. Verificata anche la scomparsa della prima area sulla mappa. Superati 867 test mirati e 22 controlli nel VTT.
+
+## DR7h3 · Danni di Diffusione di Spore
+
+Il comando sul cubo usa la selezione del DM per chi ha fallito il TS, anche se la creatura ha già attraversato l’area. Il totale dei dadi viene applicato separatamente per resistenze e PF temporanei. Non si spende la reazione. Il limite di un danno per turno e per bersaglio segue Entità Simbiotica anche alla sostituzione del cubo.
+
+[Prove di danno](../../test/druidCubeDamage.test.js) con bersagli multipli, inclusione del Druido stesso, scadenza, ripristino e cambio turno. Nel VTT Bruno scende da 18 a 7 PF e un secondo tentativo viene rifiutato. Superati 1.037 test mirati e 22 controlli nel VTT.
+
+## DR7h4 · Avvisi per il cubo
+
+Con l’opzione Movimento attiva il GM riceve il TS se una creatura entra nel cubo o vi inizia il turno. Sono considerati l’ingombro, la quota rispetto alla base dell’area e gli attraversamenti in un solo trascinamento. Un TS superato non blocca un nuovo ingresso. Dopo il danno non si ripete la richiesta nel turno. Non servono vista o reazioni del Druido. Con gli avvisi spenti il DM conserva il comando sulla scheda.
+
+[Prove di ingresso e inizio turno](../../test/druidCubeTriggers.test.js). Nel VTT Bruno supera il primo TS, esce e rientra, subisce 11 danni e non riceve un secondo avviso al nuovo ingresso. Superati 886 test mirati e 27 controlli nel VTT.
