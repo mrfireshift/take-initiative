@@ -8,6 +8,7 @@
 // size and place back. Whoever lacks the room keeps its size (giantRoom), and does not grow later on.
 // 21/12/2026 (INT-25): Wild Shape's size and portrait wait for the frame at which its clips hide the token, both ways.
 // Pure: transformationTokenSize.js writes.
+import { surgeSize } from "./wildMagicSize.js";
 import { MONSTER_TOKEN_SIZES, tokenCells } from "./tokenSizeCore.js";
 import { TRANSFORMATION_TOKEN_BEFORE_FIELD } from "./tokenCellsCore.js";
 import { activeTransformation, sanitizeTransformationPortrait } from "./transformationFormsCore.js";
@@ -117,10 +118,14 @@ export function planTransformationTokenSizes(items = [], metaKey = "") {
     const meta = item.metadata?.[metaKey] || {};
     const kept = Object.hasOwn(meta, TRANSFORMATION_TOKEN_BEFORE_FIELD) ? meta[TRANSFORMATION_TOKEN_BEFORE_FIELD] : undefined;
     const active = activeTransformation(meta);
-    if (active) {
-      const cells = MONSTER_TOKEN_SIZES[active.form?.size]?.cells || 0;
+    const baseSize = active ? active.form?.size : meta.initiativeCard?.monster?.tokenSize;
+    const size = surgeSize(meta,baseSize);
+    const growing = size !== baseSize && !activeGiant(meta) && !kept?.giant && !meta.initiativeCard?.bossActionBinding
+      && MONSTER_TOKEN_SIZES[size]?.cells > MONSTER_TOKEN_SIZES[baseSize]?.cells;
+    if (active || growing) {
+      const cells = MONSTER_TOKEN_SIZES[growing ? size : active.form?.size]?.cells || 0;
       const now = tokenCells(item);
-      const wanted = meta.initiativeCard?.bossActionBinding ? null : sanitizeTransformationPortrait(active.template?.portrait);
+      const wanted = meta.initiativeCard?.bossActionBinding ? null : sanitizeTransformationPortrait(active?.template?.portrait);
       const keptImage = kept === undefined ? null : savedImage(kept);
       const needResize = !!cells && !!now && now !== cells;
       const needPortrait = !!wanted && item.image?.url !== wanted.url && !!item.grid;

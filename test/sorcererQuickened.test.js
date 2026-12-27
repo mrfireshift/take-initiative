@@ -25,6 +25,45 @@ async function setup(card=classCard,current=4) {
     classFeatureState:{resources:{[points]:{current},[adept]:{current:2}}}}),token("a",{})]);
   await sdk.scene.setMetadata({[ID+"/state"]:state});
 }
+test("ST5l · l’Impulso rende obbligatoria la bonus, impedisce Rapido e conserva l’altra Metamagia", async()=>{
+  const {surgeBonusCast}=await import("../src/metamagicCast.js");
+  await setup();
+  const c=caster();
+  c.metadata[ID+"/meta"].conditions={instances:[{id:"swift",effectId:"buff:wild-magic-27-28:swift",active:true}]};
+  assert.deepEqual(metamagicOffers(c,spell,state,{}).filter(o=>o.id===quick),[]);
+  const other={extendedSpell:true,pointCost:{id:"cost"},spent:"1 punto · Esteso",patch:{id:"c",fields:{initiativeCard:{mode:"assert"}}}};
+  const spend=surgeBonusCast(c,spell,state,{},other);
+  assert.equal(spend.extendedSpell,true);
+  assert.equal(spend.pointCost,other.pointCost);
+  assert.equal(spend.patch.fields.initiativeCard.mode,"assert");
+  assert.equal(spend.patch.fields.pcAttackState.value.monkTurn.bonus,"wild-magic-27-28");
+  assert.equal(spend.checks.length,3);
+  assert.equal(surgeBonusCast(c,spell,state,{},null).pointCost,undefined);
+  assert.throws(()=>surgeBonusCast(c,spell,state,{castContext:{readied:true}},null),/preparare/i);
+  assert.throws(()=>surgeBonusCast(c,spell,{...state,current:1},{},null),/bonus/i);
+  for (const session of [{castContext:{ritual:true}},{readiedRelease:{}},{activeActionId:"x"},{phase:"resolve",activeConcentration:{instanceId:"held"}},{castContext:{wildMagicSurge:"heroism"}}])
+    assert.equal(surgeBonusCast(c,spell,state,session,null),null);
+  assert.equal(surgeBonusCast(c,getSpellDefinition("misty-step"),state,{},null),null);
+  c.metadata[ID+"/meta"].pcAttackState=spend.patch.fields.pcAttackState.value;
+  assert.throws(()=>surgeBonusCast(c,spell,state,{},null),/bonus/i);
+  assert.ok(surgeBonusCast(c,spell,{...state,round:2},{},null));
+  c.metadata[ID+"/meta"].conditions.instances[0].active=false;
+  assert.equal(surgeBonusCast(c,spell,state,{},null),null);
+});
+
+test("ST5l · bolle rosa solo con componente verbale effettiva",async()=>{
+  const {surgeVerbalBlock}=await import("../src/metamagicCast.js");
+  await setup();
+  const c=caster();
+  c.metadata[ID+"/meta"].conditions={instances:[{id:"mute",effectId:"buff:wild-magic-49-50:mute"}]};
+  assert.match(surgeVerbalBlock(c,spell,{},"V, S"),/verbale/);
+  assert.equal(surgeVerbalBlock(c,spell,{},"V, S","stregone-metamagia-incantesimo-celato"),"");
+  assert.equal(surgeVerbalBlock(c,spell,{},"S, M (V)"),"");
+  assert.equal(surgeVerbalBlock(c,spell,{readiedRelease:{}},"V"),"");
+  c.metadata[ID+"/meta"].conditions.instances[0].active=false;
+  assert.equal(surgeVerbalBlock(c,spell,{},"V"),"");
+});
+
 test("ST3c5 · Distante non aumenta il raggio del tuono e non trasforma una gittata personale",async()=>{
   const {getSpellAreaRuleForPlacement:rule}=await import("../src/spellAreaRules.js");
   const thunder="xanathar-passo-del-tuono",door="dimension-door";

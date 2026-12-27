@@ -82,7 +82,9 @@ import { chainCastRule } from "./chainLightningTargetingCore.js";
 import { TWINNED, attackWithSaveRows, twinContract, twinAttackSession } from "./metamagicTwinned.js";
 import { extendedTargetRange } from "./metamagicRange.js";
 import { castSaveAvailable, reconcileSavePicks, PHYSICAL_SAVE } from "./metamagicSaves.js";
-import { EMPOWERED, castHasDamageRoll, SEEKING, seekingMiss, addRollMetamagic, CAREFUL, HEIGHTENED, DISTANT, mayCastSubtle, mayUseMetamagic, metamagicOffers, metamagicSpend } from "./metamagicCast.js";
+import { BOMBARDMENT_NOTE } from "./sorcererOptions.js";
+import { surgeRolls, surgeDamageDefaults } from "./wildMagicCast.js";
+import { surgeMute, surgeBonusCast, surgeSwift, surgeVerbalBlock, EMPOWERED, castHasDamageRoll, SEEKING, seekingMiss, addRollMetamagic, CAREFUL, HEIGHTENED, DISTANT, mayCastSubtle, mayUseMetamagic, metamagicOffers, metamagicSpend } from "./metamagicCast.js";
 import { elderOffer, elderSpend, elderCastBlock } from "./elderCast.js";
 import { readiedHoldName } from "./reactionTrackerCore.js";
 import { isCounterspell } from "./counterspellCore.js";
@@ -637,6 +639,7 @@ export function bootSpellUnifiedPanel(
   let distantPlacementId="", distantStepDestination=null;
   let spellComponents = null;
   const savePicks = new Map();
+  let surgeDefaults = {};
   let saveOwner = "";
   const saveOwnerKey = () => JSON.stringify([state.session?.casterId,state.contract?.spell?.id,state.session?.variant]);
   const metamagicTargets = () => {
@@ -697,7 +700,10 @@ export function bootSpellUnifiedPanel(
     const options=metamagicOffers(caster,candidateSpell,metamagicState,state.session,metamagicTargets());
     if (!options.some(o=>o.value===metamagicChoice)) metamagicChoice="";
     if (options.length && !elderChoice) model.context.metamagic={options,value:metamagicChoice,disabled:state.committing || state.session.placement?.state==="pending",quickened:options.some(o=>o.value===metamagicChoice && o.id.endsWith("-rapido"))};
-    const elder=!metamagicChoice && slotSpendApplies() && !state.session?.castContext?.readied && state.session?.phase!=="resolve" &&
+    const swift = slotSpendApplies() && surgeSwift(caster,candidateSpell,state.session);
+    if (swift && model.context.caster?.visible) model.context.caster={...model.context.caster,
+      label:model.context.caster.label+" · Azione bonus"};
+    const elder=!swift && !metamagicChoice && slotSpendApplies() && !state.session?.castContext?.readied && state.session?.phase!=="resolve" &&
       elderOffer(caster,candidateSpell,null,lawSlot);
     if (elder!==elderChoice) elderChoice="";
     if (elder) model.context.elder={offer:elder,checked:!!elderChoice,disabled:state.committing,
@@ -897,7 +903,8 @@ export function bootSpellUnifiedPanel(
         feedback:{state:"error",message:"Distante non è più disponibile. Riposiziona l’area."}},{clearFeedback:false});
       return null;
     }
-    const elderBlock=elderCastBlock(caster,spell,sceneMetadata?.[ID+"/state"]);
+    const elderBlock=surgeVerbalBlock(caster,spell,state.session,spellComponents?.[spell?.id]?.components,selectedMetamagic()?.id)
+      || elderCastBlock(caster,spell,sceneMetadata?.[ID+"/state"]);
     if (elderBlock) {
       patchSession({feedback:{state:"error",message:elderBlock}},{clearFeedback:false});
       return null;
@@ -938,7 +945,15 @@ export function bootSpellUnifiedPanel(
         return null;
       }
     }
+    try {
+      elderCast=surgeBonusCast(caster,spell,sceneMetadata ? sceneMetadata[ID+"/state"] || {} : null,state.session,elderCast);
+    } catch (error) {
+      patchSession({feedback:{state:"error",message:error.message}},{clearFeedback:false});
+      return null;
+    }
     const ends = monkCastEnds(caster, hostile);
+    const surge = surgeRolls(caster,state.contract,state.session);
+    if (surge) ends.push(surge.operation);
     const featDC = speciesCast ? null : featCastDC(caster, spell?.id);
     return {
       authority:speciesCast ? null : authorityCast(caster,sceneMetadata?.[ID+"/state"],state.session,cost),
@@ -1087,6 +1102,12 @@ export function bootSpellUnifiedPanel(
       if (!["failed","passed"].includes(state.session.outcomes?.[id])) twinRolls.delete(id);
       else if (!twinRolls.has(id)) twinRolls.set(id,{outcome:"hit"});
     }
+    const surge = surgeRolls(state.casters.find(c=>c.id===state.session?.casterId),state.contract,state.session);
+    if (surge?.max || Object.keys(surgeDefaults).length) {
+      const proposed=surgeDamageDefaults(surge,paired ? {...state.session,twinAttacks:true} : state.session,surgeDefaults);
+      surgeDefaults=proposed.defaults;
+      state.session={...state.session,hpValues:proposed.hpValues};
+    }
     const displaySession=paired ? twinAttackSession(state.session,twinRolls,state.contract.spell.id) : state.session;
     const model = buildUnifiedPanelViewModel({
       contract: contractWithCasterRange(),
@@ -1107,6 +1128,15 @@ export function bootSpellUnifiedPanel(
       activeOverview: state.activeOverview,
     });
     decorateSpellSlotControls(model);
+    if (surge?.save && model.targets?.outcomes?.save?.label) {
+      const save=model.targets.outcomes.save;
+      model.targets.outcomes.save={...save,label:save.label+" con svantaggio"};
+    }
+    if (surge?.max) {
+      const field=model.effects?.fields?.find(f=>["damage","twin0","primaryDamage"].includes(f.id));
+      if (field) field.hint=["Impulso · danni massimi",field.hint?.replace(BOMBARDMENT_NOTE,"").trim()].filter(Boolean).join(" · ");
+      else if (model.context.caster?.visible) model.context.caster={...model.context.caster,label:model.context.caster.label+" · Danni massimi"};
+    }
     const option = selectedMetamagic();
     if (option?.id===TWINNED) {
       model.targets.limit.bypassable=false;
@@ -1136,7 +1166,7 @@ export function bootSpellUnifiedPanel(
       seekingMiss(row,state.session,attackMode,saveAttack)) : [];
     if (seeking && (!state.session.targetIds.includes(seeking.key) || !attack ||
       (attackMode==="attack-and-save" && seeking.key!==state.session.primaryTargetId))) seeking=null;
-    const canEmpower=castHasDamageRoll(spellId,displaySession,model);
+    const canEmpower=!surge?.max && castHasDamageRoll(spellId,displaySession,model);
     if (!canEmpower) empowered=null;
     if ((seeking || missRows.length || canEmpower) && !elderChoice) {
       const caster=state.casters.find(item=>item.id===state.session.casterId);
@@ -1825,11 +1855,11 @@ export function bootSpellUnifiedPanel(
       provider.getOverview?.(sourceId) || [],
     ]);
     if (!sceneLifecycle.isCurrent(operation)) return false;
-    if (Array.isArray(casters) && casters.some(mayUseMetamagic)) {
+    if (Array.isArray(casters) && casters.some(c=>mayUseMetamagic(c) || surgeMute(c))) {
       const scene=await Promise.resolve().then(()=>OBR.scene.getMetadata()).catch(()=>null);
       if (!sceneLifecycle.isCurrent(operation)) return false;
       metamagicState=scene ? scene[ID+"/state"] || {} : null;
-      if (!spellComponents && casters.some(mayCastSubtle)) {
+      if (!spellComponents && casters.some(c=>mayCastSubtle(c) || surgeMute(c))) {
         const reference = await import("./spellReferenceItData.js").catch(()=>null);
         if (!sceneLifecycle.isCurrent(operation)) return false;
         spellComponents = reference?.default?.spells || null;
@@ -3767,10 +3797,10 @@ export function bootSpellUnifiedPanel(
     const spend = await prepareSpellSlotSpend(operation,"",true);
     if (!sceneLifecycle.isCurrent(operation)) return { ok: false, message: "Scena cambiata: riprova." };
     if (!spend) return { ok: false, message: "Lancio annullato." };
-    if (!spend.extraOperations?.length) return { ok: true, message: "niente da spendere" };
+    if (!spend.extraOperations?.length && !spend.elderCast?.surgeBonus) return { ok: true, message: "niente da spendere" };
     const label = `${castSpellName() || "Incantesimo"}: fallisce (${reactor.label})`;
     const result = await runEffectsMutation(spend.extraOperations, {
-      ...(spend.elderCast?.pointCost?{metadataPatches:[spend.elderCast.patch],sceneMetadataPreconditions:spend.elderCast.checks}:{}),
+      ...(spend.elderCast?.pointCost || spend.elderCast?.surgeBonus ? {metadataPatches:[spend.elderCast.patch],sceneMetadataPreconditions:spend.elderCast.checks}:{}),
       kind: "spell-failed", label, targetIds: [state.session?.casterId || ""],
       history: { kind: "spell-failed", label, payload: { reaction: { id: reactor.reactionId, reactorId: reactor.id } } },
     });
@@ -3795,7 +3825,7 @@ export function bootSpellUnifiedPanel(
           || JSON.stringify(targets)!==JSON.stringify(state.session.targetIds))
           return {ok:false,message:"Lancio annullato o modificato."};
         deniedCast={casterId,extraOperations:payment.extraOperations,
-          metamagic:payment.elderCast?.pointCost?payment.elderCast:null};
+          metamagic:payment.elderCast?.pointCost || payment.elderCast?.surgeBonus ? payment.elderCast : null};
       }
       const result=await activateClassFeature({ sourceId: reactor.id, featureId: reactor.featureId, targetIds: [casterId],
         spellId: spell.id || "", spellName: castSpellName(), spellMode, deniedCast, spellLevelConfirmed: true });
@@ -5116,6 +5146,7 @@ export function bootSpellUnifiedPanel(
         patchSession({});
         return;
       }
+      delete surgeDefaults[field];
       patchSession({hpValues:{...state.session.hpValues,[field]:numeric(value)}});
     },
     onSharedHpChange: (sharedHp) => patchSession({ sharedHp }),

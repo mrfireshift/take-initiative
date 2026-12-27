@@ -1,5 +1,6 @@
 import { characterClassLevel, normalizeClassFeatureState, planClassFeatureDeactivation } from "./classFeatureCore.js";
 import { ID } from "./constants.js";
+import { surgeVeil } from "./wildMagicInvisibility.js";
 import { TRANQUILITY, PALM, CLOAK } from "./monkOptions.js";
 
 import { TRICKERY_CLOAK } from "./clericOptions.js";
@@ -7,7 +8,7 @@ import { TRICKERY_CLOAK } from "./clericOptions.js";
 export function monkCastEnds(item, hostile) {
   const conditions = item?.metadata?.[ID + "/meta"]?.conditions;
   const pills = Array.isArray(conditions) ? conditions : conditions?.instances || [];
-  const removals = pills.filter(c=>c.active!==false && (c.effectId===CLOAK || c.effectId===TRICKERY_CLOAK || (hostile && c.effectId===TRANQUILITY)))
+  const removals = pills.filter(c=>c.active!==false && (surgeVeil(c) || c.effectId===CLOAK || c.effectId===TRICKERY_CLOAK || (hostile && c.effectId===TRANQUILITY)))
     .map(c=>({itemId:item.id,instanceId:c.id}));
   return removals.length ? [{type:"condition:remove-instances",removals}] : [];
 }

@@ -1,6 +1,7 @@
 import { emissaryReturn } from "./emissaryDamage.js";
 import OBR from "@owlbear-rodeo/sdk";
 import { ID } from "./constants.js";
+import { endSurgeVeil } from "./wildMagicInvisibility.js";
 import { activeDamageRoll, activeRollOffers, EMPOWERED, SEEKING, addRollMetamagic } from "./metamagicCast.js";
 import { takesDeathSaveDamage } from "./deathSaveCore.js";
 import { resolveSharedHpGroup } from "./sharedHpCore.js";
@@ -2151,6 +2152,8 @@ export async function executeSpellActiveResolution({
         ...(directHitEntry ? [{ ...directHitEntry, directHit: true }] : []),
       ];
       const currentHpById = new Map();
+      if (directHitEntry || action?.resolutionKind==="single-attack")
+        operations.push(...endSurgeVeil(sharedHpSceneItems.find(item=>item.id===payload.casterId)));
       // Check the whole sequence before prompting for any extra damage on its first hit.
       if (resolutionEntries.some(entry => (entry.directHit || action?.resolutionKind==="single-attack")
         && entry.attackOutcome==="critical" && fungalCriticalGuard(byId.get(entry.targetId)))) throw new Error(FUNGAL_HIT);

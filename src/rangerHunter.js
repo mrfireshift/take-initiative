@@ -1,3 +1,4 @@
+import { surgeSize } from "./wildMagicSize.js";
 import { ID } from "./constants.js";
 import { activeTransformation } from "./transformationFormsCore.js";
 import { normalizeMonsterSize, MONSTER_TOKEN_SIZES } from "./tokenSizeCore.js";
@@ -11,7 +12,7 @@ export const GIANT_KILLER=PREY+"-uccisore-di-giganti";
 export function giantSize(item) {
   const meta=item?.metadata?.[ID+"/meta"];
   const raw=activeTransformation(meta)?.form?.size || meta?.initiativeCard?.monster?.tokenSize;
-  const size=MONSTER_TOKEN_SIZES[normalizeMonsterSize(raw)];
+  const size=MONSTER_TOKEN_SIZES[surgeSize(meta,normalizeMonsterSize(raw))];
   return size ? size.cells>=2 : null;
 }
 

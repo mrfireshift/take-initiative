@@ -8,6 +8,7 @@
 //   own hit points (MONSTER_FORM_TEMPLATE), for the minutes the text says; its reaction spent with it.
 import OBR from "@owlbear-rodeo/sdk";
 import { ID } from "./constants.js";
+import { endSurgeVeil } from "./wildMagicInvisibility.js";
 import { MONSTER_FORM_TEMPLATE, sanitizeTransformationForm, transformationFormNamed, transformationPillParts } from "./transformationFormsCore.js";
 import { planReactionSpend } from "./reactionTrackerCore.js";
 
@@ -85,7 +86,7 @@ export async function castMonsterReactionSpell({ casterId = "", spellId = "", sl
     historyLabel: `${label ? `${label}: ` : ""}${spellName}`,
     ignoreTargetLimit: true,
     ...(appliedAt ? { appliedAt } : {}),
-    extraOperations: [...(cost.operation ? [cost.operation] : []), ...reaction.operations],
+    extraOperations: [...endSurgeVeil(item), ...(cost.operation ? [cost.operation] : []), ...reaction.operations],
     castCost: [cost.spent, ...(reaction.operations.length ? ["reazione"] : [])].filter(Boolean).join(", "),
   });
   return { ok: true, message: `${name} · ${label || "Reazione"}: ${spellName}${noConcentration ? " senza concentrazione" : ""}`

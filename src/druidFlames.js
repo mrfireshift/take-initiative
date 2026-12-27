@@ -1,3 +1,4 @@
+import { surgeSize } from "./wildMagicSize.js";
 import { ID } from "./constants.js";
 import { activeTransformation } from "./transformationFormsCore.js";
 import { normalizeMonsterSize, MONSTER_TOKEN_SIZES } from "./tokenSizeCore.js";
@@ -26,8 +27,8 @@ export function flamesAtDeath(items,fallen,grid,round,newId) {
     const target=items.find(i=>i.id===id);
     if (!creature(target)) continue;
     const data=meta(target);
-    const size=normalizeMonsterSize(activeTransformation(data)?.form?.size ||
-      data?.initiativeCard?.monster?.tokenSize);
+    const size=surgeSize(data,normalizeMonsterSize(activeTransformation(data)?.form?.size ||
+      data?.initiativeCard?.monster?.tokenSize));
     if (size && size!=="tiny") victims.push({target,cells:MONSTER_TOKEN_SIZES[size].cells});
   }
   if (!victims.length) return [];

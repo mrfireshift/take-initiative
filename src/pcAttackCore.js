@@ -41,6 +41,7 @@ import { slayerPlan } from "./rangerSlayer.js";
 import { duelistError, spendDuelist, strokeError, spendStroke } from "./rogueLuck.js";
 import { elusive, ELUSIVE_NOTE } from "./rogueDefenses.js";
 import { ID } from "./constants.js";
+import { endSurgeVeil } from "./wildMagicInvisibility.js";
 import { calculateQuickHPChange, QUICK_HP_MODES } from "./quickHpCore.js";
 import { guardianDamage, adjustForDamageReactions, damageReactionAppliesTo } from "./damageReactionCore.js";
 import { takesDeathSaveDamage } from "./deathSaveCore.js";
@@ -2847,6 +2848,9 @@ export function pcAttackLinkEnds({ sourceItem, targetItem, linkItems = [], damag
   keepHidden = false, melee = false } = {}) {
   const ends = linkedSpellPills(sourceItem, "invisibility").map((instance) => ({ itemId: sourceItem.id, instanceId: instance.id,
     spellId: "invisibility", reason: "Ha attaccato o lanciato un incantesimo." }));
+  for (const operation of endSurgeVeil(sourceItem)) {
+    for (const removal of operation.removals) ends.push({...removal,condition:"Invisibile",reason:"Ha attaccato o lanciato un incantesimo."});
+  }
   // Sanctuary (CAP-REACTION) ends when the warded creature attacks or casts a spell on an enemy.
   ends.push(...linkedSpellPills(sourceItem, "sanctuary").map((instance) => ({ itemId: sourceItem.id, instanceId: instance.id,
     spellId: "sanctuary", reason: "Ha attaccato." })));

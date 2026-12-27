@@ -62,16 +62,34 @@ test("every buff row makes a valid pill on the sorcerer", () => {
   assert.equal(resistance.resistances.length, 13, "resistance to all damage");
   const plant = plan("41-42");
   assert.equal(plant.pill.options.mechanics.damageDefenses.vulnerabilities.length, 13);
-  assert.deepEqual(plant.condition, { conditionName: "Incapacitato", targetIds: ["sor"], rounds: 1 });
+  assert.equal(plant.condition.conditionName,"Incapacitato");
+  assert.deepEqual(plant.condition.targetIds,["sor"]);
+  assert.deepEqual(plant.condition.expiry,plant.pill.options.expiry);
+  assert.equal(plant.condition.expiry.mode,"turn-start");
   const piercing = plan("95-96", { selectionIds: ["sor", "gob", "orc"] });
   assert.deepEqual(piercing.pill.targetIds, ["sor", "gob", "orc"], "the sorcerer and the creatures selected");
   assert.deepEqual(piercing.pill.options.mechanics.damageDefenses.vulnerabilities, ["piercing"]);
 });
 
+test("ST5i · un solo tiro valido con bersagli espliciti entro il limite della scarica",()=>{
+  for (const [range,min,max] of [["65-66",4,40],["83-84",1,10]]) {
+    for(const healTotal of [min-1,max+1,5.5,""]) assert.equal(plan(range,{selectionIds:["a"],healTotal}).ok,false);
+    for(const healTotal of [min,max]) assert.equal(plan(range,{selectionIds:["a"],healTotal}).kind,"damage");
+    assert.equal(plan(range,{selectionIds:[],healTotal:max}).ok,false);
+  }
+  assert.equal(plan("65-66",{selectionIds:["a","b","c","d"],healTotal:10}).ok,false);
+});
+
 test("conditions, spells, healing and resources are planned for the runtime", () => {
-  assert.deepEqual(plan("89-90").condition, { conditionName: "Invisibile", targetIds: ["sor"], rounds: 10 });
-  assert.equal(plan("69-70").ok, false, "the creatures within 9 m are selected on the map");
-  assert.deepEqual(plan("69-70", { selectionIds: ["sor", "gob"] }).condition.targetIds, ["gob"]);
+  assert.deepEqual(plan("89-90").condition.targetIds, ["sor"]);
+  assert.equal(plan("89-90").condition.rounds,10);
+  assert.match(plan("89-90").condition.options.effectDetail,/sentirti/);
+  assert.deepEqual(plan("69-70").condition.targetIds,["sor"]);
+  assert.equal(plan("73-74").ok,false);
+  assert.equal(plan("73-74",{selectionIds:["sor","gob"]}).ok,false);
+  assert.deepEqual(plan("73-74",{selectionIds:["gob"]}).condition.targetIds,["gob"]);
+  assert.deepEqual(plan("73-74",{selectionIds:["sor"]}).condition.targetIds,["sor"]);
+  assert.deepEqual(plan("69-70", { selectionIds: ["sor", "gob", "gob"] }).condition.targetIds, ["sor","gob"]);
 
   const fireball = plan("07-08");
   assert.equal(fireball.kind, "spell");

@@ -91,7 +91,16 @@ L’audit iniziale con `node scripts/audit-class2014.mjs stregone` segnala 35 ve
 | ST5b | Completato | Incantesimi dell’Impulso e Metamagia. |
 | ST5c | Completato | Piegare la Fortuna. |
 | ST5d | Completato | Bombardamento Magico. |
-| ST5e e seguenti | Aperto | Esiti della tabella degli Impulsi. |
+| ST5e | Completato | Scudo spettrale. |
+| ST5f | Completato | Effetti ricorrenti a inizio turno. |
+| ST5g | Completato | Invisibilità ed esiti su più creature. |
+| ST5h | Completato | Scadenze del Piano Astrale, della Pianta e di Spaventato. |
+| ST5i | Completato | Fulmini e drenaggio. |
+| ST5j | Completato | Luce radiosa, immunità e azione immediata. |
+| ST5k | Completato | Aumento di taglia. |
+| ST5l | Completato | Tempo di lancio e componenti verbali. |
+| ST5m | Completato | Effetti sul prossimo incantesimo. |
+| ST5n | Completato | Distanze e Reincarnazione. Chiusura dei 50 esiti della tabella. |
 | ST6 | Aperto | Anima Divina. |
 | ST7 | Aperto | Magia delle Ombre. |
 | ST8 | Aperto | Stregoneria della Tempesta. |
@@ -477,3 +486,75 @@ La reazione e due punti stregoneria si spendono e si annullano insieme. Il sugge
 Dal 18° da Stregone della Magia Selvaggia il giocatore può ritirare uno dei dadi che mostrano il massimo e aggiungerlo al totale, una volta per turno. I singoli dadi restano al tavolo. L’indicazione compare accanto al danno nel pannello incantesimi e fra le note dell’attacco con incantesimo, senza campi supplementari. Il limite viene gestito al tavolo come per Aggressore Selvaggio.
 
 [Prove di livello, multiclasse, dadi e totale](../../test/sorcererBombardment.test.js). 1.625 test mirati superati e due build riuscite. VTT 22/22 prima e 23/23 dopo. Provati Morsa del Gelo, Trasmutato, resistenza, anteprima, spesa e Annulla con Stregone 18/Mago 2, oltre alle due schede di controllo.
+
+## ST5e · Scudo spettrale, 51–52
+
+L’esito dura dieci round. L’effetto [registra](../../src/wildMagicSurgeCore.js) sia +2 CA sia l’immunità a Dardo Incantato. La CA sulla scheda rimane invariata. L’eventuale nota personalizzata del DM non eredita automaticamente il beneficio.
+
+[Prove di applicazione, disattivazione e Annulla](../../test/wildMagicSurgeIntegration.test.js). 507 test mirati superati ed entrambe le build riuscite. VTT 17/17 prima e dopo, con CA effettiva salita da 16 a 18 nella console avversaria. Le prove verificano anche che lo scudo blocchi ogni dardo.
+
+## ST5f · Impulsi a inizio turno, 01–02 e 15–16
+
+Il primo risultato ricorda il d100 a ogni inizio turno per un minuto e segnala di ignorare una ripetizione del medesimo risultato. Il secondo usa il promemoria di Rigenerazione con 5 PF proposti. Si conferma la cura sul bersaglio ferito, senza applicarla già al momento dell’Impulso. Il [salvataggio dell’effetto](../../src/wildMagicSurgeRuntime.js) conserva l’identificativo dello Stregone necessario a verificare la fonte.
+
+[Prove di inizio turno, conferma, ripetizione e PF massimi](../../test/wildMagicSurgeIntegration.test.js). 510 test mirati superati ed entrambe le build riuscite. VTT 16/16 prima e 19/19 dopo. Lo Stregone a 12 su 20 PF rimane a 12 fino al turno successivo e sale a 17 alla conferma. La stessa attivazione viene riconosciuta come già risolta.
+
+## ST5g · Invisibilità e bersagli della tabella
+
+Il 69–70 include lo Stregone e le creature indicate dal DM entro 9 m. Il 89–90 riguarda solo lo Stregone, che non si può neppure sentire. [L’invisibilità dell’Impulso](../../src/wildMagicInvisibility.js) termina per chi attacca, anche se manca, o lancia un incantesimo registrato. Restano gli effetti delle altre fonti e degli altri bersagli. Il 73–74 richiede una sola creatura estratta dal DM entro 18 m, anche lo Stregone. Il 95–96 conta ciascun bersaglio una volta.
+
+[Prove di applicazione, attacco, lancio e annullamento](../../test/wildMagicSurgeIntegration.test.js). 1.861 test mirati superati ed entrambe le build riuscite. VTT 18/18 prima e dopo. Prima del cambio soltanto Bruno e Clara diventavano invisibili e Bruno restava tale dopo un mancato. Adesso anche Alessia riceve l’effetto e solo Bruno lo perde. Console e schede multiclasse invariate.
+
+## ST5h · Scadenze degli Impulsi 31–32, 41–42 e 67–68
+
+Il Piano Astrale e Spaventato terminano a fine del turno successivo dello Stregone. La Pianta in vaso e la sua incapacità scadono insieme a inizio del turno successivo. Se lo Stregone scende a zero PF, [la stessa operazione che registra il danno](../../src/effectsMutations.js) interrompe i due effetti. Il tavolo decide la casella del ritorno e la creatura più vicina.
+
+[Prove di inizio e fine turno, effetti indipendenti e Annulla](../../test/wildMagicSurgeIntegration.test.js). Riprodotti i quattro errori prima della modifica. Dopo la correzione sono passati 392 test mirati e le due build. VTT 16/16 prima e dopo. Sulla multiclasse Stregone 5 e Mago 15 i due effetti del 41–42 conservano i 18 PF e hanno la stessa scadenza, legata allo Stregone. Schede delle altre classi invariate.
+
+## ST5i · Danni degli Impulsi 65–66 e 83–84
+
+Il DM indica le creature sulla mappa e inserisce il tiro comune nel campo Totale dell’Impulso. Il [comando](../../src/wildMagicSurgeRuntime.js) verifica i PF e i 9 m prima della scrittura. Il fulmine raggiunge fino a tre bersagli. Per il drenaggio si sommano i danni necrotici dopo le difese, compresa la parte assorbita dai PF temporanei. Se lo Stregone è tra i selezionati subisce il danno prima della cura. Si conservano gli avvisi di concentrazione e un unico Annulla.
+
+Dubbio per il riepilogo finale · 83–84. Il testo indica tutte le creature entro 9 m senza escludere esplicitamente lo Stregone. Aggiungerlo automaticamente oppure lasciarlo nella selezione del DM cambia il danno, la concentrazione e l’eventuale passaggio a zero. Si consiglia di includerlo nella selezione esplicita, come indica la finestra, così il DM controlla i destinatari prima di applicare i danni.
+
+[Prove di selezione, difese, PF temporanei, morte, interdizione e annullamento](../../test/wildMagicSurgeIntegration.test.js). 427 test mirati superati e due build riuscite. VTT 18/18 prima e dopo. Bruno e Clara scendono da 18 a 11 PF con 7 da fulmine, poi a 7 PF con 4 necrotici. Alessia sale da 18 a 20 su 20. Controllate anche le schede multiclasse.
+
+## ST5j · Luce radiosa, immunità e azione immediata
+
+La [Luce radiosa](../../src/wildMagicLight.js) del 75–76 dura dieci round. Alla fine di ogni turno, se la creatura si trova entro 1,5 m, riceve Accecato fino alla fine del proprio turno successivo. Si verifica la distanza tridimensionale, si rispettano le immunità anche dei mostri e si rinnova l’effetto una sola volta. Per il 73–74 si controlla anche l’immunità ad Avvelenato. Il promemoria del 81–82 termina a fine del turno in corso. L’azione va usata immediatamente al tavolo, senza consumare Azione Impetuosa.
+
+Dubbio per il riepilogo finale · 75–76. La fonte rientra tra le creature entro 1,5 m. Si consiglia di includerla come fa il controllo di fine turno. Escluderla risparmierebbe allo Stregone la cecità senza un’eccezione esplicita nella tabella. Il DM può rimuovere la condizione dal tracker.
+
+[Prove di ingresso, uscita, rinnovo e immunità](../../test/wildMagicSurgeIntegration.test.js). 356 test mirati superati e due build riuscite. La prova iniziale senza tracker aperto non elaborava il cambio turno. Con il tracker GM aperto il confronto VTT supera 19/19 prima e dopo. Alessia e Bruno vengono accecati al termine dei rispettivi turni, Clara fuori portata rimane indenne. Schede multiclasse invariate.
+
+## ST5k · Aumento di taglia, 93–94
+
+La [categoria successiva](../../src/wildMagicSize.js) vale per le verifiche di Uccisore di Giganti, Lupo, Infestazione e Fiamme. La mappa usa la taglia nota del profilo o della forma temporanea. Le categorie Piccola e Media occupano entrambe una casella. Non si aggiungono modificatori di Forza o danni. Il ridimensionamento ordinario lascia la precedenza alla gestione specifica delle pedine dei boss e della Potenza del Gigante.
+
+Dubbio per il riepilogo finale · 93–94. In assenza di una taglia dichiarata si potrebbe dedurla dall’immagine o chiedere un dato in più. Si consiglia di conservare il promemoria temporaneo e lasciare al tavolo l’ingombro in questi casi. Si evita così di trattare una pedina Piccola come Media o di alterare un’immagine personalizzata.
+
+[Prove di taglia, sovrapposizione e ripristino](../../test/wildMagicSurgeIntegration.test.js). 692 test mirati superati e due build riuscite. VTT 15/15 prima e 17/17 dopo. Controllate sulla mappa una casella iniziale, due per lato durante l’Impulso e il ritorno alla scala iniziale con Annulla. I PF rimangono a 18 su 20. Schede multiclasse invariate.
+
+## ST5l · Tempo di lancio e componenti, 27–28 e 49–50
+
+Nel [pannello incantesimi](../../src/spell-unified-panel.js) il 27–28 usa l’azione bonus per i lanci da un’azione. Si verifica la disponibilità in combattimento, si esclude Rapido e si conserva l’altra Metamagia scelta. La preparazione di un’azione non ammette questi lanci. L’Impulso non addebita di nuovo l’azione al rilascio o alla risoluzione di un incantesimo già lanciato. I lanci imposti dalla tabella rimangono separati.
+
+Con le bolle rosa del 49–50 il pannello blocca una componente verbale nota. Celato può eliminarla. Per gli incantesimi senza dati sui componenti decide il tavolo.
+
+[Prove di disponibilità e costi](../../test/sorcererQuickened.test.js). 529 test mirati superati e due build riuscite. VTT 20/20 prima e 21/21 dopo. Eroismo Esteso dura 20 round e consuma uno slot e un punto. Ora usa anche la bonus senza punti ulteriori. Annulla ripristina i costi e conserva l’Impulso. Controllate le altre schede e la dicitura nel campo del lanciatore.
+
+## ST5m · Svantaggio e danno massimo, 21–22 e 33–34
+
+[Il pannello di lancio](../../src/wildMagicCast.js) applica separatamente lo svantaggio al primo incantesimo con TS iniziale e il massimo al primo che infligge danni. Se coincidono, li consuma nello stesso comando. La risoluzione di effetti già attivi non li consuma. Si mostra lo svantaggio accanto alla CD per il tiro fisico e si evita la spesa ridondante di Intensificato. Per le formule note si propone il massimo, ricalcolato quando cambia lo slot. Un valore inserito dal DM resta modificabile. Quando non si tirano dadi si omettono i suggerimenti di Potenziato e Bombardamento. Tiri successivi, attacchi separati, dardi e formule non disponibili restano al tavolo.
+
+[Prove di consumo e danno](../../test/wildMagicCast.test.js), 594 test mirati superati e due build riuscite. VTT 25/25 prima e 26/26 dopo. Stregone 18/Mago 2, Morsa del Gelo, TS con svantaggio CD 17, 24 danni su 4d6. La resistenza riduce a 12, Trasmutato in fuoco riporta a 24 e consuma un punto. Annulla ripristina i 38 PF, il punto e i due Impulsi. Verificate le schede multiclasse e la finestra prima e dopo il lancio.
+
+## ST5n · Distanze, Reincarnazione e chiusura della tabella
+
+[Applicazione degli Impulsi](../../src/wildMagicSurgeRuntime.js). Il DM seleziona le creature sulla mappa. Il 69–70 e il 95–96 comprendono lo Stregone e controllano i 9 m per le altre. Il 73–74 verifica i 18 m per la singola creatura estratta dal tavolo. Una selezione non valida lascia intatti gli effetti e Onde di Caos. Il 91–92 usa la stessa rilevazione di morte del Druido e avvisa solo dopo la conferma della modifica. A 0 PF con tiri contro morte non interviene.
+
+**Decisione da riesaminare a fine revisione**. Per il 91–92 il plugin conosce la morte, ma non il consenso al ritorno, il nuovo corpo o i PF concordati. Si potrebbe avviare direttamente il ritorno a 1 PF oppure avvisare il DM e lasciargli confermare Reincarnazione. Si raccomanda il secondo comportamento adottato, che richiede al tavolo di risolvere subito il ritorno e non riscrive il personaggio.
+
+Verificati i 50 intervalli della [tabella 2014](https://dnd5e.wikidot.com/sorcerer:wild-magic) con il [piano degli effetti](../../src/wildMagicSurgeCore.js). Oltre ai casi ST5a–m, gli incantesimi aprono il pannello esistente, il 39–40 usa il totale fisico, il 59–60 e il 99–00 ripristinano risorse. Il DM gestisce la vista, le creature evocate sotto il suo controllo, il punto libero dei teletrasporti, il ritorno dal Piano Astrale e gli effetti sugli oggetti. Per il 43–44 il promemoria dura dieci round e il tavolo gestisce la bonus e lo spostamento. Aspetto, età, prove di Percezione e conseguenze narrative restano al tavolo.
+
+[Prove di integrazione](../../test/wildMagicSurgeIntegration.test.js). 445 test mirati superati e due build riuscite. VTT 14/14 prima e 15/15 dopo. Il 95–96 prima colpiva tutte e tre le pedine, compresa quella lontana. Ora blocca la selezione, consente la correzione senza ritirare il d100 e coinvolge solo Alessia e Bruno. Controllate le tre schede multiclasse e la finestra dell’Impulso.

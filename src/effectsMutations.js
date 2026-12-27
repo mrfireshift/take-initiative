@@ -1156,7 +1156,10 @@ function planZeroHpGrappleRelease(item, beforeHP, afterHP, hpOperations, sceneIt
   const removals = incapacitationRemovals(sceneItems, [item?.id],
     (candidate) => getConditionInstances(candidate?.metadata?.[META_KEY]?.conditions || {}));
   for (const c of getConditionInstances(item?.metadata?.[META_KEY]?.conditions || {})) {
-    if (astralForm(c.effectId) || c.effectId===STORM) removals.push({itemId:item.id,instanceId:c.id});
+    if (astralForm(c.effectId) || c.effectId===STORM ||
+        c.effectId === "buff:wild-magic-41-42:plant" || c.effectId === "wild-magic-41-42:incapacitated") {
+      removals.push({itemId:item.id,instanceId:c.id});
+    }
   }
   if (removals.length) hpOperations.push({ type: "condition:remove-instances", removals });
 }
@@ -1885,6 +1888,12 @@ export async function prepareEffectsMutation(operations = [], {
     updates.push(...protectiveSpiritUpdates(sceneItems,tick.boundaries,tick.targetIds));
     updates.push(...guardianSpiritUpdates(sceneItems,tick.boundaries,tick.targetIds));
     if (updates.length) operations=[tick,{type:"hp:set",updates}];
+    if (tick.boundaries.some(b=>b?.phase==="end")) {
+      const {lightAtTurnEnd}=await import("./wildMagicLight.js");
+      const blindness=await lightAtTurnEnd(sceneItems,tick,OBR.scene.grid);
+      if (!canPrepare()) return {status:EFFECTS_MUTATION_STATUS.REJECTED,reason:"stale-after-read"};
+      if (blindness.length) operations=[...operations,...blindness];
+    }
     if (tick.boundaries.at(-1)?.phase==="start") {
       const {alacrityAtStart}=await import("./alacrityTurn.js");
       const boost=await alacrityAtStart(sceneItems,tick,OBR.scene.grid);
@@ -2547,6 +2556,11 @@ export async function prepareEffectsMutation(operations = [], {
       !hasEffectiveCondition(c.before.conditions,"Morto") && !hasEffectiveCondition(c.after.conditions,"Stabile") &&
       !hasEffectiveCondition(c.after.conditions,"Privo di sensi");
   }).map(c=>c.id);
+  for (const id of newDeaths) {
+    const change = plan.changes.find(c => c.id === id);
+    if (!change.before.conditions?.some(c => c.active !== false && c.effectId === "buff:wild-magic-91-92:reincarnate")) continue;
+    (plan.reincarnations ??= []).push(sceneItems.find(i => i.id === id)?.name || "Stregone");
+  }
   if (newDeaths.length && sceneItems.some(i=>i.metadata?.[META_KEY]?.initiativeCard?.characterBuild?.some?.(c=>
       c.subclassId==="druido-circolo-della-fiamma" && c.level>=10))) {
     const [{flamesAtDeath},dpi,scale,scene]=await Promise.all([import("./druidFlames.js"),OBR.scene.grid.getDpi(),
@@ -5562,6 +5576,10 @@ async function commitCoordinatedEffectsPlan(plan, { isCurrent, command = {} }) {
   }
   if (plan?.bossLinkNotices?.length) void showBossLinkNotices(plan.bossLinkNotices);
   if (plan?.zoneEjectionNotices?.length) void showZoneEjectionNotices(plan.zoneEjectionNotices);
+  if (plan?.reincarnations?.length) {
+    const message = plan.reincarnations.join(", ") + " · Impulso 91–92. Risolvi subito Reincarnazione.";
+    void OBR.notification.show(message, "INFO").catch(() => {});
+  }
   if (recoveryRecord) {
     const deferHistory = command.deferRecoveryHistory === true;
     const recovered = await recovery.resume(recoveryRecord, isCurrent, {

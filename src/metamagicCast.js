@@ -79,6 +79,41 @@ function quickenTurn(caster,state) {
   return turn.bonus ? null : turn;
 }
 
+const surgeEffect = (caster,id) => {
+  const conditions = caster?.metadata?.[ID+"/meta"]?.conditions;
+  const list = conditions?.instances ?? conditions;
+  return Array.isArray(list) && list.some(c => c.active !== false && c.effectId === id);
+};
+const newCast = session => !(session?.readiedRelease || session?.activeActionId || session?.triggerRuntime ||
+  session?.monsterActionContext || (session?.phase === "resolve" && session.activeConcentration?.instanceId));
+
+export const surgeMute = caster => surgeEffect(caster,"buff:wild-magic-49-50:mute");
+export function surgeVerbalBlock(caster,spell,session,components,optionId) {
+  if (!newCast(session) || !surgeMute(caster) || optionId === SUBTLE) return "";
+  const codes = String(components || spell?.italianReference?.components || "").split("(")[0];
+  return /\bV\b/u.test(codes) ? "Non puoi parlare. L’incantesimo richiede una componente verbale." : "";
+}
+
+export const surgeSwift = (caster,spell,session) => newCast(session) && !session?.castContext?.ritual &&
+  !session?.castContext?.wildMagicSurge && surgeEffect(caster,"buff:wild-magic-27-28:swift") && spellCastWithOneAction(spell);
+
+// A mandatory change of casting time. Keep other Metamagic costs and choices
+// in the same cast-time write, without granting a second bonus action.
+export function surgeBonusCast(caster,spell,state,session,paid) {
+  if (!surgeSwift(caster,spell,session)) return paid;
+  if (session?.castContext?.readied) throw new Error("Non puoi preparare un incantesimo da azione bonus.");
+  if (!state) throw new Error("Verifica il turno prima di usare l’azione bonus.");
+  const turn = quickenTurn(caster,state);
+  if (!turn) throw new Error("Azione bonus non disponibile per l’Impulso di Magia Selvaggia.");
+  if (!turn.turnKey) return paid;
+  const meta = caster.metadata[ID+"/meta"];
+  const fields = {...paid?.patch?.fields,pcAttackState:{expected:bossMetadataSnapshot(meta,"pcAttackState"),
+    value:{...meta.pcAttackState,version:1,monkTurn:{...turn,bonus:"wild-magic-27-28",elderSpell:spell.id,immediate:false}}}};
+  const checks = paid?.checks || ["round","current","order"].filter(field=>state[field]!==undefined)
+    .map(field=>({key:ID+"/state",field,value:state[field]}));
+  return {...paid,patch:{id:caster.id,fields},checks,surgeBonus:true,spent:[paid?.spent,"azione bonus"].filter(Boolean).join(" · ")};
+}
+
 // The selection binds the source as well as the spell. A feat and the class can grant the same option.
 export function metamagicOffers(caster,spell,state,session,targeting) {
   if (!mayUseMetamagic(caster) || !spell?.id || !state ||
@@ -114,7 +149,7 @@ export function metamagicOffers(caster,spell,state,session,targeting) {
       continue;
     }
     if (id===QUICKENED) {
-      if (!spellCastWithOneAction(spell) || !quickenTurn(caster,state)) continue;
+      if (!spellCastWithOneAction(spell) || surgeSwift(caster,spell,session) || !quickenTurn(caster,state)) continue;
     } else if (id===DISTANT) {
       if ((!targeting?.casterRange && !targeting?.areaPoint && !targeting?.stepRange && !["caster-range","primary-and-secondary-range"].includes(targeting?.spatialRules?.mode)) || !distantRange(spell)) continue;
     } else if (id===EXTENDED) {
@@ -142,7 +177,7 @@ export function metamagicOffers(caster,spell,state,session,targeting) {
         label:"Celato · 1 punto"+(feature.sourceFeatureId?" (Adepto)":"")});
       continue;
     } else if (id===CAREFUL || id===HEIGHTENED) {
-      if (!targeting?.initialSave) continue;
+      if (!targeting?.initialSave || id===HEIGHTENED && surgeEffect(caster,"buff:wild-magic-21-22:save")) continue;
     } else if (id===TRANSMUTED) {
       if (!TYPED_CASTS.has(spell.id)) continue;
     } else continue;

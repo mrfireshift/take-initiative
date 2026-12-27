@@ -1,3 +1,4 @@
+import { surgeSize } from "./wildMagicSize.js";
 import { ID } from "./constants.js";
 import { resolveSharedHpGroup } from "./sharedHpCore.js";
 import { activeTransformation, creatureTypeOf, transformationPillParts } from "./transformationFormsCore.js";
@@ -17,7 +18,7 @@ export function infestationCheck(target) {
   const {type,swarm}=creatureTypeOf(raw?.type?.choose ? "" : raw);
   if (swarm || type && !["beast","humanoid"].includes(type)) throw new Error("Serve una bestia o un umanoide.");
   // A token's footprint alone does not establish a rules size.
-  const size=String(form?.size || monster?.tokenSize || "").toLowerCase();
+  const size=surgeSize(meta,String(form?.size || monster?.tokenSize || "").toLowerCase());
   if (["tiny","large","huge","gargantuan"].includes(size)) throw new Error("Serve una creatura di taglia Piccola o Media.");
   const missing=[];
   if (!dead) missing.push("appena morta");

@@ -40,7 +40,7 @@ function setStatus(message, kind = "") {
   $("status").dataset.kind = kind;
 }
 
-// The healing row needs its total: until then Applica stays off and the fixed row says so.
+// Use the same roll field for damage and recovery.
 function healTotalMissing() {
   return !!healDice(currentRow) && !(Math.floor(Number($("heal-total").value)) > 0);
 }
@@ -57,14 +57,15 @@ function renderSummary() {
   $("summary").dataset.kind = !currentRow && typed ? "warning" : "";
   if (!currentRow) $("summary").textContent = typed ? "Numero fuori tabella (1-100)." : "Manca il d100.";
   else if (applied) $("summary").textContent = "Già applicato: un nuovo d100 per un altro Impulso.";
-  else if (healTotalMissing()) $("summary").textContent = "Manca il totale dei PF.";
+  else if (healTotalMissing()) $("summary").textContent = WILD_MAGIC_SURGE_ACTIONS[currentRow.d100].kind === "damage"
+    ? "Manca il totale dei danni." : "Manca il totale dei PF.";
   else if (!$("tides-row").hidden && $("tides").checked) $("summary").textContent = "Esito e recupero di Onde di Caos.";
   else $("summary").textContent = action && action.kind !== "manual" ? "Applica riproduce l'esito." : "Applica non scrive nulla: usa la pillola se serve.";
 }
 
 function healDice(row) {
   const action = WILD_MAGIC_SURGE_ACTIONS[row?.d100];
-  return action?.kind === "heal" ? action.dice : "";
+  return action?.dice || "";
 }
 
 function fillBuilder(row) {
@@ -107,6 +108,7 @@ function renderRow() {
   $("note").textContent = notes.join(" ");
   const dice = healDice(row);
   $("heal-row").hidden = !dice;
+  $("heal-total").ariaLabel = action?.kind === "damage" ? "Totale dei danni" : "Totale dei PF recuperati";
   $("heal-roll-label").textContent = dice ? ` Tira ${dice}` : "";
   $("heal-total").value = "";
   renderSummary();

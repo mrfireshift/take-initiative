@@ -1,5 +1,6 @@
 import { majestyAttempt } from "./bardPresence.js";
 import { ID } from "./constants.js";
+import { endSurgeVeil } from "./wildMagicInvisibility.js";
 import { hunterDefenseOperations } from "./rangerHunterDefense.js";
 import { calculateQuickHPChange, QUICK_HP_MODES } from "./quickHpCore.js";
 import { takesDeathSaveDamage } from "./deathSaveCore.js";
@@ -485,6 +486,7 @@ export function buildBossActionMutation({
     ]}] : []),...conditionOperations,
     ...graveHit(attack?sourceItem:null,targetItem,META_KEY,recordedOutcome),
     ...(wrath.removals?[{type:"condition:remove-instances",removals:wrath.removals,targetIds:[targetItem.id]}]:[]),
+    ...(attack?endSurgeVeil(sourceItem):[]),
     ...(attack?hunterDefenseOperations(sourceItem,targetItem,appliedAt,recordedOutcome,actionInstanceId):[]),
     ...(consumedMarks.length?[{type:"condition:remove-instances",targetIds:[targetItem.id],removals:consumedMarks.map((instanceId)=>({itemId:targetItem.id,instanceId}))}]:[]),
     ...(secrets.length?[{type:"condition:remove-instances",targetIds:[targetItem.id],removals:secrets.map(({itemId,instanceId})=>({itemId,instanceId}))}]:[]),
@@ -978,6 +980,7 @@ export function buildBossActionGroupAttackMutation({
     operations:[...(hpUpdates.length ? [{type:"hp:set",updates:hpUpdates}] : []),
       ...targets.flatMap(target=>graveHit(sourceItem,target,META_KEY,outcomes[target.id])),
       ...Array.from(wrathByTarget,([id,wrath])=>({type:"condition:remove-instances",removals:wrath.removals,targetIds:[id]})),
+      ...endSurgeVeil(sourceItem),
       ...targets.flatMap(target=>hunterDefenseOperations(sourceItem,target,bossConditionAppliedAt(turnState),outcomes[target.id],actionInstanceId))],
     options:{
       commandId:actionInstanceId,correlationId:actionInstanceId,sourceId:sourceItem.id,

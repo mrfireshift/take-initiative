@@ -97,7 +97,7 @@ test("each row says what Applica does with it, and the builder stays folded in a
   assert.equal($("apply").disabled, false);
   assert.equal($("builder").hidden, false);
   assert.equal($("builder").open, false);
-  type(84);
+  type(6);
   assert.equal(fixedRow(), "Applica non scrive nulla: usa la pillola se serve.");
   assert.equal($("auto-tag").textContent, "Al tavolo");
   assert.equal($("apply").disabled, false);
@@ -105,7 +105,7 @@ test("each row says what Applica does with it, and the builder stays folded in a
 });
 
 test("opening the builder brings it into view; closing it does not move the panel", () => {
-  type(84);
+  type(6);
   const before = $("builder").scrolled;
   $("builder").open = true;
   $("builder").fire("toggle");
@@ -116,6 +116,24 @@ test("opening the builder brings it into view; closing it does not move the pane
   $("builder").open = true;
   type(42);
   assert.equal($("builder").open, false, "a new row folds it again");
+});
+
+test("ST5i · un solo totale sui selezionati, nessun residuo nella cura",async()=>{
+  selection=["gob"];
+  for(const [roll,typeName] of [[65,"lightning"],[83,"necrotic"]]){
+    type(roll);
+    assert.equal($("apply").disabled,true);
+    assert.equal(fixedRow(),"Manca il totale dei danni.");
+    $("heal-total").value="7";
+    $("heal-total").fire("input");
+    await press();
+    assert.deepEqual(applied.at(-1).plan.damage,{type:typeName,amount:7,targetIds:["gob"]});
+    assert.equal($("apply").disabled,true);
+  }
+  selection=[];
+  type(40);
+  assert.equal($("heal-total").ariaLabel,"Totale dei PF recuperati");
+  assert.equal($("heal-total").value,"");
 });
 
 test("the healing row asks for its total before Applica", async () => {
@@ -161,7 +179,7 @@ test("F8: a d100 is applied once. Neither a second click nor Enter writes it aga
 });
 
 test("the GM's own pill stays possible after Applica, and does not count as it", async () => {
-  type(84);
+  type(6);
   $("pill-name").value = "Prova del GM";
   await press("pill-apply");
   const before = applied.length;
@@ -178,7 +196,7 @@ test("the GM's own pill stays possible after Applica, and does not count as it",
 
 test("a failure leaves Applica on and says so in red; a new row takes the message away", async () => {
   selection = [];
-  type(70);
+  type(74);
   const before = applied.length;
   await press();
   assert.equal(applied.length, before);

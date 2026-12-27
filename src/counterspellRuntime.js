@@ -4,6 +4,7 @@
 import { reactionTurn } from "./spellReactionResume.js";
 import OBR from "@owlbear-rodeo/sdk";
 import { ID } from "./constants.js";
+import { endSurgeVeil } from "./wildMagicInvisibility.js";
 import { rageCastingBlock } from "./barbarianRage.js";
 import { wildCastBlock } from "./druidCasting.js";
 import { theftCastingBlock } from "./spellTheft.js";
@@ -184,7 +185,7 @@ export async function castCounterspell(selection = {}, { confirm = () => false }
     isCurrent: isCurrentSceneEpoch,
     sceneIdentity: sceneContext.sceneIdentity,
     commandId: sceneContext.commandId,
-    extraOperations: [...(cost.operation ? [cost.operation] : []), ...reaction.operations, ...[targetOperation, grantCost?.slotOperation, grantCost?.counterOperation].filter(Boolean)],
+    extraOperations: [...endSurgeVeil(caster), ...endSurgeVeil(target), ...(cost.operation ? [cost.operation] : []), ...reaction.operations, ...[targetOperation, grantCost?.slotOperation, grantCost?.counterOperation].filter(Boolean)],
     castCost: cost.spent,
   });
   const spent = [cost.spent, reaction.applies && !reaction.alreadyUsed ? "reazione" : "", planned.context.targetSlot
