@@ -1,3 +1,4 @@
+import { bondHint } from "./clericPeace.js";
 import { preySaveNote } from "./rangerSlayerDefense.js";
 // The turn's actions that are not an attack (docs/STUDIO_AZIONI_DI_TURNO.md, decisions D1, D3–D7, D11, D12): Dash,
 // Disengage, Dodge, Help and Hide in the attack console's Azioni tab, beside Grapple and Shove. One click each, never asked
@@ -416,6 +417,8 @@ export function pcAttackTargetNotes({ distance = null, attack = null, targetItem
     if (fear) notes.push(fear);
     const greater=greaterSaveNote(targetItem,sourceItem);
     if (greater) notes.push(greater);
+    const bond=bondHint(targetItem,items,distance);
+    if (bond) notes.push(bond);
     const prey=preySaveNote(targetItem,sourceItem?.id);
     if (prey) notes.push(prey);
     const hint = classSaveNote(targetItem,save);
@@ -425,6 +428,8 @@ export function pcAttackTargetNotes({ distance = null, attack = null, targetItem
   }
   if (attack.mode || attack.spell?.delivery === "auto") return plane?[plane]:[];
   const notes = recklessNotes(sourceItem,targetItem,attack,turnState);
+  const bond=bondHint(sourceItem,items,distance);
+  if (bond) notes.push(bond);
   if (plane) notes.push(plane);
   const blocked = elusive(targetItem);
   if (blocked) notes.push(ELUSIVE_NOTE);

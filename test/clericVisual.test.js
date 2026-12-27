@@ -54,7 +54,7 @@ const cleric = (tokenId, x, domain, enabledClassFeatureIds) => token(tokenId, x,
   classFeatureState: { version: 1, resources: { [POOL]: { current: 3, maximum: 3, unlimited: false } }, instances: [] },
 });
 // One square is 150 px: the ogre stands two squares from every Cleric.
-const scene = { metadata: { [`${ID}/state`]: { order: ["light", "ogre", "grave", "order", "nature", "trick"], current: 0, round: 1 } }, items: [
+const scene = { metadata: { [`${ID}/state`]: { order: ["light", "ogre", "grave", "order", "nature", "trick", "peace"], current: 0, round: 1 } }, items: [
   cleric("light", 0, "della-luce", [TURN, DESTROY, MIRACLE, DAWN, WARD, CORONA]),
   cleric("trick", 0, "dell-inganno", [DUPLICATE, CLOAK]),
   cleric("order", 0, "dell-ordine", [DEMAND, WRATH, smite("dell-ordine")]),
@@ -248,7 +248,7 @@ test("from the sheet: each feature starts and ends with its clips; the two sente
     const state=scene.metadata[ID+"/state"];
     const previous=state.current;
     if (featureId===CORONA) state.round++;
-    if (featureId===DOOM || featureId===DEMAND || featureId===CHARM || featureId===CLOAK) state.current=state.order.indexOf(sourceId);
+    if (featureId===BOND || featureId===DOOM || featureId===DEMAND || featureId===CHARM || featureId===CLOAK) state.current=state.order.indexOf(sourceId);
     await activateClassFeature({ sourceId, featureId, targetIds, ...([TURN,CHARM,DEMAND].includes(featureId) ? { mode: "failed-targets" } : {}) });
     scene.metadata[ID+"/state"].current=previous;
     await until(() => events.length === 1, featureId);
@@ -376,7 +376,7 @@ test("reactions: from the prompt on the creature it names, by hand on the one se
   assert.deepEqual([reactionVisualTargetIds({ reactorId: "storm", targetIds: ["ogre"] }), reactionVisualTargetIds({ reactorId: "grave", protectedId: "wolf", targetIds: [] }),
     reactionVisualTargetIds({ reactorId: "grave", protectedId: "", targetIds: [] })], [["ogre"], ["wolf"], ["grave"]]);
   const state = scene.metadata[`${ID}/state`];
-  scene.metadata = { ...scene.metadata, [`${ID}/state`]: { ...state, order: [...state.order, "storm", "peace"] } };
+  scene.metadata = { ...scene.metadata, [`${ID}/state`]: { ...state, order: [...state.order, "storm"] } };
   selection = ["wolf"];
   events.length = 0; rested("storm");
   assert.equal((await useReactionFeature({ sourceId: "storm", featureId: STORM, visualTargetIds: ["ogre"] })).ok, true);

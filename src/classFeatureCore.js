@@ -749,7 +749,7 @@ export function classFeatureTargeting(feature, characterBuild = []) {
   const resolvedRangeMeters = Number.isFinite(rangeMeters) && rangeMeters > 0
     ? rangeMeters
     : classFeatureResolvedRadiusMeters(feature, characterBuild);
-  const maxTargets = raw.maxTargets === null
+  const maxTargets = raw.proficiencyLimit ? proficiencyBonusForLevel(totalCharacterLevel(characterBuild)) : raw.maxTargets === null
     ? null
     : Math.max(1, Math.floor(Number(raw.maxTargets) || (mode === "self" || mode === "single-target" ? 1 : 1)));
   return {

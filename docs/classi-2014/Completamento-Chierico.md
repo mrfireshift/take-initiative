@@ -88,7 +88,7 @@ Suddividere i lotti in parti verificabili quando una meccanica coinvolge più fl
 | CH9b | Completato | Incarnazione della Legge. |
 | CH9c | Completato | Voce dell’Autorità. |
 | CH9c2 | Completato | Ira dell’Ordine. |
-| CH9d | Aperto | Pace. Legame Incoraggiante e portata del Legame Espansivo. |
+| CH9d | Completato | Pace. Legame Incoraggiante e portata del Legame Espansivo. |
 | CH9e | Aperto | Pace. Balsamo della Pace, movimento e cure. |
 | CH9f | Aperto | Pace. Legame Protettivo e resistenza del Legame Espansivo. |
 | CH9g | Aperto | Crepuscolo. Scurovisione condivisa e iniziativa. |
@@ -369,3 +369,9 @@ Dopo un lancio confermato con slot nel pannello incantesimi, il Chierico sceglie
 La console verifica che Colpo Divino abbia inflitto danni e conserva lo schieramento di chi maledice. Il primo alleato che colpisce inserisce i danni psichici nello stesso attacco, 2d8 o 4d8 in caso di critico. Il totale passa dalle difese del bersaglio. Un colpo mancato, il Chierico stesso o un avversario lasciano la maledizione. Per un tiro fisico esterno alla console resta il comando Colpo subito.
 
 [Prove di attivazione](../../test/pcAttackActivations.test.js) e [conferma con Annulla](../../test/clericOrder.test.js), suite e build delle due versioni. Il primo giro nel VTT ha rivelato la perdita del tiro fra anteprima e conferma. Corretta la trasmissione, il colpo da 5 più 7 psichici porta Clara da 18 a 6 PF e chiude la maledizione.
+
+## CH9d · Legame Incoraggiante
+
+L’attivazione spende l’azione e un uso. La selezione entro 9 m comprende il Chierico se selezionato e il massimo segue la competenza totale. Un nuovo legame chiude il precedente, anche sui destinatari cambiati. La console degli attacchi ricorda il d4 per il tiro per colpire e i TS solo in presenza di un altro partecipante dello stesso legame entro 9 m, o 18 m con Legame Espansivo. Il giocatore tiene conto del dado già usato nel turno, comprese le prove sulla propria scheda. Strumento di Pace conferisce una competenza gestita al tavolo.
+
+[Prove di distanza, multiclasse e Annulla](../../test/clericPeace.test.js), suite e build delle due versioni. Nel VTT verificati il legame a due, la portata estesa e il richiamo del d4 sulla spada dell’alleato.

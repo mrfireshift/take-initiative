@@ -1,3 +1,4 @@
+import { bondHint } from "./clericPeace.js";
 import { wrathOnHit } from "./clericWrath.js";
 import { lifeDomain } from "./clericHealing.js";
 import { BLESSED_STRIKES } from "./clericOptions.js";
@@ -4892,7 +4893,8 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       const damage=pcAttackAreaRowDamage(view.rows.find(entry=>entry.id===item.id));
       row.querySelector('[data-area-field="amount"]').textContent=damage?.amount || "";
       // Shield Master (lot F8-1): on a Dexterity save of a damage, no damage with its reaction if it succeeds.
-      const hint=[pcAttackSave(attack) && elderMagicNote(item,presentation.item,attack.spell?.spellId || attack.cantrip?.spellId),
+      const hint=[pcAttackSave(attack) && bondHint(item,[presentation.item,...presentation.targets],reactionDistance),
+        pcAttackSave(attack) && elderMagicNote(item,presentation.item,attack.spell?.spellId || attack.cantrip?.spellId),
         pcAttackSave(attack) && (attack.cantrip || attack.spell) && coronaNote(inCorona(item?.metadata?.[META_KEY]),attack.components.map(c=>c.type)),
         (attack.cantrip || attack.spell) && nimbusSaveNote(item,presentation.item),pcAttackSave(attack) && greaterSaveNote(item,presentation.item),pcAttackSave(attack) && preySaveNote(item,sourceId),classSaveNote(item,pcAttackSave(attack)),fearHint(item,attack.monster?.onFail)].filter(Boolean).join(" · ");
       const notes=[...(hint?[hint]:[]),...(dodgeSaveAdvantage(item,pcAttackSave(attack))?[DODGE_SAVE_NOTE]:[]),

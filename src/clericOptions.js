@@ -70,6 +70,8 @@ export const MOVE_COPY=DUPLICITY+"-move";
 export const IMPROVED_DUPLICITY="chierico-dominio-dell-inganno-duplicato-migliorato";
 export const TRICKSTER="chierico-dominio-dell-inganno-benedizione-dell-ingannatore";
 export const TRICKERY_CLOAK="chierico-dominio-dell-inganno-incanalare-divinita-manto-di-ombre";
+export const PEACE_BOND="chierico-dominio-della-pace-legame-incoraggiante";
+export const EXPANSIVE_BOND="chierico-dominio-della-pace-legame-espansivo";
 export const ORDER_WRATH="chierico-dominio-dell-ordine-ira-dell-ordine";
 export const ORDER_STRIKE="chierico-dominio-dell-ordine-colpo-divino";
 export const AUTHORITY="chierico-dominio-dell-ordine-voce-dell-autorita";
@@ -88,6 +90,11 @@ export const VISIONS="chierico-dominio-della-conoscenza-visioni-del-passato";
 export const visionFocus=concentration=>Object.values(concentration || {}).map(row=>row.instanceId || row.spellId || row.name).sort().join("|");
 export const PRESERVE_LIFE="chierico-dominio-della-vita-incanalare-divinita-preservare-vita";
 export function clericFeature(feature) {
+  if (feature.id===PEACE_BOND) {
+    const detail="Per 10 minuti, una volta per turno, ogni partecipante entro 9 m da un altro può aggiungere 1d4 a un attacco, una prova o un TS. Legame Espansivo estende il beneficio a 18 m.";
+    return {...feature,description:"Scegli creature consenzienti entro 9 m, te compreso, fino al bonus di competenza. Un nuovo legame chiude il precedente. "+detail,
+      targeting:{...feature.targeting,proficiencyLimit:true},effectPlan:{...feature.effectPlan,detail}};
+  }
   if (feature.id==="chierico-dominio-della-luce-trucchetto-bonus") return {...feature,grantedCantrip:"light",
     description:"Impari Luce se non la conosci già. Non conta per il tuo limite di trucchetti da Chierico."};
   if (feature.id===STORMBORN) return {...feature,quickActionEligible:false,automationLevel:"assistita",
