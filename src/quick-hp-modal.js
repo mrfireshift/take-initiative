@@ -1,3 +1,5 @@
+import { WARD_HP } from "./wizardOptions.js";
+import { quickWardChange } from "./wizardWardDamage.js";
 import OBR from "@owlbear-rodeo/sdk";
 import { buildSharedHpPreview, sharedHpTargetItems, sharedHpIntent, sharedHpCommittedUpdates } from "./sharedHpViewCore.js";
 import { renderSharedHpControls } from "./sharedHpControls.js";
@@ -17,7 +19,6 @@ import {
 import {
   QUICK_HP_FACTORS,
   QUICK_HP_MODES,
-  calculateQuickHPChange,
   createQuickHPVisualTransaction,
   isQuickHPDamageChange,
   quickHPAppliedMessage,
@@ -81,6 +82,7 @@ let saveOutcomes = new Map();
 let selectionWriteDepth = 0;
 let selectionPollBusy = false;
 let selectionUnsubscribe = null;
+let hpUnsubscribe = null;
 let selectionTimer = null;
 let busy = false;
 // While Apply runs: its button reads "Applico…" (busy alone also covers the Undo).
@@ -284,7 +286,7 @@ function previewFor(item) {
       ? QUICK_HP_FACTORS.HALF
       : QUICK_HP_FACTORS.FULL
     : factorFor(item.id);
-  return calculateQuickHPChange({
+  return quickWardChange(item,{
     mode: effectiveMode,
     value: outcome === SAVE_OUTCOMES.IMMUNE ? 0 : currentValue(),
     factor,
@@ -302,7 +304,10 @@ function currentReactionPreview() {
     .filter(hasTrackedHP)
     .map((item) => ({ item, change: previewFor(item) }))
     .filter((entry) => entry.change);
-  return previewReactionHp({ entries, items: sharedHpItems.length ? sharedHpItems : targets });
+  const reactions=previewReactionHp({ entries, items: sharedHpItems.length ? sharedHpItems : targets });
+  const wards=entries.filter(entry=>entry.change.ward).map(({item,change})=>
+    displayName(item)+" · Interdizione Arcana "+change.ward.before+" → "+change.ward.after+" PF");
+  return {...reactions,notes:[...wards,...reactions.notes]};
 }
 
 function activeChanges() {
@@ -380,7 +385,24 @@ async function refreshSelectionFromScene(operation = null) {
   }
 }
 
+// Undo can also be handled by the tracker. Refresh only the data used by the
+// existing rows, keeping the GM's selection, entered amount and save outcomes.
+function syncHpPreview(items) {
+  if (!sceneAvailable() || !Array.isArray(items) || !targets.length) return;
+  const byId=new Map(items.map(item=>[item.id,item]));
+  const changed=targets.some(item=>{
+    const before=item.metadata?.[META_KEY],after=byId.get(item.id)?.metadata?.[META_KEY];
+    return before?.hp!==after?.hp || before?.hpMax!==after?.hpMax || before?.tempHp!==after?.tempHp ||
+      before?.classFeatureState?.resources?.[WARD_HP]?.current!==after?.classFeatureState?.resources?.[WARD_HP]?.current;
+  });
+  if (!changed) return;
+  sharedHpItems=items;
+  targets=targets.map(item=>byId.get(item.id)).filter(item=>item?.metadata?.[META_KEY]);
+  if (!busy) renderTargets();
+}
+
 function mountSelectionSync() {
+  if (!hpUnsubscribe) hpUnsubscribe=OBR.scene.items.onChange?.(syncHpPreview);
   if (!selectionUnsubscribe) {
     selectionUnsubscribe = OBR.player.onChange((player) => {
       if (sceneAvailable() && selectionWriteDepth === 0 && Array.isArray(player?.selection)) {
@@ -646,7 +668,7 @@ function updateControls() {
     const total = changes.reduce((sum, entry) => sum + Math.abs(entry.change.delta), 0);
     summary.textContent = !selected.length
       ? "Nessun bersaglio selezionato"
-      : `${selected.length} bersagli · ${changes.length} modificati · ${total} PF`;
+      : `${selected.length} ${selected.length===1?"bersaglio":"bersagli"} · ${changes.length} ${changes.length===1?"modificato":"modificati"} · ${total} PF`;
   }
   reactionNotes?.replaceChildren(...currentReactionPreview().notes.map((note) => {
     const line = document.createElement("div");
@@ -883,8 +905,10 @@ async function applyOperationNow() {
   }
   const optimisticUpdates = sharedPreview.updates;
 
+  const hpEntries=entries.filter(({change})=>!change.ward || change.requested>0);
   const coordinatedOperations = [
-    ...(entries.length ? [{ type: "hp:set", updates: entries.map(({ item, change }) => ({
+    ...entries.flatMap(({change})=>change.ward ? [change.ward.operation] : []),
+    ...(hpEntries.length ? [{ type: "hp:set", updates: hpEntries.map(({ item, change }) => ({
       itemId: item.id, hp: change.afterHP, hpMax: change.hpMax, tempHp: change.afterTempHp,
       hpIntent: { ...sharedHpIntent({ change }, operation.operationId),
         ...(change.deathSaveDamage && criticalIds.has(item.id) ? { critical: true } : {}) },
@@ -1153,6 +1177,7 @@ window.addEventListener("keydown", (event) => {
 window.addEventListener("beforeunload", () => {
   sceneLifecycleUnsubscribe?.();
   sceneLifecycle.dispose();
+  hpUnsubscribe?.();
   if (selectionUnsubscribe) selectionUnsubscribe();
   if (selectionTimer) window.clearInterval(selectionTimer);
 });
@@ -1179,6 +1204,8 @@ OBR.onReady(async () => {
   sceneLifecycle.registerSceneCleanup(() => {
     if (selectionUnsubscribe) selectionUnsubscribe();
     selectionUnsubscribe = null;
+    hpUnsubscribe?.();
+    hpUnsubscribe = null;
     if (selectionTimer) window.clearInterval(selectionTimer);
     selectionTimer = null;
   });
