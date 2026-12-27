@@ -1,0 +1,60 @@
+# Mago 2014 · audit e piano MG0–MG10
+
+## MG0 · inventario verificato
+
+Il catalogo propone tutte le undici tradizioni previste e i cinque privilegi di ognuna ai livelli corretti. Le lacune più visibili sono nel passaggio dalla scheda al gioco. Per esempio, un Abiuratore può mostrare il sigillo ma i danni non ne consumano la riserva. Un Divinatore può segnare un uso di Portento senza poter rileggere il risultato da sostituire.
+
+| Fonte | Già importate | Tradizioni | Riscontro iniziale |
+| --- | ---: | ---: | --- |
+| Manuale del Giocatore 2014 | 46 | 8 | 6 di classe e 40 di tradizione. Il registro iniziale classifica 11 come meccanica, 6 come ausilio, 1 come scelta e 28 come scheda. |
+| Guida Omnicomprensiva di Xanathar | 5 | 1 | Magia della Guerra. Sono già presenti un bonus di iniziativa e una reazione. |
+| Calderone Omnicomprensivo di Tasha | 10 | 2 | Canto della Lama e Ordine degli Scribi. Le due opzioni generali del Mago vanno esaminate a parte. |
+
+Il controllo iniziale segnala **43 voci da riesaminare** su 61, le 28 del PHB classificate come scheda e le 15 prive di valutazione nei supplementi. Una voce segnalata può già influire sul gioco. Anche una voce classificata come meccanica può avere un comportamento incompleto. Il conteggio finale dovrà distinguere le due opzioni aggiuntive di Tasha dagli incantesimi che rendono disponibili.
+
+### Classe
+
+- **Incantesimi**. La preparazione usa Intelligenza e livello di classe. Il libro gestisce rituali senza preparazione. Verificare che un libro non estenda questo beneficio agli incantesimi delle altre classi. **Tradizione Arcana** usa già il profilo e **Aumento dei Punteggi di Caratteristica** la scheda comune.
+- **Recupero Arcano**. Esiste una risorsa da un uso, ripristinata al riposo lungo. Manca il recupero degli slot spesi alla fine del riposo breve. Il limite è metà livello da Mago arrotondata per eccesso e ogni slot deve essere di 5° o inferiore. [Regole 2014 del Mago](https://www.dndbeyond.com/sources/dnd/basic-rules-2014/classes#Wizard)
+- **Maestria negli Incantesimi** e **Incantesimi Personali**. I livelli 18 e 20 sono corretti. Collegare le scelte al libro, alla preparazione e al consumo effettivo. Distinguere il lancio al livello base da quello con slot superiore. Per i due personali di 3° servono disponibilità indipendenti e preparazione gratuita permanente. [Privilegi di alto livello](https://www.dndbeyond.com/sources/dnd/basic-rules-2014/classes#SpellMastery)
+- **Opzioni di Tasha**. Verificare singolarmente le 23 aggiunte alla lista dal 1° e la sostituzione di un trucchetto da Mago dal 3° dopo un riposo lungo e la consultazione del libro. Abilitazioni indipendenti, senza acquisizioni automatiche né perdita delle selezioni esistenti. [Elenco e formule](https://www.gmbinder.com/share/-MMBqdmAen3dxArbklgi)
+
+### Tradizioni
+
+Per le otto scuole del PHB il privilegio di specializzazione nella copia degli incantesimi resta descrittivo. Il tavolo gestisce tempo, costi e materiali. Le altre verifiche sono raccolte per tradizione e ordinate per livello.
+
+| Tradizione | Evidenza iniziale e verifica richiesta |
+| --- | --- |
+| [Divinazione](https://dnd5e.wikidot.com/wizard:divination) | Portento usa due dadi e Portento Superiore tre dal 14°. Conservare i risultati fisici e consumare quello scelto prima del tiro. Divinazione Esperta deve restituire uno slot inferiore. Terzo Occhio salva già una modalità, verificare durata e riposo. |
+| [Abiurazione](https://dnd5e.wikidot.com/wizard:abjuration) | Interdizione Arcana e Proiettata hanno comandi visivi. Manca uno scudo separato dai PF temporanei con ricarica, reazione e danno residuo. Verificare quali prove copre Abiurazione Migliorata e applicare Resistenza agli Incantesimi solo alle fonti valide. |
+| [Invocazione](https://dnd5e.wikidot.com/wizard:evocation) | Verificare Plasmare Incantesimi sui bersagli alleati. Trucchetto Potente e Invocazione Potente hanno già modificatori di attacco. Provare salvezze, colpi multipli e limite a un tiro di danno. Per Saturazione Magica gestire i rischi degli usi successivi. |
+| [Evocazione](https://dnd5e.wikidot.com/wizard:conjuration) | Evocazione Minore resta al tavolo. Trasposizione Benevola ha un contatore, verificare scambio e ricarica al lancio. Collegare Evocazione Focalizzata alle prove dovute ai danni ed Evocazioni Perduranti ai PF temporanei delle creature evocate. |
+| [Ammaliamento](https://dnd5e.wikidot.com/wizard:enchantment) | Sguardo Ipnotico registra una condizione. Verificarne fine e mantenimento. Controllare Fascino Istintivo sulle reazioni, Ammaliamento Condiviso sui bersagli e Alterare Ricordi solo per gli effetti osservabili dal sistema. |
+| [Illusione](https://dnd5e.wikidot.com/wizard:illusion) | Illusione Minore Migliorata incide sui trucchetti. Sosia Illusorio ha un uso, va verificato sul colpo. Illusioni Duttili e Realtà Illusoria lasciano la forma dell’illusione al DM. |
+| [Negromanzia](https://dnd5e.wikidot.com/wizard:necromancy) | Verificare uccisioni ed esclusioni per Raccolto Macabro, benefici ai Servitori Non Morti e protezioni di Impervio alla Non Morte. Comandare Non Morti ha uno stato, da controllare contro immunità e nuovi tiri. |
+| [Trasmutazione](https://dnd5e.wikidot.com/wizard:transmutation) | Alchimia Minore resta al tavolo. Pietra del Trasmutatore ha uno stato, controllare effetti sul portatore e cambio di beneficio. Verificare Mutaforma e consumo della pietra per Maestro Trasmutatore. |
+| [Magia della Guerra](https://dnd5e.wikidot.com/wizard:war-magic) | Ingegno Tattico e il bonus alla CA di Deviazione Arcana sono collegati. Verificare salvezza e limite ai lanci successivi, cariche di Impulso di Potere, Magia Durevole durante la concentrazione e bersagli del Sudario di Deviazione. |
+| [Canto della Lama](https://dnd5e.wikidot.com/wizard:bladesinging) | Arte della Guerra e del Canto resta descrittiva per le competenze. Verificare stato e durata di Melodia della Lama, Attacco Extra con trucchetto, slot e riduzione di Canzone di Difesa già presente, bonus di Canzone di Vittoria. |
+| [Ordine degli Scribi](https://dnd5e.wikidot.com/wizard:order-of-scribes) | Calamo Incantato resta al tavolo. Libro degli Incantesimi Risvegliato, Mente Manifesta e Comunione con il Testo hanno contatori. Verificare tipi di danno, rituali, origine del lancio, pergamena dello Scrivano Arcano e indisponibilità temporanea degli incantesimi. |
+
+## Piano
+
+| Lotto | Consegna e criterio di verifica |
+| --- | --- |
+| MG0 | Inventario e confronto della scheda iniziale. Verificati 220 profili, con livelli restanti da Guerriero e nessuna tradizione disponibile prima del 2°. |
+| MG1 | Recupero Arcano al riposo breve. Provare combinazioni, rinuncia, dati cambiati, assenza di slot e separazione dalla Magia del Patto. |
+| MG2 | Libro, rituali, opzioni di Tasha, Maestria e Personali. Provare anche un multiclasse con lo stesso incantesimo in due liste. |
+| MG3 | Divinazione. Provare due risultati uguali, sostituzione di un solo dado, ricarica e recupero di slot. |
+| MG4 | Abiurazione. Provare colpo assorbito, eccedenza, alleato, concentrazione e annullamento senza alterare la sincronizzazione dei PF. |
+| MG5 | Invocazione ed Evocazione. Verificare aree con alleati, danni ripetuti, spostamenti ed evocati. |
+| MG6 | Ammaliamento e Illusione. Verificare bersagli, reazioni e conclusione degli stati. |
+| MG7 | Negromanzia e Trasmutazione. Verificare limiti per turno, creature e portatore della pietra. |
+| MG8 | Magia della Guerra e Canto della Lama. Verificare reazioni, attacchi, concentrazione e fine dei benefici. |
+| MG9 | Ordine degli Scribi. Provare collegamenti con il libro, origine del lancio e risorse indipendenti. |
+| MG10 | Rivalutare tutte le capacità e le due opzioni. Ripetere i controlli su tre fonti, multiclassi, altre classi e versioni Owlbear e VTT. Riportare i dubbi nel registro comune. |
+
+### Come ripetere la verifica iniziale
+
+Eseguire `node --test test/wizardInventory.test.js` e `node scripts/audit-class2014.mjs mago`. Il primo controlla presenza e progressione. Il secondo segnala le valutazioni ancora aperte. I conteggi iniziali non sono vincoli per i lotti successivi.
+
+Nel VTT sono stati confrontati Divinatore 14 / Guerriero 6, Abiuratore 20 e Stregone 14 / Ladro 6. Le 14 verifiche confermano separazione delle tradizioni, presenza dei comandi iniziali, assenza di comandi da Mago sullo Stregone e larghezza corretta. MG0 non modifica il comportamento di gioco.

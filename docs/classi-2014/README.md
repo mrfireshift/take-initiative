@@ -15,6 +15,12 @@ Le istruzioni di interfaccia nei resoconti precedenti descrivono le prove di que
 
 [Prove di regressione della scheda](../../test/classSheetChoices.test.js)
 
+## Mago · MG0
+
+[Audit e piano MG0–MG10](Completamento-Mago.md) · [Prove sulle tradizioni](../../test/wizardInventory.test.js)
+
+Le 61 voci importate coprono tutte le undici tradizioni. Restano da verificare le due opzioni generali di Tasha e il comportamento durante il gioco. Il primo intervento riguarda la restituzione degli slot con Recupero Arcano.
+
 ## Stregone · ST0–ST10 completati
 
 [Audit e piano ST0–ST10](Completamento-Stregone.md) · [Riscontri per capacità](../../src/sorcererCoverage.js) · [Verifiche di importazione](../../test/sorcererCompletion.test.js)

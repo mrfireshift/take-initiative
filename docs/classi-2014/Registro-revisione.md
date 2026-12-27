@@ -27,11 +27,11 @@ Verificare anche i lotti già integrati. Confrontare scheda e console Attacchi, 
 | Chierico | [CH0–CH10](Completamento-Chierico.md) conclusi. Dodici domini, 82 voci e 240 profili verificati. Variante privata del Santuario verificata a parte. |
 | Druido | [DR0–DR10](Completamento-Druido.md) conclusi. Sette circoli, 59 voci e 140 profili verificati. |
 | Stregone | [ST0–ST10](Completamento-Stregone.md) conclusi. Sette origini, 61 voci e 140 profili verificati. |
-| Mago | Verificare libro, scuole, Portento e Recupero Arcano. |
+| Mago | [MG0](Completamento-Mago.md) verificato su 220 profili. Prossimo lotto MG1, Recupero Arcano. |
 
 Le righe indicano da dove partire. Per ciascuna classe estendere il controllo a tutti i suoi privilegi e sottoclassi.
 
-## Lotti di integrazione del Druido e dello Stregone
+## Lotti di integrazione del Druido, dello Stregone e del Mago
 
 Le sigle dei passaggi identificano le prove mirate e i confronti visivi. Nelle liste seguenti ogni intervallo è un lotto di integrazione. Per ciascun lotto si verificano le build, le due suite complete e il VTT sulla versione cumulativa dell’ultimo passaggio prima del commit. Si conservano le prove intermedie.
 
@@ -43,8 +43,11 @@ Le sigle dei passaggi identificano le prove mirate e i confronti visivi. Nelle l
 - Magia Selvaggia · ST5a–ST5d, ST5e–ST5n.
 - Origini di Xanathar · ST6a–ST6e, ST7a–ST7d2, ST7d3–ST7f, ST8a–ST8d.
 - Origini di Tasha e verifica · ST9a–ST9d, ST9e–ST9g, ST9h–ST9h2, ST9i, ST9j, ST10.
+- Mago · MG0.
 
 ## Dubbi da risolvere insieme a fine revisione
+
+- **Mago, MG1 · Recupero Arcano.** Il limite è giornaliero e manca un calendario di gioco. Si può chiedere al DM di segnare ogni nuovo giorno oppure mantenere il ripristino esistente al riposo lungo. Raccomando il riposo lungo e la correzione manuale degli usi quando il giorno cambia in un momento diverso. La scheda non richiede un calendario aggiuntivo.
 
 - **Chierico, CH9g2 · Benedizione Vigile.** Il tracker riceve anche correzioni di iniziativa senza tiro. Si può consumare il vantaggio al primo cambio di valore, chiedere conferma o chiudere l’effetto dal comando esistente dopo il tiro fisico. Raccomando la chiusura manuale. Evita richieste nelle correzioni e il consumo prematuro, ma il GM deve ricordare la rimozione.
 
