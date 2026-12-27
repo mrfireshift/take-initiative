@@ -227,6 +227,12 @@ Sono stati verificati [Cuore della Tempesta](../../test/sorcererStormHeart.test.
 
 Superate entrambe le build e 1.775 prove mirate, con una verifica dei testi privati saltata. I gruppi specifici di 305 e 50 prove sono passati integralmente. Nel VTT 16 verifiche prima e 16 dopo. Con 7 danni da tuono, 4 punti di protezione e resistenza, Bruno scende da 20 a 19 PF. Annulla ripristina i PF e i 4 punti. Le altre creature conservano i propri PF.
 
+## MG4b17 · Comandi della scheda di Abiurazione
+
+Rimosso da Interdizione Arcana il pulsante generico disabilitato. La creazione e la ricarica avvengono al lancio delle abiurazioni. Il valore resta nelle risorse. I comandi per mostrare il sigillo conservano il loro ruolo esclusivamente visivo.
+
+Nel VTT 20 controlli superati, compreso il confronto con la scheda di MG4b16. Verificati 4/22 punti, la scomparsa di «Non disponibile», l’assenza di Interdizione sulle altre due schede, l’assorbimento e Annulla. Superate entrambe le build e 303 prove mirate, con una verifica dei testi privati saltata.
+
 ## Piano
 
 | Lotto | Consegna e criterio di verifica |
@@ -235,7 +241,7 @@ Superate entrambe le build e 1.775 prove mirate, con una verifica dei testi priv
 | MG1 | Recupero Arcano verificato nella scheda e nel riposo di gruppo. Il contatore non si spende dalla console Attacchi. |
 | MG2 | Libro e rituali verificati in MG2a, Formule per Trucchetti in MG2b, Maestria e Incantesimi Personali in MG2c, compresi multiclasse, reazioni e riposi. |
 | MG3 | Portento, Portento Superiore e Terzo Occhio verificati in MG3a. Divinazione Esperta verificata in MG3b. |
-| MG4 | Abiurazione Migliorata verificata in MG4a. Creazione, ricarica e riposo verificati in MG4b. Assorbimento nella console Effetti verificato in MG4b2. Attacchi singoli e aree della console Attacchi verificati in MG4b3. Console Boss verificata in MG4b4. Dardo Incantato verificato in MG4b5. Danni ordinari del pannello verificati in MG4b6. Colpo ed esplosione verificati in MG4b7. Spruzzo Prismatico verificato in MG4b8. Muro Prismatico verificato in MG4b9. Attacchi ripetuti, azioni degli incantesimi attivi e punizioni verificati in MG4b10. Vincolo di Interdizione verificato in MG4b11. Reazioni di trasferimento verificate in MG4b12. Ritorsioni verificate in MG4b13. Promemoria di turno e di zona verificati in MG4b14. Danni diretti e ritorsioni manuali verificati in MG4b15. Danni su più creature e spese simultanee verificati in MG4b16. Restano gli altri effetti successivi, Interdizione Proiettata e Resistenza agli Incantesimi. Provare assorbimento, eccedenza, alleato, concentrazione e annullamento senza alterare la sincronizzazione dei PF. |
+| MG4 | Abiurazione Migliorata verificata in MG4a. Creazione, ricarica e riposo verificati in MG4b. Assorbimento nella console Effetti verificato in MG4b2. Attacchi singoli e aree della console Attacchi verificati in MG4b3. Console Boss verificata in MG4b4. Dardo Incantato verificato in MG4b5. Danni ordinari del pannello verificati in MG4b6. Colpo ed esplosione verificati in MG4b7. Spruzzo Prismatico verificato in MG4b8. Muro Prismatico verificato in MG4b9. Attacchi ripetuti, azioni degli incantesimi attivi e punizioni verificati in MG4b10. Vincolo di Interdizione verificato in MG4b11. Reazioni di trasferimento verificate in MG4b12. Ritorsioni verificate in MG4b13. Promemoria di turno e di zona verificati in MG4b14. Danni diretti e ritorsioni manuali verificati in MG4b15. Danni su più creature e spese simultanee verificati in MG4b16. Scheda di Abiurazione verificata in MG4b17. Restano gli altri effetti successivi, Interdizione Proiettata e Resistenza agli Incantesimi. Provare assorbimento, eccedenza, alleato, concentrazione e annullamento senza alterare la sincronizzazione dei PF. |
 | MG5 | Invocazione ed Evocazione. Verificare aree con alleati, danni ripetuti, spostamenti ed evocati. |
 | MG6 | Ammaliamento e Illusione. Verificare bersagli, reazioni e conclusione degli stati. |
 | MG7 | Negromanzia e Trasmutazione. Verificare limiti per turno, creature e portatore della pietra. |

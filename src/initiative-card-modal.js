@@ -168,7 +168,7 @@ import { NIGHT_STEPS, BALM, ORDER_DEMAND, orderSave, GRAVE_SOUL, GRAVE_EYES, FOR
 import { currentInitiativeTurnKey } from "./turnBoundaryCore.js";
 import { faithfulTrigger } from "./druidFaithful.js";
 import { BLAZING_REVIVAL, revivalParent, CAUTERIZING_FLAMES, FIRE_SPIRIT, FULL_OF_STARS, COSMIC_OMEN, STARRY, INFEST, SPREAD, FAITHFUL_SUMMONS, GUARDIAN_SPIRIT, UNICORN_SPIRIT, MIGHTY_SUMMONER, SPIRIT_TOTEM, DREAM_WALKER, dreamScrying, HIDDEN_PATHS, NATURAL_RECOVERY, SUMMER_BALM, STAR_MAP, THOUSAND_FORMS, wildForm } from "./druidOptions.js";
-import { ARCANE_RECOVERY, PORTENT, portentSpent } from "./wizardOptions.js";
+import { ARCANE_RECOVERY, ARCANE_WARD, PORTENT, portentSpent } from "./wizardOptions.js";
 import { unearthlyRecovery, empoweredHealing } from "./sorcererDivine.js";
 import { CAVALCADE, cavalcadeOffer, TRANCE, tranceOffer, BASTION, bastionOptions, BALANCE, IMPLOSION, implosionOffer, REVELATION, revelationBenefits, TELEPATHIC_SPEECH, WIND_SOUL, STORM_HEART, stormHeartNote, TEMPEST_FLIGHT, UMBRAL_FORM, SHADOW_WALK, SHADOW_HOUND, GRAVE_STRENGTH, BEND_LUCK, EMPOWERED_HEALING, FAVORED, UNEARTHLY_RECOVERY, MAGICAL_GUIDANCE, DIVINE_WINGS, DRAGON_WINGS, DRAGON_PRESENCE, ANCESTOR, AFFINITY, ancestryTypes, draconicElement } from "./sorcererOptions.js";
 import { sorcerySlotOptions } from "./sorcererFont.js";
@@ -4985,7 +4985,7 @@ function renderClassFeatures() {
           appendTrinketControls(item,profile,appendFeatureControl);
         } else if (isGM && feature.id===CONSULT) {
           for (const id of spiritSpells) appendFeatureControl(buildSpeciesSpellControls(consultation(feature,id),state));
-        } else if (isGM && !referenceOnly && ![DIAMOND,BOLT,BURST,SHIELD,COMPANION,WAR_PRIEST,GRAVE_SOUL].includes(feature.id)) {
+        } else if (isGM && !referenceOnly && ![DIAMOND,BOLT,BURST,SHIELD,COMPANION,WAR_PRIEST,GRAVE_SOUL,ARCANE_WARD].includes(feature.id)) {
           const adapter = String(feature.runtimeSupport?.adapter || "").trim();
           if (feature.id===DUPLICITY) {
             if (classFeatureResourceRemaining(feature,state)>0 &&
