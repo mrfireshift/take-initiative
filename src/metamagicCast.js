@@ -6,6 +6,7 @@ import { initiativeTurnCreatureId } from "./reactionTrackerCore.js";
 import { bossMetadataSnapshot } from "./bossActionExecutionCore.js";
 
 import { extendedSpellTurns, getSpellChoiceTiming, getSpellDurationTurns } from "./spells-srd.js";
+import { TWINNED, twinCost } from "./metamagicTwinned.js";
 import { distantRange } from "./metamagicRange.js";
 export const DISTANT="stregone-metamagia-incantesimo-distante";
 import { TRANSMUTABLE_TYPES, spellDamageTypes } from "./spellDamageDefenseCore.js";
@@ -67,6 +68,16 @@ export function metamagicOffers(caster,spell,state,session,targeting) {
       const context={...session?.castContext,slotLevel:session?.slotLevel,extendedSpell:false};
       const duration=getSpellChoiceTiming(spell,session?.variant,context)?.defaultTurns ?? getSpellDurationTurns(spell,context);
       if (!extendedSpellTurns(spell,duration,context)) continue;
+    } else if (id===TWINNED) {
+      const amount=twinCost(spell,session,targeting,card.characterBuild);
+      if (!amount) continue;
+      const [cost]=feature.resourceCosts;
+      const priced={...feature,resourceCosts:[{...cost,variable:false,amount}]};
+      if (!classFeatureResourceStatus(priced,card,meta.classFeatureState).ready) continue;
+      offers.push({id,amount,poolId:cost.poolId,
+        value:JSON.stringify([caster.id,spell.id,feature.id,currentInitiativeTurnKey(state),amount]),
+        label:"Raddoppiato · "+amount+(amount===1?" punto":" punti")+(feature.sourceFeatureId?" (Adepto)":"")});
+      continue;
     } else if (id===SUBTLE) {
       // Only the list before the parenthesized material description contains component codes.
       const codes = String(targeting?.components || spell.italianReference?.components || "").split("(")[0];
@@ -113,6 +124,11 @@ export function metamagicOffers(caster,spell,state,session,targeting) {
 export function metamagicSpend(caster,spell,state,session,choice,operationId,targeting) {
   const option=metamagicOffers(caster,spell,state,session,targeting).find(o=>o.value===choice);
   if (!option) throw new Error("Metamagia non più disponibile. Verifica turno, azione bonus e punti.");
+  if (option.id===TWINNED) {
+    const ids=session.targetIds || [];
+    if (ids.length!==2 || ids.some(id=>!id?.trim()) || ids[0].trim()===ids[1].trim())
+      throw new Error("Scegli due creature diverse per Incantesimo Raddoppiato.");
+  }
   if (option.id===CAREFUL || option.id===HEIGHTENED) {
     const ids=targeting?.savePicks || [];
     if (!ids.length || ids.length>option.limit || new Set(ids).size!==ids.length ||
@@ -128,6 +144,7 @@ export function metamagicSpend(caster,spell,state,session,choice,operationId,tar
   if (turn.turnKey) fields.pcAttackState={expected:bossMetadataSnapshot(meta,"pcAttackState"),
     value:{...meta.pcAttackState,version:1,monkTurn:{...turn,bonus:option.id,elderSpell:spell.id,immediate:false}}};
   const details=option.id===TRANSMUTED ? {transmutedType:option.transmutedType,spent:"1 punto · Trasmutato in "+damageTypeLabel(option.transmutedType)}
+    : option.id===TWINNED ? {twinned:true,spent:option.amount+(option.amount===1?" punto":" punti")+" · Raddoppiato"}
     : option.id===SUBTLE ? {spent:"1 punto · Celato"}
     : option.id===HEIGHTENED ? {spent:"3 punti · Intensificato"}
     : option.id===CAREFUL ? {spent:"1 punto · Preciso"}

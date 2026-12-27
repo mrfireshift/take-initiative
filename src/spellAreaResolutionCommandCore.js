@@ -10,6 +10,7 @@ import {
   getSpellAttackResolution,
   getSpellDefinition,
 } from "./spells-srd.js";
+import { pairedAttacks, twinnedSaveRule } from "./metamagicTwinned.js";
 import { getSpellSaveWorkflowRule } from "./spellSaveWorkflowRules.js";
 import {
   applyTargetingLimitState,
@@ -1640,7 +1641,11 @@ export function buildSpellAreaResolutionCommand(input = {}) {
     addError(errors, SPELL_AREA_RESOLUTION_ERROR_CODES.DUPLICATE_TARGETS);
   }
 
-  const workflowRule = isChainLightning ? null : getSpellSaveWorkflowRule(spellId);
+  const paired=sourceKind==="cast" && contract?.presentation?.targeting?.twinnedAttack===true;
+  const attacks=paired ? pairedAttacks(spellId,targetIds,sourceInput.twinAttacks) : null;
+  if (paired && !attacks) addError(errors,SPELL_AREA_RESOLUTION_ERROR_CODES.ATTACK_OUTCOME_REQUIRED);
+  const twinnedSave=sourceKind==="cast" && contract?.presentation?.targeting?.twinnedSave===true;
+  const workflowRule = isChainLightning ? null : twinnedSaveRule(getSpellSaveWorkflowRule(spellId),twinnedSave);
   const castResolutionRule = spell
     ? getSpellCastResolutionRule(spell)
     : null;
@@ -1986,6 +1991,7 @@ export function buildSpellAreaResolutionCommand(input = {}) {
       targetContexts,
       locked,
       spatialValidation,
+      ...(twinnedSave ? {twinnedSave:true} : {}),
       ignoreTargetLimit,
       ...(rangeOverrideIds.length ? { rangeOverrideIds } : {}),
       capacity: targetCapacity,
@@ -1996,6 +2002,7 @@ export function buildSpellAreaResolutionCommand(input = {}) {
       required: saveOutcomesRequired || attackRequired,
       byTarget: outcomes.byTarget,
       ...(attackOutcome ? { attack: attackOutcome } : {}),
+      ...(attacks ? {attacks} : {}),
       ...(placement.rule?.zonePolicy?.initialSave
         ? { save: serializable(spellZoneInitialSaveForChoice(placement.rule, choiceValue)) }
         : {}),

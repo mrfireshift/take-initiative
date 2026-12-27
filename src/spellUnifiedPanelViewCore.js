@@ -466,6 +466,15 @@ function hpPreviewFor(
   damageInputVisible = true,
   life = null,
 ) {
+  if (session?.twinAttacks) {
+    const previews=candidates.filter(c=>c.selected).map(c=>{
+      const row=session.twinAttacks[c.key];
+      return hpPreviewFor(presentation,{...session,twinAttacks:null,attackOutcome:row?.outcome,
+        hpValues:{damage:row?.outcome==="miss"?0:row?.damage}},[c],outcomeMode,spellId,true,life);
+    });
+    return {visible:true,mode:QUICK_HP_MODES.DAMAGE,label:"Anteprima danno",
+      valid:previews.length===2 && previews.every(p=>p.valid),targets:previews.flatMap(p=>p.targets)};
+  }
   const inputs = presentation?.inputs || {};
   const isHealing = inputs.healing?.visible === true;
   // Magic Missile: no damage input, the damage of each dart is written on its target.
@@ -1302,6 +1311,10 @@ export function buildUnifiedPanelViewModel({
       outcomeOptions,
     placementCandidateIds,
   );
+  if (session?.twinAttacks) for (const candidate of allCandidates) {
+    const value=session.twinAttacks[candidate.key]?.outcome;
+    candidate.outcome=value ? {value,label:outcomeOptions.find(o=>o.value===value)?.label} : null;
+  }
   const normalizedTargetFilters = targetFilterModel(allCandidates, targetFilters);
   const filteredCandidates = allCandidates.filter((candidate) => spellTargetMatchesFilters(
     candidate,
@@ -1364,6 +1377,16 @@ export function buildUnifiedPanelViewModel({
     damageInputVisible,
     life,
   );
+  if (session?.twinAttacks) {
+    effectFields.length=0;
+    for(const [index,id] of selectedTargetIds.entries()) {
+      const row=session.twinAttacks[id];
+      if (!["hit","critical"].includes(row?.outcome)) continue;
+      const name=allCandidates.find(c=>c.key===id)?.label || "Bersaglio "+(index+1);
+      effectFields.push({id:"twin"+index,type:"number",min:0,label:name+(row.outcome==="critical"?" · Critico":" · Danno"),
+        value:row.damage??"",invalid:row.damage!=null && (!Number.isSafeInteger(row.damage)||row.damage<0)});
+    }
+  }
   const healingField=effectFields.find(f=>f.id==="healing");
   const grave=healingField && graveHealing(casterCandidate?.mortality,contract?.spell?.id,session?.slotLevel,
     allCandidates.filter(c=>selectedTargetIds.includes(c.key)));

@@ -58,7 +58,14 @@ L’audit iniziale con `node scripts/audit-class2014.mjs stregone` segnala 35 ve
 | ST3f | Completato | Preciso per i tiri salvezza al lancio. |
 | ST3g | Completato | Intensificato per il primo tiro salvezza al lancio. |
 | ST3h | Completato | Celato e percezione del lancio. |
-| ST3i e seguenti | Aperto | Raddoppiato, Mirato, Potenziato e verifica delle console. |
+| ST3i | Completato | Raddoppiato per benefici su una creatura. |
+| ST3i2 | Completato | Raddoppiato con tiri salvezza indipendenti. |
+| ST3i3 | Completato | Raddoppiato per cure, stabilizzazione e rimozione di effetti. |
+| ST3i4 | Completato | Raddoppiato per gli attacchi diretti. |
+| ST3i5 | Completato | Raddoppiato per i lanci registrati. |
+| ST3i6 | Completato | Raddoppiato per le Parole del Potere e gli effetti su una creatura. |
+| ST3i7 | Completato | Metamorfosi con due forme indipendenti. |
+| ST3i8 e seguenti | Aperto | Incantesimi con attacco e salvezza o con effetti collegati, Mirato, Potenziato e verifica delle console. |
 | ST4 | Aperto | Discendenza Draconica. |
 | ST5 | Aperto | Magia Selvaggia e tabella degli esiti. |
 | ST6 | Aperto | Anima Divina. |
@@ -230,3 +237,47 @@ La [regola del 2014](https://www.dndbeyond.com/sources/dnd/basic-rules-2014/clas
 Il [Sage Advice Compendium 2014](https://www.dndbeyond.com/sources/dnd/sac/sage-advice-compendium) distingue un lancio privo di componenti da uno che mantiene la componente materiale. Celato rimuove V e S. Se manca M, il pannello non propone le reazioni alla percezione del lancio, conservando Ladro di Incantesimi e le reazioni al danno. Nessuna modifica alle condizioni e agli effetti già applicati.
 
 [Prove di Celato](../../test/sorcererSubtle.test.js) e [reazioni](../../test/reactionPrompt.test.js) incluse nei 1.660 test mirati superati. Una prova saltata per assenza dei testi privati. Verificate le componenti su 477 incantesimi. Riuscite entrambe le build. VTT 19/19 prima e 21/21 dopo per ciascuna delle due prove con incantatori avversari. Controincantesimo scompare per Inaridire e rimane per Disintegrazione. Verificati slot, punto e Annulla.
+
+## ST3i · Incantesimo Raddoppiato sui benefici
+
+Per i [requisiti del 2014](https://www.dndbeyond.com/sources/dnd/basic-rules-2014/classes#Metamagic) e i casi dubbi del [Sage Advice Compendium](https://www.dndbeyond.com/sources/dnd/sac/sage-advice-compendium) il solo limite numerico non basta. Primo gruppo di 30 incantesimi su una creatura, esclusi gli effetti che permettono anche oggetti o altri bersagli. Il costo segue lo slot effettivo, con un punto per i trucchetti. Il limite passa a due soltanto per il lancio selezionato. Nessuna deroga permanente. La conferma richiede due creature diverse, un’unica spesa e una sola concentrazione.
+
+[Prove di Raddoppiato](../../test/sorcererTwinned.test.js) con controlli su Adepto, costo, cambio di livello e capienza. 1.663 test mirati superati e una prova saltata per assenza dei testi privati. Riuscite entrambe le build. VTT 21/21 prima e 24/24 dopo. La prima prova ha rivelato una scrittura su uno stato immutabile del pannello. Corretta con una copia locale. Eroismo al 1° su Bruno e Clara per 10 round con un punto e uno slot. Annulla ripristina i costi ed entrambi i bersagli.
+
+## ST3i2 · Incantesimo Raddoppiato con tiri salvezza
+
+Il pannello estende la scelta a 34 incantesimi con salvezza. Ciascun bersaglio conserva il suo esito, le difese e la distanza dal lanciatore. Nel lancio al livello base non si applica il vincolo di prossimità tra creature previsto da alcuni incantesimi per lo slot superiore. Il limite di due vale anche durante la risoluzione e la verifica sulla scena. Il normale controllo sul massimo non viene aggirato.
+
+[Prove di Raddoppiato](../../test/sorcererTwinned.test.js) con bersagli distanti, terzo bersaglio, gittata, livelli superiori ed esiti opposti. 1.665 test mirati superati, una prova saltata per assenza dei testi privati. Riuscite entrambe le build. VTT 21/21 prima e 26/26 dopo. Blocca Persone al 2° livello su Bruno e Clara oltre 9 m tra loro. Solo Clara resta paralizzata. Una concentrazione, due punti e uno slot. Annulla ripristina lo stato di tutte e tre le creature.
+
+## ST3i3 · Cure con Incantesimo Raddoppiato
+
+Otto incantesimi aggiuntivi. Cura Ferite e Parola Guaritrice conservano il tiro del tavolo, limitando la cura ai PF mancanti di ciascun destinatario. Guarigione, Parola del Potere Guarire, Salvare i Morenti e Rigenerazione seguono i flussi esistenti. Ristorare Inferiore e Superiore conservano separatamente l’effetto scelto per ciascuna creatura. La scelta non si estende alle cure di massa e a Trasferimento di Vita.
+
+[Prove di Raddoppiato](../../test/sorcererTwinned.test.js) incluse nei 1.711 test mirati superati. Una prova saltata per assenza dei testi privati. Riuscite entrambe le build. VTT 21/21 prima e 24/24 dopo. Cura Ferite da 6 PF porta Bruno da 9 a 15 e Clara da 18 a 20. Un punto, uno slot e un unico Annulla per i costi e le due cure.
+
+## ST3i4 · Due attacchi distinti
+
+Dardo Tracciante, Tocco Gelido e Raggio di Gelo usano due attacchi quando si sceglie Raddoppiato. Il pannello chiede i danni solo dei colpi a segno. Le difese, le reazioni, il critico e gli effetti sul colpo sono individuali. La Cronologia distingue il mancato e i danni dei due attacchi. Un solo lancio e un solo Annulla anche con due mancati. Le [descrizioni 2014](https://www.dndbeyond.com/sources/dnd/basic-rules-2014/spells) e il [Sage Advice Compendium](https://www.dndbeyond.com/sources/dnd/sac/sage-advice-compendium) guidano la selezione. [Freccia Acida](https://roll20.net/compendium/dnd5e/Acid%20Arrow) ammette un bersaglio generico, perciò resta tra i casi rimessi al DM.
+
+[Prove di attacco](../../test/sorcererTwinnedAttacks.test.js) incluse nei 1.749 test mirati superati. Una prova saltata per assenza dei testi privati. Riuscite entrambe le build. VTT 23/23 prima, 28/28 con un colpo e un mancato, 30/30 con un colpo e un critico. Schivata Prodigiosa offerta a Clara, 6 e 8 danni distinti, vantaggio sul prossimo attacco solo contro chi è stato colpito. Verificati costi e Annulla.
+
+## ST3i5 · Lanci registrati con Raddoppiato
+
+Dieci incantesimi risolti al tavolo possono registrare entrambe le creature e spendere i punti insieme al lancio. Deflagrazione Occulta è disponibile soltanto prima del 5° livello complessivo. Il limite viene ricontrollato sul personaggio, anche se il pannello non conosce il numero di raggi. Dardo di Fuoco consente oggetti e Dardo di Caos può colpire altre creature. Restano esclusi.
+
+[Prove di Raddoppiato](../../test/sorcererTwinned.test.js) incluse nei 1.769 test mirati superati. Una prova saltata per assenza dei testi privati. Riuscite entrambe le build. VTT 19/19 prima e 22/22 dopo. Globo Cromatico registrato con Bruno e Clara, PF invariati, un punto e uno slot. Annulla ripristina entrambe le risorse.
+
+## ST3i6 · Soglie delle Parole del Potere
+
+Raddoppiato ammette altri nove incantesimi, incluse le Parole del Potere Uccidere, Stordire e Dolore. Con Stordire e Dolore il controllo precedente lasciava passare tutto il gruppo se almeno una creatura rientrava nella soglia. Ora si applicano le condizioni ai soli bersagli idonei. Se entrambe le creature superano il limite si registra comunque la spesa.
+
+[Prove di soglia](../../test/sorcererTwinnedThreshold.test.js) con riproduzione del difetto e verifica dopo la correzione. 1.800 test mirati superati e una prova saltata per assenza dei testi privati. Riuscite entrambe le build. VTT 20/20 prima e 23/23 dopo. Parola del Potere Stordire riguarda Clara a 150 PF e lascia Bruno a 151 PF senza effetti. Annulla toglie la condizione e restituisce lo slot di 8° e gli otto punti.
+
+## ST3i7 · Due forme con Metamorfosi
+
+Ogni bersaglio usa il proprio selettore di forma e i propri limiti. Una sola concentrazione mantiene entrambe le forme. Metamorfosi Pura consente anche oggetti e resta esclusa dalla proposta automatica.
+
+[Prova di integrazione delle forme](../../test/transformationHpIntegration.test.js) con ritorno ai PF originali alla fine della concentrazione. 1.902 test mirati superati e una prova saltata per assenza dei testi privati. Riuscite entrambe le build. VTT 21/21 prima e 25/25 dopo. Bruno diventa un lupo con 11 PF e Clara un orso con 34. Annulla ripristina rispettivamente 9 e 18 PF e restituisce lo slot e i quattro punti.
+
+Nel catalogo di 477 incantesimi, 95 identificativi sono ammessi dal controllo di Raddoppiato al livello base, compresa Deflagrazione Occulta per un personaggio sotto il 5° livello. La disponibilità in partita richiede anche il livello, le scelte e le risorse del personaggio. Restano da verificare i casi con attacco seguito da salvezza o collegamenti persistenti.

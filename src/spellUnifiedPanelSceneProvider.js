@@ -17,6 +17,7 @@ import {
   resolveChainLightningTargeting,
 } from "./chainLightningTargetingCore.js";
 import { resolveSpellSaveTargeting } from "./spellSaveTargetingCore.js";
+import { twinnedSaveRule } from "./metamagicTwinned.js";
 import { getSpellSaveWorkflowRule } from "./spellSaveWorkflowRules.js";
 import { currentInitiativeTurnKey } from "./turnBoundaryCore.js";
 import {
@@ -1116,8 +1117,8 @@ export async function validateSpellAreaSceneSpatial(
     });
     return { valid: result.valid, errors: [...result.errors] };
   }
-  const workflowRule = spell ? getSpellSaveWorkflowRule(spell.id) : null;
-  const spellSpatial = spell?.targeting?.spatial && typeof spell.targeting.spatial === "object"
+  const workflowRule = spell ? twinnedSaveRule(getSpellSaveWorkflowRule(spell.id),command?.targeting?.twinnedSave) : null;
+  const spellSpatial = !command?.targeting?.twinnedSave && spell?.targeting?.spatial && typeof spell.targeting.spatial === "object"
     ? spell.targeting.spatial
     : null;
   const targetingRule = workflowRule?.targeting?.spatial

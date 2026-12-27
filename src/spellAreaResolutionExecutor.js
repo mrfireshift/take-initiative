@@ -98,6 +98,7 @@ import { spellWrath } from "./clericWrath.js";
 import { graveHit, evasionFactor, evasionForItem, featResistanceBypassForItem } from "./damageDefensesCore.js";
 import { planStabilizeTarget, returnFromDeathCondition, STABILIZE_SPELL_ID_SET } from "./stabilizeSpellRules.js";
 import { spellEffectConditionOptions } from "./spellEffectCore.js";
+import { twinnedSaveRule } from "./metamagicTwinned.js";
 import {
   getSpellSaveWorkflowRule,
 } from "./spellSaveWorkflowRules.js";
@@ -1662,7 +1663,7 @@ async function buildPlan(command, runtime) {
   const targetContexts = command?.targeting?.targetContexts || {};
   const outcomeEntries = Object.entries(command?.outcomes?.byTarget || {});
   const outcomes = new Map(outcomeEntries);
-  const saveWorkflowRule = getSpellSaveWorkflowRule(spell.id);
+  const saveWorkflowRule = twinnedSaveRule(getSpellSaveWorkflowRule(spell.id),command?.targeting?.twinnedSave);
   // The outcome the panel records for the attack: with the choice alone, a miss still applied the effects of a hit.
   const attackResolution = getSpellAttackResolution(
     spell,
@@ -2075,7 +2076,8 @@ async function buildPlan(command, runtime) {
       : attackResolution?.effect
         ? [attackResolution.effect]
         : [];
-    if (attackEffects.length && targetIds.length) {
+    const hitTargets=command.outcomes?.attacks?.filter(a=>a.outcome!=="miss").map(a=>a.id) || targetIds;
+    if (attackEffects.length && hitTargets.length) {
       for (const effect of attackEffects) {
         const attackEffectOptions = spellEffectConditionOptions(
           effect,
@@ -2088,7 +2090,7 @@ async function buildPlan(command, runtime) {
         );
         effectOperations.push({
           type: "condition:add",
-          targetIds,
+          targetIds:hitTargets,
           conditionName: text(effect.label),
           options: {
             ...attackEffectOptions,
@@ -2101,7 +2103,7 @@ async function buildPlan(command, runtime) {
       }
       effectOperations.push({
         type: "condition:automate",
-        subjectIds: targetIds,
+        subjectIds: hitTargets,
       });
     }
     if (mobileAura && casterId && Array.isArray(spell.effects)) {
@@ -2630,57 +2632,71 @@ async function buildPlan(command, runtime) {
     }] };
   }
   const primary=!!spellCastPrimaryHit(spell.id);
-  const foeTarget=primary ? command.hp?.primaryTargetId || command.targeting?.primaryTargetId
-    : targetIds.length===1 ? targetIds[0] : "";
-  const hit=primary ? command.hp?.primaryAttackOutcome : attackResolution?.outcome;
-  // Direct spells collapse critical to hit for their on-hit effects. Check the original roll before applying damage.
-  const critical=primary ? hit==="critical" : attackResolution && command.outcomes?.attack==="critical";
-  if (critical && foeTarget && fungalCriticalGuard(liveById.get(foeTarget)))
-    return {valid:false,errors:[{code:"fungal-body",message:FUNGAL_HIT}]};
-  const foe=(attackResolution || primary) && foeTarget && !spell.concentration
-    ? await spellFoe({source:caster,target:liveById.get(foeTarget),state:stateMetadata?.[ID+"/state"],
-      command,primary,instanceId:spellInstanceId || command.commandId || runtime.operationId || crypto.randomUUID(),
-      appliedAt,ask:runtime.askFoe}) : null;
-  if (foe?.error) return {valid:false,errors:[{code:"ranger-foe-cancelled",message:foe.error}]};
-  if (foe) {
-    command=foe.command;
-    effectOperations.push(...foe.operations);
-    effectSubjectIds.push(casterId);
-  }
-  // Resolve only the immediate attack. A miss can still deal acid damage and Ice Knife has a separate save.
-  if (command.hp && foeTarget && (primary || attackResolution)) {
-    const wrath=await spellWrath(caster,liveById.get(foeTarget),hit,runtime.askOrderWrath);
-    if (wrath?.reason) return {valid:false,errors:[{code:"order-wrath",message:wrath.reason}]};
-    if (wrath) {
-      const hp=command.hp;
-      const bonus={type:"psychic",amount:wrath.amount};
-      const base=spellHpDamageParts(hp) || [{type:hp.damageTypes?.[0] || spellDamageTypes(spell.id)[0],amount:hp.amount}];
-      command={...command,hp:primary ? {...hp,orderPrimary:bonus} :
-        {...hp,parts:[...base,bonus],amount:Number(hp.amount)+wrath.amount}};
-      effectOperations.push(wrath.operation);
+  const prevented=[], entries=[], hitRetaliations=[];
+  let foe=null, returnedDamage=0;
+  const cast=command;
+  // Each attack has its own roll, defenses and on-hit features. The cast and
+  // its slot, point cost and undo are still a single transaction.
+  for (const strike of cast.outcomes?.attacks || [null]) {
+    if (strike?.outcome==="miss") continue;
+    if (strike) command={...cast,outcomes:{...cast.outcomes,attack:strike.outcome},
+      hp:{...cast.hp,amount:strike.damage,outcomeFactors:{[strike.id]:"full"}}};
+    const foeTarget=primary ? command.hp?.primaryTargetId || command.targeting?.primaryTargetId
+      : strike ? strike.id : targetIds.length===1 ? targetIds[0] : "";
+    const hit=primary ? command.hp?.primaryAttackOutcome : strike ? "hit" : attackResolution?.outcome;
+    // Direct spells collapse critical to hit for their on-hit effects. Check the original roll before applying damage.
+    const critical=primary ? hit==="critical" : attackResolution && command.outcomes?.attack==="critical";
+    if (critical && foeTarget && fungalCriticalGuard(liveById.get(foeTarget)))
+      return {valid:false,errors:[{code:"fungal-body",message:FUNGAL_HIT}]};
+    const bonusFoe=!foe && (attackResolution || primary) && foeTarget && !spell.concentration
+      ? await spellFoe({source:caster,target:liveById.get(foeTarget),state:stateMetadata?.[ID+"/state"],
+        command,primary,instanceId:spellInstanceId || command.commandId || runtime.operationId || crypto.randomUUID(),
+        appliedAt,ask:runtime.askFoe}) : null;
+    if (bonusFoe?.error) return {valid:false,errors:[{code:"ranger-foe-cancelled",message:bonusFoe.error}]};
+    if (bonusFoe) {
+      foe=bonusFoe;
+      command=foe.command;
+      effectOperations.push(...foe.operations);
+      effectSubjectIds.push(casterId);
     }
-    const spent=graveHit(caster,liveById.get(foeTarget),META_KEY,hit);
-    if (spent.length) {
-      command={...command,hp:{...command.hp,graveTarget:foeTarget,gravePrimary:primary}};
-      effectOperations.push(...spent);
+    // Resolve only the immediate attack. A miss can still deal acid damage and Ice Knife has a separate save.
+    if (command.hp && foeTarget && (primary || attackResolution)) {
+      const wrath=await spellWrath(caster,liveById.get(foeTarget),hit,runtime.askOrderWrath);
+      if (wrath?.reason) return {valid:false,errors:[{code:"order-wrath",message:wrath.reason}]};
+      if (wrath) {
+        const hp=command.hp;
+        const bonus={type:"psychic",amount:wrath.amount};
+        const base=spellHpDamageParts(hp) || [{type:hp.damageTypes?.[0] || spellDamageTypes(spell.id)[0],amount:hp.amount}];
+        command={...command,hp:primary ? {...hp,orderPrimary:bonus} :
+          {...hp,parts:[...base,bonus],amount:Number(hp.amount)+wrath.amount}};
+        effectOperations.push(wrath.operation);
+      }
+      const spent=graveHit(caster,liveById.get(foeTarget),META_KEY,hit);
+      if (spent.length) {
+        command={...command,hp:{...command.hp,graveTarget:foeTarget,gravePrimary:primary}};
+        effectOperations.push(...spent);
+      }
     }
+    const changes = hpEntries({
+      command,prevented,
+      allItems,
+      items: strike ? teleportHPItems.filter(item=>item.id===strike.id) : teleportHPItems,
+      spell,
+      prismaticSprayPlan: resolution.prismaticSpray,
+    });
+    // Ice Knife: only the direct hit can return damage. The explosion is a separate save.
+    entries.push(...changes);
+    const directHit=changes.find(e=>e.item.id===foeTarget);
+    const returned=emissaryReturn(directHit?.item,caster,primary?command.hp?.primaryAttackOutcome:attackResolution?.outcome,
+      primary?directHit?.change?.primaryRequested:directHit?.change?.requested);
+    if (returned) hitRetaliations.push(returned);
+    if (returned?.damage && !returned.manual) returnedDamage+=returned.damage;
   }
-  const prevented=[];
-  const entries = hpEntries({
-    command,prevented,
-    allItems,
-    items: teleportHPItems,
-    spell,
-    prismaticSprayPlan: resolution.prismaticSpray,
-  });
-  // Ice Knife: only the direct hit can return damage. The explosion is a separate save.
-  const directHit=entries.find(e=>e.item.id===foeTarget);
-  const returned=emissaryReturn(directHit?.item,caster,primary?command.hp?.primaryAttackOutcome:attackResolution?.outcome,
-    primary?directHit?.change?.primaryRequested:directHit?.change?.requested);
-  if (returned?.damage && !returned.manual) {
+  if (cast.outcomes?.attacks) command=cast;
+  if (returnedDamage) {
     const meta=itemMeta(caster);
     const prior=entries.find(e=>e.item.id===caster.id);
-    const change=calculateQuickHPChange({value:(prior?.change.requested || 0)+returned.damage,
+    const change=calculateQuickHPChange({value:(prior?.change.requested || 0)+returnedDamage,
       hp:meta.hp,hpMax:meta.hpMax,tempHp:meta.tempHp,deathSaveDamage:takesDeathSaveDamage(meta)});
     if (prior) prior.change={...prior.change,...change};
     else entries.push({item:caster,outcome:"",change});
@@ -2997,7 +3013,7 @@ async function buildPlan(command, runtime) {
     // command wrote their maximum itself.
     ...(warPatch ? {warPatch} : {}),
     ...(foe?{favoredFoe:foe.record,foeChecks:foe.turnChecks}:{}),
-    ...(returned?{hitRetaliations:[returned]}:{}),
+    ...(hitRetaliations.length?{hitRetaliations}:{}),
     ...(exclusions?{redemptionExclusions:true}:{}),
     coordinatedMetadataPatches: [
       ...(exclusions?[exclusions]:[]),
@@ -3078,7 +3094,8 @@ export function spellAreaCausality(plan) {
     ...(plan?.ids || []),
     ...(teleportRule && plan?.caster?.id ? [plan.caster.id] : []),
   ]);
-  const outcomeMap = command?.outcomes?.byTarget || {};
+  const attacks=command?.outcomes?.attacks;
+  const outcomeMap = attacks ? Object.fromEntries(attacks.map(a=>[a.id,a.outcome])) : command?.outcomes?.byTarget || {};
   const hpMode = text(command?.hp?.mode);
   const rawAmount = Number(command?.hp?.amount);
   const hasRawDamage = hpMode === QUICK_HP_MODES.DAMAGE && Number.isFinite(rawAmount);
@@ -3090,7 +3107,7 @@ export function spellAreaCausality(plan) {
     // CAP-TEMP, lotto T3e: no damage and no HP for an undead under Negative Energy Flood: its temporary hit points are
     // in the History's own record (payload.tempHp).
     if (change?.mode === QUICK_HP_MODES.TEMP) return { id, ...(item?.name ? { name: item.name } : {}), outcome: "undead" };
-    const factor = change?.factor !== undefined
+    const factor = attacks && outcome==="miss" ? 0 : change?.factor !== undefined
       ? causalDamageFactor(change.factor)
       : hasRawDamage
         ? causalDamageFactor(command?.hp?.outcomeFactors?.[id] || (
@@ -3100,7 +3117,7 @@ export function spellAreaCausality(plan) {
     const requestedDamage = change?.requested !== undefined
       ? Number(change.requested)
       : hasRawDamage && factor !== undefined
-        ? Math.floor(Math.max(0, rawAmount) * factor)
+        ? Math.floor(Math.max(0, attacks ? attacks.find(a=>a.id===id)?.damage ?? 0 : rawAmount) * factor)
         : undefined;
     const meta = itemMeta(item);
     const appliedHpDelta = change?.delta !== undefined
@@ -3159,7 +3176,7 @@ export function spellAreaCausality(plan) {
     || ["dismiss", "end", "break", "trigger", "extend"].includes(plan?.concentrationAction)
     ? plan?.concentrationAction
     : undefined;
-  const attackOutcome = text(command?.outcomes?.attack);
+  const attackOutcome = attacks ? "" : text(command?.outcomes?.attack);
   const primaryTargetId = text(
     command?.targeting?.primaryTargetId || command?.hp?.primaryTargetId,
   );
@@ -3204,7 +3221,7 @@ export function spellAreaCausality(plan) {
         },
       }
       : {}),
-    damageRoll: hasRawDamage ? Math.max(0, Math.floor(rawAmount)) : undefined,
+    damageRoll: hasRawDamage && !attacks ? Math.max(0, Math.floor(rawAmount)) : undefined,
     concentrationAction,
     concentrationInstanceId: plan?.spellInstanceId,
     zone,

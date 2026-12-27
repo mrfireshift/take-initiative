@@ -2806,7 +2806,8 @@ export async function executeSpellApplication({
   // Above the threshold the spell has no effect: the cast is spent and recorded, and the panel says why.
   if (spellHpCeiling(spell?.id) !== null) {
     const liveTargets = await OBR.scene.items.getItems(uniqueIds(targetIds)).catch(() => []);
-    if (liveTargets.length && liveTargets.every((item) => spellHpCeilingRefuses(spell.id, item))) {
+    const refused=new Set(liveTargets.filter(item=>spellHpCeilingRefuses(spell.id,item)).map(item=>item.id));
+    if (liveTargets.length && refused.size===liveTargets.length) {
       const recorded = await executeSpellCastRecord({
         spell,
         enteredName,
@@ -2826,6 +2827,8 @@ export async function executeSpellApplication({
       const names = liveTargets.map((item) => String(item?.name || "")).filter(Boolean).join(", ");
       return Object.assign(recorded, { notes: [`Nessun effetto: ${names || "il bersaglio"} ha più di ${spellHpCeiling(spell.id)} PF`] });
     }
+    // A twinned spell can affect one creature even when the other is above the ceiling.
+    if (refused.size) targetIds=targetIds.filter(id=>!refused.has(id));
   }
   const matchedVisualSceneEpoch = Number.isInteger(visualSceneEpoch)
     ? visualSceneEpoch

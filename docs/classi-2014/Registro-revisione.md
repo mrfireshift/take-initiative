@@ -22,7 +22,7 @@ Confrontare il catalogo con PHB 2014, Xanathar e Tasha distinguendo opzioni, ver
 | Bardo | [BD0–BD10](Completamento-Bardo.md) conclusi. Sette collegi, 49 voci e 140 profili verificati. |
 | Chierico | [CH0–CH10](Completamento-Chierico.md) conclusi. Dodici domini, 82 voci e 240 profili verificati. Variante privata del Santuario verificata a parte. |
 | Druido | [DR0–DR10](Completamento-Druido.md) conclusi. Sette circoli, 59 voci e 140 profili verificati. |
-| Stregone | [ST0–ST3h](Completamento-Stregone.md) conclusi. Segue Raddoppiato. |
+| Stregone | [ST0–ST3i7](Completamento-Stregone.md) conclusi. Seguono gli effetti collegati e i lanci con attacco e salvezza. |
 | Mago | Verificare libro, scuole, Portento e Recupero Arcano. |
 
 Le righe indicano da dove partire. Per ciascuna classe estendere il controllo a tutti i suoi privilegi e sottoclassi.
@@ -206,5 +206,6 @@ Le righe indicano da dove partire. Per ciascuna classe estendere il controllo a 
 
 - **Stregone, ST3b** · Adepto di Metamagia assegna punti vincolati alla Metamagia. La decisione D14 separa le riserve e lega le opzioni alla loro fonte. In alternativa si potrebbe consentire di integrare una spesa con i punti dell’altra fonte. Per ora si raccomanda di conservare D14, che evita una scelta aggiuntiva a ogni lancio e preserva i profili esistenti. Resta al tavolo la ripartizione delle spese miste, compreso Intensificato che da solo costa più dei due punti del talento.
 - **Stregone · Celato** · Quando un lancio non ha componenti, l’effetto visibile può comunque svelarlo. Tra chiedere ogni volta al DM e distinguere il lancio dall’effetto, raccomando la seconda via. Resta disponibile la risposta al danno, mentre le reazioni che richiedono di percepire il lancio non interrompono la risoluzione. Eventuali indizi eccezionali restano al tavolo.
+- **Stregone · Raddoppiato** · Il limite di un bersaglio nel pannello non esclude che il testo permetta oggetti, ulteriori attacchi o altri bersagli nel corso della durata. Tra offrire la scelta in tutti questi casi e seguire i criteri restrittivi del Sage Advice, raccomando i secondi. Il DM può risolvere le eccezioni al tavolo con il consumo manuale esistente. Nessuna domanda aggiuntiva a ogni lancio.
 - **Fonti** · Distinguere le regole controllate dai testi integrali delle espansioni ancora da confrontare. Riunire qui solo le differenze che cambiano una decisione al tavolo.
 - **Monaco, M4** · Gli attacchi a distanza importati in precedenza possono conservare solo il segno di magia, comune a incantesimi e armi magiche. Per i casi ambigui il GM può ignorare l’avviso. Una nuova importazione con codice di attacco esplicito distingue le due origini. Verificare a fine revisione se serve anche un selettore manuale per i vecchi profili.

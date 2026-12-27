@@ -359,6 +359,7 @@ export function buildSpellUnifiedAreaCommand({
     ignoreTargetLimit: session?.ignoreTargetLimit === true,
     rangeOverrideIds: session?.rangeOverrideIds || [],
     attackOutcome: session?.attackOutcome || "",
+    twinAttacks: session?.twinAttacks,
     targetLocked: locked,
     placement,
     hp: hpInput(contract, session),

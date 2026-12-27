@@ -514,8 +514,10 @@ test("W5e, G38: il riposo breve parte dai PF del druido, anche senza PF recupera
 // so it ends with the caster's concentration, and the coordinator swaps the hit points (W5).
 const OGRE_FORM = { name: "Ogre", type: "giant", cr: "2", size: "large", hitPoints: { average: 59, formula: "7d10+21" },
   armorClass: 11, speeds: { walk: 12 }, actions: [] };
-async function castForm(spellId, slotLevel, targetIds, forms, { outcomes, status = "applied" } = {}) {
-  const contract = buildSpellUnifiedPanelContract({ spellId, phase: "cast", castContext: { slotLevel } });
+import {twinContract} from "../src/metamagicTwinned.js";
+async function castForm(spellId, slotLevel, targetIds, forms, { outcomes, status = "applied", twinned=false } = {}) {
+  const base = buildSpellUnifiedPanelContract({ spellId, phase: "cast", castContext: { slotLevel } });
+  const contract = twinned ? twinContract(base) : base;
   const command = buildSpellAreaResolutionCommand({
     contract, spellId, phase: "cast", casterId: CASTER, slotLevel, targetIds,
     ...(outcomes ? { outcomes } : {}),
@@ -540,6 +542,19 @@ async function castForm(spellId, slotLevel, targetIds, forms, { outcomes, status
   return result;
 }
 const spellPill = (id, label) => instances(id).find((entry) => entry.condition === label && entry.active !== false);
+
+test("ST3i7 · Metamorfosi conserva due riserve originali sotto una sola concentrazione", async()=>{
+  await resetScene([token(CASTER,30,30),token("wolf",9,18),token("bear",16,29)]);
+  await castForm("polymorph",4,["wolf","bear"],{wolf:WOLF,bear:BEAR},
+    {twinned:true,outcomes:{wolf:"failed",bear:"failed"}});
+  assert.deepEqual([hpOf("wolf"),hpOf("bear")],[[11,11],[34,34]]);
+  assert.equal(Object.keys(meta(CASTER)[CONCENTRATION_KEY]).length,1);
+  assert.deepEqual(spellPill("wolf","Metamorfosi").mechanics.transformation.stash,{hp:9,hpMax:18});
+  assert.deepEqual(spellPill("bear","Metamorfosi").mechanics.transformation.stash,{hp:16,hpMax:29});
+  await run([{type:"concentration:break",casterIds:[CASTER]}],"Concentrazione",[CASTER,"wolf","bear"]);
+  assert.deepEqual([hpOf("wolf"),hpOf("bear")],[[9,18],[16,29]]);
+  assert.ok(!spellPill("wolf","Metamorfosi") && !spellPill("bear","Metamorfosi"));
+});
 
 test("W7b: Metamorfosi su un orco ostile che fallisce: lupo 11/11, i suoi PF sulla pill; finita la concentrazione torna 30/30", async () => {
   await resetScene([token(CASTER, 30, 30), token("orc", 30, 30, { attitude: "enemy" })]);
