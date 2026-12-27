@@ -14,6 +14,7 @@ import { ABILITY_MODIFIERS_FIELD, abilityModifier, proficiencyBonusForLevel, tot
 import { FEATS_FIELD, sanitizeFeats } from "./featCatalog.js";
 import { deepFeature, DEEP_IRON, IRON_MIND, gloomFeature } from "./rangerGloom.js";
 import { COURT, SAMURAI, SAMURAI_SKILL } from "./classProgression.js";
+import { RESILIENCE } from "./sorcererOptions.js";
 import { MONSTER_PROFILE_FIELD } from "./monsterProfileCore.js";
 
 export const PRIMAL_CHAMPION="barbaro-campione-primordiale";
@@ -57,6 +58,20 @@ export function strengthCheckNote(profile) {
 
 export function sanitizeBarbarianEquipment(value) {
   return ["bare","shield","armor","heavy"].includes(value) ? value : "";
+}
+
+// Alternative base AC only. The table confirms no armor when equipment is unknown.
+// The sheet already stores final AC and the token owns the final hit point maximum.
+export function draconicAC(profile) {
+  const classes=profile?.characterBuild ?? [];
+  if (!classes.some(c=>c.classId==="stregone" && c.subclassId==="stregone-discendenza-draconica" && c.level>=1)
+      || profile[MONSTER_PROFILE_FIELD] || (profile.classFeaturesConfigured && !profile.enabledClassFeatureIds?.includes(RESILIENCE))) return null;
+  const barbarian=classes.some(c=>c.classId==="barbaro" || c.subclassId==="chierico-dominio-della-forgia") && profile.barbarianEquipment;
+  const monk=classes.some(c=>c.classId==="monaco") && profile.monkEquipment;
+  const dex=abilityModifier(profile.abilityModifiers,"dex");
+  if (dex===null || monk==="armor" || ["heavy","armor"].includes(barbarian)) return null;
+  const ac=13+dex+(barbarian==="shield" || monk==="shield" ? 2 : 0);
+  return Number(profile.armorClass)>=ac ? null : ac;
 }
 
 export function barbarianAC(profile) {

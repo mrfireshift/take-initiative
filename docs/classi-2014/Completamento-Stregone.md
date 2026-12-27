@@ -84,7 +84,8 @@ L’audit iniziale con `node scripts/audit-class2014.mjs stregone` segnala 35 ve
 | ST4b | Completato | Affinità Elementale nella console degli attacchi. |
 | ST4c | Completato | Affinità sul tiro fisico del pannello Incantesimi. |
 | ST4c2 | Completato | Dadi dei trucchetti calcolati sul livello complessivo. |
-| ST4d e seguenti | Aperto | Resilienza, Ali e Presenza. |
+| ST4d | Completato | Resilienza Draconica, CA alternativa e PF del token. |
+| ST4e e seguenti | Aperto | Ali e Presenza. |
 | ST5 | Aperto | Magia Selvaggia e tabella degli esiti. |
 | ST6 | Aperto | Anima Divina. |
 | ST7 | Aperto | Magia delle Ombre. |
@@ -423,3 +424,9 @@ L’indicazione facoltativa accanto alla formula usa il tipo di danno dopo Trasm
 La formula dei trucchetti con danni crescenti nel pannello Incantesimi usa la progressione della console attacchi, sul livello complessivo del lanciatore. Se il livello è ignoto rimane la progressione scritta. Il totale inserito e il calcolo dei PF restano invariati. [Prove delle soglie](../../test/sorcererAffinityPanel.test.js) al 5°, 11° e 17° livello, anche dopo Trasmutato, e del livello mancante.
 
 825 test mirati superati ed entrambe le build riuscite. VTT 24/24 prima e 25/25 dopo. Su Stregone 6/Mago 14 la formula di Morsa del Gelo trasmutata in fuoco passa da 1d6 a 4d6, con lo stesso bonus facoltativo di Carisma. Il tiro totale di 10 produce gli stessi PF in anteprima e alla conferma. Annulla ripristina i PF e il punto.
+
+## ST4d · Resilienza Draconica
+
+Secondo [PHB 2014](https://www.dndbeyond.com/sources/dnd/basic-rules-2014/classes#DraconicBloodline) e [Sage Advice](https://www.dndbeyond.com/sources/dnd/sac/sage-advice-compendium) la CA senza armatura è un’alternativa alle altre formule. Nelle statistiche si può applicare 13 + Des, con lo scudo se già dichiarato. Nessuna proposta se manca Des, se è dichiarata un’armatura o se la CA presente è almeno pari. La scelta resta al tavolo quando l’equipaggiamento è ignoto. I PF massimi comprendono 1 PF per livello da Stregone. La scheda non conosce il massimo precedente a questo beneficio. I PG conservano il totale sul token.
+
+[Prove di CA e importazione](../../test/sorcererResilience.test.js), 789 test mirati superati ed entrambe le build riuscite. VTT 17/17 prima e 18/18 dopo. Stregone 6/Mago 14 con Des +3 da CA 13 a 16 dopo conferma, PF 18/20 invariati. Nessun comando per lo Stregone con CA 17 e il Ladro/Mago.

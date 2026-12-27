@@ -38,7 +38,7 @@ import {
   speciesDisplayName, speciesOptionMissing, supernaturalGiftDisplayName,
 } from "./speciesTraitCore.js";
 import { ABILITY_KEYS, ABILITY_MODIFIERS_FIELD, proficiencyBonusForLevel, totalCharacterLevel, abilityModifier, sanitizeAbilityModifiers, hasAbilityModifiers, weaponAttackBonusSuggestion } from "./abilityModifiersCore.js";
-import { PRIMAL_CHAMPION, barbarianScoreView, OTHER_BONUSES_FIELD, derivedCharacterStats, barbarianAC, monkStats, sanitizeOtherBonuses } from "./characterDerivedStatsCore.js";
+import { PRIMAL_CHAMPION, barbarianScoreView, OTHER_BONUSES_FIELD, derivedCharacterStats, barbarianAC, draconicAC, monkStats, sanitizeOtherBonuses } from "./characterDerivedStatsCore.js";
 import { SENSE_RANGES, SENSES_CARD_FIELD, sanitizeSensesCorrection } from "./tokenSensesCorrectionCore.js";
 import {
   MAX_QUICK_ACTIONS,
@@ -8460,6 +8460,13 @@ function syncDerivedStats() {
   syncMonkTraining();
   const profile=draftStyleProfile();
   syncBarbarianTraining(profile);
+  const dragon=draftMonsterProfile ? null : draconicAC({...profile,abilityModifiers:{dex:$("ability-dex")?.value},
+    armorClass:$("armorClassInput").value,monkEquipment:$("monkEquipment").value,barbarianEquipment:$("barbarianEquipment").value});
+  $("draconicDefense").hidden=dragon===null;
+  if (dragon!==null) {
+    $("draconicAC").textContent="Resilienza Draconica · Applica CA "+dragon+" senza armatura";
+    $("draconicAC").onclick=()=>{ $("armorClassInput").value=dragon; $("draconicDefense").hidden=true; };
+  }
   syncExpertise();
   $("styleDefense").hidden=!!draftMonsterProfile || !fightingStyles(profile).has("difesa");
   const ac=defenseAC(profile,$("styleBaseAC").value);
