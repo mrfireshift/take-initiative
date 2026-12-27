@@ -1,3 +1,4 @@
+import { fungalCriticalGuard, FUNGAL_HIT } from "./druidFungalBody.js";
 import { bondHint } from "./clericPeace.js";
 import { wrathOnHit } from "./clericWrath.js";
 import { lifeDomain } from "./clericHealing.js";
@@ -773,7 +774,11 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     if (surprise.checked && view && !view.alert) {
       draft.assassin={actionId:presentation.action.id,targetId:draft.targetId,turnKey:view.turnKey,
         spellId:draft.spellId || "",original:draft.outcome,save:""};
-      draft.outcome="critical";
+      if (fungalCriticalGuard(targetById(draft.targetId))) {
+        draft.assassin.negated=true;
+        draft.outcome="hit";
+        setStatus(FUNGAL_HIT,"ok");
+      } else draft.outcome="critical";
     } else if (draft.assassin) {
       draft.outcome=draft.assassin.negated?"hit":draft.assassin.original;
       delete draft.assassin;
@@ -4211,7 +4216,9 @@ export function bootPcAttack(documentRef=document,overrides={}) {
           delete draft.foeSlayer;delete draft.missVisual;
           if(natural)natural.value="";
         }
+        const normal=cloud && outcome==="critical" && fungalCriticalGuard(targetById(draft.targetId));
         draft.outcome=misdirect || tide?"":cloud?(outcome==="critical"?"critical":""):"hit";
+        if(normal) draft.outcome="hit";
         draft.ignored=[];draft.reapplied=[];
         draft.damageReactions=[];
         if(draft.focus)draft.focus.target=draft.targetId;
@@ -4224,7 +4231,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
           setStatus("Fuorviare · reazione spesa. Risolvi il tiro contro la creatura che dava copertura.","ok");return;
         }
         if (cloud) {
-          setStatus("Runa delle Nuvole · usa lo stesso tiro contro la CA del nuovo bersaglio.","ok");return;
+          setStatus(normal ? FUNGAL_HIT : "Runa delle Nuvole · usa lo stesso tiro contro la CA del nuovo bersaglio.","ok");return;
         }
         setStatus("Deviazione · spesi 1 ki e reazione. Registra il colpo sul nuovo bersaglio.","ok");return;
       }
@@ -4510,8 +4517,10 @@ export function bootPcAttack(documentRef=document,overrides={}) {
         if(outcome!==draft.outcome) delete draft.assassin;
         if(outcome==="critical") delete draft.focus;
         if(outcome!=="hit" && !draft.assassin) delete draft.stroke;
-        draft.outcome=outcome;
+        const normal=outcome==="critical" && fungalCriticalGuard(targetById(draft.targetId));
+        draft.outcome=normal?"hit":outcome;
         renderOutcomes();renderDamage();updateWoven();updateRiders();updateActivations();renderState();focusDamage();
+        if (normal) setStatus(FUNGAL_HIT,"ok");
       });
       return button;
     }));
@@ -4796,6 +4805,8 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     damageReactionsBox.replaceChildren(...(lines.length?[node("span","Reazioni al danno","damage-reactions-caption")]:[]),...lines);
   }
   function renderState() {
+    if (status.textContent===FUNGAL_HIT && (draft?.outcome!=="hit" || !fungalCriticalGuard(targetById(draft.targetId))))
+      setStatus("");
     renderCharge();
     renderFoe();
     renderSlayer();

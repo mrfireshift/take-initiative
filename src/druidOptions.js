@@ -3,6 +3,7 @@ export const WILD_COMPANION="druido-compagno-selvatico";
 export const WILD_SHAPE="druido-forma-selvatica";
 export const THOUSAND_FORMS="druido-circolo-della-luna-mille-forme";
 export const NATURAL_RECOVERY="druido-circolo-della-terra-recupero-naturale";
+export const FUNGAL_BODY="druido-circolo-delle-spore-corpo-fungino";
 export const NATURE_WARD="druido-circolo-della-terra-interdizione-della-natura";
 
 export function hasNatureWard(card) {
@@ -76,6 +77,9 @@ export function summerBalmError(card,dice,total) {
 }
 
 export function druidFeature(feature) {
+  if (feature.id===FUNGAL_BODY) return {...feature,passiveMechanics:{...feature.passiveMechanics,
+    conditionImmunities:["Accecato","Assordato","Spaventato","Avvelenato"]},
+    description:"Sei immune alle condizioni Accecato, Assordato, Spaventato e Avvelenato. Se non sei incapacitato, un colpo critico contro di te diventa un colpo normale."};
   if (feature.id==="druido-circolo-dei-sogni-focolare-della-luce-lunare-e-dellombra") return {...feature,
     description:"All’inizio di un riposo breve o lungo puoi toccare il centro di una sfera invisibile di 9 m di raggio. Al suo interno tu e gli alleati avete +5 a Furtività e Percezione e la luce delle fiamme libere non si vede da fuori. La copertura totale blocca la sfera. Termina a fine riposo o quando ne esci."};
   if (feature.id==="druido-circolo-del-pastore-lingua-dei-boschi") return {...feature,

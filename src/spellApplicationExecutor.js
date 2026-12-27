@@ -54,6 +54,7 @@ import {
   spellDamagePartsDefenses,
   spellDamageTypes,
 } from "./spellDamageDefenseCore.js";
+import { fungalCriticalGuard, FUNGAL_HIT } from "./druidFungalBody.js";
 import { spellWrath } from "./clericWrath.js";
 import { graveHit, evasionForItem, featResistanceBypassForItem } from "./damageDefensesCore.js";
 import { applyUnicorn, askUnicorn } from "./druidUnicorn.js";
@@ -766,6 +767,7 @@ async function buildPreparedInitialDamageMutation({
   const unconsciousRemovals = [];
   const targets = [];
   const currentHpById = new Map();
+  if (attackOutcome==="critical" && items.some(fungalCriticalGuard)) throw new Error(FUNGAL_HIT);
   const hitRetaliations=[];
 
   for (const targetId of ids) {
@@ -2116,6 +2118,9 @@ export async function executeSpellActiveResolution({
         ...(directHitEntry ? [{ ...directHitEntry, directHit: true }] : []),
       ];
       const currentHpById = new Map();
+      // Check the whole sequence before prompting for any extra damage on its first hit.
+      if (resolutionEntries.some(entry => (entry.directHit || action?.resolutionKind==="single-attack")
+        && entry.attackOutcome==="critical" && fungalCriticalGuard(byId.get(entry.targetId)))) throw new Error(FUNGAL_HIT);
       const consumed=new Set(),wrathSpent=new Set();
       for (const entry of resolutionEntries) {
         const targetId = entry.targetId;

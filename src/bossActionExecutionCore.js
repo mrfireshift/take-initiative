@@ -344,6 +344,7 @@ export function bossGrappleBlocker(action, targetId, grappledIds = []) {
   return "";
 }
 
+import { fungalCriticalGuard, FUNGAL_HIT } from "./druidFungalBody.js";
 import { wrathDamage } from "./clericWrath.js";
 import { whisperEnds } from "./bardWhispers.js";
 export function buildBossActionMutation({
@@ -362,6 +363,7 @@ export function buildBossActionMutation({
       || !["attack-damage","save-damage"].includes(execution?.kind))
     throw new Error("Questa capacità resta un riferimento manuale.");
   const attack = execution.kind === "attack-damage";
+  if (attack && outcome==="hit" && critical && fungalCriticalGuard(targetItem)) throw new Error(FUNGAL_HIT);
   if (attack && majestyAttempt(sourceItem,targetItem,turnState)?.blocked)
     throw new Error("Maestà Inviolabile. Cambia bersaglio o perdi l’attacco.");
   // Frostmaiden's Kiss and an attack with a chosen effect on a hit: their manual text is a follow-up, not a prerequisite.

@@ -33,6 +33,7 @@ import { PLANAR, PREY, HORIZON, SLAYER, distantMode, planarBond, markedDamage, p
 import { DREAD, STALKER, dreadMode, dreadDamage } from "./rangerGloom.js";
 import { hunterModes, multiKey, volleyPoint } from "./rangerMultiattack.js";
 import { hunterDefenseOperations } from "./rangerHunterDefense.js";
+import { fungalCriticalGuard, FUNGAL_HIT } from "./druidFungalBody.js";
 import { hasNatureWard, natureWardBlocks } from "./druidOptions.js";
 import { revisedCreatureType, revisedWeaponBonus } from "./rangerRevised.js";
 import { slayerPlan } from "./rangerSlayer.js";
@@ -1756,6 +1757,8 @@ export function pcAttackPreview({
   if (!resolved) return { ready: false, blocker: pcAttackAction(action)
     ? (attackMode ? "Freccia non disponibile per questo attacco." : pcAttackAction(action).source?.kind === "spell" ? "Scegli l'incantesimo." : "Scegli il trucchetto.")
     : "Azione di attacco non valida.", defenses: [], profileDefenses: {}, total: 0, hp: null };
+  if (outcome==="critical" && fungalCriticalGuard(targetItem))
+    return {ready:false,blocker:FUNGAL_HIT,defenses:[],profileDefenses:{},total:0,hp:null};
   // A leveled spell (lotto L4): the type picked, and the cast this registration opens or continues.
   const baseAttack = companionStrike(withPactMagic(pcAttackWithSpellType(resolved, spellCast?.damageType), sourceItem, turnState?.round),sourceItem);
   if (animalMulti(sourceItem?.metadata?.[META_KEY],baseAttack)) return {ready:false,blocker:"Il compagno UA perde Multiattacco.",defenses:[],profileDefenses:{},total:0,hp:null};
@@ -2038,6 +2041,7 @@ export function buildPcAttackMutation({
   if (!isBossActionCreature(sourceItem) || !isBossActionTargetItem(targetItem))
     throw new Error("Attaccante e bersaglio devono essere token creatura reali.");
   if (sourceItem.id === targetItem.id) throw new Error("L'attaccante non può essere anche il bersaglio.");
+  if (outcome==="critical" && fungalCriticalGuard(targetItem)) throw new Error(FUNGAL_HIT);
   if (!attackInstanceId || typeof attackInstanceId !== "string") throw new Error("Identità dell'attacco mancante.");
   if (!pcAttackAction(action)) throw new Error("Azione rapida di attacco non valida.");
   if (naturalAttack(action.id) && beastAttack(sourceItem,turnState?.round)?.id!==action.id)

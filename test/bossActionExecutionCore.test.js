@@ -20,6 +20,18 @@ execution:{kind:"save-damage",save:{ability:"str",dc:15},target:{mode:"single",m
 damage:[{id:"bludgeoning",formula:"2d8",average:9,type:"bludgeoning"},{id:"cold",formula:"2d8",average:9,type:"cold"}],success:"half"} };
 const plan = (overrides={}) => buildBossActionMutation({ profile,action:ice,sourceItem:source(),targetItem:target(),mode:"melee",outcome:"hit",componentAmounts:{slashing:18,cold:7},actionInstanceId:"action-one",...overrides });
 
+test("DR7c · Corpo Fungino protegge dai critici del mostro salvo incapacità",()=>{
+  const targetItem=target();
+  const meta=targetItem.metadata[META];
+  meta.initiativeCard={characterBuild:[{classId:"druido",level:14,subclassId:"druido-circolo-delle-spore"}]};
+  assert.throws(()=>plan({targetItem,critical:true}),/Corpo Fungino/);
+  const normal=plan({targetItem});
+  assert.equal(normal.change.afterHP,35);
+  assert.equal(normal.options.history.payload.causality.attack.outcome,"hit");
+  meta.conditions={instances:[{condition:"Stordito",active:true}]};
+  assert.equal(plan({targetItem,critical:true}).options.history.payload.causality.attack.outcome,"critical");
+});
+
 for(const mode of ["melee","ranged"]) test(`Icekiss ${mode}: separate typed components and one coordinated command`,()=>{
   const result = plan({mode});
   assert.equal(result.change.afterHP,35);

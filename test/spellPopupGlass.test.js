@@ -515,7 +515,8 @@ test("D4: no outcome records by itself: every attack goes through the button", (
   assert.match(activeController, /function isConsoleFlowAttack\(\) \{\s*return !isPreparedResolution\(\) && !isMultiAttack\(\)\s*&& payload\?\.action\?\.resolutionKind === "single-attack";\s*\}/);
   assert.doesNotMatch(activeController, /else void apply\(\)/);
   assert.doesNotMatch(activeController, /attack\?\.consoleFlow|until lot V10|L'esito registra subito|Scrivi il danno, poi/);
-  assert.match(activeController, /attackOutcome = button\.dataset\.attackOutcome;\s*attackDamageFocus = true;\s*clearRefusal\(\);\s*render\(\);/);
+  assert.match(activeController, /attackOutcome = chooseAttackOutcome\(button\.dataset\.attackOutcome, selectedAttackTarget\);\s*attackDamageFocus = true;\s*render\(\);/);
+  assert.match(activeController, /function chooseAttackOutcome\(value, targetId\) \{\s*clearRefusal\(\);\s*if \(value === "critical" && fungalCriticalGuard\([^\n]+\{\s*setStatus\(FUNGAL_HIT\);\s*return "hit";\s*\}\s*return value;\s*\}/);
   assert.match(activeController, /markOutcome\(button, outcome, outcome === attackOutcome\);[^]*?button\.disabled = !baseReady;/, "an outcome waits for the target, not for the damage");
 });
 
@@ -561,7 +562,7 @@ test("F10: a box drawn again keeps the cursor in the field being written", () =>
 
 test("F9: an attack refused stays in the bar until the GM changes it, in words", () => {
   assert.match(activeController, /const zoneGone = requiresZoneRoot && !rootReady;\s*\$\("status"\)\.textContent = zoneGone \? "La zona dell'incantesimo non è più disponibile\." : statusMessage;/);
-  assert.match(activeController, /function clearRefusal\(\) \{\s*if \(\$\("status"\)\.dataset\.kind === "error"\) setStatus\(""\);/);
+  assert.match(activeController, /function clearRefusal\(\) \{\s*if \(\$\("status"\)\.dataset\.kind === "error" \|\| statusMessage === FUNGAL_HIT\) setStatus\(""\);/);
   assert.match(activeController, /"target-out-of-range"\)\) return "Il bersaglio è fuori gittata: spostalo o scegline un altro\."/);
 });
 

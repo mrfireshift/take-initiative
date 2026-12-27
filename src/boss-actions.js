@@ -1,3 +1,4 @@
+import { fungalCriticalGuard, FUNGAL_HIT } from "./druidFungalBody.js";
 import { wrathDamage, wrathOnHit } from "./clericWrath.js";
 import { counterButton, counterTarget } from "./rangerCounter.js";
 import { greaterSaveNote } from "./rangerRevised.js";
@@ -1041,7 +1042,9 @@ export function bootBossActions(documentRef=document, overrides={}) {
         }
         chooseTarget(candidate.redirectId);
         draft.outcome=misdirect || tide || (cloud && outcome!=="critical")?"":"hit";
-        draft.critical=outcome==="critical";draft.ignoredDefenses={};draft.damageReactions=[];persistDraft();
+        const normal=outcome==="critical" && fungalCriticalGuard(targetById(draft.targetId));
+        draft.critical=outcome==="critical" && !normal;draft.ignoredDefenses={};draft.damageReactions=[];persistDraft();
+        if(normal) {renderDecisions();setStatus(FUNGAL_HIT,"ok");return;}
         if(tide) {
           renderDecisions();
           setStatus("Opporsi alla Marea · reazione spesa. Ripeti il tiro contro il nuovo bersaglio.","ok");return;
@@ -1599,7 +1602,13 @@ export function bootBossActions(documentRef=document, overrides={}) {
     }
     // Critico: the GM types the doubled dice; on a PC at 0 HP the hit is two death save failures.
     form.appendChild(segmented("boss-outcome","outcome",draft.kind==="attack-damage"?[["hit","Colpito"],["critical","Critico"],["miss","Mancato"]]:[["failed","Fallito"],["passed","Superato"]],outcomeChoice(),
-      value=>{draft.critical=value==="critical";draft.outcome=value==="critical"?"hit":value;lockDraft();renderTargetBox();renderDecisions();persistDraft();}));
+      value=>{
+        const normal=value==="critical" && fungalCriticalGuard(targetById(draft.targetId));
+        draft.critical=value==="critical" && !normal;
+        draft.outcome=value==="critical"?"hit":value;
+        lockDraft();renderTargetBox();renderDecisions();persistDraft();
+        if(normal) setStatus(FUNGAL_HIT,"ok");
+      }));
     if(draft.kind==="attack-damage" && execution.onHit) {
       const labels={pull:choice=>`Trascinare · ${choice.distance} ft`,grab:choice=>`Afferrare · CD ${choice.escapeDC}`};
       const pick=choiceGroup("boss-hit-rider","Sul colpo",execution.onHit.choices.map(choice=>[choice.id,labels[choice.id](choice)]),"hitRider",value=>{

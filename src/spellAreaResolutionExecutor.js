@@ -93,6 +93,7 @@ import {
   spellDamagePartsDefenses,
   spellDamageTypes,
 } from "./spellDamageDefenseCore.js";
+import { fungalCriticalGuard, FUNGAL_HIT } from "./druidFungalBody.js";
 import { spellWrath } from "./clericWrath.js";
 import { graveHit, evasionFactor, evasionForItem, featResistanceBypassForItem } from "./damageDefensesCore.js";
 import { planStabilizeTarget, returnFromDeathCondition, STABILIZE_SPELL_ID_SET } from "./stabilizeSpellRules.js";
@@ -2625,6 +2626,11 @@ async function buildPlan(command, runtime) {
   const primary=!!spellCastPrimaryHit(spell.id);
   const foeTarget=primary ? command.hp?.primaryTargetId || command.targeting?.primaryTargetId
     : targetIds.length===1 ? targetIds[0] : "";
+  const hit=primary ? command.hp?.primaryAttackOutcome : attackResolution?.outcome;
+  // Direct spells collapse critical to hit for their on-hit effects. Check the original roll before applying damage.
+  const critical=primary ? hit==="critical" : attackResolution && command.outcomes?.attack==="critical";
+  if (critical && foeTarget && fungalCriticalGuard(liveById.get(foeTarget)))
+    return {valid:false,errors:[{code:"fungal-body",message:FUNGAL_HIT}]};
   const foe=(attackResolution || primary) && foeTarget && !spell.concentration
     ? await spellFoe({source:caster,target:liveById.get(foeTarget),state:stateMetadata?.[ID+"/state"],
       command,primary,instanceId:spellInstanceId || command.commandId || runtime.operationId || crypto.randomUUID(),
@@ -2637,7 +2643,6 @@ async function buildPlan(command, runtime) {
   }
   // Resolve only the immediate attack. A miss can still deal acid damage and Ice Knife has a separate save.
   if (command.hp && foeTarget && (primary || attackResolution)) {
-    const hit=primary ? command.hp.primaryAttackOutcome : attackResolution.outcome;
     const wrath=await spellWrath(caster,liveById.get(foeTarget),hit,runtime.askOrderWrath);
     if (wrath?.reason) return {valid:false,errors:[{code:"order-wrath",message:wrath.reason}]};
     if (wrath) {

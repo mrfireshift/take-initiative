@@ -1,3 +1,4 @@
+import { fungalCriticalGuard, FUNGAL_HIT } from "./druidFungalBody.js";
 import OBR from "@owlbear-rodeo/sdk";
 import { canResumeCast, castResumeLabel, reactionTurn } from "./spellReactionResume.js";
 import { glyphControls } from "./glyphVisual.js";
@@ -1133,6 +1134,16 @@ export function bootSpellUnifiedPanel(
   };
 
   const patchSession = (patch, { clearFeedback = true } = {}) => {
+    if (patch?.attackOutcome === "critical" || (patch?.primaryTargetId && patch.attackOutcome === undefined
+      && state.session.attackOutcome === "critical")) {
+      const ids = patch.targetIds ?? state.session.targetIds;
+      const targetId = patch.primaryTargetId || state.session.primaryTargetId || (ids?.length === 1 ? ids[0] : "");
+      if (targetId && fungalCriticalGuard(state.casters.find(item => item.id === targetId))) {
+        patch = { ...patch, attackOutcome: "hit", feedback: { state: "info", message: FUNGAL_HIT },
+          commitState: { state: "idle" } };
+        clearFeedback = false;
+      }
+    }
     const normalizedPatch = automaticTargetContextFor(
       state.contract,
       patch?.targetIds === undefined ? state.session.targetIds : patch.targetIds,

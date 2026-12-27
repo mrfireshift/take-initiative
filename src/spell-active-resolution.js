@@ -1,3 +1,4 @@
+import { fungalCriticalGuard, FUNGAL_HIT } from "./druidFungalBody.js";
 import { counterButton, counterTarget } from "./rangerCounter.js";
 import { elderMagicNote } from "./paladinAncients.js";
 import { inCorona, coronaNote } from "./clericOptions.js";
@@ -1269,7 +1270,16 @@ function setStatus(message, stale = false, kind = "") {
 
 // A refusal speaks of the attack as it was: once the GM changes it, it says nothing more.
 function clearRefusal() {
-  if ($("status").dataset.kind === "error") setStatus("");
+  if ($("status").dataset.kind === "error" || statusMessage === FUNGAL_HIT) setStatus("");
+}
+
+function chooseAttackOutcome(value, targetId) {
+  clearRefusal();
+  if (value === "critical" && fungalCriticalGuard(sceneItems.find(item => item.id === targetId))) {
+    setStatus(FUNGAL_HIT);
+    return "hit";
+  }
+  return value;
 }
 
 // Beside the main button: what is still missing, or what it will register.
@@ -1918,6 +1928,7 @@ async function renderStorm() {
       rowSelect.value = entry.targetId;
       rowSelect.disabled = busy;
       rowSelect.addEventListener("change", (event) => {
+        clearRefusal();
         attackEntries[index] = { ...attackEntries[index], targetId: event.target.value };
         render();
       });
@@ -1931,7 +1942,7 @@ async function renderStorm() {
         button.disabled = busy || !entry.targetId || (requiresZoneRoot && !rootReady);
         button.addEventListener("click", (event) => {
           event.stopPropagation();
-          attackEntries[index] = { ...attackEntries[index], attackOutcome: value };
+          attackEntries[index] = { ...attackEntries[index], attackOutcome: chooseAttackOutcome(value, entry.targetId) };
           attackRowFocus = index;
           render();
         });
@@ -3507,9 +3518,8 @@ if (!payload) {
     button.addEventListener("click", (event) => {
       event.stopPropagation();
       if (busy) return;
-      directHitOutcome = button.dataset.directHitOutcome;
+      directHitOutcome = chooseAttackOutcome(button.dataset.directHitOutcome, currentAnchoredTargetId());
       directHitFocus = true;
-      clearRefusal();
       render();
     });
   }
@@ -3520,9 +3530,8 @@ if (!payload) {
   for (const button of document.querySelectorAll("[data-attack-outcome]")) {
     button.addEventListener("click", (event) => {
       event.stopPropagation();
-      attackOutcome = button.dataset.attackOutcome;
+      attackOutcome = chooseAttackOutcome(button.dataset.attackOutcome, selectedAttackTarget);
       attackDamageFocus = true;
-      clearRefusal();
       render();
     });
   }

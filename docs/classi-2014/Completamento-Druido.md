@@ -45,7 +45,16 @@ Il catalogo iniziale comprende 56 voci. Il PHB ne conta 27, otto di classe, quat
 | DR6f | Completato | Evocatore Possente. |
 | DR6f2 | Completato | Spirito Guardiano. |
 | DR6f3 | Completato | Evocazioni Fedeli. |
-| DR7 | Aperto | Spore. |
+| DR7a | Completato | Corpo Fungino e immunità alle condizioni. |
+| DR7b | Completato | Critici nella console Attacchi. |
+| DR7c | Completato | Critici nella console dei mostri. |
+| DR7d | Completato | Critici con incantesimi al lancio. |
+| DR7d2 | Completato | Incantesimi attivi e attacchi ripetuti. |
+| DR7e | Aperto | Entità Simbiotica, PF temporanei e durata. |
+| DR7f | Aperto | Danni necrotici degli attacchi in mischia. |
+| DR7g | Aperto | Alone di Spore. |
+| DR7h | Aperto | Diffusione di Spore. |
+| DR7i | Aperto | Infestazione Fungina. |
 | DR8 | Aperto | Stelle. |
 | DR9 | Aperto | Fiamma. |
 | DR10 | Aperto | Verifica finale, multiclasse, importazione e registro dei dubbi. |
@@ -193,3 +202,33 @@ Al termine del turno di un’evocazione collegata al Pastore di almeno 10° live
 A 0 PF o in caso di incapacità il Pastore dal 14° può attivare l’effetto fuori turno. Il DM verifica che l’incapacità sia involontaria e dispone le quattro bestie di GS 2 o inferiore entro 6 m. L’effetto consuma l’uso per riposo lungo e resta attivo per un’ora senza concentrazione, con congedo gratuito. Nessuna azione né slot impegnati.
 
 [Prove di innesco e durata](../../test/druidFaithful.test.js). Superate 749 prove mirate e le due build. Nel VTT 10 controlli prima e 15 dopo, compreso il confronto tra Pastore a 0 PF e Pastore in salute. La scheda multiclasse di controllo resta invariata.
+
+## DR7a · Corpo Fungino e condizioni
+
+Dal livello 14 di Druido delle Spore, il motore delle difese esclude Accecato, Assordato, Avvelenato e Spaventato anche durante l’incapacità. Le altre condizioni continuano ad applicarsi. La scheda non richiede comandi aggiuntivi.
+
+[Prove di immunità](../../test/druidFungalBody.test.js) con più bersagli, multiclasse, altro circolo e privilegio disabilitato. Superate 321 prove mirate e le due build. Nel VTT 16 controlli prima e 16 dopo. Con un solo clic su Accecato per entrambi i Druidi, ora riceve la condizione solo quello di 13° livello.
+
+## DR7b · Critici nella console Attacchi
+
+Se il bersaglio ha Corpo Fungino e non è incapacitato, la console propone i dadi di un colpo normale anche con Assassinare e quando la Runa delle Nuvole devia un critico. Il tiro salvezza fallito di Colpo Mortale raddoppia comunque il danno. Il controllo finale rifiuta una registrazione con dadi critici ormai non validi.
+
+[Prove di attacco](../../test/druidFungalCritical.test.js). Superate 1.111 prove mirate e le due build. Nel VTT 13 controlli prima e 15 dopo. Il passaggio dal Druido al Ladro ripristina i dadi del critico per il nuovo tiro e rimuove l’avviso di Corpo Fungino.
+
+## DR7c · Critici nella console dei mostri
+
+Per gli attacchi dei mostri il pulsante Critico torna a Colpito contro Corpo Fungino e mostra i dadi normali. Il controllo si ripete alla conferma e dopo una deviazione del colpo. L’incapacità rende di nuovo possibili i critici.
+
+[Prove di risoluzione](../../test/bossActionExecutionCore.test.js). Superate 430 prove mirate e le due build. Nel VTT 14 controlli prima e 15 dopo. Con Polar Ray su Alessia i dadi restano 3d6 per ciascun tipo, contro Clara il critico dà ancora 6d6.
+
+## DR7d · Critici al lancio degli incantesimi
+
+Contro Corpo Fungino il pannello al lancio converte Critico in Colpito sul bersaglio dell’attacco. La verifica alla conferma ferma una risoluzione non più valida prima di sottrarre PF o impegnare lo slot. Il tiro salvezza dell’esplosione di Coltello di Ghiaccio rimane separato dal colpo del frammento.
+
+[Prove di lancio](../../test/druidFungalCast.test.js), anche per Dardo Tracciante e l’incapacità. Superate 609 prove mirate e le due build. Nel VTT 13 controlli prima e 13 dopo. Con Alessia come bersaglio primario di Coltello di Ghiaccio il critico torna a Colpito e i dadi del frammento restano 1d10.
+
+## DR7d2 · Critici di incantesimi attivi e attacchi preparati
+
+La risoluzione di un attacco singolo, dei colpi ripetuti e del colpo diretto di una zona controlla il bersaglio di ciascun tiro. Un critico incompatibile con Corpo Fungino interrompe l’intera sequenza prima degli effetti del primo colpo. Una Punizione già preparata resta disponibile.
+
+[Prove di risoluzione](../../test/druidFungalCast.test.js) con Arma Spirituale, Lama del Disastro e Punizione Marchiante. Superate 402 prove mirate e le due build. Nel VTT 12 controlli prima e 13 dopo. Con Arma Spirituale la formula torna da 2d8 a 1d8 più modificatore e la conferma di 5 danni porta Alessia da 18 a 13 PF.
