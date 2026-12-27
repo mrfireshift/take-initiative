@@ -77,6 +77,16 @@ function spellLevel(spell, levelOf) {
   return Number.isInteger(catalog) && catalog >= 0 ? catalog : 0;
 }
 
+export function dispelSpells(item, levelOf) {
+  return spellsOn(item).map(spell => ({
+    instanceId: String(spell.instanceId).trim(),
+    name: String(spell.name || spell.spellId || "Incantesimo"),
+    level: spellLevel(spell, levelOf),
+  }));
+}
+
+export const dispelFieldId = spell => "dispel:" + encodeURIComponent(spell.instanceId);
+
 const empty = () => ({ removeInstanceIds: [], endSpells: [], keptSpells: [], healing: 0, exhaustionLevel: null, addConditions: [],
   note: "" });
 
@@ -219,20 +229,16 @@ export function planCleanseTarget({ spellId = "", item = null, slotLevel = null,
     return plan;
   }
   if (spellId === "dispel-magic") {
-    // 3rd level or lower ends; a higher slot ends the spells up to its level; the others need the check.
     const limit = Math.max(3, slot);
-    const passed = String(context?.dispelCheck || "").trim() === "passed";
-    for (const spell of spellsOn(item)) {
-      const level = spellLevel(spell, levelOf);
-      const entry = { instanceId: String(spell.instanceId).trim(), name: String(spell.name || spell.spellId || "Incantesimo"), level };
-      if (level <= limit || passed) plan.endSpells.push(entry);
-      else plan.keptSpells.push({ ...entry, dc: 10 + level });
+    // Older commands may carry one result for the whole target. Never mix that with individual checks.
+    const legacy = Object.keys(context || {}).some(key => key.startsWith("dispel:")) ? "" : context?.dispelCheck;
+    for (const entry of dispelSpells(item, levelOf)) {
+      if (entry.level <= limit || (context?.[dispelFieldId(entry)] || legacy) === "passed") plan.endSpells.push(entry);
+      else plan.keptSpells.push({ ...entry, dc: 10 + entry.level });
     }
     if (plan.keptSpells.length) {
       const kept = plan.keptSpells.map((spell) => `${spell.name} (CD ${spell.dc})`).join(", ");
-      plan.note = String(context?.dispelCheck || "").trim() === "failed"
-        ? `${item.name || "La creatura"}: restano ${kept}, la prova è fallita.`
-        : `${item.name || "La creatura"}: restano ${kept}; se la prova del caster riesce, terminali dal registro degli incantesimi attivi.`;
+      plan.note = `${item.name || "La creatura"}: restano ${kept}${legacy==="failed" ? ", la prova è fallita" : ""}.`;
     }
     return plan;
   }

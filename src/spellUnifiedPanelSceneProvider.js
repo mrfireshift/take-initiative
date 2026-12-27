@@ -1,3 +1,5 @@
+import { dispelSpells } from "./cleanseSpellRules.js";
+import { improvedAbjuration } from "./wizardOptions.js";
 import { bastionWard } from "./bastionDamage.js";
 import { SHADOW_HOUND } from "./sorcererOptions.js";
 import { ID } from "./constants.js";
@@ -445,6 +447,10 @@ async function getAllSpellTargetCandidates(obr, spellId = "") {
   const spirits=candidates.filter(item=>spiritStay(item.metadata?.[META_KEY]?.conditions)?.element==="orso");
   return candidates.map(item=>{
     const row=targetCandidate(item,dpi,spirits);
+    if (row && spellId==="dispel-magic") {
+      row.dispelSpells=dispelSpells(item,id=>getSpellDefinition(id)?.level);
+      row.improvedAbjuration=improvedAbjuration(item.metadata?.[META_KEY]?.initiativeCard);
+    }
     if (row && houndDistance) {
       const sources=houndCasters(item,hounds,houndDistance);
       if (sources.length) row.houndCasters=sources;

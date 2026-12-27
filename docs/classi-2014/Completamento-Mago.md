@@ -89,6 +89,16 @@ Il recupero è automatico con un’unica possibilità. Quando più livelli sono 
 
 La suite mirata supera 1.519 controlli. Entrambe le build sono riuscite. Nel VTT, 8 controlli prima e 10 dopo. Vedere Invisibilità lanciato al 3° restituisce lo slot di 1° scelto dal DM senza toccare quelli di 2°. Un solo Annulla sul tracker ripristina i livelli precedenti.
 
+## MG4a · Abiurazione Migliorata
+
+Dal 10° livello della [Scuola di Abiurazione](https://dnd5e.wikidot.com/wizard:abjuration), il bonus alle prove delle abiurazioni segue il livello complessivo del personaggio. Le due console lo indicano soltanto quando serve la prova. Il totale inserito in [Controincantesimo](https://www.dndbeyond.com/spells/2051-counterspell) comprende già la competenza.
+
+Per [Dissolvi Magie](https://www.dndbeyond.com/sources/dnd/basic-rules-2014/spells#DispelMagic), con qualsiasi classe, ogni incantesimo attivo sulla creatura fino al livello dello slot termina automaticamente. Per ognuno degli altri si sceglie separatamente l’esito del tiro fisico, con la CD calcolata in base al livello di lancio. Gli effetti ancora da risolvere restano attivi. Una risposta vale soltanto per l’istanza vista dal DM. Restano compatibili i comandi precedenti con un esito unico.
+
+[Prove di classe e pannello](../../test/wizardAbjuration.test.js) · [Esiti distinti](../../test/cleanseSpells.test.js) · [Annullamento](../../test/cleanseSpellsIntegration.test.js)
+
+Verifiche mirate superate in 1.685 casi. Entrambe le build riuscite. Nel VTT si passa da 7 controlli a 10. Un Abiuratore 10 / Guerriero 4 vede il bonus di +5. Sullo stesso bersaglio, con slot di 3°, 4° e 5° si passa da due prove a una e poi a nessuna. Controincantesimo con CD 15 fallisce con 14 e riesce con 15.
+
 ## Piano
 
 | Lotto | Consegna e criterio di verifica |
@@ -97,7 +107,7 @@ La suite mirata supera 1.519 controlli. Entrambe le build sono riuscite. Nel VTT
 | MG1 | Recupero Arcano verificato nella scheda e nel riposo di gruppo. Il contatore non si spende dalla console Attacchi. |
 | MG2 | Libro e rituali verificati in MG2a, Formule per Trucchetti in MG2b, Maestria e Incantesimi Personali in MG2c, compresi multiclasse, reazioni e riposi. |
 | MG3 | Portento, Portento Superiore e Terzo Occhio verificati in MG3a. Divinazione Esperta verificata in MG3b. |
-| MG4 | Abiurazione. Provare colpo assorbito, eccedenza, alleato, concentrazione e annullamento senza alterare la sincronizzazione dei PF. |
+| MG4 | Abiurazione Migliorata verificata in MG4a. Restano Interdizione Arcana e Proiettata, poi Resistenza agli Incantesimi. Provare assorbimento, eccedenza, alleato, concentrazione e annullamento senza alterare la sincronizzazione dei PF. |
 | MG5 | Invocazione ed Evocazione. Verificare aree con alleati, danni ripetuti, spostamenti ed evocati. |
 | MG6 | Ammaliamento e Illusione. Verificare bersagli, reazioni e conclusione degli stati. |
 | MG7 | Negromanzia e Trasmutazione. Verificare limiti per turno, creature e portatore della pietra. |

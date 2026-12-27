@@ -174,6 +174,17 @@ test("Dispel Magic ends the spells of 3rd level or lower on the creature; above,
     ];
     return item;
   };
+  const mixed = await plan(command("dispel-magic", { slotLevel:3, targetContexts:{target:{
+    "dispel:bless-up":"failed","dispel:hold":"passed",dispelCheck:"passed",
+  }}}),[target()]);
+  assert.deepEqual(endedSpells(mixed),["armor","haste","hold"]);
+  assert.match(mixed.notes[0],/Benedizione \(CD 14\)/);
+  assert.doesNotMatch(mixed.notes[0],/Blocca mostri/);
+  const replacement=target();
+  const spells=replacement.metadata[META_KEY]["com.thebigpicture.initiative/spells"];
+  spells.push({...spells.find(s=>s.instanceId==="hold"),instanceId:"new"});
+  const one=await plan(command("dispel-magic",{slotLevel:4,targetContexts:{target:{"dispel:hold":"passed"}}}),[replacement]);
+  assert.deepEqual(endedSpells(one),["armor","bless-up","haste","hold"]);
   const third = await plan(command("dispel-magic", { slotLevel: 3 }), [target()]);
   assert.deepEqual(endedSpells(third), ["armor", "haste"], "Bless cast at 4th and Hold Monster need the check; a zone it owns stays");
   assert.match(third.notes[0], /Benedizione \(CD 14\), Blocca mostri \(CD 15\)/u);

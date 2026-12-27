@@ -1,3 +1,4 @@
+import { dispelFieldId } from "./cleanseSpellRules.js";
 import { BOMBARDMENT_NOTE } from "./sorcererOptions.js";
 import { graveHealing, healingLabel, lifeCast, previewLifeCast } from "./clericHealing.js";
 import { warriorSpellIds } from "./zealot.js";
@@ -341,6 +342,7 @@ function normalizeTargetCandidates(
       tempHp: Math.max(0, Math.floor(Number(candidate?.tempHp) || 0)),
       sharedHpSourceId: asText(candidate?.sharedHpSourceId),
       ...(candidate?.magicMissileGuard ? { magicMissileGuard: clone(candidate.magicMissileGuard) } : {}),
+      ...(Array.isArray(candidate?.dispelSpells) ? {dispelSpells:candidate.dispelSpells} : {}),
       ...(candidate?.gravePrimary ? {gravePrimary:true} : {}),
       ...(candidate?.damageDefenses ? { damageDefenses: clone(candidate.damageDefenses) } : {}),
       ...(candidate?.evasion === true ? { evasion: true } : {}),
@@ -905,14 +907,22 @@ function massHealPreview(session, candidates = []) {
   };
 }
 
-function targetContextFields(presentation, session, selectedTargets = [], spellId = "") {
+function targetContextFields(presentation, session, selectedTargets = [], spellId = "", caster = null) {
   const workflow = presentation?.targeting?.workflow;
   const fields = Array.isArray(workflow?.context?.fields)
     ? workflow.context.fields
     : Array.isArray(presentation?.targeting?.context?.fields)
       ? presentation.targeting.context.fields
       : [];
-  const visibleFields = fields.filter((field) => (
+  // Dispel Magic has one target but potentially several independent physical checks.
+  const spells = spellId==="dispel-magic" ? selectedTargets[0]?.dispelSpells : null;
+  const dispel = Array.isArray(spells) ? fields.find(f=>f.id==="dispelCheck") : null;
+  const visibleFields = dispel ? spells
+    .filter(spell=>spell.level>Math.max(3,Number(session?.slotLevel)||3))
+    .map(spell=>({
+      ...dispel, id:dispelFieldId(spell), label:spell.name+" · CD "+(10+spell.level),
+      options:[{value:"",label:"Da risolvere"},...dispel.options],
+    })) : fields.filter((field) => (
     field?.automatic !== true && !field?.dependentOutcome
   ));
   const dependentOutcomeFields = fields.filter((field) => field?.dependentOutcome);
@@ -928,7 +938,8 @@ function targetContextFields(presentation, session, selectedTargets = [], spellI
   const massHeal = spellId === MASS_HEAL_SPELL_ID ? massHealPanelAllocation(session, selectedTargets) : null;
   return {
     visible: presentation?.inputs?.targetContext?.visible === true && visibleFields.length > 0,
-    label: darts ? "Dardi" : massHeal ? "PF da ripartire" : "Contesto bersaglio",
+    label: dispel ? "Prove"+(caster?.improvedAbjuration ? " · competenza +"+caster.improvedAbjuration : "")
+      : darts ? "Dardi" : massHeal ? "PF da ripartire" : "Contesto bersaglio",
     ...(darts ? { magicMissile: magicMissileDartsView(darts, selectedTargets) } : {}),
     ...(massHeal ? {
       summary: `${massHealAllocationText(massHeal)}${massHeal.error === "over" ? ` · oltre i ${massHeal.total}` : ""}`,
@@ -1805,6 +1816,7 @@ export function buildUnifiedPanelViewModel({
         session,
         allCandidates.filter((candidate) => candidate.selected),
         contract?.spell?.id,
+        casterCandidate,
       ),
     },
     placement: activeActionDelegatesResolution

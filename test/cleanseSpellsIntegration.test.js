@@ -363,6 +363,18 @@ test("Protection from Poison takes nothing off a creature that is not poisoned, 
   assert.equal(meta("ally")[SPELLS_KEY].length, 1);
 });
 
+test("MG4a · Dissolvi Magie distingue due lanci omonimi e Annulla ripristina le istanze giuste", async () => {
+  const effects=["a","b","c"].map((instanceId,i)=>({
+    instanceId, spellId:"aid", name:"Aiuto", casterId:CASTER, source:CASTER, castContext:{slotLevel:i+3},
+  }));
+  await resetScene([token(CASTER,60,60),token("hero",20,30,{[SPELLS_KEY]:effects})]);
+  const active=()=>meta("hero")[SPELLS_KEY].map(spell=>spell.instanceId).sort();
+  await castOn("dispel-magic", 3, "hero", {hero:{"dispel:b":"failed","dispel:c":"passed"}});
+  assert.deepEqual(active(),["b"]);
+  await undoLast();
+  assert.deepEqual(active(),["a","b","c"]);
+});
+
 test("Dispel Magic ends a concentration spell on its target only, the caster's concentration with it; Undo restores both", async () => {
   const bless = { instanceId: "bless-1", spellId: "bless", name: "Benedizione", conc: true, casterId: CASTER, source: CASTER };
   await resetScene([

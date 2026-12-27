@@ -811,7 +811,7 @@ export const SPELL_SAVE_WORKFLOW_RULES = Object.freeze({
     manualSaveAtTable: true,
     assumedOutcome: "failed",
   }),
-  // Spells above the limit need the caster's check (DC 10 + their level): one result for the creature.
+  // Spells above the limit need the caster's check (DC 10 + their level): one per active spell.
   "dispel-magic": workflowRule({
     spellId: "dispel-magic",
     ability: "con",

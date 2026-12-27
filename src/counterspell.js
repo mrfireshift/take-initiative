@@ -1,4 +1,5 @@
 import OBR from "@owlbear-rodeo/sdk";
+import { improvedAbjuration } from "./wizardOptions.js";
 import { askGame } from "./gameQuestion.js";
 import { reactionTurn } from "./spellReactionResume.js";
 import { ID } from "./constants.js";
@@ -91,6 +92,7 @@ function render() {
   const check = counterspellCheck({ slotLevel: slot?.level, spellLevel: level });
   const outcome = counterspellOutcome({ check, checkResult, checkTotal: $("checkTotal").value });
   $("checkBlock").hidden = !check.known || check.automatic;
+  const proficiency = improvedAbjuration(scene.caster?.metadata?.[META_KEY]?.initiativeCard);
   for (const button of document.querySelectorAll(".outcomes button")) {
     button.setAttribute("aria-pressed", String(button.dataset.result === checkResult));
   }
@@ -105,6 +107,7 @@ function render() {
     Object.assign(document.createElement("small"), {
       textContent: !check.known ? "Fino al livello dello slot è automatico."
         : check.automatic ? `Slot ${check.slotLevel}° ≥ ${level === 0 ? "trucchetto" : `${level}°`}: annullamento automatico.`
+          : proficiency ? `Includi la competenza (+${proficiency}) nel totale.`
           : `${level}° livello oltre lo slot ${check.slotLevel}°: serve la prova.`,
     }),
   );
