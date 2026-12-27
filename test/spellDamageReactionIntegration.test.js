@@ -421,6 +421,23 @@ test("CH9f · Legame Espansivo dimezza solo il danno trasferito di Palla di Fuoc
   assert.ok(!pills("dars").includes("Reazione usata"));
 });
 
+test("MG4b12 · Legame Protettivo usa il saldo dopo il colpo diretto, prima della resistenza",async()=>{
+  const domain="chierico-dominio-della-pace",pool="mago-interdizione-arcana-pf";
+  const guard={reactionId:"protective-bond",reactorId:"dars",reactorName:"Dars",featureId:domain+"-legame-protettivo",targetId:"vex"};
+  const member=id=>({attitude:"pc",conditions:{version:2,instances:[{id,sourceId:"vex",effectId:domain+"-legame-incoraggiante",
+    parentEffectId:"pace",type:"class-feature",condition:"Legame Incoraggiante",active:true,mechanics:{bondMeters:18,protectiveBond:true}}]}});
+  for (const [direct,initial,hp,after] of [[false,6,38,0],[true,24,37,0],[true,32,40,2]]) {
+    await resetScene([token(CASTER,30,30),token("vex",30,30,member("one")),
+      token("dars",40,40,{...member("two"),initiativeCard:{characterBuild:[{classId:"mago",subclassId:"mago-scuola-di-abiurazione",level:15}],abilityModifiers:{int:4}},
+        classFeatureState:{resources:{[pool]:{current:initial,maximum:34}}}})]);
+    await cast("fireball",3,{vex:"passed",...(direct?{dars:"failed"}:{})},{amount:20,damageReactions:[guard]});
+    const state=()=>[meta("vex").hp,meta("dars").hp,meta("dars").classFeatureState.resources[pool].current,pills("dars").includes("Reazione usata")];
+    assert.deepEqual(state(),[30,hp,after,true]);
+    await undoLast();
+    assert.deepEqual(state(),[30,40,initial,false]);
+  }
+});
+
 test("P7g · Palla di Fuoco sul Guardiano e sull’alleato, due danni distinti e un solo Annulla",async()=>{
   const subclassId="paladino-giuramento-di-redenzione";
   const guard={reactionId:"aura-of-guardian",reactorId:"dars",reactorName:"Dars",featureId:subclassId+"-aura-del-guardiano",targetId:"vex"};

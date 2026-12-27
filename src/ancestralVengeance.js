@@ -1,3 +1,5 @@
+import { priorWardBalances } from "./reactionHpCore.js";
+import { wardedBondParts } from "./wizardWardDamage.js";
 import { bondDamage } from "./damageReactionCore.js";
 import { abilityModifier } from "./abilityModifiersCore.js";
 import { hasEffectiveCondition } from "./conditionRulesCore.js";
@@ -100,7 +102,21 @@ export function appendGuardianDamage(plan,paladin,bond=null) {
   if (!record?.amount) throw new Error("Nessun danno da trasferire al Guardiano.");
   const meta=paladin.metadata?.[key];
   if (!Number.isFinite(meta?.hp) || !(meta.hpMax>0)) throw new Error("Verifica i PF del Guardiano.");
-  const amount=bond ? bondDamage(record,paladin,key,bond) : record.amount;
+  let amount=record.amount;
+  if (bond) {
+    const wards=priorWardBalances(plan.operations,new Map([[paladin.id,paladin]]));
+    const prior=wards.get(paladin.id);
+    const parts=wardedBondParts(record,paladin,wards);
+    amount=bondDamage(record,paladin,key,bond,false,parts);
+    const next=wards.get(paladin.id);
+    if (next && next!==prior) {
+      if (prior) {
+        const index=plan.operations.indexOf(prior.operation);
+        plan.operations[index]={...prior.operation,adjustment:{...prior.operation.adjustment,current:next.after}};
+      } else plan.operations.push(next.operation);
+      plan.options.targetIds=[...new Set([...plan.options.targetIds,paladin.id])];
+    }
+  }
   if (amount>0) appendForceDamage(plan,paladin,amount,plan.options.sourceId,"guardian:"+paladin.id,true);
 }
 

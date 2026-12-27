@@ -167,6 +167,32 @@ test("P7g · Aura del Guardiano protegge un’altra creatura entro 3 m, poi 9, a
   }
 });
 
+test("MG4b12 · Aura del Guardiano riceve solo l’eccedenza del protetto senza ridurla di nuovo",async()=>{
+  await setup(7);
+  const pool="mago-interdizione-arcana-pf";
+  for (const item of items) item.position={x:item.id==="p"?0:100,y:0};
+  for (const [id,current] of [["p",8],["a",3]]) {
+    meta(id).initiativeCard={characterBuild:[...(id==="p"?card(7).characterBuild:[]),
+      {classId:"mago",subclassId:"mago-scuola-di-abiurazione",level:9}],abilityModifiers:{int:4},
+      damageDefenses:{resistances:["piercing"]}};
+    meta(id).classFeatureState={resources:{[pool]:{current,maximum:22}}};
+  }
+  meta("b").initiativeCard={quickActions:[{id:"arrow",kind:"attack",targetMode:"selection",label:"Freccia",range:"ranged",
+    attackBonus:7,components:[{type:"piercing",formula:"1d8+4"}]}]};
+  await sdk.scene.setMetadata({[ID+"/state"]:{...turn,current:2}});
+  const {createPcAttackRuntime}=await import("../src/pcAttackExecution.js");
+  const runtime=createPcAttackRuntime({postDamage:async()=>[],refreshLabels:async()=>{},emitFeature:async()=>{}});
+  const {sceneIdentity}=await runtime.getPcAttackPresentation("b","arrow");
+  await runtime.executePcAttack({sourceId:"b",targetId:"a",actionId:"arrow",sceneIdentity,
+    attackInstanceId:"guardian-ward",outcome:"hit",componentAmounts:{c1:9},damageReactions:[guardian]});
+  const state=id=>[meta(id).hp,meta(id).classFeatureState.resources[pool].current];
+  assert.deepEqual(state("a"),[300,0]);
+  assert.deepEqual(state("p"),[297,8]);
+  await undo();
+  assert.deepEqual(state("a"),[300,3]);
+  assert.deepEqual(state("p"),[300,8]);
+});
+
 test("P7g · il Paladino prende il danno effettivo senza ridurlo di nuovo, Annulla restituisce PF e reazione",async()=>{
   await setup(7);
   for (const item of items) item.position={x:item.id==="p"?0:100,y:0};

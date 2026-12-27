@@ -50,6 +50,19 @@ export function wardedSpellHit(wards,item,damage,defense) {
   return {...damage,amount:componentDamageAfterDefense(result.inputs.spell,"full",defense)};
 }
 
+// The recipient of Protective Bond takes the original components. The caller
+// applies its own defenses (including Expansive Bond) to the remainder.
+export function wardedBondParts(record,protector,wards) {
+  const parts=record?.parts;
+  if (!parts) return parts;
+  const components=Object.keys(parts).map(id=>({id}));
+  const adjusted=wardedDamage(wards,protector,components,parts,"full",null);
+  if (!adjusted) return parts;
+  const absorbed=components.reduce((sum,{id})=>sum+parts[id]-adjusted.inputs[id],0);
+  record.wardAbsorbed=absorbed;
+  return adjusted.inputs;
+}
+
 export const wardOperations=wards=>Array.from(wards.values(),entry=>entry.operation);
 export const wardRecords=wards=>Array.from(wards,([id,entry])=>({
   id,amount:entry.absorbed,reactionId:"arcane-ward",reactorId:id,

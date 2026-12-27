@@ -1,5 +1,5 @@
 import { wardState, wardAdjustment } from "./wizardWard.js";
-import { wardOperations, wardRecords } from "./wizardWardDamage.js";
+import { wardOperations, wardRecords, wardedBondParts } from "./wizardWardDamage.js";
 import { emissaryReturn } from "./emissaryDamage.js";
 import { creatureKey, emissaryExclusions } from "./redemptionEmissary.js";
 import OBR from "@owlbear-rodeo/sdk";
@@ -699,7 +699,7 @@ function hpEntries({ command, wards = new Map(), items, allItems = items, spell,
 
 // The Paladin may already be in the area. Keep the protected target's saving throw and
 // effects there, and add an independent damage intent to the Paladin's own hit.
-async function transferGuardianDamage(entries,allItems,reactions) {
+async function transferGuardianDamage(entries,allItems,reactions,wards) {
   const transfers=(reactions || []).filter(damageTransfer);
   const distance=transfers.some(r=>r.reactionId==="protective-bond")
     ? await (await import("./reactionSceneContext.js")).loadReactionSceneGrid() : null;
@@ -716,7 +716,7 @@ async function transferGuardianDamage(entries,allItems,reactions) {
     if (reactionId==="protective-bond") {
       const link=sharedBond(item,allItems.find(i=>i.id===targetId),distance,true);
       if (!link) return "Verifica Legame Protettivo e distanza.";
-      amount=bondDamage(record,item,META_KEY,link,true);
+      amount=bondDamage(record,item,META_KEY,link,true,wardedBondParts(record,item,wards));
       if (!amount) continue;
     }
     const prior=entries.find(e=>e.item.id===reactorId);
@@ -2727,7 +2727,7 @@ async function buildPlan(command, runtime) {
     if (prior) prior.change={...prior.change,...change};
     else entries.push({item:caster,outcome:"",change});
   }
-  const guardianError=await transferGuardianDamage(entries,allItems,command?.hp?.damageReactions);
+  const guardianError=await transferGuardianDamage(entries,allItems,command?.hp?.damageReactions,wards);
   if (guardianError) return {valid:false,errors:[{code:"guardian-damage",message:guardianError}]};
   if (foe) warPatch=foe.turnPatch(entries,warPatch);
   // CAP-RELATION: Life Transference's two rows in place of a damage on the target: the caster's damage, the whole roll

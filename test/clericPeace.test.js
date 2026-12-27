@@ -76,6 +76,26 @@ test("CH9f · difese del protettore, resistenza senza raddoppio, reazione e Annu
   }
 });
 
+test("MG4b12 · la riserva è di chi protegge e precede la resistenza di Legame Espansivo",async()=>{
+  const pool="mago-interdizione-arcana-pf";
+  for(const [level,current,loss,after] of [[6,5,4,0],[17,5,2,0],[17,12,0,3]]) {
+    await prepare(level);
+    meta("a").initiativeCard={characterBuild:[{classId:"mago",subclassId:"mago-scuola-di-abiurazione",level:9}],abilityModifiers:{int:4}};
+    meta("a").classFeatureState={resources:{[pool]:{current,maximum:22}}};
+    const damaged=[];
+    const runtime=createPcAttackRuntime({postDamage:async({item})=>{damaged.push(item.id);return [];},refreshLabels:async()=>{},emitFeature:async()=>{}});
+    const {sceneIdentity}=await runtime.getPcAttackPresentation("b","arrow");
+    await runtime.executePcAttack({sourceId:"b",targetId:"c",actionId:"arrow",sceneIdentity,
+      attackInstanceId:"ward-"+level+"-"+current,outcome:"hit",componentAmounts:{c1:9},damageReactions:[protect]});
+    const state=()=>[meta("c").hp,meta("a").hp,meta("a").classFeatureState.resources[pool].current,
+      meta("a").conditions.instances.some(c=>c.condition==="Reazione usata")];
+    assert.deepEqual(state(),[300,300-loss,after,true]);
+    assert.deepEqual(damaged,loss?["a"]:[]);
+    await undo();
+    assert.deepEqual(state(),[300,300,current,false]);
+  }
+});
+
 test("CH9d · vicinanza fra membri, uso comune, riattivazione e Annulla",async()=>{
   await setup();
   const {instance}=await cast("a","b");

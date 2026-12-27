@@ -187,6 +187,14 @@ Il pannello degli incantesimi calcola i trasferimenti per i danni di propria com
 
 Superati 1.896 controlli mirati, 20 prove di integrazione dopo il caso del protetto completamente schermato ed entrambe le build. Nel VTT 18 verifiche prima e 23 dopo. Con 18 PF, 3 PF temporanei e 8 di Interdizione, per 13 danni al protetto il lanciatore rimane a 16 PF. Con 5 danni mantiene tutti i PF, inclusi quelli temporanei, e conserva 3 di Interdizione. Un solo Annulla ripristina entrambe le creature.
 
+## MG4b12 · Legame Protettivo e Aura del Guardiano
+
+Il [Legame Protettivo](https://d20hero.online/2014/subclasses/peace-domain/) del Dominio della Pace trasferisce il danno dopo il tiro salvezza del bersaglio. Si usano prima la riserva dell’eventuale Abiuratore che interviene e poi le sue difese, compresa la resistenza di Legame Espansivo. Se lo stesso incantesimo colpisce anche chi protegge, la parte diretta consuma la riserva per prima. L’assorbimento completo mantiene il costo della reazione e risparmia i PF del protettore. Il posizionamento resta quello previsto dal lotto CH9f.
+
+L’Aura del Guardiano mantiene il criterio di P7g. Il Paladino riceve il danno effettivo del protetto senza una seconda riduzione. Il caso multiclasse è riportato nel [registro](Registro-revisione.md).
+
+Prove della [console Attacchi](../../test/clericPeace.test.js), dell’[attacco misto del Boss](../../test/bossActionExecutionCore.test.js), di [Palla di Fuoco](../../test/spellDamageReactionIntegration.test.js) e del [Paladino multiclasse](../../test/paladinRedemption.test.js). Superati 3.032 controlli mirati e altre 50 verifiche dopo l’aggiunta dei casi Boss e Paladino. Entrambe le build riuscite. Nel VTT 12 verifiche prima e 12 dopo. Con 13 danni trasferiti, 5 di riserva e Legame Espansivo, Clara perde 4 PF. Bruno ne perde zero. Annulla restituisce PF, riserva e reazione.
+
 ## Piano
 
 | Lotto | Consegna e criterio di verifica |
@@ -195,7 +203,7 @@ Superati 1.896 controlli mirati, 20 prove di integrazione dopo il caso del prote
 | MG1 | Recupero Arcano verificato nella scheda e nel riposo di gruppo. Il contatore non si spende dalla console Attacchi. |
 | MG2 | Libro e rituali verificati in MG2a, Formule per Trucchetti in MG2b, Maestria e Incantesimi Personali in MG2c, compresi multiclasse, reazioni e riposi. |
 | MG3 | Portento, Portento Superiore e Terzo Occhio verificati in MG3a. Divinazione Esperta verificata in MG3b. |
-| MG4 | Abiurazione Migliorata verificata in MG4a. Creazione, ricarica e riposo verificati in MG4b. Assorbimento nella console Effetti verificato in MG4b2. Attacchi singoli e aree della console Attacchi verificati in MG4b3. Console Boss verificata in MG4b4. Dardo Incantato verificato in MG4b5. Danni ordinari del pannello verificati in MG4b6. Colpo ed esplosione verificati in MG4b7. Spruzzo Prismatico verificato in MG4b8. Muro Prismatico verificato in MG4b9. Attacchi ripetuti, azioni degli incantesimi attivi e punizioni verificati in MG4b10. Vincolo di Interdizione verificato in MG4b11. Restano le reazioni di trasferimento, gli effetti successivi, Interdizione Proiettata e Resistenza agli Incantesimi. Provare assorbimento, eccedenza, alleato, concentrazione e annullamento senza alterare la sincronizzazione dei PF. |
+| MG4 | Abiurazione Migliorata verificata in MG4a. Creazione, ricarica e riposo verificati in MG4b. Assorbimento nella console Effetti verificato in MG4b2. Attacchi singoli e aree della console Attacchi verificati in MG4b3. Console Boss verificata in MG4b4. Dardo Incantato verificato in MG4b5. Danni ordinari del pannello verificati in MG4b6. Colpo ed esplosione verificati in MG4b7. Spruzzo Prismatico verificato in MG4b8. Muro Prismatico verificato in MG4b9. Attacchi ripetuti, azioni degli incantesimi attivi e punizioni verificati in MG4b10. Vincolo di Interdizione verificato in MG4b11. Reazioni di trasferimento verificate in MG4b12. Restano i danni di ritorsione, gli effetti successivi, Interdizione Proiettata e Resistenza agli Incantesimi. Provare assorbimento, eccedenza, alleato, concentrazione e annullamento senza alterare la sincronizzazione dei PF. |
 | MG5 | Invocazione ed Evocazione. Verificare aree con alleati, danni ripetuti, spostamenti ed evocati. |
 | MG6 | Ammaliamento e Illusione. Verificare bersagli, reazioni e conclusione degli stati. |
 | MG7 | Negromanzia e Trasmutazione. Verificare limiti per turno, creature e portatore della pietra. |

@@ -40,6 +40,24 @@ test("MG4b4 · Interdizione prima della resistenza, nessun consumo se mancato",(
   assert.ok(!shielded.operations.some(op=>op.type==="hp:set"));
 });
 
+test("MG4b12 · Legame Protettivo su due tipi di danno del Boss, prima la riserva e poi le difese",async()=>{
+  const {appendGuardianDamage}=await import("../src/ancestralVengeance.js");
+  for (const [current,spent,loss] of [[5,5,2],[12,10,0]]) {
+    const item=target();
+    Object.assign(item.metadata[META],protectedWizard([],7));
+    const protector={...target(),id:"warder"};
+    Object.assign(protector.metadata[META],protectedWizard(["cold"],current));
+    const damageReactions=[{reactionId:"protective-bond",reactorId:"warder",targetId:item.id,
+      featureId:"chierico-dominio-della-pace-legame-protettivo",reactorName:"Mago"}];
+    const result=plan({targetItem:item,componentAmounts:{slashing:4,cold:6},damageReactions});
+    appendGuardianDamage(result,protector,{mechanics:{bondMeters:9}});
+    assert.deepEqual(balances(result),[["warder",current-spent]]);
+    assert.equal(result.options.history.payload.damageReactions.find(r=>r.reactionId==="protective-bond").transferred,loss);
+    assert.deepEqual(result.operations.flatMap(op=>op.type==="hp:set"?op.updates.map(u=>[u.itemId,u.hp]):[]),
+      loss?[["warder",60-loss]]:[]);
+  }
+});
+
 test("ST9h2 · il Bastione riduce un solo totale quando il mostro infligge due tipi di danno",()=>{
   const damageReactions=[{reactionId:"bastion-law",reactorId:"dars",targetId:"dars",amount:9,wardSource:"mage",wardParent:"law"}];
   const p=plan({damageReactions});

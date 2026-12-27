@@ -174,17 +174,18 @@ export function guardianDamage(records,targetId,amount,pieces=[]) {
   return 0;
 }
 
-export function bondDamage(record,protector,metaKey,link,spell=false) {
+export function bondDamage(record,protector,metaKey,link,spell=false,parts=record?.parts) {
   if (!link || !record?.parts || !Object.keys(record.parts).length) throw new Error("Verifica il Legame Protettivo.");
   const profile=damageDefensesForItem(protector,metaKey);
   const defenses=spell ? withSpellDamageResistance(profile,protector,metaKey) : profile;
-  const amount=Object.entries(record.parts).reduce((sum,[type,raw])=>{
+  const amount=Object.entries(parts).reduce((sum,[type,raw])=>{
     const own=damageDefenseFor(defenses,type);
     const defense=link.mechanics.bondMeters===18 ? defenseWithReactionResistance(own) : own;
     return sum+componentDamageAfterDefense(raw,"full",defense);
   },0);
   record.transferred=amount;
   record.text+=" · "+amount+" danni";
+  if (record.wardAbsorbed) record.text+=" · Interdizione −"+record.wardAbsorbed;
   return amount;
 }
 
