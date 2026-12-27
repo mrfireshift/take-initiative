@@ -46,6 +46,7 @@ import { getSpellDefinition } from "./spells-srd.js";
 import { activeTransformation } from "./transformationFormsCore.js";
 
 import { STORM_AURA, stormEnvironment, stormFuryRule } from "./stormHerald.js";
+import { sharedBond } from "./clericPeace.js";
 import { spiritDice } from "./ancestralGuardian.js";
 import { EAGLE_SPIRIT } from "./totemWarrior.js";
 const META_KEY = `${ID}/meta`;
@@ -257,6 +258,7 @@ function protectedTargets(entry, reactor, attacker, targets, distance) {
   if (entry.attackerRangeMeters !== null && entry.protects !== "other") {
     if (within(distance, reactor, attacker, entry.attackerRangeMeters) === false) return [];
   }
+  if (entry.id==="protective-bond") return targets.filter(t=>sharedBond(reactor,t,distance,true));
   if (entry.id==="aura-of-guardian") {
     const level=metaOf(reactor).initiativeCard?.characterBuild?.find(c=>c.classId==="paladino")?.level;
     return targets.filter(t=>t.id!==reactor.id && within(distance,reactor,t,level>=18?9:3)===true);
@@ -431,7 +433,7 @@ export function reactionCandidates(event, { items = [], state = null, options = 
         if (entry.skipIfActiveSpell && hasActiveSpell(reactor, entry.spellId)) continue;
         if (!reactionSpellAvailable(reactor, entry.spellId, entry.slotLevel || 1)) continue;
       } else if (entry.source === "class-feature") {
-        const feature = entry.id==="beast-tail"
+        const feature = entry.id==="protective-bond" ? {id:entry.featureIds[0]} : entry.id==="beast-tail"
           ? (beastChoice(metaOf(reactor),state?.round)==="coda" && !hasCondition(reactor,"Accecato")
             && within(distance,reactor,attacker,3)===true ? {id:TAIL}:null)
           : enabledReactionFeature(reactor, entry.featureIds);

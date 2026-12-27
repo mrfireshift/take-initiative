@@ -1,3 +1,4 @@
+import { bondDamage } from "./damageReactionCore.js";
 import { abilityModifier } from "./abilityModifiersCore.js";
 import { hasEffectiveCondition } from "./conditionRulesCore.js";
 import { EMISSARY } from "./paladinRedemption.js";
@@ -94,12 +95,13 @@ export function appendHitRetaliations(plan,attacker,hits,round) {
   if (known && amount) appendForceDamage(plan,attacker,amount,rows[0].sourceId,rows.every(r=>r.featureId===EMISSARY)?"emissary":"scornful-rebuke");
 }
 
-export function appendGuardianDamage(plan,paladin) {
-  const record=plan.options.history.payload.damageReactions.find(r=>r.reactionId==="aura-of-guardian" && r.reactorId===paladin.id);
+export function appendGuardianDamage(plan,paladin,bond=null) {
+  const record=plan.options.history.payload.damageReactions.find(r=>r.reactionId===(bond?"protective-bond":"aura-of-guardian") && r.reactorId===paladin.id);
   if (!record?.amount) throw new Error("Nessun danno da trasferire al Guardiano.");
   const meta=paladin.metadata?.[key];
   if (!Number.isFinite(meta?.hp) || !(meta.hpMax>0)) throw new Error("Verifica i PF del Guardiano.");
-  appendForceDamage(plan,paladin,record.amount,plan.options.sourceId,"guardian:"+paladin.id,true);
+  const amount=bond ? bondDamage(record,paladin,key,bond) : record.amount;
+  if (amount>0) appendForceDamage(plan,paladin,amount,plan.options.sourceId,"guardian:"+paladin.id,true);
 }
 
 // The amount already includes defenses for the damage type of the individual feature.

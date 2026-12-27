@@ -20,7 +20,7 @@ import { ABJURE, ANGEL, abjureNote } from "./paladinVengeance.js";
 import { SENTINEL, VINES, ELDER } from "./paladinAncients.js";
 import { NIMBUS } from "./paladinAura.js";
 import { forgeApplying, forgeEnding } from "./clericForge.js";
-import { PEACE_BOND, EXPANSIVE_BOND, ORDER_WRATH, ORDER_DEMAND, GRAVE_SOUL, GRAVE_SENTINEL, GRAVE_PATH, graveSide, GRAVE_EYES, FORGE_BLESSING, CORONA, DAWN, WARDING_FLARE, IMPROVED_FLARE, TEMPEST_WRATH, DESTRUCTIVE_WRATH, CLERIC_CHANNEL, WAR_BLESSING, WAR_PRIEST, MOVE_COPY, DUPLICITY, TRICKSTER, TRICKERY_CLOAK, NATURE_MASTER, CHARM_NATURE, READ_THOUGHTS, VISIONS, visionFocus, PRESERVE_LIFE, DESTROY_UNDEAD } from "./clericOptions.js";
+import { PEACE_BOND, PROTECTIVE_BOND, EXPANSIVE_BOND, ORDER_WRATH, ORDER_DEMAND, GRAVE_SOUL, GRAVE_SENTINEL, GRAVE_PATH, graveSide, GRAVE_EYES, FORGE_BLESSING, CORONA, DAWN, WARDING_FLARE, IMPROVED_FLARE, TEMPEST_WRATH, DESTRUCTIVE_WRATH, CLERIC_CHANNEL, WAR_BLESSING, WAR_PRIEST, MOVE_COPY, DUPLICITY, TRICKSTER, TRICKERY_CLOAK, NATURE_MASTER, CHARM_NATURE, READ_THOUGHTS, VISIONS, visionFocus, PRESERVE_LIFE, DESTROY_UNDEAD } from "./clericOptions.js";
 import { TURN_UNDEAD, turnsCreatures, checkTurnedTargets, paladinSpellDC, oathTargetType } from "./paladinTurning.js";
 import { SACRED_WEAPON, consecrate } from "./sacredWeapon.js";
 import { layOnHandsRemovals } from "./paladinCleanse.js";
@@ -4177,8 +4177,10 @@ export async function activateClassFeature({
   }
   let actionPatch=null;
   if (feature.id===PEACE_BOND) {
-    const bondMeters=getEnabledClassFeatures(profile).some(f=>f.id===EXPANSIVE_BOND) ? 18 : 9;
-    feature={...feature,effectPlan:{...feature.effectPlan,mechanics:{...feature.effectPlan.mechanics,bondMeters}}};
+    const enabled=getEnabledClassFeatures(profile);
+    const bondMeters=enabled.some(f=>f.id===EXPANSIVE_BOND) ? 18 : 9;
+    const protectiveBond=enabled.some(f=>f.id===PROTECTIVE_BOND);
+    feature={...feature,effectPlan:{...feature.effectPlan,mechanics:{...feature.effectPlan.mechanics,bondMeters,protectiveBond}}};
   }
   if (feature.id===ORDER_WRATH) {
     feature={...feature,effectPlan:{...feature.effectPlan,mechanics:{...feature.effectPlan.mechanics,

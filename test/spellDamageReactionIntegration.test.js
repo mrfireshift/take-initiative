@@ -403,6 +403,24 @@ test("P7i · il lancio ad area esclude anche chi supera il TS, Annulla ripristin
   assert.ok(!meta(CASTER).redemptionExcluded);
 });
 
+test("CH9f · Legame Espansivo dimezza solo il danno trasferito di Palla di Fuoco",async()=>{
+  const domain="chierico-dominio-della-pace";
+  const guard={reactionId:"protective-bond",reactorId:"dars",reactorName:"Dars",featureId:domain+"-legame-protettivo",targetId:"vex"};
+  const member=id=>({attitude:"pc",conditions:{version:2,instances:[{id,sourceId:"vex",effectId:domain+"-legame-incoraggiante",
+    parentEffectId:"pace",type:"class-feature",condition:"Legame Incoraggiante",active:true,mechanics:{bondMeters:18,protectiveBond:true}}]}});
+  await resetScene([token(CASTER,30,30),token("vex",30,30,member("one")),token("dars",40,40,member("two"))]);
+  const shown=[];
+  await cast("fireball",3,{vex:"passed",dars:"failed"},{amount:20,damageReactions:[guard],
+    emitMatchedClassFeatureVisual:async e=>shown.push([e.featureId,e.casterId,e.targetIds])});
+  assert.equal(meta("vex").hp,30);
+  assert.equal(meta("dars").hp,15);
+  assert.ok(pills("dars").includes("Reazione usata"));
+  assert.deepEqual(shown,[[guard.featureId,"dars",["vex"]]]);
+  await undoLast();
+  assert.equal(meta("dars").hp,40);
+  assert.ok(!pills("dars").includes("Reazione usata"));
+});
+
 test("P7g · Palla di Fuoco sul Guardiano e sull’alleato, due danni distinti e un solo Annulla",async()=>{
   const subclassId="paladino-giuramento-di-redenzione";
   const guard={reactionId:"aura-of-guardian",reactorId:"dars",reactorName:"Dars",featureId:subclassId+"-aura-del-guardiano",targetId:"vex"};

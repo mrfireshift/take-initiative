@@ -281,7 +281,8 @@ export function resultSummary(result) {
   const bite=result?.vampiricBite;
   const biteText=!bite?"":bite.mode==="heal"?` Morso vampirico: recuperi ${bite.amount} PF${Number.isFinite(bite.before)?` (${bite.before} → ${bite.after})`:""}.`
     :` Morso vampirico: bonus +${bite.amount} alla prossima prova o tiro per colpire.`;
-  return `Registrato: ${outcome}, ${damage} danni a ${name}.${hp}${extras.length?` Extra: ${extras.join(", ")}.`:""}${second}${conditions}${tempHp}${biteText}`;
+  const hit=result?.transferText ? outcome+" su "+name+". "+result.transferText : outcome+", "+damage+" danni a "+name;
+  return `Registrato: ${hit}.${result?.transferText?"":hp}${extras.length?` Extra: ${extras.join(", ")}.`:""}${second}${conditions}${tempHp}${biteText}`;
 }
 
 // Quivering Palm, ended: the save outcome and what it did.
@@ -4749,7 +4750,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
         outcomes.querySelector('[data-outcome="miss"]')?.click();
         setStatus("Manovra Protettrice spesa. Registra il mancato.","ok");
       },sourceId);
-      else if (effect.kind==="transfer") line.append(node("span","danno al Paladino senza altre riduzioni","damage-reaction-effect"));
+      else if (effect.kind==="transfer") line.append(node("span",row.reactionId==="protective-bond"?"Teletrasporto entro 1,5 m · danni a "+row.reactorName:"danno al Paladino senza altre riduzioni","damage-reaction-effect"));
       else if (effect.kind==="resistance") line.append(node("span","resistenza a questo danno","damage-reaction-effect"));
       else if(Number.isInteger(effect.perSlotLevel)) {
         const select=node("select");select.setAttribute("aria-label",`Slot speso per ${row.label}`);select.disabled=busy;

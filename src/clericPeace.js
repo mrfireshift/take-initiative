@@ -7,9 +7,10 @@ function bonds(item) {
     c.effectId===PEACE_BOND && c.active!==false && c.parentEffectId && c.sourceId);
 }
 
-export function sharedBond(first,second,distance) {
+export function sharedBond(first,second,distance,protect=false) {
   if (!first?.id || !second?.id || first.id===second.id || typeof distance!=="function") return null;
   for (const link of bonds(first)) {
+    if (protect && !link.mechanics?.protectiveBond) continue;
     if (!bonds(second).some(c=>c.parentEffectId===link.parentEffectId && c.sourceId===link.sourceId)) continue;
     const meters=distance(first,second);
     if (Number.isFinite(meters) && meters<=(link.mechanics?.bondMeters===18 ? 18 : 9)) return link;

@@ -6,6 +6,7 @@
 //   visualTargetIds: the creature the reaction answers, for its clips alone.
 // - planReactionFeatureSpend (R3b, decision E3): the same reaction and resource as operations for the attack's own
 //   command, read again at the commit, so that one Undo gives back the damage, the reaction and the resource.
+import { sharedBond } from "./clericPeace.js";
 import { GRAVE_SENTINEL, WARDING_FLARE, TEMPEST_WRATH } from "./clericOptions.js";
 import { classFeatureResourceStatus, getClassFeatureDefinition, getClassFeatureResourcePool, getEnabledClassFeatures } from "./classFeatureCatalog.js";
 import { GLORIOUS } from "./paladinGlory.js";
@@ -144,6 +145,20 @@ export function planReactionFeatureSpend({ spiritContext=null, damageRecords=nul
   }
   const meta = reactorItem.metadata?.[META_KEY] || {};
   const card = meta.initiativeCard || {};
+  if (entry.id==="protective-bond") {
+    const target=spiritContext?.items?.find(i=>i.id===reaction.targetId);
+    const link=sharedBond(reactorItem,target,spiritContext?.distance,true);
+    const fail=message=>({ok:false,operations:[],message});
+    if (!link) return fail("Verifica il legame e la distanza fra i due partecipanti.");
+    if (!creatureCanReact(reactorItem) || !initiativeState?.order?.length || reactions.filter(r=>r.reactorId===reactorItem.id).length>1)
+      return fail("Verifica la reazione di chi protegge.");
+    if (reactions.filter(r=>["protective-bond","aura-of-guardian"].includes(r.reactionId) && r.targetId===target.id).length>1 ||
+      (damageRecords && !damageRecords.some(r=>r.id===target.id && r.reactionId===entry.id && r.reactorId===reactorItem.id && r.amount>0)))
+      return fail("Serve un danno effettivo e un solo trasferimento per bersaglio.");
+    const spend=planReactionSpend({casterId:reactorItem.id,casterName:name,conditions:meta.conditions,initiativeState});
+    if (spend.alreadyUsed || !spend.operations.length) return fail("Reazione già usata.");
+    return {ok:true,operations:spend.operations,message:"",bond:link};
+  }
   if (entry.id==="aura-of-guardian") {
     const id=reactorItem.id;
     const target=spiritContext?.items?.find(i=>i.id===reaction.targetId);

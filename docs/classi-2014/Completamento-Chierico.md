@@ -90,7 +90,7 @@ Suddividere i lotti in parti verificabili quando una meccanica coinvolge più fl
 | CH9c2 | Completato | Ira dell’Ordine. |
 | CH9d | Completato | Pace. Legame Incoraggiante e portata del Legame Espansivo. |
 | CH9e | Completato | Pace. Balsamo della Pace, movimento e cure. |
-| CH9f | Aperto | Pace. Legame Protettivo e resistenza del Legame Espansivo. |
+| CH9f | Completato | Pace. Legame Protettivo e resistenza del Legame Espansivo. |
 | CH9g | Aperto | Crepuscolo. Scurovisione condivisa e iniziativa. |
 | CH9h | Aperto | Crepuscolo. Santuario, variante del tavolo, volo e copertura. |
 | CH9i | Aperto | Ordine. Controllo dei colpi alleati fuori dalla console PG. |
@@ -381,3 +381,9 @@ L’attivazione spende l’azione e un uso. La selezione entro 9 m comprende il 
 Dalla scheda Muovi e cura apre la capacità nella console. Il DM indica chi viene raggiunto entro 1,5 m sul percorso e il totale dei 2d6 per ciascuno. L’azione e Incanalare Divinità si spendono una volta, anche per il solo movimento. Si aggiunge Saggezza con minimo 1 PF e si controllano duplicati, gruppi con PF condivisi, variazioni di PF e selezione. Il Chierico si muove senza provocare attacchi di opportunità e non può curarsi con questo privilegio. Un solo Annulla comprende cure, risorsa e azione. La posizione della pedina resta gestita al tavolo.
 
 [Prove di Balsamo](../../test/clericBalm.test.js), suite e build delle due versioni. Nel VTT verificati l’accesso dalla scheda e il passaggio da 5 a 15 PF per entrambi i destinatari con una sola spesa.
+
+## CH9f · Legame Protettivo e Legame Espansivo
+
+La reazione è di un altro partecipante allo stesso legame. Controlla origine, istanza, portata e possibilità di reagire. Nelle console PG, avversari e incantesimi il danno passa una volta sola. Conserva i tipi dopo il tiro salvezza e applica le difese di chi prende il colpo, compresa la resistenza al 17° senza raddoppiare riduzioni identiche. Il DM verifica lo spazio libero e sposta la pedina accanto al protetto. Annulla comprende reazione e PF.
+
+[Prove di Pace](../../test/clericPeace.test.js), [danni ad area](../../test/spellDamageReactionIntegration.test.js), suite e build delle due versioni. Nel VTT controllati anteprima, spesa e riepilogo. Su 9 danni Alessia resta a 18 PF e Bruno ne perde 4.

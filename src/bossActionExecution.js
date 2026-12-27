@@ -310,7 +310,7 @@ export function createBossActionRuntime({
     const reactors=await api.scene.items.getItems(ids);
     if(!scope.isCurrent()) throw new Error("Scena cambiata: riapri la console Boss.");
     plan.reactorIds=[];
-    const spiritContext=reactions.some(r=>r.reactionId==="spirit-shield" || r.reactionId==="aura-of-guardian") ? await loadReactionSceneContext(api) : null;
+    const spiritContext=reactions.some(r=>r.reactionId==="spirit-shield" || r.reactionId==="aura-of-guardian" || r.reactionId==="protective-bond") ? await loadReactionSceneContext(api) : null;
     if (spiritContext && !scope.isCurrent()) throw new Error("Scena cambiata. Verifica gli Spiriti Protettori.");
     for(const reaction of reactions) {
       const reactorItem=reactors.find(item=>item.id===reaction?.reactorId) || null;
@@ -318,7 +318,7 @@ export function createBossActionRuntime({
         damageRecords:plan.options?.history?.payload?.damageReactions || [], reactions,
         operationId:`${actionInstanceId}:${reaction?.reactorId}:${reaction?.reactionId}`});
       if(!spend.ok) throw new Error(spend.message);
-      if (reaction.reactionId==="aura-of-guardian") appendGuardianDamage(plan,reactorItem);
+      if (reaction.reactionId==="aura-of-guardian" || spend.bond) appendGuardianDamage(plan,reactorItem,spend.bond);
       plan.operations.push(...spend.operations, ...deflectOperations(plan,reactions,reactorItem,reaction,scope.turnState,missileTarget));
       if(spend.operations.length) plan.reactorIds.push(reactorItem.id);
     }

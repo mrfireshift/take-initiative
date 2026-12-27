@@ -3825,7 +3825,7 @@ export function bootSpellUnifiedPanel(
         remove.click();
         refreshCastPrompt();
       },state.session?.casterId);
-      else if (effect.kind==="transfer") line.append(node("span","danno al Paladino senza altre riduzioni","damage-reaction-effect"));
+      else if (effect.kind==="transfer") line.append(node("span",row.reactionId==="protective-bond"?"Teletrasporto entro 1,5 m · danni a "+row.reactorName:"danno al Paladino senza altre riduzioni","damage-reaction-effect"));
       else if (effect.kind==="resistance") line.append(node("span","resistenza a questo danno","damage-reaction-effect"));
       else if (Number.isInteger(effect.perSlotLevel)) {
         const select = node("select");

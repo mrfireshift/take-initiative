@@ -72,6 +72,7 @@ export const TRICKSTER="chierico-dominio-dell-inganno-benedizione-dell-ingannato
 export const TRICKERY_CLOAK="chierico-dominio-dell-inganno-incanalare-divinita-manto-di-ombre";
 export const BALM="chierico-dominio-della-pace-incanalare-divinita-balsamo-della-pace";
 export const PEACE_BOND="chierico-dominio-della-pace-legame-incoraggiante";
+export const PROTECTIVE_BOND="chierico-dominio-della-pace-legame-protettivo";
 export const EXPANSIVE_BOND="chierico-dominio-della-pace-legame-espansivo";
 export const ORDER_WRATH="chierico-dominio-dell-ordine-ira-dell-ordine";
 export const ORDER_STRIKE="chierico-dominio-dell-ordine-colpo-divino";
@@ -91,6 +92,8 @@ export const VISIONS="chierico-dominio-della-conoscenza-visioni-del-passato";
 export const visionFocus=concentration=>Object.values(concentration || {}).map(row=>row.instanceId || row.spellId || row.name).sort().join("|");
 export const PRESERVE_LIFE="chierico-dominio-della-vita-incanalare-divinita-preservare-vita";
 export function clericFeature(feature) {
+  if (feature.id===PROTECTIVE_BOND) return {...feature,description:"Quando un partecipante sta per subire danni, un altro entro 9 m può usare la reazione per teletrasportarsi in uno spazio libero entro 1,5 m da lui e subire i danni al suo posto."};
+  if (feature.id===EXPANSIVE_BOND) return {...feature,description:"I benefici tra partecipanti funzionano entro 18 m. Chi prende i danni al posto di un altro tramite Legame Protettivo ha resistenza a quei danni."};
   if (feature.id===PEACE_BOND) {
     const detail="Per 10 minuti, una volta per turno, ogni partecipante entro 9 m da un altro può aggiungere 1d4 a un attacco, una prova o un TS. Legame Espansivo estende il beneficio a 18 m.";
     return {...feature,description:"Scegli creature consenzienti entro 9 m, te compreso, fino al bonus di competenza. Un nuovo legame chiude il precedente. "+detail,

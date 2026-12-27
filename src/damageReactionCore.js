@@ -9,7 +9,7 @@
 // order the console shows them, only from the types it covers (decision E2), never below 0.
 // A reduction of the roll (Cutting Words: "subtract the number rolled from the creature's roll") comes before all of
 // them, the outcome's halving included, and is the same for every creature the roll damages (damageReactionAppliesTo).
-import { componentDamageAfterDefense, RESISTANCE_VULNERABILITY } from "./damageDefensesCore.js";
+import { damageDefenseFor, damageDefensesForItem, withSpellDamageResistance, componentDamageAfterDefense, RESISTANCE_VULNERABILITY } from "./damageDefensesCore.js";
 import { reactionTriggerEntry } from "./reactionTriggerCatalog.js";
 
 const text = (value, limit = 120) => String(value ?? "").trim().slice(0, limit);
@@ -141,7 +141,7 @@ export function adjustForDamageReactions({ components = [], inputs = {}, factor 
   }
   for (const reaction of list.filter(r=>r.kind==="transfer")) {
     records.push({reactionId:reaction.reactionId,reactorId:reaction.reactorId,
-      text:"Aura del Guardiano · danno trasferito a "+reaction.reactorName});
+      text:reaction.label+" · danno trasferito a "+reaction.reactorName});
   }
   const resistanceTypes = new Set();
   for (const reaction of list.filter((entry) => entry.kind === "resistance")) {
@@ -152,12 +152,36 @@ export function adjustForDamageReactions({ components = [], inputs = {}, factor 
 }
 
 // The recipient takes only the damage left after the original target's defenses.
-export function guardianDamage(records,targetId,amount) {
-  const transfer=records.find(r=>r.reactionId==="aura-of-guardian" && r.id===targetId);
+export const damageTransfer=r=>r.reactionId==="aura-of-guardian" || r.reactionId==="protective-bond";
+export function guardianDamage(records,targetId,amount,pieces=[]) {
+  const transfer=records.find(r=>damageTransfer(r) && r.id===targetId);
   if (!transfer) return amount;
   transfer.amount=amount;
+  if (transfer.reactionId==="protective-bond") {
+    // The original target keeps the save. The protector applies its own defenses to each damage type.
+    transfer.parts={};
+    for (const piece of pieces) {
+      const raw=piece.reactionInput ?? componentDamageAfterDefense(piece.inputAmount,piece.factor,null);
+      transfer.parts[piece.type]=(transfer.parts[piece.type] || 0)+raw;
+    }
+    return 0;
+  }
   transfer.text+=" · "+amount+" danni";
   return 0;
+}
+
+export function bondDamage(record,protector,metaKey,link,spell=false) {
+  if (!link || !record?.parts || !Object.keys(record.parts).length) throw new Error("Verifica il Legame Protettivo.");
+  const profile=damageDefensesForItem(protector,metaKey);
+  const defenses=spell ? withSpellDamageResistance(profile,protector,metaKey) : profile;
+  const amount=Object.entries(record.parts).reduce((sum,[type,raw])=>{
+    const own=damageDefenseFor(defenses,type);
+    const defense=link.mechanics.bondMeters===18 ? defenseWithReactionResistance(own) : own;
+    return sum+componentDamageAfterDefense(raw,"full",defense);
+  },0);
+  record.transferred=amount;
+  record.text+=" · "+amount+" danni";
+  return amount;
 }
 
 // A type's defense with a reaction's resistance on top: a resistance does not stack, an immunity stays, a vulnerability
@@ -189,5 +213,5 @@ export function spellDamageWithReactions({ parts = [], factor = "full", defenseF
     const own = defenseFor(type) || null;
     value += componentDamageAfterDefense(total, adjusted.factor, resisted.has(type) ? defenseWithReactionResistance(own) : own);
   }
-  return { value:guardianDamage(adjusted.records,undefined,value), records: adjusted.records };
+  return { value:guardianDamage(adjusted.records,undefined,value,[...byType].map(([type,reactionInput])=>({type,reactionInput}))), records: adjusted.records };
 }

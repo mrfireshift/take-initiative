@@ -2294,7 +2294,7 @@ export function buildPcAttackMutation({
   const damageReactionRecords = reactionsOnTarget.length
     ? adjustForDamageReactions({ components, inputs: defendedInputs, factor, reactions: reactionsOnTarget }).records
       .map((record) => ({ id: targetItem.id, ...record })) : [];
-  const requestedDamage = guardianDamage(damageReactionRecords,targetItem.id,damageComponents.reduce((sum, component) => sum + component.amount, 0));
+  const requestedDamage = guardianDamage(damageReactionRecords,targetItem.id,damageComponents.reduce((sum, component) => sum + component.amount, 0),damageComponents);
   if (activationPlan.chosen.some(a=>a.id===MORTAL_BULWARK) && !(requestedDamage>0))
     throw new Error("Baluardo dei Mortali richiede danni al bersaglio.");
   const smiteDamage=requestedDamage>0 && damageComponents.some(c=>c.id==="r:"+SMITE && c.amount>0);
@@ -3344,7 +3344,7 @@ export function buildPcAttackAreaMutation({
       ? adjustForDamageReactions({ components, inputs, factor, reactions: memberReactions }).records.map((record) => ({ id: member.item.id, ...record })) : [];
     return { item: member.item, meta, outcome: member.outcome, factor, damageComponents, evasion, reactionRecords,
       conditionImmune: attack.monster?.onFail ? pcAttackTargetConditionImmune(member.item, attack.monster.onFail.condition, sourceItem) : false,
-      change: calculateQuickHPChange({ value: guardianDamage(reactionRecords,member.item.id,requested), hp: meta.hp, hpMax: meta.hpMax, tempHp: meta.tempHp, deathSaveDamage: takesDeathSaveDamage(meta) }) };
+      change: calculateQuickHPChange({ value: guardianDamage(reactionRecords,member.item.id,requested,damageComponents), hp: meta.hp, hpMax: meta.hpMax, tempHp: meta.tempHp, deathSaveDamage: takesDeathSaveDamage(meta) }) };
   });
   const newUses = [
     ...(turn ? chosenRiders.filter((rider) => rider.option.limit).map((rider) => ({ riderId: rider.id, turnKey: turn.turnKey })) : []),

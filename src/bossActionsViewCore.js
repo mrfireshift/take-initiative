@@ -639,7 +639,7 @@ export function bossDefendedDamage(components = [], amounts = {}, outcome = "", 
     const own = profileDefense && !ignored.has(type) ? profileDefense : null;
     sum += componentDamageAfterDefense(value, factor, resisted.has(type) ? defenseWithReactionResistance(own) : own);
   }
-  return reacted?.records.some(r=>r.reactionId==="aura-of-guardian") ? 0 : sum;
+  return reacted?.records.some(r=>r.reactionId==="aura-of-guardian" || r.reactionId==="protective-bond") ? 0 : sum;
 }
 
 // What the defenses did, for the previews: one row per defended type with the damage typed and what is left of it, by the

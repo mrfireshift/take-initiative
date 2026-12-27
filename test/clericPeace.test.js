@@ -21,6 +21,61 @@ const cast=(...targetIds)=>activateClassFeature({sourceId:"c",featureId:PEACE_BO
 const active=(id,f)=>meta(id).conditions?.instances?.find(c=>c.effectId===f && c.active!==false);
 const undo=async()=>history.undoHistoryThrough((await history.getHistoryEntries()).at(-1).id,{sceneEpoch:currentSceneEpoch()});
 
+const {PROTECTIVE_BOND}=await import("../src/clericOptions.js");
+const {reactionPromptCandidates}=await import("../src/reactionPromptView.js");
+const {createPcAttackRuntime}=await import("../src/pcAttackExecution.js");
+const protect={reactionId:"protective-bond",reactorId:"a",reactorName:"A",targetId:"c",featureId:PROTECTIVE_BOND};
+async function prepare(level){
+  await setup();
+  meta("c").initiativeCard={...card,characterBuild:[{...card.characterBuild[0],level}]};
+  for (const i of items) {
+    Object.assign(meta(i.id),{inInitiative:true,attitude:i.id==="b"?"enemy":"pc"});
+    i.position={x:i.id==="a"?100:0,y:0};
+  }
+  meta("b").initiativeCard={quickActions:[{id:"arrow",kind:"attack",targetMode:"selection",label:"Freccia",range:"ranged",
+    attackBonus:7,components:[{type:"piercing",formula:"1d8+4"}]}]};
+  await cast("c","a");
+  await sdk.scene.setMetadata({[ID+"/state"]:{order:["c","a","b"],round:1,current:2}});
+}
+
+test("CH9f · la reazione spetta anche a chi è legato senza essere Chierico, entro 9 o 18 m",async()=>{
+  for(const [level,limit] of [[5,0],[6,9],[17,18]]) {
+    await prepare(level);
+    const offer=meters=>reactionPromptCandidates({event:{trigger:"damage",attackerId:"b",targetIds:["c"]},
+      items,state:{order:["c","a","b"],round:1,current:2},distance:()=>meters},"before")
+      .find(c=>c.reactionId===protect.reactionId && c.reactorId==="a");
+    if (limit) assert.equal(offer(limit)?.protectedId,"c");
+    assert.ok(!offer(limit+1));
+    active("a",PEACE_BOND).parentEffectId="altro";
+    assert.ok(!offer(1));
+  }
+});
+test("CH9f · difese del protettore, resistenza senza raddoppio, reazione e Annulla",async()=>{
+  for(const [level,resists,amount] of [[6,false,9],[6,true,4],[17,false,4],[17,true,4]]) {
+    await prepare(level);
+    meta("c").initiativeCard.damageDefenses={resistances:["piercing"]};
+    meta("a").initiativeCard={damageDefenses:{resistances:resists?["piercing"]:[]}};
+    meta("a").tempHp=1;
+    const damaged=[];
+    const runtime=createPcAttackRuntime({postDamage:async({item})=>{damaged.push(item.id);return [];},refreshLabels:async()=>{},emitFeature:async()=>{}});
+    const {sceneIdentity}=await runtime.getPcAttackPresentation("b","arrow");
+    const strike=id=>runtime.executePcAttack({sourceId:"b",targetId:"c",actionId:"arrow",sceneIdentity,
+      attackInstanceId:id,outcome:"hit",componentAmounts:{c1:9},damageReactions:[protect]});
+    const other=items.find(i=>i.id==="a");
+    other.position.x=2500;
+    await assert.rejects(strike("far"),/legame/i);
+    other.position.x=100;
+    const done=await strike("one");
+    assert.ok(done.transferText.includes("A · "+amount+" danni"));
+    assert.deepEqual([meta("c").hp,meta("a").hp,meta("a").tempHp || 0],[300,301-amount,0]);
+    assert.deepEqual(damaged,["a"]);
+    await assert.rejects(strike("again"),/reazione/);
+    await undo();
+    assert.deepEqual([meta("a").hp,meta("a").tempHp],[300,1]);
+    assert.ok(!meta("a").conditions.instances.some(c=>c.condition==="Reazione usata"));
+  }
+});
+
 test("CH9d · vicinanza fra membri, uso comune, riattivazione e Annulla",async()=>{
   await setup();
   const {instance}=await cast("a","b");

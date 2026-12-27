@@ -329,7 +329,7 @@ export function createPcAttackRuntime({
   async function spendDamageReactions(reactions,plan,scope,missileTarget="",attack=false) {
     const ids=[...new Set(reactions.map(reaction=>String(reaction?.reactorId || "")).filter(Boolean))];
     const reactors=ids.length?await api.scene.items.getItems(ids):[];
-    const spiritContext=reactions.some(r=>r.reactionId==="spirit-shield" || r.reactionId==="aura-of-guardian") ? await loadReactionSceneContext(api) : null;
+    const spiritContext=reactions.some(r=>r.reactionId==="spirit-shield" || r.reactionId==="aura-of-guardian" || r.reactionId==="protective-bond") ? await loadReactionSceneContext(api) : null;
     if (spiritContext && !scope.isCurrent()) throw new Error("Scena cambiata. Verifica gli Spiriti Protettori.");
     for(const reaction of reactions) {
       const reactorItem=reactors.find(item=>item.id===reaction?.reactorId) || null;
@@ -337,7 +337,7 @@ export function createPcAttackRuntime({
         damageRecords:plan.options?.history?.payload?.damageReactions || [], reactions,
         operationId:`${plan.options?.commandId || "attack"}:${reaction?.reactorId}:${reaction?.reactionId}`});
       if(!spend.ok) throw new Error(spend.message);
-      if (reaction.reactionId==="aura-of-guardian") appendGuardianDamage(plan,reactorItem);
+      if (reaction.reactionId==="aura-of-guardian" || spend.bond) appendGuardianDamage(plan,reactorItem,spend.bond);
       plan.operations.push(...spend.operations, ...deflectOperations(plan,reactions,reactorItem,reaction,scope.turnState,missileTarget));
       if(spend.operations.length) plan.labelTargetIds=[...new Set([...(plan.labelTargetIds || []),reactorItem.id])];
     }
@@ -761,6 +761,7 @@ export function createPcAttackRuntime({
       }
       draft.result={...result,attackInstanceId,outcome:request.outcome,damageComponents:plan.damageComponents,warnings,
         ...(plan.secondPush && !result.duplicate?{secondPush:true}:{}),
+        transferText:plan.options.history?.payload?.damageReactions?.find(r=>r.reactionId==="protective-bond" && r.id===targetItem.id)?.text,
         riders:structuredClone(plan.causality.riders || []),extras:structuredClone(plan.causality.extras || []),
         activations:structuredClone(plan.causality.activations || []),
         ...(plan.causality.vampiricBite?{vampiricBite:{...plan.causality.vampiricBite}}:{}),
