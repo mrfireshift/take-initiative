@@ -22,7 +22,7 @@ Il catalogo iniziale comprende 56 voci. Il PHB ne conta 27, otto di classe, quat
 | Lotto | Stato | Perimetro |
 |---|---|---|
 | DR0 | Completato | Audit iniziale e prove di progressione. |
-| DR1 | Aperto | Lista, preparazione, trucchetti e opzioni di magia. |
+| DR1 | Completato | Lista, preparazione, trucchetti e opzioni di magia. |
 | DR2 | Aperto | Forma Selvatica, Compagno Selvatico, privilegi di classe superiori. |
 | DR3 | Aperto | Luna. |
 | DR4 | Aperto | Terra. |
@@ -32,3 +32,11 @@ Il catalogo iniziale comprende 56 voci. Il PHB ne conta 27, otto di classe, quat
 | DR8 | Aperto | Stelle. |
 | DR9 | Aperto | Fiamma. |
 | DR10 | Aperto | Verifica finale, multiclasse, importazione e registro dei dubbi. |
+
+## DR1 · Preparazione e lista di classe
+
+Il [libro](../../src/druidSpells.js) propone 110 incantesimi PHB e 40 di Xanathar, inclusi i 18 trucchetti. Le sedici aggiunte di Tasha e Versatilità dei Trucchetti sono [opzioni separate](../../src/druidOptions.js), disattivate in partenza. Il cambio al passaggio di livello si fa nel libro. La sostituzione resta al giocatore, che conosce il momento dell’aumento di caratteristica.
+
+Nel calcolo della preparazione contano livello da Druido e Saggezza. I trucchetti hanno soglie 2, 3, 4 ai livelli 1, 4, 10 e la Terra ne aggiunge uno al 2°. Le magie concesse dal circolo rimangono preparate e libere dal limite. Le eccezioni manuali sono conservate. Il multiclasse usa la classe d’origine già presente nel libro.
+
+[Prove di lista, preparazione e rituali](../../test/druidSpells.test.js). Nel VTT verificati il Druido della Fiamma di 20°, la Terra di 2° con Warlock di 18° e la scheda Ladro e Mago. Salvataggio e rilettura di Individuazione del Magico con origine Druido.
