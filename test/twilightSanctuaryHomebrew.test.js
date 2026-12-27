@@ -26,6 +26,7 @@ import {
   REMINDER_REMOVE_CONDITION_OUTCOME,
   buildReminderResolutionPlan,
   reminderConditionInstances,
+  reminderRemovalChoices,
   reminderRemovableConditions,
   reminderTemporaryHpBonus,
 } from "../src/reminderResolutionCore.js";
@@ -351,6 +352,30 @@ test("D5: con due offerte aperte, la seconda rifiuta se la reazione è già stat
   assert.equal(resolve(step, step.notices[0], items, { outcome: "ignore" }).status, "ready");
 });
 
+test("CH9h4 · il Santuario ufficiale termina un effetto scelto senza rimuovere un secondo Spaventato",()=>{
+  const value=fixture({featureId:OFFICIAL,allyConditions:[
+    instance("a","Spaventato",{sourceName:"Ombra"}),instance("b","Spaventato",{sourceName:"Drago"})]});
+  const step=walk(value,ROUND).at(-1);
+  const notice=step.notices[0];
+  const choices=reminderRemovalChoices(value.items[3],"Spaventato",OFFICIAL);
+  assert.deepEqual(choices.map(c=>c.instanceId),["a","b"]);
+  assert.match(choices[1].label,/Drago/);
+  assert.deepEqual(reminderRemovalChoices(value.items[3],"Spaventato",HOMEBREW),[
+    {name:"Spaventato",instanceId:"",label:"Togli Spaventato"}]);
+  const choose=(removeConditionInstanceId,items=value.items)=>resolve(step,notice,items,{
+    outcome:REMINDER_REMOVE_CONDITION_OUTCOME,removeCondition:"Spaventato",removeConditionInstanceId});
+  assert.equal(choose().status,"stale");
+  assert.equal(choose("scomparso").status,"stale");
+  const plan=choose("b");
+  assert.equal(plan.status,"ready",plan.message);
+  assert.deepEqual(plan.operations[0].removals,[{itemId:"ally",instanceId:"b"}]);
+  assert.equal(plan.reaction,undefined);
+  const remaining=fixture({featureId:OFFICIAL,allyConditions:[instance("a","Spaventato")]}).items;
+  assert.equal(choose("b",remaining).status,"stale");
+  assert.equal(choose("a",remaining).status,"ready");
+  assert.equal(reminderRemovalChoices(remaining[3],"Spaventato",OFFICIAL)[0].label,"Togli Spaventato");
+});
+
 test("D7: l'ufficiale ha il d6 più il livello e i pulsanti delle condizioni, senza reazione e anche per i nemici", () => {
   const value = fixture({ featureId: OFFICIAL });
   const steps = walk(value, ROUND);
@@ -376,8 +401,9 @@ test("D2–D4: il popup del GM ha il campo del solo d6 con la somma e i pulsanti
   assert.match(turnNotice, /const tempHpBonus = manualTempHp \? reminderTemporaryHpBonus\(row\.resolution\)/u);
   assert.match(turnNotice, /`\+ \$\{tempHpBonus\.bonus\} = \$\{roll \+ tempHpBonus\.bonus\}`/u);
   assert.match(turnNotice, /const removableConditions = reminderRemovableConditions\(row\.resolution\)/u);
-  assert.match(turnNotice, /reminderConditionInstances\(items\?\.\[0\], name\)\.length > 0/u);
-  assert.match(turnNotice, /button\.textContent = `Togli \$\{name\}`/u);
+  assert.match(turnNotice, /reminderRemovalChoices\(items\?\.\[0\], name,/u);
+  assert.match(turnNotice, /draft\.removeConditionInstanceId = instanceId/u);
+  assert.match(turnNotice, /removeConditionInstanceId:draft\.removeConditionInstanceId/u);
   assert.match(turnNotice, /draft\.removeCondition = name;\s*void resolve\(REMINDER_REMOVE_CONDITION_OUTCOME\);/u);
   assert.match(turnNotice, /\.\.\.\(draft\.removeCondition \? \{ removeCondition: draft\.removeCondition \} : \{\}\)/u);
 });

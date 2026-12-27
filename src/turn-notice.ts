@@ -31,7 +31,7 @@ import {
   REMINDER_OUTCOMES,
   REMINDER_REMOVE_CONDITION_OUTCOME,
   normalizeReminderResolution,
-  reminderConditionInstances,
+  reminderRemovalChoices,
   reminderDamageDefenseRows,
   reminderRemovableConditions,
   reminderResolutionNeedsDamage,
@@ -449,6 +449,7 @@ function resolutionDraftFor(activationId: string) {
     drunkLuck: false,
     // Twilight Sanctuary: the condition the creature drops (outcome REMINDER_REMOVE_CONDITION_OUTCOME).
     removeCondition: "",
+    removeConditionInstanceId: "",
     turbineSize: "",
     turbineStrengthOutcome: "",
     ignoredDefenses: [] as string[],
@@ -961,7 +962,8 @@ function buildResolutionControls(line: HTMLElement, row: any) {
   const refreshSelection = () => {
     for (const button of Array.from(outcomes.querySelectorAll("button"))) {
       button.classList.toggle("is-selected", button.dataset.outcome === draft.outcome
-        && (!button.dataset.condition || button.dataset.condition === draft.removeCondition));
+        && (!button.dataset.condition || button.dataset.condition === draft.removeCondition)
+        && (!button.dataset.instance || button.dataset.instance===draft.removeConditionInstanceId));
     }
   };
 
@@ -1028,7 +1030,10 @@ function buildResolutionControls(line: HTMLElement, row: any) {
     if (resolvingActivations.has(activationId)) return;
     draft.outcome = outcome;
     // A condition's button writes its name in the draft just before; any other outcome drops it.
-    if (outcome !== REMINDER_REMOVE_CONDITION_OUTCOME) draft.removeCondition = "";
+    if (outcome !== REMINDER_REMOVE_CONDITION_OUTCOME) {
+      draft.removeCondition = "";
+      draft.removeConditionInstanceId = "";
+    }
     refreshSelection();
     if (turbine && !draft.turbineSize) {
       draft.turbineSize = await turbineSizePromise;
@@ -1084,6 +1089,7 @@ function buildResolutionControls(line: HTMLElement, row: any) {
         ...(draft.diamondSoul ? { diamondSoul:true } : {}),
         ...(draft.drunkLuck ? { drunkLuck:true } : {}),
         ...(draft.removeCondition ? { removeCondition: draft.removeCondition } : {}),
+        ...(draft.removeConditionInstanceId ? {removeConditionInstanceId:draft.removeConditionInstanceId} : {}),
         ...(draft.ignoredDefenses.length ? { ignoredDefenses: draft.ignoredDefenses } : {}),
         ...(turbine ? {
           turbineSize: draft.turbineSize,
@@ -1163,23 +1169,26 @@ function buildResolutionControls(line: HTMLElement, row: any) {
     conditionBox.hidden = true;
     outcomes.insertBefore(conditionBox, outcomes.querySelector('button[data-outcome="ignore"]'));
     void OBR.scene.items.getItems([conditionTargetId]).then((items) => {
-      const names = removableConditions.filter((name) => reminderConditionInstances(items?.[0], name).length > 0);
-      conditionBox.replaceChildren(...names.map((name) => {
+      const choices = removableConditions.flatMap((name) =>
+        reminderRemovalChoices(items?.[0], name, row.resolution?.activation?.spellId || row.spellId));
+      conditionBox.replaceChildren(...choices.map(({name,instanceId,label}) => {
         const button = document.createElement("button");
         button.type = "button";
         button.dataset.outcome = REMINDER_REMOVE_CONDITION_OUTCOME;
         button.dataset.condition = name;
-        button.textContent = `Togli ${name}`;
+        button.dataset.instance = instanceId;
+        button.textContent = label;
         button.disabled = resolvingActivations.has(activationId);
         button.addEventListener("click", (event) => {
           event.stopPropagation();
           if (resolvingActivations.has(activationId)) return;
+          draft.removeConditionInstanceId = instanceId;
           draft.removeCondition = name;
           void resolve(REMINDER_REMOVE_CONDITION_OUTCOME);
         });
         return button;
       }));
-      conditionBox.hidden = names.length === 0;
+      conditionBox.hidden = choices.length === 0;
       refreshSelection();
       announceNoticeLayout({ force: true });
     }).catch(() => {});

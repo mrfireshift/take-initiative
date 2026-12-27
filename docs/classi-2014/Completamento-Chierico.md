@@ -96,7 +96,7 @@ Suddividere i lotti in parti verificabili quando una meccanica coinvolge più fl
 | CH9h | Completato | Crepuscolo. Passi nella Notte. |
 | CH9h2 | Completato | Santuario, variante del tavolo e fine per incapacità o morte. |
 | CH9h3 | Completato | Sudario del Crepuscolo e mezza copertura. |
-| CH9h4 | Aperto | Fine di un singolo effetto nel Santuario ufficiale. |
+| CH9h4 | Completato | Fine di un singolo effetto nel Santuario ufficiale. |
 | CH9i | Aperto | Ordine. Controllo dei colpi alleati fuori dalla console PG. |
 | CH10 | Aperto | Audit trasversale dei domini, opzioni, importazione, riposi e dubbi residui. |
 
@@ -421,3 +421,9 @@ Entrambi richiedono un’azione e un uso di Incanalare Divinità. Il centro segu
 Dal 17° livello da Chierico il Santuario attivo, ufficiale o del tavolo, concede mezza copertura al Chierico e ai suoi alleati. Il beneficio segue la stessa area e lo schieramento. Ingresso, uscita e disattivazione aggiornano la condizione esistente. Il +2 alla CA e ai TS su Destrezza usa i controlli comuni della mezza copertura, senza cumulo con un secondo beneficio uguale. Nessun comando in più.
 
 [Prove di Sudario](../../test/clericTwilightFeatureRuntime.test.js), suite e build delle due versioni. Nel VTT verificato il beneficio sul partecipante all’area al 17°.
+
+## CH9h4 · Un effetto alla volta nel Santuario ufficiale
+
+Se più effetti causano la stessa condizione, il promemoria di fine turno distingue le origini. Il comando controlla che l’istanza scelta sia ancora presente. Una sola origine lascia invariato il pulsante. La variante privata conserva la rimozione dell’intera condizione e la propria regola della reazione.
+
+[Prove di risoluzione e di scelta scaduta](../../test/twilightSanctuaryHomebrew.test.js), suite e build delle due versioni. Nel VTT due effetti causavano Spaventato. Terminato quello del Drago, è rimasto solo quello dell’Ombra.

@@ -1,4 +1,5 @@
 import { ID } from "./constants.js";
+import { SANCTUARY } from "./clericOptions.js";
 import { lifeReminder } from "./clericHealing.js";
 import { calculateQuickHPChange, QUICK_HP_MODES, quickHPTempHpPatchField } from "./quickHpCore.js";
 import {
@@ -354,6 +355,18 @@ export function reminderConditionInstances(item, conditionName) {
       && text(instance?.id, "", 200)
       && conditionNameKey(instance) === wanted)
     : [];
+}
+
+// The official sanctuary ends one effect. The table variant removes the named condition.
+export function reminderRemovalChoices(item, name, featureId) {
+  const effects=reminderConditionInstances(item,name);
+  if (!effects.length) return [];
+  if (featureId!==SANCTUARY) return [{name,instanceId:"",label:"Togli "+name}];
+  return effects.map((effect,index)=>{
+    const source=text(effect.sourceName || effect.displayLabel,"",40);
+    const suffix=effects.length>1 ? " · "+(index+1)+(source?" "+source:"") : "";
+    return {name,instanceId:effect.id,label:"Togli "+name+suffix};
+  });
 }
 
 // What the plugin adds to the die the GM enters for the temporary hit points (the cleric's level, written by the
@@ -1756,6 +1769,7 @@ export function buildReminderResolutionPlan({
   drunkLuck = false,
   // REMINDER_REMOVE_CONDITION_OUTCOME: the condition the creature drops (one of resolutionData.removableConditions).
   removeCondition = "",
+  removeConditionInstanceId = "",
   turbineSize = "",
   turbineStrengthOutcome = "",
   // The damage defenses the GM ignores in this reminder: the types.
@@ -2070,9 +2084,12 @@ export function buildReminderResolutionPlan({
     actionMetadataPatches.push(...(result.metadataPatches || []));
   }
 
-  // Twilight Sanctuary (docs/STUDIO_SANTUARIO_HOMEBREW.md): every pill of the condition the creature drops, read now.
   if (removalName) {
-    const instances = reminderConditionInstances(target, removalName);
+    let instances = reminderConditionInstances(target, removalName);
+    if ((resolution.activation?.spellId || notice?.spellId)===SANCTUARY) {
+      if (removeConditionInstanceId) instances=instances.filter(c=>c.id===removeConditionInstanceId);
+      else if (instances.length>1) return {status:"stale",message:"Scegli un solo effetto da terminare."};
+    }
     if (!instances.length) {
       return {
         status: "stale",
