@@ -7,6 +7,7 @@ const C = await load('classFeatureCatalog'), D = await load('classFeatureDescrip
 const {spellPreparationLimit} = await load('spellPreparationCore')
 const K = await load('classFeatureCore')
 const {phbCoverage} = await load('phbCoverage')
+const {sorcererCoverage} = await load('sorcererCoverage')
 const {druidCoverage} = await load('druidCoverage')
 const {clericCoverage} = await load('clericCoverage')
 const { spellSlotMaximums } = await load('spellSlotCore')
@@ -97,7 +98,7 @@ const rows=ph.map(f=>{
   check('livello',id,f.minimumLevel,min)
   check('abilitazione',id,C.getEnabledClassFeatures(p).some(o=>o.id===id),true)
   if(min>1)check('precedente',id,C.classFeatureAvailableForBuild(f,profile(f.classId,min-1,f.subclassId).characterBuild),false)
-  const {kind,notes,files}=f.classId==='druido'?druidCoverage(f):f.classId==='chierico'?clericCoverage(f):phbCoverage(f)
+  const {kind,notes,files}=f.classId==='stregone'?sorcererCoverage(f):f.classId==='druido'?druidCoverage(f):f.classId==='chierico'?clericCoverage(f):phbCoverage(f)
   const adapter=C.classFeatureRuntimeSupport(f).adapter
   const cost=K.classFeatureResourceEntries(null,[f],pools,p.characterBuild,p.abilityModifiers)
   return {id,classe:cl.nome,nome:f.name,sub:sub?.nome||'Classe base',liv:min,livelli:s.livelli||[min],pag:f.page,voce:s.parent_id?'Opzione':'Privilegio',

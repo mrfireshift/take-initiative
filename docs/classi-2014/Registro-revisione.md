@@ -26,7 +26,7 @@ Verificare anche i lotti già integrati. Confrontare scheda e console Attacchi, 
 | Bardo | [BD0–BD10](Completamento-Bardo.md) conclusi. Sette collegi, 49 voci e 140 profili verificati. |
 | Chierico | [CH0–CH10](Completamento-Chierico.md) conclusi. Dodici domini, 82 voci e 240 profili verificati. Variante privata del Santuario verificata a parte. |
 | Druido | [DR0–DR10](Completamento-Druido.md) conclusi. Sette circoli, 59 voci e 140 profili verificati. |
-| Stregone | [ST0–ST9j](Completamento-Stregone.md) conclusi. Segue ST10, verifica dei profili e del catalogo. |
+| Stregone | [ST0–ST10](Completamento-Stregone.md) conclusi. Sette origini, 61 voci e 140 profili verificati. |
 | Mago | Verificare libro, scuole, Portento e Recupero Arcano. |
 
 Le righe indicano da dove partire. Per ciascuna classe estendere il controllo a tutti i suoi privilegi e sottoclassi.
@@ -40,7 +40,9 @@ Le sigle dei passaggi identificano le prove mirate e i confronti visivi. Nelle l
 - Stelle, Fiamma e verifica · DR8a–DR8e, DR8f–DR8i, DR9a–DR9e2, DR9f–DR9g, DR9h–DR9i2, DR9j–DR9j4, DR9k, DR10.
 - Stregone e Metamagia · ST0, ST1, ST2a–ST2d, ST3a–ST3b, ST3c–ST3d, ST3e–ST3e5, ST3e6–ST3e9, ST3f–ST3h, ST3i–ST3i7, ST3i8–ST3i13, ST3j–ST3k, ST3l–ST3l7.
 - Discendenza Draconica · ST4a–ST4c2, ST4d, ST4e, ST4f.
-- Magia Selvaggia · ST5a–ST5d. Segue la tabella degli Impulsi.
+- Magia Selvaggia · ST5a–ST5d, ST5e–ST5n.
+- Origini di Xanathar · ST6a–ST6e, ST7a–ST7d2, ST7d3–ST7f, ST8a–ST8d.
+- Origini di Tasha e verifica · ST9a–ST9d, ST9e–ST9g, ST9h–ST9h2, ST9i, ST9j, ST10.
 
 ## Dubbi da risolvere insieme a fine revisione
 
@@ -227,5 +229,10 @@ Le sigle dei passaggi identificano le prove mirate e i confronti visivi. Nelle l
 - **Stregone · Azione preparata** · Alla preparazione generica il bersaglio può essere ancora ignoto. Si potrebbe chiedere subito la Metamagia con i suoi vincoli oppure lasciare al tavolo le opzioni che modificano il lancio. Raccomando di usare per ora la spesa manuale sulla scheda e di gestire al rilascio solo Mirato e Potenziato. Si evita una seconda richiesta sul bersaglio ma il DM deve ricordare le modifiche decise in preparazione. Da riesaminare in ST10.
 - **Stregone · Resilienza Draconica** · Il massimo sul token può già includere il beneficio. Si potrebbe chiedere un valore base oppure lasciare al tavolo l’aggiornamento. Raccomando di conservare il massimo del token, come avviene per gli altri totali gestiti sulla scheda. Nessun doppio conteggio e nessun nuovo campo, ma chi sale di livello deve riportare il massimo aggiornato.
 - **Stregone · Presenza Draconica** · Dopo un fallimento il testo lega la durata della condizione alla fine dell’aura. Un successivo successo concede immunità. Si può far cessare anche la condizione precedente oppure mantenerla fino al termine indicato. Consiglio la seconda lettura, adottata qui. Il bersaglio smette di ricevere richieste di tiro e il DM può togliere la condizione anticipatamente. Le 24 ore di gioco dell’immunità si gestiscono al tavolo, senza introdurre un orologio.
+- **Stregone · Impulso 75–76** · L’area comprende chi la genera. Includere o escludere lo Stregone cambia il rischio di cecità. Si raccomanda di includerlo nel controllo di fine turno. Il DM può rimuovere la condizione dal tracker.
+- **Stregone · Impulso 83–84** · Aggiungere lo Stregone automaticamente o farlo selezionare cambia danno, concentrazione e possibile caduta a zero PF. Si raccomanda di lasciare la selezione esplicita nella finestra dei danni così il DM conferma chi è coinvolto.
+- **Stregone · Impulso 91–92** · Dopo la morte si potrebbe riportare automaticamente a 1 PF oppure avvisare il DM. Si raccomanda l’avviso adottato. Consenso, corpo e PF di Reincarnazione si risolvono al tavolo.
+- **Stregone · Impulso 93–94** · Se la taglia è ignota si potrebbe dedurla dall’immagine, richiederla o mostrare il promemoria temporaneo. Si raccomanda il promemoria. Il tavolo decide l’ingombro e l’immagine rimane invariata.
+- **Stregone · Oscurità a punti** · La visione dinamica tratta la zona globalmente. Si raccomanda di mantenere il promemoria del singolo lancio, lasciando al DM la visibilità del personaggio. Mostrare la zona al solo Stregone richiederebbe una modifica del contratto con il VTT.
 - **Fonti** · Distinguere le regole controllate dai testi integrali delle espansioni ancora da confrontare. Riunire qui solo le differenze che cambiano una decisione al tavolo.
 - **Monaco, M4** · Gli attacchi a distanza importati in precedenza possono conservare solo il segno di magia, comune a incantesimi e armi magiche. Per i casi ambigui il GM può ignorare l’avviso. Una nuova importazione con codice di attacco esplicito distingue le due origini. Verificare a fine revisione se serve anche un selettore manuale per i vecchi profili.

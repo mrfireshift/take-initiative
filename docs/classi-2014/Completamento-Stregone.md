@@ -131,7 +131,7 @@ L’audit iniziale con `node scripts/audit-class2014.mjs stregone` segnala 35 ve
 | ST9h2 | Completato | Dadi del Bastione nella risoluzione dei danni. |
 | ST9i | Completato | Trance dell’Ordine, azione bonus, costo e tiri. |
 | ST9j | Completato | Cavalleria Meccanica e recupero degli usi singoli. |
-| ST10 | Aperto | Copertura di tutte le voci, importazione, multiclasse e registro finale. |
+| ST10 | Completato | Copertura delle 61 voci, importazione, multiclasse e registro finale. |
 
 [Prove di progressione](../../test/sorcererProgression.test.js) su 140 profili, con livelli da Mago fino al 20° complessivo. Verificate le soglie 1, 6, 14 e 18 e i singoli incantesimi concessi ai livelli 1, 3, 5, 7 e 9. Superati 124 test mirati e le due build. VTT 14/14 prima e dopo, con confronto di Mente Aberrante 20, Ombre 14 con Warlock 6 e Ladro 11 con Mago 9.
 
@@ -778,3 +778,20 @@ Dal 18° livello di Anima Meccanica, «Scegli il cubo» apre la capacità nella 
 [Prove di integrazione](../../test/sorcererCavalcade.test.js). 1.855 test mirati superati e 5 relativi ai testi privati saltati. Dopo aver rimosso il vecchio comando doppio, 169 verifiche mirate superate. Entrambe le build e VTT 12/12 prima, 21/21 dopo con la scheda, il disegno sulla mappa, il passaggio da 12 e 5 PF a 16 e 15 e il terzo personaggio fuori area a 12 PF invariati.
 
 [Prove sulle riserve](../../test/classFeatureFixedRecovery.test.js). Per i massimi fissi definiti a una soglia si conserva il valore ai livelli successivi. La verifica arriva al 20° per Trance dell’Ordine, Cavalleria Meccanica, Anima del Vento, Implosione Distorcente, Maestà Inviolabile e Manto di Sussurri. Nella console esaurire il primo uso di Trance, Cavalleria o Implosione lascia visibile la riserva di punti utilizzabile.
+
+## ST10 · Verifica delle sette origini
+
+Confronto tra le tabelle locali, il catalogo giocabile e i [riscontri per capacità](../../src/sorcererCoverage.js) tramite `node scripts/audit-class2014.mjs stregone`. Sette origini per venti livelli, 140 profili e zero anomalie di corrispondenza. Le 56 voci importate diventano 61 con le aggiunte di Tasha. Per le singole scelte e i limiti dell’automazione valgono le verifiche di ST1–ST9.
+
+| Fonte | Importate | In gioco | Meccanica | Scelta | Ausilio |
+|---|---:|---:|---:|---:|---:|
+| PHB 2014 | 24 | 24 | 20 | 4 | 0 |
+| Xanathar | 21 | 21 | 18 | 1 | 2 |
+| Tasha | 11 | 16 | 15 | 1 | 0 |
+| Totale | 56 | 61 | 53 | 6 | 2 |
+
+Le cinque aggiunte sono Incantesimi dello Stregone aggiuntivi, Stregoneria Versatile, Guida Magica e le Metamagie Mirato e Trasmutato. Portavoce del Vento e Guida della Tempesta rimangono descrittive. Il giocatore tiene i dadi fisici e il DM decide gli inneschi discrezionali. Le voci meccaniche possono richiedere una conferma, il risultato di un tiro o l’indicazione delle creature interessate.
+
+[Prove di chiusura](../../test/sorcererCompletion.test.js). Verificate importazione, cambio di origine, riduzione di livello e multiclasse. Dieci voci hanno ricevuto descrizioni brevi in assenza dei testi privati. Il confronto del PHB tramite `node scripts/audit-phb2014.mjs` restituisce 4.297 confronti e zero anomalie. Test mirati 1.279 superati, 5 saltati per i testi privati. Dopo aver chiarito il limite di classe per gli incantesimi del multiclasse, altre 33 prove superate. Entrambe le build riuscite, VTT 12/12 prima e 15/15 dopo su Anima Divina 20, Ombre 2 / Mago 18 e Ladro 11 / Mago 9.
+
+I dubbi su Incantesimi, Impulsi, Discendenza Draconica e Oscurità sono raccolti nel [registro condiviso](Registro-revisione.md).

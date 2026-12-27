@@ -119,7 +119,18 @@ export function draconicElement(ids) {
   const matching=Object.keys(ancestryTypes).filter(type=>enabled.has(ANCESTOR+"-"+type));
   return matching.length===1 ? matching[0] : "";
 }
+const summaries={
+  "stregone-incantesimi":"Usi Carisma per la CD e i tiri per colpire con gli incantesimi. Quando sali di livello da Stregone puoi sostituire un incantesimo conosciuto con un altro della lista. Per stabilire quali puoi imparare conta il solo livello da Stregone.",
+  "stregone-origine-stregonesca":"Scegli l’origine della tua magia al 1° livello. Ottieni altri privilegi della stessa origine al 6°, 14° e 18° livello da Stregone.",
+  "stregone-fonte-di-magia":"Recuperi i punti stregoneria al riposo lungo. Come azione bonus puoi convertire uno slot in tanti punti quant’è il suo livello oppure spendere punti per creare uno slot fino al 5° livello. Gli slot creati svaniscono al riposo lungo.",
+  "stregone-ripristino-stregonesco":"Quando completi un riposo breve recuperi fino a 4 punti stregoneria spesi.",
+  [DIVINE_MAGIC]:"Puoi imparare trucchetti e incantesimi da Chierico come incantesimi da Stregone. La tua affinità concede un incantesimo aggiuntivo. Se lo sostituisci, scegli dalla lista del Chierico.",
+  ...Object.fromEntries(Object.entries({bene:"Cura ferite",male:"Infliggi ferite",legge:"Benedizione",caos:"Anatema",
+    neutralita:"Protezione dal bene e dal male"}).map(([key,name])=>[DIVINE_MAGIC+"-"+key,
+      "Impari "+name+" come incantesimo da Stregone. Non conta per il limite di incantesimi conosciuti."])),
+};
 export function sorcererFeature(feature) {
+  if (Object.hasOwn(summaries,feature.id)) return {...feature,description:summaries[feature.id]};
   if (feature.id===BOMBARDMENT) return {...feature,
     description:"Una volta per turno, se uno o più dadi di danno di un incantesimo mostrano il massimo, puoi ritirarne uno e aggiungere il nuovo risultato ai danni."};
   if (feature.id===BEND_LUCK) return {...feature,
