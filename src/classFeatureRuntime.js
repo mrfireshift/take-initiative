@@ -62,7 +62,7 @@ import { KI_POOL } from "./monkCore.js";
 import { PANACHE, panacheContest, panacheChoice } from "./roguePanache.js";
 import { SOUL_POWER, SOUL_DICE, SOUL_RECOVER, KNACK, psiBoost, PSYCHIC_WHISPERS, VEIL, soulPowerUse, PSI_TELEPORT, psychicDestination } from "./soulknife.js";
 import { unearthlyRecovery, empoweredHealing } from "./sorcererDivine.js";
-import { TELEPATHIC_SPEECH, WIND_SOUL, TEMPEST_FURY, STORM_HEART, stormHeartDamage, TEMPEST_FLIGHT, UMBRAL_FORM, SHADOW_WALK, SHADOW_HOUND, BEND_LUCK, EMPOWERED_HEALING, UNEARTHLY_RECOVERY, DIVINE_WINGS, DRAGON_WINGS, DRAGON_PRESENCE } from "./sorcererOptions.js";
+import { BALANCE, IMPLOSION, REVELATION, TELEPATHIC_SPEECH, WIND_SOUL, TEMPEST_FURY, STORM_HEART, stormHeartDamage, TEMPEST_FLIGHT, UMBRAL_FORM, SHADOW_WALK, SHADOW_HOUND, BEND_LUCK, EMPOWERED_HEALING, UNEARTHLY_RECOVERY, DIVINE_WINGS, DRAGON_WINGS, DRAGON_PRESENCE } from "./sorcererOptions.js";
 import { GHOST_WALK, ghostPayment, COMPANION, TRINKETS, soulTrinkets, updateTrinkets } from "./phantom.js";
 import { ELEGANT, EYE } from "./rogueOptions.js";
 import { STUDY, studyContest, replaceStudy } from "./rogueInquisitive.js";
@@ -610,7 +610,7 @@ async function resolveTargetIds(sourceId, feature, requestedTargetIds, character
     throw classFeatureError("target-too-many", "", targeting.maxTargets);
   }
 
-  if((feature.id===TELEPATHIC_SPEECH || feature.id===WIND_SOUL || feature.id===VIGILANT_BLESSING || feature.id===NIGHT_EYES || feature.id===PEACE_BOND || feature.id===SUMMER_BALM || feature.id===PRESERVE_LIFE || feature.id===SPEECH || feature.id===PERFORMANCE || feature.id===WATCHERS_WILL || feature.id===PSYCHIC_WHISPERS || ["turn-undead","turn-creatures"].includes(feature.runtimeSupport?.adapter))
+  if((feature.id===BALANCE || feature.id===TELEPATHIC_SPEECH || feature.id===WIND_SOUL || feature.id===VIGILANT_BLESSING || feature.id===NIGHT_EYES || feature.id===PEACE_BOND || feature.id===SUMMER_BALM || feature.id===PRESERVE_LIFE || feature.id===SPEECH || feature.id===PERFORMANCE || feature.id===WATCHERS_WILL || feature.id===PSYCHIC_WHISPERS || ["turn-undead","turn-creatures"].includes(feature.runtimeSupport?.adapter))
     && resolvedIds.some(id=>!valid.includes(id))) throw new Error("Un bersaglio non è più disponibile. Ricontrolla la selezione.");
   if (targeting.rangeMeters) {
     const [dpiValue, scale, sourceBounds, targetBounds] = await Promise.all([
@@ -1009,11 +1009,18 @@ async function nearSpirit(point) {
   return rows.filter(Boolean);
 }
 
-async function hiddenPathPlacement(source,carried,point,other,expectedTurn,eventId,moveId) {
+async function hiddenPathPlacement(source,carried,point,other,expectedTurn,eventId,moveId,expectedPoints) {
   const shadow=moveId===SHADOW_WALK,flight=moveId===TEMPEST_FLIGHT;
   const meta=source.metadata[META_KEY],profile=getInitiativeCard(source);
-  const feature=getClassFeatureDefinition(shadow || flight?moveId:HIDDEN_PATHS);
+  const implosion=moveId===IMPLOSION;
+  let feature=getClassFeatureDefinition(shadow || flight || implosion?moveId:HIDDEN_PATHS);
   const enabledFeatureIds=getEnabledClassFeatures(profile).map(entry=>entry.id);
+  if (implosion) {
+    if (!enabledFeatureIds.includes(IMPLOSION)) throw new Error("Implosione Distorcente non disponibile.");
+    const points=classFeatureResourceStatus(feature,profile,meta[CLASS_FEATURE_STATE_FIELD]).ready?0:5;
+    if (expectedPoints!==undefined && expectedPoints!==points) throw new Error("Costo cambiato. Controlla gli usi.");
+    if (points) feature={...feature,resourceCosts:[{poolId:"stregone-punti-stregoneria",amount:points}]};
+  }
   if (!feature || !enabledFeatureIds.includes(feature.id)) throw new Error(flight?"Magia Tempestosa non disponibile.":shadow?"Camminare nelle Ombre non disponibile.":"Sentieri Nascosti non disponibile.");
   const [turn,dpi,scale,items,{measureItems},{hasEffectiveCondition}]=await Promise.all([
     currentTurnState(),OBR.scene.grid.getDpi(),OBR.scene.grid.getScale(),OBR.scene.items.getItems(),
@@ -1022,8 +1029,8 @@ async function hiddenPathPlacement(source,carried,point,other,expectedTurn,event
   if (astralState(source).blocked || (!flight && hasEffectiveCondition(conditionInstancesForMeta(meta),"Accecato")))
     throw new Error(flight?"Devi poter agire.":"Devi poter vedere la destinazione e agire.");
   const range=meters=>spellAreaGridCells({value:meters,unit:"m"},scale.parsed);
-  if (!source.position || !carried.position || !classFeatureTargetWithinRange(carried,{position:point},range(flight?3:shadow?36:other?9:18),dpi))
-    throw new Error(flight?"Scegli uno spazio entro 3 m.":shadow?"Scegli uno spazio entro 36 m.":other?"Scegli uno spazio entro 9 m.":"Scegli uno spazio entro 18 m.");
+  if (!source.position || !carried.position || !classFeatureTargetWithinRange(carried,{position:point},range(flight?3:(shadow || implosion)?36:other?9:18),dpi))
+    throw new Error(flight?"Scegli uno spazio entro 3 m.":(shadow || implosion)?"Scegli uno spazio entro 36 m.":other?"Scegli uno spazio entro 9 m.":"Scegli uno spazio entro 18 m.");
   if (other && (source.id===carried.id || carried.layer!=="CHARACTER" || carried.attachedTo ||
       !carried.position || measureItems(source,carried,{dpi,multiplier:1}).spatial>range(1.5)))
     throw new Error("Seleziona un’altra creatura consenziente a contatto.");
@@ -1031,9 +1038,9 @@ async function hiddenPathPlacement(source,carried,point,other,expectedTurn,event
   if (items.some(i=>i.position && i.layer==="CHARACTER" && !i.attachedTo &&
       measureItems(destination,i,{dpi,multiplier:1}).spatial<0.9))
     throw new Error("La destinazione è occupata.");
-  const bonus=other?null:monkBonusPlan(source,turn.state,feature.id);
+  const bonus=other || implosion?null:monkBonusPlan(source,turn.state,feature.id);
   if (bonus?.reason) throw new Error(bonus.reason);
-  const next=other?classActionTurn(source,turn.state,feature.id):bonus?.next;
+  const next=other || implosion?classActionTurn(source,turn.state,feature.id):bonus?.next;
   const activation=shadow || flight?null:planClassFeatureActivation({state:meta[CLASS_FEATURE_STATE_FIELD],feature,
     poolsById:CLASS_FEATURE_RESOURCE_POOL_BY_ID,characterBuild:profile.characterBuild,
     abilityModifiers:profile.abilityModifiers,sourceId:source.id,targetIds:[source.id],
@@ -1123,7 +1130,7 @@ export const placeTargetIds = async (sourceId, featureId) => {
 // A feature used at a point chosen on the map (place). The leap moves the token there, the swarm carries a creature (push) or
 // the Ranger (step), in one command that Undo puts back; the spirit waits there until it bursts (burstPlacedFeature). mark and
 // cube only show their clips: at that point, or across the cube drawn there (area: the area tool's preview).
-export async function placeClassFeatureVisual({ sourceId, featureId, position, area = null, targetIds = [], manualSpeed, trackOnly=false, prone=false, externalDispersal=false, sceneEpoch:requestedEpoch, expectedDispersal, expectedTurn, expectedSpirit } = {}) {
+export async function placeClassFeatureVisual({ sourceId, featureId, position, area = null, targetIds = [], manualSpeed, trackOnly=false, prone=false, externalDispersal=false, sceneEpoch:requestedEpoch, expectedDispersal, expectedTurn, expectedSpirit, expectedPoints, ask } = {}) {
   if (requestedEpoch!==undefined && !isCurrentSceneEpoch(requestedEpoch)) throw new Error("Scena cambiata.");
   const score = directionFor(featureId);
   if (!score?.place) throw new Error("Questa capacità non ha un punto da scegliere.");
@@ -1182,9 +1189,11 @@ export async function placeClassFeatureVisual({ sourceId, featureId, position, a
   const flight=featureId===TEMPEST_FLIGHT;
   if (flight && targetIds.length) throw new Error("Puoi far volare solo te stesso.");
   if (shadow && targetIds.length) throw new Error("Puoi teletrasportare solo te stesso.");
-  const path=pathOther || featureId===HIDDEN_PATHS || shadow || flight;
+  const implosion=featureId===IMPLOSION;
+  if (implosion && targetIds.length) throw new Error("L’Implosione sposta solo lo Stregone alla destinazione.");
+  const path=pathOther || featureId===HIDDEN_PATHS || shadow || flight || implosion;
   if (path && targetIds.length!==(pathOther?1:0)) throw new Error("Verifica la selezione di Sentieri Nascosti.");
-  const travel=path?await hiddenPathPlacement(sourceItem,carried,point,pathOther,expectedTurn,eventId,featureId):null;
+  const travel=path?await hiddenPathPlacement(sourceItem,carried,point,pathOther,expectedTurn,eventId,featureId,expectedPoints):null;
   const bounds = trackOnly ? null : await OBR.scene.items.getItemBounds([carried.id]).catch(() => null);
   let operations=[], swarmTurn=null,swarmState=null;
   if (featureId===DISPERSE) {
@@ -1252,6 +1261,10 @@ export async function placeClassFeatureVisual({ sourceId, featureId, position, a
       ? await (await import("./rangerNemesis.js")).teleportChallenge(OBR,carried.id,eventId,sceneEpoch) : null;
     if (!isCurrentSceneEpoch(sceneEpoch)) throw new Error("Scena cambiata.");
     if (nemesis) operations.push(...nemesis.operations);
+    const burst=implosion && !nemesis?.blocked
+      ? await (await import("./sorcererImplosion.js")).resolveImplosion(OBR,sourceItem,point,eventId,ask,wildDamage) : null;
+    if (!isCurrentSceneEpoch(sceneEpoch)) throw new Error("Scena cambiata.");
+    if (burst?.updates.length) operations.push({type:"hp:set",updates:burst.updates});
     // Before the command, as the spells' teleports do: the token is still there, and visible to everyone.
     const since = Date.now();
     const shown = nemesis?.blocked ? {sent:false,rangerReport:"Nemesi degli Incantatori · teletrasporto fallito."}
@@ -1262,8 +1275,12 @@ export async function placeClassFeatureVisual({ sourceId, featureId, position, a
       // Whoever goes along keeps its place beside the character.
       ...(ally ? [{ type: "token:teleport", targetId: ally.id, operationId: `${eventId}:ally`, pace: placePace(score.pace, since, later + score.pace.pairedGap),
         position: { x: ally.position.x + point.x - carried.position.x, y: ally.position.y + point.y - carried.position.y } }] : [])];
+    if (burst) {
+      moves[0].wildfireOrigin=sourceItem.position;
+      moves.push(...burst.moves);
+    }
     const mutation = await runEffectsMutation(operations, { kind: "class-feature", label,
-      targetIds: [...new Set([...(operations.length || path?[sourceId]:[]),...(nemesis?.ids || []),...moves.map(move=>move.targetId)])], sceneEpoch,
+      targetIds: [...new Set([...(burst?.ids || []),...(operations.length || path?[sourceId]:[]),...(nemesis?.ids || []),...moves.map(move=>move.targetId)])], sceneEpoch,
       sideEffects: trackOnly || nemesis?.blocked?[]:moves,
       ...travel,
       ...(wild ? {sceneMetadataPreconditions:wild.sceneMetadataPreconditions,metadataPatches:[{id:sourceId,fields:wild.fields}]} : {}),
@@ -1279,6 +1296,15 @@ export async function placeClassFeatureVisual({ sourceId, featureId, position, a
         value:{...sourceItem.metadata[META_KEY].pcAttackState,version:1,monkTurn:charge}}}}]} : {}),
       history: { kind: "class-feature", label, payload: {} } });
     requireAppliedEffectsMutation(mutation);
+    if (burst && !mutation.duplicate && isCurrentSceneEpoch(sceneEpoch)) {
+      await refreshConditionLabels([sourceId,...burst.ids]);
+      const warnings=burst.updates.filter(u=>u.hpIntent.amount>0).map(u=>({itemId:u.itemId,damage:u.hpIntent.amount}));
+      if (warnings.length) {
+        const {broadcastConcentrationSaveWarnings}=await import("./concentrationSaveReminder.js");
+        if (isCurrentSceneEpoch(sceneEpoch)) await broadcastConcentrationSaveWarnings(warnings,{sceneEpoch,eventId})
+          .catch(error=>console.warn("[stregone] concentrazione",error));
+      }
+    }
     if (operations.length && [PUSH_SWARM,STEP_SWARM].includes(featureId)) await refreshConditionLabels([sourceId,...targetIds]);
     if (featureId===LEAP || featureId===DISPERSE || nemesis?.ids.length) await refreshConditionLabels([sourceId,...(nemesis?.ids || [])]);
     return shown;
@@ -4067,7 +4093,7 @@ export async function activateClassFeature({
   const originEpoch = Number.isInteger(sceneEpoch) ? sceneEpoch : currentSceneEpoch();
   let feature = featureOverride || getClassFeatureDefinition(featureId);
   if (feature?.id===BLAZING_REVIVAL) return blazingRevival(sourceId,originEpoch);
-  if (feature?.id===HIDDEN_PATHS) throw new Error("Scegli la destinazione dalla scheda.");
+  if (feature?.id===HIDDEN_PATHS || feature?.id===IMPLOSION) throw new Error("Scegli la destinazione dalla scheda.");
   if (feature?.id===PRIMAL_BEAST) throw new Error("Scegli una forma nella scheda del Ranger.");
   if (!featureOverride && feature?.runtimeSupport?.adapter === "spell-thief") {
     const prepared = prepareSpellThiefFeatureActivation({
@@ -4907,6 +4933,17 @@ export async function activateClassFeature({
       throw new Error("Infestazione annullata.");
     animateCorpse(instancesByTarget[target.id]?.find(i=>i.effectId===INFEST),target,await OBR.scene.items.getItems());
   }
+  if (feature.id===BALANCE) {
+    const {bendLuckBlocker}=await import("./reactionCandidatesCore.js");
+    const blocker=bendLuckBlocker(currentById.get(sourceId));
+    if (blocker || !spendReaction || reaction.alreadyUsed) throw new Error(blocker || "Serve una reazione disponibile.");
+    const roller=currentById.get(resolvedTargetIds[0]);
+    if (roller?.id!==sourceId) {
+      const distance=await (await import("./reactionSceneContext.js")).loadReactionSceneGrid();
+      if (!roller?.position || (distance(sourceItem,roller) ?? Infinity)>18)
+        throw new Error("Scegli chi tira entro 18 m.");
+    }
+  }
   if (feature.id===BEND_LUCK) {
     const {bendLuckBlocker}=await import("./reactionCandidatesCore.js");
     const confirmed=mode==="confirmed-reaction";
@@ -5113,7 +5150,7 @@ export async function activateClassFeature({
   }
   const monk = feature.id===EAGLE_SPIRIT ? null : monkBonusPlan(sourceItem, turnState.state, moonBonus ? WILD_SHAPE+"-bonus" : feature.id);
   if (monk?.reason) throw new Error(monk.reason);
-  if ([UMBRAL_FORM,DIVINE_WINGS,DRAGON_WINGS].includes(feature.id) && astralState(sourceItem).blocked)
+  if ([REVELATION,UMBRAL_FORM,DIVINE_WINGS,DRAGON_WINGS].includes(feature.id) && astralState(sourceItem).blocked)
     throw new Error("Non puoi agire mentre sei incapacitato.");
   if (feature.id===DRAGON_WINGS) {
     const armored=profile.characterBuild.some(c=>c.classId==="monaco" && profile.monkEquipment==="armor" ||
@@ -5370,7 +5407,7 @@ export async function activateClassFeature({
       ...(endsCamouflage?{camouflageAction:{actor:sourceItem.id,pill:endsCamouflage.id}}:{}),
       ...(command?{sceneMetadataPreconditions:command.checks}:{}),
       ...(lastStand?{sceneMetadataPreconditions:lastStand.sceneMetadataPreconditions}:{}),
-      ...(((usedDie || feature.id===INFEST || rerollPlan?.next) && turnState.turnKey) || backlash || stone || reckless || presence || (captureShadow && turnState.turnKey) || actionPatch || (feature.id===TWIST && turnState.turnKey) || ([FORM,HUNT].includes(feature.id) && turnState.turnKey) || (feature.id===PROTECTORS && turnState.turnKey) || (feature.id===WOLF_TRIP && monk) || (autoActivateParentFeatureId && turnState.turnKey) || ([TELEPATHIC_SPEECH,UNEARTHLY_RECOVERY,UMBRAL_FORM,DIVINE_WINGS,DRAGON_WINGS,SPREAD,SPIRIT_TOTEM,SUMMER_BALM,HARNESS,CLERIC_HARNESS,UNSETTLING,UNBREAKABLE,BARDIC_INSPIRATION_FEATURE_ID,"barbaro-ira",ZEALOUS,AIM,STUDY,ELEGANT,GHOST_WALK,PLANAR,ETHEREAL,PREY,TIDE].includes(feature.id) && monk) ? {sceneMetadataPreconditions:["round","current"].map(field=>({key:STATE_KEY,field,value:turnState.state[field]}))}:{}),
+      ...(((usedDie || feature.id===INFEST || rerollPlan?.next) && turnState.turnKey) || backlash || stone || reckless || presence || (captureShadow && turnState.turnKey) || actionPatch || (feature.id===TWIST && turnState.turnKey) || ([FORM,HUNT].includes(feature.id) && turnState.turnKey) || (feature.id===PROTECTORS && turnState.turnKey) || (feature.id===WOLF_TRIP && monk) || (autoActivateParentFeatureId && turnState.turnKey) || ([REVELATION,TELEPATHIC_SPEECH,UNEARTHLY_RECOVERY,UMBRAL_FORM,DIVINE_WINGS,DRAGON_WINGS,SPREAD,SPIRIT_TOTEM,SUMMER_BALM,HARNESS,CLERIC_HARNESS,UNSETTLING,UNBREAKABLE,BARDIC_INSPIRATION_FEATURE_ID,"barbaro-ira",ZEALOUS,AIM,STUDY,ELEGANT,GHOST_WALK,PLANAR,ETHEREAL,PREY,TIDE].includes(feature.id) && monk) ? {sceneMetadataPreconditions:["round","current"].map(field=>({key:STATE_KEY,field,value:turnState.state[field]}))}:{}),
       ...(feature.id===SPELL_THIEF && deniedCast?.metamagic ? {sceneMetadataPreconditions:deniedCast.metamagic.checks} : {}),
       targetIds: arrival ? [...new Set([...itemIds,...arrival.ids])] : itemIds,
       metadataPatches,

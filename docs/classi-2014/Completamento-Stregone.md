@@ -124,7 +124,10 @@ L’audit iniziale con `node scripts/audit-class2014.mjs stregone` segnala 35 ve
 | ST9b | Completato | Conversazione Telepatica. |
 | ST9c | Completato | Difese Psichiche e riepilogo degli incantesimi dell’origine. |
 | ST9d | Completato | Stregoneria Psionica, punti in alternativa allo slot. |
-| ST9e e seguenti | Aperto | Rivelazione della Carne, Implosione Distorcente e capacità di Anima Meccanica. |
+| ST9e | Completato | Rivelazione della Carne, scelta combinata e velocità. |
+| ST9f | Completato | Implosione Distorcente, teletrasporto e attrazione. |
+| ST9g | Completato | Ripristino dell’Equilibrio e Magia Meccanica. |
+| ST9h e seguenti | Aperto | Bastione della Legge, Trance dell’Ordine e Cavalleria Meccanica. |
 | ST10 | Aperto | Copertura di tutte le voci, importazione, multiclasse e registro finale. |
 
 [Prove di progressione](../../test/sorcererProgression.test.js) su 140 profili, con livelli da Mago fino al 20° complessivo. Verificate le soglie 1, 6, 14 e 18 e i singoli incantesimi concessi ai livelli 1, 3, 5, 7 e 9. Superati 124 test mirati e le due build. VTT 14/14 prima e dopo, con confronto di Mente Aberrante 20, Ombre 14 con Warlock 6 e Ladro 11 con Mago 9.
@@ -724,3 +727,21 @@ Dal 6° livello della [Mente Aberrante](https://dnd5e.wikidot.com/sorcerer:aberr
 Quando si spendono punti non servono voce e gesti. Restano solo i materiali consumati, rilevanti per le reazioni che richiedono di vedere il lancio. Fra le opzioni verificate li consumano [Divinazione](https://roll20.net/compendium/dnd5e/Divination) e [Conoscenza delle Leggende](https://roll20.net/compendium/dnd5e/Legend%20Lore). Il tavolo verifica il possesso dei materiali.
 
 [Prove](../../test/sorcererPsionic.test.js). 522 test mirati, entrambe le build, VTT 21/21 prima e 22/22 dopo. Charme su persone al posto di Braccia di Hadar costa un punto, lascia intatti i quattro slot e applica Affascinato. Annulla ripristina insieme costo ed effetto. Provati anche incantesimi estranei, materiali, punti insufficienti, soglia del 6°, privilegio disattivato e multiclasse.
+
+## ST9e · Rivelazione della Carne
+
+Dal livello 14 la [Mente Aberrante](https://dnd5e.wikidot.com/sorcerer:aberrant-mind) sceglie i benefici in scheda o in Attacchi. Trasformati usa l’azione bonus e un punto per beneficio per 100 round. Le velocità di volo e nuoto seguono il passo effettivo, mantenendo eventuali velocità superiori. Il tavolo verifica visibilità e copertura totale, fluttuare, respirazione, passaggi stretti e la spesa di movimento per liberarsi da prese o vincoli non magici. Le indicazioni associate alla trasformazione dipendono dai benefici scelti.
+
+[Prove](../../test/sorcererRevelation.test.js). 997 test mirati, entrambe le build, scheda nel VTT 12/12 prima e 17/17 dopo, console 3/3 e 6/6. Verificati 13° e 14° con Mago, costo effettivo anche con richiesta manipolata, punti insufficienti, incapacità, selezioni duplicate, variazioni del passo, rilettura e Annulla. In entrambi i flussi Volo e Nuoto usano insieme due dei tre punti rimasti.
+
+## ST9f · Implosione Distorcente
+
+Al 18° livello della [Mente Aberrante](https://dnd5e.wikidot.com/sorcerer:aberrant-mind) Teletrasportati sceglie una casella libera visibile entro 36 m. Il primo uso si recupera al riposo lungo, i successivi costano cinque punti stregoneria ciascuno. La spesa segue l’azione e il teletrasporto. Entro 9 m dalla partenza il DM indica chi fallisce il TS Forza e il risultato comune di 3d10. Si applicano i danni da forza con dimezzamento, difese e PF temporanei. L’attrazione si risolve a partire dalla creatura più vicina, rispettando ingombri, destinazione e ostacoli rappresentati da pedine. Il tavolo verifica linea di vista, ostacoli disegnati e spostamenti tra quote diverse.
+
+[Prove](../../test/sorcererImplosion.test.js). 1.117 test mirati, entrambe le build, VTT 12/12 prima e 20/20 dopo. CD 17, 13 danni e attrazione di Bruno, 6 danni a Clara senza spostarla. Verificati anche costo cambiato, riserva insufficiente, riposi, nessuna creatura, tutti i TS superati, annullamento della scelta, caselle occupate, cambi di turno o bersagli e Annulla di azione, risorse, danni e posizioni.
+
+## ST9g · Ripristino dell’Equilibrio
+
+Prima del d20 fisico con vantaggio o svantaggio, [Anima Meccanica](https://dnd5e.wikidot.com/sorcerer:clockwork-soul) può normalizzare il tiro in scheda o in Attacchi. La selezione indica chi tira. Se è vuota il bersaglio è lo Stregone. La capacità verifica distanza, cecità, reazione e usi. Al tavolo si verificano la visuale completa e la presenza di vantaggio o svantaggio prima del lancio del dado. La procedura non apre richieste per ogni prova. La scheda ricorda anche la regola di sostituzione di Magia Meccanica.
+
+[Prove](../../test/sorcererBalance.test.js). 1.036 test mirati, entrambe le build, scheda nel VTT 12/12 prima e 15/15 dopo, console 3/3 e 5/5. Fuori turno con Stregone 1 e Mago 19 l’uso e la reazione lasciano cinque usi sui sei della competenza. Provati i confini dei 18 m, incapacità, riserva esaurita, riposi e Annulla.

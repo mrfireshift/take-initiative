@@ -27,6 +27,33 @@ export const BOMBARDMENT="stregone-magia-selvaggia-bombardamento-magico";
 export const BOMBARDMENT_NOTE="Un dado al massimo? Ritiralo e somma il risultato una volta per turno.";
 export const BEND_LUCK="stregone-magia-selvaggia-piegare-la-fortuna";
 export const DRAGON_PRESENCE="stregone-discendenza-draconica-presenza-draconica";
+export const BALANCE="stregone-anima-meccanica-ripristino-dell-equilibrio";
+export const IMPLOSION="stregone-mente-aberrante-implosione-distorcente";
+export function implosionOffer(meta) {
+  const pools=meta?.classFeatureState?.resources;
+  const points=pools?.[IMPLOSION+"-usi"]?.current===0 ? 5 : 0;
+  return {points,available:!points || (pools?.["stregone-punti-stregoneria"]?.current ?? 18)>=points,
+    label:points?"5 punti stregoneria":"1 uso per riposo lungo"};
+}
+export const implosionPool={id:IMPLOSION+"-usi",name:"Implosione Distorcente",capacity:{type:"fixed",value:1,class_id:"stregone"},
+  maximumByClassLevel:{"18":1},refresh:[{event:"riposo_lungo",amount:"massimo"}]};
+export const REVELATION="stregone-mente-aberrante-rivelazione-della-carne";
+export const revelationBenefits=[
+  {id:"sight",label:"Vista",detail:"Vedi invisibili entro 18 m salvo copertura totale"},
+  {id:"fly",label:"Volo",detail:"Volo pari al passo, fluttuare"},
+  {id:"swim",label:"Nuoto",detail:"Nuoto doppio e respiro subacqueo"},
+  {id:"slip",label:"Corpo flessibile",detail:"Passaggi di 2,5 cm e 1,5 m per liberarti da prese o vincoli non magici"}
+];
+export function revelationPlan(choiceId) {
+  const ids=String(choiceId || "").split("+");
+  const selected=revelationBenefits.filter(b=>ids.includes(b.id));
+  if (selected.length!==ids.length) return null;
+  const modes={};
+  if (ids.includes("fly")) modes.fly={copyFrom:"walk",atLeastWalkingSpeed:true};
+  if (ids.includes("swim")) modes.swim={copyFrom:"walk",twiceWalkingSpeed:true};
+  return {amount:selected.length,detail:selected.map(b=>b.detail).join(". ")+".",
+    mechanics:Object.keys(modes).length ? {movement:{modes}} : {}};
+}
 export const TELEPATHIC_SPEECH="stregone-mente-aberrante-conversazione-telepatica";
 export const WIND_SOUL="stregone-stregoneria-della-tempesta-anima-del-vento";
 export const windSoulPool={id:WIND_SOUL+"-usi",name:"Anima del Vento",capacity:{type:"fixed",value:1,class_id:"stregone"},
@@ -95,6 +122,20 @@ export function sorcererFeature(feature) {
     description:"Quando sali di livello da Stregone puoi sostituire nel libro un incantesimo dell’origine con uno dello stesso livello di Ammaliamento o Divinazione dalle liste di Mago, Stregone o Warlock."};
   if (feature.id==="stregone-mente-aberrante-difese-psichiche") return {...feature,
     description:"Resisti ai danni psichici e hai vantaggio ai tiri salvezza contro Affascinato e Spaventato."};
+  if (feature.id==="stregone-anima-meccanica-magia-meccanica") return {...feature,
+    description:"Quando sali di livello da Stregone puoi sostituire nel libro un incantesimo dell’origine con uno dello stesso livello di Abiurazione o Trasmutazione dalle liste di Mago, Stregone o Warlock."};
+  if (feature.id===BALANCE) return {...feature,targetMode:"single-target",
+    targeting:{mode:"single-target",maxTargets:1,excludeSource:false,rangeMeters:18},
+    description:"Prima che una creatura visibile entro 18 m tiri un d20 con vantaggio o svantaggio, puoi farle tirare un solo dado. Seleziona chi tira, oppure lascia la selezione vuota per te."};
+  if (feature.id===IMPLOSION) return {...feature,automationLevel:"assistita",missingForExecution:[],
+    runtimeSupport:{status:"implemented",adapter:"resource-only"},trackedResourcePoolIds:[implosionPool.id,"stregone-punti-stregoneria"],
+    resourceCosts:[{poolId:implosionPool.id,amount:1}],
+    description:"Teletrasportati in uno spazio libero visibile entro 36 m. Le creature entro 9 m dalla partenza subiscono 3d10 danni da forza e sono attirate verso lo spazio lasciato. Chi supera il TS Forza subisce metà danni e resta fermo."};
+  if (feature.id===REVELATION) return {...feature,quickActionEligible:false,automationLevel:"assistita",
+    trackingMode:"active",duration:{rounds:100},runtimeSupport:{status:"implemented",adapter:"condition"},missingForExecution:[],
+    resourceCosts:[{poolId:"stregone-punti-stregoneria",amount:1}],
+    effectPlan:{kind:"condition",conditionName:feature.name},
+    description:"Scegli uno o più benefici per 10 minuti, al costo di 1 punto stregoneria ciascuno. Puoi vedere gli invisibili entro 18 m salvo copertura totale, volare e fluttuare al tuo passo o nuotare al doppio e respirare sott’acqua. Con il corpo flessibile passi in 2,5 cm e spendi 1,5 m di movimento per liberarti da prese o vincoli non magici."};
   if (feature.id===TELEPATHIC_SPEECH) return {...feature,quickActionEligible:false,automationLevel:"assistita",
     activation:{primary:"azione_bonus"},targeting:{mode:"single-target",maxTargets:1,excludeSource:true,rangeMeters:9},
     trackingMode:"active",runtimeSupport:{status:"implemented",adapter:"condition"},missingForExecution:[],

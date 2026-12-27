@@ -18,7 +18,9 @@ import { WHISPER_BLADES, whisperBladeBlock } from "./bardWhispers.js";
 import { hawkSpirit } from "./druidSpiritAura.js";
 import { faithfulTrigger } from "./druidFaithful.js";
 import { unearthlyRecovery, empoweredHealing } from "./sorcererDivine.js";
-import { TELEPATHIC_SPEECH, WIND_SOUL, STORM_HEART, stormHeartNote, TEMPEST_FLIGHT, UMBRAL_FORM, BEND_LUCK, EMPOWERED_HEALING, FAVORED, UNEARTHLY_RECOVERY, DRAGON_WINGS, DIVINE_WINGS } from "./sorcererOptions.js";
+import { ID } from "./constants.js";
+import { currentInitiativeTurnKey } from "./turnBoundaryCore.js";
+import { BALANCE, IMPLOSION, implosionOffer, REVELATION, revelationBenefits, TELEPATHIC_SPEECH, WIND_SOUL, STORM_HEART, stormHeartNote, TEMPEST_FLIGHT, UMBRAL_FORM, BEND_LUCK, EMPOWERED_HEALING, FAVORED, UNEARTHLY_RECOVERY, DRAGON_WINGS, DIVINE_WINGS } from "./sorcererOptions.js";
 import { bendLuckBlocker } from "./reactionCandidatesCore.js";
 import { INFEST, FAITHFUL_SUMMONS, HAWK_SPIRIT, SPIRIT_TOTEM, SPREAD } from "./druidOptions.js";
 import { COUNTERCHARM, UNBREAKABLE } from "./bardSongs.js";
@@ -286,6 +288,32 @@ function sheetFeature(feature,options) {
 }
 
 export function pcAttackFeatureForm(feature, state = {}, options = {}) {
+  if (feature?.id===IMPLOSION) {
+    const offer=implosionOffer(options.item?.metadata?.[ID+"/meta"]);
+    let reason=offer.available?"":"Punti stregoneria insufficienti.";
+    if (options.item) {
+      try { classActionTurn(options.item,options.turnState,IMPLOSION); }
+      catch (error) {reason=error.message;}
+      if (astralState(options.item).blocked) reason="Sei incapacitato.";
+    }
+    return {kind:"choice",label:"Teletrasportati",fields:[],ownTurn:true,disabledReason:reason,
+      note:"Azione · "+offer.label+" · destinazione visibile entro 36 m.",
+      expectedPoints:offer.points,expectedTurn:currentInitiativeTurnKey(options.turnState)};
+  }
+  if (feature?.id===REVELATION) {
+    const form=baseFeatureForm(feature,state,options);
+    if (form.instanceId) return form;
+    const points=state.resources?.[feature.id]?.[0]?.current;
+    return {kind:"choice",label:"Trasformati",fields:revelationBenefits.map(({id,label})=>({id,label,type:"checkbox"})),
+      note:"Azione bonus · 10 minuti · 1 punto per beneficio"+(Number.isFinite(points)?" · "+points+" disponibili":""),
+      disabledReason:options.item && astralState(options.item).blocked ? "Sei incapacitato." :
+        options.item && monkBonusPlan(options.item,options.turnState,feature.id)?.reason || form.disabledReason || "",
+      request:(values,sourceId)=>{
+        const ids=revelationBenefits.filter(b=>values[b.id]===true).map(b=>b.id);
+        if (!ids.length || ids.length>points) return {error:ids.length?"Punti insufficienti.":"Scegli almeno un beneficio."};
+        return {fn:"activateClassFeature",params:{sourceId,featureId:feature.id,choiceId:ids.join("+")}};
+      }};
+  }
   if (feature?.id===TELEPATHIC_SPEECH) return {
     kind:"choice",selectionTargets:true,label:"Collega",fields:[],targetLabel:"Entro 9 m",note:feature.description,
     disabledReason:options.item && astralState(options.item).blocked ? "Sei incapacitato." :
@@ -323,6 +351,15 @@ export function pcAttackFeatureForm(feature, state = {}, options = {}) {
     return {...baseFeatureForm(feature,state,options),disabledReason:"Servono 0 PF o incapacità involontaria."};
   if (feature?.id===HAWK_SPIRIT && options.item && !hawkSpirit(options.item))
     return {...reactionForm(feature,options.reaction),disabledReason:"Serve lo Spirito Falco attivo."};
+  if (feature?.id===BALANCE) {
+    const uses=state.resources?.[feature.id]?.[0]?.current;
+    const blocker=options.item && bendLuckBlocker(options.item);
+    return {kind:"activate",label:"Normalizza tiro",fields:[],call:"activateClassFeature",
+      selectionTargets:true,targetLabel:"Chi tira · 18 m",
+      disabledReason:blocker || (options.reaction?.used || options.reaction?.blocked ? "Reazione non disponibile." :
+        uses===0 ? "Nessun uso rimasto." : ""),
+      note:"Prima del tiro con vantaggio o svantaggio. Senza selezione agisci sul tuo d20."};
+  }
   if (feature?.id===BEND_LUCK) {
     const points=state.resources?.[feature.id]?.[0]?.current;
     const blocker=options.item && bendLuckBlocker(options.item,options.reaction?.inCombat===true);
@@ -635,6 +672,9 @@ function baseFeatureForm(feature, state, { canCamouflage=false, characterBuild =
 // message. targetIds: the map selection (when the feature takes one); spell: the target's spell chosen.
 export function pcAttackFeatureRequest(feature, form, values = {}, { sourceId = "", targetIds } = {}) {
   if (!feature || !form || ["reference","manual","sheet"].includes(form.kind)) return { error: "Capacità non disponibile." };
+  if (feature.id===IMPLOSION) return form.disabledReason ? {error:form.disabledReason} : {fn:"placeClassFeatureVisual",
+    cell:{ruleId:"boss-action-area:teleport:120ft",meters:36,prompt:"Scegli una casella libera visibile entro 36 m."},
+    params:{sourceId,featureId:feature.id,expectedPoints:form.expectedPoints,expectedTurn:form.expectedTurn},done:"Implosione risolta."};
   if (feature.id===TEMPEST_FLIGHT) return {fn:"placeClassFeatureVisual",
     cell:{ruleId:"boss-action-area:teleport:10ft",meters:3,prompt:"Scegli una casella libera entro 3 m."},
     params:{sourceId,featureId:feature.id},done:"Volo completato."};

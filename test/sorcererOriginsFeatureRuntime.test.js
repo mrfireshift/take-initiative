@@ -134,13 +134,9 @@ test("Camminare nelle Ombre passa dalla scelta sulla mappa", () => {
   assert.equal(classFeatureIsReferenceOnly(feature("stregone-magia-delle-ombre-camminare-nelle-ombre")), false);
 });
 
-test("costi variabili e incantesimi restano fuori", () => {
-  for (const id of [
-    "stregone-anima-meccanica-bastione-della-legge",
-    "stregone-mente-aberrante-rivelazione-della-carne",
-  ]) {
-    assert.equal(classFeatureRuntimeSupport(feature(id)).ready, false, id);
-  }
+test("Rivelazione si attiva dalla scheda, gli incantesimi e le reazioni seguono il proprio flusso", () => {
+  assert.equal(classFeatureRuntimeSupport(feature("stregone-mente-aberrante-rivelazione-della-carne")).ready,true);
+  assert.equal(classFeatureRuntimeSupport(feature("stregone-anima-meccanica-bastione-della-legge")).ready,false);
   for (const id of [
     "stregone-mente-aberrante-stregoneria-psionica",
     "stregone-stregoneria-della-tempesta-furia-della-tempesta",

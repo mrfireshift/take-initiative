@@ -1,4 +1,4 @@
-import { TELEPATHIC_SPEECH, WIND_SOUL, AFFINITY, draconicElement } from "./sorcererOptions.js";
+import { REVELATION, revelationPlan, TELEPATHIC_SPEECH, WIND_SOUL, AFFINITY, draconicElement } from "./sorcererOptions.js";
 import { SPREAD } from "./druidOptions.js";
 import { ALACRITY, alacritySpeed } from "./paladinGlory.js";
 import { CREATE_ITEM, CRESCENDO } from "./bardOptions.js";
@@ -216,6 +216,10 @@ export function classFeatureEffectPlan(feature, choiceId = "") {
   const base = feature?.effectPlan && typeof feature.effectPlan === "object"
     ? feature.effectPlan
     : {};
+  if (feature?.id===REVELATION && choiceId) {
+    const plan=revelationPlan(choiceId);
+    if (plan) return {...base,mechanics:plan.mechanics,detail:plan.detail};
+  }
   const option = classFeatureChoiceOption(feature, choiceId);
   const optionPlan = option?.effectPlan && typeof option.effectPlan === "object"
     ? option.effectPlan
@@ -1303,6 +1307,8 @@ export function planClassFeatureActivation({
     || enabledChoiceId
     || "";
   const selectedChoiceId = canonicalConfigChoiceId || shortText(choiceId, 120);
+  const revelation=feature.id===REVELATION ? revelationPlan(selectedChoiceId) : null;
+  if (feature.id===REVELATION && !revelation) return {ok:false,reason:"invalid-choice"};
   if (choices.length && !selectedChoiceId) {
     return { ok: false, reason: "choice-required" };
   }
@@ -1339,7 +1345,7 @@ export function planClassFeatureActivation({
     }
     const pool = poolsById.get(cost.poolId);
     if (!pool) return { ok: false, reason: "resource-pool-missing", poolId: cost.poolId };
-    const amount = classFeatureResourceCostAmount(cost, resourceValues);
+    const amount = revelation?.amount ?? classFeatureResourceCostAmount(cost, resourceValues);
     if (amount === null) {
       return { ok: false, reason: "resource-value-required", poolId: cost.poolId };
     }

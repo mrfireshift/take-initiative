@@ -1,0 +1,76 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {reset,cleanup,token,items,meta,history,sdk} from "../test-support/sharedHpHarness.js";
+import {currentSceneEpoch} from "../src/sceneEpoch.js";
+import {ID} from "../src/constants.js";
+const {activateClassFeature}=await import("../src/classFeatureRuntime.js");
+const {resolveItemMovementProfile}=await import("../src/movementProfileItemCore.js");
+const {getClassFeatureDefinition}=await import("../src/classFeatureCatalog.js");
+const {activeClassFeatureInstances,classFeatureConditionInstancesForActivation}=await import("../src/classFeatureCore.js");
+const {pcAttackFeatureForm,pcAttackFeatureRequest}=await import("../src/pcAttackFeatureFormCore.js");
+test.after(cleanup);
+const id="stregone-mente-aberrante-rivelazione-della-carne",pool="stregone-punti-stregoneria";
+const turnState={order:["s","a"],round:1,current:0};
+const setup=async(level=14,points=4,current=0)=>{
+  const characterBuild=[{classId:"stregone",subclassId:"stregone-mente-aberrante",level},{classId:"mago",level:6}];
+  await reset([token("s",{attitude:"pc",hp:16,hpMax:20,inInitiative:true,initiativeCard:{speed:9,characterBuild},
+    classFeatureState:{resources:{[pool]:{current:points}}}}),token("a",{attitude:"ally"})]);
+  sdk.player.getRole=async()=>"GM";
+  await sdk.scene.setMetadata({[ID+"/state"]:{...turnState,current}});
+};
+const use=choiceId=>activateClassFeature({sourceId:"s",featureId:id,choiceId,resourceValues:{amount:1}});
+const speed=mode=>resolveItemMovementProfile(items[0],9,mode).movementModes.find(m=>m.id===mode)?.speedMeters;
+const points=()=>meta("s").classFeatureState.resources[pool].current;
+const bonus=()=>meta("s").pcAttackState?.monkTurn?.bonus;
+test("ST9e · quattro benefici, costo effettivo, bonus, durata, rilettura e Annulla",async()=>{
+  await setup();
+  const {instance}=await use("sight+fly+swim+slip");
+  assert.equal(instance.expiresRound,100);
+  assert.equal(activeClassFeatureInstances(meta("s").classFeatureState,101).length,0);
+  assert.equal(points(),0);
+  assert.equal(bonus(),"revelation");
+  assert.deepEqual([speed("fly"),speed("swim")],[9,18]);
+  const [pill]=classFeatureConditionInstancesForActivation(getClassFeatureDefinition(id),instance,"S",meta("s").initiativeCard.characterBuild);
+  assert.match(pill.effectDetail,/18 m/);
+  assert.match(pill.effectDetail,/1,5 m/);
+  assert.ok(pill.mechanics.movement.modes.swim);
+  await history.undoHistoryThrough((await history.getHistoryEntries()).at(-1).id,{sceneEpoch:currentSceneEpoch()});
+  assert.equal(points(),4);
+  assert.ok(!speed("fly") && !speed("swim") && !bonus());
+});
+test("ST9e · doppio del passo effettivo, senza sommare di nuovo i bonus né ridurre il nuoto già superiore",async()=>{
+  await setup();
+  meta("s").conditions={instances:[{id:"fast",condition:"Passo",active:true,mechanics:{movement:{addMeters:3,appliesTo:["walk"]}}}]};
+  await use("swim");
+  assert.equal(speed("swim"),24);
+  assert.ok(!speed("fly"));
+  meta("s").conditions.instances.push({id:"sea",condition:"Mare",active:true,mechanics:{movement:{modes:{swim:{grantMeters:30}}}}});
+  assert.equal(speed("swim"),30);
+});
+test("ST9e · soglia, turno, incapacitato, selezioni invalide o punti insufficienti senza spesa",async()=>{
+  await setup(13);
+  await assert.rejects(use("fly"));
+  await setup(14,1,1);
+  await assert.rejects(use("fly"));
+  await setup(14,1);
+  for (const choice of ["","fly+fly","fly+swim","fins","swim+"]) await assert.rejects(use(choice));
+  meta("s").conditions={instances:[{id:"stun",condition:"Stordito",active:true}]};
+  await assert.rejects(use("swim"));
+  assert.equal(points(),1);
+  assert.ok(!bonus());
+});
+test("ST9e · la console sceglie i benefici, costo e movimento seguono la scelta",async()=>{
+  await setup();
+  const feature=getClassFeatureDefinition(id);
+  const form=pcAttackFeatureForm(feature,{resources:{[id]:[{current:4}]}},{item:items[0],turnState});
+  assert.equal(form.label,"Trasformati");
+  assert.equal(form.fields.filter(f=>f.type==="checkbox").length,4);
+  assert.ok(pcAttackFeatureRequest(feature,form,{},{sourceId:"s"}).error);
+  const req=pcAttackFeatureRequest(feature,form,{fly:true,sight:true},{sourceId:"s"});
+  await activateClassFeature(req.params);
+  assert.equal(points(),2);
+  assert.equal(speed("fly"),9);
+  assert.ok(!speed("swim"));
+  await assert.rejects(use("slip"));
+  assert.equal(points(),2);
+});

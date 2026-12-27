@@ -169,7 +169,7 @@ import { currentInitiativeTurnKey } from "./turnBoundaryCore.js";
 import { faithfulTrigger } from "./druidFaithful.js";
 import { BLAZING_REVIVAL, revivalParent, CAUTERIZING_FLAMES, FIRE_SPIRIT, FULL_OF_STARS, COSMIC_OMEN, STARRY, INFEST, SPREAD, FAITHFUL_SUMMONS, GUARDIAN_SPIRIT, UNICORN_SPIRIT, MIGHTY_SUMMONER, SPIRIT_TOTEM, DREAM_WALKER, dreamScrying, HIDDEN_PATHS, NATURAL_RECOVERY, SUMMER_BALM, STAR_MAP, THOUSAND_FORMS, wildForm } from "./druidOptions.js";
 import { unearthlyRecovery, empoweredHealing } from "./sorcererDivine.js";
-import { TELEPATHIC_SPEECH, WIND_SOUL, STORM_HEART, stormHeartNote, TEMPEST_FLIGHT, UMBRAL_FORM, SHADOW_WALK, SHADOW_HOUND, GRAVE_STRENGTH, BEND_LUCK, EMPOWERED_HEALING, FAVORED, UNEARTHLY_RECOVERY, MAGICAL_GUIDANCE, DIVINE_WINGS, DRAGON_WINGS, DRAGON_PRESENCE, ANCESTOR, AFFINITY, ancestryTypes, draconicElement } from "./sorcererOptions.js";
+import { BALANCE, IMPLOSION, implosionOffer, REVELATION, revelationBenefits, TELEPATHIC_SPEECH, WIND_SOUL, STORM_HEART, stormHeartNote, TEMPEST_FLIGHT, UMBRAL_FORM, SHADOW_WALK, SHADOW_HOUND, GRAVE_STRENGTH, BEND_LUCK, EMPOWERED_HEALING, FAVORED, UNEARTHLY_RECOVERY, MAGICAL_GUIDANCE, DIVINE_WINGS, DRAGON_WINGS, DRAGON_PRESENCE, ANCESTOR, AFFINITY, ancestryTypes, draconicElement } from "./sorcererOptions.js";
 import { sorcerySlotOptions } from "./sorcererFont.js";
 import { sorcererSpellStatus, replaceDivineSpell } from "./sorcererSpells.js";
 import { druidSpellStatus } from "./druidSpells.js";
@@ -2747,6 +2747,12 @@ function buildRepeatedVisualControls(score, { over = false } = {}) {
   const totem=score.id===SPIRIT_TOTEM;
   const previous=totem && activeFeatureStays(item).find(s=>s.featureId===SPIRIT_TOTEM);
   if (totem && (astralState(item).blocked || previous && monkBonusPlan(item,featureTurn,SPIRIT_TOTEM)?.reason)) return null;
+  const implosion=score.id===IMPLOSION ? implosionOffer(item.metadata[META_KEY]) : null;
+  if (implosion) {
+    if (!implosion.available || astralState(item).blocked ||
+        hasEffectiveCondition(getConditionInstances(item.metadata[META_KEY]?.conditions || {}),"Accecato")) return null;
+    try { classActionTurn(item,featureTurn,IMPLOSION); } catch { return null; }
+  }
   const shadow=score.id===SHADOW_WALK;
   const tempest=score.id===TEMPEST_FLIGHT;
   if ((shadow || tempest) && (astralState(item).blocked || monkBonusPlan(item,featureTurn,score.id)?.reason)) return null;
@@ -2772,6 +2778,10 @@ function buildRepeatedVisualControls(score, { over = false } = {}) {
   place.type = "button";
   place.textContent = leap ? "Teletrasporta" : score.placeLabel || (score.place === "wisp" ? "Evoca lo spirito" : "Sposta");
   if (tempest) note.textContent="";
+  if (implosion) {
+    note.textContent=implosion.label;
+    place.textContent="Teletrasportati";
+  }
   if (shadow) {
     note.textContent="";
     place.textContent="Teletrasportati";
@@ -2820,7 +2830,7 @@ function buildRepeatedVisualControls(score, { over = false } = {}) {
   place.addEventListener("click", async () => {
     if (!item || classFeatureMutating) return;
     const sourceId = item.id;
-    const expectedTurn=path || totem || shadow || tempest?currentInitiativeTurnKey(featureTurn):undefined;
+    const expectedTurn=implosion || path || totem || shadow || tempest?currentInitiativeTurnKey(featureTurn):undefined;
     const expectedSpirit=totem?previous?.instanceId || getClassFeatureState(item).instances.find(i=>i.featureId===SPIRIT_TOTEM)?.instanceId:undefined;
     // Read before the point is chosen: a click on the map may change the selection.
     let targetIds;
@@ -2844,7 +2854,7 @@ function buildRepeatedVisualControls(score, { over = false } = {}) {
       return;
     }
     const position = await pickFeatureCell(score.place === "push" ? targetIds[0] : sourceId, speciesTeleportRuleId({ speciesTeleport: { rangeFeet } }), { cancelled: `${score.name}: annullato.`,spiritOrigin:previous?.point,flame:score.id===CAUTERIZING_FLAMES });
-    if (position) await runClassFeatureMutation(() => placeClassFeatureVisual({ sourceId, featureId: score.id, position, targetIds, manualSpeed, prone:knockDown, externalDispersal, expectedTurn, expectedSpirit }), `${score.name}: fatto.`);
+    if (position) await runClassFeatureMutation(() => placeClassFeatureVisual({ sourceId, featureId: score.id, position, targetIds, manualSpeed, prone:knockDown, externalDispersal, expectedTurn, expectedSpirit, expectedPoints:implosion?.points }), `${score.name}: fatto.`);
   });
   const placedCube=score.id===SPREAD && activeFeatureStays(item).some(s=>s.featureId===SPREAD);
   if (!placedCube && note.textContent) controls.append(note);
@@ -3279,6 +3289,12 @@ function buildResourceOnlyControls(feature,meta) {
     const amount=Math.floor(item.metadata[META_KEY].hpMax/2);
     return classFeatureButton("Rialzati · "+amount+" PF","Sacrifica lo spirito entro 36 m e recupera metà dei PF massimi.",
       ()=>activateClassFeature({sourceId:item.id,featureId:feature.id}),"Recupero Ardente · +"+amount+" PF.");
+  }
+  if (feature.id===BALANCE) {
+    if (bendLuckBlocker(item) || !classFeatureResourceRemaining(feature)) return null;
+    return classFeatureButton("Normalizza tiro","Tira un solo d20 prima di conoscere l’esito.",
+      async()=>activateClassFeature({sourceId:item.id,featureId:feature.id,targetIds:await classFeatureSelectionTargetIds(feature)}),
+      "Ripristino dell’Equilibrio · tira un solo d20.");
   }
   if (feature.id===BEND_LUCK) {
     if (bendLuckBlocker(item) || classFeatureResourceRemaining(feature)<2) return null;
@@ -4764,9 +4780,35 @@ function renderClassFeatures() {
           appendFeatureControl(classFeatureButton("Muovi e cura","Scegli le cure lungo il percorso in Attacchi.",
             ()=>openPcAttackConsoleOnEntry(item.id,"feature::"+feature.id),"Scegli i destinatari nella console.",
             classFeatureResourceRemaining(feature)===0));
+        } else if (feature.id===REVELATION) {
+          const points=classFeatureResourceRemaining(feature);
+          if (isGM && points>0 && !active.some(i=>i.featureId===REVELATION) && !astralState(item).blocked &&
+              !monkBonusPlan(item,featureTurn,REVELATION)?.reason) {
+            const boxes=revelationBenefits.map(benefit=>{
+              const label=document.createElement("label"),box=document.createElement("input");
+              box.type="checkbox";
+              box.value=benefit.id;
+              label.className="feature-benefit";
+              label.title=benefit.detail;
+              label.append(box,benefit.label);
+              appendFeatureControl(label);
+              return box;
+            });
+            const selected=()=>boxes.filter(box=>box.checked).map(box=>box.value);
+            const button=classFeatureButton("Trasformati","Attiva i benefici scelti per 10 minuti.",
+              ()=>activateClassFeature({sourceId:item.id,featureId:REVELATION,choiceId:selected().join("+")}),
+              "Rivelazione della Carne attiva.",true);
+            const refresh=()=>{
+              const count=selected().length;
+              button.disabled=classFeatureMutating || !count || count>points;
+              for (const box of boxes) box.disabled=classFeatureMutating || (!box.checked && count>=points);
+            };
+            for (const box of boxes) box.addEventListener("change",refresh);
+            appendFeatureControl(button);
+          }
         } else if (feature.id===STORM_HEART) {
           // The element selector and the damage action are rendered together below.
-        } else if (feature.id===HIDDEN_PATHS || feature.id===SHADOW_WALK || feature.id===TEMPEST_FLIGHT) {
+        } else if (feature.id===IMPLOSION || feature.id===HIDDEN_PATHS || feature.id===SHADOW_WALK || feature.id===TEMPEST_FLIGHT) {
           // The map picker below handles these moves.
         } else if (feature.id===FAITHFUL_SUMMONS && !faithfulTrigger(item)) {
           // The onset and its involuntary nature are confirmed at the table.

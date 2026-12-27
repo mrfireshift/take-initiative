@@ -63,7 +63,7 @@ export function askValue({ title, subject = "", action, danger = false, field = 
   accept.type = "button";
   accept.className = danger ? "danger" : "primary";
   const validate = () => {
-    accept.disabled = (!!checks && !checks.some(box=>box.checked)) || !!input && ((!field.optional && !input.value.trim()) ||
+    accept.disabled = (!!checks && !field.allowEmptyChecks && !checks.some(box=>box.checked)) || !!input && ((!field.optional && !input.value.trim()) ||
       !input.validity.valid || (field.integer && input.value.trim() && (
         !/^[0-9]+$/.test(input.value) || !Number.isSafeInteger(Number(input.value)) ||
         Number(input.value) < field.min || Number(input.value) > field.max)));
