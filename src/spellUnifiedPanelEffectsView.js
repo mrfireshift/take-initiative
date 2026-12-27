@@ -552,11 +552,12 @@ export function renderReviewFooter(documentRef, model, callbacks = {}) {
   const effectFields = model.effects?.visible && Array.isArray(model.effects.fields)
     ? model.effects.fields
     : [];
+  const empowered = model.effects?.empowered || [];
   const footer = createNode(documentRef, "footer", {
-    className: `unified-review-footer${effectFields.length ? " has-effect-inputs" : ""}`,
+    className: `unified-review-footer${effectFields.length || empowered.length ? " has-effect-inputs" : ""}`,
     attributes: { "aria-label": "Riepilogo e azioni" },
   });
-  if (effectFields.length) {
+  if (effectFields.length || empowered.length) {
     const effectInputs = createNode(documentRef, "div", {
       className: "unified-review-effect-inputs",
       attributes: { "aria-label": "Valori effetto" },
@@ -586,6 +587,16 @@ export function renderReviewFooter(documentRef, model, callbacks = {}) {
         invalid: field.invalid,
         className: "unified-review-effect-input",
       }));
+    }
+    for (const option of empowered) {
+      const dice = option.limit===1 ? "1 dado" : option.limit+" dadi";
+      const title = "Ripeti fino a "+dice+" di danno e usa il nuovo totale.";
+      const button = createButton(documentRef, {
+        label:option.label, pressed:option.picked, className:"unified-filter-button",
+        ariaLabel:option.label+" · "+title, attributes:{"data-empowered":"",title},
+      });
+      button.addEventListener("click", () => callbacks.onEmpowered?.(option.value));
+      effectInputs.append(button);
     }
     footer.append(effectInputs);
   }

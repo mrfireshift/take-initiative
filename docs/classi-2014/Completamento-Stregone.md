@@ -71,7 +71,9 @@ L’audit iniziale con `node scripts/audit-class2014.mjs stregone` segnala 35 ve
 | ST3i11 | Completato | Vincolo di Interdizione con due protetti e fine a 0 PF. |
 | ST3i12 | Completato | Allucinazione di Forza e bersagli indipendenti dalla sagoma. |
 | ST3i13 | Completato | Contagio e verifica dei criteri per Raddoppiato. |
-| ST3j e seguenti | Aperto | Mirato, Potenziato e verifica delle console. |
+| ST3j | Completato | Incantesimo Mirato sui tiri per colpire del pannello di lancio. |
+| ST3k | Completato | Incantesimo Potenziato nel pannello di lancio. |
+| ST3l e seguenti | Aperto | Verifica delle console, incluse le azioni successive al lancio. |
 | ST4 | Aperto | Discendenza Draconica. |
 | ST5 | Aperto | Magia Selvaggia e tabella degli esiti. |
 | ST6 | Aperto | Anima Divina. |
@@ -325,3 +327,19 @@ Il [Raggio di Infermità del 2014](https://dnd5e.wikidot.com/spell:ray-of-sickne
 Su 477 incantesimi del catalogo, il controllo dell’opzione al livello base ne ammette 103 prima di verificare le risorse e i livelli del singolo personaggio. Di questi, 52 passano dalla risoluzione ad area e 51 dalla gestione del lancio, inclusi quelli risolti al tavolo. La disponibilità effettiva dipende anche dal livello dello slot e, per Deflagrazione Occulta, dal livello complessivo. Seguiti i criteri del [Sage Advice Compendium](https://www.dndbeyond.com/sources/dnd/sac/sage-advice-compendium) per i casi dubbi. Debilitazione e Trasferimento di Vita coinvolgono anche i PF del lanciatore con lo stesso tiro, quindi la gestione di eventuali eccezioni resta al DM.
 
 [Prove di Contagio](../../test/contagionWorkflow.test.js) con i quattro esiti possibili, portata e costo del lancio incluse nei 2.264 test mirati superati. Una prova saltata per assenza dei testi privati. Riuscite entrambe le build. VTT 24/24 prima e 29/29 dopo. Clara viene colpita e Bruno mancato. Verificati slot, cinque punti e Annulla.
+
+## ST3j · Incantesimo Mirato
+
+[Mirato di Tasha](https://dnd5e.wikidot.com/sorcerer) consente di ripetere un d20 mancato e costa due punti, anche insieme a un’altra opzione. Il giocatore tiene il nuovo tiro fisico e aggiorna l’esito. La scelta rimane associata a quel bersaglio fino alla conferma. Per Coltello di Ghiaccio vale il solo attacco primario. Un normale TS non attiva la scelta. Il pannello non spende punti per il nuovo tiro se il lancio viene neutralizzato prima dell’attacco.
+
+[Prove di costo e ripristino](../../test/sorcererQuickened.test.js) con Rapido, riserva unica o due riserve distinte, punti insufficienti e cambio di turno. 2.266 test mirati superati e una prova saltata per assenza dei testi privati. Riuscite entrambe le build. VTT 31/31 prima e 33/33 dopo. Dardo Tracciante Raddoppiato colpisce Clara e manca Bruno. Mirato compare soltanto su Bruno. Al nuovo tiro il giocatore registra un critico. Verificati reazione di Clara, danni distinti, un solo slot, tre punti e Annulla.
+
+Per i lanci che il pannello registra senza conoscere il tiro resta il consumo manuale della scheda. Le altre console sono comprese nella verifica ST3l.
+
+## ST3k · Incantesimo Potenziato
+
+La [regola del 2014](https://www.dndbeyond.com/sources/dnd/basic-rules-2014/classes#Metamagic) e il [Sage Advice Compendium](https://www.dndbeyond.com/sources/dnd/sac/sage-advice-compendium) consentono la spesa di un punto per ritirare fino al modificatore di Carisma in dadi di danno, con un minimo di uno. Il limite vale per tutto il lancio, anche con più raggi. Il giocatore tiene i nuovi risultati e scrive i totali nei campi già presenti.
+
+Il comando compare quando si tirano danni. Distingue la metà con un TS riuscito, il mancato di Freccia Acida, i raggi dannosi di Spruzzo Prismatico e i dardi assegnati. Si combina con Mirato e con la scelta iniziale. Il controllo finale riunisce le spese della stessa riserva e distingue i punti di Adepto. Un lancio impedito prima dei tiri esclude il costo dei ritiri.
+
+[Prove](../../test/sorcererQuickened.test.js) incluse nei 2.291 test mirati superati. Una prova saltata per assenza dei testi privati. Riuscite entrambe le build. VTT 32/32 prima e 36/36 dopo. Su Dardo Tracciante Raddoppiato con Mirato e Potenziato, Clara subisce 9 danni e Bruno 8 da critico. Verificati reazione, slot, quattro punti e Annulla.

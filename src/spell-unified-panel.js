@@ -82,7 +82,7 @@ import { chainCastRule } from "./chainLightningTargetingCore.js";
 import { TWINNED, attackWithSaveRows, twinContract, twinAttackSession } from "./metamagicTwinned.js";
 import { extendedTargetRange } from "./metamagicRange.js";
 import { castSaveAvailable, reconcileSavePicks, PHYSICAL_SAVE } from "./metamagicSaves.js";
-import { CAREFUL, HEIGHTENED, DISTANT, mayCastSubtle, mayUseMetamagic, metamagicOffers, metamagicSpend } from "./metamagicCast.js";
+import { EMPOWERED, castHasDamageRoll, SEEKING, seekingMiss, addRollMetamagic, CAREFUL, HEIGHTENED, DISTANT, mayCastSubtle, mayUseMetamagic, metamagicOffers, metamagicSpend } from "./metamagicCast.js";
 import { elderOffer, elderSpend, elderCastBlock } from "./elderCast.js";
 import { readiedHoldName } from "./reactionTrackerCore.js";
 import { isCounterspell } from "./counterspellCore.js";
@@ -599,7 +599,7 @@ export function bootSpellUnifiedPanel(
   // ritual, a free cast). Hidden for a caster without slots.
   let sharedBond=null;
   let elderChoice="";
-  let metamagicChoice="", metamagicState=null;
+  let metamagicChoice="", metamagicState=null, seeking=null, empowered=null;
   const canShortenSummon = card => state.contract?.spell?.id==="tasha-evoca-folletto" &&
     slotSpendApplies() && getEnabledClassFeatures(card || {}).some(f=>f.id===REINFORCEMENTS);
   const setFeyMinute = checked => {
@@ -742,7 +742,7 @@ export function bootSpellUnifiedPanel(
 
   // Reads the caster again and returns the operations that spend the cost of the cast (a slot, or the uses of the
   // quick action that opened the panel); null when the GM cancels a cast with nothing left to spend.
-  const prepareSpellSlotSpend = async (operation, resuming = "") => {
+  const prepareSpellSlotSpend = async (operation, resuming = "", denied = false) => {
     if (state.session?.readiedRelease) return prepareReadiedRelease(operation);
     if (!slotSpendApplies()) return { extraOperations: [] };
     const spell = getSpellDefinition(state.contract?.spell?.id);
@@ -886,6 +886,24 @@ export function bootSpellUnifiedPanel(
         return null;
       }
     }
+    if ((seeking || empowered) && !denied) {
+      try {
+        const turn=sceneMetadata ? sceneMetadata[ID+"/state"] || {} : null;
+        if (seeking) {
+          if (!state.session.targetIds.includes(seeking.key)) throw new Error("Verifica il bersaglio di Incantesimo Mirato.");
+          elderCast=addRollMetamagic(elderCast,caster,spell,turn,state.session,seeking.value,operation.operationId,SEEKING);
+        }
+        if (empowered) {
+          if (!castHasDamageRoll(spell.id,state.session,state.model)) throw new Error("Verifica i danni di Incantesimo Potenziato.");
+          elderCast=addRollMetamagic(elderCast,caster,spell,turn,state.session,empowered.value,operation.operationId,EMPOWERED);
+        }
+      } catch (error) {
+        seeking=null;
+        empowered=null;
+        patchSession({feedback:{state:"error",message:error.message}},{clearFeedback:false});
+        return null;
+      }
+    }
     // A confirmation may have outlived the chosen feat, its DC or its available uses.
     if (speciesCast?.feature.featId) {
       const [current] = await OBR.scene.items.getItems([caster.id]).catch(() => []);
@@ -902,7 +920,7 @@ export function bootSpellUnifiedPanel(
     const featDC = speciesCast ? null : featCastDC(caster, spell?.id);
     return {
       authority:speciesCast ? null : authorityCast(caster,sceneMetadata?.[ID+"/state"],state.session,cost),
-      extraOperations: [cost.operation, cost.slotOperation, cost.counterOperation, elderCast?.lawCost, elderCast?.pointCost, targetOperation, ...ends, ...reaction.operations].filter(Boolean),
+      extraOperations: [cost.operation, cost.slotOperation, cost.counterOperation, elderCast?.lawCost, elderCast?.pointCost, elderCast?.rollCost, targetOperation, ...ends, ...reaction.operations].filter(Boolean),
       ...(companionId?{companionId}:{}),
       // Reuse the guarded cast-time patch transported to all three executors.
       elderCast:elderCast || bardCastPatch(caster,sceneMetadata?.[ID+"/state"],spell,{
@@ -1081,6 +1099,35 @@ export function bootSpellUnifiedPanel(
             ? {picked, physical:true, label:picked ? "Svantaggio" : "Intensifica"}
             : {picked, label:picked ? "Protetto" : "Proteggi"};
         }
+      }
+    }
+    const spellId = state.contract?.spell?.id;
+    const attackMode = model.targets?.outcomes?.mode;
+    const touch = spellId==="contagion" && option?.id===TWINNED;
+    const saveAttack = touch || attackWithSaveRows(spellId) || spellId==="ray-of-enfeeblement";
+    const attack = saveAttack || attackMode==="attack" || attackMode==="attack-and-save";
+    const missRows = attack ? model.targets.candidates.filter(row =>
+      seekingMiss(row,state.session,attackMode,saveAttack)) : [];
+    if (seeking && (!state.session.targetIds.includes(seeking.key) || !attack ||
+      (attackMode==="attack-and-save" && seeking.key!==state.session.primaryTargetId))) seeking=null;
+    const canEmpower=castHasDamageRoll(spellId,displaySession,model);
+    if (!canEmpower) empowered=null;
+    if ((seeking || missRows.length || canEmpower) && !elderChoice) {
+      const caster=state.casters.find(item=>item.id===state.session.casterId);
+      const rollOffers=(rollOption,other)=>metamagicOffers(caster,getSpellDefinition(spellId),metamagicState,state.session,
+        {rollOption,reserved:[option,other]});
+      const offers=seeking || missRows.length ? rollOffers(SEEKING,empowered) : [];
+      if (seeking && !offers.some(o=>o.value===seeking.value)) seeking=null;
+      if (canEmpower) {
+        const choices=rollOffers(EMPOWERED,seeking);
+        if (empowered && !choices.some(o=>o.value===empowered.value)) empowered=null;
+        model.effects.empowered=choices.filter(o=>!empowered || o.value===empowered.value)
+          .map(o=>({...o,picked:!!empowered}));
+      }
+      if ((seeking || empowered) && model.context.metamagic) model.context.metamagic.disabled=true;
+      for (const row of seeking ? model.targets.candidates.filter(t=>t.key===seeking.key) : missRows) {
+        row.seeking=offers.filter(o=>!seeking || o.value===seeking.value)
+          .map(o=>({...o,picked:!!seeking}));
       }
     }
     state.model = model;
@@ -2611,7 +2658,7 @@ export function bootSpellUnifiedPanel(
       const success = result.status === SPELL_UNIFIED_AREA_STATUS.APPLIED
         || result.status === SPELL_UNIFIED_AREA_STATUS.NOOP;
       if (success) {
-        sharedBond=null; elderChoice=""; metamagicChoice="";
+        sharedBond=null; elderChoice=""; metamagicChoice=""; seeking=null; empowered=null;
         if (usesPrimarySecondarySelection()) provider.clearTargetingReference?.();
         const hasUndo = result.undoAvailable === true && !!result.historyEntryId;
         state.session = updateSpellPanelSession(state.session, {
@@ -3691,7 +3738,7 @@ export function bootSpellUnifiedPanel(
   // (prepareSpellSlotSpend, as the cast would), in a command of its own with its History entry. { ok, message }.
   const spendFailedCast = async (reactor) => {
     const operation = captureSceneOperation("spell-panel-failed-cast");
-    const spend = await prepareSpellSlotSpend(operation);
+    const spend = await prepareSpellSlotSpend(operation,"",true);
     if (!sceneLifecycle.isCurrent(operation)) return { ok: false, message: "Scena cambiata: riprova." };
     if (!spend) return { ok: false, message: "Lancio annullato." };
     if (!spend.extraOperations?.length) return { ok: true, message: "niente da spendere" };
@@ -3717,7 +3764,7 @@ export function bootSpellUnifiedPanel(
       let deniedCast=null;
       if (theftEndsCast(state.contract.execution,targets,reactor.id)) {
         const operation=captureSceneOperation("spell-panel-denied-cast");
-        const payment=await prepareSpellSlotSpend(operation);
+        const payment=await prepareSpellSlotSpend(operation,"",true);
         if (!payment || !sceneLifecycle.isCurrent(operation) || castReaction.key!==castReactionKey()
           || JSON.stringify(targets)!==JSON.stringify(state.session.targetIds))
           return {ok:false,message:"Lancio annullato o modificato."};
@@ -4257,7 +4304,7 @@ export function bootSpellUnifiedPanel(
     if (!sceneLifecycle.isCurrent(operation)) return;
     state.committing = false;
     if (result.status === SPELL_UNIFIED_LIFECYCLE_STATUS.COMMITTED) {
-      sharedBond=null; elderChoice=""; metamagicChoice="";
+      sharedBond=null; elderChoice=""; metamagicChoice=""; seeking=null; empowered=null;
       const hasUndo = result.undoAvailable === true && !!result.historyEntryId;
       state.session = updateSpellPanelSession(state.session, {
         commitState: {
@@ -4464,6 +4511,7 @@ export function bootSpellUnifiedPanel(
       const wasDistant=previous?.id===DISTANT;
       state.session = reconcileSavePicks(state.session, null, savePicks);
       twinRolls.clear();
+      seeking=null; empowered=null;
       metamagicChoice=value;
       if (selectedMetamagic()?.id===TWINNED) state.session={...state.session,ignoreTargetLimit:false};
       if (previous?.transmutedType!==selectedMetamagic()?.transmutedType) {
@@ -4489,6 +4537,7 @@ export function bootSpellUnifiedPanel(
     },
     onElderCast: offer=>{
       if (state.committing || commitPreparing) return;
+      seeking=null; empowered=null;
       elderChoice=offer;
       state.revision+=1;
       render();
@@ -4703,6 +4752,23 @@ export function bootSpellUnifiedPanel(
     counterGuard: () => {
       const revision=state.revision;
       return ()=>!destroyed && !state.committing && sceneAvailable() && revision===state.revision;
+    },
+    onEmpowered: value => {
+      if (state.committing || commitPreparing || elderChoice) return;
+      const offer=state.model?.effects?.empowered?.find(o=>o.value===value);
+      if (!offer) return;
+      empowered=empowered ? null : offer;
+      state.revision+=1;
+      render();
+    },
+    onSeeking: (key,value) => {
+      if (state.committing || commitPreparing || elderChoice) return;
+      const row=state.model?.targets?.candidates.find(t=>t.key===key);
+      const offer=row?.seeking?.find(o=>o.value===value);
+      if (!offer) return;
+      seeking=seeking ? null : {...offer,key};
+      state.revision+=1;
+      render();
     },
     onSaveMetamagic: key => {
       if (state.committing || commitPreparing || !state.session.targetIds.includes(key)) return;

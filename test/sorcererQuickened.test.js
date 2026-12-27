@@ -95,6 +95,114 @@ test("ST3c · Distante spende un punto anche fuori turno e lascia libera l’azi
   assert.equal(meta("c").classFeatureState.resources[points].current,3);
   assert.ok(!meta("c").pcAttackState?.monkTurn?.bonus);
 });
+test("ST3k · Potenziato richiede un tiro di danno al lancio",async()=>{
+  const {castHasDamageRoll}=await import("../src/metamagicCast.js");
+  const {buildSpellUnifiedPanelContract,createSpellPanelSession}=await import("../src/spellUnifiedPanelCore.js");
+  const {buildUnifiedPanelViewModel}=await import("../src/spellUnifiedPanelViewCore.js");
+  function check(spellId,outcome,expected,context={},targetIds=["a"]) {
+    const contract=buildSpellUnifiedPanelContract({spellId,phase:"cast"});
+    const session=createSpellPanelSession({contract,casterId:"c",targetIds,outcomes:{a:outcome},
+      attackOutcome:outcome,targetContext:{a:context}});
+    const model=buildUnifiedPanelViewModel({contract,session,targetCandidates:[{key:"a",label:"A"}]});
+    assert.equal(castHasDamageRoll(spellId,session,model),expected,spellId+" "+outcome);
+  }
+  check("flame-strike","failed",true);
+  check("fireball","passed",true);
+  check("shatter","immune",false);
+  check("cure-wounds","",false);
+  check("guiding-bolt","miss",false);
+  check("guiding-bolt","hit",true);
+  check("acid-arrow","miss",true);
+  check("xanathar-flusso-di-energia-negativa","immune",false);
+  check("prismatic-spray","failed",true,{ray:"1"});
+  check("prismatic-spray","failed",false,{ray:"6"});
+  check("magic-missile","",true,{darts:"4 3 2"});
+  check("magic-missile","",true); // Assegnazione automatica al solo bersaglio.
+  check("magic-missile","",false,{},[]);
+});
+test("ST3k · Potenziato riserva un punto dopo Rapido e Mirato e si annulla con entrambi",async()=>{
+  const {addRollMetamagic,SEEKING,EMPOWERED}=await import("../src/metamagicCast.js");
+  const bolt=getSpellDefinition("guiding-bolt"),session={slotLevel:1,targetIds:["a"]};
+  const roll=(rollOption,reserved=[])=>metamagicOffers(caster(),bolt,state,session,{rollOption,reserved});
+  for (const mixed of [false,true]) {
+    const card={...classCard,abilityModifiers:{cha:mixed?-1:3},feats:mixed?featCard.feats:[],
+      enabledClassFeatureIds:[...classCard.enabledClassFeatureIds,EMPOWERED,...(mixed?[]:[SEEKING])]};
+    const initial=mixed?3:5;
+    await setup(card,initial);
+    const primary=offers("guiding-bolt").find(o=>o.poolId===points);
+    const [seek]=roll(SEEKING,[primary]);
+    const [power]=roll(EMPOWERED,[primary,seek]);
+    assert.equal(power.limit,mixed?1:3);
+    assert.equal(roll(EMPOWERED,[primary,seek,power]).length,0);
+    const base=metamagicSpend(caster(),bolt,state,session,primary.value,"spell");
+    const reroll=addRollMetamagic(base,caster(),bolt,state,session,seek.value,"spell",SEEKING);
+    const empower=()=>addRollMetamagic(reroll,caster(),bolt,state,session,power.value,"spell",EMPOWERED);
+    const payment=empower();
+    assert.equal(payment.pointCost.adjustment.delta,-initial);
+    assert.equal(payment.rollCost?.adjustment.delta,mixed?-2:undefined);
+    await apply([payment.pointCost,payment.rollCost].filter(Boolean),{kind:"spell",operationId:"power",
+      metadataPatches:[payment.patch],sceneMetadataPreconditions:payment.checks});
+    assert.equal(meta("c").classFeatureState.resources[points].current,0);
+    assert.equal(meta("c").classFeatureState.resources[adept].current,mixed?0:2);
+    await history.undoHistoryThrough((await history.getHistoryEntries()).at(-1).id,{sceneEpoch:currentSceneEpoch()});
+    assert.equal(meta("c").classFeatureState.resources[points].current,initial);
+    assert.equal(meta("c").classFeatureState.resources[adept].current,2);
+    assert.ok(!meta("c").pcAttackState?.monkTurn?.bonus);
+    await setup(card,initial-1);
+    assert.equal(roll(EMPOWERED,[primary,seek]).length,0);
+    assert.throws(empower);
+  }
+});
+test("ST3j · Mirato segue il singolo mancato, anche sul primario di Coltello di Ghiaccio",async()=>{
+  const {seekingMiss}=await import("../src/metamagicCast.js");
+  const row={key:"a",selected:true,outcome:{value:"miss"}};
+  assert.ok(seekingMiss(row,{},"attack",false));
+  for (const extra of [{selected:false},{eligible:false},{outcome:{value:"hit"}},{outcome:{value:"critical"}}])
+    assert.equal(seekingMiss({...row,...extra},{},"attack",false),false);
+  const splash={primaryTargetId:"a",attackOutcome:"miss"};
+  assert.ok(seekingMiss(row,splash,"attack-and-save",false));
+  assert.equal(seekingMiss({...row,key:"b"},splash,"attack-and-save",false),false);
+  const immune={...row,outcome:{value:"immune"}};
+  assert.equal(seekingMiss(immune,{},"save",false),false);
+  assert.ok(seekingMiss(immune,{},"save",true));
+});
+test("ST3j · Mirato si somma a Rapido, con uno o due serbatoi e un solo Annulla",async()=>{
+  const {addRollMetamagic,SEEKING}=await import("../src/metamagicCast.js");
+  const bolt=getSpellDefinition("guiding-bolt"),session={slotLevel:1,targetIds:["a"]};
+  const roll=(base)=>metamagicOffers(caster(),bolt,state,session,{rollOption:SEEKING,reserved:base});
+  for (const mixed of [false,true]) {
+    const card=mixed?{...classCard,feats:featCard.feats}
+      :{...classCard,enabledClassFeatureIds:[...classCard.enabledClassFeatureIds,SEEKING]};
+    await setup(card);
+    const primary=offers("guiding-bolt").find(o=>o.poolId===points);
+    assert.ok(primary);
+    assert.ok(!offers("guiding-bolt").some(o=>o.id===SEEKING));
+    const [option]=roll(primary);
+    assert.equal(option.poolId,mixed?adept:points);
+    const base=metamagicSpend(caster(),bolt,state,session,primary.value,"spell");
+    const payment=addRollMetamagic(base,caster(),bolt,state,session,option.value,"spell",SEEKING);
+    assert.equal(payment.pointCost.adjustment.delta,mixed?-2:-4);
+    assert.equal(payment.rollCost?.adjustment.delta,mixed?-2:undefined);
+    assert.match(payment.spent,/Mirato/);
+    await apply([payment.pointCost,payment.rollCost].filter(Boolean),{kind:"spell",operationId:"seek",
+      metadataPatches:[payment.patch],sceneMetadataPreconditions:payment.checks});
+    const pools=meta("c").classFeatureState.resources;
+    assert.equal(pools[points].current,mixed?2:0);
+    assert.equal(pools[adept].current,mixed?0:2);
+    assert.equal(meta("c").pcAttackState.monkTurn.bonus,quick);
+    await history.undoHistoryThrough((await history.getHistoryEntries()).at(-1).id,{sceneEpoch:currentSceneEpoch()});
+    assert.equal(meta("c").classFeatureState.resources[points].current,4);
+    assert.equal(meta("c").classFeatureState.resources[adept].current,2);
+    assert.ok(!meta("c").pcAttackState?.monkTurn?.bonus);
+    assert.throws(()=>addRollMetamagic(base,caster(),bolt,{...state,round:2},session,option.value,"spell",SEEKING));
+    if (!mixed) {
+      await setup(card,3);
+      assert.equal(roll(primary).length,0);
+      assert.throws(()=>addRollMetamagic(base,caster(),bolt,state,session,option.value,"spell",SEEKING));
+      assert.equal(addRollMetamagic(null,caster(),bolt,state,session,option.value,"spell",SEEKING).pointCost.adjustment.delta,-2);
+    }
+  }
+});
 test("ST3b · azione singola, incluso il trucchetto, solo nel proprio turno o fuori iniziativa",async()=>{
   await setup();
   assert.equal(offers().length,1);

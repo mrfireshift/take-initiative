@@ -465,7 +465,7 @@ export function renderTargetMatrix(documentRef, model, callbacks = {}) {
     }));
     // A defense's chip beside the name: on one line when both fit, below when they do not, so a long name is never cut.
     const defenseChips = renderDefenseChips(documentRef, target, callbacks);
-    const identity = defenseChips || target.saveMetamagic
+    const identity = defenseChips || target.saveMetamagic || target.seeking?.length
       ? createNode(documentRef, "div", {
         className: "unified-target-row__identity",
         children: [label],
@@ -478,6 +478,14 @@ export function renderTargetMatrix(documentRef, model, callbacks = {}) {
         attributes:{"data-save-metamagic":target.key},
       });
       button.addEventListener("click", () => callbacks.onSaveMetamagic?.(target.key));
+      identity.append(button);
+    }
+    for (const offer of target.seeking || []) {
+      const button = createButton(documentRef, {
+        label:offer.label, pressed:offer.picked, className:"unified-filter-button",
+        ariaLabel:offer.label+" · "+target.label, attributes:{"data-seeking":target.key},
+      });
+      button.addEventListener("click", () => callbacks.onSeeking?.(target.key,offer.value));
       identity.append(button);
     }
     if (defenseChips) identity.append(defenseChips);

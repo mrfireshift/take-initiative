@@ -12,6 +12,37 @@ export const DISTANT="stregone-metamagia-incantesimo-distante";
 import { TRANSMUTABLE_TYPES, spellDamageTypes } from "./spellDamageDefenseCore.js";
 import { damageTypeLabel } from "./damageDefensesCore.js";
 
+import { prismaticSprayDamageRays } from "./prismaticSprayRules.js";
+import { spellSaveDamageFactor } from "./spellCastResolutionRules.js";
+export const EMPOWERED="stregone-metamagia-incantesimo-potenziato";
+
+// The player rerolls physical dice. The existing damage field receives the final total.
+export function castHasDamageRoll(spellId,session,model) {
+  const ids=session?.targetIds || [];
+  if (spellId==="magic-missile") return model.targets?.context?.magicMissile?.assigned>0;
+  if (spellId==="prismatic-spray") return ids.some(id=>
+    session.outcomes?.[id]!=="immune" && prismaticSprayDamageRays(session.targetContext?.[id]).length>0);
+  const fields=model.effects?.fields || [];
+  if (!model.effects?.visible && !model.manual?.visible) return false;
+  if (fields.some(field=>["primaryDamage","twin0","twin1"].includes(field.id))) return true;
+  if (!fields.some(field=>field.id==="damage")) return false;
+  const {mode,required}=model.targets?.outcomes || {};
+  if (mode==="attack") return ["hit","critical"].includes(session.attackOutcome) ||
+    (spellId==="acid-arrow" && session.attackOutcome==="miss");
+  if (!required) return true;
+  return ids.some(id=>{
+    const outcome=session.outcomes?.[id];
+    return outcome==="failed" || (outcome==="passed" && spellSaveDamageFactor(spellId,outcome)!=="zero");
+  });
+}
+
+export const SEEKING="stregone-metamagia-incantesimo-mirato";
+export function seekingMiss(row, session, mode, saveAttack) {
+  if (!row?.selected || row.eligible===false) return false;
+  if (mode==="attack-and-save") return row.key===session.primaryTargetId && session.attackOutcome==="miss";
+  if (mode==="attack") return row.outcome?.value==="miss";
+  return saveAttack && row.outcome?.value==="immune";
+}
 const SUBTLE="stregone-metamagia-incantesimo-celato";
 export const HEIGHTENED="stregone-metamagia-incantesimo-intensificato";
 export const CAREFUL="stregone-metamagia-incantesimo-preciso";
@@ -60,6 +91,19 @@ export function metamagicOffers(caster,spell,state,session,targeting) {
   const offers=[];
   for(const feature of getEnabledClassFeatures(card)) {
     const id=feature.sourceFeatureId || feature.id;
+    if (targeting?.rollOption) {
+      if (![SEEKING,EMPOWERED].includes(id) || targeting.rollOption!==id) continue;
+      const [cost]=feature.resourceCosts;
+      const reservations=Array.isArray(targeting.reserved) ? targeting.reserved : [targeting.reserved];
+      const reserved=reservations.reduce((sum,o)=>o?.poolId===cost.poolId ? sum+o.amount : sum,0);
+      const priced={...feature,resourceCosts:[{...cost,amount:cost.amount+reserved}]};
+      if (!classFeatureResourceStatus(priced,card,meta.classFeatureState).ready) continue;
+      offers.push({id,poolId:cost.poolId,amount:cost.amount,
+        value:JSON.stringify([caster.id,spell.id,feature.id,currentInitiativeTurnKey(state),session?.slotLevel]),
+        ...(id===EMPOWERED ? {limit:Math.max(1,Math.trunc(Number(card.abilityModifiers?.cha)||0))} : {}),
+        label:(id===EMPOWERED ? "Potenziato · 1 punto" : "Mirato · 2 punti")+(feature.sourceFeatureId?" (Adepto)":"")});
+      continue;
+    }
     if (id===QUICKENED) {
       if (!spellCastWithOneAction(spell) || !quickenTurn(caster,state)) continue;
     } else if (id===DISTANT) {
@@ -121,6 +165,24 @@ export function metamagicOffers(caster,spell,state,session,targeting) {
   return offers;
 }
 
+// A physical reroll can accompany another option. Check the combined cost against the live pool
+// and keep separate debits only when the class and the feat actually supply different pools.
+export function addRollMetamagic(base,caster,spell,state,session,choice,operationId,rollOption) {
+  const prior=base?.pointCost;
+  const reserved=[prior,base?.rollCost].filter(Boolean).map(cost=>({
+    poolId:cost.pool.id,amount:-cost.adjustment.delta,
+  }));
+  const roll=metamagicSpend(caster,spell,state,session,choice,operationId+":"+rollOption,{rollOption,reserved});
+  if (!prior) return roll;
+  const cost=roll.pointCost;
+  const field=prior.pool.id===cost.pool.id ? "pointCost" : "rollCost";
+  const previous=base[field];
+  const combined={[field]:previous
+    ? {...previous,adjustment:{delta:previous.adjustment.delta+cost.adjustment.delta}}
+    : cost};
+  return {...base,...combined,spent:base.spent+" · "+roll.spent};
+}
+
 export function metamagicSpend(caster,spell,state,session,choice,operationId,targeting) {
   const option=metamagicOffers(caster,spell,state,session,targeting).find(o=>o.value===choice);
   if (!option) throw new Error("Metamagia non più disponibile. Verifica turno, azione bonus e punti.");
@@ -145,6 +207,8 @@ export function metamagicSpend(caster,spell,state,session,choice,operationId,tar
     value:{...meta.pcAttackState,version:1,monkTurn:{...turn,bonus:option.id,elderSpell:spell.id,immediate:false}}};
   const details=option.id===TRANSMUTED ? {transmutedType:option.transmutedType,spent:"1 punto · Trasmutato in "+damageTypeLabel(option.transmutedType)}
     : option.id===TWINNED ? {twinned:true,spent:option.amount+(option.amount===1?" punto":" punti")+" · Raddoppiato"}
+    : option.id===EMPOWERED ? {spent:"1 punto · Potenziato"}
+    : option.id===SEEKING ? {spent:"2 punti · Mirato"}
     : option.id===SUBTLE ? {spent:"1 punto · Celato"}
     : option.id===HEIGHTENED ? {spent:"3 punti · Intensificato"}
     : option.id===CAREFUL ? {spent:"1 punto · Preciso"}
