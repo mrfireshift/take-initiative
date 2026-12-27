@@ -1,3 +1,4 @@
+import { halveByType } from "./damageReactionCore.js";
 import { wardAdjustment, wardState } from "./wizardWard.js";
 import { calculateQuickHPChange, QUICK_HP_FACTORS, QUICK_HP_MODES, scaledQuickHPAmount } from "./quickHpCore.js";
 
@@ -11,6 +12,37 @@ export function absorbWard(item,amount) {
   return {before:ward.current,after,absorbed,remaining:amount-absorbed,
     operation:wardAdjustment(item,ward,after,"absorb")};
 }
+
+// One ledger per preview or command. Rider damage and a save on the same hit
+// share a balance. Components use the order shown in the console.
+export function wardedDamage(wards,item,components,inputs,factor,reacted) {
+  if (!wards || !item || factor==="zero" || reacted?.records?.some(r=>r.reactionId==="protective-bond")) return reacted;
+  const previous=wards.get(item.id);
+  const ward=previous?.ward ?? wardState(item);
+  const before=previous?.after ?? ward?.current;
+  if (!(before>0)) return reacted;
+  const parts=reacted?.active ? {...reacted.inputs} : factor==="half" ? halveByType(components,inputs) : {...inputs};
+  let after=before;
+  for (const {id} of components) {
+    const value=Number(parts[id]);
+    if (!Number.isFinite(value) || value<=0) continue;
+    const take=Math.min(after,value);
+    parts[id]=value-take;
+    after-=take;
+    if (!after) break;
+  }
+  if (after===before) return reacted;
+  const absorbed=ward.current-after;
+  wards.set(item.id,{ward,after,absorbed,inputs:previous?.inputs ?? parts,
+    operation:wardAdjustment(item,ward,after,"absorb")});
+  return {active:true,inputs:parts,factor:"full",resistanceTypes:reacted?.resistanceTypes || [],records:reacted?.records || []};
+}
+
+export const wardOperations=wards=>Array.from(wards.values(),entry=>entry.operation);
+export const wardRecords=wards=>Array.from(wards,([id,entry])=>({
+  id,amount:entry.absorbed,reactionId:"arcane-ward",reactorId:id,
+  text:"Interdizione Arcana · "+entry.ward.current+" → "+entry.after+" PF",
+}));
 
 // The Effects console's manual multiplier or save determines the incoming amount.
 // Only excess counts as damage for concentration, Warding Bond and death saves.

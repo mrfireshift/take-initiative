@@ -27,7 +27,7 @@ Verificare anche i lotti già integrati. Confrontare scheda e console Attacchi, 
 | Chierico | [CH0–CH10](Completamento-Chierico.md) conclusi. Dodici domini, 82 voci e 240 profili verificati. Variante privata del Santuario verificata a parte. |
 | Druido | [DR0–DR10](Completamento-Druido.md) conclusi. Sette circoli, 59 voci e 140 profili verificati. |
 | Stregone | [ST0–ST10](Completamento-Stregone.md) conclusi. Sette origini, 61 voci e 140 profili verificati. |
-| Mago | [MG0–MG4b2](Completamento-Mago.md) verificati. Proseguire con i danni tipizzati e l’Interdizione Proiettata. |
+| Mago | [MG0–MG4b3](Completamento-Mago.md) verificati. Proseguire con la console Boss, gli incantesimi e l’Interdizione Proiettata. |
 
 Le righe indicano da dove partire. Per ciascuna classe estendere il controllo a tutti i suoi privilegi e sottoclassi.
 
@@ -43,9 +43,11 @@ Le sigle dei passaggi identificano le prove mirate e i confronti visivi. Nelle l
 - Magia Selvaggia · ST5a–ST5d, ST5e–ST5n.
 - Origini di Xanathar · ST6a–ST6e, ST7a–ST7d2, ST7d3–ST7f, ST8a–ST8d.
 - Origini di Tasha e verifica · ST9a–ST9d, ST9e–ST9g, ST9h–ST9h2, ST9i, ST9j, ST10.
-- Mago · MG0, MG1, MG2a–MG2c, MG3a–MG3b, MG4a–MG4b2.
+- Mago · MG0, MG1, MG2a–MG2c, MG3a–MG3b, MG4a–MG4b3.
 
 ## Dubbi da risolvere insieme a fine revisione
+
+- **Mago, MG4b3 · Interdizione e danno misto.** Se la riserva non copre tutto il colpo, la componente che passa può cambiare l’esito di resistenze e vulnerabilità. Le precisazioni consultate non indicano una priorità fra componenti simultanee. Si può chiedere al DM di ripartire i danni oppure seguire l’ordine mostrato in console. Si raccomanda il secondo criterio, senza introdurre una domanda per ogni colpo misto. Una scelta diversa del tavolo può richiedere la correzione manuale dei PF.
 
 - **Mago, MG3a · Risultati di Portento.** Il giocatore annota i d20 fisici e sceglie quale usare prima del tiro. Si possono duplicare i singoli valori nella scheda o mantenere il contatore. Si raccomanda il contatore finché il gioco riceve gli esiti dal tavolo. Due risultati uguali restano due usi indipendenti. Il DM verifica quale valore sostituire e la visibilità della creatura. Il sistema controlla la spesa per turno e la ricarica.
 - **Mago, MG2c · Studio e scelte del libro.** Il tempo di studio non si ricava dai round. Si potrebbe chiedere una conferma a ogni cambio di Maestria o lasciare la verifica al tavolo. Si raccomanda il controllo al tavolo. Il DM può correggere anche i Personali, senza ottenere nuovi usi cambiando una scelta già spesa. La selezione dei Personali resta quella del 20° livello.

@@ -1,3 +1,4 @@
+import { wardedDamage } from "./wizardWardDamage.js";
 import { majestyAttempt } from "./bardPresence.js";
 import { ID } from "./constants.js";
 import { endSurgeVeil } from "./wildMagicInvisibility.js";
@@ -218,7 +219,7 @@ export function damageAmount(value) {
 // bypass, kept (lot F7-2 of docs/STUDIO_TALENTI.md): the resistances the attacker's feats ignore (featResistanceBypass), but
 // not those the GM applied again; each piece they touch says its source (resistanceBypass).
 export function defendedComponents(components, inputs, factor, targetItem, ignoredTypes = [], expectedDefenses, marked = false,
-  { attacker = null, source = attacker, bypassedPhysical = [], spell = false, reactions = [], bypass = [], kept = [] } = {}) {
+  { attacker = null, source = attacker, bypassedPhysical = [], spell = false, reactions = [], bypass = [], kept = [], wards = null } = {}) {
   const profileDefenses = damageDefensesForItem(targetItem, META_KEY);
   const ownProfileDefenses = profileDamageDefensesForItem(targetItem, META_KEY);
   // Cleaned as the effective defenses are: a resistance and a vulnerability to the same type both stay (lotto M6).
@@ -231,8 +232,8 @@ export function defendedComponents(components, inputs, factor, targetItem, ignor
   const bypassedBy = new Map((defenses.bypassed || []).map((row) => [row.type, row.source]));
   const ignored = new Set(Array.isArray(ignoredTypes) ? ignoredTypes : []);
   // Lot R3b: what the reactions leave to compute (halvings in the inputs, so the factor is "full") and what they resist.
-  const reacted = Array.isArray(reactions) && reactions.length
-    ? adjustForDamageReactions({ components, inputs, factor, reactions }) : null;
+  const reacted = wardedDamage(wards,targetItem,components,inputs,factor,Array.isArray(reactions) && reactions.length
+    ? adjustForDamageReactions({ components, inputs, factor, reactions }) : null);
   const computeInputs = reacted?.active ? reacted.inputs : inputs;
   const computeFactor = reacted?.active ? reacted.factor : factor;
   const resisted = new Set(reacted?.active ? reacted.resistanceTypes : []);

@@ -1,3 +1,4 @@
+import { wardedDamage } from "./wizardWardDamage.js";
 import { adjustForDamageReactions, defenseWithReactionResistance } from "./damageReactionCore.js";
 import { ID } from "./constants.js";
 import { fungalZombie, wildfireSource } from "./druidOptions.js";
@@ -626,15 +627,15 @@ function damageByType(components, amounts) {
 // reactions (avvisi di reazione, lot R3b): the target's reactions to this damage, as defendedComponents applies them at
 // the commit (damageReactionCore.js), so that the total the GM sees is the one written.
 export function bossDefendedDamage(components = [], amounts = {}, outcome = "", profileDefenses = {}, ignoredTypes = [], marked = false, evasion = false,
-  reactions = []) {
+  reactions = [], targetItem = null, wards = null) {
   const defenses = marked ? bossMarkedDefenses(profileDefenses) : profileDefenses;
   if (outcome === "miss") return 0;
   const base = outcome === "passed" ? "half" : "full";
   // Evasion: a passed DEX save takes nothing, a failed one half (the shared factors have no "zero").
   const outcomeFactor = evasion ? evasionFactor(base) : base;
   if (outcomeFactor === "zero") return 0;
-  const reacted = Array.isArray(reactions) && reactions.length
-    ? adjustForDamageReactions({ components, inputs: amounts, factor: outcomeFactor, reactions }) : null;
+  const reacted = wardedDamage(wards,targetItem,components,amounts,outcomeFactor,Array.isArray(reactions) && reactions.length
+    ? adjustForDamageReactions({ components, inputs: amounts, factor: outcomeFactor, reactions }) : null);
   const factor = reacted?.active ? reacted.factor : outcomeFactor;
   const resisted = new Set(reacted?.active ? reacted.resistanceTypes : []);
   const ignored = new Set(Array.isArray(ignoredTypes) ? ignoredTypes : []);

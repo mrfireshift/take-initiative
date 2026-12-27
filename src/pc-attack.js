@@ -4954,9 +4954,11 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       if(targetName) total.append(node("span",targetName,"total-target"),node("span"," · "));
       const strong=node("strong",String(draft.outcome==="miss"?0:view.total));
       total.append(strong,node("span",draft.outcome==="miss"?" danni":` danni · PF ${view.hp.before} → ${view.hp.after}${view.hp.formReturn?` · ${view.hp.formReturn.text}`:""}`));
+      if(view.wardAbsorbed) total.append(node("span"," · Interdizione −"+view.wardAbsorbed));
       if(view.weakened) total.append(node("span"," · Freccia Indebolente, danni dimezzati"));
       const secondaryCounts=(view.secondary?.defenseCounts || []).map(row=>damageDefenseCount(row)).join(", ");
       if(view.secondary?.hp) total.append(node("span",` · seconda: ${view.secondary.total}${secondaryCounts?` (${secondaryCounts})`:""}`));
+      if(view.secondary?.wardAbsorbed) total.append(node("span"," · Interdizione −"+view.secondary.wardAbsorbed));
       if(view.naturalHeal) total.append(node("span"," · Morso +"+view.naturalHeal+" PF"));
       if(view.spell?.casterHeal) total.append(node("span",` · caster PF ${view.spell.casterHeal.before} → ${view.spell.casterHeal.after}`));
     } else total.textContent=view.blocker;

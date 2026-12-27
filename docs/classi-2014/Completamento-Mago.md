@@ -117,6 +117,14 @@ L’anteprima usa la riga esistente delle reazioni e indica i PF della protezion
 
 [Prove di assorbimento e conflitti](../../test/wizardWardDamage.test.js). Superati 1.006 controlli mirati, un test privato escluso. Entrambe le build riuscite. Nel VTT si passa da 14 a 20 controlli. Con 8 PF di protezione, 3 temporanei e 18 normali, un colpo da 13 lascia 16 PF. Un colpo da 5 lascia 3 PF di protezione e il Mago intatto. La prima ripetizione ha confermato un’anteprima obsoleta dopo Annulla, già visibile nel confronto iniziale. La console ora segue le variazioni di PF e di Interdizione sulla scena. Annulla ripristina i tre valori e la loro anteprima in entrambi i casi.
 
+## MG4b3 · Interdizione nella console Attacchi
+
+La [risoluzione del danno](https://www.dndbeyond.com/sources/dnd/sac/sage-advice-compendium) considera la protezione prima delle resistenze, vulnerabilità, immunità e dei PF temporanei del Mago. La console calcola il danno dopo l’esito del tiro, consuma la protezione e applica le difese tipizzate alla sola eccedenza. Le componenti di uno stesso colpo e il tiro salvezza aggiuntivo usano una sola riserva. La seconda creatura e i bersagli di un’area usano ciascuno la propria.
+
+Il totale indica quanto ha assorbito l’Interdizione. Il dettaglio di una resistenza parte dal danno rimasto. Un colpo completamente assorbito registra comunque l’attacco e il consumo della riserva. Nessuna spesa su un colpo mancato.
+
+[Prove di attacco e area](../../test/wizardWardAttacks.test.js). Superati 2.444 controlli mirati ed entrambe le build. Nel VTT 10 controlli prima e 10 dopo. Un colpo da 13 taglienti contro 5 PF di Interdizione e resistenza ai taglienti faceva perdere 6 PF al Mago e lasciava la riserva intatta. Ora la riserva scende a zero e il Mago perde 4 PF. Un solo Annulla ripristina entrambi i valori.
+
 ## Piano
 
 | Lotto | Consegna e criterio di verifica |
@@ -125,7 +133,7 @@ L’anteprima usa la riga esistente delle reazioni e indica i PF della protezion
 | MG1 | Recupero Arcano verificato nella scheda e nel riposo di gruppo. Il contatore non si spende dalla console Attacchi. |
 | MG2 | Libro e rituali verificati in MG2a, Formule per Trucchetti in MG2b, Maestria e Incantesimi Personali in MG2c, compresi multiclasse, reazioni e riposi. |
 | MG3 | Portento, Portento Superiore e Terzo Occhio verificati in MG3a. Divinazione Esperta verificata in MG3b. |
-| MG4 | Abiurazione Migliorata verificata in MG4a. Creazione, ricarica e riposo verificati in MG4b. Assorbimento nella console Effetti verificato in MG4b2. Restano danni tipizzati, Interdizione Proiettata e Resistenza agli Incantesimi. Provare assorbimento, eccedenza, alleato, concentrazione e annullamento senza alterare la sincronizzazione dei PF. |
+| MG4 | Abiurazione Migliorata verificata in MG4a. Creazione, ricarica e riposo verificati in MG4b. Assorbimento nella console Effetti verificato in MG4b2. Attacchi singoli e aree della console Attacchi verificati in MG4b3. Restano console Boss, incantesimi ed effetti successivi, Interdizione Proiettata e Resistenza agli Incantesimi. Provare assorbimento, eccedenza, alleato, concentrazione e annullamento senza alterare la sincronizzazione dei PF. |
 | MG5 | Invocazione ed Evocazione. Verificare aree con alleati, danni ripetuti, spostamenti ed evocati. |
 | MG6 | Ammaliamento e Illusione. Verificare bersagli, reazioni e conclusione degli stati. |
 | MG7 | Negromanzia e Trasmutazione. Verificare limiti per turno, creature e portatore della pietra. |

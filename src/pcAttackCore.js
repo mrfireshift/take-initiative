@@ -57,6 +57,7 @@ import {
   isBossActionCreature, isBossActionTargetItem, bossMetadataSnapshot, bossConditionAppliedAt,
   damageAmount, defendedComponents, targetProfileAssert, bossGroupConditionInstanceId,
 } from "./bossActionExecutionCore.js";
+import { wardOperations, wardRecords } from "./wizardWardDamage.js";
 import { bossDefendedDamage, bossDefenseCounts } from "./bossActionsViewCore.js";
 import { getSpellDefinition, getSpellEffects, getSpellSummaryParts } from "./spells-srd.js";
 import { catalogSpellApplicationOperations } from "./spellLifecycleOperationsCore.js";
@@ -248,7 +249,7 @@ function heldBy(item, sourceId, bindingStrike=false) {
     && String(instance?.sourceId || "") === sourceId && (!bindingStrike || instance.mechanics?.bindingStrike));
 }
 export function pcAttackHitEffectPlan({ attack, outcome = "", hitEffect = null, targetItem = null, sourceItem = null, attackInstanceId = "",
-  turnState = null } = {}) {
+  turnState = null, wards = null } = {}) {
   const onHit = attack?.onHit;
   const empty = { components: [], operations: [], causality: null, blocker: "", labelTargetIds: [] };
   if (!onHit || !["hit", "critical"].includes(outcome)) return empty;
@@ -265,7 +266,7 @@ export function pcAttackHitEffectPlan({ attack, outcome = "", hitEffect = null, 
   if (factor !== "zero" && components.some((component) => !validAmount(amounts[component.id])))
     return { ...empty, blocker: "Inserisci il danno del tiro salvezza al colpo." };
   const defended = factor !== "zero" && targetItem && components.length
-    ? defendedComponents(components, Object.fromEntries(components.map((component) => [component.id, Number(amounts[component.id])])), factor, targetItem, [], undefined, false, {source:sourceItem})
+    ? defendedComponents(components, Object.fromEntries(components.map((component) => [component.id, Number(amounts[component.id])])), factor, targetItem, [], undefined, false, {source:sourceItem,wards})
     : [];
   const condition = (name, extra = {}) => ({ type: "condition:add", targetIds: [targetId], conditionName: name,
     instanceIds: { [targetId]: bossGroupConditionInstanceId(`${attackInstanceId}:hit`, name, targetId) },
@@ -1918,16 +1919,18 @@ export function pcAttackPreview({
   ...bypassRows.filter((row) => row.ignored)];
   // Full damage on a hit, a critical or a failed save (the shared helper would halve a "passed" save).
   // A monster's hit effect (fase 5, lotto 4): its save's damage on top, with the target's defenses.
-  const hitPlan = targetItem ? pcAttackHitEffectPlan({ attack, outcome, hitEffect, targetItem, sourceItem }) : null;
-  const total = (targetItem && outcome && !miss
-    ? bossDefendedDamage(components, defendedAmounts, factor === "half" ? "passed" : "hit", attackDefenses, appliedIgnored, false, false, damageReactions) : 0)
-    + (hitPlan?.components || []).reduce((sum, component) => sum + component.amount, 0);
+  const wards=new Map();
+  const hitDamage = targetItem && outcome && !miss
+    ? bossDefendedDamage(components, defendedAmounts, factor === "half" ? "passed" : "hit", attackDefenses, appliedIgnored, false, false, damageReactions,targetItem,wards) : 0;
+  const baseInputs=wards.get(targetItem?.id)?.inputs;
+  const hitPlan = targetItem ? pcAttackHitEffectPlan({ attack, outcome, hitEffect, targetItem, sourceItem, wards }) : null;
+  const total = hitDamage + (hitPlan?.components || []).reduce((sum, component) => sum + component.amount, 0);
   // The count the console shows: what each defense did to the damage typed, and to a monster's save on the hit.
   const targetCard = targetItem?.metadata?.[META_KEY]?.initiativeCard;
   const defenseCounts = targetItem && outcome && !miss
-    ? markNonmagicalDefenses(bossDefenseCounts(typedComponents, defendedAmounts, factor === "half" ? "passed" : "hit", attackDefenses, appliedIgnored), targetCard).filter(heldDefense) : [];
+    ? markNonmagicalDefenses(bossDefenseCounts(typedComponents, baseInputs ?? defendedAmounts, !baseInputs && factor === "half" ? "passed" : "hit", attackDefenses, appliedIgnored), targetCard).filter(heldDefense) : [];
   const hitEffectCounts = markNonmagicalDefenses((hitPlan?.components || []).filter((component) => component.defense)
-    .map((component) => ({ type: component.type, defense: component.defense, before: Number(component.inputAmount), after: component.amount })), targetCard);
+    .map((component) => ({ type: component.type, defense: component.defense, before: Number(component.reactionInput ?? component.inputAmount), after: component.amount })), targetCard);
   const meta = targetItem?.metadata?.[META_KEY] || {};
   // Trasformazioni (G35): a hit that brings a form to 0 HP also says where the creature lands (formReturn).
   const hpChange = targetItem && Number.isFinite(meta.hp) && Number.isFinite(meta.hpMax) && !miss
@@ -1947,7 +1950,7 @@ export function pcAttackPreview({
     if (rider.id===ENHANCED_BOND) return bondError(rider,outcome);
     if (rider.id===BLESSED_STRIKES) {
       const base=components.filter(c=>c.source?.kind==="weapon" || c.source?.kind==="cantrip");
-      if (!targetItem || !bossDefendedDamage(base,defendedAmounts,"hit",attackDefenses,appliedIgnored,false,false,damageReactions))
+      if (!targetItem || !bossDefendedDamage(base,defendedAmounts,"hit",attackDefenses,appliedIgnored,false,false,damageReactions,targetItem,new Map()))
         return blessedDamageError;
       return blessedRollError(rider.amount,outcome==="critical");
     }
@@ -1979,10 +1982,12 @@ export function pcAttackPreview({
     ? withSpellDamageResistance(secondaryEffective, secondaryItem, META_KEY) : secondaryEffective, pcAttackResistanceBypass(sourceItem, !!wovenSecondary));
   const secondaryMeta = secondaryItem?.metadata?.[META_KEY] || {};
   const secondaryTotal = secondaryWanted && secondaryItem && validAmount(secondarySource.amount) && damageTypeSet.has(secondarySource.type)
-    ? bossDefendedDamage([{ id: "s1", type: secondarySource.type }], { s1: secondarySource.amount }, "hit", secondaryAgainst, []) : 0;
+    ? bossDefendedDamage([{ id: "s1", type: secondarySource.type }], { s1: secondarySource.amount }, "hit", secondaryAgainst, [], false, false, [],secondaryItem,wards) : 0;
+  const secondWard=wards.get(secondaryItem?.id);
   const secondaryCounts = secondaryWanted && secondaryItem && validAmount(secondarySource.amount) && damageTypeSet.has(secondarySource.type)
-    ? bossDefenseCounts([{ id: "s1", type: secondarySource.type }], { s1: secondarySource.amount }, "hit", secondaryAgainst, []) : [];
+    ? bossDefenseCounts([{ id: "s1", type: secondarySource.type }], secondWard?.inputs ?? { s1: secondarySource.amount }, "hit", secondaryAgainst, []) : [];
   const secondary = secondaryWanted && secondaryItem ? { id: secondaryItem.id, total: secondaryTotal, profileDefenses: secondaryDefenses,
+    ...(secondWard?{wardAbsorbed:secondWard.absorbed}:{}),
     ...(secondaryCounts.length ? { defenseCounts: secondaryCounts } : {}),
     hp: Number.isFinite(secondaryMeta.hp) && Number.isFinite(secondaryMeta.hpMax)
       ? { before: secondaryMeta.hp, after: calculateQuickHPChange({ value: secondaryTotal, hp: secondaryMeta.hp, hpMax: secondaryMeta.hpMax, tempHp: secondaryMeta.tempHp }).afterHP, hpMax: secondaryMeta.hpMax }
@@ -2033,7 +2038,7 @@ export function pcAttackPreview({
   const sourceMeta = sourceItem?.metadata?.[META_KEY] || {};
   // Only the spell's own necrotic damage counts (after the target's defenses), not the extras.
   const spellDamage = spellPlan?.ok && attack.spell.casterHealRatio && targetItem && outcome && !miss && validAmount(amounts?.c1)
-    ? bossDefendedDamage([attack.components[0]], { c1: amounts.c1 }, "hit", profileDefenses, appliedIgnored) : 0;
+    ? bossDefendedDamage([attack.components[0]], { c1: baseInputs?.c1 ?? amounts.c1 }, "hit", profileDefenses, appliedIgnored) : 0;
   const casterHeal = spellDamage > 0 && Number.isFinite(sourceMeta.hp) && Number.isFinite(sourceMeta.hpMax)
     ? spellCasterHealingChange({ damageChanges: [{ requested: spellDamage }], ratio: attack.spell.casterHealRatio,
       bonus: drainBonus(sourceMeta.initiativeCard,attack.spell.spellId,spellPlan.slotLevel), hp: sourceMeta.hp, hpMax: sourceMeta.hpMax, tempHp: sourceMeta.tempHp })
@@ -2056,7 +2061,8 @@ export function pcAttackPreview({
     : hitPlan?.blocker ? hitPlan.blocker
     : !hp ? "Il bersaglio non ha PF canonici validi."
     : "";
-  return { ready: !blocker, blocker, defenses, defenseCounts, ...(naturalHeal?{naturalHeal}:{}), ...(weakened ? {weakened:true} : {}), ...(hitEffectCounts.length ? { hitEffectCounts } : {}), profileDefenses, total, hp, ...(secondary ? { secondary } : {}),
+  return { ready: !blocker, blocker, defenses, defenseCounts,
+    ...(wards.has(targetItem?.id)?{wardAbsorbed:wards.get(targetItem.id).absorbed}:{}), ...(naturalHeal?{naturalHeal}:{}), ...(weakened ? {weakened:true} : {}), ...(hitEffectCounts.length ? { hitEffectCounts } : {}), profileDefenses, total, hp, ...(secondary ? { secondary } : {}),
     ...(hitPlan?.causality ? { hitEffect: hitPlan.causality } : {}),
     ...(spellPlan?.ok ? { spell: { slotLevel: spellPlan.slotLevel, dice: spellPlan.dice, index: spellPlan.index, total: spellPlan.total,
       firstOfCast: spellPlan.firstOfCast, ...(spellPlan.leap ? { leap: true } : {}), ...(spellPlan.fromActiveSpell ? { fromActiveSpell: true } : {}),
@@ -2333,8 +2339,7 @@ export function buildPcAttackMutation({
     inputs[id]=Math.max(0,Number(inputs[id]) + revisedBonus + (monk.markBonus || 0) + (command.added || 0) + kensei.added + kensei.bonus + forge + style.bonus + (slayer.added || 0) + (attack.companionBonus || 0));
   }
   if (ambush.double) doubleHit(inputs);
-  const hitPlan = pcAttackHitEffectPlan({ attack, outcome, hitEffect, targetItem, sourceItem, attackInstanceId, turnState });
-  if (hitPlan.blocker) throw new Error(hitPlan.blocker);
+  const wards=new Map();
   // A critical hit keeps the full factor: the totals the GM enters already include the doubled dice.
   const reactionsOnTarget = miss ? [] : (Array.isArray(damageReactions) ? damageReactions : []);
   // Heavy Armor Master on the target (lot F7-3): the −3 before the reactions and the defenses, as the preview counts it.
@@ -2347,7 +2352,10 @@ export function buildPcAttackMutation({
   const damageComponents = [...defendedComponents(components, defendedInputs, factor, targetItem,
     protectedHit ? ignoredDefenses : [...ignoredDefenses,...bypassedPhysical],
     expectedDefenses, false, { source:sourceItem, attacker:attackSource, bypassedPhysical, spell: pcAttackSpellDamage(attack), reactions: reactionsOnTarget,
-      bypass: pcAttackResistanceBypass(sourceItem, pcAttackSpellDamage(attack)), kept: reappliedDefenses }), ...hitPlan.components];
+      bypass: pcAttackResistanceBypass(sourceItem, pcAttackSpellDamage(attack)), kept: reappliedDefenses,wards })];
+  const hitPlan = pcAttackHitEffectPlan({ attack, outcome, hitEffect, targetItem, sourceItem, attackInstanceId, turnState, wards });
+  if (hitPlan.blocker) throw new Error(hitPlan.blocker);
+  damageComponents.push(...hitPlan.components);
   if (chosenRiders.some(r=>r.id===BLESSED_STRIKES) &&
     !damageComponents.some(c=>["weapon","cantrip"].includes(c.source?.kind) && c.amount>0)) throw new Error(blessedDamageError);
   if (activationPlan.chosen.some(a=>a.id===ORDER_WRATH)) {
@@ -2395,11 +2403,11 @@ export function buildPcAttackMutation({
   const secondaryComponents = woven?.secondary
     ? defendedComponents([{ id: "s1", type: woven.type, source: { kind: "cantrip", spellId: woven.spellId, name: woven.name } }],
       { s1: woven.secondary.amount }, "full", secondaryItemUsed, [], expectedSecondaryDefenses, false,
-      { source:sourceItem, spell: true, bypass: pcAttackResistanceBypass(sourceItem, true) })
+      { source:sourceItem, wards, spell: true, bypass: pcAttackResistanceBypass(sourceItem, true) })
     : activationSecondary
       ? defendedComponents([{ id: "s1", type: activationSecondary.type, source: { kind: "class-feature", featureId: activationSecondary.id,
         name: activationSecondary.option.label, activation: true } }], { s1: activationSecondary.amount }, "full", secondaryItemUsed, [], expectedSecondaryDefenses,
-        false, { source:sourceItem, bypass: pcAttackResistanceBypass(sourceItem, false) })
+        false, { source:sourceItem, wards, bypass: pcAttackResistanceBypass(sourceItem, false) })
       : [];
   // Vampiric Touch: the caster regains half the spell's necrotic damage, after the target's defenses.
   const sourceHpMeta = sourceItem.metadata?.[META_KEY] || {};
@@ -2441,7 +2449,7 @@ export function buildPcAttackMutation({
       throw new Error(`${item.name || item.id} non ha PF canonici validi.`);
     const components = defendedComponents([{ id: "b1", type: activationPlan.burst.type, source: { kind: "class-feature",
       featureId: activationPlan.burst.id, name: activationPlan.burst.option.label, activation: true } }],
-    { b1: activationPlan.burst.amount }, "full", item, [], expectedBurstDefenses?.[item.id],false,{source:sourceItem});
+    { b1: activationPlan.burst.amount }, "full", item, [], expectedBurstDefenses?.[item.id],false,{source:sourceItem,wards});
     return { item, meta, components, change: calculateQuickHPChange({ value: components.reduce((sum, component) => sum + component.amount, 0),
       hp: meta.hp, hpMax: meta.hpMax, tempHp: meta.tempHp, deathSaveDamage: takesDeathSaveDamage(meta) }) };
   });
@@ -2717,6 +2725,7 @@ export function buildPcAttackMutation({
   const pillTargetIds = [...new Set([...Object.keys(activationPlan.instancesByTarget), ...linkEnds.map((end) => end.itemId)])];
   if (activationPlan.notes.length) causality.notes = [...activationPlan.notes];
   if (hitPlan.causality) causality.onHit = hitPlan.causality;
+  damageReactionRecords.push(...wardRecords(wards));
   if (damageReactionRecords.length) causality.damageReactions = structuredClone(damageReactionRecords);
   // Why the damage is 3 less, or that the GM took the feat off (lot F7-3).
   if (heavyArmorRecord) causality.heavyArmor = heavyArmorRecord;
@@ -2769,7 +2778,7 @@ export function buildPcAttackMutation({
         hpIntent: { mode: QUICK_HP_MODES.HEAL, amount: casterHealChange.requested, eventId: attackInstanceId },
         expectedHP: bossMetadataSnapshot(sourceHpMeta, "hp"), expectedHPMax: bossMetadataSnapshot(sourceHpMeta, "hpMax"),
       }] : []),
-    ]) }] : []), ...(canStrike?strike.operations:[]), ...opportunity, ...markReady, ...strikeRemoval, ...conditionOperations, ...hitPlan.operations,
+    ]) }] : []), ...(canStrike?strike.operations:[]), ...opportunity, ...markReady, ...strikeRemoval, ...wardOperations(wards), ...conditionOperations, ...hitPlan.operations,
     ...graveHit(attackSource,targetItem,META_KEY,outcome),
     ...(wrath.removals ? [{type:"condition:remove-instances",removals:wrath.removals}] : []),
     ...(pcAttackOutcomesFor(attack).includes("miss") ? hunterDefenseOperations(sourceItem,targetItem,appliedAt,outcome,attackInstanceId) : []),
@@ -3293,18 +3302,21 @@ export function pcAttackAreaPreview({
     const memberReactions = (Array.isArray(damageReactions) ? damageReactions : []).filter((reaction) => damageReactionAppliesTo(reaction, member.item.id));
     if (blessed?.targetId===member.item.id && member.outcome && factor!=="zero" && amountsReady) {
       blessedHit=bossDefendedDamage(components.filter(c=>c.source?.kind==="weapon"),inputs,
-        factor==="half"?"passed":"hit",memberDefenses,magicTypes,false,false,memberReactions)>0;
+        factor==="half"?"passed":"hit",memberDefenses,magicTypes,false,false,memberReactions,member.item,new Map())>0;
     }
+    const wards=new Map();
     const total = member.outcome && factor !== "zero" && amountsReady
-      ? bossDefendedDamage(components, inputs, factor === "half" ? "passed" : "hit", memberDefenses, magicTypes, false, false, memberReactions) : 0;
+      ? bossDefendedDamage(components, inputs, factor === "half" ? "passed" : "hit", memberDefenses, magicTypes, false, false, memberReactions,member.item,wards) : 0;
+    const ward=wards.get(member.item.id);
     const hp = Number.isFinite(meta.hp) && Number.isFinite(meta.hpMax)
       ? { before: meta.hp, after: calculateQuickHPChange({ value: total, hp: meta.hp, hpMax: meta.hpMax, tempHp: meta.tempHp }).afterHP, hpMax: meta.hpMax } : null;
     const conditionImmune = attack.monster?.onFail ? pcAttackTargetConditionImmune(member.item, attack.monster.onFail.condition, sourceItem) : false;
     // Its row says what it takes and why (pcAttackAreaRowDamage), once its outcome and the damage are known.
     const defenseCounts = member.outcome && factor !== "zero" && amountsReady
-      ? markNonmagicalDefenses(bossDefenseCounts(components, inputs, factor === "half" ? "passed" : "hit", memberDefenses, magicTypes), meta.initiativeCard)
+      ? markNonmagicalDefenses(bossDefenseCounts(components, ward?.inputs ?? inputs, !ward && factor === "half" ? "passed" : "hit", memberDefenses, magicTypes), meta.initiativeCard)
         .map((entry) => (magicTypes.includes(entry.type) ? { ...entry, magic: true } : entry)) : [];
     return { id: member.item.id, name: member.item.name || member.item.id, outcome: member.outcome || "", factor, total, hp, profileDefenses,
+      ...(ward?{wardAbsorbed:ward.absorbed}:{}),
       counted: components.length > 0 && !!member.outcome && (factor === "zero" || amountsReady), ...(defenseCounts.length ? { defenseCounts } : {}),
       ...(evasion ? { evasion: true } : {}), ...(conditionImmune ? { conditionImmune: true } : {}) };
   });
@@ -3338,7 +3350,7 @@ export function pcAttackAreaPreview({
 // What a creature of an area takes and why, for its row in the console: null until its outcome and the damage are known.
 export function pcAttackAreaRowDamage(row) {
   if (!row?.counted) return null;
-  return { amount: row.total > 0 ? `−${row.total}` : "0", reason: (row.defenseCounts || []).map((entry) => pcAttackDefenseText(entry)).join(" · ") };
+  return { amount: row.total > 0 ? `−${row.total}` : "0", reason: [row.wardAbsorbed && "Interdizione −"+row.wardAbsorbed,...(row.defenseCounts || []).map((entry) => pcAttackDefenseText(entry))].filter(Boolean).join(" · ") };
 }
 
 export function buildPcAttackAreaMutation({
@@ -3417,15 +3429,18 @@ export function buildPcAttackAreaMutation({
     const memberReactions = factor === "zero" ? []
       : (Array.isArray(damageReactions) ? damageReactions : []).filter((reaction) => damageReactionAppliesTo(reaction, member.item.id));
     const components=blessedComponents(sharedComponents,blessed,member.item.id);
+    const wards=new Map();
     const damageComponents = defendedComponents(components, inputs, factor, member.item, emissaryProtects(member.item,sourceItem) ? [] : pcAttackAreaMagicIgnored(attack, member.item),
-      expectedDefenses?.[member.item.id], false, { source:sourceItem, bypassedPhysical:pcAttackAreaMagicIgnored(attack,member.item), spell: pcAttackSpellDamage(attack), reactions: memberReactions,
+      expectedDefenses?.[member.item.id], false, { source:sourceItem, bypassedPhysical:pcAttackAreaMagicIgnored(attack,member.item), spell: pcAttackSpellDamage(attack), reactions: memberReactions, wards,
         bypass: pcAttackResistanceBypass(sourceItem, pcAttackSpellDamage(attack)) });
     if (blessed?.targetId===member.item.id && !damageComponents.some(c=>c.source?.kind==="weapon" && c.amount>0))
       throw new Error(blessedDamageError);
     const requested = damageComponents.reduce((sum, component) => sum + component.amount, 0);
     const reactionRecords = memberReactions.length
       ? adjustForDamageReactions({ components, inputs, factor, reactions: memberReactions }).records.map((record) => ({ id: member.item.id, ...record })) : [];
+    reactionRecords.push(...wardRecords(wards));
     return { item: member.item, meta, outcome: member.outcome, factor, damageComponents, evasion, reactionRecords,
+      ...(wards.size ? {wardOperations:wardOperations(wards)} : {}),
       conditionImmune: attack.monster?.onFail ? pcAttackTargetConditionImmune(member.item, attack.monster.onFail.condition, sourceItem) : false,
       change: calculateQuickHPChange({ value: guardianDamage(reactionRecords,member.item.id,requested,damageComponents), hp: meta.hp, hpMax: meta.hpMax, tempHp: meta.tempHp, deathSaveDamage: takesDeathSaveDamage(meta) }) };
   });
@@ -3552,7 +3567,7 @@ export function buildPcAttackAreaMutation({
       itemId: row.item.id, hp: row.change.afterHP, hpMax: row.change.hpMax, tempHp: row.change.afterTempHp,
       hpIntent: { mode: "damage", amount: row.change.requested, eventId: attackInstanceId },
       expectedHP: bossMetadataSnapshot(row.meta, "hp"), expectedHPMax: bossMetadataSnapshot(row.meta, "hpMax"),
-    })) }] : []), ...spentMarks, ...markedArea, ...conditionOperations],
+    })) }] : []), ...rows.flatMap(row=>row.wardOperations || []), ...spentMarks, ...markedArea, ...conditionOperations],
     options: {
       commandId: attackInstanceId, correlationId: attackInstanceId, sourceId: sourceItem.id, targetIds: [...rows.map((row) => row.item.id),...(markedArea.length?[sourceItem.id]:[])],
       kind: PC_ATTACK_HISTORY_KIND, label,

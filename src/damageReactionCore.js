@@ -67,7 +67,7 @@ export function normalizeDamageReactions(reactions) {
 }
 
 // Halves each type's damage (rounded down), the rounding back on the type's first piece.
-function halveByType(components, inputs) {
+export function halveByType(components, inputs) {
   const out = { ...inputs };
   const byType = new Map();
   for (const component of components) {
