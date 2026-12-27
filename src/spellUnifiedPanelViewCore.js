@@ -86,7 +86,7 @@ import {
   spellCastHealingFormula,
   spellCastHpPoolFormula,
   spellCastPrimaryHit,
-  spellCastPrimaryHitAmount,
+  spellPrimaryDamage,
   spellCastPrimaryHitDice,
   spellCastPrimaryHitTypes,
   spellSaveDamageFormula,
@@ -628,8 +628,13 @@ function hpPreviewFor(
         }));
       // Avvisi di reazione, lot R3b-5: this creature's reactions to the damage, as the commit counts them (hpEntries).
       const reactionTypes = spellPanelDamageTypes(spellId, session?.triggerRuntime, session?.castContext?.transmutedType);
+      const primaryHit=isDamage && inputs.primaryDamage?.visible ? spellCastPrimaryHit(spellId) : null;
+      const shard=primaryHit && asText(session?.primaryTargetId)===candidate.key ? spellPrimaryDamage({
+        primaryHit,outcome:session?.attackOutcome,roll:session?.hpValues?.primaryDamage,wardHP:candidate.wardHP,
+        defense:spellDamageDefenseApplied(primaryHitDefenseRows(candidate,session,primaryHit)),
+      }) : null;
       const reacted = isHealing || immune || attackMiss || noDamage ? null : spellDamageWithReactions({
-        wardHP:spellCastPrimaryHit(spellId) ? 0 : candidate.wardHP,
+        wardHP:(candidate.wardHP || 0)-(shard?.absorbed || 0),
         parts: partsWritten ? damageParts : [{ type: reactionTypes[0], amount: value }],
         factor,
         defenseFor: (type) => (!partsWritten && reactionTypes.length > 1 ? null : spellDamageDefenseApplied(spellDamageDefenseRows({
@@ -653,16 +658,7 @@ function hpPreviewFor(
         : parts
           ? { before: parts.before, after: change.requested, rows: parts.rows }
           : { before: spellDamageBeforeDefense(value, factor), after: change.requested };
-      // Ice Knife's target: the shard's hit before the burst, after its outcome and its defense, as the commit does it.
-      const primaryHit = isDamage && inputs.primaryDamage?.visible ? spellCastPrimaryHit(spellId) : null;
-      const primaryValue = primaryHit && asText(session?.primaryTargetId) === candidate.key
-        ? spellCastPrimaryHitAmount({
-          primaryHit,
-          outcome: session?.attackOutcome,
-          roll: session?.hpValues?.primaryDamage,
-          defense: spellDamageDefenseApplied(primaryHitDefenseRows(candidate, session, primaryHit)),
-        })
-        : 0;
+      const primaryValue=shard?.after || 0;
       if (primaryValue > 0) {
         const primary = calculateQuickHPChange({ mode, value: primaryValue,
           factor: QUICK_HP_FACTORS.FULL, hp: beforeHP, hpMax, tempHp: candidate.tempHp });
@@ -674,6 +670,7 @@ function hpPreviewFor(
           primaryRequested: primary.requested, areaRequested: area.requested };
       }
       // Trasformazioni (G35): a form brought to 0 HP: where the creature lands, after its row's label.
+      const wardAbsorbed=(shard?.absorbed || 0)+(reacted?.absorbed || 0);
       const formReturn = transformationPreviewReturn({ stash: candidate.transformationStash, change });
       return {
         ...base,
@@ -696,7 +693,7 @@ function hpPreviewFor(
         afterHP: change.afterHP,
         delta: change.delta,
         change,
-        ...(reacted?.absorbed ? {wardAbsorbed:reacted.absorbed} : {}),
+        ...(wardAbsorbed ? {wardAbsorbed} : {}),
         ...(defenseCount ? { defenseCount } : {}),
       };
     });
@@ -739,10 +736,8 @@ function primaryHitDefenseChips(candidate, session, spellId) {
   return primaryHitDefenseRows(candidate, session, primaryHit).map((row) => {
     const numbers = roll === null
       ? { before: 0, after: 0 }
-      : {
-        before: Math.floor(roll),
-        after: spellCastPrimaryHitAmount({ primaryHit, outcome: outcome || "hit", roll, defense: row.ignored ? null : row.defense }),
-      };
+      : spellPrimaryDamage({primaryHit,outcome:outcome || "hit",roll,wardHP:candidate.wardHP,
+        defense:row.ignored ? null : row.defense});
     return {
       ...row,
       text: spellDamageDefenseText(row, numbers),

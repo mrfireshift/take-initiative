@@ -147,6 +147,14 @@ Il controllo preliminare dei PF usa un saldo separato. Con Disintegrazione da 12
 
 [Cono di Freddo](../../test/spellDamageDefense.test.js), [danno misto e reazioni](../../test/damageReactions.test.js), [Disintegrazione e Annulla](../../test/reactionHpIntegration.test.js). Dopo la correzione del controllo preliminare superati 1.245 controlli mirati, 12 verifiche dedicate con il nuovo caso di Disintegrazione ed entrambe le build. Nel VTT 11 controlli prima e 11 dopo con Raggio di Gelo. Con 13 danni, 5 PF di Interdizione e resistenza al freddo, i PF finali passano da 12 a 14 su 18 iniziali.
 
+## MG4b7 · Coltello di Ghiaccio
+
+Il [frammento e l’esplosione](https://www.dndbeyond.com/spells/2384-ice-knife) usano in ordine la stessa riserva del bersaglio primario. Il colpo mancato lascia la protezione intatta per l’esplosione. Chi supera il tiro salvezza evita il freddo, ma resta il danno del colpo se è andato a segno. Ogni altro Mago nell’area usa la propria protezione solo contro il freddo. La [regola dell’Interdizione](https://www.dndbeyond.com/sources/dnd/sac/sage-advice-compendium) precede le difese del bersaglio.
+
+[Prove di esecuzione e Annulla](../../test/sharedHpSpellBossIntegration.test.js). Con 4 danni perforanti, 9 da freddo, resistenza al freddo e 5 PF di Interdizione, il frammento consuma 4 PF di protezione e il freddo l’ultimo. Il Mago perde 4 PF. Una sola operazione di ripristino restituisce PF e riserve ai due Maghi. Verificati anche critico, colpo mancato, assorbimento completo e il caso in cui tutti superano il tiro salvezza.
+
+Superati 1.623 controlli mirati, 17 nel file di integrazione dopo l’aggiunta dell’ultimo caso ed entrambe le build. Nel VTT 6 controlli sull’anteprima prima e 6 dopo, con il bersaglio primario selezionato. Il valore finale previsto passa da 10 a 14 PF su 18 iniziali. Esecuzione e Annulla sono verificati nel test di integrazione con area confermata.
+
 ## Piano
 
 | Lotto | Consegna e criterio di verifica |
@@ -155,7 +163,7 @@ Il controllo preliminare dei PF usa un saldo separato. Con Disintegrazione da 12
 | MG1 | Recupero Arcano verificato nella scheda e nel riposo di gruppo. Il contatore non si spende dalla console Attacchi. |
 | MG2 | Libro e rituali verificati in MG2a, Formule per Trucchetti in MG2b, Maestria e Incantesimi Personali in MG2c, compresi multiclasse, reazioni e riposi. |
 | MG3 | Portento, Portento Superiore e Terzo Occhio verificati in MG3a. Divinazione Esperta verificata in MG3b. |
-| MG4 | Abiurazione Migliorata verificata in MG4a. Creazione, ricarica e riposo verificati in MG4b. Assorbimento nella console Effetti verificato in MG4b2. Attacchi singoli e aree della console Attacchi verificati in MG4b3. Console Boss verificata in MG4b4. Dardo Incantato verificato in MG4b5. Danni ordinari del pannello verificati in MG4b6. Restano i casi speciali (colpo ed esplosione, raggi prismatici), i danni trasferiti, gli effetti successivi, Interdizione Proiettata e Resistenza agli Incantesimi. Provare assorbimento, eccedenza, alleato, concentrazione e annullamento senza alterare la sincronizzazione dei PF. |
+| MG4 | Abiurazione Migliorata verificata in MG4a. Creazione, ricarica e riposo verificati in MG4b. Assorbimento nella console Effetti verificato in MG4b2. Attacchi singoli e aree della console Attacchi verificati in MG4b3. Console Boss verificata in MG4b4. Dardo Incantato verificato in MG4b5. Danni ordinari del pannello verificati in MG4b6. Colpo ed esplosione verificati in MG4b7. Restano i raggi prismatici, i danni trasferiti, gli effetti successivi, Interdizione Proiettata e Resistenza agli Incantesimi. Provare assorbimento, eccedenza, alleato, concentrazione e annullamento senza alterare la sincronizzazione dei PF. |
 | MG5 | Invocazione ed Evocazione. Verificare aree con alleati, danni ripetuti, spostamenti ed evocati. |
 | MG6 | Ammaliamento e Illusione. Verificare bersagli, reazioni e conclusione degli stati. |
 | MG7 | Negromanzia e Trasmutazione. Verificare limiti per turno, creature e portatore della pietra. |

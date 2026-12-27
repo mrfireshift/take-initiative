@@ -473,6 +473,15 @@ export function spellCastPrimaryHitAmount({ primaryHit = null, outcome = "", rol
   return defense ? spellDamageAfterDefense(value, factor, defense) : Math.floor(value * (factor === "half" ? 0.5 : 1));
 }
 
+// The shard hits before the area is resolved. Neither a miss nor an unrelated
+// target uses any ward here. Only the remainder meets piercing defenses.
+export function spellPrimaryDamage({primaryHit,outcome,roll,defense,wardHP=0}) {
+  const raw=spellCastPrimaryHitAmount({primaryHit,outcome,roll});
+  const absorbed=Math.min(raw,Math.max(0,wardHP || 0));
+  const before=raw-absorbed;
+  return {absorbed,before,after:defense ? spellDamageAfterDefense(before,"full",defense) : before};
+}
+
 // Nobody takes the damage: a miss, an immune creature, a passed save that spares it. There is nothing to roll.
 export function spellCastSparesEveryTarget(spellOrId, targetIds = [], outcomes = {}) {
   const ids = Array.isArray(targetIds) ? targetIds : [];

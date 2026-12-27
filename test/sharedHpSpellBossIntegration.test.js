@@ -97,6 +97,48 @@ test("active area zero HP conditions follow the selected shared outcome", async 
   }
 });
 
+for (const [attackOutcome,save,roll,wardHP,damage,balance,allPassed=false] of [
+  ["hit","failed",4,5,4,0], ["critical","failed",9,5,6,0], ["miss","failed",0,5,2,0],
+  ["hit","passed",4,5,0,1], ["miss","passed",0,5,0,5], ["hit","failed",4,15,0,2], ["hit","passed",9,5,2,0,true],
+]) test("MG4b7 · Coltello di Ghiaccio, "+[attackOutcome,save,roll,wardHP].join(" "),async()=>{
+  const {buildUnifiedPanelViewModel}=await import("../src/spellUnifiedPanelViewCore.js");
+  const pool="mago-interdizione-arcana-pf";
+  const damageDefenses={resistances:["piercing","cold"]};
+  const mage=(id,current)=>token(id,{hp:18,hpMax:20,inInitiative:true,
+    initiativeCard:{characterBuild:[{classId:"mago",subclassId:"mago-scuola-di-abiurazione",level:9}],abilityModifiers:{int:4},damageDefenses},
+    classFeatureState:{resources:{[pool]:{current,maximum:22}}}});
+  await reset([token("caster",{attitude:"pc",inInitiative:true}),mage("first",wardHP),mage("second",3)]);
+  const spellId="xanathar-coltello-di-ghiaccio", casterId="caster",targetIds=["first","second"];
+  const contract=buildSpellUnifiedPanelContract({spellId,phase:"cast"});
+  const placement={status:"confirmed",confirmed:true,targetLocked:true,ruleId:spellId+":cast",spellId,casterId,targetIds,
+    preview:{type:"circle",start:{x:75,y:75},end:{x:225,y:75},dpi:150,gridOrigin:{x:0,y:0},targetIds,targetLocked:true}};
+  const base={contract,casterId,slotLevel:1,targetIds,primaryTargetId:"first",outcomes:{first:save,second:allPassed?"passed":"failed"},attackOutcome,placement};
+  const session=createSpellPanelSession({...base,hpValues:{primaryDamage:roll,...(allPassed?{}:{damage:9})}});
+  const view=buildUnifiedPanelViewModel({contract,session,targetCandidates:targetIds.map(key=>({
+    key,label:key,hp:18,hpMax:20,damageDefenses,wardHP:key==="first"?wardHP:3}))});
+  const [first,second]=view.targets.candidates;
+  assert.equal(first.hpPreview.afterHP,18-damage);
+  assert.equal(first.hpPreview.wardAbsorbed??0,wardHP-balance);
+  if (!allPassed) {
+    assert.equal(second.hpPreview.afterHP,15);
+    assert.equal(second.hpPreview.wardAbsorbed,3);
+  }
+  const input=buildSpellAreaResolutionCommand({...base,session,spellId,candidateTargetIds:targetIds,targetLocked:true,
+    hp:{mode:"damage",amount:allPassed?0:9,primaryAmount:roll},validateSpatial:false});
+  assert.equal(input.valid,true,JSON.stringify(input.errors));
+  const result=await executeSpellAreaResolution(input,runtime());
+  assert.equal(result.status,"applied",JSON.stringify(result.errors));
+  const state=id=>[meta(id).hp,meta(id).classFeatureState.resources[pool].current];
+  assert.deepEqual(state("first"),[18-damage,balance]);
+  assert.deepEqual(state("second"),allPassed?[18,3]:[15,0]);
+  const {currentSceneEpoch}=await import("../src/sceneEpoch.js");
+  const entry=(await history.getHistoryEntries()).at(-1);
+  assert.ok(entry);
+  await history.undoHistoryThrough(entry.id,{sceneEpoch:currentSceneEpoch()});
+  assert.deepEqual(state("first"),[18,wardHP]);
+  assert.deepEqual(state("second"),[18,3]);
+});
+
 // Ice Knife's shard hits one creature: its hit is an application of its own, the burst's cold another (D1-D3 of 6/11).
 // A passed save takes no cold: the last case takes the shard's 13 only.
 for (const [policy, headOutcome, chosenTargetIds, expectedHP] of [

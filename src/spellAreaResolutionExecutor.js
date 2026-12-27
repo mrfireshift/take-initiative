@@ -107,7 +107,7 @@ import {
 import {
   getSpellCastResolutionRule,
   spellCastPrimaryHit,
-  spellCastPrimaryHitAmount,
+  spellPrimaryDamage,
   spellCastPrimaryHitTypes,
   spellCastHpFloor,
   spellCastSaveAbility,
@@ -600,8 +600,27 @@ function hpEntries({ command, wards = new Map(), items, allItems = items, spell,
       // Avvisi di reazione, lot R3b-5: this creature's reactions to the damage (Spirit Shield, Dampen Elements...), as the
       // panel's preview counts them; the reactors' reaction and resource are in the command's extra operations.
       const reactionTypes = Array.isArray(hp?.damageTypes) ? hp.damageTypes : spellDamageTypes(spell?.id);
+      // Resolve the direct hit first so the explosion only sees the ward left over.
+      const primaryHit = spellCastPrimaryHit(spell?.id);
+      const primaryTarget = mode === QUICK_HP_MODES.DAMAGE && targetId === primaryTargetId;
+      const wardHP=()=>wards.get(item.id)?.after ?? wardState(item)?.current ?? 0;
+      const shard=primaryHit && primaryTarget ? spellPrimaryDamage({
+        primaryHit,outcome:hp.primaryAttackOutcome,roll:primaryAmount,wardHP:wardHP(),
+        defense:spellDamageDefenseApplied(spellPrimaryHitDefenseRows(hp,primaryHit,item)),
+      }) : null;
+      spendSpellWard(wards,item,shard?.absorbed);
+      let primaryValue=primaryTarget ? shard?.after ?? primaryAmount : 0;
+      if (primaryTarget && hp.orderPrimary) {
+        const absorbed=Math.min(wardHP(),hp.orderPrimary.amount);
+        spendSpellWard(wards,item,absorbed);
+        primaryValue+=spellDamagePartsAfterDefense({
+          parts:[{...hp.orderPrimary,amount:hp.orderPrimary.amount-absorbed}],
+          defenses:magicalDamageDefensesForItem(item,META_KEY,{
+            grave:hp.gravePrimary && hp.graveTarget===item.id,source:hp.damageSource,bypass:hp.resistanceBypass}),
+          ignoredTypes:hp?.ignoredDefenses?.[targetId]}).after;
+      }
       const reacted = mode !== QUICK_HP_MODES.DAMAGE || noDamage ? null : spellDamageWithReactions({
-        wardHP:spellCastPrimaryHit(spell?.id) ? 0 : wards.get(item.id)?.after ?? wardState(item)?.current,
+        wardHP:wardHP(),
         parts: spellHpDamageParts(hp) || [{ type: reactionTypes[0], amount }],
         factor: factorName,
         defenseFor: (type) => (!spellHpDamageParts(hp) && reactionTypes.length > 1 ? null : spellDamageDefenseApplied(spellDamageDefenseRows({
@@ -621,25 +640,9 @@ function hpEntries({ command, wards = new Map(), items, allItems = items, spell,
       });
       // The factor stays the outcome's: the log says "half" for a passed save, and the defense on its own line.
       const areaChange = defense || parts || reacted ? { ...scaledChange, factor: factorName } : scaledChange;
-      // A cast's own hit on its primary target (Ice Knife's shard): its outcome, then its defense, as the panel's preview.
-      const primaryHit = spellCastPrimaryHit(spell?.id);
-      const primaryTarget = mode === QUICK_HP_MODES.DAMAGE && targetId === primaryTargetId;
-      const primaryBase = !primaryTarget
-        ? 0
-        : primaryHit
-          ? spellCastPrimaryHitAmount({
-            primaryHit,
-            outcome: hp.primaryAttackOutcome,
-            roll: primaryAmount,
-            defense: spellDamageDefenseApplied(spellPrimaryHitDefenseRows(hp, primaryHit, item)),
-          })
-          : primaryAmount;
-      const primaryValue=primaryBase+(primaryTarget && hp.orderPrimary ? spellDamagePartsAfterDefense({
-        parts:[hp.orderPrimary],defenses:magicalDamageDefensesForItem(item,META_KEY,{
-          grave:hp.gravePrimary && hp.graveTarget===item.id,source:hp.damageSource,bypass:hp.resistanceBypass}),
-        ignoredTypes:hp?.ignoredDefenses?.[targetId]}).after : 0);
+
       if (!primaryTarget || primaryValue <= 0) {
-        return { item, change: withSpellHpFloor(areaChange, hpFloor), outcome, ...(reactionRecords.length ? { reactionRecords } : {}) };
+        return { item, change: withSpellHpFloor(shard && wards.has(item.id) ? {...areaChange,primaryRequested:0,areaRequested:areaChange.requested} : areaChange, hpFloor), outcome, ...(reactionRecords.length ? { reactionRecords } : {}) };
       }
       const primaryChange = calculateQuickHPChange({
         mode,
@@ -3026,7 +3029,7 @@ async function buildPlan(command, runtime) {
     sharedHpPreview,
     effectOperations,
     effectSubjectIds: uniqueIds(effectSubjectIds),
-    ...(wards.size ? {wardDamage:true} : {}),
+    ...(wards.size ? {wardDamage:true,wardTargetIds:[...wards.keys()]} : {}),
     spellInstanceId,
     concentrationAction,
     requestedZoneTrigger,
@@ -3145,6 +3148,7 @@ export function spellAreaCausality(plan) {
         : undefined;
     const requestedDamage = change?.requested !== undefined
       ? Number(change.requested)
+      : plan?.wardTargetIds?.includes(id) ? 0
       : hasRawDamage && factor !== undefined
         ? Math.floor(Math.max(0, attacks ? attacks.find(a=>a.id===id)?.damage ?? 0 : rawAmount) * factor)
         : undefined;
@@ -3243,7 +3247,7 @@ export function spellAreaCausality(plan) {
           targetId: primaryTargetId || undefined,
           // What the hit dealt, after its outcome and the target's defense (Ice Knife), or the number as written.
           requestedDamage: Math.max(0, Math.floor(
-            changesById.get(primaryTargetId)?.change?.primaryRequested ?? primaryAmount,
+            changesById.get(primaryTargetId)?.change?.primaryRequested ?? (plan?.wardTargetIds?.includes(primaryTargetId) ? 0 : primaryAmount),
           )),
           ...(primaryFactor !== undefined ? { damageFactor: primaryFactor } : {}),
           ...(text(command?.hp?.primaryAttackOutcome) ? { attackOutcome: text(command.hp.primaryAttackOutcome) } : {}),
