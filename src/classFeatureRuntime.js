@@ -3853,6 +3853,7 @@ export async function activateClassFeature({
   expectedTurn,
   expectedCube,
   expectedSpirit,
+  askWildfire,
   makeImage,
   expectedSamurai,
   expectedWhisperCost,
@@ -4629,12 +4630,13 @@ export async function activateClassFeature({
     if (!symbiosis) throw new Error("Entità Simbiotica non disponibile.");
     symbiosis.mechanics={...symbiosis.mechanics,endsWhenTempHpGone:true,endsWhenTempHpReplaced:true};
   }
-  let summonedSpirit=null;
+  let summonedSpirit=null,arrival=null;
   if (feature.id===FIRE_SPIRIT && position) {
     const previous=getClassFeatureState(sourceItem).instances.find(i=>i.featureId===FIRE_SPIRIT);
     if (expectedSpirit!==undefined && expectedSpirit!==(previous?.instanceId || "")) throw new Error("Spirito cambiato.");
-    const {wildfireToken}=await import("./druidWildfire.js");
+    const {wildfireToken,wildfireArrival}=await import("./druidWildfire.js");
     summonedSpirit=wildfireToken(sourceItem,profile,additions.find(c=>c.effectId===FIRE_SPIRIT),position,makeImage);
+    arrival=await wildfireArrival(summonedSpirit,profile,askWildfire);
   }
   const instancesByTarget = {};
   for (const instance of additions) {
@@ -4973,6 +4975,7 @@ export async function activateClassFeature({
   const activationOperations = Object.keys(instancesByTarget).length
     ? [{ type: "condition:add-instances", instancesByTarget }]
     : [];
+  if (arrival?.updates.length) activationOperations.push({type:"hp:set",updates:arrival.updates});
   if (wild || symbiosis) {
     const removals=conditionInstancesForMeta(sourceItem.metadata[META_KEY])
       .filter(c=>c.active!==false && c.effectId===SYMBIOSIS && c.sourceId===sourceId)
@@ -5145,7 +5148,7 @@ export async function activateClassFeature({
       ...(command?{sceneMetadataPreconditions:command.checks}:{}),
       ...(lastStand?{sceneMetadataPreconditions:lastStand.sceneMetadataPreconditions}:{}),
       ...(((usedDie || feature.id===INFEST) && turnState.turnKey) || backlash || stone || reckless || presence || (captureShadow && turnState.turnKey) || actionPatch || (feature.id===TWIST && turnState.turnKey) || ([FORM,HUNT].includes(feature.id) && turnState.turnKey) || (feature.id===PROTECTORS && turnState.turnKey) || (feature.id===WOLF_TRIP && monk) || (autoActivateParentFeatureId && turnState.turnKey) || ([SPREAD,SPIRIT_TOTEM,SUMMER_BALM,HARNESS,CLERIC_HARNESS,UNSETTLING,UNBREAKABLE,BARDIC_INSPIRATION_FEATURE_ID,"barbaro-ira",ZEALOUS,AIM,STUDY,ELEGANT,GHOST_WALK,PLANAR,ETHEREAL,PREY,TIDE].includes(feature.id) && monk) ? {sceneMetadataPreconditions:["round","current"].map(field=>({key:STATE_KEY,field,value:turnState.state[field]}))}:{}),
-      targetIds: itemIds,
+      targetIds: arrival ? [...new Set([...itemIds,...arrival.ids])] : itemIds,
       metadataPatches,
       sceneEpoch: originEpoch,
       sideEffects: summonedSpirit ? [summonedSpirit] : classFeatureBreaksConcentration(feature)
@@ -5168,6 +5171,16 @@ export async function activateClassFeature({
     featureId:DESTROY_UNDEAD,casterId:sourceId,targetIds:destroyed,eventId:instanceId+"-destroy",
     lifecycleId:instanceId+"-destroy",sceneEpoch:originEpoch,
   }).catch(error=>console.warn("[chierico] distruzione",error));
+  if (arrival && !classFeatureMutation.duplicate && isCurrentSceneEpoch(originEpoch)) {
+    if (arrival.warnings.length) {
+      const {broadcastConcentrationSaveWarnings}=await import("./concentrationSaveReminder.js");
+      if (isCurrentSceneEpoch(originEpoch)) await broadcastConcentrationSaveWarnings(
+        arrival.warnings,{sceneEpoch:originEpoch,eventId:instanceId}).catch(error=>console.warn("[druido] concentrazione",error));
+    }
+    void emitMatchedClassFeatureVisual({featureId:FIRE_SPIRIT,casterId:sourceId,targetIds:arrival.ids,eventId:instanceId,
+      lifecycleId:instanceId,sceneEpoch:originEpoch,preview:{start:position,destination:position,type:"circle"}})
+      .catch(error=>console.warn("[druido] spirito",error));
+  }
   if (cube && !classFeatureMutation.duplicate && isCurrentSceneEpoch(originEpoch))
     void emitMatchedClassFeatureVisual({featureId:SPREAD,casterId:sourceId,targetIds:[],eventId:cube.instanceId,
       lifecycleId:cube.instanceId,sceneEpoch:originEpoch,preview:{start:cube.point,destination:cube.point,type:"circle"}})
@@ -5175,7 +5188,7 @@ export async function activateClassFeature({
   if (spirit && !classFeatureMutation.duplicate && isCurrentSceneEpoch(originEpoch))
     void displaySpirit(sourceId,spirit,originEpoch).catch(error=>console.warn("[druido] totem",error));
   const showRogue = (!destroyed.length || resolvedTargetIds.length) && (feature.id!==INTERVENTION || mode==="success") && !panacheFailed && !studyFailed && (feature.id !== SPELL_THIEF || feature.trackingMode === "active");
-  if (!classFeatureMutation.duplicate && showRogue && !resistedTwist && !escapedVines && !immuneAbjuration && !([CONQUERING,PERFORMANCE,TERROR,SHADOW_LORE,CHARM_NATURE,ORDER_DEMAND].includes(feature.id) && choiceId==="no-targets") && isMatchedClassFeatureVisual(feature.id) && !isSilentFeatureChoice(feature.id, activation.instance?.choiceId || choiceId)) {
+  if (!arrival && !classFeatureMutation.duplicate && showRogue && !resistedTwist && !escapedVines && !immuneAbjuration && !([CONQUERING,PERFORMANCE,TERROR,SHADOW_LORE,CHARM_NATURE,ORDER_DEMAND].includes(feature.id) && choiceId==="no-targets") && isMatchedClassFeatureVisual(feature.id) && !isSilentFeatureChoice(feature.id, activation.instance?.choiceId || choiceId)) {
     void emitActivationVisual({
       featureId: feature.id,
       sourceId: sourceItem.id,

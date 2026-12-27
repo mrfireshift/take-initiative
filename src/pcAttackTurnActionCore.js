@@ -33,7 +33,9 @@ import { DETAILS } from "./rogueOptions.js";
 import { HANDS } from "./rogueThief.js";
 import { elusive, ELUSIVE_NOTE } from "./rogueDefenses.js";
 import { ID } from "./constants.js";
-import { fungalZombie, wildfireDodging } from "./druidOptions.js";
+import { currentInitiativeTurnKey } from "./turnBoundaryCore.js";
+import { hasEffectiveCondition } from "./conditionRulesCore.js";
+import { fungalZombie, wildfireDodging, wildfireSource } from "./druidOptions.js";
 import { hearsCountercharm } from "./bardSongs.js";
 import { fearHint, countercharmSpellHint, steelWill, fearSpellHint, beguiling, beguilingSpellHint } from "./rangerHunterDefense.js";
 import { classSaveNote, recklessNotes } from "./barbarianCore.js";
@@ -65,7 +67,7 @@ const META_KEY = `${ID}/meta`;
 
 export const PC_TURN_ACTION_KINDS = Object.freeze(["dash", "disengage", "dodge", "help", "hide", "ready", "stabilize"]);
 export const PC_TURN_ACTION_KEY_PREFIX = "turn-action::";
-const LABELS = Object.freeze({ dash: "Scatto", disengage: "Disimpegno", dodge: "Schivata", help: "Aiuto", hide: "Nascondersi",
+const LABELS = Object.freeze({ wildfire:"Teletrasporto Infuocato", dash: "Scatto", disengage: "Disimpegno", dodge: "Schivata", help: "Aiuto", hide: "Nascondersi",
   spot:"Percezione", investigate:"Indagare",
   handControl:"Controlla la mano", handObject:"Prendi o riponi un oggetto", handTools:"Usa gli arnesi a distanza",
   sleight:"Rapidità di Mano", tools:"Arnesi da scasso", object:"Usare un oggetto",
@@ -88,6 +90,7 @@ const HELP_EXPIRY = Object.freeze({ mode: "turn-start", actor: "source", remaini
 export const MAX_STEALTH = 60;
 // What the card says of the action (PHB 2014, in short); the line beside Registra says what the plugin does with it.
 export const PC_TURN_ACTION_NOTES = Object.freeze({
+  wildfire:"Sposta lo spirito e le creature consenzienti entro 1,5 m da lui. Scegli per ciascuno una casella libera e visibile entro 4,5 m dalla sua posizione.",
   dash: "Un movimento extra pari alla velocità, per questo turno.",
   disengage: "Il movimento di questo turno non provoca attacchi di opportunità.",
   dodge: "Fino all'inizio del suo prossimo turno gli attacchi contro hanno svantaggio, se vede chi attacca, e i TS su Destrezza hanno vantaggio. Finisce prima se è incapacitato o la sua velocità scende a 0: allora toglila a mano.",
@@ -105,8 +108,9 @@ export function pcTurnActionLabel(kind) {
 
 // The console's picker entries (Azioni tab, before Grapple and Shove): every creature can take them. Never part of
 // pcAttackPickerEntries, which decides whether an actor has something to show (the turn's auto-open).
-export function pcAttackTurnActionEntries() {
-  return PC_TURN_ACTION_KINDS.map((kind) => ({ key: `${PC_TURN_ACTION_KEY_PREFIX}${kind}`, tab: "actions", actionId: "", spellId: "",
+export function pcAttackTurnActionEntries(sourceItem) {
+  const actions=wildfireSource(sourceItem?.metadata?.[META_KEY]) ? ["wildfire",...PC_TURN_ACTION_KINDS] : PC_TURN_ACTION_KINDS;
+  return actions.map((kind) => ({ key: `${PC_TURN_ACTION_KEY_PREFIX}${kind}`, tab: "actions", actionId: "", spellId: "",
     turnAction: kind, label: LABELS[kind], mode: "turn-action", level: null, concentration: false, ritual: false, recordOnly: false,
     pinned: false }));
 }
@@ -177,6 +181,14 @@ export function pcTurnActionTurnBlocker({ sourceItem = null, turnState = null } 
 export function pcTurnActionBlocker({ commanderId = "", kind = "", sourceItem = null, turnState = null, targetItem = null, mode = "", stealth = null, camouflage = false,
   fortitude = null } = {}) {
   if (!LABELS[kind]) return "Azione non valida.";
+  const spiritMeta=sourceItem?.metadata?.[META_KEY];
+  if (kind==="wildfire" && !wildfireSource(spiritMeta)) return "Serve lo Spirito della Fiamma.";
+  if (wildfireSource(spiritMeta)) {
+    if (hasEffectiveCondition(conditionInstancesOf(sourceItem),"Incapacitato")) return "Lo spirito è incapacitato.";
+    const spent=spiritMeta.pcAttackState?.monkTurn;
+    if (spent?.turnKey && spent.turnKey===currentInitiativeTurnKey(turnState) && (spent.attacks || spent.actionFeature))
+      return "Azione dello spirito già usata.";
+  }
   if (fungalZombie(sourceItem?.metadata?.[META_KEY])) return "Lo zombi può usare solo Schianto.";
   if (wildfireDodging(sourceItem?.metadata?.[META_KEY]) && turnState?.order?.length)
     return "Senza ordini lo spirito usa Schivata.";
@@ -266,6 +278,7 @@ export function buildPcTurnActionMutation({ commanderId = "", kind = "", sourceI
   if (!attackInstanceId || typeof attackInstanceId !== "string") throw new Error("Identità dell'azione mancante.");
   const blocker = pcTurnActionBlocker({ commanderId, kind, sourceItem, turnState, targetItem, mode, stealth, camouflage, fortitude });
   if (blocker) throw new Error(blocker);
+  if (kind==="wildfire") throw new Error("Scegli le destinazioni del teletrasporto.");
   if (["spot","investigate"].includes(kind) && via!==DETAILS) throw new Error("Richiede Occhio per i Dettagli.");
   if (["handControl","handObject","handTools"].includes(kind) && via!==HAND) throw new Error("Richiede Gioco di Prestigio della Mano Magica.");
   if (["sleight","tools","object"].includes(kind) && via!==HANDS) throw new Error("Richiede Mani Veloci.");

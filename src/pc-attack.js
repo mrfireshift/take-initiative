@@ -3648,7 +3648,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     if(launchButton) {
       launchButton.hidden=false;
       // A spell is held here, in one click (after lot T6e).
-      launchButton.textContent=readySpellMode?(committing?"Preparo…":"Prepara"):committing?"Registro…":"Registra";
+      launchButton.textContent=kind==="wildfire"?"Scegli destinazioni":readySpellMode?(committing?"Preparo…":"Prepara"):committing?"Registro…":"Registra";
       launchButton.disabled=busy || invalidated || launchBusy || !!blocker;
     }
     const readyCost=readyChosen?(readyChosen.level?`slot di ${readySlotChoice(readyChosen).slotLevel ?? readyChosen.level}°${readySlotChoice(readyChosen).pact?" del Patto":""}`:"nessuno slot"):"";
@@ -3802,6 +3802,19 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     },{commit:true});
   }
   async function registerTurnAction(entry) {
+    if(entry.turnAction==="wildfire") return perform(async operation=>{
+      const actor=sourceId,expectedTurn=currentInitiativeTurnKey(presentation.turnState);
+      const current=()=>lifecycle.isCurrent(operation) && actor===sourceId && currentEntry()?.key===entry.key && !invalidated;
+      const {teleportWildfire}=await import("./druidWildfireTravel.js");
+      const result=await teleportWildfire({sourceId:actor,expectedTurn,current,
+        choose:(id,cell)=>chooseFeatureCell(id,cell,current)});
+      if(!current())return;
+      showUndo(result);
+      setStatus("Teletrasporto Infuocato registrato.","ok");
+      markPendingReady();
+      turnActionId=newAttackId();
+      await refresh(operation);
+    },{commit:true});
     if(entry.turnAction==="ready" && turnActionDraft.readyMode==="spell") return prepareReadiedSpell(entry);
     return perform(async operation=>{
       const request=turnActionRequest(entry);
@@ -5111,7 +5124,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     if (fungalZombie(loaded.item?.metadata?.[META_KEY])) {
       const slam=firstFormAttackId(loaded.item);
       loaded.picker=(loaded.picker || []).filter(e=>e.tab==="attacks" && e.actionId===slam);
-    } else loaded.picker=[...(loaded.picker || []),...traits,...pcAttackTurnActionEntries(),...orders,...pcAttackManeuverEntries()];
+    } else loaded.picker=[...(loaded.picker || []),...traits,...pcAttackTurnActionEntries(loaded.item),...orders,...pcAttackManeuverEntries()];
     // Without an action asked for, the runtime picked one (the last attack, else the first weapon).
     const switched=!!presentation && loaded.actionId!==undefined && loaded.actionId!==presentation.actionId;
     const beforeHp=presentation?.item?.metadata?.[META_KEY],afterHp=loaded.item?.metadata?.[META_KEY];

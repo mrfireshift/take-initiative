@@ -4,7 +4,11 @@ import { ID } from "./constants.js";
 import { hasEffectiveCondition } from "./conditionRulesCore.js";
 import { FIRE_SPIRIT, WILDFIRE_DODGE } from "./druidOptions.js";
 import { sanitizeInitiativeCard } from "./initiativeCards.js";
-import { abilityModifier, proficiencyBonusForLevel, totalCharacterLevel } from "./abilityModifiersCore.js";
+import { askGame } from "./gameQuestion.js";
+import { calculateQuickHPChange } from "./quickHpCore.js";
+import { takesDeathSaveDamage } from "./deathSaveCore.js";
+import { componentDamageAfterDefense, damageDefenseFor, damageDefensesForItem } from "./damageDefensesCore.js";
+import { classSpellDC, abilityModifier, proficiencyBonusForLevel, totalCharacterLevel } from "./abilityModifiersCore.js";
 import { readAbsoluteElevation, readElevation } from "./distance3d.js";
 import { reactionDistanceFunction } from "./reactionSceneContext.js";
 import { endsInside } from "./ghostTerrain.js";
@@ -67,6 +71,63 @@ export function wildfireToken(source,profile,pill,position,makeImage=buildImage)
   return {type:"wildfire:create",sourceId:source.id,item};
 }
 
+
+// The roll belongs to the table. Preserve the affected group across the question
+// and recheck it in the coordinator while the previous spirit is still present.
+function arrivalTargets(items,sourceId,spirit,grid) {
+  const distance=reactionDistanceFunction(grid);
+  const source=items.find(i=>i.id===sourceId);
+  const previous=meta(source)?.conditions?.instances?.find(c=>c.effectId===FIRE_SPIRIT && c.active!==false &&
+    c.sourceId===sourceId)?.mechanics?.wildfireId;
+  return items.filter(i=>i.id!==sourceId && i.id!==previous && i.type==="IMAGE" && i.layer==="CHARACTER" &&
+    !i.attachedTo && i.position && meta(i) && (distance(spirit,i)??Infinity)<=3);
+}
+
+const guard=targets=>targets.map(item=>{
+  const data=meta(item);
+  return [item.id,data.hp,data.hpMax,data.tempHp,damageDefenseFor(damageDefensesForItem(item,key),"fire")];
+}).sort(([a],[b])=>a.localeCompare(b));
+
+export async function wildfireArrival(descriptor,profile,ask) {
+  const {item,sourceId}=descriptor;
+  const [items,dpi,scale]=await Promise.all([OBR.scene.items.getItems(),OBR.scene.grid.getDpi(),OBR.scene.grid.getScale()]);
+  const targets=arrivalTargets(items,sourceId,item,{dpi,scale});
+  descriptor.arrival=guard(targets);
+  return resolveWildfireDamage({item,sourceId,profile,targets,ask});
+}
+
+export async function resolveWildfireDamage({item,sourceId,profile,targets,ask,travel=false}) {
+  const result={ids:[],updates:[],warnings:[]};
+  if (!targets.length) return result;
+  const dc=classSpellDC(profile,"wis");
+  const bonus=travel?proficiencyBonusForLevel(totalCharacterLevel(profile.characterBuild)):0;
+  const dice=travel?"1d6 + "+bonus:"2d6";
+  const request={actorId:sourceId,targetIds:targets.map(t=>t.id),title:travel?"Teletrasporto Infuocato":"Spirito della Fiamma",
+    subject:"TS Destrezza"+(dc?" CD "+dc:"")+(travel?" · seleziona chi ha fallito entro 1,5 m dalla partenza.":" · seleziona chi ha fallito entro 3 m."),
+    action:"Applica",alternate:"Nessun danno",field:{checks:targets.map(t=>({value:t.id,label:t.name || "Creatura"})),
+      label:travel?"Fuoco · 1d6 (aggiungo +"+bonus+")":"Fuoco · 2d6",integer:true,min:travel?1:2,max:travel?6:12}};
+  const choice=ask ? await ask(request) : await askGame(OBR,request);
+  if (choice===false) return result;
+  if (!choice) throw new Error(travel?"Teletrasporto annullato.":"Evocazione annullata.");
+  const {ids,roll}=choice;
+  if (!Array.isArray(ids) || !ids.length || new Set(ids).size!==ids.length || !Number.isInteger(roll) || roll<request.field.min || roll>request.field.max)
+    throw new Error("Verifica i bersagli e il tiro di "+dice+".");
+  for (const id of ids) {
+    const target=targets.find(t=>t.id===id),data=meta(target);
+    if (!data || !Number.isFinite(data.hp) || !(data.hpMax>0)) throw new Error("Verifica i bersagli e i loro PF.");
+    result.ids.push(id);
+    const value=componentDamageAfterDefense(roll+bonus,"full",damageDefenseFor(damageDefensesForItem(target,key),"fire"));
+    if (!value) continue;
+    const change=calculateQuickHPChange({value,hp:data.hp,hpMax:data.hpMax,tempHp:data.tempHp,deathSaveDamage:takesDeathSaveDamage(data)});
+    if (!change.changed) continue;
+    result.updates.push({itemId:id,hp:change.afterHP,hpMax:change.hpMax,tempHp:change.afterTempHp,
+      expectedHP:{present:true,value:data.hp},expectedHPMax:{present:true,value:data.hpMax},
+      hpIntent:{mode:"damage",amount:value,eventId:item.id}});
+    result.warnings.push({itemId:id,damage:value});
+  }
+  return result;
+}
+
 // The exact parent and token must agree. Removing the parent by death, expiry or
 // dismissal goes through the same item history as replacing it on a new cast.
 export async function prepareWildfire(plan,descriptors) {
@@ -83,7 +144,7 @@ export async function prepareWildfire(plan,descriptors) {
       prepared.push({type:"wildfire:remove",item});
     }
   }
-  for (const {sourceId,item} of descriptors.filter(d=>d?.type==="wildfire:create")) {
+  for (const {sourceId,item,arrival} of descriptors.filter(d=>d?.type==="wildfire:create")) {
     const source=items.find(i=>i.id===sourceId);
     const change=plan.changes.find(c=>c.id===sourceId);
     const pill=change?.after?.conditions?.find(c=>c.effectId===FIRE_SPIRIT && c.sourceId===sourceId && c.active!==false && owns(item,c));
@@ -94,6 +155,8 @@ export async function prepareWildfire(plan,descriptors) {
     const distance=reactionDistanceFunction({dpi,scale})(source,item);
     if (!Number.isFinite(distance) || distance>9 || endsInside(items.filter(i=>!removed.has(i.id)),item,dpi,readAbsoluteElevation))
       throw new Error("Scegli uno spazio libero entro 9 m.");
+    if (JSON.stringify(arrival)!==JSON.stringify(guard(arrivalTargets(items,sourceId,item,{dpi,scale}))))
+      throw new Error("Bersagli dello spirito cambiati. Riprova.");
     prepared.push({type:"wildfire:create",item});
   }
   return prepared;

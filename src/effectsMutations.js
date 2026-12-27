@@ -4427,6 +4427,8 @@ async function prepareEffectsSideEffects(plan, command) {
           conflicts: [{ reason: "token-teleport-target-missing", itemId: targetId }],
         };
       }
+      if (descriptor.wildfireOrigin && !sameValue(descriptor.wildfireOrigin,targetItem.position))
+        return {status:EFFECTS_MUTATION_STATUS.CONFLICT,reason:"wildfire-origin-changed"};
       const beforePosition = clone(targetItem.position);
       const afterPosition = clone(position);
       prepared.push({
@@ -4440,6 +4442,7 @@ async function prepareEffectsSideEffects(plan, command) {
         after: { id: targetId, name: targetItem.name, position: afterPosition },
         restoreVisible: targetItem.visible !== false,
         skipAnimation: descriptor.skipAnimation === true,
+        ...(descriptor.wildfireOrigin ? {preserveVisibility:true} : {}),
         // When the token vanishes, moves and is back, for the clips with a pace of their own (the Wild Surge's leap).
         ...(teleportPace(descriptor.pace) ? { pace: teleportPace(descriptor.pace) } : {}),
       });

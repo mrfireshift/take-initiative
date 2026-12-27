@@ -80,8 +80,8 @@ Il catalogo iniziale comprende 56 voci. Il PHB ne conta 27, otto di classe, quat
 | DR9d | Completato | Ordine di iniziativa e turno subito dopo il Druido. |
 | DR9e | Completato | Comando, Schivata e incapacità. |
 | DR9e2 | Completato | Seme di Fiamma e anteprima dell’attacco. |
-| DR9f | Aperto | Danni all’arrivo dello spirito, TS Destrezza e area. |
-| DR9g | Aperto | Teletrasporto dello spirito e degli alleati consenzienti, area lasciata libera. |
+| DR9f | Completato | Danni all’arrivo dello spirito, TS Destrezza e area. |
+| DR9g | Completato | Teletrasporto dello spirito e degli alleati consenzienti, area lasciata libera. |
 | DR9h | Aperto | Legame Migliorato, danni da fuoco e cure. |
 | DR9i | Aperto | Origine alternativa dell’incantesimo. |
 | DR9j | Aperto | Fiamme Cauterizzanti, reazione, danno o cura. |
@@ -441,3 +441,15 @@ In Attive compare Ordina soltanto nel turno del Druido con spirito evocato e azi
 Il primo tiro nel turno dello spirito registra l’attacco anche quando manca. La console controlla anche in anteprima se lo spirito sta usando Schivata perché non ha ricevuto ordini o se ha già attaccato. Durante questa Schivata non consente neppure Lotta e Spinta. Rimangono disponibili le reazioni previste fuori dal turno.
 
 [Prove di Seme di Fiamma](../../test/druidWildfireSpirit.test.js) incluse nei 1.381 test mirati superati. Riuscite entrambe le build. VTT 33/33 prima e dopo, con confronto delle tre schede e della console. Dopo un ordine e un tiro mancato contro Bruno, riaprire la console consentiva di attaccare di nuovo. Ora Registra è disabilitato con il motivo visibile.
+
+## DR9f · Danni all’arrivo
+
+Una sola scelta della casella evoca lo spirito e determina i bersagli entro 3 m, alleati compresi, esclusi il Druido e lo spirito sostituito. Se ci sono bersagli il DM indica i TS Destrezza falliti e i danni di 2d6 oppure conferma Nessun danno. Il coordinatore verifica di nuovo il gruppo e le difese. PF, azione, uso ed evocazione si annullano insieme.
+
+[Prove di evocazione](../../test/druidWildfireSpirit.test.js) incluse nei 1.416 test mirati superati alla ripetizione. Due prove di cronologia erano fallite nella prima esecuzione, poi il file isolato e l’intero gruppo sono passati. Riuscite entrambe le build. VTT 23/23 prima e 25/25 dopo. Con CD 17 e 7 danni, Bruno è passato da 15 a 8 PF, Clara e Alessia sono rimaste a 15 PF. Confrontati il dialogo, le tre schede e la rimozione del secondo pulsante per il posizionamento.
+
+## DR9g · Teletrasporto Infuocato
+
+La console dello spirito propone il teletrasporto nelle Azioni. Salvo incapacità del Druido serve l’ordine, che evita la Schivata automatica. Il DM sceglie i passeggeri consenzienti entro 1,5 m e una destinazione libera entro 4,5 m per ciascuna pedina dalla sua partenza. Si verificano sovrapposizioni e posizioni aggiornate. Le creature rimaste entro 1,5 m dall’origine effettuano il TS Destrezza, anche se hanno viaggiato. Il DM indica i fallimenti e il d6. Il plugin aggiunge il bonus di competenza del Druido e applica le difese. Lo spostamento non rivela i passeggeri nascosti. Seme di Fiamma e teletrasporto si escludono nel turno.
+
+[Prove di viaggio](../../test/druidWildfireSpirit.test.js) incluse nei 1.450 test mirati superati. Riuscite entrambe le build. VTT 31/31 prima e 38/38 dopo. Prima prova interrotta dalla finestra di test che non si riduceva. Ripetuta con l’identificatore della console di gioco. Spostati lo spirito e Bruno, solo Clara ha subito 4 + 6 danni. Annulla ha restituito le posizioni e i PF precedenti. Confrontati schede, Azioni, passeggeri, danni ed esito.

@@ -28,7 +28,7 @@ const makeImage=(image,grid)=>{
     builder[key]=value=>{item[key]=value;return builder};
   return builder;
 };
-const place=(x=300,extra={})=>summon({position:{x,y:0},makeImage,...extra});
+const place=(x=300,extra={})=>summon({position:{x,y:0},makeImage,askWildfire:async()=>false,...extra});
 const pets=()=>items.filter(i=>i.metadata[ID+"/meta"]?.wildfireSpirit);
 test("DR9b · spirito entro 9 m, statistiche da druido, bonus del multiclasse e Annulla",async()=>{
   await setup();
@@ -93,7 +93,7 @@ test("DR9b · morte del druido rimuove solo la propria evocazione, anche con due
   other.position={x:200,y:300};
   items.push(other);
   await sdk.scene.setMetadata({[ID+"/state"]:{order:["d","other"],round:1,current:1}});
-  await activateClassFeature({sourceId:"other",featureId:id,position:{x:400,y:300},makeImage});
+  await activateClassFeature({sourceId:"other",featureId:id,position:{x:400,y:300},makeImage,askWildfire:async()=>false});
   assert.equal(pets().length,2);
   await apply([{type:"condition:add-instances",instancesByTarget:{d:[{id:"death",type:"manual",active:true,condition:"Morto"}]}}]);
   assert.deepEqual(pets().map(i=>meta(i.id).wildfireSpirit.sourceId),["other"]);
@@ -270,4 +270,140 @@ test("DR9e2 · Schivata impedisce anche l’anteprima di Seme di Fiamma e le man
   assert.match(pcAttackPreview(args).blocker,/Schivata/);
   assert.throws(()=>buildPcAttackMutation(args),/Schivata/);
   assert.match(pcManeuverBlocker({...args,kind:"shove"}),/Schivata/);
+});
+
+test("DR9f · l’arrivo colpisce anche gli alleati, rispetta difese, TS e distanza, unico Annulla",async()=>{
+  await setup();
+  const add=(id,x,defenses={})=>{
+    const actor=token(id,{hp:20,hpMax:20,initiativeCard:{damageDefenses:defenses}});
+    actor.position={x,y:100};
+    items.push(actor);
+  };
+  add("res",200,{resistances:["fire"]});
+  add("imm",300,{immunities:["fire"]});
+  add("passed",400);
+  add("far",800);
+  let asked=false;
+  await place(300,{askWildfire:async request=>{
+    asked=true;
+    assert.match(request.subject,/17/);
+    assert.deepEqual(request.field.checks.map(o=>o.value).sort(),["b","imm","passed","res"]);
+    return {ids:["b","imm","res"],roll:7};
+  }});
+  assert.ok(asked);
+  assert.deepEqual(["d","b","res","imm","passed","far"].map(id=>meta(id).hp),[28,3,17,20,20,20]);
+  assert.equal(uses(),1);
+  assert.equal(pets().length,1);
+  await undo();
+  assert.equal(meta("b").hp,10);
+  assert.equal(meta("res").hp,20);
+  assert.equal(pets().length,0);
+  assert.equal(uses()??2,2);
+  assert.ok(!action());
+});
+test("DR9f · annullamento, bersagli errati e dadi fuori limite non spendono nulla",async()=>{
+  await setup();
+  for (const result of [null,{ids:["b"],roll:1},{ids:["b"],roll:13},{ids:["d"],roll:5},{ids:["b","b"],roll:8}]) {
+    await assert.rejects(place(300,{askWildfire:async()=>result}));
+    assert.equal(meta("b").hp,10);
+    assert.equal(uses()??2,2);
+    assert.equal(pets().length,0);
+    assert.ok(!action());
+  }
+});
+test("DR9f · uno spostamento durante la domanda invalida tutta l’evocazione",async()=>{
+  await setup();
+  await assert.rejects(place(300,{askWildfire:async()=>{
+    items.find(i=>i.id==="b").position.x=900;
+    return {ids:["b"],roll:6};
+  }}));
+  assert.equal(meta("b").hp,10);
+  assert.equal(pets().length,0);
+  assert.equal(uses()??2,2);
+});
+test("DR9f · nessuna domanda senza bersagli, nemmeno sulla casella della vecchia evocazione",async()=>{
+  await setup();
+  const askWildfire=async()=>assert.fail("Nessuna creatura da colpire");
+  const {instance}=await place(600,{askWildfire});
+  await turn(2);
+  await place(600,{expectedSpirit:instance.instanceId,askWildfire});
+  assert.equal(pets().length,1);
+});
+
+const travel=async(opts={})=>{
+  const {teleportWildfire}=await import("../src/druidWildfireTravel.js");
+  return teleportWildfire({sourceId:pets()[0].id,expectedTurn:"1:1:"+pets()[0].id,
+    choose:async actor=>actor==="b"?{x:200,y:300}:{x:500,y:0},
+    ask:async request=>request.field.integer?{ids:["c"],roll:4}:["b"],...opts});
+};
+async function readyToTravel(){
+  await setup();
+  items.find(i=>i.id==="b").position.x=200;
+  const c=token("c",{hp:20,hpMax:20});
+  c.position={x:300,y:100};
+  items.push(c);
+  await place();
+  await commandWildfire("d",active()[0].instanceId,"1:0:d");
+  return startPet();
+}
+test("DR9g · viaggio con un alleato, TS sull’origine dopo il movimento e Annulla di gruppo",async()=>{
+  const state=await readyToTravel();
+  await history.mountMovementHistoryWatcher();
+  items.find(i=>i.id==="b").visible=false;
+  const pet=pets()[0].id;
+  const {pcAttackTurnActionEntries,pcTurnActionBlocker}=await import("../src/pcAttackTurnActionCore.js");
+  assert.ok(pcAttackTurnActionEntries(pets()[0]).some(e=>e.turnAction==="wildfire"));
+  assert.ok(!pcAttackTurnActionEntries(items[0]).some(e=>e.turnAction==="wildfire"));
+  await travel({ask:async q=>{
+    const ids=q.field.checks.map(o=>o.value).sort();
+    if (!q.field.integer) {
+      assert.deepEqual(ids,["b","c"]);
+      return ["b"];
+    }
+    assert.deepEqual(ids,["c"]);
+    assert.match(q.subject,/17/);
+    return {ids:["c"],roll:4};
+  }});
+  assert.equal(meta("c").hp,10);
+  assert.equal(meta("b").hp,10);
+  assert.deepEqual(items.find(i=>i.id==="b").position,{x:200,y:300});
+  assert.deepEqual(pets()[0].position,{x:500,y:0});
+  assert.equal(items.find(i=>i.id==="b").visible,false);
+  assert.match(pcTurnActionBlocker({sourceItem:pets()[0],turnState:state,kind:"wildfire"}),/usata/);
+  const {monkAttackPlan}=await import("../src/monkTurn.js");
+  assert.match(monkAttackPlan(pets()[0],state,meta(pet).initiativeCard.quickActions[0],"").reason,/usato|usata/);
+  await undo();
+  assert.equal(meta("c").hp,20);
+  assert.deepEqual(items.find(i=>i.id==="b").position,{x:200,y:0});
+  assert.equal(items.find(i=>i.id==="b").visible,false);
+  assert.deepEqual(pets()[0].position,{x:300,y:0});
+  assert.ok(!meta(pet).pcAttackState?.monkTurn?.actionFeature);
+});
+test("DR9g · senza ordine o dopo Seme di Fiamma il teletrasporto non è disponibile",async()=>{
+  await setup();await place();await startPet();
+  await assert.rejects(travel(),/Schivata/);
+  await readyToTravel();
+  const pet=pets()[0].id;
+  meta(pet).pcAttackState={monkTurn:{turnKey:"1:1:"+pet,attacks:1}};
+  await assert.rejects(travel(),/usata/);
+});
+test("DR9g · casella occupata, distanza, sovrapposizione, rinuncia e turno scaduto",async()=>{
+  await readyToTravel();
+  for(const opts of [{choose:async()=>({x:0,y:0})},{choose:async()=>({x:700,y:0})},
+    {choose:async()=>({x:400,y:0})},{choose:async()=>null},{ask:async()=>null},
+    {ask:async()=>["d"]},{expectedTurn:"2:1:z"},{choose:async()=>{await turn(2);return {x:400,y:0}}}]) {
+    await assert.rejects(travel(opts));
+    assert.deepEqual(pets()[0].position,{x:300,y:0});
+    assert.equal(meta("c").hp,20);
+  }
+});
+test("DR9g · chi si sposta ma resta vicino al punto lasciato è ancora esposto",async()=>{
+  await readyToTravel();
+  await travel({choose:async actor=>actor==="b"?{x:300,y:-100}:{x:500,y:0},ask:async q=>{
+    if(!q.field.integer) return ["b"];
+    assert.deepEqual(q.field.checks.map(o=>o.value).sort(),["b","c"]);
+    return {ids:["b"],roll:1};
+  }});
+  assert.equal(meta("b").hp,3);
+  assert.equal(meta("c").hp,20);
 });

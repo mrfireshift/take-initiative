@@ -5254,7 +5254,7 @@ function renderClassFeatures() {
             appendFeatureControl(label);
           }
           // Clips on tokens the rules do not ask for (the copies of the Cleric).
-          const visualHint = feature.id===SPREAD ? "" : activationVisualHint(feature, enabledList);
+          const visualHint = feature.id===SPREAD || feature.id===FIRE_SPIRIT ? "" : activationVisualHint(feature, enabledList);
           if (!automaticOath && visualHint && runtimeSupport.ready) {
             const note = document.createElement("small");
             note.textContent = visualHint;
@@ -5440,9 +5440,9 @@ function renderClassFeatures() {
         const waiting = String(item?.metadata?.[FEATURE_PLACE_META_KEY]?.featureId || "").split(`${feature.id}-risultato-`)[1];
         const repeated = isGM ? repeatedFeatureVisual(feature.id, result || waiting,
           (Array.isArray(enabled) ? enabled : []).map((entry) => entry.id)) : null;
-        if (repeated && !(feature.id===WILD_SURGE && result==="8")) appendFeatureControl(buildRepeatedVisualControls(repeated, { over: !result && Boolean(waiting) }));
+        if (repeated && feature.id!==FIRE_SPIRIT && !(feature.id===WILD_SURGE && result==="8")) appendFeatureControl(buildRepeatedVisualControls(repeated, { over: !result && Boolean(waiting) }));
         // Telekinetic Adept: a leap and a push, each with its own point to choose.
-        if (isGM) for (const score of placedFeatureVisuals(feature.id, result)) appendFeatureControl(buildRepeatedVisualControls(score));
+        if (isGM && feature.id!==FIRE_SPIRIT) for (const score of placedFeatureVisuals(feature.id, result)) appendFeatureControl(buildRepeatedVisualControls(score));
         // A species' natural weapon, passive or not: added to the attacks from here.
         if (isGM && feature.naturalWeapon) appendFeatureControl(buildNaturalWeaponControl(feature));
         card.appendChild(head);
