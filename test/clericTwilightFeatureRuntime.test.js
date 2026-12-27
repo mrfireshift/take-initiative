@@ -69,7 +69,6 @@ const REFERENCE_IDS = [
   "chierico-aumento-dei-punteggi-di-caratteristica",
   "chierico-distruggere-non-morti",
   "chierico-dominio-del-crepuscolo-competenze-bonus",
-  NIGHT_EYES,
   VIGILANT_BLESSING,
   "chierico-dominio-del-crepuscolo-colpo-divino",
   "chierico-dominio-del-crepuscolo-sudario-del-crepuscolo",
@@ -249,17 +248,11 @@ test("Scacciare Non Morti consuma l'uso anche senza bersagli e marca soltanto i 
   assert.equal(/(?:stat.?block|challenge|gs|hpmax)/iu.test(JSON.stringify(base.effectPlan)), false);
 });
 
-test("Occhi della Notte e Benedizione Vigile restano promemoria descrittivi senza pill o risorse", () => {
-  for (const id of [NIGHT_EYES, VIGILANT_BLESSING]) {
-    const value = feature(id);
-    assert.equal(value.runtimeSupport.status, "not-automated", id);
-    assert.equal(value.runtimeSupport.adapter, null, id);
-    assert.equal(value.automationLevel, "riferimento", id);
-    assert.equal(classFeatureIsReferenceOnly(value), true, id);
-    assert.equal(value.effectPlan, null, id);
-    assert.deepEqual(value.resourceCosts, [], id);
-  }
-  assert.equal(feature(NIGHT_EYES).trackedResourcePoolIds, undefined);
+test("Occhi della Notte usa una riserva giornaliera per la condivisione", () => {
+  const eyes=feature(NIGHT_EYES);
+  assert.equal(eyes.runtimeSupport.adapter,"night-eyes");
+  assert.deepEqual(eyes.trackedResourcePoolIds,[NIGHT_EYES+"-usi"]);
+  assert.equal(eyes.duration.rounds,600);
 });
 
 test("tutti gli usi specifici del Chierico sono figli di Incanalare Divinità", () => {

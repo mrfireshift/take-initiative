@@ -97,7 +97,7 @@ const twinnedSpellPoolId = (feature) => feature?.resourceCosts?.find((cost) => c
 // The adapters whose controls the console does not repeat: the character sheet hosts them (the Channel Divinity
 // turns, Night Eyes). Wild Magic Surge has its own d100 popup (wild-magic-surge.html), opened by Tira l'Impulso.
 export const PC_ATTACK_SHEET_ADAPTERS = Object.freeze(new Set([
-  "turn-undead", "turn-creatures", "night-eyes", "wild-magic-surge",
+  "turn-undead", "turn-creatures", "wild-magic-surge",
 ]));
 
 // The cost the console spends by hand: the first of a feature's costs whose pool the catalog knows.

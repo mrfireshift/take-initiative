@@ -20,7 +20,7 @@ import { ABJURE, ANGEL, abjureNote } from "./paladinVengeance.js";
 import { SENTINEL, VINES, ELDER } from "./paladinAncients.js";
 import { NIMBUS } from "./paladinAura.js";
 import { forgeApplying, forgeEnding } from "./clericForge.js";
-import { PEACE_BOND, PROTECTIVE_BOND, EXPANSIVE_BOND, ORDER_WRATH, ORDER_DEMAND, GRAVE_SOUL, GRAVE_SENTINEL, GRAVE_PATH, graveSide, GRAVE_EYES, FORGE_BLESSING, CORONA, DAWN, WARDING_FLARE, IMPROVED_FLARE, TEMPEST_WRATH, DESTRUCTIVE_WRATH, CLERIC_CHANNEL, WAR_BLESSING, WAR_PRIEST, MOVE_COPY, DUPLICITY, TRICKSTER, TRICKERY_CLOAK, NATURE_MASTER, CHARM_NATURE, READ_THOUGHTS, VISIONS, visionFocus, PRESERVE_LIFE, DESTROY_UNDEAD } from "./clericOptions.js";
+import { NIGHT_EYES, PEACE_BOND, PROTECTIVE_BOND, EXPANSIVE_BOND, ORDER_WRATH, ORDER_DEMAND, GRAVE_SOUL, GRAVE_SENTINEL, GRAVE_PATH, graveSide, GRAVE_EYES, FORGE_BLESSING, CORONA, DAWN, WARDING_FLARE, IMPROVED_FLARE, TEMPEST_WRATH, DESTRUCTIVE_WRATH, CLERIC_CHANNEL, WAR_BLESSING, WAR_PRIEST, MOVE_COPY, DUPLICITY, TRICKSTER, TRICKERY_CLOAK, NATURE_MASTER, CHARM_NATURE, READ_THOUGHTS, VISIONS, visionFocus, PRESERVE_LIFE, DESTROY_UNDEAD } from "./clericOptions.js";
 import { TURN_UNDEAD, turnsCreatures, checkTurnedTargets, paladinSpellDC, oathTargetType } from "./paladinTurning.js";
 import { SACRED_WEAPON, consecrate } from "./sacredWeapon.js";
 import { layOnHandsRemovals } from "./paladinCleanse.js";
@@ -564,7 +564,7 @@ async function resolveTargetIds(sourceId, feature, requestedTargetIds, character
     throw classFeatureError("target-too-many", "", targeting.maxTargets);
   }
 
-  if((feature.id===PEACE_BOND || feature.id===PRESERVE_LIFE || feature.id===SPEECH || feature.id===PERFORMANCE || feature.id===WATCHERS_WILL || feature.id===PSYCHIC_WHISPERS || ["turn-undead","turn-creatures"].includes(feature.runtimeSupport?.adapter))
+  if((feature.id===NIGHT_EYES || feature.id===PEACE_BOND || feature.id===PRESERVE_LIFE || feature.id===SPEECH || feature.id===PERFORMANCE || feature.id===WATCHERS_WILL || feature.id===PSYCHIC_WHISPERS || ["turn-undead","turn-creatures"].includes(feature.runtimeSupport?.adapter))
     && resolvedIds.some(id=>!valid.includes(id))) throw new Error("Un bersaglio non è più disponibile. Ricontrolla la selezione.");
   if (targeting.rangeMeters) {
     const [dpiValue, scale, sourceBounds, targetBounds] = await Promise.all([
@@ -3896,37 +3896,12 @@ export async function activateClassFeature({
       inspirationDie: prepared.die,
     };
   }
-  if (feature.id===SPEECH) {
+  if (feature.id===SPEECH || feature.id===NIGHT_EYES) {
     const state=getClassFeatureState(sourceItem);
     const prepared=prepareUniversalSpeechFeatureActivation({feature,mode,slotLevel,slotPact,
       daily:classFeatureResourceStatus(feature,profile,state).ready,slots:spellSlotStatus(profile.characterBuild,state.resources)});
     feature=prepared.feature;
     choiceId=prepared.choiceId;
-  }
-  if (!featureOverride && adapter === "night-eyes") {
-    const prepared = prepareDailyOrSlotFeatureActivation({
-      feature,
-      mode,
-      slotConfirmed,
-      modeRequiredReason: "night-eyes-mode-required",
-      slotConfirmationRequiredReason: "night-eyes-slot-confirmation-required",
-    });
-    const result = await activateClassFeature({
-      sourceId: sourceItem.id,
-      featureId: feature.id,
-      targetIds,
-      choiceId: prepared.choiceId,
-      autoChoiceIds,
-      autoChoiceValues,
-      suppressAutoActivation,
-      resourceValues,
-      featureOverride: prepared.feature,
-      sceneEpoch: originEpoch,
-    });
-    return {
-      ...result,
-      paymentMode: prepared.mode,
-    };
   }
   if (!featureOverride && (adapter === "turn-undead" || adapter === "turn-creatures" ||
     ([CONQUERING,PERFORMANCE,TERROR,SHADOW_LORE,CHARM_NATURE,ORDER_DEMAND].includes(feature.id) && mode==="no-targets"))) {
@@ -4048,6 +4023,14 @@ export async function activateClassFeature({
       if (pcAttackTargetConditionImmune(target,"Affascinato",sourceItem))
         throw new Error("Escludi chi è immune al fascino.");
     }
+  }
+  if (feature.id===NIGHT_EYES) {
+    const {hasEffectiveCondition}=await import("./conditionRulesCore.js");
+    if (hasEffectiveCondition(conditionInstancesForMeta(sourceItem.metadata[META_KEY]),"Accecato"))
+      throw new Error("Devi vedere le creature scelte.");
+    const wis=abilityModifier(profile.abilityModifiers,"wis");
+    if (resolvedTargetIds.length>1 && wis==null) throw new Error("Indica il modificatore di Saggezza.");
+    if (resolvedTargetIds.length>Math.max(1,wis)) throw new Error("Troppe creature per la tua Saggezza.");
   }
   if (feature.id===SPEECH && resolvedTargetIds.length>1) {
     const cha=abilityModifier(profile.abilityModifiers,"cha");
@@ -4209,7 +4192,7 @@ export async function activateClassFeature({
   }
   if (feature.id===COUNTERCHARM && silenced(conditionInstancesForMeta(sourceItem.metadata?.[META_KEY])))
     throw new Error("Non puoi esibirti nel silenzio.");
-  if (presence || feature.id===PEACE_BOND || feature.id===CORONA || feature.id===DAWN || feature.id===DUPLICITY || feature.id===TRICKSTER || feature.id===TRICKERY_CLOAK || feature.id===ORDER_DEMAND || feature.id===CHARM_NATURE || feature.id===READ_THOUGHTS || feature.id===PRESERVE_LIFE || feature.id===INTERVENTION || feature.id===SPEECH || feature.id===CREATE_ITEM || feature.id===ANIMATE_ITEM || (feature.id===WHISPER_MANTLE && !captureShadow) || feature.id===SHADOW_LORE || feature.id===COUNTERCHARM || (feature.id===GAZE && renewInstanceId) || feature.id===CONQUERING || feature.id===CONQUEROR || feature.id===ANGEL || feature.id===ABJURE || feature.id===ELDER || feature.id===VINES || feature.id===NIMBUS || turnsCreatures(feature.id) || feature.id===WATCHERS_WILL || feature.id===SACRED_WEAPON || feature.id===GRAVE_PATH || feature.id===GRAVE_EYES || feature.id===DIVINE_SENSE || feature.id===TIRELESS || feature.id===HUNTER_SENSE || feature.id===PORTAL || feature.id===PRIMEVAL || feature.id===AWARENESS || feature.id===BOLSTER || feature.id===EYE || feature.id===PANACHE || feature.id===PSYCHIC_WHISPERS || feature.id===VEIL) {
+  if (presence || feature.id===NIGHT_EYES || feature.id===PEACE_BOND || feature.id===CORONA || feature.id===DAWN || feature.id===DUPLICITY || feature.id===TRICKSTER || feature.id===TRICKERY_CLOAK || feature.id===ORDER_DEMAND || feature.id===CHARM_NATURE || feature.id===READ_THOUGHTS || feature.id===PRESERVE_LIFE || feature.id===INTERVENTION || feature.id===SPEECH || feature.id===CREATE_ITEM || feature.id===ANIMATE_ITEM || (feature.id===WHISPER_MANTLE && !captureShadow) || feature.id===SHADOW_LORE || feature.id===COUNTERCHARM || (feature.id===GAZE && renewInstanceId) || feature.id===CONQUERING || feature.id===CONQUEROR || feature.id===ANGEL || feature.id===ABJURE || feature.id===ELDER || feature.id===VINES || feature.id===NIMBUS || turnsCreatures(feature.id) || feature.id===WATCHERS_WILL || feature.id===SACRED_WEAPON || feature.id===GRAVE_PATH || feature.id===GRAVE_EYES || feature.id===DIVINE_SENSE || feature.id===TIRELESS || feature.id===HUNTER_SENSE || feature.id===PORTAL || feature.id===PRIMEVAL || feature.id===AWARENESS || feature.id===BOLSTER || feature.id===EYE || feature.id===PANACHE || feature.id===PSYCHIC_WHISPERS || feature.id===VEIL) {
     if (astralState(sourceItem).blocked && !presence) throw new Error("Non puoi agire mentre sei incapacitato.");
     const next=classActionTurn(sourceItem,turnState.state,feature.id);
     if (next) {

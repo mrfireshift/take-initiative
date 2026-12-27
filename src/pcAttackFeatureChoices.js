@@ -9,7 +9,7 @@ import { TIRELESS } from "./rangerOptions.js";
 import { TURN_UNDEAD,turningNote } from "./paladinTurning.js";
 import { getEnabledClassFeatures } from "./classFeatureCatalog.js";
 import { preserveForm } from "./clericLife.js";
-import { ORDER_DEMAND, orderSave, CHARM_NATURE, natureSave, READ_THOUGHTS, thoughtSave, PRESERVE_LIFE, DESTROY_UNDEAD, INTERVENTION, automaticIntervention } from "./clericOptions.js";
+import { NIGHT_EYES, ORDER_DEMAND, orderSave, CHARM_NATURE, natureSave, READ_THOUGHTS, thoughtSave, PRESERVE_LIFE, DESTROY_UNDEAD, INTERVENTION, automaticIntervention } from "./clericOptions.js";
 import { CONTAGIOUS, SPEECH, ANIMATE_ITEM, creationMinimum, CREATE_ITEM, creationSlots, creationPayment } from "./bardOptions.js";
 import { featureVisualHint } from "./featureScores.js";
 import { PRIMEVAL } from "./rangerAwareness.js";
@@ -71,13 +71,13 @@ export function featureChoices(feature,state,context) {
     return blocked ? {kind:"reference",fields:[],label:"",note:blocked} :
       {kind:"sheet",configureFeatureId:id,label:"Apri nella scheda",fields:[],note:"Dopo il successo scegli Trasmetti sul dado usato."};
   }
-  if(id===SPEECH) {
+  if(id===SPEECH || id===NIGHT_EYES) {
     const slots=remaining?creationSlots(context.spellSlots || [],1):[];
     return choiceForm(remaining?"Spendi lo slot":"Usa",remaining?[selectChoice("slot","Slot",slots.map(s=>[s.value,s.label]))]:[],
-      "Seleziona le creature entro 18 m.",
+      id===NIGHT_EYES?"Seleziona creature visibili entro 3 m.":"Seleziona le creature entro 18 m.",
       (v,actor,targetIds)=>!targetIds.length?invalid("Seleziona almeno una creatura."):
         activate(actor,{targetIds,...creationPayment(slots,v.slot)}),
-      {selectionTargets:true,includeSource:true,disabledReason:remaining && !slots.length?"Nessuno slot disponibile.":""});
+      {selectionTargets:true,includeSource:id===SPEECH,disabledReason:remaining && !slots.length?"Nessuno slot disponibile.":""});
   }
   if(id===CREATE_ITEM || id===ANIMATE_ITEM) {
     const animate=id===ANIMATE_ITEM, minimum=creationMinimum(id);

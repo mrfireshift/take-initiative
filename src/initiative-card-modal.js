@@ -3497,7 +3497,7 @@ function buildTurnUndeadControls(feature) {
   return buildTurnCreaturesControls(feature, { legacyTurnUndead: true });
 }
 
-function buildUniversalSpeechControls(feature) {
+function buildUniversalSpeechControls(feature,nightEyes=false) {
   const controls = document.createElement("div");
   controls.className = "class-feature-special-controls";
   const state=getClassFeatureState(item);
@@ -3505,67 +3505,21 @@ function buildUniversalSpeechControls(feature) {
   const slots=daily?[]:creationSlots(spellSlotStatus(profile.characterBuild,state.resources),1);
   const slot=document.createElement("select");
   if (slots.length) {
-    slot.setAttribute("aria-label","Slot per Linguaggio Universale");
+    slot.setAttribute("aria-label","Slot per "+feature.name);
     for (const row of slots) slot.add(new Option(row.label,row.value));
     controls.appendChild(slot);
   }
-  if (daily || slots.length) controls.appendChild(classFeatureButton(daily?"Attiva":"Attiva · spendi lo slot",
-    "Seleziona le creature entro 18 m.",
+  const label=nightEyes?"Condividi":"Attiva";
+  if (daily || slots.length) controls.appendChild(classFeatureButton(daily?label:label+" · spendi lo slot",
+    nightEyes?"Seleziona creature visibili entro 3 m.":"Seleziona le creature entro 18 m.",
     async()=>activateClassFeature({sourceId:item.id,featureId:feature.id,
       targetIds:await classFeatureSelectionTargetIds(feature),...creationPayment(slots,slot.value)}),
-    "Linguaggio Universale attivo."));
+    nightEyes?"Scurovisione condivisa.":"Linguaggio Universale attivo."));
   return controls;
 }
 
 function buildNightEyesControls(feature) {
-  const controls = document.createElement("div");
-  controls.className = "class-feature-special-controls";
-
-  const note = document.createElement("small");
-  note.textContent = "La scurovisione personale di 90 m resta descrittiva. Seleziona creature consenzienti entro 3 m; visibilità e limite basato su SAG restano conferme del tavolo.";
-
-  const modeLabel = document.createElement("label");
-  modeLabel.textContent = "Pagamento";
-  const modeSelect = document.createElement("select");
-  for (const [value, label] of [
-    ["daily", "Uso gratuito (recupera con riposo lungo)"],
-    ["slot", "Slot già speso"],
-  ]) {
-    const option = document.createElement("option");
-    option.value = value;
-    option.textContent = label;
-    modeSelect.appendChild(option);
-  }
-  modeLabel.appendChild(modeSelect);
-
-  const confirmationLabel = document.createElement("label");
-  const confirmation = document.createElement("input");
-  confirmation.type = "checkbox";
-  confirmationLabel.append(confirmation, " Confermo che lo slot è già stato speso");
-  const syncConfirmation = () => {
-    confirmationLabel.hidden = modeSelect.value !== "slot";
-    if (modeSelect.value !== "slot") confirmation.checked = false;
-  };
-  modeSelect.addEventListener("change", syncConfirmation);
-  syncConfirmation();
-
-  const button = classFeatureButton(
-    "Condividi Occhi della Notte",
-    "Crea un promemoria di scurovisione condivisa per 1 ora",
-    async () => {
-      const targetIds = await classFeatureSelectionTargetIds(feature);
-      return activateClassFeature({
-        sourceId: item.id,
-        featureId: feature.id,
-        targetIds,
-        mode: modeSelect.value,
-        slotConfirmed: confirmation.checked,
-      });
-    },
-    feature.name + " attivato.",
-  );
-  controls.append(note, modeLabel, confirmationLabel, button);
-  return controls;
+  return buildUniversalSpeechControls(feature,true);
 }
 
 function buildContagiousInspirationControls(feature, instance) {

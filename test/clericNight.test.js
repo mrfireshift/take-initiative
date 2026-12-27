@@ -1,0 +1,68 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {reset,cleanup,token,meta,items,sdk,history} from "../test-support/sharedHpHarness.js";
+import {currentSceneEpoch} from "../src/sceneEpoch.js";
+import {ID} from "../src/constants.js";
+import {NIGHT_EYES} from "../src/clericOptions.js";
+const {activateClassFeature}=await import("../src/classFeatureRuntime.js");
+test.after(cleanup);
+const card={characterBuild:[{classId:"chierico",level:17,subclassId:"chierico-dominio-del-crepuscolo"}],abilityModifiers:{wis:3}};
+const turn=(round=1)=>sdk.scene.setMetadata({[ID+"/state"]:{order:["c","a","b"],round,current:0}});
+async function setup(){
+  await reset([token("c",{attitude:"pc",inInitiative:true,initiativeCard:card}),
+    token("a"),token("b"),token("d"),token("e")]);
+  sdk.scene.items.getItemBounds=async()=>null;
+  sdk.scene.grid={getDpi:async()=>100,getScale:async()=>({parsed:{multiplier:5,unit:"ft"}})};
+  await turn();
+}
+const {characterSenses,effectSenses}=await import("../src/tokenSensesCore.js");
+const eyes=(targetIds,slotLevel,slotPact=false)=>activateClassFeature({sourceId:"c",featureId:NIGHT_EYES,targetIds,slotLevel,slotPact});
+const undo=async()=>history.undoHistoryThrough((await history.getHistoryEntries()).at(-1).id,{sceneEpoch:currentSceneEpoch()});
+const senses=id=>effectSenses(items.find(i=>i.id===id)).darkvision;
+const uses=key=>meta("c").classFeatureState?.resources?.[key]?.current;
+test("CH9g · scurovisione personale, Saggezza, un solo uso, slot e Annulla",async()=>{
+  await setup();
+  assert.equal(characterSenses(card).darkvision,90);
+  assert.ok(!characterSenses({characterBuild:[{classId:"chierico",level:1}]}).darkvision);
+  await assert.rejects(eyes(["c"]));
+  await assert.rejects(eyes(["a","b","d","e"]),/Saggezza/);
+  await assert.rejects(eyes(["a"],1),/gratuito/);
+  const {instance}=await eyes(["a","b"]);
+  assert.equal(instance.expiresRound,600);
+  assert.deepEqual([senses("a"),senses("b"),senses("d")],[90,90,undefined]);
+  assert.equal(uses(NIGHT_EYES+"-usi"),0);
+  assert.equal(meta("c").pcAttackState.monkTurn.actionFeature,NIGHT_EYES);
+  await assert.rejects(eyes(["d"],1),/azione/i);
+  await turn(2);
+  await assert.rejects(eyes(["d"]),/slot/);
+  await eyes(["d"],1);
+  assert.equal(senses("d"),90);
+  assert.equal(uses("spell-slot-1"),3);
+  assert.equal(senses("a"),90);
+  await undo();
+  assert.equal(senses("d"),undefined);
+  assert.equal(senses("b"),90);
+});
+test("CH9g · vista necessaria, minimo uno anche con Saggezza negativa, slot del Patto distinto",async()=>{
+  await setup();
+  meta("c").initiativeCard={abilityModifiers:{wis:-2},characterBuild:[{...card.characterBuild[0],level:1},{classId:"warlock",level:3}]};
+  meta("c").conditions={instances:[{id:"blind",condition:"Accecato",active:true}]};
+  await assert.rejects(eyes(["a"]),/vedere/);
+  meta("c").conditions={instances:[]};
+  await assert.rejects(eyes(["a","b"]),/Saggezza/);
+  await eyes(["a"]);
+  await turn(2);
+  const {pcAttackFeatureForm,pcAttackFeatureRequest}=await import("../src/pcAttackFeatureFormCore.js");
+  const {getClassFeatureDefinition}=await import("../src/classFeatureCatalog.js");
+  const {spellSlotStatus}=await import("../src/spellSlotCore.js");
+  const pc=meta("c").initiativeCard,feature=getClassFeatureDefinition(NIGHT_EYES);
+  const form=spellSlots=>pcAttackFeatureForm(feature,{resources:{[NIGHT_EYES]:[{current:0}]}},{card:pc,spellSlots});
+  assert.match(form([]).disabledReason,/slot/);
+  const paid=form(spellSlotStatus(pc.characterBuild,meta("c").classFeatureState.resources));
+  const pact=paid.fields[0].options.find(o=>o.label.includes("Patto"));
+  const request=pcAttackFeatureRequest(feature,paid,{slot:pact.value},{sourceId:"c",targetIds:["d"]});
+  assert.deepEqual(request.params,{sourceId:"c",featureId:NIGHT_EYES,targetIds:["d"],slotLevel:2,slotPact:true});
+  await activateClassFeature(request.params);
+  assert.equal(uses("spell-slot-pact"),1);
+  assert.equal(senses("d"),90);
+});

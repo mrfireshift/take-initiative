@@ -10,6 +10,7 @@
 //   takes it away.
 // Pure: no SDK, no DOM, no writes.
 import { ID } from "./constants.js";
+import { NIGHT_EYES } from "./clericOptions.js";
 import { DEEP_MAGIC, UMBRAL } from "./rangerGloom.js";
 import { STONE } from "./runeKnight.js";
 import { VISAGE, AWAKENED } from "./monkOptions.js";
@@ -118,6 +119,7 @@ export function characterSenses(card, { deafened = false } = {}) {
   for (const feature of features) {
     const id = feature?.sourceFeatureId || feature?.id;
     if (deafened && id === "ladro-percezione-cieca") continue;
+    if (id===NIGHT_EYES) join(senses,{darkvision:90});
     if (id===DEEP_MAGIC) join(senses,{darkvision:darkvision?darkvision+9:27});
     if (id===UMBRAL) join(senses,{darkvision:darkvision?darkvision+9:18});
     join(senses, FEATURE_SENSES[id]);
@@ -151,6 +153,7 @@ export function effectSenses(item) {
   const spellOf = new Map(spells.map((spell) => [String(spell?.instanceId || ""), String(spell?.spellId || "")]));
   const senses = {};
   for (const instance of active) {
+    if (instance.effectId===NIGHT_EYES) join(senses,{darkvision:90});
     join(senses, SPELL_SENSES[spellOf.get(String(instance.parentEffectId || "")) || ""]);
     join(senses, CONDITION_SENSES[String(instance.condition || "").trim().toLocaleLowerCase("it")]);
     for (const part of Array.isArray(instance.summaryParts) ? instance.summaryParts : []) join(senses, SUMMARY_SENSES[String(part?.id || "")]);

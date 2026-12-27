@@ -70,6 +70,7 @@ export const MOVE_COPY=DUPLICITY+"-move";
 export const IMPROVED_DUPLICITY="chierico-dominio-dell-inganno-duplicato-migliorato";
 export const TRICKSTER="chierico-dominio-dell-inganno-benedizione-dell-ingannatore";
 export const TRICKERY_CLOAK="chierico-dominio-dell-inganno-incanalare-divinita-manto-di-ombre";
+export const NIGHT_EYES="chierico-dominio-del-crepuscolo-occhi-della-notte";
 export const BALM="chierico-dominio-della-pace-incanalare-divinita-balsamo-della-pace";
 export const PEACE_BOND="chierico-dominio-della-pace-legame-incoraggiante";
 export const PROTECTIVE_BOND="chierico-dominio-della-pace-legame-protettivo";
@@ -173,6 +174,13 @@ export function clericFeature(feature) {
     description:"Quando lanci un incantesimo di almeno 1° livello che ripristina PF a un’altra creatura, recuperi 2 PF più il livello dell’incantesimo."};
   if (feature.id==="chierico-dominio-della-vita-guarigione-suprema") return {...feature,
     description:"Quando tiri dadi per ripristinare PF con un incantesimo, usa il valore massimo di ciascun dado."};
+  if (feature.id===NIGHT_EYES) return {...feature,quickActionEligible:false,automationLevel:"assistita",
+    description:"Hai scurovisione fino a 90 m. Con un’azione condividila per un’ora con creature consenzienti visibili entro 3 m, fino al tuo modificatore di Saggezza (minimo una). Dopo il primo uso spendi uno slot. Recuperi l’uso gratuito al riposo lungo.",
+    runtimeSupport:{status:"implemented",adapter:"night-eyes",reason:null},missingForExecution:[],
+    targetMode:"selection",targeting:{mode:"single-target",rangeMeters:3,maxTargets:null,excludeSource:true},
+    trackingMode:"active",duration:{rounds:600},targetRemovalMode:"single",
+    trackedResourcePoolIds:[NIGHT_EYES+"-usi"],resourceCosts:[{poolId:NIGHT_EYES+"-usi",amount:1}],
+    effectPlan:{kind:"condition",conditionName:"Occhi della Notte",detail:"Scurovisione fino a 90 m."}};
   if (feature.id===BALM) return {...feature,quickActionEligible:false,
     description:"Muoviti fino alla tua velocità senza provocare attacchi di opportunità. Puoi curare ogni altra creatura raggiunta entro 1,5 m una volta, per 2d6 + Saggezza PF (minimo 1)."};
   if (feature.id===PRESERVE_LIFE) return {...feature,quickActionEligible:false,

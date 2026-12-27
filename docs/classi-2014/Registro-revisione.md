@@ -20,7 +20,7 @@ Confrontare il catalogo con PHB 2014, Xanathar e Tasha distinguendo opzioni, ver
 | Ranger | [R0–R12](Completamento-Ranger.md) conclusi. Verificati 7 archetipi, 84 voci e 140 profili. |
 | Paladino | [P0–P10](Completamento-Paladino.md) conclusi. Sette giuramenti, 62 voci, 70 concessioni di incantesimi e 140 profili verificati. |
 | Bardo | [BD0–BD10](Completamento-Bardo.md) conclusi. Sette collegi, 49 voci e 140 profili verificati. |
-| Chierico | [CH0–CH9f](Completamento-Chierico.md) conclusi. Verificati classe, libro, danni dei dodici domini, PHB, Xanathar, Ordine nella console PG e Pace. Prossimo lotto CH9g, Occhi della Notte. |
+| Chierico | [CH0–CH9g](Completamento-Chierico.md) conclusi. Verificati classe, libro, danni dei dodici domini, PHB, Xanathar, Ordine nella console PG, Pace e Occhi della Notte. Prossimo lotto CH9g2, Benedizione Vigile. |
 | Druido | Verificare Forma Selvatica, circoli e recuperi. |
 | Stregone | Verificare conversioni di slot e varianti di Metamagia al lancio. |
 | Mago | Verificare libro, scuole, Portento e Recupero Arcano. |

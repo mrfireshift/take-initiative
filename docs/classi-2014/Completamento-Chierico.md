@@ -91,7 +91,8 @@ Suddividere i lotti in parti verificabili quando una meccanica coinvolge più fl
 | CH9d | Completato | Pace. Legame Incoraggiante e portata del Legame Espansivo. |
 | CH9e | Completato | Pace. Balsamo della Pace, movimento e cure. |
 | CH9f | Completato | Pace. Legame Protettivo e resistenza del Legame Espansivo. |
-| CH9g | Aperto | Crepuscolo. Scurovisione condivisa e iniziativa. |
+| CH9g | Completato | Crepuscolo. Scurovisione personale e condivisa. |
+| CH9g2 | Aperto | Crepuscolo. Benedizione Vigile e tiro di iniziativa. |
 | CH9h | Aperto | Crepuscolo. Santuario, variante del tavolo, volo e copertura. |
 | CH9i | Aperto | Ordine. Controllo dei colpi alleati fuori dalla console PG. |
 | CH10 | Aperto | Audit trasversale dei domini, opzioni, importazione, riposi e dubbi residui. |
@@ -387,3 +388,9 @@ Dalla scheda Muovi e cura apre la capacità nella console. Il DM indica chi vien
 La reazione è di un altro partecipante allo stesso legame. Controlla origine, istanza, portata e possibilità di reagire. Nelle console PG, avversari e incantesimi il danno passa una volta sola. Conserva i tipi dopo il tiro salvezza e applica le difese di chi prende il colpo, compresa la resistenza al 17° senza raddoppiare riduzioni identiche. Il DM verifica lo spazio libero e sposta la pedina accanto al protetto. Annulla comprende reazione e PF.
 
 [Prove di Pace](../../test/clericPeace.test.js), [danni ad area](../../test/spellDamageReactionIntegration.test.js), suite e build delle due versioni. Nel VTT controllati anteprima, spesa e riepilogo. Su 9 danni Alessia resta a 18 PF e Bruno ne perde 4.
+
+## CH9g · Occhi della Notte
+
+La scurovisione personale arriva a 90 m. Condividi concede la stessa portata per un’ora alle creature consenzienti visibili entro 3 m scelte dal giocatore, fino al modificatore di Saggezza con minimo uno. Una sola azione per il gruppo. Dopo l’uso gratuito giornaliero il selettore esistente propone gli slot disponibili, compresi quelli del Patto. Annulla ripristina risorse e destinatari.
+
+[Prove di Occhi della Notte](../../test/clericNight.test.js), suite e build delle due versioni. Nel VTT verificati dalla scheda la condivisione, la durata, il consumo gratuito e l’azione. Il controllo dei rinvii ha segnalato un passaggio superfluo alla scheda. Ora anche la console usa la selezione del gruppo e, dopo l’uso gratuito, lo slot scelto.
