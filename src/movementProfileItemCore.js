@@ -22,7 +22,7 @@ export function resolveItemMovementProfile(
   const features = getEnabledClassFeatures(profile);
   const passiveFeatureInstances = features
     .map((feature) => {
-      const movement = classFeaturePassiveMovementMechanics(feature, profile, features);
+      const movement = classFeaturePassiveMovementMechanics(feature, profile, features, meta.classFeatureState);
       return movement
         ? {
           id: `class-feature-passive:${feature.id}`,

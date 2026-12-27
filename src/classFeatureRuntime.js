@@ -62,7 +62,7 @@ import { KI_POOL } from "./monkCore.js";
 import { PANACHE, panacheContest, panacheChoice } from "./roguePanache.js";
 import { SOUL_POWER, SOUL_DICE, SOUL_RECOVER, KNACK, psiBoost, PSYCHIC_WHISPERS, VEIL, soulPowerUse, PSI_TELEPORT, psychicDestination } from "./soulknife.js";
 import { unearthlyRecovery, empoweredHealing } from "./sorcererDivine.js";
-import { UMBRAL_FORM, SHADOW_WALK, SHADOW_HOUND, BEND_LUCK, EMPOWERED_HEALING, UNEARTHLY_RECOVERY, DIVINE_WINGS, DRAGON_WINGS, DRAGON_PRESENCE } from "./sorcererOptions.js";
+import { WIND_SOUL, TEMPEST_FURY, STORM_HEART, stormHeartDamage, TEMPEST_FLIGHT, UMBRAL_FORM, SHADOW_WALK, SHADOW_HOUND, BEND_LUCK, EMPOWERED_HEALING, UNEARTHLY_RECOVERY, DIVINE_WINGS, DRAGON_WINGS, DRAGON_PRESENCE } from "./sorcererOptions.js";
 import { GHOST_WALK, ghostPayment, COMPANION, TRINKETS, soulTrinkets, updateTrinkets } from "./phantom.js";
 import { ELEGANT, EYE } from "./rogueOptions.js";
 import { STUDY, studyContest, replaceStudy } from "./rogueInquisitive.js";
@@ -586,7 +586,8 @@ async function resolveTargetIds(sourceId, feature, requestedTargetIds, character
     ? requestedTargetIds
     : await OBR.player.getSelection().catch(() => []);
   const ids = classFeatureTargetIds(feature, sourceId, selected, characterBuild);
-  const resolvedIds = feature.id===WATCHERS_WILL ? [...new Set([sourceId,...ids])]
+  if (feature.id===WIND_SOUL && !ids.some(id=>id!==sourceId)) throw new Error("Seleziona le creature entro 9 m.");
+  const resolvedIds = feature.id===WATCHERS_WILL || feature.id===WIND_SOUL ? [...new Set([sourceId,...ids])]
     : ids.length || targeting.excludeSource || feature.id===SPEECH ? ids : [sourceId];
   if (!resolvedIds.length) throw classFeatureError("target-required");
   const items = await OBR.scene.items.getItems(resolvedIds);
@@ -609,7 +610,7 @@ async function resolveTargetIds(sourceId, feature, requestedTargetIds, character
     throw classFeatureError("target-too-many", "", targeting.maxTargets);
   }
 
-  if((feature.id===VIGILANT_BLESSING || feature.id===NIGHT_EYES || feature.id===PEACE_BOND || feature.id===SUMMER_BALM || feature.id===PRESERVE_LIFE || feature.id===SPEECH || feature.id===PERFORMANCE || feature.id===WATCHERS_WILL || feature.id===PSYCHIC_WHISPERS || ["turn-undead","turn-creatures"].includes(feature.runtimeSupport?.adapter))
+  if((feature.id===WIND_SOUL || feature.id===VIGILANT_BLESSING || feature.id===NIGHT_EYES || feature.id===PEACE_BOND || feature.id===SUMMER_BALM || feature.id===PRESERVE_LIFE || feature.id===SPEECH || feature.id===PERFORMANCE || feature.id===WATCHERS_WILL || feature.id===PSYCHIC_WHISPERS || ["turn-undead","turn-creatures"].includes(feature.runtimeSupport?.adapter))
     && resolvedIds.some(id=>!valid.includes(id))) throw new Error("Un bersaglio non è più disponibile. Ricontrolla la selezione.");
   if (targeting.rangeMeters) {
     const [dpiValue, scale, sourceBounds, targetBounds] = await Promise.all([
@@ -1008,20 +1009,21 @@ async function nearSpirit(point) {
   return rows.filter(Boolean);
 }
 
-async function hiddenPathPlacement(source,carried,point,other,expectedTurn,eventId,shadow=false) {
+async function hiddenPathPlacement(source,carried,point,other,expectedTurn,eventId,moveId) {
+  const shadow=moveId===SHADOW_WALK,flight=moveId===TEMPEST_FLIGHT;
   const meta=source.metadata[META_KEY],profile=getInitiativeCard(source);
-  const feature=getClassFeatureDefinition(shadow?SHADOW_WALK:HIDDEN_PATHS);
+  const feature=getClassFeatureDefinition(shadow || flight?moveId:HIDDEN_PATHS);
   const enabledFeatureIds=getEnabledClassFeatures(profile).map(entry=>entry.id);
-  if (!feature || !enabledFeatureIds.includes(feature.id)) throw new Error(shadow?"Camminare nelle Ombre non disponibile.":"Sentieri Nascosti non disponibile.");
+  if (!feature || !enabledFeatureIds.includes(feature.id)) throw new Error(flight?"Magia Tempestosa non disponibile.":shadow?"Camminare nelle Ombre non disponibile.":"Sentieri Nascosti non disponibile.");
   const [turn,dpi,scale,items,{measureItems},{hasEffectiveCondition}]=await Promise.all([
     currentTurnState(),OBR.scene.grid.getDpi(),OBR.scene.grid.getScale(),OBR.scene.items.getItems(),
     import("./distance3d.js"),import("./conditionRulesCore.js")]);
   if (expectedTurn!==undefined && turn.turnKey!==expectedTurn) throw new Error("Turno cambiato. Scegli di nuovo la destinazione.");
-  if (astralState(source).blocked || hasEffectiveCondition(conditionInstancesForMeta(meta),"Accecato"))
-    throw new Error("Devi poter vedere la destinazione e agire.");
+  if (astralState(source).blocked || (!flight && hasEffectiveCondition(conditionInstancesForMeta(meta),"Accecato")))
+    throw new Error(flight?"Devi poter agire.":"Devi poter vedere la destinazione e agire.");
   const range=meters=>spellAreaGridCells({value:meters,unit:"m"},scale.parsed);
-  if (!source.position || !carried.position || !classFeatureTargetWithinRange(carried,{position:point},range(shadow?36:other?9:18),dpi))
-    throw new Error(shadow?"Scegli uno spazio entro 36 m.":other?"Scegli uno spazio entro 9 m.":"Scegli uno spazio entro 18 m.");
+  if (!source.position || !carried.position || !classFeatureTargetWithinRange(carried,{position:point},range(flight?3:shadow?36:other?9:18),dpi))
+    throw new Error(flight?"Scegli uno spazio entro 3 m.":shadow?"Scegli uno spazio entro 36 m.":other?"Scegli uno spazio entro 9 m.":"Scegli uno spazio entro 18 m.");
   if (other && (source.id===carried.id || carried.layer!=="CHARACTER" || carried.attachedTo ||
       !carried.position || measureItems(source,carried,{dpi,multiplier:1}).spatial>range(1.5)))
     throw new Error("Seleziona un’altra creatura consenziente a contatto.");
@@ -1032,7 +1034,7 @@ async function hiddenPathPlacement(source,carried,point,other,expectedTurn,event
   const bonus=other?null:monkBonusPlan(source,turn.state,feature.id);
   if (bonus?.reason) throw new Error(bonus.reason);
   const next=other?classActionTurn(source,turn.state,feature.id):bonus?.next;
-  const activation=shadow?null:planClassFeatureActivation({state:meta[CLASS_FEATURE_STATE_FIELD],feature,
+  const activation=shadow || flight?null:planClassFeatureActivation({state:meta[CLASS_FEATURE_STATE_FIELD],feature,
     poolsById:CLASS_FEATURE_RESOURCE_POOL_BY_ID,characterBuild:profile.characterBuild,
     abilityModifiers:profile.abilityModifiers,sourceId:source.id,targetIds:[source.id],
     currentRound:turn.round,currentTurnKey:turn.turnKey,instanceId:eventId,enabledFeatureIds});
@@ -1177,10 +1179,12 @@ export async function placeClassFeatureVisual({ sourceId, featureId, position, a
   const ally = score.place === "leap" ? otherItem : null;
   const pathOther=featureId===HIDDEN_PATHS+"-alleato";
   const shadow=featureId===SHADOW_WALK;
+  const flight=featureId===TEMPEST_FLIGHT;
+  if (flight && targetIds.length) throw new Error("Puoi far volare solo te stesso.");
   if (shadow && targetIds.length) throw new Error("Puoi teletrasportare solo te stesso.");
-  const path=pathOther || featureId===HIDDEN_PATHS || shadow;
+  const path=pathOther || featureId===HIDDEN_PATHS || shadow || flight;
   if (path && targetIds.length!==(pathOther?1:0)) throw new Error("Verifica la selezione di Sentieri Nascosti.");
-  const travel=path?await hiddenPathPlacement(sourceItem,carried,point,pathOther,expectedTurn,eventId,shadow):null;
+  const travel=path?await hiddenPathPlacement(sourceItem,carried,point,pathOther,expectedTurn,eventId,featureId):null;
   const bounds = trackOnly ? null : await OBR.scene.items.getItemBounds([carried.id]).catch(() => null);
   let operations=[], swarmTurn=null,swarmState=null;
   if (featureId===DISPERSE) {
@@ -4427,6 +4431,15 @@ export async function activateClassFeature({
         throw new Error("Escludi chi è immune al fascino.");
     }
   }
+  if (feature.id===WIND_SOUL) {
+    const cha=abilityModifier(profile.abilityModifiers,"cha");
+    if (cha==null || resolvedTargetIds.length-1>3+cha) throw new Error("Verifica il Carisma e il numero di creature scelte.");
+    const [targets,dpi,scale]=await Promise.all([OBR.scene.items.getItems(resolvedTargetIds),OBR.scene.grid.getDpi(),OBR.scene.grid.getScale()]);
+    const distance=reactionDistanceFunction({dpi,scale});
+    if (targets.length!==resolvedTargetIds.length || !(dpi>0 && scale?.parsed?.multiplier>0) ||
+        targets.some(t=>!t.position || (distance(sourceItem,t) ?? Infinity)>9))
+      throw new Error("Verifica le creature entro 9 m.");
+  }
   if (feature.id===NIGHT_EYES) {
     const {hasEffectiveCondition}=await import("./conditionRulesCore.js");
     if (hasEffectiveCondition(conditionInstancesForMeta(sourceItem.metadata[META_KEY]),"Accecato"))
@@ -4608,7 +4621,8 @@ export async function activateClassFeature({
   const wild=wildForm(feature.id);
   const moonBonus=wild && getEnabledClassFeatures(profile).some(f=>f.id===feature.id && f.activation?.primary==="azione_bonus");
   if (moonBonus && astralState(sourceItem).blocked) throw new Error("Non puoi agire mentre sei incapacitato.");
-  if ((wild && !moonBonus) || presence || feature.id===DRAGON_PRESENCE || feature.id===FIRE_SPIRIT || feature.id===SYMBIOSIS || feature.id===WILD_COMPANION || twilightSanctuary(feature.id) || feature.id===VIGILANT_BLESSING || feature.id===NIGHT_EYES || feature.id===PEACE_BOND || feature.id===CORONA || feature.id===DAWN || feature.id===DUPLICITY || feature.id===TRICKSTER || feature.id===TRICKERY_CLOAK || feature.id===ORDER_DEMAND || feature.id===CHARM_NATURE || feature.id===READ_THOUGHTS || feature.id===PRESERVE_LIFE || feature.id===INTERVENTION || feature.id===SPEECH || feature.id===CREATE_ITEM || feature.id===ANIMATE_ITEM || (feature.id===WHISPER_MANTLE && !captureShadow) || feature.id===SHADOW_LORE || feature.id===COUNTERCHARM || (feature.id===GAZE && renewInstanceId) || feature.id===CONQUERING || feature.id===CONQUEROR || feature.id===ANGEL || feature.id===ABJURE || feature.id===ELDER || feature.id===VINES || feature.id===NIMBUS || turnsCreatures(feature.id) || feature.id===WATCHERS_WILL || feature.id===SACRED_WEAPON || feature.id===GRAVE_PATH || feature.id===GRAVE_EYES || feature.id===DIVINE_SENSE || feature.id===TIRELESS || feature.id===HUNTER_SENSE || feature.id===PORTAL || feature.id===PRIMEVAL || feature.id===AWARENESS || feature.id===BOLSTER || feature.id===EYE || feature.id===PANACHE || feature.id===PSYCHIC_WHISPERS || feature.id===VEIL) {
+  if (feature.id===WIND_SOUL && astralState(sourceItem).blocked) throw new Error("Sei incapacitato.");
+  if ((wild && !moonBonus) || feature.id===WIND_SOUL || presence || feature.id===DRAGON_PRESENCE || feature.id===FIRE_SPIRIT || feature.id===SYMBIOSIS || feature.id===WILD_COMPANION || twilightSanctuary(feature.id) || feature.id===VIGILANT_BLESSING || feature.id===NIGHT_EYES || feature.id===PEACE_BOND || feature.id===CORONA || feature.id===DAWN || feature.id===DUPLICITY || feature.id===TRICKSTER || feature.id===TRICKERY_CLOAK || feature.id===ORDER_DEMAND || feature.id===CHARM_NATURE || feature.id===READ_THOUGHTS || feature.id===PRESERVE_LIFE || feature.id===INTERVENTION || feature.id===SPEECH || feature.id===CREATE_ITEM || feature.id===ANIMATE_ITEM || (feature.id===WHISPER_MANTLE && !captureShadow) || feature.id===SHADOW_LORE || feature.id===COUNTERCHARM || (feature.id===GAZE && renewInstanceId) || feature.id===CONQUERING || feature.id===CONQUEROR || feature.id===ANGEL || feature.id===ABJURE || feature.id===ELDER || feature.id===VINES || feature.id===NIMBUS || turnsCreatures(feature.id) || feature.id===WATCHERS_WILL || feature.id===SACRED_WEAPON || feature.id===GRAVE_PATH || feature.id===GRAVE_EYES || feature.id===DIVINE_SENSE || feature.id===TIRELESS || feature.id===HUNTER_SENSE || feature.id===PORTAL || feature.id===PRIMEVAL || feature.id===AWARENESS || feature.id===BOLSTER || feature.id===EYE || feature.id===PANACHE || feature.id===PSYCHIC_WHISPERS || feature.id===VEIL) {
     if (astralState(sourceItem).blocked && !presence) throw new Error("Non puoi agire mentre sei incapacitato.");
     const next=classActionTurn(sourceItem,turnState.state,feature.id);
     if (next) {
@@ -5852,6 +5866,91 @@ async function clericReactionCost(source,state,eventId,featureId,protectedId) {
     reaction:{featureId,reactionId:featureId===GRAVE_SENTINEL?"sentinel-at-deaths-door":featureId===TEMPEST_WRATH?"wrath-of-the-storm":"warding-flare",reactorId:source.id}});
   if (!cost.ok) throw new Error(cost.message);
   return cost.operations;
+}
+
+// The table chooses which visible creatures are affected as casting begins.
+// This is separate from the spell: an interrupted cast still triggers the burst.
+export async function resolveStormHeart({sourceId,targetIds=[],element}={}) {
+  const sceneEpoch=currentSceneEpoch();
+  if (await OBR.player.getRole()!=="GM") throw new Error("Comando riservato al GM.");
+  if (!["lightning","thunder"].includes(element)) throw new Error("Scegli fulmine o tuono.");
+  const ids=[...new Set(targetIds.filter(id=>id && id!==sourceId))];
+  if (!ids.length) throw new Error("Seleziona le creature visibili entro 3 m.");
+  const [items,{state},dpi,scale,{hasEffectiveCondition}]=await Promise.all([
+    OBR.scene.items.getItems([sourceId,...ids]),currentTurnState(),OBR.scene.grid.getDpi(),
+    OBR.scene.grid.getScale(),import("./conditionRulesCore.js")]);
+  const source=items.find(i=>i.id===sourceId);
+  const card=source && getInitiativeCard(source);
+  if (!card || !getEnabledClassFeatures(card).some(f=>f.id===STORM_HEART) || stormHeartDamage(card)<3)
+    throw new Error("Cuore della Tempesta non disponibile.");
+  const meta=source.metadata[META_KEY];
+  if (astralState(source).blocked || hasEffectiveCondition(conditionInstancesForMeta(meta),"Accecato"))
+    throw new Error("Devi poter vedere i bersagli e lanciare l’incantesimo.");
+  const measure=reactionDistanceFunction({dpi,scale});
+  const targets=ids.map(id=>items.find(i=>i.id===id));
+  if (!(dpi>0 && scale?.parsed?.multiplier>0) || !source.position || targets.some(t=>
+      !t?.position || t.layer!=="CHARACTER" || t.attachedTo || (measure(source,t) ?? Infinity)>3))
+    throw new Error("Verifica le creature visibili entro 3 m.");
+  if (!isCurrentSceneEpoch(sceneEpoch)) throw new Error("Scena cambiata.");
+  const damage=stormHeartDamage(card),eventId=classFeatureStateOperationId("storm-heart");
+  const updates=targets.flatMap(target=>wildDamage(target,damage,element,eventId));
+  const label="Cuore della Tempesta · "+(element==="lightning"?"fulmine":"tuono");
+  if (updates.length) {
+    requireAppliedEffectsMutation(await runEffectsMutation([{type:"hp:set",updates}],{
+      sceneEpoch,kind:"class-feature",label,sourceId,targetIds:[sourceId,...ids],commandId:eventId,correlationId:eventId,
+      metadataPatches:[{id:sourceId,fields:{
+        initiativeCard:{mode:"assert",expected:metadataFieldExpectation(meta,"initiativeCard")},
+        conditions:{mode:"assert",expected:metadataFieldExpectation(meta,"conditions")}}}],
+      sceneMetadataPreconditions:["round","current","order"].map(field=>({key:STATE_KEY,field,value:state[field]}))}));
+  }
+  if (isCurrentSceneEpoch(sceneEpoch)) {
+    await refreshConditionLabels(ids);
+    void emitMatchedClassFeatureVisual({featureId:STORM_HEART,casterId:sourceId,targetIds:ids,eventId,sceneEpoch,facts:{element}});
+  }
+  return label;
+}
+
+// A successful save prevents only the push. The GM chooses a clear distance on a failure.
+export async function resolveTempestFury(sourceId,targetId,save) {
+  const sceneEpoch=currentSceneEpoch();
+  if (await OBR.player.getRole()!=="GM") throw new Error("Comando riservato al GM.");
+  if (!["passed","0","1.5","3","4.5","6"].includes(save)) throw new Error("Verifica il TS Forza e la spinta.");
+  if (!targetId || sourceId===targetId) throw new Error("Verifica l’attaccante.");
+  const [{creatureCanReact},items,{state}]=await Promise.all([
+    import("./reactionCandidatesCore.js"),OBR.scene.items.getItems([sourceId,targetId]),currentTurnState()]);
+  const source=items.find(i=>i.id===sourceId),target=items.find(i=>i.id===targetId);
+  const card=source && getInitiativeCard(source);
+  const level=card?.characterBuild?.find(c=>c.classId==="stregone")?.level;
+  if (!(level>=14) || !getEnabledClassFeatures(card).some(f=>f.id===TEMPEST_FURY))
+    throw new Error("Furia della Tempesta non disponibile.");
+  if (!target || target.layer!=="CHARACTER" || target.attachedTo) throw new Error("Verifica l’attaccante.");
+  const meta=source.metadata[META_KEY];
+  const spend=classFeatureReactionSpend(getClassFeatureDefinition(TEMPEST_FURY),source,state);
+  if (!spend.applies || spend.alreadyUsed || !creatureCanReact(source)) throw new Error("Serve una reazione disponibile.");
+  const meters=save==="passed"?0:Number(save);
+  const eventId=classFeatureStateOperationId("tempest-fury");
+  const sideEffects=[];
+  if (meters) {
+    const [dpi,scale]=await Promise.all([OBR.scene.grid.getDpi(),OBR.scene.grid.getScale()]);
+    sideEffects.push({...pushAway({source,target,meters,dpi,scale},6),operationId:eventId});
+  }
+  if (!isCurrentSceneEpoch(sceneEpoch)) throw new Error("Scena cambiata.");
+  const updates=wildDamage(target,level,"lightning",eventId);
+  const operations=[...spend.operations];
+  if (updates.length) operations.push({type:"hp:set",updates});
+  const label="Furia della Tempesta · "+(updates[0]?.hpIntent.amount ?? 0)+" danni da fulmine"+
+    (meters?" · spinta di "+String(meters).replace(".",",")+" m":"");
+  const result=requireAppliedEffectsMutation(await runEffectsMutation(operations,{
+    sceneEpoch,kind:"class-feature",label,sourceId,targetIds:[sourceId,targetId],commandId:eventId,correlationId:eventId,
+    sideEffects,metadataPatches:[{id:sourceId,fields:{
+      initiativeCard:{mode:"assert",expected:metadataFieldExpectation(meta,"initiativeCard")},
+      conditions:{mode:"assert",expected:metadataFieldExpectation(meta,"conditions")}}}],
+    sceneMetadataPreconditions:["round","current","order"].map(field=>({key:STATE_KEY,field,value:state[field]}))}));
+  if (isCurrentSceneEpoch(sceneEpoch) && !result?.duplicate) {
+    await refreshConditionLabels([sourceId,targetId]);
+    void emitMatchedClassFeatureVisual({featureId:TEMPEST_FURY,casterId:sourceId,targetIds:[targetId],eventId,sceneEpoch});
+  }
+  return label;
 }
 
 export async function tempestWrath(sourceId,targetId,{element,save,roll,maximize}={}) {

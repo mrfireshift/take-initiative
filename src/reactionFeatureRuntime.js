@@ -12,6 +12,7 @@ import { GRAVE_SENTINEL, WARDING_FLARE, TEMPEST_WRATH } from "./clericOptions.js
 import { classFeatureResourceStatus, getClassFeatureDefinition, getClassFeatureResourcePool, getEnabledClassFeatures } from "./classFeatureCatalog.js";
 import { GLORIOUS } from "./paladinGlory.js";
 import { TAIL } from "./beastForm.js";
+import { TEMPEST_FURY } from "./sorcererOptions.js";
 import { VIOLENT } from "./paladinRedemption.js";
 import { STORM_FURY } from "./stormHerald.js";
 import { spiritBlocker } from "./ancestralGuardian.js";
@@ -83,6 +84,8 @@ export async function useReactionFeature({ sourceId = "", featureId = "", stormC
       const message=await api.rebukeViolent(sourceId,visualTargetIds?.[0],violentDamage,violentSave);
       return {ok:true,feature,message};
     }
+    if (feature.id===TEMPEST_FURY)
+      return {ok:true,feature,message:await api.resolveTempestFury(sourceId,visualTargetIds?.[0],stormSave)};
     if (feature.id === STORM_FURY) {
       const message=await api.resolveStormFury(sourceId,visualTargetIds?.[0],stormChoice,stormSave);
       return {ok:true,feature,message};

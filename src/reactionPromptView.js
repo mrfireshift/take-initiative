@@ -38,6 +38,12 @@ export function reactionPromptCandidates({ event = null, items = [], state = nul
   for (const entry of events) {
     for (const candidate of reactionCandidates(entry, { items, state, options, distance, monsterReactions }).candidates) {
       if (candidate.timing !== phase || !REACTION_PROMPT_LOTS.includes(candidate.lot) || seen.has(candidate.key) || skipped.has(candidate.key)) continue;
+      if (candidate.reactionId==="storms-fury") {
+        const card=items.find(i=>i.id===candidate.reactorId)?.metadata?.[META_KEY]?.initiativeCard;
+        const level=card?.characterBuild?.find(c=>c.classId==="stregone")?.level;
+        const dc=classSpellDC(card,"cha");
+        candidate.short=level+" danni da fulmine · TS Forza"+(dc?" CD "+dc:"");
+      }
       if (candidate.reactionId==="wrath-of-the-storm") {
         const meta=items.find(i=>i.id===candidate.reactorId)?.metadata?.[META_KEY];
         const card=meta?.initiativeCard;
@@ -287,7 +293,8 @@ export function createReactionPrompt(box, {
       const text = element("span", "", "reaction-prompt-text");
       text.append(element("strong", candidate.reactorName), ` · ${candidate.label}`);
       const effect = element("span", reactionPromptEffectText(candidate, shown.items), "reaction-prompt-effect");
-      const useButton = element("button", candidate.flow==="trinket"?"Confermo morte · crea":candidate.reactionId==="shadowy-dodge" ? "Confermo senza vantaggio" : "Usa", `${buttonClass} reaction-prompt-use`);
+      const fury=candidate.reactionId==="storms-fury";
+      const useButton = element("button", fury?"Colpisci":candidate.flow==="trinket"?"Confermo morte · crea":candidate.reactionId==="shadowy-dodge" ? "Confermo senza vantaggio" : "Usa", `${buttonClass} reaction-prompt-use`);
       useButton.type = "button";
       useButton.disabled = busy;
       useButton.dataset.reactionPromptUse = candidate.key;
@@ -351,10 +358,13 @@ export function createReactionPrompt(box, {
         wrathDamage=choose("Totale dei 2d8",[["","2d8…"],...Array.from({length:15},(_,i)=>[String(i+2),String(i+2)]),
           ...(candidate.maximize?[["max","16 · Incanalare"]]:[])]);
       }
-      if (candidate.stormChoice || candidate.violentDamage || wrathType) {
+      if (fury || candidate.stormChoice || candidate.violentDamage || wrathType) {
         stormSave=element("select","","reaction-prompt-select");
-        stormSave.setAttribute?.("aria-label",wrathType?"TS Destrezza":candidate.violentDamage?"TS Intimorire i Violenti":"TS Tempesta Furibonda");
-        for (const [value,name] of [["","TS…"],["failed","Fallito"],["passed","Superato"]]) {
+        stormSave.setAttribute?.("aria-label",fury?"TS Forza e spinta":wrathType?"TS Destrezza":candidate.violentDamage?"TS Intimorire i Violenti":"TS Tempesta Furibonda");
+        const outcomes=fury ? [["","TS Forza…"],["passed","Superato"],["0","Fallito · senza spinta"],
+          ...[1.5,3,4.5,6].map(m=>[String(m),"Fallito · "+String(m).replace(".",",")+" m"])] :
+          [["","TS…"],["failed","Fallito"],["passed","Superato"]];
+        for (const [value,name] of outcomes) {
           const option=element("option",name);
           option.value=value;
           stormSave.append(option);

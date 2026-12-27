@@ -116,7 +116,10 @@ L’audit iniziale con `node scripts/audit-class2014.mjs stregone` segnala 35 ve
 | ST7d4 | Completato | Tattiche di Branco. |
 | ST7e | Completato | Camminare nelle Ombre. |
 | ST7f | Completato | Forma d’Ombra. |
-| ST8 | Aperto | Stregoneria della Tempesta. |
+| ST8a | Completato | Magia Tempestosa, Portavoce del Vento e Guida della Tempesta. |
+| ST8b | Completato | Cuore della Tempesta. |
+| ST8c | Completato | Furia della Tempesta. |
+| ST8d | Completato | Anima del Vento. |
 | ST9 | Aperto | Mente Aberrante e Anima Meccanica, incluse le sostituzioni. |
 | ST10 | Aperto | Copertura di tutte le voci, importazione, multiclasse e registro finale. |
 
@@ -665,3 +668,27 @@ Dal livello 14 «Teletrasportati» riusa la scelta sulla mappa. La descrizione r
 Il movimento attraverso creature e oggetti alla stessa quota costa il doppio. Il controllo del movimento include anche il Segugio. A fine turno solo la sovrapposizione con un oggetto indipendente sulla mappa propone 5 danni da forza. Il DM verifica che lo Stregone sia davvero all’interno prima di confermare. Per gli ostacoli disegnati sulla mappa la verifica resta al tavolo.
 
 [Verifiche](../../test/sorcererUmbralForm.test.js). 1.051 test mirati, entrambe le build e VTT 15/15 prima e 20/20 dopo. Verificati costo, turno, congedo, Annulla e assenza di comandi sulle altre classi. Con 4 punti il vecchio comando era visibile pur non potendo attivare la forma. Prova aggiuntiva VTT 12/12 dopo la correzione.
+
+## ST8a · Magia Tempestosa, Portavoce del Vento e Guida della Tempesta
+
+Nella scheda e nella console Attacchi «Vola» fa scegliere una casella libera entro 3 m. L’azione bonus è impegnata col movimento. L’esenzione dagli attacchi di opportunità vale per quello spostamento. Nessuna immunità per il resto del turno. Il tavolo verifica che sia subito prima o dopo un incantesimo di almeno 1° livello e che il percorso sia praticabile. Lingua, pioggia e direzione del vento rimangono descrittive.
+
+[Prove](../../test/sorcererTempest.test.js). 836 test mirati, entrambe le build e VTT con confronto visivo. Scheda 12/12 prima e 16/16 dopo, console 3/3 e 6/6. La casella di Bruno ha impedito lo spostamento senza impegnare il bonus. Su una casella libera a 3 m lo spostamento è riuscito da entrambe le superfici. Annulla restituisce posizione e bonus.
+
+## ST8b · Cuore della Tempesta
+
+All’inizio del lancio, il DM verifica incantesimo, livello, danno e visibilità. La scelta resta distinta dalla risoluzione dell’incantesimo perché l’innesco precede anche un’eventuale interruzione. Nella scheda e in Attacchi il selettore già presente sceglie fra fulmine e tuono. «Applica danni» verifica i bersagli selezionati entro 3 m, compresa la quota. Un solo comando applica metà del livello da Stregone arrotondata per difetto, con le difese e i PF temporanei di ciascuno. Restano automatiche le due resistenze. Nessuna azione fittizia per il meteo.
+
+[Verifiche](../../test/sorcererStormHeart.test.js). 910 prove mirate ed entrambe le build. VTT prima e dopo, scheda 12/12 e 15/15, console 3/3 e 5/5. Stregone 14 e Mago 6, 7 danni solo a Bruno. Corrette l’etichetta del bersaglio e la comparsa del comando disabilitato accanto a quello valido. Verificati anche la selezione mista non valida, Annulla, immunità, resistenza e vulnerabilità.
+
+## ST8c · Furia della Tempesta
+
+L’avviso dopo un colpo in mischia indica il danno da fulmine, pari al livello da Stregone, e la CD di Forza basata su Carisma e competenza totale. Il DM indica l’esito del tiro fisico e, in caso di fallimento, la distanza libera fino a 6 m. Un TS superato impedisce solo la spinta. La direzione deriva dalle posizioni delle pedine. Un unico Annulla ripristina reazione, PF e posizione.
+
+[Verifiche](../../test/sorcererStormFury.test.js). 932 prove mirate ed entrambe le build. VTT 11/11 prima e 15/15 dopo. Alessia conserva i 3 danni della spada, Bruno subisce 14 danni da fulmine e arretra di 3 m. Provati anche attacco a distanza, TS superato, resistenza, spinta nulla e massima, reazione già spesa.
+
+## ST8d · Anima del Vento
+
+Dal livello 18 la velocità di volo è di 18 m. «Condividi volo» impegna l’azione e un uso che torna al riposo breve o lungo. Lo Stregone è incluso automaticamente, oltre alle creature selezionate entro 9 m, fino a 3 più il modificatore di Carisma. Per un’ora la velocità concessa da questo privilegio è di 9 m per tutti loro. Restano automatiche le immunità a fulmine e tuono.
+
+[Verifiche](../../test/sorcererWindSoul.test.js). 980 test mirati, entrambe le build e VTT 12/12 prima e 15/15 dopo. Confermati i 600 round e il volo di Alessia e Bruno senza coinvolgere Clara. Provati i livelli 17 e 18, Annulla, il limite con Carisma negativo, il ritorno a 18 m e i due tipi di riposo.

@@ -409,7 +409,7 @@ function conditionSpeedForItem(item, baseSpeedMeters, preferredMode = "walk", sp
     .map((feature) => {
       const movement = feature.id===STORMBORN ? stormFlight(meta.classFeatureState)
         : feature.id===STARRY ? dragonFlight(item)
-        : classFeaturePassiveMovementMechanics(feature, card, features);
+        : classFeaturePassiveMovementMechanics(feature, card, features, meta.classFeatureState);
       if (!movement) return null;
       return {
         id: `class-feature-passive:${feature.id}`,

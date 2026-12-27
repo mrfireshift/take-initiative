@@ -169,7 +169,7 @@ import { currentInitiativeTurnKey } from "./turnBoundaryCore.js";
 import { faithfulTrigger } from "./druidFaithful.js";
 import { BLAZING_REVIVAL, revivalParent, CAUTERIZING_FLAMES, FIRE_SPIRIT, FULL_OF_STARS, COSMIC_OMEN, STARRY, INFEST, SPREAD, FAITHFUL_SUMMONS, GUARDIAN_SPIRIT, UNICORN_SPIRIT, MIGHTY_SUMMONER, SPIRIT_TOTEM, DREAM_WALKER, dreamScrying, HIDDEN_PATHS, NATURAL_RECOVERY, SUMMER_BALM, STAR_MAP, THOUSAND_FORMS, wildForm } from "./druidOptions.js";
 import { unearthlyRecovery, empoweredHealing } from "./sorcererDivine.js";
-import { UMBRAL_FORM, SHADOW_WALK, SHADOW_HOUND, GRAVE_STRENGTH, BEND_LUCK, EMPOWERED_HEALING, FAVORED, UNEARTHLY_RECOVERY, MAGICAL_GUIDANCE, DIVINE_WINGS, DRAGON_WINGS, DRAGON_PRESENCE, ANCESTOR, AFFINITY, ancestryTypes, draconicElement } from "./sorcererOptions.js";
+import { WIND_SOUL, STORM_HEART, stormHeartNote, TEMPEST_FLIGHT, UMBRAL_FORM, SHADOW_WALK, SHADOW_HOUND, GRAVE_STRENGTH, BEND_LUCK, EMPOWERED_HEALING, FAVORED, UNEARTHLY_RECOVERY, MAGICAL_GUIDANCE, DIVINE_WINGS, DRAGON_WINGS, DRAGON_PRESENCE, ANCESTOR, AFFINITY, ancestryTypes, draconicElement } from "./sorcererOptions.js";
 import { sorcerySlotOptions } from "./sorcererFont.js";
 import { sorcererSpellStatus, replaceDivineSpell } from "./sorcererSpells.js";
 import { druidSpellStatus } from "./druidSpells.js";
@@ -303,7 +303,7 @@ import {
   resetClassFeatureResources,
   chooseNaturalRecovery,
   shortRestClassFeatureResources,
-  keepGraveSoul, showClassFeatureVisual,
+  keepGraveSoul, resolveStormHeart, showClassFeatureVisual,
   placeClassFeatureVisual,
   keepClassFeatureVisual,
   placeTargetIds,
@@ -2748,7 +2748,8 @@ function buildRepeatedVisualControls(score, { over = false } = {}) {
   const previous=totem && activeFeatureStays(item).find(s=>s.featureId===SPIRIT_TOTEM);
   if (totem && (astralState(item).blocked || previous && monkBonusPlan(item,featureTurn,SPIRIT_TOTEM)?.reason)) return null;
   const shadow=score.id===SHADOW_WALK;
-  if (shadow && (astralState(item).blocked || monkBonusPlan(item,featureTurn,SHADOW_WALK)?.reason)) return null;
+  const tempest=score.id===TEMPEST_FLIGHT;
+  if ((shadow || tempest) && (astralState(item).blocked || monkBonusPlan(item,featureTurn,score.id)?.reason)) return null;
   const pathOther=score.id===HIDDEN_PATHS+"-alleato";
   const path=pathOther || score.id===HIDDEN_PATHS;
   if (path) {
@@ -2770,6 +2771,7 @@ function buildRepeatedVisualControls(score, { over = false } = {}) {
   const place = document.createElement("button");
   place.type = "button";
   place.textContent = leap ? "Teletrasporta" : score.placeLabel || (score.place === "wisp" ? "Evoca lo spirito" : "Sposta");
+  if (tempest) note.textContent="";
   if (shadow) {
     note.textContent="";
     place.textContent="Teletrasportati";
@@ -2818,7 +2820,7 @@ function buildRepeatedVisualControls(score, { over = false } = {}) {
   place.addEventListener("click", async () => {
     if (!item || classFeatureMutating) return;
     const sourceId = item.id;
-    const expectedTurn=path || totem || shadow?currentInitiativeTurnKey(featureTurn):undefined;
+    const expectedTurn=path || totem || shadow || tempest?currentInitiativeTurnKey(featureTurn):undefined;
     const expectedSpirit=totem?previous?.instanceId || getClassFeatureState(item).instances.find(i=>i.featureId===SPIRIT_TOTEM)?.instanceId:undefined;
     // Read before the point is chosen: a click on the map may change the selection.
     let targetIds;
@@ -3364,12 +3366,12 @@ function buildResourceOnlyControls(feature,meta) {
   return controls;
 }
 
-// The clips of a feature nothing in the game starts. They change nothing on the sheet or in the scene.
+// Reuse the existing element selector for Storm Heart. Other manual clips are cosmetic.
 function buildManualVisualControls(feature) {
   const controls = document.createElement("div");
   controls.className = "class-feature-special-controls";
   const hint = featureVisualHint(feature.id);
-  if (hint && ![GUARDIAN_SPIRIT,UNICORN_SPIRIT].includes(feature.id)) {
+  if (hint && ![STORM_HEART,GUARDIAN_SPIRIT,UNICORN_SPIRIT].includes(feature.id)) {
     const note = document.createElement("small");
     note.textContent = hint;
     controls.append(note);
@@ -3380,6 +3382,13 @@ function buildManualVisualControls(feature) {
     type.setAttribute("aria-label", "Danno");
     type.append(...elements.map((element) => new Option(damageTypeLabel(element), element)));
     controls.append(type);
+  }
+  if (feature.id===STORM_HEART) {
+    const sourceId=item.id;
+    controls.append(classFeatureButton("Applica danni","Applica il danno alle creature selezionate",
+      async()=>resolveStormHeart({sourceId,element:type.value,targetIds:await OBR.player.getSelection() || []}),
+      "Cuore della Tempesta risolto.",astralState(item).blocked));
+    return controls;
   }
   controls.append(classFeatureButton("Mostra animazione", "Solo animazione: non cambia nulla",
     () => showClassFeatureVisual({ sourceId: item.id, featureId: feature.id, ...(type ? { element: type.value } : {}) }), `${feature.name}: animazione mostrata.`));
@@ -4754,8 +4763,10 @@ function renderClassFeatures() {
           appendFeatureControl(classFeatureButton("Muovi e cura","Scegli le cure lungo il percorso in Attacchi.",
             ()=>openPcAttackConsoleOnEntry(item.id,"feature::"+feature.id),"Scegli i destinatari nella console.",
             classFeatureResourceRemaining(feature)===0));
-        } else if (feature.id===HIDDEN_PATHS || feature.id===SHADOW_WALK) {
-          // The map picker below handles these teleports.
+        } else if (feature.id===STORM_HEART) {
+          // The element selector and the damage action are rendered together below.
+        } else if (feature.id===HIDDEN_PATHS || feature.id===SHADOW_WALK || feature.id===TEMPEST_FLIGHT) {
+          // The map picker below handles these moves.
         } else if (feature.id===FAITHFUL_SUMMONS && !faithfulTrigger(item)) {
           // The onset and its involuntary nature are confirmed at the table.
         } else if (feature.id===GUARDIAN_SPIRIT) {
@@ -5310,6 +5321,7 @@ function renderClassFeatures() {
                 : "Attiva";
           if (runtimeSupport.ready && feature.id===FIRE_SPIRIT) activate.textContent=activeInstance?"Sostituisci · azione":"Evoca · azione";
           if (runtimeSupport.ready && [DRAGON_WINGS,DIVINE_WINGS].includes(feature.id)) activate.textContent="Spiega le ali";
+          if (runtimeSupport.ready && feature.id===WIND_SOUL) activate.textContent="Condividi volo";
           if (runtimeSupport.ready && feature.id===UMBRAL_FORM) activate.textContent="Trasformati";
           if (runtimeSupport.ready && feature.id===SHADOW_HOUND) activate.textContent="Evoca Segugio";
           if (runtimeSupport.ready && feature.id===STARRY) activate.textContent=activeInstance?"Sostituisci · bonus":"Attiva · bonus";
@@ -5412,6 +5424,12 @@ function renderClassFeatures() {
           const canInspire=feature.id!==BARDIC_INSPIRATION_FEATURE_ID || !inspirationBlocker(item,featureTurn);
           const canPerform=feature.id!==COUNTERCHARM || alreadyActive || !countercharmBlocker(item,featureTurn);
           const canAssume=![UNBREAKABLE,NIGHT_STEPS,SPIRIT_TOTEM,SPREAD,UMBRAL_FORM,DRAGON_WINGS,DIVINE_WINGS].includes(feature.id) || (![UMBRAL_FORM,DRAGON_WINGS,DIVINE_WINGS].includes(feature.id) || !alreadyActive) && (!astralState(item).blocked && !monkBonusPlan(item,featureTurn,feature.id)?.reason);
+          let canShare=true;
+          if (feature.id===WIND_SOUL) {
+            try { classActionTurn(item,featureTurn,WIND_SOUL); }
+            catch { canShare=false; }
+            if (alreadyActive || astralState(item).blocked || classFeatureResourceRemaining(feature)===0) canShare=false;
+          }
           const canTransform=feature.id!==UMBRAL_FORM || classFeatureResourceRemaining(feature)>=6;
           let canSummon=true;
           if (feature.id===SHADOW_HOUND) canSummon=!astralState(item).blocked &&
@@ -5421,7 +5439,7 @@ function renderClassFeatures() {
             catch { canSummon=false; }
             if (astralState(item).blocked || classFeatureResourceRemaining(feature)===0) canSummon=false;
           }
-          if (canStartPresence && canTransform && canSummon && feature.id!==FULL_OF_STARS && canAssume && canPerform && canInspire && !automaticOath && !revisedNote && (runtimeSupport.ready || (!barbarianExpansionCoverage(feature) && !rangerExpansionCoverage(feature))))
+          if (canStartPresence && canShare && canTransform && canSummon && feature.id!==FULL_OF_STARS && canAssume && canPerform && canInspire && !automaticOath && !revisedNote && (runtimeSupport.ready || (!barbarianExpansionCoverage(feature) && !rangerExpansionCoverage(feature))))
             appendFeatureControl(activate);
           }
         }
@@ -5464,7 +5482,7 @@ function renderClassFeatures() {
         if (isGM && feature.naturalWeapon) appendFeatureControl(buildNaturalWeaponControl(feature));
         card.appendChild(head);
         const rule = classFeatureDescription(feature);
-        const descriptionText = rule || guidance;
+        const descriptionText = feature.id===STORM_HEART ? feature.description+" "+stormHeartNote(profile) : rule || guidance;
         if (descriptionText) {
           const description = rulesTextBlock(descriptionText, { className: "class-feature-description" });
           description.title = rule && guidance ? guidance : descriptionText;

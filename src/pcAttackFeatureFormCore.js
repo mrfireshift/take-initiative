@@ -11,14 +11,14 @@ import { companionFeature } from "./rangerCompanionLink.js";
 import { featureChoices } from "./pcAttackFeatureChoices.js";
 import { TRINKETS } from "./phantom.js";
 import { CUTTING, PEERLESS } from "./bardLore.js";
-import { monkBonusPlan } from "./monkTurn.js";
+import { classActionTurn, monkBonusPlan } from "./monkTurn.js";
 import { sorcerySlotOptions } from "./sorcererFont.js";
 import { astralState } from "./monkAstral.js";
 import { WHISPER_BLADES, whisperBladeBlock } from "./bardWhispers.js";
 import { hawkSpirit } from "./druidSpiritAura.js";
 import { faithfulTrigger } from "./druidFaithful.js";
 import { unearthlyRecovery, empoweredHealing } from "./sorcererDivine.js";
-import { UMBRAL_FORM, BEND_LUCK, EMPOWERED_HEALING, FAVORED, UNEARTHLY_RECOVERY, DRAGON_WINGS, DIVINE_WINGS } from "./sorcererOptions.js";
+import { WIND_SOUL, STORM_HEART, stormHeartNote, TEMPEST_FLIGHT, UMBRAL_FORM, BEND_LUCK, EMPOWERED_HEALING, FAVORED, UNEARTHLY_RECOVERY, DRAGON_WINGS, DIVINE_WINGS } from "./sorcererOptions.js";
 import { bendLuckBlocker } from "./reactionCandidatesCore.js";
 import { INFEST, FAITHFUL_SUMMONS, HAWK_SPIRIT, SPIRIT_TOTEM, SPREAD } from "./druidOptions.js";
 import { COUNTERCHARM, UNBREAKABLE } from "./bardSongs.js";
@@ -166,7 +166,7 @@ export function pcAttackFeatureUsable(feature) {
   if (feature?.id===ANIMAL || feature?.id==="ranger-revised-nascondersi-in-piena-vista") return false;
   if(companionFeature(feature?.id) || sheetFeatures.has(feature?.id)) return true;
   if(feature?.id===FERAL || feature?.id===TRINKETS || initiativeFeature(feature?.id) || pactField(feature?.id)) return true;
-  if(feature?.id===STILLNESS || powerClass(feature?.id)) return true;
+  if(feature?.id===TEMPEST_FLIGHT || feature?.id===STILLNESS || powerClass(feature?.id)) return true;
   if(feature?.id===TOUCH) return false;
   if (pcTurnActionViaKinds(feature?.id).length) return true;
   // Lot T4b: a feature that lets a creature move without opportunity attacks (Swiftstride keeps its own rule: the sheet).
@@ -286,6 +286,30 @@ function sheetFeature(feature,options) {
 }
 
 export function pcAttackFeatureForm(feature, state = {}, options = {}) {
+  if (feature?.id===WIND_SOUL) {
+    const form=baseFeatureForm(feature,state,options);
+    if (form.instanceId) return form;
+    let reason=form.disabledReason || "";
+    if (options.item) {
+      try { classActionTurn(options.item,options.turnState,feature.id); }
+      catch (error) { reason=error.message; }
+      if (astralState(options.item).blocked) reason="Sei incapacitato.";
+    }
+    return {...form,kind:"choice",selectionTargets:true,label:"Condividi volo",targetLabel:"Entro 9 m",
+      note:feature.description,disabledReason:reason,
+      request:(_,sourceId,targetIds)=>targetIds.length ? {fn:"activateClassFeature",params:{sourceId,featureId:feature.id,targetIds}} :
+        {error:"Seleziona le creature entro 9 m."}};
+  }
+  if (feature?.id===STORM_HEART) return {kind:"choice",label:"Applica danni",selectionTargets:true,targetLabel:"Entro 3 m",
+    fields:elementFields(feature),note:stormHeartNote(options.card),
+    disabledReason:options.item && astralState(options.item).blocked ? "Sei incapacitato." : "",
+    request:(values,sourceId,targetIds)=>targetIds.length?
+      {fn:"resolveStormHeart",params:{sourceId,targetIds,element:values.element || "lightning"},done:"Cuore della Tempesta risolto."}:
+      {error:"Seleziona le creature visibili entro 3 m."}};
+  if (feature?.id===TEMPEST_FLIGHT) return {kind:"choice",label:"Vola",fields:[],ownTurn:true,
+    note:feature.description,
+    disabledReason:options.item && astralState(options.item).blocked ? "Sei incapacitato." :
+      options.item && monkBonusPlan(options.item,options.turnState,feature.id)?.reason || ""};
   const choice=feature && (sheetFeature(feature,options) || companionChoices(feature.id,state,options) || activeChoices(feature,state,options) || eventChoices(feature,state,options) || hpChoices(feature,state,options) || featureChoices(feature,state,options));
   if(choice) return choice;
   const spell = pcAttackFeatureSpellForm(feature, options);
@@ -605,6 +629,9 @@ function baseFeatureForm(feature, state, { canCamouflage=false, characterBuild =
 // message. targetIds: the map selection (when the feature takes one); spell: the target's spell chosen.
 export function pcAttackFeatureRequest(feature, form, values = {}, { sourceId = "", targetIds } = {}) {
   if (!feature || !form || ["reference","manual","sheet"].includes(form.kind)) return { error: "Capacità non disponibile." };
+  if (feature.id===TEMPEST_FLIGHT) return {fn:"placeClassFeatureVisual",
+    cell:{ruleId:"boss-action-area:teleport:10ft",meters:3,prompt:"Scegli una casella libera entro 3 m."},
+    params:{sourceId,featureId:feature.id},done:"Volo completato."};
   if (form.kind==="choice") return choiceRequest(form,values,sourceId,targetIds);
   if (form.kind==="activate" && (feature.id===SHARPEN || feature.id===SACRED_WEAPON)) {
     if (form.disabledReason) return {error:form.disabledReason};

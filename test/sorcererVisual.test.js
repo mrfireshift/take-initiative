@@ -326,11 +326,11 @@ test("a point and a cube only show their clips; the heart by hand asks its damag
   assert.deepEqual(["Vola", "Scegli il cubo", undefined], [GALE, CAVALCADE, WALK].map((featureId) => repeatedFeatureVisual(featureId)?.placeLabel));
 });
 
-test("the console asks the heart's damage and shows it", async () => {
+test("the console applies the chosen Heart of the Storm damage to the selected targets", async () => {
   const { pcAttackFeatureForm, pcAttackFeatureRequest } = await import("../src/pcAttackFeatureFormCore.js");
   const { CLASS_FEATURE_BY_ID } = await import("../src/classFeatureCatalog.js");
   const feature = CLASS_FEATURE_BY_ID.get(HEART);
   const form = pcAttackFeatureForm(feature, {});
-  assert.deepEqual([form.call, form.fields.map((field) => [field.id, field.options.map((option) => option.value)])], ["visual", [["element", ["lightning", "thunder"]]]]);
-  assert.deepEqual(pcAttackFeatureRequest(feature, form, { element: "thunder" }, { sourceId: "storm" }).params, { sourceId: "storm", featureId: HEART, element: "thunder" });
+  assert.deepEqual([form.kind, form.fields.map((field) => [field.id, field.options.map((option) => option.value)])], ["choice", [["element", ["lightning", "thunder"]]]]);
+  assert.deepEqual(pcAttackFeatureRequest(feature, form, { element: "thunder" }, { sourceId: "storm", targetIds:["ogre"] }).params, { sourceId: "storm", targetIds:["ogre"], element: "thunder" });
 });

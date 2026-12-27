@@ -145,8 +145,6 @@ const SWIFTSTRIDE_NOTE = "In mutazione, quando una creatura finisce il turno ent
 export const PC_NO_OPPORTUNITY_FEATURES = Object.freeze({
   [BALM]: freezeMove({ ownTurn: true,
     note: "Puoi curare una volta ciascuna altra creatura raggiunta entro 1,5 m." }),
-  "stregone-stregoneria-della-tempesta-magia-tempestosa": freezeMove({ ownTurn: true,
-    note: "Dopo un incantesimo di 1° livello o superiore: vola fino a 3 m." }),
   "specie-harengon-salto-del-coniglio": freezeMove({ ownTurn: true,
     note: "Salta fino a 1,5 m per punto del bonus di competenza, se la sua velocità è superiore a 0." }),
   "paladino-giuramento-di-vendetta-vendicatore-implacabile": freezeMove({

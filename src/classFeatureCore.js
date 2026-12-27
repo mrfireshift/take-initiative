@@ -1,4 +1,4 @@
-import { AFFINITY, draconicElement } from "./sorcererOptions.js";
+import { WIND_SOUL, AFFINITY, draconicElement } from "./sorcererOptions.js";
 import { SPREAD } from "./druidOptions.js";
 import { ALACRITY, alacritySpeed } from "./paladinGlory.js";
 import { CREATE_ITEM, CRESCENDO } from "./bardOptions.js";
@@ -118,7 +118,11 @@ export function isLandStride(feature) {
   return feature?.id==="ranger-andatura-sul-territorio" || feature?.id==="druido-circolo-della-terra-andatura-sul-territorio";
 }
 
-export function classFeaturePassiveMovementMechanics(feature, profile = null, enabled = []) {
+export function classFeaturePassiveMovementMechanics(feature, profile = null, enabled = [], state = null) {
+  if (feature?.id===WIND_SOUL) {
+    const sharing=activeClassFeatureInstances(state).some(i=>i.featureId===WIND_SOUL);
+    return {modes:{fly:{grantMeters:sharing?9:18}},label:"Anima del Vento"};
+  }
   if (feature?.id===ALACRITY) return alacritySpeed;
   if (feature?.id === "barbaro-cammino-dell-araldo-della-tempesta-anima-tempestosa"
     && enabled.some(f=>f.id==="barbaro-cammino-dell-araldo-della-tempesta-aura-tempestosa-mare"))

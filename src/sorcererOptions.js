@@ -27,6 +27,21 @@ export const BOMBARDMENT="stregone-magia-selvaggia-bombardamento-magico";
 export const BOMBARDMENT_NOTE="Un dado al massimo? Ritiralo e somma il risultato una volta per turno.";
 export const BEND_LUCK="stregone-magia-selvaggia-piegare-la-fortuna";
 export const DRAGON_PRESENCE="stregone-discendenza-draconica-presenza-draconica";
+export const WIND_SOUL="stregone-stregoneria-della-tempesta-anima-del-vento";
+export const windSoulPool={id:WIND_SOUL+"-usi",name:"Anima del Vento",capacity:{type:"fixed",value:1,class_id:"stregone"},
+  maximumByClassLevel:{"18":1},refresh:[{event:"riposo_breve",amount:"massimo"},{event:"riposo_lungo",amount:"massimo"}]};
+export const TEMPEST_FURY="stregone-stregoneria-della-tempesta-furia-della-tempesta";
+export const STORM_HEART="stregone-stregoneria-della-tempesta-cuore-della-tempesta";
+export function stormHeartDamage(card) {
+  const level=card?.characterBuild?.find(c=>c.classId==="stregone")?.level;
+  return Math.floor((level || 0)/2);
+}
+export function stormHeartNote(card) {
+  const damage=stormHeartDamage(card);
+  return "Quando inizi a lanciare un incantesimo di almeno 1° livello che infligge danni da fulmine o tuono, seleziona le creature che vedi entro 3 m. "+
+    (damage?damage+" danni a ciascuna.":"Danni pari a metà del livello da Stregone.");
+}
+export const TEMPEST_FLIGHT="stregone-stregoneria-della-tempesta-magia-tempestosa";
 export const UMBRAL_FORM="stregone-magia-delle-ombre-forma-d-ombra";
 export function inUmbralForm(meta) {
   const pills=meta?.conditions?.instances ?? meta?.conditions;
@@ -73,6 +88,20 @@ export function sorcererFeature(feature) {
       effectPlan:presence(feature.effectPlan),
       choiceOptions:feature.choiceOptions.map(option=>({...option,effectPlan:presence(option.effectPlan)}))};
   }
+  if (feature.id===WIND_SOUL) return {...feature,quickActionEligible:false,
+    description:"Sei immune a fulmine e tuono e voli a 18 m. Scegli fino a 3 + il tuo modificatore di Carisma creature entro 9 m. Per un’ora tu e le creature scelte volate a 9 m. Recuperi l’uso con un riposo breve o lungo.",
+    trackedResourcePoolIds:[windSoulPool.id],resourceCosts:[{poolId:windSoulPool.id,amount:1}],
+    effectPlan:{...feature.effectPlan,detail:"Velocità di volo di 9 m per un’ora."}};
+  if (feature.id===TEMPEST_FURY) return {...feature,activation:{primary:"reazione"},
+    description:"Quando un attacco in mischia ti colpisce, puoi infliggere all’attaccante danni da fulmine pari al tuo livello da Stregone. Se fallisce il TS Forza, lo respingi in linea retta fino a 6 m."};
+  if (feature.id===STORM_HEART) return {...feature,activation:{primary:"innesco"},automationLevel:"assistita",
+    description:"Hai resistenza ai danni da fulmine e tuono."};
+  if (feature.id===TEMPEST_FLIGHT) return {...feature,activation:{primary:"azione_bonus"},automationLevel:"assistita",
+    description:"Subito prima o dopo un incantesimo di 1° livello o superiore, vola fino a 3 m senza provocare attacchi di opportunità."};
+  if (feature.id==="stregone-stregoneria-della-tempesta-portavoce-del-vento") return {...feature,activation:{primary:"passiva"},
+    description:"Parli, leggi e scrivi il Primordiale. Comprendi anche i suoi dialetti, Aquan, Auran, Ignan e Terran, e puoi farti capire da chi li parla."};
+  if (feature.id==="stregone-stregoneria-della-tempesta-guida-della-tempesta") return {...feature,automationLevel:"riferimento",activation:{primary:"azione"},
+    description:"Con un’azione puoi fermare la pioggia entro 6 m da te. Un’azione bonus termina l’effetto. Se c’è vento, con un’azione bonus ne scegli la direzione entro 30 m fino alla fine del tuo prossimo turno, senza cambiarne la velocità."};
   if (feature.id===UMBRAL_FORM) return {...feature,description:"Spendi 6 punti stregoneria. Per 1 minuto resisti a tutti i danni tranne forza e radiosi. Attraversi creature e oggetti come terreno difficile. Se termini il turno dentro un oggetto subisci 5 danni da forza. Puoi tornare alla forma normale con un’azione bonus."};
   if (feature.id===SHADOW_WALK) return {...feature,activation:{primary:"azione_bonus"},automationLevel:"assistita",
     description:"Se sei in luce fioca o oscurità, scegli uno spazio libero che vedi entro 36 m, anch’esso in luce fioca o oscurità."};
