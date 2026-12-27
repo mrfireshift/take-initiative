@@ -1373,6 +1373,17 @@ export function buildUnifiedPanelViewModel({
     const invalid=!Number.isInteger(graveTotal) || graveTotal<0;
     effectFields.push({...healingField,id:"graveHealing",label:"A 0 PF · "+grave.max,value:session.hpValues?.graveHealing ?? "",invalid});
   } else if (grave) healingField.label="Cura a 0 PF · "+grave.max;
+  // Enhanced Bond affects one physical roll. The entered amount is already
+  // the total, so saves, defenses, shared HP and Undo keep the ordinary path.
+  if (casterCandidate?.enhancedBond && !workflow.activeAction && !session?.triggerRuntime && phase.plan?.phase!=="prepare") {
+    const id=contract?.spell?.id;
+    const parts=spellCastDamageParts(id,{slotLevel:session?.slotLevel,choiceValue:session?.variant});
+    const field=parts.length ? parts.find(p=>p.type==="fire")?.field :
+      spellPanelDamageTypes(id).includes("fire") ? "damage" : "";
+    const fire=field && effectFields.find(f=>f.id===field);
+    const roll=fire || (healingField && /\d+d\d+/i.test(healingField.label) ? healingField : null);
+    if (roll) roll.label+=" + 1d8";
+  }
   const manualControlsVisible = manualCapability.available === true && effectFields.length > 0;
   const automationVisible = Boolean(
     inputs.automation?.visible === true

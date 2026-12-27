@@ -34,7 +34,7 @@ import { DREAD, STALKER, dreadMode, dreadDamage } from "./rangerGloom.js";
 import { hunterModes, multiKey, volleyPoint } from "./rangerMultiattack.js";
 import { hunterDefenseOperations } from "./rangerHunterDefense.js";
 import { fungalCriticalGuard, FUNGAL_HIT } from "./druidFungalBody.js";
-import { STAR_ARROW, wildfireSource, fungalZombie, hasNatureWard, natureWardBlocks } from "./druidOptions.js";
+import { ENHANCED_BOND, enhancedBondParent, STAR_ARROW, wildfireSource, fungalZombie, hasNatureWard, natureWardBlocks } from "./druidOptions.js";
 import { revisedCreatureType, revisedWeaponBonus } from "./rangerRevised.js";
 import { slayerPlan } from "./rangerSlayer.js";
 import { duelistError, spendDuelist, strokeError, spendStroke } from "./rogueLuck.js";
@@ -1047,10 +1047,10 @@ function riderBlocker(rider, { attack, sourceItem, targetItem, turn, uses, round
 
 // The riders of this attacker for this attack: availability, suggested dice and the damage types allowed.
 // Recomputed from live state at commit, so a rider spent or invalidated meanwhile is refused.
-export function pcAttackRiderOptions({ favoredFoe = null, action, items = [], monkMode = "", distance = null, spellId = "", attackMode = "", monkAbility = "", sourceItem, targetItem = null, turnState = null } = {}) {
+export function pcAttackRiderOptions({ spellCast = null, favoredFoe = null, action, items = [], monkMode = "", distance = null, spellId = "", attackMode = "", monkAbility = "", sourceItem, targetItem = null, turnState = null } = {}) {
   const attack = pcAttackResolvedAction(action, spellId, attackMode);
   if (!attack || !sourceItem) return [];
-  const options=riderOptionsFor(monkStrike(attack,sourceItem.metadata?.[META_KEY]?.initiativeCard || {},monkAbility), { sourceItem, targetItem, turnState, monkMode, favoredFoe });
+  const options=riderOptionsFor(monkStrike(pcAttackWithSpellType(attack,spellCast?.damageType),sourceItem.metadata?.[META_KEY]?.initiativeCard || {},monkAbility), { sourceItem, targetItem, turnState, monkMode, favoredFoe, spellCast });
   const sneak=options.find(o=>o.id===SNEAK && o.available);
   if (sneak) {
     const creatures=Array.isArray(items)?items.filter(isBossActionCreature):[];
@@ -1059,7 +1059,22 @@ export function pcAttackRiderOptions({ favoredFoe = null, action, items = [], mo
   return options;
 }
 
-function riderOptionsFor(attack, { favoredFoe = null, sourceItem, targetItem = null, turnState = null, monkMode = "" }) {
+function bondOption(attack,sourceItem,spellCast,turnState) {
+  if (!(attack?.spell || attack?.cantrip) || attack.spell?.fromActiveSpell ||
+      !attack.components.some(c=>c.type==="fire")) return [];
+  const parent=enhancedBondParent(sourceItem,META_KEY);
+  if (!parent) return [];
+  const open=attack.spell && pcAttackOpenSpellCast({sourceItem,turnState,spellId:attack.spell.spellId});
+  if (open && open.castId===spellCast?.castId && open.bondAvailable!==parent.parentEffectId) return [];
+  return [{id:ENHANCED_BOND,label:"Legame Migliorato",dice:"1d8",types:["fire"],available:true,reason:"",limit:null}];
+}
+function bondError(rider,outcome) {
+  if (rider.id!==ENHANCED_BOND) return "";
+  const count=outcome==="critical"?2:1,amount=Number(rider.amount);
+  return Number.isInteger(amount) && amount>=count && amount<=8*count ? "" : "Legame Migliorato · indica "+count+"d8.";
+}
+
+function riderOptionsFor(attack, { spellCast = null, favoredFoe = null, sourceItem, targetItem = null, turnState = null, monkMode = "" }) {
   if (attack?.breath) return [];
   const sourceMeta = sourceItem.metadata?.[META_KEY] || {};
   const card = sourceMeta.initiativeCard || {};
@@ -1100,7 +1115,7 @@ function riderOptionsFor(attack, { favoredFoe = null, sourceItem, targetItem = n
         : rider.auto ? { auto: true } : {}),
       ...(rider.limit && !turn ? { warning: "Fuori dal combattimento: il limite per turno non viene contato." } : {}),
     };
-  }).concat(spellOptions,pcAttackOutcomesFor(attack).includes("miss")
+  }).concat(spellOptions,bondOption(attack,sourceItem,spellCast,turnState),pcAttackOutcomesFor(attack).includes("miss")
     ? foeOption(foeView(sourceItem,targetItem,turnState,favoredFoe),weaponTypes) : []);
 }
 
@@ -1892,12 +1907,13 @@ export function pcAttackPreview({
     : null;
   const furyHit=ATTACK_HITS.has(outcome) && card?.characterBuild?.some(c=>c.subclassId===ZEALOT);
   const markedHit=ATTACK_HITS.has(outcome) && card.characterBuild?.some(c=>[HORIZON,SLAYER].includes(c.subclassId));
-  const options = (chosenRiders.length || furyHit || markedHit) && sourceItem ? riderOptionsFor(attack, { sourceItem, targetItem, turnState, monkMode, favoredFoe }) : [];
+  const options = (chosenRiders.length || furyHit || markedHit) && sourceItem ? riderOptionsFor(attack, { sourceItem, targetItem, turnState, monkMode, favoredFoe, spellCast }) : [];
   const riderBlock = foeDamageError(foe,outcome,chosenRiders,foeRoll) || markedDamage(options,outcome,chosenRiders) || dreadDamage(monkMode,outcome,chosenRiders) || (furyHit && options.some(o=>o.id===DIVINE_FURY && o.mandatory) && !chosenRiders.some(r=>r.id===DIVINE_FURY)
     ? "Applica Furia Divina al primo colpo con arma." : chosenRiders.map((rider) => {
     const option = options.find((entry) => entry.id === rider.id);
     if (!option) return "Extra non disponibile per questo attaccante.";
     if (!option.available) return `${option.label}: ${option.reason}`;
+    if (rider.id===ENHANCED_BOND) return bondError(rider,outcome);
     if (rider.id===BLESSED_STRIKES) {
       const base=components.filter(c=>c.source?.kind==="weapon" || c.source?.kind==="cantrip");
       if (!targetItem || !bossDefendedDamage(base,defendedAmounts,"hit",attackDefenses,appliedIgnored,false,false,damageReactions))
@@ -2138,7 +2154,7 @@ export function buildPcAttackMutation({
   // Riders are checked against the live attacker, target and turn: the console may be stale.
   const furyHit=ATTACK_HITS.has(outcome) && sourceMeta.initiativeCard?.characterBuild?.some(c=>c.subclassId===ZEALOT);
   const markedHit=ATTACK_HITS.has(outcome) && sourceMeta.initiativeCard?.characterBuild?.some(c=>[HORIZON,SLAYER].includes(c.subclassId));
-  const options = riderRequests.length || furyHit || markedHit ? riderOptionsFor(attack, { sourceItem, targetItem, turnState, monkMode, favoredFoe }) : [];
+  const options = riderRequests.length || furyHit || markedHit ? riderOptionsFor(attack, { sourceItem, targetItem, turnState, monkMode, favoredFoe, spellCast }) : [];
   const dreadError=foeDamageError(foe,outcome,riderRequests,foeRoll) || markedDamage(options,outcome,riderRequests) || dreadDamage(monkMode,outcome,riderRequests);
   if (dreadError) throw new Error(dreadError);
   if (furyHit && options.some(o=>o.id===DIVINE_FURY && o.mandatory) && !riderRequests.some(r=>r?.id===DIVINE_FURY))
@@ -2149,7 +2165,7 @@ export function buildPcAttackMutation({
     if (!option.available) throw new Error(`${option.label}: ${option.reason} Riapri l'attacco.`);
     if (option.fixedAmount!=null && Number(request.amount)!==option.fixedAmount) throw new Error(request.id==="barbaro-ira" ? "Verifica il bonus dell’Ira." : "Verifica il modificatore di Saggezza.");
     if (!option.types.includes(request.type)) throw new Error(`${option.label}: tipo di danno non valido.`);
-    const rollError=(request.id===BLESSED_STRIKES && blessedRollError(request.amount,outcome==="critical")) ||
+    const rollError=bondError(request,outcome) || (request.id===BLESSED_STRIKES && blessedRollError(request.amount,outcome==="critical")) ||
       swarmRollError(option,request.amount,outcome) || sneakRollError(option,request.amount,outcome) || huntRollError(request,outcome) || divineRollBlocker(option,request.amount,outcome==="critical");
     if (rollError) throw new Error(rollError);
     // A smite needs one of its slot levels; the bonus and the on-hit effect exist only where the rider has them.
@@ -2164,6 +2180,12 @@ export function buildPcAttackMutation({
     const dice = slotLevel ? (bonus ? option.bonus.diceBySlot : option.diceBySlot)[slotLevel] : option.dice;
     return { id: option.id, type: request.type, amount: damageAmount(request.amount), option, slotLevel, pact:request.pact===true, bonus, onHit: request.onHit === true, dice };
   });
+  const usedBond=chosenRiders.some(r=>r.id===ENHANCED_BOND);
+  const bond=(usedBond || spellPlan?.next && !spellPlan.next.complete) && enhancedBondParent(sourceItem,META_KEY);
+  if (bond && !usedBond && spellPlan?.next && !spellPlan.next.complete &&
+      (spellPlan.firstOfCast || sourceMeta.pcAttackState?.spellCast?.bondAvailable===bond.parentEffectId) &&
+      (attack.spell?.leap || attack.components.some(c=>c.type==="fire")))
+    spellPlan.next.bondAvailable=bond.parentEffectId;
   const chosenExtras = extraRequests.map((request) => {
     if (!damageTypeSet.has(request?.type)) throw new Error("Tipo di danno non valido in una componente extra.");
     return { type: request.type, label: extraLabel(request.label), amount: damageAmount(request.amount) };
@@ -2747,7 +2769,7 @@ export function buildPcAttackMutation({
           ...((naturalAttack(attack.id) || stroke?.legend || spores.component) && !featureStateChanged ? {[CLASS_FEATURE_STATE_FIELD]:{mode:"assert",
             expected:bossMetadataSnapshot(sourceMeta, CLASS_FEATURE_STATE_FIELD)}} : {}),
           ...(spores.component ? {tempHpSource:{mode:"assert",expected:bossMetadataSnapshot(sourceMeta,"tempHpSource")}} : {}),
-          ...(spores.component || activationPlan.follow || activationPlan.chosen.some(a=>a.id===SLASH) ? {conditions:{
+          ...(usedBond || spores.component || activationPlan.follow || activationPlan.chosen.some(a=>a.id===SLASH) ? {conditions:{
             mode:"assert",expected:bossMetadataSnapshot(sourceMeta,"conditions")}} : {}),
           ...(activationPlan.phantomTrinkets ? {phantomTrinkets:{mode:"set",
             expected:bossMetadataSnapshot(sourceMeta,"phantomTrinkets"),value:activationPlan.phantomTrinkets}} : {}),
@@ -2755,6 +2777,8 @@ export function buildPcAttackMutation({
           ...(featureStateChanged ? { [CLASS_FEATURE_STATE_FIELD]: { value: featureState,
             expected: bossMetadataSnapshot(sourceMeta, CLASS_FEATURE_STATE_FIELD) } } : {}),
         } },
+        ...(usedBond && bond ? [{id:bond.mechanics.wildfireId,fields:{wildfireSpirit:{mode:"assert",
+          expected:{present:true,value:{sourceId:sourceItem.id,instanceId:bond.parentEffectId}}}}}] : []),
         ...(foe.marking || foe.active ? foeGuards(sourceItem,targetItem,bossMetadataSnapshot) : []),
         ...(planar || chosenRiders.some(r=>r.id===PREY) ? [{id:targetItem.id,fields:{conditions:{
           mode:"assert",expected:bossMetadataSnapshot(targetItem.metadata[META_KEY],"conditions")}}}] : []),

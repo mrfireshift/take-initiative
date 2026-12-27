@@ -798,7 +798,7 @@ function rangeMeters(value) {
   return 0;
 }
 
-function selfRange(value) {
+export function selfRange(value) {
   const text = String(value || "").trim().toLocaleLowerCase("it");
   return text === "self" || text.startsWith("incantatore");
 }

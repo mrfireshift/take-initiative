@@ -46,6 +46,62 @@ function scene(positions, { unit = "m", multiplier = 1.5 } = {}) {
   };
 }
 
+const fireKey="com.thebigpicture.initiative/meta";
+async function flameScene(level=6) {
+  const obr=scene({caster:[0,0], spirit:[40,0], near:[1,0], far:[41,0], edge:[52,0], beyond:[53,0]});
+  const items=await obr.scene.items.getItems();
+  const [caster,spirit]=items;
+  caster.metadata[fireKey]={
+    initiativeCard:{characterBuild:[{classId:"druido",level,subclassId:"druido-circolo-della-fiamma"}]},
+    conditions:{instances:[{effectId:"druido-circolo-della-fiamma-evocare-spirito-della-fiamma",active:true,
+      sourceId:"caster",parentEffectId:"a",mechanics:{wildfireId:"spirit"}}]}
+  };
+  spirit.metadata[fireKey]={hp:20,wildfireSpirit:{sourceId:"caster",instanceId:"a"}};
+  const check=async(spellId,targetIds,valid,rangeOverrideIds=[])=>{
+    const session={casterId:caster.id,targetIds,rangeOverrideIds};
+    const contract=contractOf(spellId);
+    assert.equal((await validateSpellUnifiedTargetSelection(obr,{contract,session,targetIds})).valid,valid,"selection "+spellId+" "+targetIds);
+    assert.equal((await validateSpellCasterRange(obr,{contract,session,items})).valid,valid,"cast "+spellId+" "+targetIds);
+    const command={source:{kind:"cast"},spell:{spellId,casterId:caster.id,slotLevel:6,choiceValue:spellId==='blindness-deafness'?'accecato':''},targeting:{mode:"discrete",targetIds,rangeOverrideIds}};
+    const result=await validateSpellAreaSceneSpatial(obr,{command,spell:getSpellDefinition(spellId),items:items.filter(i=>i!==spirit),targetIds,caster});
+    assert.equal(result.valid,valid,"scene "+spellId+" "+targetIds+" "+result.errors);
+  };
+  return {obr,items,spirit,check};
+}
+
+test("DR9i · contatto e gittata dallo spirito solo con Legame valido anche alla conferma",async()=>{
+  const {check,spirit}=await flameScene();
+  await check("cure-wounds",["far"],true);
+  await check("cure-wounds",["near"],true);
+  await check("disintegrate",["edge"],true);
+  await check("disintegrate",["beyond"],false);
+  spirit.metadata[fireKey].hp=0;
+  await check("cure-wounds",["far"],false);
+  spirit.metadata[fireKey].hp=20;
+  spirit.metadata[fireKey].wildfireSpirit.instanceId="old";
+  await check("disintegrate",["edge"],false);
+  await (await flameScene(5)).check("cure-wounds",["far"],false);
+});
+
+test("DR9i · tutti i bersagli dalla stessa origine salvo eccezioni del GM",async()=>{
+  const {check}=await flameScene();
+  await check("bless",["far","spirit"],true);
+  await check("bless",["near","far"],false);
+  await check("bless",["near","far"],true,["near"]);
+  await check("blindness-deafness",["near","far"],false);
+  await check("blindness-deafness",["far"],true);
+});
+
+test("DR9i · portata personale e distanze dei salti della catena restano invariate",async()=>{
+  const {obr}=await flameScene();
+  const session={casterId:"caster",targetIds:["far"]};
+  const contract={spell:{id:"shield"},presentation:{targeting:{casterRange:{maxMeters:6}}}};
+  assert.equal((await validateSpellCasterRange(obr,{contract,session})).valid,false);
+  const chain=await getSpellAreaSpatialValidation(obr,{contract:contractOf("chain-lightning"),session:{...session,primaryTargetId:"far",targetIds:["far","edge"]}});
+  assert.equal(chain.primaryDistanceMeters,1.5);
+  assert.equal(chain.secondaryDistancesMeters.edge,16.5);
+});
+
 test("W5: Lancia Occulta vale nella selezione e al lancio, con la scheda corrente", async () => {
   const spellId = "eldritch-blast";
   const contract = contractOf(spellId);

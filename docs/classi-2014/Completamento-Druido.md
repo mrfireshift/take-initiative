@@ -82,8 +82,10 @@ Il catalogo iniziale comprende 56 voci. Il PHB ne conta 27, otto di classe, quat
 | DR9e2 | Completato | Seme di Fiamma e anteprima dell’attacco. |
 | DR9f | Completato | Danni all’arrivo dello spirito, TS Destrezza e area. |
 | DR9g | Completato | Teletrasporto dello spirito e degli alleati consenzienti, area lasciata libera. |
-| DR9h | Aperto | Legame Migliorato, danni da fuoco e cure. |
-| DR9i | Aperto | Origine alternativa dell’incantesimo. |
+| DR9h | Completato | Legame Migliorato nel pannello di lancio, danni da fuoco e cure. |
+| DR9h2 | Completato | Legame Migliorato nella console degli attacchi, un dado per lancio. |
+| DR9i | Completato | Origine alternativa per gli incantesimi con bersagli. |
+| DR9i2 | Completato | Gittata dello spirito durante il posizionamento sulla mappa. |
 | DR9j | Aperto | Fiamme Cauterizzanti, reazione, danno o cura. |
 | DR9k | Aperto | Recupero Ardente e riposo lungo. |
 | DR10 | Aperto | Verifica finale, multiclasse, importazione e registro dei dubbi. |
@@ -453,3 +455,27 @@ Una sola scelta della casella evoca lo spirito e determina i bersagli entro 3 m,
 La console dello spirito propone il teletrasporto nelle Azioni. Salvo incapacità del Druido serve l’ordine, che evita la Schivata automatica. Il DM sceglie i passeggeri consenzienti entro 1,5 m e una destinazione libera entro 4,5 m per ciascuna pedina dalla sua partenza. Si verificano sovrapposizioni e posizioni aggiornate. Le creature rimaste entro 1,5 m dall’origine effettuano il TS Destrezza, anche se hanno viaggiato. Il DM indica i fallimenti e il d6. Il plugin aggiunge il bonus di competenza del Druido e applica le difese. Lo spostamento non rivela i passeggeri nascosti. Seme di Fiamma e teletrasporto si escludono nel turno.
 
 [Prove di viaggio](../../test/druidWildfireSpirit.test.js) incluse nei 1.450 test mirati superati. Riuscite entrambe le build. VTT 31/31 prima e 38/38 dopo. Prima prova interrotta dalla finestra di test che non si riduceva. Ripetuta con l’identificatore della console di gioco. Spostati lo spirito e Bruno, solo Clara ha subito 4 + 6 danni. Annulla ha restituito le posizioni e i PF precedenti. Confrontati schede, Azioni, passeggeri, danni ed esito.
+
+## DR9h · Legame Migliorato al lancio
+
+Dal 6° livello da Druido con lo spirito attivo il pannello include il d8 nella formula del tiro fisico del fuoco o della cura. Il DM registra il totale in un unico campo. Per gli incantesimi con due componenti il d8 compare accanto al solo fuoco. Nessun dado su recuperi fissi o su danni di altri tipi. Il sistema applica al totale le difese e gli esiti dei TS già gestiti dal pannello.
+
+[Prove di Legame Migliorato](../../test/druidWildfireBond.test.js) incluse nei 626 test mirati superati. Riuscite entrambe le build. VTT 17/17 prima e dopo, con confronto della scheda e di Parola Guaritrice di 2° livello. La prima verifica della formula cercava caratteri minuscoli. Ripetuta sulla dicitura effettiva 2d4 + mod + 1d8. Il totale 11 cura Clara da 5 a 16 PF. Annulla ripristina lo slot e i PF.
+
+## DR9h2 · Legame Migliorato nella console degli attacchi
+
+Per un incantesimo che colpisce con danni da fuoco si può registrare il dado su un solo tiro di danno del lancio, anche dopo aver risolto altri raggi. La console controlla il tipo di danno scelto, il critico e che il legame sia ancora attivo. Un nuovo lancio rende di nuovo disponibile il dado.
+
+[Prove di Legame Migliorato](../../test/druidWildfireBond.test.js) incluse nei 1621 test mirati superati. Riuscite entrambe le build. VTT 17/17 prima e 18/18 dopo. Confrontate le tre schede multiclasse e la console. Raggio Rovente porta il bersaglio da 45 a 38, poi a 26 con il dado da 5 sul secondo raggio. Sul terzo il controllo scompare e lo slot è stato consumato una volta sola.
+
+## DR9i · Gittata dallo spirito per i bersagli
+
+Alla selezione e al lancio la gittata si misura prima dal personaggio. Se serve, il plugin verifica la stessa selezione dallo spirito vivo e collegato, dal 6° livello da Druido. Occorre un’unica origine per tutti i bersagli salvo le eccezioni esplicite del GM. Restano invariati gli incantesimi a gittata personale e la distanza dal primo bersaglio ai successivi di Catena di Fulmini. Slot e concentrazione appartengono al personaggio.
+
+[Prove di gittata](../../test/spellCasterRange.test.js) incluse nei 667 test mirati superati. Riuscite entrambe le build. VTT 15/15 prima e 17/17 dopo, con confronto delle tre schede multiclasse e del pannello di Cura Ferite. Prima Clara veniva esclusa dalla selezione, dopo viene raggiunta dallo spirito adiacente e sale da 5 a 16 PF. Annulla ripristina i PF e lo slot di Alessia.
+
+## DR9i2 · Gittata delle aree sulla mappa
+
+Per le aree a punto con gittata misurabile, la mappa mostra anche il raggio dallo spirito quando il Legame è attivo al lancio. La sagoma è ammessa se raggiungibile da una delle due origini. Per i lanci con più sagome o più pedine serve una sola origine valida per tutti i punti. Se si toglie una sagoma il suo punto smette di vincolare i successivi. Restano esclusi gli incantesimi personali, lo spostamento di effetti attivi e la ricostruzione delle pedine.
+
+[Prove di posizionamento](../../test/spellAreaPlacementCore.test.js) incluse nei 466 test mirati superati. Riuscite entrambe le build. VTT 13/13 prima e 14/14 dopo. Confrontate le schede e la mappa. Il controllo verifica la conferma effettiva oltre alla presenza del pulsante. Frantumare, prima rifiutato, viene accettato entro 18 m dal solo spirito senza deroga del GM. Dopo la conferma entrambi i cerchi spariscono.

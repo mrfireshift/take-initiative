@@ -1,6 +1,26 @@
 export const STARRY="druido-circolo-delle-stelle-forma-siderale";
 export const STAR_ARROW=STARRY+"-arciere";
 export const FIRE_SPIRIT="druido-circolo-della-fiamma-evocare-spirito-della-fiamma";
+// The link is reciprocal so a token left over from an older summoning cannot grant the die.
+export const ENHANCED_BOND="druido-circolo-della-fiamma-legame-migliorato";
+export function enhancedBondParent(caster,key) {
+  const data=caster?.metadata?.[key];
+  if (!data?.initiativeCard?.characterBuild?.some(c=>c.classId==="druido" && c.level>=6 &&
+      c.subclassId==="druido-circolo-della-fiamma")) return null;
+  const conditions=data.conditions?.instances ?? data.conditions;
+  const parent=Array.isArray(conditions) && conditions.find(c=>c.active!==false && c.sourceId===caster.id &&
+    c.effectId===FIRE_SPIRIT && c.parentEffectId && c.mechanics?.wildfireId);
+  return parent || null;
+}
+export function enhancedBondSpirit(caster,items,key) {
+  const parent=enhancedBondParent(caster,key);
+  if (!parent) return null;
+  return items.find(i=>{
+    const spirit=i.metadata?.[key];
+    return i.id===parent.mechanics.wildfireId && i.layer==="CHARACTER" && spirit?.hp>0 &&
+      spirit.wildfireSpirit?.sourceId===caster.id && spirit.wildfireSpirit.instanceId===parent.parentEffectId;
+  }) || null;
+}
 export const WILDFIRE_DODGE=FIRE_SPIRIT+"-schivata";
 export function wildfireDodging(meta) {
   const pills=meta?.conditions?.instances ?? meta?.conditions;

@@ -16,6 +16,7 @@ import {
   spellAreaGridCells,
   spellAreaRangeCells,
   spellAreaOriginAdjacentToCaster,
+  spellCastPointsInRange,
   spellAreaOriginWithinRange,
 } from "../src/spellAreaPlacementCore.js";
 import {
@@ -23,6 +24,19 @@ import {
   getSpellAreaRuleById,
   getSpellAreaRuleForPlacement,
 } from "../src/spellAreaRules.js";
+
+test("DR9i2 · una sola origine per punti e sagome, anche dopo aver rimosso la prima", () => {
+  const pos=x=>({x,y:0});
+  const options={dpi:100,scale:{multiplier:1.5,unit:"m"},range:{value:3,unit:"m"},casterOrigin:pos(0),spiritOrigin:pos(400)};
+  const check=(x,...previous)=>spellCastPointsInRange({...options,origin:pos(x),previous:previous.map(pos)});
+  assert.equal(check(600),true);
+  assert.equal(check(601),false);
+  assert.equal(check(600,200),true);
+  assert.equal(check(600,200,0),false);
+  assert.equal(check(0,200,600),false);
+  assert.equal(check(0,200),true);
+  assert.equal(spellCastPointsInRange({...options,origin:pos(400),spiritOrigin:null}),false);
+});
 
 test("il contesto di un cast normale non richiede una zona parent", () => {
   assert.equal(spellAreaPlacementParentUnavailable({

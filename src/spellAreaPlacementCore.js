@@ -288,6 +288,13 @@ export function constrainedSpellAreaEnd({
   };
 }
 
+// Keep one origin for a whole cast. A removed shape releases its restriction.
+export function spellCastPointsInRange({ spiritOrigin, previous = [], ...placement }) {
+  if (!spiritOrigin) return spellAreaOriginWithinRange(placement);
+  return [placement.casterOrigin, spiritOrigin].some(casterOrigin =>
+    [placement.origin, ...previous].every(origin => spellAreaOriginWithinRange({ ...placement, origin, casterOrigin })));
+}
+
 export function spellAreaOriginWithinRange({
   origin = null,
   casterOrigin = null,

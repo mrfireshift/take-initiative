@@ -45,7 +45,7 @@ import {
 } from "./spellBoardTokenCore.js";
 import { SPELL_STATIC_ZONE_META_KEY } from "./spellStaticZoneCore.js";
 import { getSpellAreaRuleForPlacement, getSpellAreaRules } from "./spellAreaRules.js";
-import { spellTargetRangeMeters } from "./spellAreaCatalog.js";
+import { selfRange, spellTargetRangeMeters } from "./spellAreaCatalog.js";
 import { getMobileAuraRule, SPELL_AURA_META_KEY } from "./spellAuraCore.js";
 import { pendingSpellZoneTriggerActivations } from "./spellZoneTriggerCore.js";
 import { turbineSizeFromToken } from "./xanatharTurbineCore.js";
@@ -57,7 +57,7 @@ import { hasEmissary, emissaryProtects } from "./redemptionEmissary.js";
 import { evasionForItem, featResistanceBypassForItem } from "./damageDefensesCore.js";
 import { DECEIT } from "./rogueOptions.js";
 import { getEnabledClassFeatures } from "./classFeatureCatalog.js";
-import { spiritStay, hasNatureWard } from "./druidOptions.js";
+import { enhancedBondParent, enhancedBondSpirit, spiritStay, hasNatureWard } from "./druidOptions.js";
 import { isLandStride } from "./classFeatureCore.js";
 import { ambushSources } from "./arcaneTrickster.js";
 import { circleOfMortality } from "./clericGrave.js";
@@ -402,6 +402,7 @@ async function getAllSpellTargetCandidates(obr, spellId = "") {
   const spirits=candidates.filter(item=>spiritStay(item.metadata?.[META_KEY]?.conditions)?.element==="orso");
   return candidates.map(item=>{
     const row=targetCandidate(item,dpi,spirits);
+    if (row && enhancedBondSpirit(item,candidates,META_KEY)) row.enhancedBond=true;
     const conditions=item.metadata?.[META_KEY]?.conditions;
     if (row && (Array.isArray(conditions)?conditions:conditions?.instances)?.some(c=>c.effectId===GRAVE_PATH && c.active!==false))
       row.graveSources=candidates.filter(c=>graveAttack(c,item,META_KEY)).map(c=>c.id);
@@ -493,6 +494,26 @@ function distanceBetween(first, second, geometry) {
   ).distance;
 }
 
+// Prefer the caster. A single alternate origin must reach the entire selection.
+// The spirit is often absent from the executor's caster/target snapshot.
+async function spellRangeOrigin(obr, geometry, casterId, ids, maximum, spell, items) {
+  const caster = geometry.items?.find(item => item.id === casterId);
+  const parent = enhancedBondParent(caster, META_KEY);
+  if (!parent || !spell?.range || selfRange(spell.range) || !(maximum > 0) ||
+      !ids.some(id => distanceBetween(casterId, id, geometry) > maximum + 1e-6)) return casterId;
+  const id = parent.mechanics.wildfireId;
+  if (!geometry.byId.has(id)) {
+    const snapshot = items?.some(item => item.id === id) ? items : null;
+    const extra = await sceneGeometry(obr, [id], snapshot);
+    if (!enhancedBondSpirit(caster, extra.items || [], META_KEY)) return casterId;
+    geometry.byId.set(id, extra.byId.get(id));
+  } else if (!enhancedBondSpirit(caster, geometry.items, META_KEY)) return casterId;
+  return ids.every(targetId => {
+    const distance = distanceBetween(id, targetId, geometry);
+    return Number.isFinite(distance) && distance <= maximum + 1e-6;
+  }) ? id : casterId;
+}
+
 // The targets a cast cannot reach from its caster. No caster, a token the scene cannot measure or the GM's exception
 // (rangeOverrideIds: the target chosen again after the refusal) stay with the GM.
 async function targetsBeyondCasterRange(obr, { maxMeters, spellId, casterId, targetIds, items = null, rangeOverrideIds = [] }) {
@@ -505,8 +526,9 @@ async function targetsBeyondCasterRange(obr, { maxMeters, spellId, casterId, tar
     const card = geometry.items?.find(item => item.id === casterId)?.metadata?.[META_KEY]?.initiativeCard;
     maximum = spellRangeForCaster(spellId, maximum, card);
   }
+  const origin = await spellRangeOrigin(obr, geometry, casterId, ids, maximum, getSpellDefinition(spellId), items);
   return ids.filter((id) => {
-    const distance = distanceBetween(casterId, id, geometry);
+    const distance = distanceBetween(origin, id, geometry);
     return Number.isFinite(distance) && distance > maximum + 1e-6;
   });
 }
@@ -617,8 +639,11 @@ export async function getSpellAreaSpatialValidation(
       id,
       distanceBetween(primaryId, id, geometry),
     ]));
+    const origin = !command || command.source?.kind === "cast"
+      ? await spellRangeOrigin(obr, geometry, casterId, [primaryId], CHAIN_LIGHTNING_TARGETING.primaryRangeMeters, spell, items)
+      : casterId;
     return {
-      primaryDistanceMeters: distanceBetween(casterId, primaryId, geometry),
+      primaryDistanceMeters: distanceBetween(origin, primaryId, geometry),
       secondaryDistancesMeters,
     };
   }
@@ -785,10 +810,14 @@ export async function getSpellAreaSpatialValidation(
     return { pairwiseDistancesMeters };
   }
   if (spatial.mode === "caster-range") {
+    const exceptions = new Set(uniqueSceneIds(command?.targeting?.rangeOverrideIds || session?.rangeOverrideIds));
+    const origin = !command || command.source?.kind === "cast"
+      ? await spellRangeOrigin(obr, geometry, casterId, targetIds.filter(id => !exceptions.has(id)), spatial.maxMeters, spell, items)
+      : casterId;
     return {
       casterDistancesMeters: Object.fromEntries(targetIds.map((id) => [
         id,
-        distanceBetween(casterId, id, geometry),
+        distanceBetween(origin, id, geometry),
       ])),
     };
   }
