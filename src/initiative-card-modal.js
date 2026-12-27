@@ -168,7 +168,7 @@ import { NIGHT_STEPS, BALM, ORDER_DEMAND, orderSave, GRAVE_SOUL, GRAVE_EYES, FOR
 import { currentInitiativeTurnKey } from "./turnBoundaryCore.js";
 import { faithfulTrigger } from "./druidFaithful.js";
 import { BLAZING_REVIVAL, revivalParent, CAUTERIZING_FLAMES, FIRE_SPIRIT, FULL_OF_STARS, COSMIC_OMEN, STARRY, INFEST, SPREAD, FAITHFUL_SUMMONS, GUARDIAN_SPIRIT, UNICORN_SPIRIT, MIGHTY_SUMMONER, SPIRIT_TOTEM, DREAM_WALKER, dreamScrying, HIDDEN_PATHS, NATURAL_RECOVERY, SUMMER_BALM, STAR_MAP, THOUSAND_FORMS, wildForm } from "./druidOptions.js";
-import { MAGICAL_GUIDANCE, DRAGON_WINGS, DRAGON_PRESENCE, ANCESTOR, AFFINITY, ancestryTypes, draconicElement } from "./sorcererOptions.js";
+import { BEND_LUCK, MAGICAL_GUIDANCE, DRAGON_WINGS, DRAGON_PRESENCE, ANCESTOR, AFFINITY, ancestryTypes, draconicElement } from "./sorcererOptions.js";
 import { sorcerySlotOptions } from "./sorcererFont.js";
 import { sorcererSpellStatus } from "./sorcererSpells.js";
 import { druidSpellStatus } from "./druidSpells.js";
@@ -204,7 +204,7 @@ import { primalDead } from "./rangerPrimalDeath.js";
 import { companionOrdersFor, autonomousCompanion } from "./rangerCommands.js";
 import { companionSave, COMPANION as RANGER_COMPANION, TRAINING as BEAST_TRAINING, FURY as BEAST_FURY } from "./rangerCompanion.js";
 import { classActionTurn, wildfireOrderPlan, dancingOrderPlan, monkBonusPlan } from "./monkTurn.js";
-import { creatureCanReact } from "./reactionCandidatesCore.js";
+import { bendLuckBlocker, creatureCanReact } from "./reactionCandidatesCore.js";
 import { oathCapstone, fifthSlot, legendReaction } from "./paladinCapstone.js";
 import { unsettlingBlocker } from "./bardInspiration.js";
 import { danceChoice } from "./bardDancingItem.js";
@@ -3256,6 +3256,11 @@ function buildResourceOnlyControls(feature) {
     const amount=Math.floor(item.metadata[META_KEY].hpMax/2);
     return classFeatureButton("Rialzati · "+amount+" PF","Sacrifica lo spirito entro 36 m e recupera metà dei PF massimi.",
       ()=>activateClassFeature({sourceId:item.id,featureId:feature.id}),"Recupero Ardente · +"+amount+" PF.");
+  }
+  if (feature.id===BEND_LUCK) {
+    if (bendLuckBlocker(item) || classFeatureResourceRemaining(feature)<2) return null;
+    return classFeatureButton("Reazione · 2 punti","Applica +1d4 o −1d4 al tiro fisico prima dell’esito.",
+      ()=>activateClassFeature({sourceId:item.id,featureId:feature.id}),"Piegare la Fortuna · ±1d4.");
   }
   if (feature.id===COSMIC_OMEN) {
     if (!creatureCanReact(item) || !classFeatureResourceRemaining(feature)) return null;

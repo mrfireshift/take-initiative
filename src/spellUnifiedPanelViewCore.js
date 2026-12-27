@@ -1,3 +1,4 @@
+import { BOMBARDMENT_NOTE } from "./sorcererOptions.js";
 import { graveHealing, healingLabel, lifeCast, previewLifeCast } from "./clericHealing.js";
 import { warriorSpellIds } from "./zealot.js";
 import {
@@ -1419,6 +1420,10 @@ export function buildUnifiedPanelViewModel({
     // Elemental Affinity is optional on one roll. As with the physical d8, the GM enters the total.
     const roll=affinity && damageRoll(affinity.type);
     if (roll) roll.label+=" (+"+affinity.bonus+" CAR)";
+  }
+  if (casterCandidate?.bombardment && phase.plan?.phase!=="prepare") {
+    const roll=effectFields.find(f=>["damage","secondDamage","primaryDamage"].includes(f.id) && /\d+d\d+/i.test(f.label));
+    if (roll) roll.hint=[roll.hint,BOMBARDMENT_NOTE].filter(Boolean).join(" ");
   }
   const manualControlsVisible = manualCapability.available === true && effectFields.length > 0;
   const automationVisible = Boolean(

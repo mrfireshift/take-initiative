@@ -144,11 +144,20 @@ const friendly = (a, b) => attitudeGroup(a) !== "neutral" && attitudeGroup(a) ==
 const hostile = (a, b) => new Set([attitudeGroup(a), attitudeGroup(b)]).size === 2
   && [attitudeGroup(a), attitudeGroup(b)].every((group) => group !== "neutral");
 
-// Rage Beyond Death allows reactions at zero HP.
+export function bendLuckBlocker(item,allowSpent=false) {
+  if (!canReact(item,allowSpent)) return "Reazione non disponibile.";
+  return canSeeForDodge(item) ? "" : "Devi poter vedere chi tira.";
+}
+
 export function creatureCanReact(item) {
+  return canReact(item,false);
+}
+
+// Rage Beyond Death allows reactions at zero HP.
+function canReact(item,allowSpent) {
   const meta = metaOf(item);
   if (!item?.id || !Object.keys(meta).length) return false;
-  if (hasReactionUsed(meta.conditions) || reactionBlocked(meta.conditions)) return false;
+  if ((!allowSpent && hasReactionUsed(meta.conditions)) || reactionBlocked(meta.conditions)) return false;
   if (hasEffectiveCondition(conditionInstances(item), "Incapacitato")) return false;
   if (Object.hasOwn(meta, "hp") && Number.isFinite(Number(meta.hp)) && Number(meta.hp) <= 0
     && !(beyondDeath(meta) && !hasEffectiveCondition(conditionInstances(item),"Morto"))) return false;
@@ -243,6 +252,7 @@ function protectedTargets(entry, reactor, attacker, targets, distance) {
     return targets.filter(t=>t===reactor || (friendly(reactor,t) && hasEnabledFeature(reactor,[IMPROVED_FLARE]))).slice(0,1);
   }
   if (entry.id==="wrath-of-the-storm" && (!canSeeForDodge(reactor) || !attacker)) return [];
+  if (entry.id==="bend-luck") return attacker && attacker!==reactor && canSeeForDodge(reactor) ? targets : [];
   if (entry.id==="cosmic-omen") {
     if (!attacker || !canSeeForDodge(reactor)) return [];
     return reactor.id===attacker.id || within(distance,reactor,attacker,entry.attackerRangeMeters)===true
@@ -382,7 +392,7 @@ export function reactionCandidates(event, { items = [], state = null, options = 
     && (isPlayerCharacter(item) ? opts.actors.pcs : opts.actors.npcs || movement) && (creatureCanReact(item) || movement && vigilantAvailable(item,state) || event.confirmedDamage?.length));
 
   for (const entry of reactionTriggerEntriesFor(value.trigger)) {
-    if (event.groupAttack && !["hawk-spirit","cosmic-omen"].includes(entry.id)) continue;
+    if (event.groupAttack && !["hawk-spirit","cosmic-omen","bend-luck"].includes(entry.id)) continue;
     // Subtle Spell without material components hides the casting, not its effect on a target.
     if (value.trigger === "spell-cast" && event.unseenCast === true &&
         ["counterspell","magic-users-nemesis","mage-slayer"].includes(entry.id)) continue;

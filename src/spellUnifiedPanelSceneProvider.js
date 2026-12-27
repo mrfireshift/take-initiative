@@ -58,6 +58,7 @@ import { graveAttack } from "./damageDefensesCore.js";
 import { hasEmissary, emissaryProtects } from "./redemptionEmissary.js";
 import { evasionForItem, featResistanceBypassForItem } from "./damageDefensesCore.js";
 import { DECEIT } from "./rogueOptions.js";
+import { hasBombardment } from "./sorcererBombardment.js";
 import { AFFINITY, draconicElement } from "./sorcererOptions.js";
 import { abilityModifier } from "./abilityModifiersCore.js";
 import { getEnabledClassFeatures } from "./classFeatureCatalog.js";
@@ -292,6 +293,7 @@ function targetCandidate(item, dpi = 150, spirits=[]) {
   return {
     key: item.id,
     ...(affinity?{draconicAffinity:affinity}:{}),
+    ...(hasBombardment(meta.initiativeCard)?{bombardment:true}:{}),
     ...(uaGreater?{uaGreater}:{}),
     ...(uaType?{uaType}:{}),
     ...(hasNatureWard(meta.initiativeCard)?{natureWard:true}:{}),

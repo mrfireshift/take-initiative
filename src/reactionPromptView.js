@@ -112,7 +112,7 @@ export function reactionPromptEffectText(candidate, items = []) {
     }
     return `${short}${onAlly}: tira il dado, se il tiro non arriva alla CA${Number.isInteger(ac) && ac > 0 ? ` ${ac}` : ""} più il dado segna Mancato`;
   }
-  if (candidate.reactionId==="cosmic-omen") {
+  if (candidate.reactionId==="cosmic-omen" || candidate.reactionId==="bend-luck") {
     const attacker=items.find(i=>i.id===candidate.targetIds?.[0])?.name;
     return short+" · tiro "+(attacker?"di "+attacker:"per colpire")+" contro "+candidate.protectedName;
   }

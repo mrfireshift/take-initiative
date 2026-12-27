@@ -22,7 +22,7 @@ Confrontare il catalogo con PHB 2014, Xanathar e Tasha distinguendo opzioni, ver
 | Bardo | [BD0–BD10](Completamento-Bardo.md) conclusi. Sette collegi, 49 voci e 140 profili verificati. |
 | Chierico | [CH0–CH10](Completamento-Chierico.md) conclusi. Dodici domini, 82 voci e 240 profili verificati. Variante privata del Santuario verificata a parte. |
 | Druido | [DR0–DR10](Completamento-Druido.md) conclusi. Sette circoli, 59 voci e 140 profili verificati. |
-| Stregone | [ST0–ST4f](Completamento-Stregone.md) conclusi. Segue ST5, Magia Selvaggia. |
+| Stregone | [ST0–ST5d](Completamento-Stregone.md) conclusi. Seguono gli esiti della tabella degli Impulsi. |
 | Mago | Verificare libro, scuole, Portento e Recupero Arcano. |
 
 Le righe indicano da dove partire. Per ciascuna classe estendere il controllo a tutti i suoi privilegi e sottoclassi.
@@ -36,6 +36,7 @@ Le sigle dei passaggi identificano le prove mirate e i confronti visivi. Nelle l
 - Stelle, Fiamma e verifica · DR8a–DR8e, DR8f–DR8i, DR9a–DR9e2, DR9f–DR9g, DR9h–DR9i2, DR9j–DR9j4, DR9k, DR10.
 - Stregone e Metamagia · ST0, ST1, ST2a–ST2d, ST3a–ST3b, ST3c–ST3d, ST3e–ST3e5, ST3e6–ST3e9, ST3f–ST3h, ST3i–ST3i7, ST3i8–ST3i13, ST3j–ST3k, ST3l–ST3l7.
 - Discendenza Draconica · ST4a–ST4c2, ST4d, ST4e, ST4f.
+- Magia Selvaggia · ST5a–ST5d. Segue la tabella degli Impulsi.
 
 ## Dubbi da risolvere insieme a fine revisione
 

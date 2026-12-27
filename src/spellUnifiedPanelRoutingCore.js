@@ -250,6 +250,7 @@ export function routeSpellUnifiedPanelOpenRequest(
         // A release casts as a cast does, without a phase in its cast context.
         ...(normalized.phase && !releaseHoldId ? { phase: normalized.phase } : {}),
         ...(normalized.passengerId ? { passengerId: normalized.passengerId } : {}),
+        ...(normalized.origin === "wild-magic-surge" && normalized.spellId ? { wildMagicSurge: normalized.spellId } : {}),
         ...(normalized.withoutConcentration && normalized.spellId ? { withoutConcentration: normalized.spellId } : {}),
       },
     },

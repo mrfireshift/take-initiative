@@ -82,6 +82,7 @@ function quickenTurn(caster,state) {
 // The selection binds the source as well as the spell. A feat and the class can grant the same option.
 export function metamagicOffers(caster,spell,state,session,targeting) {
   if (!mayUseMetamagic(caster) || !spell?.id || !state ||
+      session?.castContext?.wildMagicSurge === spell.id ||
       session?.castContext?.readied || session?.castContext?.ritual ||
       session?.activeActionId || session?.triggerRuntime || session?.monsterActionContext) return [];
   const meta=caster.metadata[ID+"/meta"],card=meta.initiativeCard;

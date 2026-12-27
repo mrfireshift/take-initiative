@@ -2981,10 +2981,12 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     // Lot T4b: a movement without opportunity attacks, the console's command too.
     if(request.noOpportunity) return runTurnActionVia(entry,request.noOpportunity,"executePcNoOpportunity");
     const name=definition?.name || entry.label;
-    if(request.fn!=="deactivateClassFeature" && reactionAlreadyUsed(definition)
-      && !await confirmSwitch({title:"Reazione già usata",subject:name,action:"Usa comunque"},targetIds,form.selectionTargets)) {
+    const usedReaction=request.fn!=="deactivateClassFeature" && reactionAlreadyUsed(definition);
+    if(usedReaction && !await confirmSwitch({title:"Reazione già usata",subject:name,action:"Usa comunque"},targetIds,form.selectionTargets)) {
       setStatus(`${name}: annullata, reazione già usata.`,"warn");return;
     }
+    if (usedReaction && definition?.id==="stregone-magia-selvaggia-piegare-la-fortuna" && request.fn==="activateClassFeature")
+      request.params.mode="confirmed-reaction";
     launchBusy=true;launchSignature="";renderLaunch();
     try {
       const runtime=overrides.featureRuntime || await import("./classFeatureRuntime.js");
@@ -4172,7 +4174,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     reactionsBusy=true;renderTargetReactions();
     try {
       const {activateClassFeature}=await import("./classFeatureRuntime.js");
-      const rollReaction=["war-blessing","cosmic-omen"].includes(candidate.reactionId);
+      const rollReaction=["war-blessing","cosmic-omen","bend-luck"].includes(candidate.reactionId);
       if (rollReaction && (!draft || draft.outcome || draft.targetId!==candidate.protectedId || sourceId!==candidate.targetIds[0]))
         throw new Error("Attacco cambiato o esito già noto.");
       await activateClassFeature({sourceId:candidate.reactorId,featureId:candidate.featureId,

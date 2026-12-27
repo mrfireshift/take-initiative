@@ -17,7 +17,8 @@ import { astralState } from "./monkAstral.js";
 import { WHISPER_BLADES, whisperBladeBlock } from "./bardWhispers.js";
 import { hawkSpirit } from "./druidSpiritAura.js";
 import { faithfulTrigger } from "./druidFaithful.js";
-import { DRAGON_WINGS } from "./sorcererOptions.js";
+import { BEND_LUCK, DRAGON_WINGS } from "./sorcererOptions.js";
+import { bendLuckBlocker } from "./reactionCandidatesCore.js";
 import { INFEST, FAITHFUL_SUMMONS, HAWK_SPIRIT, SPIRIT_TOTEM, SPREAD } from "./druidOptions.js";
 import { COUNTERCHARM, UNBREAKABLE } from "./bardSongs.js";
 import { UNSETTLING } from "./bardOptions.js";
@@ -291,6 +292,14 @@ export function pcAttackFeatureForm(feature, state = {}, options = {}) {
     return {...baseFeatureForm(feature,state,options),disabledReason:"Servono 0 PF o incapacità involontaria."};
   if (feature?.id===HAWK_SPIRIT && options.item && !hawkSpirit(options.item))
     return {...reactionForm(feature,options.reaction),disabledReason:"Serve lo Spirito Falco attivo."};
+  if (feature?.id===BEND_LUCK) {
+    const points=state.resources?.[feature.id]?.[0]?.current;
+    const blocker=options.item && bendLuckBlocker(options.item,options.reaction?.inCombat===true);
+    return {kind:"activate",label:"Reazione · 2 punti",fields:[],call:"activateClassFeature",
+      disabledReason:blocker || ((options.reaction?.used && !options.reaction?.inCombat) || options.reaction?.blocked ? "Reazione non disponibile." :
+        points<2 ? "Servono 2 punti stregoneria." : ""),
+      note:"Dopo il tiro di un’altra creatura visibile, applica ±1d4 prima dell’esito."};
+  }
   if (feature?.id===UNSETTLING && options.item) {
     const form=baseFeatureForm(feature,state,options);
     return {...form,disabledReason:unsettlingBlocker(options.item,options.turnState) || form.disabledReason || ""};

@@ -58,6 +58,7 @@ function renderSummary() {
   if (!currentRow) $("summary").textContent = typed ? "Numero fuori tabella (1-100)." : "Manca il d100.";
   else if (applied) $("summary").textContent = "Già applicato: un nuovo d100 per un altro Impulso.";
   else if (healTotalMissing()) $("summary").textContent = "Manca il totale dei PF.";
+  else if (!$("tides-row").hidden && $("tides").checked) $("summary").textContent = "Esito e recupero di Onde di Caos.";
   else $("summary").textContent = action && action.kind !== "manual" ? "Applica riproduce l'esito." : "Applica non scrive nulla: usa la pillola se serve.";
 }
 
@@ -195,6 +196,7 @@ async function run(useDraft) {
 
 $("pill-icon").replaceChildren(...BUFF_ICONS.map((icon) => new Option(icon, icon)));
 $("pill-unit").replaceChildren(...BUFF_DURATION_UNITS.map((unit) => new Option(unit.label, unit.id)));
+$("tides").addEventListener("change", renderSummary);
 $("roll").addEventListener("input", renderRow);
 $("roll").addEventListener("keydown", (event) => {
   if (event.key === "Enter" && currentRow) void run(false);

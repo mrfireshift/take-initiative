@@ -157,20 +157,9 @@ test("keeps reference features out of activation surfaces and Metamagia resource
   ), []);
 });
 
-test("creates a manual reminder pill on the Sorcerer when Wild Magic tides are activated", () => {
+test("ST5a · Onde di Caos vale per un solo tiro fisico e spende solo la risorsa", () => {
   const tides = feature("stregone-magia-selvaggia-onde-di-caos");
-  assert.deepEqual(classFeatureEffectProjection(tides), {
-    kind: "condition",
-    conditionName: "Onde di Caos",
-    detail: tides.effectPlan.detail,
-    radiusMeters: null,
-    theme: tides.theme,
-    targetEffect: null,
-    targetEffects: [],
-    secondaryEffects: [],
-    membershipTargeting: null,
-  });
-
+  assert.equal(classFeatureEffectProjection(tides).kind,"none");
   const activation = planClassFeatureActivation({
     state: {
       resources: {
@@ -198,12 +187,7 @@ test("creates a manual reminder pill on the Sorcerer when Wild Magic tides are a
     "Stregone",
     STREGONE_WILD_MAGIC_LEVEL_1,
   );
-  assert.equal(reminders.length, 1);
-  assert.equal(reminders[0].targetId, "sorcerer-1");
-  assert.equal(reminders[0].condition, "Onde di Caos");
-  assert.deepEqual(reminders[0].expiry, { mode: "manual" });
-  assert.equal(reminders[0].manualRemoval, true);
-  assert.equal("mechanics" in reminders[0], false);
+  assert.deepEqual(reminders, []);
 });
 
 test("supports Sorcery Point formulas and the level-20 short-rest refresh", () => {

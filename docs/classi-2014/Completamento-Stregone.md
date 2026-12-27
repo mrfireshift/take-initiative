@@ -87,7 +87,11 @@ L’audit iniziale con `node scripts/audit-class2014.mjs stregone` segnala 35 ve
 | ST4d | Completato | Resilienza Draconica, CA alternativa e PF del token. |
 | ST4e | Completato | Ali di Drago, controllo del turno e congedo. |
 | ST4f | Completato | Presenza Draconica. |
-| ST5 | Aperto | Magia Selvaggia e tabella degli esiti. |
+| ST5a | Completato | Impulso, Onde di Caos e scelta del d100. |
+| ST5b | Completato | Incantesimi dell’Impulso e Metamagia. |
+| ST5c | Completato | Piegare la Fortuna. |
+| ST5d | Completato | Bombardamento Magico. |
+| ST5e e seguenti | Aperto | Esiti della tabella degli Impulsi. |
 | ST6 | Aperto | Anima Divina. |
 | ST7 | Aperto | Magia delle Ombre. |
 | ST8 | Aperto | Stregoneria della Tempesta. |
@@ -445,3 +449,31 @@ Al 14° la velocità di volo segue il passo attuale. L’attivazione e il conged
 Quando un nemico inizia il turno entro 18 m, il promemoria esistente chiede l’esito del TS Saggezza con CD su Carisma. Un fallimento applica una sola condizione legata all’aura anche se la creatura si allontana. Un successo blocca i successivi tiri per lo stesso Stregone. Il DM rimuove l’immunità dopo 24 ore di gioco.
 
 [Prove di attivazione, cambio di concentrazione, esiti e Annulla](../../test/sorcererPresence.test.js). 1.141 test mirati superati e due build riuscite. Confronto VTT con Stregone 18/Mago 2, Bardo 15/Guerriero 5 e Ladro 11/Mago 9. Prima 15/15. La prima verifica della modifica ha rilevato la lettura anticipata dello stato della capacità. Dopo la correzione 18/18, compresi la spesa dei punti, l’azione e un solo Spaventato dopo il tiro fisico fallito.
+
+## ST5a · Onde di Caos e innesco dell’Impulso
+
+[Magia Selvaggia, PHB 2014](https://dnd5e.wikidot.com/sorcerer:wild-magic). Il DM decide se chiedere il d20, una volta per turno dopo un incantesimo da Stregone di livello 1 o superiore. Con 1 si passa al d100. Al 14° il giocatore può confrontare i due risultati nella scheda e inserisce nella finestra dell’Impulso solo quello scelto. Nessun tiro automatico dopo un lancio da un’altra classe.
+
+Onde di Caos spende l’uso al momento del tiro fisico, senza creare una condizione permanente. Il recupero su tiro diretto richiesto dal DM è esplicito, solo a risorsa spesa. Si registra con l’esito e viene annullato insieme. Un recupero già avvenuto blocca la conferma superata. Resta il recupero al riposo lungo.
+
+[Prove di risorsa e cronologia](../../test/wildMagicSurgeIntegration.test.js). 1.184 test mirati superati e due build riuscite. VTT 15/15 prima e 22/22 dopo. Verificati d100 11 senza recupero e 41 con ripristino e Pianta in vaso, più le altre due schede multiclasse.
+
+## ST5b · Incantesimi dell’Impulso e Metamagia
+
+Il d100 apre il pannello esistente con l’origine del lancio. La [sessione](../../src/spellUnifiedPanelRoutingCore.js) lega l’esclusione della [Metamagia](../../src/metamagicCast.js) all’incantesimo generato dall’Impulso. Sono escluse anche le opzioni del talento e quelle al tiro dei danni. Un altro incantesimo, oppure un lancio ordinario senza slot, mantiene le opzioni a cui ha diritto.
+
+[Prove di selezione e di spesa](../../test/sorcererSaveMetamagic.test.js). 484 test mirati superati ed entrambe le build riuscite. VTT 15/15 prima e 15/15 dopo. Inserendo 07 nel d100, Palla di fuoco si apre al 3° livello senza slot. Prima offriva Rapido e Trasmutato, dopo non compare il menu. Invariate le schede multiclasse di controllo.
+
+## ST5c · Piegare la Fortuna
+
+Dal 6° livello da Stregone il [suggerimento di reazione](../../src/reactionCandidatesCore.js) compare per il tiro per colpire di un’altra creatura alleata o nemica, prima di registrare l’esito. Con un attacco di gruppo si distingue la singola vittima. Nessun limite di distanza prefissato. Il DM verifica la visibilità e sceglie se aggiungere o sottrarre il d4 fisico. Per le prove e i tiri salvezza al tavolo rimane il comando nella scheda e nella console.
+
+La reazione e due punti stregoneria si spendono e si annullano insieme. Il suggerimento sparisce dopo l’uso. Se il DM deve correggere la situazione può ancora autorizzare l’eccezione «Usa comunque» dalla console. L’eccezione riguarda solo la reazione già segnata. Restano i controlli su punti, incapacità e cecità senza vista cieca.
+
+[Prove di innesco, costo e annullamento](../../test/sorcererBendLuck.test.js). La verifica estesa ha identificato due prove dell’eccezione manuale. Dopo averla preservata sono passati 1.881 test mirati ed entrambe le build. VTT con Stregone 6/Mago 14 e altre due schede multiclasse. Attacco PG 11/11 prima e 16/16 dopo, azione del mostro 12/12 prima e 16/16 dopo.
+
+## ST5d · Bombardamento Magico
+
+Dal 18° da Stregone della Magia Selvaggia il giocatore può ritirare uno dei dadi che mostrano il massimo e aggiungerlo al totale, una volta per turno. I singoli dadi restano al tavolo. L’indicazione compare accanto al danno nel pannello incantesimi e fra le note dell’attacco con incantesimo, senza campi supplementari. Il limite viene gestito al tavolo come per Aggressore Selvaggio.
+
+[Prove di livello, multiclasse, dadi e totale](../../test/sorcererBombardment.test.js). 1.625 test mirati superati e due build riuscite. VTT 22/22 prima e 23/23 dopo. Provati Morsa del Gelo, Trasmutato, resistenza, anteprima, spesa e Annulla con Stregone 18/Mago 2, oltre alle due schede di controllo.

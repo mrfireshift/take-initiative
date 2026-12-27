@@ -1,3 +1,5 @@
+import { BOMBARDMENT_NOTE } from "./sorcererOptions.js";
+import { hasBombardment } from "./sorcererBombardment.js";
 import { bondHint } from "./clericPeace.js";
 import { preySaveNote } from "./rangerSlayerDefense.js";
 // The turn's actions that are not an attack (docs/STUDIO_AZIONI_DI_TURNO.md, decisions D1, D3–D7, D11, D12): Dash,
@@ -514,6 +516,8 @@ function featAttackNotes({ attack, targetItem, sourceItem }) {
   if (sourceItem && hasActiveCondition(sourceItem, SLASHER_CRITICAL_CONDITION)) notes.push("Bisturi da Battaglia: svantaggio all'attacco.");
   const feats = new Set(sanitizeFeats(sourceItem?.metadata?.[META_KEY]?.initiativeCard?.[FEATS_FIELD]).map((entry) => entry.id));
   const weapon = !attack.cantrip && !attack.spell;
+  if (!weapon && attack.components?.some(c=>/\d+d\d+/i.test(c.formula)) &&
+      hasBombardment(sourceItem?.metadata?.[META_KEY]?.initiativeCard)) notes.push(BOMBARDMENT_NOTE);
   if (weapon && attack.range === "melee" && feats.has("aggressore-selvaggio")) {
     notes.push("Aggressore Selvaggio: una volta per turno puoi ritirare i dadi dell'arma e tenere il totale che preferisci.");
   }

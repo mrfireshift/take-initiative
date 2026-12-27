@@ -19,6 +19,9 @@ const metamagicText={
   preciso:"Per 1 punto scegli fino a un numero di creature pari al modificatore di Carisma (minimo una). Superano automaticamente il tiro salvezza contro l’incantesimo. Si applicano gli eventuali effetti del successo.",
   raddoppiato:"Se al livello usato l’incantesimo può bersagliare una sola creatura e non ha gittata personale, puoi scegliere una seconda creatura entro gittata. Spendi tanti punti quanti i livelli dell’incantesimo, oppure 1 per un trucchetto.",
 };
+export const BOMBARDMENT="stregone-magia-selvaggia-bombardamento-magico";
+export const BOMBARDMENT_NOTE="Un dado al massimo? Ritiralo e somma il risultato una volta per turno.";
+export const BEND_LUCK="stregone-magia-selvaggia-piegare-la-fortuna";
 export const DRAGON_PRESENCE="stregone-discendenza-draconica-presenza-draconica";
 export const DRAGON_WINGS="stregone-discendenza-draconica-ali-di-drago";
 export const RESILIENCE="stregone-discendenza-draconica-resilienza-draconica";
@@ -36,6 +39,16 @@ export function draconicElement(ids) {
   return matching.length===1 ? matching[0] : "";
 }
 export function sorcererFeature(feature) {
+  if (feature.id===BOMBARDMENT) return {...feature,
+    description:"Una volta per turno, se uno o più dadi di danno di un incantesimo mostrano il massimo, puoi ritirarne uno e aggiungere il nuovo risultato ai danni."};
+  if (feature.id===BEND_LUCK) return {...feature,
+    description:"Dopo il tiro di un’altra creatura visibile e prima dell’esito, spendi la reazione e 2 punti stregoneria. Aggiungi o sottrai 1d4 al tiro per colpire, alla prova o al tiro salvezza."};
+  if (feature.id==="stregone-magia-selvaggia-onde-di-caos") return {...feature,effectPlan:{kind:"none"},
+    description:"Ottieni vantaggio a un tiro per colpire, prova di caratteristica o tiro salvezza. Recuperi l’uso al riposo lungo o se il DM ti fa tirare direttamente sulla tabella dopo un incantesimo da Stregone di almeno 1° livello."};
+  if (feature.id==="stregone-magia-selvaggia-impulso-di-magia-selvaggia") return {...feature,
+    description:"Una volta per turno, subito dopo un incantesimo da Stregone di almeno 1° livello, il DM può chiederti un d20. Con 1 tira sulla tabella. Gli incantesimi dell’Impulso durano per intero senza concentrazione e non ammettono Metamagia."};
+  if (feature.id==="stregone-magia-selvaggia-caos-controllato") return {...feature,
+    description:"Quando tiri sulla tabella degli Impulsi puoi tirare due volte e scegliere quale risultato usare."};
   if (feature.id===DRAGON_PRESENCE) {
     // The failed save persists outside the circle. Membership alone never applies a condition.
     const presence=plan=>({...plan,membershipTargeting:plan.targetEffect.targeting,targetEffect:null});

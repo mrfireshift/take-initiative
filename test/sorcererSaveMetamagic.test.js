@@ -6,6 +6,9 @@ import { buildSpellUnifiedPanelContract } from "../src/spellUnifiedPanelCore.js"
 import { metamagicOffers, metamagicSpend } from "../src/metamagicCast.js";
 import { castSaveAvailable, reconcileSavePicks, PHYSICAL_SAVE } from "../src/metamagicSaves.js";
 
+import {routeSpellUnifiedPanelOpenRequest,buildSpellUnifiedPanelRouteQuery} from "../src/spellUnifiedPanelRoutingCore.js";
+import {createSpellPanelSession} from "../src/spellUnifiedPanelCore.js";
+
 const pool = "stregone-punti-stregoneria", adept = "talento-adepto-di-metamagia-punti-usi";
 function caster(cha = 2, current = 4, feat = false, option = "preciso") {
   const initiativeCard = {
@@ -23,6 +26,27 @@ const offer = (person, id="fireball", session={}) =>
   metamagicOffers(person,getSpellDefinition(id),{},session,targets(id));
 const spell = getSpellDefinition("fireball");
 const session = {casterId:"a",spellId:"fireball",targetIds:["b","c","d"],outcomes:{b:"failed",c:"passed"}};
+
+test("ST5b · un incantesimo dell’Impulso esclude Metamagia di classe e talento, anche sui danni",()=>{
+  const launch=(origin)=>{
+    const query=buildSpellUnifiedPanelRouteQuery({sourceId:"a",casterId:"a",spellId:"fireball",slotLevel:3,slotSource:"none",withoutConcentration:true,origin});
+    const route=routeSpellUnifiedPanelOpenRequest(Object.fromEntries(query));
+    return createSpellPanelSession({contract:route.contract,...route.session});
+  };
+  const wild=launch("wild-magic-surge"),free=launch("quick-action");
+  for (const feat of [false,true]) {
+    const actor=caster(3,5,feat);
+    const [normal]=offer(actor,"fireball",free);
+    assert.ok(normal);
+    assert.deepEqual(offer(actor,"fireball",wild),[]);
+    assert.throws(()=>metamagicSpend(actor,spell,{},wild,normal.value,"pay",targets("fireball")),/non più disponibile/);
+    assert.equal(offer(actor,"shatter",wild).length,1);
+    const empowered=caster(3,5,feat,"potenziato");
+    const roll=cast=>metamagicOffers(empowered,spell,{},cast,{rollOption:"stregone-metamagia-incantesimo-potenziato"});
+    assert.equal(roll(free).length,1);
+    assert.deepEqual(roll(wild),[]);
+  }
+});
 
 test("ST3f · Preciso richiede un TS al lancio e un punto della fonte scelta", () => {
   for (const id of ["fireball","shatter","xanathar-morsa-del-gelo"]) assert.equal(offer(caster(),id).length,1,id);

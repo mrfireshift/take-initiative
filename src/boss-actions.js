@@ -983,9 +983,9 @@ export function bootBossActions(documentRef=document, overrides={}) {
     reactionsBusy=true;renderBossTargetReactions();
     try {
       const {activateClassFeature}=await import("./classFeatureRuntime.js");
-      const rollReaction=["war-blessing","cosmic-omen"].includes(candidate.reactionId);
+      const rollReaction=["war-blessing","cosmic-omen","bend-luck"].includes(candidate.reactionId);
       if (rollReaction && (!draft || sourceId!==candidate.targetIds[0] ||
-          (attackGroup() ? candidate.reactionId!=="cosmic-omen" || !draft.targetIds.includes(candidate.protectedId) || draft.outcomes[candidate.protectedId]
+          (attackGroup() ? !["cosmic-omen","bend-luck"].includes(candidate.reactionId) || !draft.targetIds.includes(candidate.protectedId) || draft.outcomes[candidate.protectedId]
             : outcomeChoice() || draft.targetId!==candidate.protectedId)))
         throw new Error("Attacco cambiato o esito già noto.");
       await activateClassFeature({sourceId:candidate.reactorId,featureId:candidate.featureId,

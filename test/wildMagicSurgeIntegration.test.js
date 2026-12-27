@@ -106,6 +106,19 @@ test.beforeEach(async () => {
 });
 test.after(() => { effects.unmountEffectsMutationCoordinatorService(); historyOwner.unmountHistoryOwner(); });
 
+test("ST5a · un Impulso ordinario non recupera Onde e una conferma superata non duplica l’esito", async () => {
+  const ordinary=planWildMagicSurgeAction(row("11-12"),{sorcererId:"sor"});
+  await applyWildMagicSurgePlan(ordinary,{sorcererId:"sor",row:row("11-12"),roll:"12"});
+  assert.equal(tides(),0);
+  const request={sorcererId:"sor",row:row("11-12"),roll:"11",recoverTides:true};
+  await applyWildMagicSurgePlan(ordinary,request);
+  assert.equal(tides(),1);
+  const plant=planWildMagicSurgeAction(row("41-42"),{sorcererId:"sor"});
+  await assert.rejects(applyWildMagicSurgePlan(plant,{...request,row:row("41-42"),roll:"41"}),/già disponibili/);
+  assert.deepEqual(pills("sor"),[]);
+  assert.equal((await history.getHistoryEntries()).length,1);
+});
+
 test("one surge, one History entry named after it: the pill, Incapacitato and Onde di Caos; one Undo takes it all back", async () => {
   const plan = planWildMagicSurgeAction(row("41-42"), { sorcererId: "sor", sorcererName: "Zefiro" });
   const result = await applyWildMagicSurgePlan(plan, { sorcererId: "sor", sorcererName: "Zefiro", recoverTides: true, row: row("41-42"), roll: "42" });

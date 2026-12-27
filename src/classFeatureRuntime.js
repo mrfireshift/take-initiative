@@ -61,7 +61,7 @@ import { wildfireOrderPlan, dancingOrderPlan, classActionTurn, arcaneChargeTurn,
 import { KI_POOL } from "./monkCore.js";
 import { PANACHE, panacheContest, panacheChoice } from "./roguePanache.js";
 import { SOUL_POWER, SOUL_DICE, SOUL_RECOVER, KNACK, psiBoost, PSYCHIC_WHISPERS, VEIL, soulPowerUse, PSI_TELEPORT, psychicDestination } from "./soulknife.js";
-import { DRAGON_WINGS, DRAGON_PRESENCE } from "./sorcererOptions.js";
+import { BEND_LUCK, DRAGON_WINGS, DRAGON_PRESENCE } from "./sorcererOptions.js";
 import { GHOST_WALK, ghostPayment, COMPANION, TRINKETS, soulTrinkets, updateTrinkets } from "./phantom.js";
 import { ELEGANT, EYE } from "./rogueOptions.js";
 import { STUDY, studyContest, replaceStudy } from "./rogueInquisitive.js";
@@ -4871,6 +4871,17 @@ export async function activateClassFeature({
       title:"Confermi i requisiti del bersaglio?",subject:check.subject,action:"Anima",current:()=>isCurrentSceneEpoch(originEpoch)}))
       throw new Error("Infestazione annullata.");
     animateCorpse(instancesByTarget[target.id]?.find(i=>i.effectId===INFEST),target,await OBR.scene.items.getItems());
+  }
+  if (feature.id===BEND_LUCK) {
+    const {bendLuckBlocker}=await import("./reactionCandidatesCore.js");
+    const confirmed=mode==="confirmed-reaction";
+    const blocker=bendLuckBlocker(currentById.get(sourceId),confirmed);
+    if (blocker || !spendReaction || (reaction.alreadyUsed && !confirmed)) throw new Error(blocker || "Serve una reazione disponibile.");
+    if (mode==="attack-roll") {
+      const [attacker]=targetIds?.length===1 ? await OBR.scene.items.getItems(targetIds) : [];
+      if (attacker?.layer!=="CHARACTER" || attacker.attachedTo || attacker.id===sourceId)
+        throw new Error("Deve tirare un’altra creatura visibile.");
+    }
   }
   if (feature.id===COSMIC_OMEN) {
     const [{creatureCanReact},{canSeeForDodge}]=await Promise.all([

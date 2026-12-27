@@ -1981,6 +1981,7 @@ test("a feature used with a reaction: the console warns when it is already used,
   assert.match(f.$("pc-attack-status").textContent, /annullata, reazione già usata/);
   await f.$("pc-attack-launch-button").click(); await tick();
   assert.equal(calls.length, 1, "confirmed: the feature runs, the reaction stays marked once");
+  assert.equal(calls[0].mode,"confirmed-reaction");
   assert.doesNotMatch(f.$("pc-attack-status").textContent, /Reazione segnata/);
 });
 

@@ -220,7 +220,7 @@ test("ARCH-A: Onde di Caos registra l'after canonico e l'Undo immediato riesce",
     value: currentBeforeUndo.classFeatureState,
   });
   assert.equal(currentBeforeUndo.classFeatureState.resources[TIDES_POOL_ID].current, 0);
-  assert.equal(currentBeforeUndo.conditions.instances.length, 1);
+  assert.equal(currentBeforeUndo.conditions?.instances?.length || 0, 0);
 
   const undone = await history.undoHistoryThrough(entry.id, { sceneEpoch: currentSceneEpoch() });
   assert.equal(undone[0]?.id, entry.id);
@@ -285,7 +285,9 @@ test("a feature used with a reaction marks the reaction in its own command: one 
   assert.equal(reactionNames().length, 1);
   assert.equal(reactionNames()[0].expiry?.mode, "turn-start", "back at the start of the sorcerer's next turn");
 
-  const again = await classFeatureRuntime.activateClassFeature({ sourceId: "sorcerer", featureId: BEND_LUCK_ID });
+  await assert.rejects(classFeatureRuntime.activateClassFeature({ sourceId: "sorcerer", featureId: BEND_LUCK_ID }), /reazione/i);
+  assert.equal(currentToken().metadata[META_KEY].classFeatureState.resources[SORCERY_POINTS_ID].current, 4);
+  const again = await classFeatureRuntime.activateClassFeature({ sourceId: "sorcerer", featureId: BEND_LUCK_ID, mode: "confirmed-reaction" });
   assert.deepEqual(again.reaction, { spent: false, alreadyUsed: true });
   assert.equal(reactionNames().length, 1, "never marked twice");
 

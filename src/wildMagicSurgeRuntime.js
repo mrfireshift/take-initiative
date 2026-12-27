@@ -44,6 +44,10 @@ async function appliedAtNow() {
 // Onde di Caos spent: the surge the DM asked for gives its use back.
 export async function wildMagicTidesSpent(sorcererId) {
   const [item] = await OBR.scene.items.getItems([sorcererId]);
+  return hasSpentTides(item);
+}
+
+function hasSpentTides(item) {
   const current = getClassFeatureState(item)?.resources?.[WILD_MAGIC_TIDES_POOL_ID]?.current;
   return current !== null && current !== undefined && Number(current) <= 0;
 }
@@ -141,6 +145,7 @@ export async function applyWildMagicSurgePlan(plan, {
   const sceneEpoch = currentSceneEpoch();
   const [item] = await OBR.scene.items.getItems([sorcererId]);
   if (!item) throw new Error("Stregone non trovato.");
+  if (recoverTides && !hasSpentTides(item)) throw new Error("Onde di Caos già disponibili. Verifica il recupero prima di applicare l’esito.");
   const appliedAt = await appliedAtNow();
   const operations = [];
   const targetIds = new Set([sorcererId]);
