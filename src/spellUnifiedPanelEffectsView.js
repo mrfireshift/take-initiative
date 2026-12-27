@@ -3,6 +3,7 @@ import {
   createField,
   createNode,
 } from "./spellUnifiedPanelDom.js";
+import { rollMetamagicControl } from "./metamagicControl.js";
 import { spellColorFor } from "./spellColorCore.js";
 import { renderSharedHpControls } from "./sharedHpControls.js";
 
@@ -596,7 +597,7 @@ export function renderReviewFooter(documentRef, model, callbacks = {}) {
         ariaLabel:option.label+" · "+title, attributes:{"data-empowered":"",title},
       });
       button.addEventListener("click", () => callbacks.onEmpowered?.(option.value));
-      effectInputs.append(button);
+      effectInputs.append(rollMetamagicControl(documentRef,button,option));
     }
     footer.append(effectInputs);
   }

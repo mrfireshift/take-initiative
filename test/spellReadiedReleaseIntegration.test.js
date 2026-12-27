@@ -176,7 +176,7 @@ async function hold(spellId, slotLevel) {
 
 // The release, as the panel sends it: the route of the ⚡ or of the card's menu, the session it opens, the area command,
 // and what prepareReadiedRelease adds (the reaction, the hold's concentration broken by its instance).
-async function release(holdId, { status = "applied" } = {}) {
+async function release(holdId, { status = "applied", rolls = null } = {}) {
   const route = routeSpellUnifiedPanelOpenRequest({ spellId: "fireball", casterId: "maga", phase: "resolve", parentInstanceId: holdId, slotLevel: 3 });
   const session = createSpellPanelSession({ contract: route.contract, ...route.session });
   assert.deepEqual([session.phase, session.activeConcentration, session.readiedRelease], ["cast", null, { instanceId: holdId }]);
@@ -205,7 +205,9 @@ async function release(holdId, { status = "applied" } = {}) {
     syncHPVisuals: async () => {},
     emitFireballVisual: async () => {},
     withItemMetaHistory: history.withItemMetaHistory,
+    ...(rolls ? {elderCast:rolls} : {}),
     extraOperations: [
+      ...(rolls ? [rolls.pointCost] : []),
       ...reaction.operations,
       { type: "concentration:break", casterIds: ["maga"], reference: holdId, reason: "readied-release" },
     ],
@@ -214,6 +216,37 @@ async function release(holdId, { status = "applied" } = {}) {
   await converge();
   return result;
 }
+
+test("ST3l7 · il rilascio spende Potenziato e la reazione nello stesso comando",async()=>{
+  const {metamagicOffers,addRollMetamagic,EMPOWERED}=await import("../src/metamagicCast.js");
+  const pool="stregone-punti-stregoneria";
+  const initiativeCard={characterBuild:[{classId:"stregone",level:5}],classFeaturesConfigured:true,
+    enabledClassFeatureIds:["stregone-metamagia","stregone-fonte-di-magia",EMPOWERED]};
+  await resetScene([token("maga",30,{attitude:"pc",initiativeCard,
+    classFeatureState:{resources:{[pool]:{current:2}}}}),token("goblin",40)]);
+  const holdId=await hold("fireball",3);
+  const route=routeSpellUnifiedPanelOpenRequest({spellId:"fireball",casterId:"maga",phase:"resolve",parentInstanceId:holdId,slotLevel:3});
+  const session=createSpellPanelSession({contract:route.contract,...route.session});
+  const spell=getSpellDefinition("fireball"),turn=sceneState.metadata[STATE_KEY];
+  const caster=()=>sceneState.items.find(item=>item.id==="maga");
+  const offers=next=>metamagicOffers(caster(),spell,turn,next,{rollOption:EMPOWERED});
+  assert.equal(offers({...session,readiedRelease:{instanceId:"expired"}}).length,0);
+  assert.equal(offers({...session,slotLevel:4}).length,0);
+  const [offer]=offers(session);
+  assert.ok(offer,JSON.stringify([session.slotLevel,meta("maga")[SPELLS_KEY]]));
+  const rolls=addRollMetamagic(null,caster(),spell,turn,session,offer.value,"release",EMPOWERED);
+  await release(holdId,{rolls});
+  assert.equal(meta("maga").classFeatureState.resources[pool].current,1);
+  assert.deepEqual(pills("maga"),["Reazione usata"]);
+  assert.equal(meta("goblin").hp,16);
+  assert.equal(offers(session).length,0);
+  const entries=await history.getHistoryEntries();
+  await history.undoHistoryThrough(entries.at(-1).id,{sceneEpoch:currentSceneEpoch()});
+  assert.equal(meta("maga").classFeatureState.resources[pool].current,2);
+  assert.equal(meta("goblin").hp,40);
+  assert.deepEqual(pills("maga"),["Azione preparata"]);
+  assert.equal(offers(session).length,1);
+});
 
 test("Fireball readied, then released: its damage, the reaction, the hold gone in one command; Undo gives the hold back", async () => {
   await resetScene([token("maga", 30, { attitude: "pc" }), token("goblin", 40, { attitude: "enemy" })]);

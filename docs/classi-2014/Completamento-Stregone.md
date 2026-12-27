@@ -73,7 +73,13 @@ L’audit iniziale con `node scripts/audit-class2014.mjs stregone` segnala 35 ve
 | ST3i13 | Completato | Contagio e verifica dei criteri per Raddoppiato. |
 | ST3j | Completato | Incantesimo Mirato sui tiri per colpire del pannello di lancio. |
 | ST3k | Completato | Incantesimo Potenziato nel pannello di lancio. |
-| ST3l e seguenti | Aperto | Verifica delle console, incluse le azioni successive al lancio. |
+| ST3l | Completato | Potenziato sui danni successivi a bersaglio singolo o collegato. |
+| ST3l2 | Completato | Mirato e Potenziato sugli attacchi delle azioni successive al lancio. |
+| ST3l3 | Completato | Potenziato sul danno ad area delle azioni successive al lancio. |
+| ST3l4 | Completato | Potenziato sul colpo di una punizione preparata. |
+| ST3l5 | Completato | Potenziato sui danni ricorrenti nei promemoria di turno. |
+| ST3l6 | Completato | Potenziato alla detonazione di Palla di Fuoco Ritardata. |
+| ST3l7 | Completato | Rilascio di un incantesimo preparato e danni delle aree differite. |
 | ST4 | Aperto | Discendenza Draconica. |
 | ST5 | Aperto | Magia Selvaggia e tabella degli esiti. |
 | ST6 | Aperto | Anima Divina. |
@@ -343,3 +349,51 @@ La [regola del 2014](https://www.dndbeyond.com/sources/dnd/basic-rules-2014/clas
 Il comando compare quando si tirano danni. Distingue la metà con un TS riuscito, il mancato di Freccia Acida, i raggi dannosi di Spruzzo Prismatico e i dardi assegnati. Si combina con Mirato e con la scelta iniziale. Il controllo finale riunisce le spese della stessa riserva e distingue i punti di Adepto. Un lancio impedito prima dei tiri esclude il costo dei ritiri.
 
 [Prove](../../test/sorcererQuickened.test.js) incluse nei 2.291 test mirati superati. Una prova saltata per assenza dei testi privati. Riuscite entrambe le build. VTT 32/32 prima e 36/36 dopo. Su Dardo Tracciante Raddoppiato con Mirato e Potenziato, Clara subisce 9 danni e Bruno 8 da critico. Verificati reazione, slot, quattro punti e Annulla.
+
+## ST3l · Potenziato dopo il lancio
+
+Nella console di un incantesimo attivo il tiro di danno singolo, anche su due bersagli collegati, può usare Potenziato solo se non è già stato usato su quel lancio. La scelta è accanto al totale. Invocare un’altra volta Dardo Stregato non costa un altro slot. Si applica il limite di un uso della stessa opzione per lancio indicato nel [Sage Advice Compendium](https://www.dndbeyond.com/sources/dnd/sac/sage-advice-compendium).
+
+La spesa distingue classe e talento e resta nella stessa voce di cronologia dei danni. Il contesto del lancio conserva l’uso di Mirato e Potenziato per le azioni successive. Una finestra aperta in precedenza non può ripetere una spesa già registrata o ricreare una concentrazione terminata.
+
+[Prove di regressione](../../test/sorcererTwinnedAttacks.test.js) comprese nei 2.293 test mirati superati, uno saltato per assenza dei testi privati. Entrambe le build riuscite. VTT 37/37 prima e 40/40 dopo. Al secondo turno Dardo Stregato infligge 3 danni a Clara resistente e 6 a Bruno. Annulla riporta entrambi ai PF del primo turno, restituisce il punto e riabilita Potenziato senza restituire lo slot o spezzare la concentrazione.
+
+## ST3l2 · Attacchi successivi al lancio
+
+La console degli incantesimi attivi propone Mirato sul mancato e Potenziato quando si tirano danni. Per Lama del Disastro la scelta del nuovo tiro distingue i due attacchi anche sullo stesso bersaglio. Un cambio di bersaglio invalida il nuovo tiro. Un solo Potenziato copre il totale dei dadi consentiti dal Carisma. Le spese si sommano tenendo separate le riserve di classe e talento.
+
+La riduzione degli usi di Corona di Stelle conserva la Metamagia già usata. L’aggiornamento riguarda solo l’istanza in corso. Il consumo di punti e il danno sono annullabili insieme.
+
+[Prove di regressione](../../test/sorcererTwinnedAttacks.test.js) incluse nei 2.295 test mirati superati, uno saltato per assenza dei testi privati. Entrambe le build riuscite. VTT 19/19 prima e 20/20 dopo. Con Arma Spirituale, Bruno manca Clara, usa Mirato, la colpisce e sceglie Potenziato. La conferma spende tre punti. Ai cinque danni si aggiungono una sola volta i sette di Ira dell’Ordine, portando Clara da 18 a 6 PF.
+
+## ST3l3 · Danno ad area degli incantesimi attivi
+
+La scelta di Potenziato dipende dagli esiti dei bersagli ancora inclusi nell’area. Un tiro salvezza riuscito può lasciare metà danno. I bersagli immuni da soli non richiedono il tiro. Il colpo di Freccia Folgorante e lo scoppio condividono un solo uso, anche quando il colpo manca e il bersaglio prende metà danno. Mirato riguarda gli attacchi con incantesimo e resta escluso dal tiro dell’arma.
+
+[Prove di regressione](../../test/sorcererTwinnedAttacks.test.js) con Invocare il Fulmine e Freccia Folgorante incluse nei 2.296 test mirati superati, uno saltato per assenza dei testi privati. Entrambe le build riuscite. VTT 29/29 prima e 30/30 dopo. Con Freccia Folgorante trasmutata in fuoco, un solo punto per Potenziato copre il danno su Bruno e lo scoppio su Clara. Annulla ripristina i PF e il punto di Potenziato. Restano spesi lo slot e il punto per Trasmutato alla preparazione.
+
+## ST3l4 · Punizioni preparate
+
+Il comando Potenziato compare insieme al danno del colpo preparato. La scelta riguarda i dadi aggiuntivi della punizione. Il tiro dell’arma resta al tavolo. La spesa verifica l’istanza in preparazione, la scheda, il turno e i punti disponibili. Se il colpo manca, la preparazione rimane. Se cambia il turno o è già stato risolto lo stesso colpo, la vecchia finestra non può addebitare il punto.
+
+[Prove di regressione](../../test/sorcererQuickened.test.js) incluse nei 2.297 test mirati superati. Una prova saltata per assenza dei testi privati. Entrambe le build riuscite. VTT 30/30 prima e 31/31 dopo. Punizione Incandescente al 3° livello viene trasmutata in freddo alla preparazione. Il colpo usa Potenziato una volta e Bruno passa da 18 a 8 PF. Al turno di Bruno il TS fallito infligge altri 6 danni da freddo senza costi ulteriori. Annulla sul colpo restituisce il punto e riapre la preparazione mantenendo Trasmutato.
+
+## ST3l5 · Danni ricorrenti
+
+Per un promemoria che richiede dadi di danno il comando Potenziato usa l’incantesimo di origine, risalendo dal singolo effetto o dalla zona. Il punto è dell’incantatore. La scelta vale soltanto per un lancio ancora presente che non abbia già usato Potenziato. Una cura, un danno fisso o un effetto senza il suo incantesimo non richiedono il comando. Se il tiro salvezza o Elusione elimina il tiro di danno, non si spende nulla.
+
+[Prove di regressione](../../test/sorcererQuickened.test.js) incluse nei 2.319 test mirati superati. Una prova saltata per assenza dei testi privati. Riuscite entrambe le build. VTT 31/31 prima e 33/33 dopo. Il giocatore tiene il punto al colpo di Punizione Incandescente e lo usa solo al turno di Bruno. Il TS fallito porta il bersaglio da 8 a 2 PF. Annulla riporta Bruno a 8 e restituisce il punto mantenendo gli effetti del colpo.
+
+Il [controllo degli avvisi di turno](../../test/spellAreaIndex.test.js) ha rilevato un caricamento anticipato del catalogo degli incantesimi. La verifica iniziale legge soltanto il tipo di danno, il riferimento al lancio e le capacità dell’incantatore. Le regole di Metamagia si caricano su richiesta quando servono. La prova mirata comprende 122 verifiche superate.
+
+## ST3l6 · Detonazione di Palla di Fuoco Ritardata
+
+La perla calcola i bersagli presenti al momento dello scoppio. Se non ci sono bersagli o se tutti evitano il danno grazie a Elusione, non chiede Potenziato. La conferma verifica il lancio ancora presente, il turno e la riserva corretta. La spesa segue la risoluzione dell’area e la fine della concentrazione.
+
+[Prove di regressione](../../test/sorcererQuickened.test.js) incluse nei 2.320 test mirati superati. Una prova saltata per assenza dei testi privati. Entrambe le build riuscite. VTT 29/29 prima e 30/30 dopo. La perla trasmutata in freddo detona su Clara. Elusione riduce da 10 a 5 il danno del TS fallito. Si spende un punto per Potenziato. Annulla ripristina i PF e quel punto mantenendo spesi lo slot di 7° e il punto di Trasmutato.
+
+## ST3l7 · Rilascio e globo trattenuto
+
+Al rilascio, solo Mirato e Potenziato si applicano al tiro fisico del momento. Il controllo comprende l’identificativo della preparazione e lo slot originario. Le scelte di slot e di spesa restano nascoste per un lancio già pagato. Un vecchio pannello non può consumare punti per una nuova preparazione dello stesso incantesimo.
+
+[Integrazione di Palla di Fuoco](../../test/spellReadiedReleaseIntegration.test.js) con preparazione, reazione e un punto. Annulla ripristina la reazione, i PF, il punto e la preparazione. 2.364 test mirati superati. Una prova saltata per assenza dei testi privati. Riuscite entrambe le build. VTT 28/28 prima e 29/29 dopo. Sfera Congelante trattenuta e trasmutata in fuoco resta al 6° e tira 10d6. Clara passa da 18 a 8 PF. Annulla ripristina il globo e il punto di Potenziato. Restano spesi lo slot e il punto per Trasmutato.

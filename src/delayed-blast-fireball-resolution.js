@@ -1,8 +1,10 @@
 import OBR from "@owlbear-rodeo/sdk";
 import { ID } from "./constants.js";
+import { rollMetamagicControl } from "./metamagicControl.js";
 import { delayedBlastFireballDamageType } from "./delayedBlastFireballRules.js";
 import { damageTypeLabel } from "./damageTypes.js";
 import {
+  detonationEmpoweredOffers,
   executeDelayedBlastFireballTerminalResolution,
   getDelayedBlastFireballTerminalContext,
 } from "./delayedBlastFireballResolutionCore.js";
@@ -34,6 +36,7 @@ const payload = (() => {
 const META_KEY = `${ID}/meta`;
 const $ = (id) => document.getElementById(id);
 let context = null;
+let rollState=null,empoweredChoice="";
 let outcomes = {};
 const ignoredDefenses = new Map();
 let busy = false;
@@ -154,6 +157,34 @@ function renderDamageDefenseChips(ids, itemsById, roll) {
   $("damageDefenses").hidden = !chips.length;
 }
 
+function renderEmpowered() {
+  const offers=detonationEmpoweredOffers(context,outcomes,rollState);
+  if (!offers.some(option=>option.value===empoweredChoice)) empoweredChoice="";
+  let row=$("empowered");
+  if (!offers.length) { row?.remove(); return; }
+  if (!row) {
+    row=document.createElement("div");
+    row.id="empowered";
+    row.className="segmented";
+    $("damageField").after(row);
+  }
+  row.replaceChildren(...offers.map(option=>{
+    const button=document.createElement("button");
+    button.type="button";
+    button.dataset.activeEmpowered="";
+    button.textContent=option.label;
+    button.title="Ritira fino a "+option.limit+(option.limit===1?" dado":" dadi")+" di danno e usa il nuovo totale.";
+    button.setAttribute("aria-pressed",String(option.value===empoweredChoice));
+    button.disabled=busy;
+    button.onclick=()=>{
+      empoweredChoice=option.value===empoweredChoice?"":option.value;
+      renderEmpowered();
+      $("damage").focus();
+    };
+    return rollMetamagicControl(document,button,option);
+  }));
+}
+
 function render() {
   const targetRoot = $("targets");
   if (!targetRoot) return;
@@ -199,6 +230,7 @@ function render() {
   const type = damageTypeLabel(delayedBlastFireballDamageType(context));
   $("damageLabel").replaceChildren(type[0].toUpperCase() + type.slice(1), dice);
   $("damageField").hidden = !ids.length;
+  renderEmpowered();
   $("bulkOutcomes").hidden = !ids.length;
   // Empty until the GM writes the roll; with nobody in the radius there is nothing to write.
   const written = $("damage").value;
@@ -233,6 +265,8 @@ async function loadContext() {
       $("apply").disabled = true;
       return;
     }
+    const metadata=await OBR.scene.getMetadata().catch(()=>null);
+    rollState=metadata ? metadata[ID+"/state"] || {} : null;
     const activeIds = new Set(uniqueIds(context.targetIds));
     outcomes = Object.fromEntries(Object.entries(outcomes)
       .filter(([id]) => activeIds.has(id)));
@@ -255,6 +289,7 @@ async function apply() {
   setStatus("Detonazione in corso…");
   try {
     const result = await executeDelayedBlastFireballTerminalResolution({
+      empoweredChoice,
       casterId: payload.casterId,
       instanceId: payload.instanceId,
       pendingTermination: payload.pendingTermination,

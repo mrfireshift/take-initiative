@@ -1,6 +1,7 @@
 import { emissaryReturn } from "./emissaryDamage.js";
 import OBR from "@owlbear-rodeo/sdk";
 import { ID } from "./constants.js";
+import { activeDamageRoll, activeRollOffers, EMPOWERED, SEEKING, addRollMetamagic } from "./metamagicCast.js";
 import { takesDeathSaveDamage } from "./deathSaveCore.js";
 import { resolveSharedHpGroup } from "./sharedHpCore.js";
 import { createSpellInstanceId } from "./spells.js";
@@ -1472,6 +1473,8 @@ async function executeTelekinesisContestResolution({
 }
 
 export async function executeSpellActiveResolution({
+  empoweredChoice = "",
+  seekingChoice = null,
   askFoe = null,
   askOrderWrath = null,
   payload = null,
@@ -1645,6 +1648,34 @@ export async function executeSpellActiveResolution({
   const resolutionDamageByTarget = new Map();
   const resolutionHealingByTarget = new Map();
   const action = activeResolutionAction(payload);
+  let rollPayment=null;
+  if (empoweredChoice || seekingChoice) {
+    const caster=sharedHpSceneItems.find(item=>item.id===payload.casterId);
+    const turn=(await OBR.scene.getMetadata())[STATE_KEY] || {};
+    const rows=attackEntries.length ? attackEntries : [{targetId:ids[0],attackOutcome}];
+    const spend=(choice,option,field)=>{
+      if (!activeRollOffers(caster,turn,payload,option).some(o=>o.value===choice))
+        throw new Error((option===EMPOWERED?"Incantesimo Potenziato":"Incantesimo Mirato")+" non più disponibile per questo lancio.");
+      rollPayment=addRollMetamagic(rollPayment,caster,{id:payload.spellId},turn,{slotLevel:payload.slotLevel},
+        choice,commandId,option);
+      operations.push({type:"spell:use-roll-metamagic",casterId:caster.id,instanceId:payload.instanceId,
+        spellId:payload.spellId,field});
+    };
+    if (seekingChoice) {
+      const row=rows[seekingChoice.index];
+      if (payload.action.resolutionKind!=="single-attack" || !row?.targetId ||
+          row.targetId!==seekingChoice.targetId || !["hit","miss","critical"].includes(row.attackOutcome))
+        throw new Error("Verifica il bersaglio di Incantesimo Mirato.");
+      spend(seekingChoice.value,SEEKING,"seekingSpell");
+    }
+    if (empoweredChoice) {
+      const selected=Object.fromEntries(ids.map(id=>[id,outcomes[id]]));
+      if (!activeDamageRoll(payload,selected,rows,directHitEntry)) throw new Error("Manca il danno per Incantesimo Potenziato.");
+      spend(empoweredChoice,EMPOWERED,"empoweredSpell");
+    }
+    operations.push(rollPayment.pointCost);
+    if (rollPayment.rollCost) operations.push(rollPayment.rollCost);
+  }
   let foe=null,foeTurnPatch=null;
   let staticZoneShortening = null;
   if (!prismaticWallResolution && action?.shortenStaticZone && payload?.zoneItemId) {
@@ -2481,6 +2512,7 @@ export async function executeSpellActiveResolution({
         : undefined,
     }),
   };
+  if (rollPayment) metadataPatches.push(rollPayment.patch);
   if (foe) {
     operations.push(...foe.operations);
     metadataPatches.push(...foe.guards);
@@ -2488,7 +2520,7 @@ export async function executeSpellActiveResolution({
   }
   const mutation = await runEffectsMutation(operations, {
     kind: "spell-active-resolution",
-    ...(foe?{sceneMetadataPreconditions:foe.turnChecks}:{}),
+    ...(foe || rollPayment ? {sceneMetadataPreconditions:[...(foe?.turnChecks || []),...(rollPayment?.checks || [])]}:{}),
     sharedHp,
     label: activationLabel,
     targetIds: [payload.casterId, ...causalTargetIds],
@@ -2775,6 +2807,7 @@ export async function executeSpellApplication({
   // Operations committed with the spell in the same command and History entry (the spell slot spent).
   extraOperations = [],
   elderCast = null,
+  preparedEmpoweredChoice = "",
   // What the cast spends (planSpellCastCost's spent), named in the combat log: "slot di 3° livello".
   castCost = "",
   // The die rolled at the table for the temporary hit points of the cast (False Life's 1d4, lotto T3b of CAP-TEMP).
@@ -2928,6 +2961,20 @@ export async function executeSpellApplication({
       intent.persistedCastContext = { ...intent.persistedCastContext, doubleOrigin: { x: pos.x, y: pos.y } };
     }
   }
+  if (preparedEmpoweredChoice) {
+    if (elderCast || intent.phasePlan?.phase!=="resolve" || !activeConcentration?.instanceId ||
+        !intent.phasePlan.resolution?.mechanics?.damageBonus?.dice || intent.attackOutcome!=="hit" ||
+        manualDamageValue(damageValue)===null)
+      throw new Error("Incantesimo Potenziato richiede il danno del colpo preparato.");
+    const [caster]=await OBR.scene.items.getItems([casterId]);
+    const turn=(await OBR.scene.getMetadata())[STATE_KEY] || {};
+    const prepared={instanceId,spellId:spell.id,castContext,slotLevel:castContext?.slotLevel};
+    if (!activeRollOffers(caster,turn,prepared,EMPOWERED).some(o=>o.value===preparedEmpoweredChoice))
+      throw new Error("Incantesimo Potenziato non più disponibile.");
+    elderCast=addRollMetamagic(null,caster,spell,turn,prepared,preparedEmpoweredChoice,commandId,EMPOWERED);
+    intent.persistedCastContext={...intent.persistedCastContext,empoweredSpell:true};
+    castCost=elderCast.spent;
+  }
   const applicationPlan = buildSpellApplicationPlan({
     intent,
     instanceId,
@@ -2981,6 +3028,8 @@ export async function executeSpellApplication({
     throw new Error("scene-epoch-stale-before-spell-application");
   }
   const applicationOperations = [
+    ...(preparedEmpoweredChoice ? [{type:"spell:use-roll-metamagic",casterId,instanceId,
+      spellId:spell.id,field:"empoweredSpell"},elderCast.pointCost] : []),
     ...scopeBanishmentOperations(applicationPlan.operations, banishmentEligibleTargetIds),
     ...initialDamageMutation.operations,
     ...castCleanseOperations,

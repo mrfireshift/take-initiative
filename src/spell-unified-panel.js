@@ -537,6 +537,28 @@ export function bootSpellUnifiedPanel(
       current: () => !destroyed && sceneLifecycle.isCurrent(operation) && intent() === initial,
     });
   };
+  const spendRolls = (operation,caster,spell,sceneMetadata,elderCast=null) => {
+    if (seeking || empowered) {
+      try {
+        const turn=sceneMetadata ? sceneMetadata[ID+"/state"] || {} : null;
+        if (seeking) {
+          if (!state.session.targetIds.includes(seeking.key)) throw new Error("Verifica il bersaglio di Incantesimo Mirato.");
+          elderCast=addRollMetamagic(elderCast,caster,spell,turn,state.session,seeking.value,operation.operationId,SEEKING);
+        }
+        if (empowered) {
+          if (!castHasDamageRoll(spell.id,state.session,state.model)) throw new Error("Verifica i danni di Incantesimo Potenziato.");
+          elderCast=addRollMetamagic(elderCast,caster,spell,turn,state.session,empowered.value,operation.operationId,EMPOWERED);
+        }
+      } catch (error) {
+        seeking=null;
+        empowered=null;
+        patchSession({feedback:{state:"error",message:error.message}},{clearFeedback:false});
+        return null;
+      }
+    }
+
+    return elderCast;
+  };
   const prepareReadiedRelease = async (operation) => {
     const holdId = String(state.session?.readiedRelease?.instanceId || "").trim();
     const spell = getSpellDefinition(state.contract?.spell?.id);
@@ -560,13 +582,18 @@ export function bootSpellUnifiedPanel(
       patchSession({ feedback: { state: "info", message: "Rilascio annullato: reazione già usata." } }, { clearFeedback: false });
       return null;
     }
+    const chosen=seeking || empowered;
+    const rolls=spendRolls(operation,caster,spell,sceneMetadata);
+    if (chosen && !rolls) return null;
     return {
+      ...(rolls ? {elderCast:rolls} : {}),
       extraOperations: [
         ...reaction.operations,
+        ...[rolls?.pointCost,rolls?.rollCost].filter(Boolean),
         { type: "concentration:break", casterIds: [state.session.casterId], reference: holdId, reason: "readied-release" },
       ],
       // What the release spends, beside its message and in the combat log: the reaction, never a slot.
-      spellCost: reaction.operations.length ? "reazione" : "",
+      spellCost: [reaction.operations.length ? "reazione" : "",rolls?.spent].filter(Boolean).join(" · "),
       slotLevel: state.session.slotLevel,
     };
   };
@@ -649,6 +676,16 @@ export function bootSpellUnifiedPanel(
   const decorateSpellSlotControls = (model) => {
     const slot = model?.context?.slot;
     if (!slot) return;
+    if (state.session?.readiedRelease?.instanceId ||
+        (state.session?.phase==="resolve" && state.session.activeConcentration?.instanceId)) {
+      // The slot and its level belong to the hold. Only choices made at the roll remain.
+      model.context.slot={...slot,visible:false};
+      model.context.slotSpend={visible:false};
+      metamagicChoice="";
+      elderChoice="";
+      sharedBond=null;
+      return;
+    }
     const caster = state.casters.find((item) => item.id === state.session?.casterId);
     const meta = caster?.metadata?.[`${ID}/meta`] || {};
     const candidateSpell=getSpellDefinition(state.contract?.spell?.id);
@@ -887,24 +924,9 @@ export function bootSpellUnifiedPanel(
       }
     }
     if ((seeking || empowered) && !denied) {
-      try {
-        const turn=sceneMetadata ? sceneMetadata[ID+"/state"] || {} : null;
-        if (seeking) {
-          if (!state.session.targetIds.includes(seeking.key)) throw new Error("Verifica il bersaglio di Incantesimo Mirato.");
-          elderCast=addRollMetamagic(elderCast,caster,spell,turn,state.session,seeking.value,operation.operationId,SEEKING);
-        }
-        if (empowered) {
-          if (!castHasDamageRoll(spell.id,state.session,state.model)) throw new Error("Verifica i danni di Incantesimo Potenziato.");
-          elderCast=addRollMetamagic(elderCast,caster,spell,turn,state.session,empowered.value,operation.operationId,EMPOWERED);
-        }
-      } catch (error) {
-        seeking=null;
-        empowered=null;
-        patchSession({feedback:{state:"error",message:error.message}},{clearFeedback:false});
-        return null;
-      }
-    }
-    // A confirmation may have outlived the chosen feat, its DC or its available uses.
+      elderCast=spendRolls(operation,caster,spell,sceneMetadata,elderCast);
+      if (!elderCast) return null;
+    }    // A confirmation may have outlived the chosen feat, its DC or its available uses.
     if (speciesCast?.feature.featId) {
       const [current] = await OBR.scene.items.getItems([caster.id]).catch(() => []);
       if (!sceneLifecycle.isCurrent(operation)) return null;
@@ -973,6 +995,10 @@ export function bootSpellUnifiedPanel(
       attackWithSaveRows(state.contract?.spell?.id)))
       session=twinAttackSession(session,twinRolls,state.contract.spell.id);
     session=withTransmutation(session,slotSpend?.elderCast?.transmutedType);
+    if (slotSpend?.elderCast?.empoweredSpell || slotSpend?.elderCast?.seekingSpell)
+      session={...session,castContext:{...session.castContext,
+        ...(slotSpend.elderCast.empoweredSpell?{empoweredSpell:true}:{}),
+        ...(slotSpend.elderCast.seekingSpell?{seekingSpell:true}:{})}};
     if (slotSpend?.elderCast?.extendedSpell)
       session={...session,castContext:{...session.castContext,extendedSpell:true}};
     if (slotSpend?.elderCast?.distantSpell)

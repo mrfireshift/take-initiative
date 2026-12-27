@@ -1,3 +1,4 @@
+import { rollMetamagicControl } from "./metamagicControl.js";
 import { counterButton } from "./rangerCounter.js";
 import { DODGE_SAVE_NOTE } from "./attackAdvantagePillsCore.js";
 import {
@@ -486,7 +487,7 @@ export function renderTargetMatrix(documentRef, model, callbacks = {}) {
         ariaLabel:offer.label+" · "+target.label, attributes:{"data-seeking":target.key},
       });
       button.addEventListener("click", () => callbacks.onSeeking?.(target.key,offer.value));
-      identity.append(button);
+      identity.append(rollMetamagicControl(documentRef,button,offer));
     }
     if (defenseChips) identity.append(defenseChips);
     row.append(identity);

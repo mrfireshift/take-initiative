@@ -1002,6 +1002,13 @@ function applySpellUpsert(state, operation) {
   if (appliedAt) extra.appliedAt = appliedAt;
   if (operation?.castContext && typeof operation.castContext === "object") {
     extra.castContext = clone(operation.castContext);
+    // A counter (e.g. Crown of Stars) may carry the context from before the same attack.
+    // Only the very same casting can retain these uses.
+    if (instanceId && index>=0) {
+      const current=state.spells[index].castContext;
+      if (current?.empoweredSpell) extra.castContext.empoweredSpell=true;
+      if (current?.seekingSpell) extra.castContext.seekingSpell=true;
+    }
   }
   if (Array.isArray(operation?.summaryParts)) {
     extra.summaryParts = normalizedSummaryParts(operation.summaryParts);
@@ -1706,6 +1713,22 @@ function applyOperation(states, operation, options = {}, context = {}) {
         state.spells = nextSpells;
       }
       break;
+    // One use per casting, shared by every linked target. Never restore an expired spell.
+    case "spell:use-roll-metamagic": {
+      const {casterId,instanceId,spellId,field}=operation;
+      const matches=entry=>entry.instanceId===instanceId && entry.spellId===spellId;
+      const parents=Object.values(states.get(casterId)?.concentrations || {}).filter(matches);
+      const spells=Array.from(states.values()).flatMap(state=>
+        state.spells.filter(entry=>matches(entry) && entry.casterId===casterId));
+      const entries=[...parents,...spells];
+      if (!instanceId || !spellId || !["empoweredSpell","seekingSpell"].includes(field) ||
+          !entries.length || entries.some(entry=>entry.castContext?.[field]) ||
+          (!parents.length && spells.some(entry=>entry.conc))) {
+        return {operationConflict:{reason:"spell-cast-context-stale",itemId:casterId,instanceId}};
+      }
+      for (const entry of entries) entry.castContext={...entry.castContext,[field]:true};
+      break;
+    }
     case "spell:upsert":
       for (const targetId of targetIds) {
         const state = states.get(targetId);

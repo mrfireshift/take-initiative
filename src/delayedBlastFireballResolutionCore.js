@@ -1,5 +1,7 @@
 import OBR from "@owlbear-rodeo/sdk";
 import { ID } from "./constants.js";
+import { activeRollOffers, addRollMetamagic, EMPOWERED } from "./metamagicCast.js";
+import { evasionForItem } from "./damageDefensesCore.js";
 import { areaMembershipTargetIds } from "./spellAreaMembershipCore.js";
 import { getSpellAreaRuleById } from "./spellAreaRules.js";
 import {
@@ -289,11 +291,19 @@ export async function buildDelayedBlastFireballTerminalResolutionCommand({
   return { command, context };
 }
 
+// The pearl is still the casting that paid for the slot. The targets are those at detonation.
+export function detonationEmpoweredOffers(context,outcomes,state) {
+  if (!context?.valid || !context.targetIds?.some(id=>outcomes[id]==="failed" ||
+      (outcomes[id]==="passed" && !evasionForItem(context.allItems.find(item=>item.id===id),META_KEY)))) return [];
+  return activeRollOffers(context.caster,state,{...context,spellId:DELAYED_BLAST_FIREBALL_ID},EMPOWERED);
+}
+
 /**
  * Resolves the terminal blast through executeSpellAreaResolution. The same
  * transaction then resumes the gateway and removes the parent/concentration.
  */
 export async function executeDelayedBlastFireballTerminalResolution({
+  empoweredChoice = "",
   casterId = "",
   instanceId = "",
   pendingTermination = null,
@@ -337,6 +347,17 @@ export async function executeDelayedBlastFireballTerminalResolution({
     ...(commandId ? { operationId: commandId } : {}),
     ...(typeof isCurrent === "function" ? { isCurrent: current } : {}),
   };
+  if (empoweredChoice) {
+    const state=(await OBR.scene.getMetadata())[ID+"/state"] || {};
+    const context=built.context;
+    if (!current()) throw new Error("scene-epoch-stale-before-delayed-blast-fireball");
+    if (damage==null || !detonationEmpoweredOffers(context,outcomes,state).some(o=>o.value===empoweredChoice))
+      throw new Error("Incantesimo Potenziato non più disponibile per questa detonazione.");
+    const payment=addRollMetamagic(null,context.caster,{id:DELAYED_BLAST_FIREBALL_ID},state,
+      {slotLevel:context.castContext?.slotLevel},empoweredChoice,commandId,EMPOWERED);
+    dependencies.elderCast=payment;
+    dependencies.extraOperations=[...(runtime.extraOperations || []),payment.pointCost];
+  }
   return executeSpellAreaResolution(built.command, dependencies);
 }
 

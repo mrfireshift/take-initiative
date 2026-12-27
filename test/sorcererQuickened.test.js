@@ -95,6 +95,113 @@ test("ST3c · Distante spende un punto anche fuori turno e lascia libera l’azi
   assert.equal(meta("c").classFeatureState.resources[points].current,3);
   assert.ok(!meta("c").pcAttackState?.monkTurn?.bonus);
 });
+test("ST3l6 · Potenziato segue i bersagli della perla alla detonazione e tiene conto di Elusione",async()=>{
+  const {detonationEmpoweredOffers}=await import("../src/delayedBlastFireballResolutionCore.js");
+  const {EMPOWERED}=await import("../src/metamagicCast.js");
+  await setup({...classCard,enabledClassFeatureIds:[...classCard.enabledClassFeatureIds,EMPOWERED]},1);
+  const spellId="delayed-blast-fireball",instanceId="pearl";
+  const castContext={slotLevel:7,transmutedType:"cold"};
+  meta("c")[ID+"/concentration"]={pearl:{instanceId,spellId,castContext}};
+  const target=token("a",{initiativeCard:{characterBuild:[{classId:"ladro",level:8}]}});
+  const context={valid:true,instanceId,caster:caster(),targetIds:["a"],allItems:[target],castContext};
+  const options=(outcomes,patch={})=>detonationEmpoweredOffers({...context,...patch},outcomes,state);
+  assert.equal(options({}).length,0);
+  assert.equal(options({a:"passed"}).length,0);
+  assert.equal(options({a:"failed"}).length,1);
+  assert.equal(options({a:"passed"},{allItems:[token("a",{})]}).length,1);
+  assert.equal(options({a:"failed"},{targetIds:[]}).length,0);
+  assert.equal(options({a:"failed"},{instanceId:"other"}).length,0);
+  assert.equal(options({a:"failed"},{valid:false}).length,0);
+  castContext.empoweredSpell=true;
+  assert.equal(options({a:"failed"}).length,0);
+});
+
+test("ST3l5 · Potenziato sul danno del turno seguente verifica il lancio, i dadi e l’esito",async()=>{
+  const {reminderEmpoweredOffers,empowerReminder}=await import("../src/metamagicReminder.js");
+  const {buildEffectSaveReminderResolution,buildReminderResolutionPlan}=await import("../src/reminderResolutionCore.js");
+  const {EMPOWERED}=await import("../src/metamagicCast.js");
+  const spells=ID+"/spells",concentration=ID+"/concentration";
+  const spellId="phb2014-punizione-incandescente",instanceId="smite",name="Punizione Incandescente";
+  const castContext={slotLevel:3,phase:"resolve",transmutedType:"cold"};
+  const held={spellId,instanceId,name,castContext};
+  const card={...classCard,enabledClassFeatureIds:[...classCard.enabledClassFeatureIds,EMPOWERED]};
+  await setup(card,1);
+  const instance={id:"burn",type:"spell",sourceId:"c",parentEffectId:instanceId,
+    targetId:"a",condition:"Danno",active:true,effectId:"searing-smite-burning"};
+  const reminder={ability:"con",damage:{dice:"1d6",type:"cold",onPassed:"zero",onFailed:"full"}};
+  Object.assign(meta("a"),{hp:20,hpMax:20,conditions:{instances:[instance]},
+    [spells]:[{...held,id:"held",casterId:"c",turns:10,conc:true}]});
+  meta("c")[concentration]={"punizione incandescente":{...held,targets:["a"]}};
+  const items=await sdk.scene.items.getItems();
+  const resolution=buildEffectSaveReminderResolution({item:items.find(it=>it.id==="a"),
+    instance,reminder,dc:14,activationId:"burn1",turnKey:"1:0:c"});
+  const [offer]=reminderEmpoweredOffers(resolution,items,state);
+  assert.equal(offer.label,"Potenziato");
+  assert.equal(offer.amount,1);
+  assert.ok(offer);
+  const plan=outcome=>buildReminderResolutionPlan({notice:{resolution,activationId:"burn1",targets:[{id:"a"}]},
+    items,sceneMetadata:{[ID+"/state"]:state},outcome,damageRoll:5});
+  const applyPower=(plan,turn=state)=>empowerReminder(plan,resolution,items,turn,offer.value,"reminder");
+  const saved=plan("passed");
+  assert.equal(saved.status,"ready");
+  assert.equal(applyPower(saved),saved);
+  const failed=plan("failed");
+  assert.equal(failed.status,"ready");
+  assert.equal(applyPower(failed,{...state,round:2}).status,"stale");
+  assert.equal(reminderEmpoweredOffers({...resolution,damage:{dice:"5"}},items,state).length,0);
+  assert.equal(reminderEmpoweredOffers({...resolution,effect:{parentEffectId:"expired"}},items,state).length,0);
+  const zone={...resolution,activation:{kind:"zone",instanceId,spellId},effect:null};
+  assert.equal(reminderEmpoweredOffers(zone,items,state).length,1);
+  const empowered=applyPower(failed);
+  assert.equal(empowered.operations[0].instanceId,instanceId);
+  assert.equal(empowered.operations[1].sourceId,"c");
+  assert.equal(empowered.operations[1].adjustment.delta,-1);
+  assert.equal(empowered.damage.amount,5);
+  items.find(it=>it.id==="c").metadata[ID+"/meta"][concentration]["punizione incandescente"].castContext.empoweredSpell=true;
+  assert.equal(reminderEmpoweredOffers(resolution,items,state).length,0);
+  assert.equal(applyPower(failed).status,"stale");
+});
+
+test("ST3l4 · il colpo preparato spende un punto e l’annullamento riapre la punizione",async()=>{
+  const {activeRollOffers,EMPOWERED}=await import("../src/metamagicCast.js");
+  const {buildPreparedSpellResolutionRequest,findPreparedSpellResolutionGroup}=await import("../src/preparedSpellResolutionCore.js");
+  const {executeSpellApplication}=await import("../src/spellApplicationExecutor.js");
+  const spellId="phb2014-punizione-incandescente",instanceId="smite",name="Punizione Incandescente";
+  const spells=ID+"/spells",concentration=ID+"/concentration";
+  const castContext={slotLevel:3,phase:"prepare",transmutedType:"cold",applyAutomatedConditions:true};
+  const held={spellId,instanceId,name,castContext};
+  const card={...classCard,enabledClassFeatureIds:[...classCard.enabledClassFeatureIds,EMPOWERED]};
+  await setup(card,1);
+  Object.assign(meta("a"),{hp:20,hpMax:20});
+  meta("c")[spells]=[{...held,id:"held",casterId:"c",casterName:"Bruno",turns:10,conc:true}];
+  meta("c")[concentration]={"punizione incandescente":{...held,targets:["c"]}};
+  const group=findPreparedSpellResolutionGroup(await sdk.scene.items.getItems(),instanceId);
+  assert.ok(group);
+  const [offer]=activeRollOffers(caster(),state,group,EMPOWERED);
+  assert.ok(offer);
+  const request=buildPreparedSpellResolutionRequest({group,targetIds:["a"],attackOutcome:"hit",damageValue:10});
+  const resolve=(commandId,extra={})=>executeSpellApplication({...request,preparedEmpoweredChoice:offer.value,
+    commandId,...extra});
+  assert.equal((await resolve("miss",{attackOutcome:"miss"})).status,"miss");
+  assert.equal(meta("c").classFeatureState.resources[points].current,1);
+  await sdk.scene.setMetadata({[ID+"/state"]:{...state,round:2}});
+  await assert.rejects(resolve("late"),/Potenziato/);
+  assert.equal(meta("a").hp,20);
+  await sdk.scene.setMetadata({[ID+"/state"]:state});
+  await resolve("hit");
+  assert.equal(meta("a").hp,10);
+  assert.equal(meta("c").classFeatureState.resources[points].current,0);
+  assert.equal(meta("c").classFeatureState.resources[adept].current,2);
+  const next=meta("a")[spells].find(entry=>entry.instanceId===instanceId);
+  assert.equal(next.castContext.empoweredSpell,true);
+  assert.equal(next.castContext.transmutedType,"cold");
+  assert.equal((await resolve("old-window")).status,"stale");
+  await history.undoHistoryThrough((await history.getHistoryEntries()).at(-1).id,{sceneEpoch:currentSceneEpoch()});
+  assert.equal(meta("c").classFeatureState.resources[points].current,1);
+  assert.equal(meta("a").hp,20);
+  assert.deepEqual(meta("c")[spells][0].castContext,castContext);
+});
+
 test("ST3k · Potenziato richiede un tiro di danno al lancio",async()=>{
   const {castHasDamageRoll}=await import("../src/metamagicCast.js");
   const {buildSpellUnifiedPanelContract,createSpellPanelSession}=await import("../src/spellUnifiedPanelCore.js");

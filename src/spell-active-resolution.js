@@ -1,3 +1,4 @@
+import { rollMetamagicControl } from "./metamagicControl.js";
 import { fungalCriticalGuard, FUNGAL_HIT } from "./druidFungalBody.js";
 import { counterButton, counterTarget } from "./rangerCounter.js";
 import { elderMagicNote } from "./paladinAncients.js";
@@ -55,6 +56,7 @@ import {
 import { getEffectsMutationSceneContext } from "./effectsMutations.js";
 import { spellExecutionHistoryDetails } from "./spellExecutionHistoryCore.js";
 import { ID } from "./constants.js";
+import { activeDamageRoll, activeRollOffers, EMPOWERED, SEEKING, mayUseMetamagic } from "./metamagicCast.js";
 import { lifeRepeat, drainBonus } from "./clericHealing.js";
 import { strengthCheckNote } from "./characterDerivedStatsCore.js";
 import { classSaveNote } from "./barbarianCore.js";
@@ -1705,6 +1707,63 @@ async function renderSingleHeal() {
   requestCompactPopoverResize();
 }
 
+let activeRollState=null,empoweredChoice="",seekingChoice=null;
+function renderActiveRolls(parent,rows=[],area=null,prepared=null) {
+  const instance=prepared || payload;
+  const caster=sceneItems.find(item=>item.id===instance.casterId);
+  const hits=rows.filter(row=>row.targetId);
+  if (seekingChoice && (hits[seekingChoice.index]?.targetId!==seekingChoice.targetId ||
+      rows.indexOf(hits[seekingChoice.index])!==seekingChoice.position)) seekingChoice=null;
+  const saves=area?.outcomes || (selectedSaveTarget ? {[selectedSaveTarget]:saveOutcome} : {});
+  const damage=prepared ? !!selectedAttackTarget && !!preparedPhasePlan(prepared)?.resolution?.mechanics?.damageBonus?.dice :
+    activeDamageRoll(payload,saves,hits,area?.directHit);
+  const power=damage ? activeRollOffers(caster,activeRollState,instance,EMPOWERED) : [];
+  const selectedPower=power.find(o=>o.value===empoweredChoice);
+  if (!selectedPower) empoweredChoice="";
+  const missed=hits.some(row=>row.attackOutcome==="miss");
+  const seek=missed || seekingChoice ? activeRollOffers(caster,activeRollState,instance,SEEKING,selectedPower) : [];
+  const selectedSeek=seek.find(o=>o.value===seekingChoice?.value);
+  if (!selectedSeek) seekingChoice=null;
+  const choices=[];
+  hits.forEach(({targetId,attackOutcome},index)=>{
+    if (selectedSeek ? index!==seekingChoice.index : attackOutcome!=="miss") return;
+    for (const option of seek) {
+      const label=option.label+(rows.length>1?" · "+(rows.indexOf(hits[index])+1):"");
+      choices.push({...option,label,picked:selectedSeek===option,index,position:rows.indexOf(hits[index]),targetId});
+    }
+  });
+  const available=selectedSeek && damage ? activeRollOffers(caster,activeRollState,instance,EMPOWERED,selectedSeek) : power;
+  for (const option of available) choices.push({...option,picked:option.value===empoweredChoice});
+  let row=parent.querySelector("[data-active-roll]");
+  if (!choices.length) { row?.remove(); return; }
+  if (!row) {
+    row=document.createElement("div");
+    row.dataset.activeRoll="";
+    row.className="segmented";
+    if (area) $("damageField").after(row);
+    else parent.append(row);
+  }
+  row.replaceChildren(...choices.map(option=>{
+    const button=document.createElement("button");
+    button.type="button";
+    const seeking=option.id===SEEKING;
+    if (seeking) button.dataset.activeSeeking="";
+    else button.dataset.activeEmpowered="";
+    button.textContent=option.label;
+    button.title=seeking ? "Ritira il d20 e registra il nuovo esito." :
+      "Ritira fino a "+option.limit+(option.limit===1?" dado":" dadi")+" di danno e usa il nuovo totale.";
+    button.setAttribute("aria-pressed",String(option.picked));
+    button.disabled=busy;
+    button.onclick=()=>{
+      if (seeking) seekingChoice=option.picked ? null : option;
+      else empoweredChoice=option.picked ? "" : option.value;
+      renderActiveRolls(parent,rows,area,prepared);
+      if (!seeking && !isMultiAttack())
+        $(area ? (area.directHit?.targetId ? "directHitDamage" : "damage") : prepared || rows.length?"attackDamage":"saveDamage").focus();
+    };
+    return rollMetamagicControl(document,button,option);
+  }));
+}
 async function renderSingleSave() {
   const operation = sceneLifecycle.capture({ operationId: sceneOperationId("single-save-render") });
   if (!sceneLifecycle.isCurrent(operation)) return;
@@ -1791,6 +1850,7 @@ async function renderSingleSave() {
   $("saveTargetHint").textContent = singleSaveHintText;
   $("saveTargetHint").hidden = automaticRequiredTarget || !singleSaveHintText;
   const damageRequired = !!payload?.action?.damage;
+  renderActiveRolls($("singleSaveDamageField").parentElement);
   const damageReady = !damageRequired || String($("saveDamage")?.value || "").trim() !== "";
   const canResolve = sceneLifecycle.isReady() && !busy && !!selectedSaveTarget
     && !!saveAbility
@@ -1988,6 +2048,8 @@ async function renderStorm() {
     attackRows.children[attackRowFocus >= 0 ? attackRowFocus : writingRow]?.querySelector("input")?.focus?.();
     attackRowFocus = -1;
   }
+  if (isConsoleFlowAttack() || multi) renderActiveRolls(multi ? attackRows : $("attackDamage").closest(".damage-outcome-row"),
+    multi ? attackEntries : [{targetId:selectedAttackTarget,attackOutcome}]);
   // The zone gone is this renderer's own word. Any other message stays: an attack refused must be read.
   const zoneGone = requiresZoneRoot && !rootReady;
   $("status").textContent = zoneGone ? "La zona dell'incantesimo non è più disponibile." : statusMessage;
@@ -2133,6 +2195,7 @@ async function renderPrepared() {
   damageInput.disabled = !damageRequired
     || busy;
   damageInput.value = damageInput.dataset.value || "";
+  renderActiveRolls(damageInput.closest(".damage-outcome-row"),[],null,group);
   renderPreparedSave(
     group,
     targets,
@@ -2784,6 +2847,10 @@ function render() {
     const selectedCount = child ? childPlacements.length : 1;
     const requiredCount = child ? childPlacementCount() : 1;
     const areaTargets = currentTargetItems();
+    if (!child && payload.action.damage) renderActiveRolls($("saveSection"),[],{
+      outcomes:Object.fromEntries(areaTargets.map(item=>[item.id,outcomes.get(item.id)])),
+      directHit:directHitAction()?{targetId:currentAnchoredTargetId(),attackOutcome:directHitOutcome}:null,
+    });
     const areaDamageRequired = !!payload?.action?.damage
       && (!payload?.action?.damageRequiredWithTargetsOnly || areaTargets.length > 0);
     const damageInputMissing = (!child && !!payload?.action?.damage && !$("damage").value.trim());
@@ -3165,6 +3232,7 @@ async function applyPreparedResolution() {
         });
         return executeSpellApplication({
           ...request,
+          preparedEmpoweredChoice:empoweredChoice,
           ...(group.spellId === "branding-smite" ? { castContext: { ...request.castContext, attackRange: $("weaponRange")?.value } } : {}),
           casterName: group.casterName,
           sceneEpoch: operation.epoch,
@@ -3266,6 +3334,8 @@ async function apply() {
       prismaticTraversalId = sceneOperationId("prismatic-wall-traversal");
     }
     const executionResult = await executeSpellActiveResolution({
+      empoweredChoice,
+      seekingChoice:seekingChoice && {value:seekingChoice.value,index:seekingChoice.index,targetId:seekingChoice.targetId},
       sharedHp: sharedHpSelection,
       payload,
       placement,
@@ -3386,6 +3456,12 @@ async function loadScene() {
   const operation = sceneLifecycle.capture({ operationId: sceneOperationId("scene-load") });
   if (!sceneLifecycle.isCurrent(operation)) return false;
   sceneItems = await OBR.scene.items.getItems();
+  const prepared=isPreparedResolution() ? preparedGroup() : null;
+  if ((prepared || (["single-save","single-attack","save-area"].includes(payload?.action?.resolutionKind) && payload.action.damage)) &&
+      mayUseMetamagic(sceneItems.find(item=>item.id===(prepared?.casterId || payload.casterId)))) {
+    const metadata=await OBR.scene.getMetadata().catch(()=>null);
+    activeRollState=metadata ? metadata[ID+"/state"] || {} : null;
+  }
   if (!sceneLifecycle.isCurrent(operation)) return false;
   if (fixedCasterRadiusConfig()) {
     await refreshFixedCasterRadiusPlacement(operation);

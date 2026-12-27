@@ -515,6 +515,7 @@ async function executeReminderResolution({
   notice = null,
   outcome = "",
   damageRoll = 0,
+  empoweredChoice = "",
   slowFall = false,
   legendReroll = false,
   indomitable = false,
@@ -549,7 +550,7 @@ async function executeReminderResolution({
     })) || Promise.resolve({ parsed: { multiplier: 1.5, unit: "m" } }),
   ]);
   if (!resolutionIsCurrent(sceneEpoch, generation)) return staleResolutionResult();
-  const plan = buildReminderResolutionPlan({
+  let plan = buildReminderResolutionPlan({
     notice,
     items,
     outcome,
@@ -572,6 +573,13 @@ async function executeReminderResolution({
     return plan;
   }
 
+  const commandId = `reminder-resolution:${plan.activationId}:${resolutionAttemptId}`;
+  if (empoweredChoice) {
+    const {empowerReminder}=await import("./metamagicReminder.js");
+    if (!resolutionIsCurrent(sceneEpoch, generation)) return staleResolutionResult();
+    plan=empowerReminder(plan,notice.resolution,items,sceneMetadata[STATE_KEY] || {},empoweredChoice,commandId);
+    if (plan.status!=="ready") return plan;
+  }
   const resolutionLabel = formatReminderResolutionLabel({ notice, plan });
   const outcomeLabel = {
     passed: "Superato",
@@ -583,8 +591,6 @@ async function executeReminderResolution({
     [REMOVE_CONDITION_OUTCOME]: `${plan.removedCondition || "Condizione"} tolto`,
     ...DEATH_SAVE_OUTCOME_LABELS,
   }[plan.outcome] || (plan.resolutionMode === "consume" ? "Chiuso" : plan.outcome);
-  const commandId = `reminder-resolution:${plan.activationId}:${resolutionAttemptId}`;
-
   let sceneContext;
   try {
     sceneContext = await getEffectsMutationSceneContext({ commandId });

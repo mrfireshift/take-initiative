@@ -1,3 +1,5 @@
+import { rollMetamagicControl } from "./metamagicControl.js";
+import { reminderCastingId, mayUseMetamagic } from "./metamagicEligibility.js";
 import { lifeReminder, lifeReminderSpell } from "./clericHealing.js";
 import { INDOMITABLE } from "./classProgression.js";
 import { legendReaction, oathActive } from "./paladinCapstone.js";
@@ -66,6 +68,7 @@ import { perfBootPage } from "./perfProbe.js";
 
 perfBootPage(OBR);
 // The reminder's outcome buttons only: not needed before the notice's first paint.
+const loadReminderMetamagic = lazyModule(() => import("./metamagicReminder.js"));
 const loadReminderResolution = lazyModule(() => import("./reminderResolution.js"));
 
 const CHANNEL = ID + "/turn-notice";
@@ -192,6 +195,7 @@ let noticeLayoutRevision = 0;
 const resolutionDrafts = new Map<string, {
   outcome: string;
   damageRoll: string;
+  empoweredChoice: string;
   slowFall: boolean;
   legendReroll: boolean;
   indomitable: boolean;
@@ -442,6 +446,7 @@ function resolutionDraftFor(activationId: string) {
   const draft = {
     outcome: "",
     damageRoll: "",
+    empoweredChoice: "",
     slowFall: false,
     legendReroll: false,
     indomitable: false,
@@ -874,6 +879,46 @@ function buildResolutionControls(line: HTMLElement, row: any) {
       damageLabel.appendChild(bonusHint);
     }
     controls.appendChild(damageLabel);
+    const casterId=row.resolution?.source?.id || row.resolution?.activation?.casterId;
+    if (casterId && !manualHeal && reminderCastingId(row.resolution)) {
+      const holderIds=[...new Set<string>([casterId,row.resolution?.target?.id].filter(Boolean))];
+      void Promise.all([OBR.scene.items.getItems(holderIds),OBR.scene.getMetadata()]).then(async ([items,scene])=>{
+        if (!controls.isConnected || resolvingActivations.has(activationId)) return;
+        if (!mayUseMetamagic(items.find(item=>item.id===casterId))) {
+          draft.empoweredChoice="";
+          return;
+        }
+        const {reminderEmpoweredOffers}=await loadReminderMetamagic();
+        if (!controls.isConnected || resolvingActivations.has(activationId)) return;
+        const offers=reminderEmpoweredOffers(row.resolution,items,scene[ID+"/state"] || {});
+        if (!offers.some(option=>option.value===draft.empoweredChoice)) draft.empoweredChoice="";
+        const buttons: HTMLButtonElement[]=[];
+        const refresh=()=>{
+          for (const button of buttons) {
+            const selected=draft.empoweredChoice===button.value;
+            button.classList.toggle("is-selected",selected);
+            button.setAttribute("aria-pressed",String(selected));
+          }
+        };
+        for (const option of offers) {
+          const button=document.createElement("button");
+          button.type="button";
+          button.dataset.reminderEmpowered="";
+          button.value=option.value;
+          button.textContent=option.label;
+          button.title="Ritira fino a "+option.limit+(option.limit===1?" dado":" dadi")+" di danno e usa il nuovo totale.";
+          button.addEventListener("click",event=>{
+            event.stopPropagation();
+            draft.empoweredChoice=draft.empoweredChoice===option.value ? "" : option.value;
+            refresh();
+            damageInput?.focus();
+          });
+          buttons.push(button);
+          controls.insertBefore(rollMetamagicControl(document,button,option),damageLabel);
+        }
+        refresh();
+      }).catch(()=>{draft.empoweredChoice="";});
+    }
   }
 
   // A defense at work on this damage, beside the number: the same chip as the panel's. Its tooltip says whose it is, and a
@@ -1083,6 +1128,7 @@ function buildResolutionControls(line: HTMLElement, row: any) {
         },
         outcome: draft.outcome,
         damageRoll: draft.damageRoll,
+        ...(draft.empoweredChoice ? {empoweredChoice:draft.empoweredChoice} : {}),
         ...(draft.slowFall ? { slowFall: true } : {}),
         ...(draft.legendReroll ? {legendReroll:true} : {}),
         ...(draft.indomitable ? { indomitable:true } : {}),

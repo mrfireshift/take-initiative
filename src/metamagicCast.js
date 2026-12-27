@@ -1,4 +1,6 @@
 import { ID } from "./constants.js";
+import { mayUseMetamagic } from "./metamagicEligibility.js";
+export { mayUseMetamagic };
 import { classFeatureResourceStatus, getClassFeatureResourcePool, getEnabledClassFeatures } from "./classFeatureCatalog.js";
 import { spellCastWithOneAction } from "./spellCastPhaseCore.js";
 import { currentInitiativeTurnKey } from "./turnBoundaryCore.js";
@@ -62,11 +64,6 @@ const TYPED_CASTS = new Set([
 ]);
 const EXTENDED="stregone-metamagia-incantesimo-esteso";
 const QUICKENED="stregone-metamagia-incantesimo-rapido";
-export function mayUseMetamagic(caster) {
-  const card=caster?.metadata?.[ID+"/meta"]?.initiativeCard;
-  return card?.characterBuild?.some(c=>c.classId==="stregone") ||
-    card?.feats?.some(f=>f.id==="adepto-di-metamagia");
-}
 export function mayCastSubtle(caster) {
   if (!mayUseMetamagic(caster)) return false;
   return getEnabledClassFeatures(caster.metadata[ID+"/meta"].initiativeCard)
@@ -84,10 +81,21 @@ function quickenTurn(caster,state) {
 
 // The selection binds the source as well as the spell. A feat and the class can grant the same option.
 export function metamagicOffers(caster,spell,state,session,targeting) {
-  if (!mayUseMetamagic(caster) || !spell?.id || !state || session?.phase==="resolve" ||
-      session?.castContext?.readied || session?.castContext?.ritual || session?.readiedRelease ||
+  if (!mayUseMetamagic(caster) || !spell?.id || !state ||
+      session?.castContext?.readied || session?.castContext?.ritual ||
       session?.activeActionId || session?.triggerRuntime || session?.monsterActionContext) return [];
   const meta=caster.metadata[ID+"/meta"],card=meta.initiativeCard;
+  const release=session?.readiedRelease;
+  const heldId=release?.instanceId || (session?.phase==="resolve" ? session.activeConcentration?.instanceId : "");
+  if (release || session?.phase==="resolve") {
+    // At release only the physical rerolls are still open. Never spend on another hold of the same spell.
+    if (!targeting?.rollOption || !heldId) return [];
+    const held=meta[ID+"/spells"]?.find(entry=>entry.instanceId===heldId && entry.spellId===spell.id);
+    const context=held?.castContext;
+    if (context?.phase!=="prepare" || !!context.readied!==!!release ||
+        (context.slotLevel!=null && Number(context.slotLevel)!==Number(session.slotLevel)) ||
+        (targeting.rollOption===EMPOWERED ? context.empoweredSpell : context.seekingSpell)) return [];
+  }
   const offers=[];
   for(const feature of getEnabledClassFeatures(card)) {
     const id=feature.sourceFeatureId || feature.id;
@@ -99,9 +107,9 @@ export function metamagicOffers(caster,spell,state,session,targeting) {
       const priced={...feature,resourceCosts:[{...cost,amount:cost.amount+reserved}]};
       if (!classFeatureResourceStatus(priced,card,meta.classFeatureState).ready) continue;
       offers.push({id,poolId:cost.poolId,amount:cost.amount,
-        value:JSON.stringify([caster.id,spell.id,feature.id,currentInitiativeTurnKey(state),session?.slotLevel]),
+        value:JSON.stringify([caster.id,spell.id,feature.id,currentInitiativeTurnKey(state),session?.slotLevel,...(heldId?[heldId]:[])]),
         ...(id===EMPOWERED ? {limit:Math.max(1,Math.trunc(Number(card.abilityModifiers?.cha)||0))} : {}),
-        label:(id===EMPOWERED ? "Potenziato · 1 punto" : "Mirato · 2 punti")+(feature.sourceFeatureId?" (Adepto)":"")});
+        label:(id===EMPOWERED ? "Potenziato" : "Mirato")+(feature.sourceFeatureId?" (Adepto)":"")});
       continue;
     }
     if (id===QUICKENED) {
@@ -165,6 +173,30 @@ export function metamagicOffers(caster,spell,state,session,targeting) {
   return offers;
 }
 
+// Follow the original casting even when a later turn opens a separate damage dialog.
+export function activeDamageRoll(payload,outcomes,attacks=[],directHit=null) {
+  const action=payload?.action;
+  if (!payload?.instanceId || !action?.damage) return false;
+  if (action.resolutionKind==="single-attack")
+    return attacks.some(row=>row.targetId && ["hit","critical"].includes(row.attackOutcome));
+  if (action.resolutionKind==="save-area" && action.directHit?.damage && directHit?.targetId &&
+      (["hit","critical"].includes(directHit.attackOutcome) ||
+        (directHit.attackOutcome==="miss" && action.directHit.onMiss==="half"))) return true;
+  if (!["single-save","save-area"].includes(action.resolutionKind)) return false;
+  return Object.values(outcomes || {}).some(outcome=>outcome==="failed" ||
+    (outcome==="passed" && ["half","full"].includes(action.damage.onSave)));
+}
+
+export function activeRollOffers(caster,state,payload,rollOption,reserved) {
+  const used=rollOption===EMPOWERED ? "empoweredSpell" : "seekingSpell";
+  if (!payload?.instanceId || payload.castContext?.[used] || !mayUseMetamagic(caster)) return [];
+  const meta=caster.metadata[ID+"/meta"];
+  const active=[...Object.values(meta[ID+"/concentration"] || {}),...(meta[ID+"/spells"] || [])]
+    .filter(spell=>spell?.instanceId===payload.instanceId && spell.spellId===payload.spellId);
+  if (!active.length || active.some(spell=>spell.castContext?.[used])) return [];
+  return metamagicOffers(caster,{id:payload.spellId},state,{slotLevel:payload.slotLevel ?? payload.castContext?.slotLevel},{rollOption,reserved});
+}
+
 // A physical reroll can accompany another option. Check the combined cost against the live pool
 // and keep separate debits only when the class and the feat actually supply different pools.
 export function addRollMetamagic(base,caster,spell,state,session,choice,operationId,rollOption) {
@@ -180,7 +212,8 @@ export function addRollMetamagic(base,caster,spell,state,session,choice,operatio
   const combined={[field]:previous
     ? {...previous,adjustment:{delta:previous.adjustment.delta+cost.adjustment.delta}}
     : cost};
-  return {...base,...combined,spent:base.spent+" · "+roll.spent};
+  return {...base,...combined,...(roll.empoweredSpell?{empoweredSpell:true}:{}),
+    ...(roll.seekingSpell?{seekingSpell:true}:{}),spent:base.spent+" · "+roll.spent};
 }
 
 export function metamagicSpend(caster,spell,state,session,choice,operationId,targeting) {
@@ -207,8 +240,8 @@ export function metamagicSpend(caster,spell,state,session,choice,operationId,tar
     value:{...meta.pcAttackState,version:1,monkTurn:{...turn,bonus:option.id,elderSpell:spell.id,immediate:false}}};
   const details=option.id===TRANSMUTED ? {transmutedType:option.transmutedType,spent:"1 punto · Trasmutato in "+damageTypeLabel(option.transmutedType)}
     : option.id===TWINNED ? {twinned:true,spent:option.amount+(option.amount===1?" punto":" punti")+" · Raddoppiato"}
-    : option.id===EMPOWERED ? {spent:"1 punto · Potenziato"}
-    : option.id===SEEKING ? {spent:"2 punti · Mirato"}
+    : option.id===EMPOWERED ? {empoweredSpell:true,spent:"1 punto · Potenziato"}
+    : option.id===SEEKING ? {seekingSpell:true,spent:"2 punti · Mirato"}
     : option.id===SUBTLE ? {spent:"1 punto · Celato"}
     : option.id===HEIGHTENED ? {spent:"3 punti · Intensificato"}
     : option.id===CAREFUL ? {spent:"1 punto · Preciso"}
