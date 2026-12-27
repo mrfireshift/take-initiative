@@ -967,6 +967,24 @@ function newerRegistryHero(extra = {}) {
 const OLD_TOKEN_ATTACK = { version: 2, id: "w1", label: "Spada", kind: "attack", range: "melee", components: [{ type: "slashing", formula: "1d8+3" }] };
 const R1_WOLF = { name: "Wolf", ref: "Wolf|MM", source: "5etools", type: "beast", cr: "1/4", size: "medium", speeds: { walk: 12 }, actions: [] };
 
+test("MG2b · il cambio di trucchetto non sovrascrive un libro modificato nel registro",async()=>{
+  reset();
+  const oldBook={spellIds:["fire-bolt"],pinnedIds:[]};
+  const recent={spellIds:["fire-bolt","shield"],pinnedIds:["shield"]};
+  storedProfile().spellbook=oldBook;
+  room.metadata[ROOM_CARD_KEY]=newerRegistryHero({spellbook:recent});
+  const runtime=await startRuntime();
+  try {
+    await assert.rejects(runtime.cards.saveInitiativeCard("hero","Hero",{spellbook:{spellIds:["mage-hand"]}},
+      {commandId:"mg2b-conflict",transportTimeoutMs:100,preserveExhaustion:true,
+       spellbookCurrent:base=>base.spellbook?.spellIds?.length===1}),/Libro modificato/);
+    assert.deepEqual(roomCardRegistry().hero.profile.spellbook,recent);
+    assert.deepEqual(storedProfile().spellbook,oldBook);
+  } finally {
+    await stopRuntime(runtime);
+  }
+});
+
 test("R1a: un salvataggio parziale da un token vecchio parte dalla scheda più nuova del registro", async () => {
   reset();
   room.metadata[ROOM_CARD_KEY] = newerRegistryHero();

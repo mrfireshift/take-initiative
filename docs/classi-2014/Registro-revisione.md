@@ -27,7 +27,7 @@ Verificare anche i lotti già integrati. Confrontare scheda e console Attacchi, 
 | Chierico | [CH0–CH10](Completamento-Chierico.md) conclusi. Dodici domini, 82 voci e 240 profili verificati. Variante privata del Santuario verificata a parte. |
 | Druido | [DR0–DR10](Completamento-Druido.md) conclusi. Sette circoli, 59 voci e 140 profili verificati. |
 | Stregone | [ST0–ST10](Completamento-Stregone.md) conclusi. Sette origini, 61 voci e 140 profili verificati. |
-| Mago | [MG0–MG1](Completamento-Mago.md) verificati. Prossimo lotto MG2, libro e preparazione. |
+| Mago | [MG0–MG2b](Completamento-Mago.md) verificati. Proseguire con Maestria e Incantesimi Personali. |
 
 Le righe indicano da dove partire. Per ciascuna classe estendere il controllo a tutti i suoi privilegi e sottoclassi.
 
@@ -43,9 +43,13 @@ Le sigle dei passaggi identificano le prove mirate e i confronti visivi. Nelle l
 - Magia Selvaggia · ST5a–ST5d, ST5e–ST5n.
 - Origini di Xanathar · ST6a–ST6e, ST7a–ST7d2, ST7d3–ST7f, ST8a–ST8d.
 - Origini di Tasha e verifica · ST9a–ST9d, ST9e–ST9g, ST9h–ST9h2, ST9i, ST9j, ST10.
-- Mago · MG0, MG1.
+- Mago · MG0, MG1, MG2a–MG2b.
 
 ## Dubbi da risolvere insieme a fine revisione
+
+- **Mago, MG2a · Rituali nei libri condivisi.** Una scheda precedente può avere un rituale privo di origine. Si può attribuirlo al Mago per ipotesi o attendere l’assegnazione nel selettore già presente. Raccomando la seconda soluzione. Il libro conserva la voce e il DM indica una sola volta la classe per sbloccare il beneficio corretto.
+
+- **Mago, MG2b · Formule per Trucchetti.** Il riposo lungo e la consultazione del libro possono avvenire al tavolo. Si può vincolare il cambio all’ultimo riposo registrato o affidare questo controllo al DM. Raccomando una sola sostituzione per preparazione e conferma al tavolo, così funziona anche dopo un riposo di gruppo o esterno. Riaprire Prepara consente un nuovo cambio. La scheda non aggiunge una risorsa.
 
 - **Mago, MG1 · Recupero Arcano.** Il limite è giornaliero e manca un calendario di gioco. Si può chiedere al DM di segnare ogni nuovo giorno oppure mantenere il ripristino esistente al riposo lungo. Raccomando il riposo lungo e la correzione manuale degli usi quando il giorno cambia in un momento diverso. La scheda non richiede un calendario aggiuntivo.
 

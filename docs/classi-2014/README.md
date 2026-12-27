@@ -15,11 +15,11 @@ Le istruzioni di interfaccia nei resoconti precedenti descrivono le prove di que
 
 [Prove di regressione della scheda](../../test/classSheetChoices.test.js)
 
-## Mago · MG0–MG1
+## Mago · MG0–MG2b
 
 [Audit e piano MG0–MG10](Completamento-Mago.md) · [Prove sulle tradizioni](../../test/wizardInventory.test.js)
 
-Le 61 voci importate coprono tutte le undici tradizioni. Restano da verificare le due opzioni generali di Tasha e il comportamento durante il gioco. [Recupero Arcano](../../test/wizardRecovery.test.js) restituisce gli slot scelti al riposo breve, anche di gruppo.
+Le 61 voci importate coprono tutte le undici tradizioni. A queste si aggiungono le due opzioni generali di Tasha. Il [libro](../../test/wizardSpells.test.js) offre 292 incantesimi e altri 23 se il DM abilita la lista ampliata. [Formule per Trucchetti](../../test/wizardFormulas.test.js) interviene in Prepara dal 3° livello. [Recupero Arcano](../../test/wizardRecovery.test.js) restituisce gli slot scelti al riposo breve, anche di gruppo.
 
 ## Stregone · ST0–ST10 completati
 

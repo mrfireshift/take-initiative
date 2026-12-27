@@ -49,13 +49,25 @@ In Attacchi, entrambi i recuperi sono tra le altre capacità. La risorsa resta c
 - [Prove](../../test/wizardRecovery.test.js) su Mago puro e multiclasse, rinuncia, dati variati, doppia assegnazione, riposo di gruppo, annullamento e console.
 - VTT, Mago 5 / Warlock 3 con gli slot esauriti. Sei combinazioni valide e rinuncia. La scelta di 1° e 2° restituisce uno slot per livello oltre ai due del Patto. Nessuna seconda proposta dopo la spesa. Controllo dell’Abiuratore a risorse piene e dello Stregone senza livelli da Mago.
 
+## MG2a–MG2b · Libro, rituali e Formule per Trucchetti
+
+La [lista del Mago](../../src/wizardSpells.js) propone 292 incantesimi del PHB 2014 e di Xanathar. Riutilizza la lista verificata per Cavaliere Mistico e Mistificatore Arcano fino al 4° senza cambiare le loro scelte. Per i livelli dal 5° al 9° sono stati confrontati il [repertorio della classe](https://dnd5e.wikidot.com/spells:wizard) e gli identificativi presenti nel catalogo. Con l’estensione della lista attiva si arriva a 315. Il filtro considera il solo livello da Mago. La ricerca generale e gli incantesimi manuali restano disponibili.
+
+Il [privilegio di lancio rituale](https://www.dndbeyond.com/sources/dnd/basic-rules-2014/classes#Wizard) permette al Mago di usare anche i rituali del suo libro che non ha preparato. Un libro condiviso può contenere rituali di altre classi. Per quelli che non hanno origine occorre scegliere la classe nel campo esistente. Il cambio conserva preparazioni, preferiti ed eventuali concessioni. Un Mago con un’altra classe priva di magia può usare il libro precedente senza completare l’origine.
+
+Le [due opzioni di Tasha](https://www.gmbinder.com/share/-MMBqdmAen3dxArbklgi) si attivano separatamente. La prima amplia la scelta dal 1° livello. La seconda permette dal 3° di sostituire un trucchetto in **Prepara** dopo aver consultato il libro al termine del riposo lungo. Il menu esclude trucchetti di altre classi, manuali o concessi e non propone duplicati. Il trucchetto resta in anteprima fino a **Salva preparazione**. Si può annullare il cambio senza perdere le spunte. Se il libro più recente non corrisponde, il salvataggio si interrompe prima di scrivere.
+
+[Lista e rituali](../../test/wizardSpells.test.js) · [Sostituzioni](../../test/wizardFormulas.test.js) · [Conflitto tra registro e scheda](../../test/initiativeCardSaveTransportRegression.test.js)
+
+Prove su Chrome nel VTT. Prima dell’aggiunta della lista, 16 controlli sul libro. Dopo, 25 verifiche tra cui la geometria dei menu, 32 px di altezza e raggio 8 px come nel Patto. Per le formule sono passate 15 verifiche iniziali e 27 con la sostituzione attiva. Il Mago 3 / Stregone 4 passa da Dardo di Fuoco a Mano Magica mantenendo il preferito e la preparazione. Il Mago 2 e il Chierico 10 non ricevono il comando. La suite mirata finale supera 768 controlli. Una prova richiede testi privati assenti.
+
 ## Piano
 
 | Lotto | Consegna e criterio di verifica |
 | --- | --- |
 | MG0 | Inventario e confronto della scheda iniziale. Verificati 220 profili, con livelli restanti da Guerriero e nessuna tradizione disponibile prima del 2°. |
 | MG1 | Recupero Arcano verificato nella scheda e nel riposo di gruppo. Il contatore non si spende dalla console Attacchi. |
-| MG2 | Libro, rituali, opzioni di Tasha, Maestria e Personali. Provare anche un multiclasse con lo stesso incantesimo in due liste. |
+| MG2 | Libro e rituali verificati in MG2a, Formule per Trucchetti in MG2b. Restano Maestria e Personali. Provare anche un multiclasse con lo stesso incantesimo in due liste. |
 | MG3 | Divinazione. Provare due risultati uguali, sostituzione di un solo dado, ricarica e recupero di slot. |
 | MG4 | Abiurazione. Provare colpo assorbito, eccedenza, alleato, concentrazione e annullamento senza alterare la sincronizzazione dei PF. |
 | MG5 | Invocazione ed Evocazione. Verificare aree con alleati, danni ripetuti, spostamenti ed evocati. |

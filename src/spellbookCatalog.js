@@ -147,7 +147,9 @@ export function spellbookRitualCastable(profile, spell) {
     return spell.bookClass==="mago" || spell.bookClass==="bardo" ||
       (["chierico","druido"].includes(spell.bookClass) && spell.prepared);
   }
-  if (classes.has("mago") && !spell.granted) return true;
+  // A shared book without an origin cannot certify that this ritual belongs to the wizard.
+  if (classes.has("mago") && !spell.granted)
+    return spellbookCasters(profile.characterBuild).length===1 && !!profile.spellbook?.spellIds?.includes(spell.id);
   if (classes.has("bardo") && !spell.granted && spellbookCasters(profile.characterBuild).length===1 &&
     profile.spellbook?.spellIds?.includes(spell.id)) return true;
   return (classes.has("chierico") || classes.has("druido")) && spell.prepared;

@@ -1216,6 +1216,7 @@ export async function saveInitiativeCard(
     // Lot SB1 of docs/STUDIO_GIOCO_ONLINE.md: the name the sheet is about to give the token (a monster's stat block),
     // for the registry's keys; the token itself is renamed by the sheet after the save.
     registryName = "",
+    spellbookCurrent = null,
   } = {},
 ) {
   if (!isCurrent()) throw new Error("scene-stale-before-card-save");
@@ -1267,6 +1268,13 @@ export async function saveInitiativeCard(
   const storedProfile = { ...storedBaseProfile, updatedAt };
 
   const roomResult = await updateRoomCards((next) => {
+    // The registry can change while a preparation is open or its write is queued.
+    if (spellbookCurrent) {
+      const current = sourceItem && newerRegistryCardProfile(sourceItem, sourceRawProfile, next);
+      if (!spellbookCurrent(sanitizeInitiativeCard(current || sourceRawProfile))) {
+        throw new Error("Libro modificato. Riapri la scheda prima di salvare.");
+      }
+    }
     for (const key of keys) {
       const previousEntry = next[key] && typeof next[key] === "object" ? next[key] : {};
       const previousProfile = roomEntryProfile(previousEntry) || {};

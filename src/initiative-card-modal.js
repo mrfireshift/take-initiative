@@ -173,6 +173,7 @@ import { unearthlyRecovery, empoweredHealing } from "./sorcererDivine.js";
 import { CAVALCADE, cavalcadeOffer, TRANCE, tranceOffer, BASTION, bastionOptions, BALANCE, IMPLOSION, implosionOffer, REVELATION, revelationBenefits, TELEPATHIC_SPEECH, WIND_SOUL, STORM_HEART, stormHeartNote, TEMPEST_FLIGHT, UMBRAL_FORM, SHADOW_WALK, SHADOW_HOUND, GRAVE_STRENGTH, BEND_LUCK, EMPOWERED_HEALING, FAVORED, UNEARTHLY_RECOVERY, MAGICAL_GUIDANCE, DIVINE_WINGS, DRAGON_WINGS, DRAGON_PRESENCE, ANCESTOR, AFFINITY, ancestryTypes, draconicElement } from "./sorcererOptions.js";
 import { sorcerySlotOptions } from "./sorcererFont.js";
 import { sorcererSpellStatus, replaceDivineSpell } from "./sorcererSpells.js";
+import { wizardSpellStatus, wizardFormulas, changeWizardCantrip } from "./wizardSpells.js";
 import { druidSpellStatus } from "./druidSpells.js";
 import { clericSpellStatus } from "./clericSpells.js";
 import { bardSpellStatus } from "./bardSpells.js";
@@ -411,6 +412,7 @@ let draftSpellbook = sanitizeSpellbook(null);
 let draftMonsterProfile;
 // Prepara mode (renderSpellPreparation): the spells left unprepared while the GM ticks, null outside it.
 let spellPreparationDraft = null;
+let preparationCantrip = null;
 // The spell of the book whose details are open (one at a time), "" when none is.
 let expandedSpellbookSpellId = "";
 // After a long rest from the card, a character who prepares spells is reminded to review them, until Prepara.
@@ -1527,6 +1529,25 @@ async function writeSpellSlots() {
   }
 }
 
+async function choosePreparationCantrip(choices) {
+  const draft=spellPreparationDraft, actorId=item.id;
+  const current=()=>isGM && item?.id===actorId && draft===spellPreparationDraft && !preparationCantrip;
+  const options=ids=>ids.map(id=>({value:id,label:spellbookSpell(id).label}))
+    .sort((a,b)=>a.label.localeCompare(b.label,"it"));
+  const from=choices.from.length===1 ? choices.from[0] : await askGame(OBR,{
+    actorId,current,title:"Cambia trucchetto",action:"Continua",
+    field:{label:"Trucchetto da sostituire",value:choices.from[0],options:options(choices.from)},
+  });
+  if (!from || !current()) return;
+  const replacement=options(choices.to);
+  const to=await askGame(OBR,{actorId,current,title:"Sostituisci "+spellbookSpell(from).label,
+    subject:"Dopo il riposo lungo e la consultazione del libro",action:"Sostituisci",
+    field:{label:"Nuovo trucchetto",value:replacement[0].value,options:replacement}});
+  if (!to || !current() || !changeWizardCantrip(profile,from,to)) return;
+  preparationCantrip={from,to};
+  renderSpellbook();
+}
+
 // The spells prepared today, for a character who prepares them (spellPreparationCore.js): the count against the
 // limit, and for the GM the Prepara mode, where ticks choose the prepared spells and Salva preparazione stores
 // them in one write (the book's unpreparedIds).
@@ -1577,9 +1598,19 @@ function renderSpellPreparation(preparation) {
       return control;
     };
     if (spellPreparationDraft) {
+      const choices=wizardFormulas(profile);
+      if (preparationCantrip) {
+        actions.append(button("Ripristina trucchetto","Ripristina "+spellbookSpell(preparationCantrip.from).label,()=>{
+          preparationCantrip=null;
+          renderSpellbook();
+        }));
+      } else if (choices) {
+        actions.append(button("Cambia trucchetto","Formule per Trucchetti",()=>void choosePreparationCantrip(choices)));
+      }
       actions.append(
         button("Annulla", "Lascia la preparazione com'era", () => {
           spellPreparationDraft = null;
+          preparationCantrip = null;
           renderSpellbook();
         }),
         button("Salva preparazione", "Conserva gli incantesimi spuntati come preparati", () => void saveSpellPreparation()),
@@ -1587,6 +1618,7 @@ function renderSpellPreparation(preparation) {
     } else {
       const prepare = button("Prepara", "Scegli gli incantesimi preparati oggi", () => {
         spellPreparationReminder = false;
+        preparationCantrip = null;
         spellPreparationDraft = new Set(sanitizeSpellbook(profile?.[SPELLBOOK_FIELD]).unpreparedIds || []);
         renderSpellbook();
       });
@@ -1602,15 +1634,23 @@ async function saveSpellPreparation() {
   const operation = sceneLifecycle.capture({ operationId: `initiative-spell-preparation:${Date.now().toString(36)}` });
   if (!sceneLifecycle.isCurrent(operation) || !isGM || !item || !spellPreparationDraft) return;
   const status = $("spellbookRunStatus");
-  const next = sanitizeSpellbook({
-    ...sanitizeSpellbook(profile?.[SPELLBOOK_FIELD]),
-    unpreparedIds: [...spellPreparationDraft],
-  });
+  const change=preparationCantrip;
+  const base=sanitizeSpellbook(profile?.[SPELLBOOK_FIELD]);
+  const book=change ? changeWizardCantrip(profile,change.from,change.to) : base;
+  if (!book) {
+    status.textContent="Il trucchetto non è più disponibile.";
+    status.dataset.tone="error";
+    return;
+  }
+  const next=sanitizeSpellbook({...book,unpreparedIds:[...spellPreparationDraft]});
   try {
     const ownerSceneContext = await getEffectsMutationSceneContext({ commandId: operation.operationId });
     if (!sceneLifecycle.isCurrent(operation)) return;
     // A partial update: the other fields of the card stay as stored, the exhaustion base included.
     await saveInitiativeCard(item.id, item.name, { [SPELLBOOK_FIELD]: next }, {
+      spellbookCurrent:change ? current=>
+        JSON.stringify(sanitizeSpellbook(current.spellbook))===JSON.stringify(base) &&
+        !!changeWizardCantrip(current,change.from,change.to) : null,
       isCurrent: () => sceneLifecycle.isCurrent(operation),
       commandId: ownerSceneContext.commandId,
       sceneIdentity: ownerSceneContext.sceneIdentity,
@@ -1621,6 +1661,7 @@ async function saveSpellPreparation() {
     if (!sceneLifecycle.isCurrent(operation)) return;
     profile = getInitiativeCard(item);
     spellPreparationDraft = null;
+    preparationCantrip = null;
     renderSpellbook();
     status.textContent = "Preparazione salvata.";
     status.dataset.tone = "success";
@@ -1680,8 +1721,10 @@ function renderSpellbook() {
   $("spellbookRunStatus").textContent = "";
   $("spellbookRunStatus").dataset.tone = "";
   // In the Prepara mode the ticks in progress, otherwise what the card stores.
+  const changed=spellPreparationDraft && preparationCantrip
+    ? changeWizardCantrip(profile,preparationCantrip.from,preparationCantrip.to) : null;
   const shownProfile = spellPreparationDraft
-    ? { ...profile, [SPELLBOOK_FIELD]: { ...spellbook, unpreparedIds: [...spellPreparationDraft] } }
+    ? { ...profile, [SPELLBOOK_FIELD]: { ...(changed || spellbook), unpreparedIds: [...spellPreparationDraft] } }
     : profile;
   renderSpellPreparation(spellbookPreparation(shownProfile));
   const list = $("spellbookList");
@@ -1739,7 +1782,8 @@ function buildSpellbookEntry(spell) {
   }
   const cantripAttack = spell.attackCantrip || spell.attackSpell ? spellbookCantripAttack(spell.id) : null;
   // A spell not prepared today stays in the book as a reference.
-  const runnable = spell.prepared && (!!cantripAttack || spell.launchable);
+  const pendingCantrip=spellPreparationDraft && preparationCantrip?.to===spell.id;
+  const runnable = !pendingCantrip && spell.prepared && (!!cantripAttack || spell.launchable);
   // A spell the card cannot launch stays a reference: no button, nothing to press.
   const main = document.createElement(runnable ? "button" : "div");
   main.className = "quick-action";
@@ -1774,7 +1818,7 @@ function buildSpellbookEntry(spell) {
   }
   const summary = document.createElement("small");
   // "Aggiunto manualmente": only a label, the spell is prepared and counted like the others.
-  summary.textContent = [spellbookSpellSummary(spell, cantripAttack), spell.manual ? "✎ Aggiunto manualmente" : ""]
+  summary.textContent = pendingCantrip ? "Al posto di "+spellbookSpell(preparationCantrip.from).label : [spellbookSpellSummary(spell, cantripAttack), spell.manual ? "✎ Aggiunto manualmente" : ""]
     .filter(Boolean).join(" · ");
   copy.append(label, summary);
   main.append(icon, copy);
@@ -1784,7 +1828,7 @@ function buildSpellbookEntry(spell) {
   const hasDetails = !!details || (spell.level !== null && !spellbookSpellReferenceLoaded());
   const expanded = hasDetails && expandedSpellbookSpellId === spell.id;
   // On an attack spell too: the panel's cast without a slot (a scroll), Magic Missile's darts all at once.
-  if (spell.prepared && spell.launchable) {
+  if (!pendingCantrip && spell.prepared && spell.launchable) {
     const panel = document.createElement("button");
     panel.type = "button";
     panel.className = "spellbook-panel";
@@ -5766,6 +5810,8 @@ function renderSpellbookSubclassHelp(draft) {
   const bard=bardSpellStatus(bookProfile);
   const sorcerer=sorcererSpellStatus(bookProfile);
   if (sorcerer?.warnings.length) rows.push(sorcerer);
+  const wizard=wizardSpellStatus(bookProfile);
+  if (wizard?.warnings.length) rows.push(wizard);
   const druid=druidSpellStatus(bookProfile);
   if (druid?.warnings.length) rows.push(druid);
   const cleric=clericSpellStatus(bookProfile);
@@ -5790,7 +5836,7 @@ function renderSpellbookSubclassHelp(draft) {
   for (const id of Object.keys(stored)) {
     if (!assignable.some(s=>s.id===id)) assignable.push(spellbookSpell(id));
   }
-  third.hidden=!rows.length && !assignable.length && !cleric?.choices.length && !druid?.choices.length && !sorcerer?.choices.length;
+  third.hidden=!rows.length && !assignable.length && !cleric?.choices.length && !druid?.choices.length && !sorcerer?.choices.length && !wizard?.choices.length;
   if (assignable.length) {
     const details=document.createElement("details"),summary=document.createElement("summary");
     summary.textContent=shared ? "Classe degli incantesimi · "+assignable.filter(s=>!s.bookClass && !stored[s.id]).length+" da assegnare" : "Segreti Magici";
@@ -5823,6 +5869,7 @@ function renderSpellbookSubclassHelp(draft) {
   for (const [status,label,action,classId] of [
     [ranger,"Incantesimo da Ranger da apprendere","Apprendi da Ranger","ranger"],
     [sorcerer,"Incantesimo o trucchetto da Stregone","Apprendi da Stregone","stregone"],
+    [wizard,"Incantesimo o trucchetto da Mago","Aggiungi da Mago","mago"],
     [druid,"Incantesimo o trucchetto da Druido","Aggiungi da Druido","druido"],
     [cleric,"Incantesimo o trucchetto da Chierico","Aggiungi da Chierico","chierico"],
     [paladin,"Incantesimo da Paladino da preparare","Prepara da Paladino","paladino"],
@@ -8469,6 +8516,7 @@ function setEditing(active) {
   editorChanged = false;
   // The editor writes the whole book: a preparation in progress is left as stored.
   spellPreparationDraft = null;
+  preparationCantrip = null;
   if (!editing) {
     renderClassFeatures();
     syncCardTabs();
