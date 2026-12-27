@@ -350,6 +350,7 @@ export function createBossActionRuntime({
         sharedHp:request.sharedHp || null,
         outcome:request.outcome || "",outcomes:Object.entries(request.outcomes || {}).sort(([a],[b])=>a.localeCompare(b)),areaPlacement:request.areaPlacement || null,
         areaPlacements:request.areaPlacements || null,innerIds:request.innerIds || null,
+        orderRoll:request.orderRoll || null,orderRolls:request.orderRolls || null,
         targetAmounts:request.targetAmounts ? Object.entries(request.targetAmounts).sort(([a],[b])=>a.localeCompare(b)) : null,
         ignoredDefenses:request.ignoredDefenses ?? null,expectedDefenses:request.expectedDefenses ?? null,expectedImmuneIds:request.expectedImmuneIds ?? null,expectedMarkedIds:request.expectedMarkedIds ?? null,expectedEvasionIds:request.expectedEvasionIds ?? null,expectedEvasion:request.expectedEvasion ?? null,
         manualRegistration,manualConfirmed:request.manualConfirmed===true,componentAmounts:Object.entries(request.componentAmounts || {}).sort(([a],[b])=>a.localeCompare(b)),
@@ -388,7 +389,7 @@ export function createBossActionRuntime({
           }};
         } else if(group) {
           plan=buildBossActionGroupMutation({profile,action,sourceItem:scope.item,targetItems,outcomes:request.outcomes,
-            componentAmounts:request.componentAmounts,targetAmounts:request.targetAmounts || {},actionInstanceId,round:scope.round,turnState:scope.turnState,
+            componentAmounts:request.componentAmounts,targetAmounts:request.targetAmounts || {},orderRolls:request.orderRolls,actionInstanceId,round:scope.round,turnState:scope.turnState,
             manualConfirmed:request.manualConfirmed===true,areaPlacement:request.areaPlacement || null,
             areaPlacements:request.areaPlacements || null,innerIds:request.innerIds || null,
             ignoredDefenses:request.ignoredDefenses || {},expectedDefenses:request.expectedDefenses,expectedImmuneIds:request.expectedImmuneIds,

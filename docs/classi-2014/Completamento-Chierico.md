@@ -97,7 +97,9 @@ Suddividere i lotti in parti verificabili quando una meccanica coinvolge più fl
 | CH9h2 | Completato | Santuario, variante del tavolo e fine per incapacità o morte. |
 | CH9h3 | Completato | Sudario del Crepuscolo e mezza copertura. |
 | CH9h4 | Completato | Fine di un singolo effetto nel Santuario ufficiale. |
-| CH9i | Aperto | Ordine. Controllo dei colpi alleati fuori dalla console PG. |
+| CH9i | Completato | Ordine. Attacchi dei mostri, singoli e di gruppo. |
+| CH9i2 | Aperto | Ordine. Attacchi nel pannello di lancio. |
+| CH9i3 | Aperto | Ordine. Attacchi di incantesimi attivi e applicazioni preparate. |
 | CH10 | Aperto | Audit trasversale dei domini, opzioni, importazione, riposi e dubbi residui. |
 
 CH0 nel VTT confronta Vita 6, Crepuscolo 17/Paladino 3 e Ladro 11/Mago 9. L’audit per fonte parte da 31 voci dei supplementi ancora da classificare. Le classificazioni PHB preesistenti saranno riesaminate durante i lotti.
@@ -427,3 +429,9 @@ Dal 17° livello da Chierico il Santuario attivo, ufficiale o del tavolo, conced
 Se più effetti causano la stessa condizione, il promemoria di fine turno distingue le origini. Il comando controlla che l’istanza scelta sia ancora presente. Una sola origine lascia invariato il pulsante. La variante privata conserva la rimozione dell’intera condizione e la propria regola della reazione.
 
 [Prove di risoluzione e di scelta scaduta](../../test/twilightSanctuaryHomebrew.test.js), suite e build delle due versioni. Nel VTT due effetti causavano Spaventato. Terminato quello del Drago, è rimasto solo quello dell’Ombra.
+
+## CH9i · Ira dell’Ordine nella console dei mostri
+
+Sui colpi a segno di un alleato si indicano i danni psichici nello stesso gruppo dei danni del colpo. L’attacco singolo distingue il critico. Le azioni con più attacchi hanno un tiro separato per ciascun bersaglio colpito. La conferma ricontrolla la maledizione e lo schieramento, applica le difese pertinenti e termina l’effetto con il danno. I tiri salvezza e i colpi mancati lo conservano.
+
+[Attacchi singoli](../../test/bossActionExecutionCore.test.js), [gruppi](../../test/bossActionTranche9.test.js), [console](../../test/bossActionsPopover.test.js), suite e build delle due versioni. Nel VTT verificati 4 danni da freddo, 4 necrotici e 7 psichici nello stesso colpo da 18 a 3 PF.

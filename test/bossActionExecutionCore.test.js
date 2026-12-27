@@ -114,6 +114,26 @@ test("BA7a2 · il boss sotto Protettori Ancestrali dimezza i danni di attacco a 
   assert.equal(plan({sourceItem:actor}).change.afterHP,35);
 });
 
+test("CH9i · Ira dell’Ordine sul primo colpo di un mostro alleato, anche critico, con difese e identità",()=>{
+  const actor=source(),victim=target();
+  actor.metadata[META].attitude="ally";
+  victim.metadata[META].initiativeCard={damageDefenses:{resistances:["psychic"],immunities:[],vulnerabilities:[]}};
+  victim.metadata[META].conditions={instances:[{id:"curse",active:true,sourceId:"priest",mechanics:{orderSide:"party"},
+    effectId:"chierico-dominio-dell-ordine-ira-dell-ordine"}]};
+  const hit=options=>plan({sourceItem:actor,targetItem:victim,...options});
+  assert.throws(()=>hit(),/psichici/);
+  assert.throws(()=>hit({orderRoll:{id:"old",amount:5}}),/psichici/);
+  assert.throws(()=>hit({orderRoll:{id:"curse",amount:18}}),/psichici/);
+  const result=hit({orderRoll:{id:"curse",amount:19},critical:true});
+  assert.equal(result.change.afterHP,26);
+  assert.equal(result.damageComponents.at(-1).type,"psychic");
+  assert.deepEqual(result.operations.find(op=>op.type==="condition:remove-instances").removals,[{itemId:"dars",instanceId:"curse"}]);
+  assert.ok(!hit({outcome:"miss"}).operations.some(op=>op.type==="condition:remove-instances"));
+  actor.metadata[META].attitude="enemy";
+  assert.equal(hit().change.afterHP,35);
+  assert.throws(()=>hit({orderRoll:{id:"curse",amount:6}}),/disponibile/);
+});
+
 test("CH8g · il mostro alleato sfrutta Verso la Tomba su entrambi i tipi di danno",()=>{
   const actor=source(),victim=target();
   actor.metadata[META].attitude="enemy";

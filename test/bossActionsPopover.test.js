@@ -181,6 +181,24 @@ test("an edited damage amount also locks the target",async()=>{
   f.controller.destroy();
 });
 
+test("CH9i · il Raggio di un alleato richiede l’Ira solo sul colpo e conferma i danni dell’anteprima",async()=>{
+  const f=fixture({selection:["dars"]});await f.controller.ready;await importAndBind(f,"auril-phase-3.html");
+  f.items[0].metadata[META].attitude="ally";
+  f.items[1].metadata[META].conditions={instances:[{id:"curse",active:true,sourceId:"priest",mechanics:{orderSide:"party"},
+    effectId:"chierico-dominio-dell-ordine-ira-dell-ordine"}]};
+  await f.controller.refresh();await open(f,"Polar Ray");
+  await outcome(f,"miss").click();
+  assert.ok(!f.$("boss-wrath"));
+  await outcome(f,"hit").click();
+  assert.ok(apply(f).disabled);
+  const input=f.$("boss-wrath").querySelector("input");input.value="7";await input.emit("input");
+  assert.match(textOf(f.$("boss-total")),/27 danni/);
+  assert.equal(apply(f).disabled,false);
+  await submit(f);
+  assert.deepEqual(f.calls[0].orderRoll,{id:"curse",outcome:"hit",amount:7});
+  f.controller.destroy();
+});
+
 test("Polar Ray shows printed total separately, ranged only, and submits edited components",async()=>{
   const f=fixture({selection:["dars"]});await f.controller.ready;await importAndBind(f,"auril-phase-3.html");
   await open(f,"Polar Ray");

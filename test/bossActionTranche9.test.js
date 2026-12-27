@@ -27,6 +27,17 @@ const plan = (overrides = {}) => buildBossActionGroupMutation({
   manualConfirmed: true, areaPlacement: EMANATION(["dars", "mira", "sera"]), ...overrides,
 });
 
+test("CH9i · attacchi multipli con Ira dell’Ordine su un colpito e un mancato",()=>{
+  const curse={conditions:{instances:[{id:"curse",active:true,sourceId:"priest",mechanics:{orderSide:"party"},
+    effectId:"chierico-dominio-dell-ordine-ira-dell-ordine"}]}};
+  const sourceItem=creature("auril",98,{attitude:"ally"});
+  const targetItems=[creature("dars",60,curse),creature("mira",45),creature("sera",38,curse)];
+  assert.throws(()=>plan({sourceItem,targetItems}),/psichici/);
+  const group=plan({sourceItem,targetItems,orderRolls:{dars:{id:"curse",amount:8}}});
+  assert.deepEqual(group.changes.map(c=>c.change.afterHP),[31,26,38]);
+  assert.deepEqual(group.operations.flatMap(op=>op.removals || []),[{itemId:"dars",instanceId:"curse"}]);
+});
+
 test("Divine Brilliance: Polar Ray against every conscious creature within 120 ft, below 105 HP, 1/Phase, a reaction to confirm", () => {
   assert.equal(brilliance.category, "reaction");
   assert.equal(brilliance.automation, "PARTIAL");

@@ -344,10 +344,11 @@ export function bossGrappleBlocker(action, targetId, grappledIds = []) {
   return "";
 }
 
+import { wrathDamage } from "./clericWrath.js";
 import { whisperEnds } from "./bardWhispers.js";
 export function buildBossActionMutation({
   profile, action, sourceItem, targetItem, mode = "", outcome = "",
-  componentAmounts = {}, actionInstanceId, round, manualConfirmed=false, ignoredDefenses = [], expectedDefenses,
+  componentAmounts = {}, orderRoll = null, actionInstanceId, round, manualConfirmed=false, ignoredDefenses = [], expectedDefenses,
   turnState = null, grappledIds = [], expectedMarkedIds, expectedEvasion, rider = "", teleport = null, critical = false,
   // Avvisi di reazione, lot R3b: the target's reactions to this damage (the reactor's reaction and resource are added by
   // the runtime, read again at the commit, decision E3).
@@ -387,12 +388,14 @@ export function buildBossActionMutation({
   const evasionUsed = evasion && !(Array.isArray(ignoredDefenses) ? ignoredDefenses : []).includes(EVASION_DEFENSE);
   const baseFactor = !attack && outcome === "passed" ? "half" : "full";
   const factor = evasionUsed ? evasionFactor(baseFactor) : baseFactor;
-  const components = execution.damage;
+  const wrath=wrathDamage(attack?sourceItem:null,targetItem,outcome==="hit" && critical ? "critical" : outcome,orderRoll);
+  if (wrath.reason) throw new Error(wrath.reason);
+  const components = wrath.component ? [...execution.damage,wrath.component] : execution.damage;
   if (!Array.isArray(components) || !components.length || new Set(components.map(c=>c.id)).size !== components.length)
     throw new Error("Componenti di danno non valide.");
   if (!miss && Object.keys(componentAmounts).some(id=>!components.some(c=>c.id===id)))
     throw new Error("Componente di danno sconosciuta.");
-  const inputs = Object.fromEntries(components.map(component => [component.id, miss ? null : damageAmount(componentAmounts[component.id])]));
+  const inputs = Object.fromEntries(components.map(component => [component.id, miss ? null : component===wrath.component ? wrath.amount : damageAmount(componentAmounts[component.id])]));
   const marked = bossMarkApplies({profile,sourceItem,targetItem,round,components,amounts:inputs,factor:miss?"zero":factor});
   markExpectation(expectedMarkedIds,[targetItem],marked?[targetItem.id]:[]);
   const reactionsOnTarget = miss ? [] : (Array.isArray(damageReactions) ? damageReactions : []);
@@ -479,6 +482,7 @@ export function buildBossActionMutation({
         expectedHP:bossMetadataSnapshot(sourceMeta,"hp"),expectedHPMax:bossMetadataSnapshot(sourceMeta,"hpMax")}]:[]),
     ]}] : []),...conditionOperations,
     ...graveHit(attack?sourceItem:null,targetItem,META_KEY,recordedOutcome),
+    ...(wrath.removals?[{type:"condition:remove-instances",removals:wrath.removals,targetIds:[targetItem.id]}]:[]),
     ...(attack?hunterDefenseOperations(sourceItem,targetItem,appliedAt,recordedOutcome,actionInstanceId):[]),
     ...(consumedMarks.length?[{type:"condition:remove-instances",targetIds:[targetItem.id],removals:consumedMarks.map((instanceId)=>({itemId:targetItem.id,instanceId}))}]:[]),
     ...(secrets.length?[{type:"condition:remove-instances",targetIds:[targetItem.id],removals:secrets.map(({itemId,instanceId})=>({itemId,instanceId}))}]:[]),
@@ -870,7 +874,7 @@ export function buildBossActionGroupMutation({
 // (hit/miss) and its own damage roll; defenses and the boss mark apply per creature. One command, one
 // History entry. The trigger (boss below the printed HP) is checked on the committed boss state.
 export function buildBossActionGroupAttackMutation({
-  profile, action, sourceItem, targetItems = [], outcomes = {}, targetAmounts = {},
+  profile, action, sourceItem, targetItems = [], outcomes = {}, targetAmounts = {}, orderRolls = {},
   actionInstanceId, round, turnState = null, manualConfirmed = false, areaPlacement = null,
   ignoredDefenses = {}, expectedDefenses, expectedMarkedIds,
 } = {}) {
@@ -898,6 +902,7 @@ export function buildBossActionGroupAttackMutation({
   if (targets.length > 50) throw new Error("Troppi bersagli per una sola risoluzione.");
   const components = execution.damage || [];
   const knownIds = new Set(components.map((component) => component.id));
+  const wrathByTarget=new Map();
   const inputsFor = {};
   for (const target of targets) {
     const outcome = outcomes?.[target.id];
@@ -907,6 +912,9 @@ export function buildBossActionGroupAttackMutation({
       throw new Error(`${target.name || target.id} non ha PF canonici validi.`);
     // Only conscious creatures: a creature at 0 HP is not a valid target of the reaction.
     if (execution.target.conscious && meta.hp <= 0) throw new Error(`${target.name || target.id} è a 0 PF: non è cosciente.`);
+    const wrath=wrathDamage(sourceItem,target,outcome,orderRolls?.[target.id]);
+    if (wrath.reason) throw new Error(wrath.reason);
+    if (wrath.component) wrathByTarget.set(target.id,wrath);
     const typed = targetAmounts?.[target.id] || {};
     if (Object.keys(typed).some((id) => !knownIds.has(id))) throw new Error("Componente di danno sconosciuta.");
     // Each hit has its own damage roll; a miss records none.
@@ -923,7 +931,10 @@ export function buildBossActionGroupAttackMutation({
     // Heavy Armor Master (lot F7-3): each target's own −3, on a weapon attack.
     const heavy = outcome === "miss" ? null : heavyArmorInputs(components,inputsFor[target.id],{item:target,metaKey:META_KEY,
       weapon:execution.attack?.type==="weapon",ignoredTypes:ignoredDefenses?.[target.id] || []});
-    const damageComponents = defendedComponents(components,heavy?.inputs || inputsFor[target.id],outcome === "miss" ? "zero" : "full",target,
+    const wrath=wrathByTarget.get(target.id);
+    const inputs=heavy?.inputs || inputsFor[target.id];
+    const damageComponents = defendedComponents(wrath?[...components,wrath.component]:components,
+      wrath?{...inputs,[wrath.component.id]:wrath.amount}:inputs,outcome === "miss" ? "zero" : "full",target,
       ignoredDefenses?.[target.id] || [],expectedDefenses === undefined ? undefined : expectedDefenses?.[target.id] || {},markedIds.includes(target.id),{attacker:sourceItem});
     const requestedDamage = damageComponents.reduce((sum,component)=>sum+component.amount,0);
     const heavyArmorRecord = heavy?.reduction?.amount > 0 ? {name:HEAVY_ARMOR_MASTER_NAME,...heavy.reduction}
@@ -964,6 +975,7 @@ export function buildBossActionGroupAttackMutation({
     damageComponents:causalTargets.map((target)=>({targetId:target.id,components:target.damageComponents})),
     operations:[...(hpUpdates.length ? [{type:"hp:set",updates:hpUpdates}] : []),
       ...targets.flatMap(target=>graveHit(sourceItem,target,META_KEY,outcomes[target.id])),
+      ...Array.from(wrathByTarget,([id,wrath])=>({type:"condition:remove-instances",removals:wrath.removals,targetIds:[id]})),
       ...targets.flatMap(target=>hunterDefenseOperations(sourceItem,target,bossConditionAppliedAt(turnState),outcomes[target.id],actionInstanceId))],
     options:{
       commandId:actionInstanceId,correlationId:actionInstanceId,sourceId:sourceItem.id,

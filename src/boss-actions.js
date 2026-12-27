@@ -1,3 +1,4 @@
+import { wrathDamage, wrathOnHit } from "./clericWrath.js";
 import { counterButton, counterTarget } from "./rangerCounter.js";
 import { greaterSaveNote } from "./rangerRevised.js";
 import { preySaveNote } from "./rangerSlayerDefense.js";
@@ -201,7 +202,7 @@ export function bootBossActions(documentRef=document, overrides={}) {
       bossInstanceId:presentation?.bossInstanceId,targetId:draft.targetId,locked:draft.locked,mode:draft.mode,
       outcome:draft.outcome,critical:draft.critical===true,amounts:draft.amounts,manualConfirmed:draft.manualConfirmed,targetIds:draft.targetIds,outcomes:draft.outcomes,area:draft.area,ignoredDefenses:draft.ignoredDefenses,
       areas:draft.areas,innerIds:draft.innerIds,seamSegments:draft.seamSegments ?? null,targetAmounts:draft.targetAmounts,distance:draft.distance,damage:draft.damage,landing:draft.landing,effect:draft.effect,roll:draft.roll,
-      rider:draft.rider,collisionTargetId:draft.collisionTargetId,collisionOutcome:draft.collisionOutcome,seam:draft.seam,sequenceConfirmed:draft.sequenceConfirmed,
+      orderRolls:draft.orderRolls,rider:draft.rider,collisionTargetId:draft.collisionTargetId,collisionOutcome:draft.collisionOutcome,seam:draft.seam,sequenceConfirmed:draft.sequenceConfirmed,
       teleport:draft.teleport});
   }
   function restoreDraft() {
@@ -384,11 +385,24 @@ export function bootBossActions(documentRef=document, overrides={}) {
   };
   // Divine Brilliance: each attack of the group has its own damage roll.
   const attackGroup=()=>draft?.kind==="group-save" && draft.action.execution?.kind==="attack-damage";
-  const amountsFor=id=>attackGroup()?(draft.targetAmounts?.[id] || {}):draft.amounts;
+  const orderOutcome=id=>attackGroup()?draft.outcomes[id]:draft?.kind==="attack-damage"?outcomeChoice():"";
+  const orderCurse=id=>wrathOnHit(presentation?.item,targetById(id),orderOutcome(id))[0];
+  const orderRoll=id=>{
+    const roll=draft?.orderRolls?.[id];
+    return roll && roll.id===orderCurse(id)?.id && roll.outcome===orderOutcome(id) ? roll : null;
+  };
+  const orderMissing=id=>!!orderCurse(id) && !!wrathDamage(presentation.item,targetById(id),orderOutcome(id),orderRoll(id)).reason;
+  const amountsFor=id=>{
+    const amounts=attackGroup()?(draft.targetAmounts?.[id] || {}):draft.amounts;
+    return orderCurse(id)?{...amounts,"order-wrath":orderRoll(id)?.amount || 0}:amounts;
+  };
   const markAppliesFor=(id,outcome)=>!!draft && bossMarkApplies({profile:presentation?.profile,sourceItem:presentation?.item,targetItem:targetById(id),
     round:presentation?.round,components:bossActionDamageComponents(draft.action),amounts:amountsFor(id),factor:outcomeFactor(outcome,id)});
   // Meteor Swarm: an inner-scoped component reaches only the creatures kept "within" a drawn point.
-  const componentsFor=id=>bossActionDamageComponents(draft.action).filter(component=>!component.scope || (draft.innerIds || []).includes(id));
+  const componentsFor=id=>{
+    const list=bossActionDamageComponents(draft.action).filter(component=>!component.scope || (draft.innerIds || []).includes(id));
+    return orderCurse(id)?[...list,{id:"order-wrath",type:"psychic",formula:"2d8"}]:list;
+  };
   // Heavy Armor Master on the target (lot F7-3 of docs/STUDIO_TALENTI.md): −3 on a weapon attack's bludgeoning, piercing and
   // slashing, before the defenses, as the commit counts it (bossActionExecutionCore.js); its chip takes it off.
   const heavyWeapon=()=>draft?.action?.execution?.kind==="attack-damage" && draft.action.execution.attack?.type==="weapon";
@@ -498,7 +512,7 @@ export function bootBossActions(documentRef=document, overrides={}) {
   // counts: what each one did to the damage (defenseCountsFor), said on its chip.
   function defenseChips(id,onChange,counts=[]) {
     const effective=markReadyFor(id)?bossMarkedDefenses(hitDefenses(id)):hitDefenses(id);
-    const rows=markNonmagicalDefenses(relevantDamageDefenses(effective,bossActionDamageComponents(draft.action),ignoredFor(id)),targetById(id)?.metadata?.[META_KEY]?.initiativeCard);
+    const rows=markNonmagicalDefenses(relevantDamageDefenses(effective,componentsFor(id),ignoredFor(id)),targetById(id)?.metadata?.[META_KEY]?.initiativeCard);
     if(evasionFor(id))rows.push({type:EVASION_DEFENSE,defense:"evasion",ignored:ignoredFor(id).includes(EVASION_DEFENSE)});
     if(heavyWeapon() && heavyArmorMasterForItem(targetById(id),META_KEY))rows.unshift({type:HEAVY_ARMOR_DEFENSE,defense:"heavy-armor",ignored:ignoredFor(id).includes(HEAVY_ARMOR_DEFENSE)});
     if(!rows.length) return null;
@@ -871,7 +885,7 @@ export function bootBossActions(documentRef=document, overrides={}) {
   function openAction(action,{restore=null}={}) {
     draft=newDraft(action);
     if(restore)Object.assign(draft,{targetId:restore.targetId ?? null,locked:!!restore.locked,mode:restore.mode || draft.mode,
-      outcome:restore.outcome || "",critical:restore.outcome==="hit" && restore.critical===true,amounts:{...draft.amounts,...(restore.amounts || {})},manualConfirmed:!!restore.manualConfirmed,
+      orderRolls:restore.orderRolls || {},outcome:restore.outcome || "",critical:restore.outcome==="hit" && restore.critical===true,amounts:{...draft.amounts,...(restore.amounts || {})},manualConfirmed:!!restore.manualConfirmed,
       targetIds:Array.isArray(restore.targetIds)?[...restore.targetIds]:[],outcomes:{...(restore.outcomes || {})},area:restore.area || null,ignoredDefenses:{...(restore.ignoredDefenses || {})},
       areas:Array.isArray(restore.areas)?structuredClone(restore.areas):[],innerIds:Array.isArray(restore.innerIds)?[...restore.innerIds]:[],
       ...(Array.isArray(restore.seamSegments)?{seamSegments:restore.seamSegments.filter(Number.isInteger)}:{}),
@@ -933,7 +947,7 @@ export function bootBossActions(documentRef=document, overrides={}) {
     if(!hit && outcome!=="failed" && outcome!=="passed" && outcome!=="miss") return null;
     const mode=draft.mode || draft.action.execution?.attack?.modes?.[0] || "";
     const base={attackerId:presentation?.item?.id || sourceId,targetIds:[draft.targetId],range:mode==="melee"?"melee":mode==="ranged"?"ranged":"",
-      reachFeet:draft.action.execution?.attack?.reach,weaponAttack:heavyWeapon(),attackRoll:draft.kind==="attack-damage",critical:outcome==="critical",damageTypes:bossActionDamageComponents(draft.action).map(component=>component.type)};
+      reachFeet:draft.action.execution?.attack?.reach,weaponAttack:heavyWeapon(),attackRoll:draft.kind==="attack-damage",critical:outcome==="critical",damageTypes:componentsFor(draft.targetId).map(component=>component.type)};
     // Lot R3c: a miss allows the reactions after it (Riposte), shown once Registra is applied.
     if(outcome==="miss") return [{...base,trigger:"miss"}];
     return [...(hit?[{...base,trigger:"hit"}]:[]),{...base,trigger:"damage"}];
@@ -1276,6 +1290,32 @@ export function bootBossActions(documentRef=document, overrides={}) {
       formula.textContent=critical && /\d+d\d+/u.test(base)?`${base} · critico ${criticalDice(base)}`:`${base} · ${average}`;
     }
   }
+  function orderInput(id,curse,refresh) {
+    const input=node("input","",attackGroup()?"row-amount":"amount");
+    const dice=orderOutcome(id)==="critical"?4:2;
+    input.type="number";input.min=String(dice);input.max=String(8*dice);input.step="1";input.inputMode="numeric";
+    input.title="Ira dell’Ordine · "+dice+"d8 psichici";input.setAttribute("aria-label",input.title);
+    input.value=orderRoll(id)?.amount || "";input.disabled=busy;input.placeholder=dice+"d8";
+    input.addEventListener("input",()=>{
+      draft.orderRolls={...draft.orderRolls,[id]:{id:curse.id,outcome:orderOutcome(id),amount:Number(input.value)}};
+      lockDraft();refresh();persistDraft();
+    });
+    return input;
+  }
+  function renderOrderDamage() {
+    if (draft.kind!=="attack-damage") return;
+    const id=draft.targetId,curse=id && orderCurse(id);
+    const row=$("boss-wrath");
+    const key=curse && JSON.stringify([id,curse.id,orderOutcome(id)]);
+    if(row && row.dataset.key===key){row.querySelector("input").disabled=busy;return;}
+    row?.remove();
+    if(!curse) return;
+    const line=node("label","","damage-row");line.id="boss-wrath";line.dataset.key=key;
+    line.append(node("span","Ira dell’Ordine","damage-type"),
+      node("span",orderOutcome(id)==="critical"?"4d8 psichici":"2d8 psichici","damage-formula"),
+      orderInput(id,curse,()=>{renderDraftState();renderTargetBox();}));
+    $("boss-damage")?.appendChild(line);
+  }
   function renderDecisions() {
     if(!draft) return;
     renderCriticalDice();
@@ -1302,6 +1342,7 @@ export function bootBossActions(documentRef=document, overrides={}) {
     if(draft.kind==="group-save") return renderGroupState();
     renderBossTargetReactions();
     if(["throw","effect-end","seam"].includes(draft.kind)) return renderSpecialState();
+    renderOrderDamage();
     const total=$("boss-total");
     if(total && ["attack-damage","save-damage"].includes(draft.kind)) {
       const amount=noDamageOutcome()?0:draft.targetId?defendedDamage(draft.targetId,draft.outcome):bossDamageTotal(bossActionDamageComponents(draft.action),draft.amounts,draft.outcome);
@@ -1410,6 +1451,7 @@ export function bootBossActions(documentRef=document, overrides={}) {
     const grapple=bossGrappleBlocker(draft.action,draft.targetId,bossGrappledIds(targets,sourceId))
       || bossMarkBlocker(draft.action,targetById(draft.targetId),presentation?.profile);
     if(grapple) return grapple;
+    if(orderMissing(draft.targetId)) return "Ira dell’Ordine · indica i danni psichici.";
     if(!draft.outcome) return draft.kind==="attack-damage"?"Scegli Colpito o Mancato.":"Scegli l’esito del tiro salvezza.";
     if(draft.kind==="attack-damage" && draft.outcome==="hit" && draft.action.execution.onHit) {
       if(!draft.action.execution.onHit.choices.some(choice=>choice.id===draft.rider)) return "Scegli l’effetto del colpo.";
@@ -1925,6 +1967,10 @@ export function bootBossActions(documentRef=document, overrides={}) {
           });
           typed.appendChild(input);
         }
+        const curse=orderCurse(id);
+        if(curse) typed.appendChild(orderInput(id,curse,()=>{
+          damageCell.textContent="−"+groupRowDamage("hit",id);renderCounts();renderGroupState();
+        }));
         details.appendChild(typed);
       }
       const seg=node("div","","segmented mini");seg.setAttribute("role","group");seg.setAttribute("aria-label",`Esito di ${item?.name || id}`);
@@ -2011,6 +2057,7 @@ export function bootBossActions(documentRef=document, overrides={}) {
         :segmentArea() && !chosenSegments().length?"Scegli almeno una cucitura da strappare."
         :segmentArea() && !areaDrawn()?`Mostra le linee delle cuciture scelte (${(draft.areas || []).length}/${chosenSegments().length}).`
         :trigger && !bossTriggerMet(draft.action,presentation?.item)?`Innesco non avvenuto: ${presentation?.item?.name || "il boss"} deve essere sotto ${trigger.hpBelow} PF.`
+        :attackGroup() && draft.targetIds.some(orderMissing)?"Ira dell’Ordine · indica i danni psichici."
         :bossGroupApplyBlocker({...draft,areaRequired:areaAction(),confirmationRequired:confirmNeeded(),areaShape:groupArea(),
           maxTargets:draft.action.execution.target.maxTargets || 0,confirmationText:bossGroupConfirmationText(draft.action),
           drawnCount:(draft.areas || []).length,...((multiArea() || segmentArea())&&areaDrawn()?{area:draft.areas}:{}),
@@ -2291,7 +2338,8 @@ export function bootBossActions(documentRef=document, overrides={}) {
     if(draft.drawing){setStatus("Completa o annulla il disegno prima di registrare.");return;}
     if(!available(draft.action)){setStatus(availabilityFor(draft.action)?.reason || "Non disponibile.");return;}
     if(sequenceBlocker()){setStatus(sequenceBlocker());return;}
-    const frozen=structuredClone({targetIds:draft.targetIds,outcomes:draft.outcomes,amounts:draft.amounts,targetAmounts:draft.targetAmounts || {},manualConfirmed:draft.manualConfirmed,area:draft.area,
+    const frozen=structuredClone({orderRolls:Object.fromEntries(draft.targetIds.filter(id=>orderRoll(id)).map(id=>[id,orderRoll(id)])),
+      targetIds:draft.targetIds,outcomes:draft.outcomes,amounts:draft.amounts,targetAmounts:draft.targetAmounts || {},manualConfirmed:draft.manualConfirmed,area:draft.area,
       areas:draft.areas || [],innerIds:draft.innerIds || [],
       ignoredDefenses:Object.fromEntries(draft.targetIds.map(id=>[id,ignoredFor(id)])),
       expectedDefenses:Object.fromEntries(draft.targetIds.map(id=>[id,defensesOf(id)])),
@@ -2313,6 +2361,7 @@ export function bootBossActions(documentRef=document, overrides={}) {
     return commitPerform(async operation=>{
       active.attempted=true;active.locked=true;persistDraft();
       const result=await runtime.executeBossAction({...validation.value,ignoredDefenses:frozen.ignoredDefenses,
+        ...(Object.keys(frozen.orderRolls).length?{orderRolls:frozen.orderRolls}:{}),
         ...(groupReactionsRequest.length?{damageReactions:groupReactionsRequest}:{}),
         sharedHp:active.sharedHp || {},
         expectedDefenses:frozen.expectedDefenses,...(active.action.execution.onPassed?.immunity?{expectedImmuneIds:frozen.expectedImmuneIds}:{}),
@@ -2331,7 +2380,7 @@ export function bootBossActions(documentRef=document, overrides={}) {
     if(!draft || busy) return;
     if(!available(draft.action)){setStatus(availabilityFor(draft.action)?.reason || "Risorsa esaurita.");return;}
     // Freeze every decision before the commit: later selection changes cannot alter this request.
-    const frozen=structuredClone({targetId:draft.targetId,mode:draft.mode,outcome:draft.outcome,critical:draft.critical===true,amounts:draft.amounts,manualConfirmed:draft.manualConfirmed,rider:draft.rider,teleport:draft.teleport,
+    const frozen=structuredClone({orderRoll:orderRoll(draft.targetId),targetId:draft.targetId,mode:draft.mode,outcome:draft.outcome,critical:draft.critical===true,amounts:draft.amounts,manualConfirmed:draft.manualConfirmed,rider:draft.rider,teleport:draft.teleport,
       defenses:defensesOf(draft.targetId),marked:markAppliesFor(draft.targetId,draft.outcome),evasion:evasionFor(draft.targetId)});
     const validation=validateBossActionSelection({sourceId,action:draft.action,targetId:frozen.targetId,targets,
       mode:frozen.mode || draft.action.execution.attack?.modes?.[0] || "",outcome:frozen.outcome,manualConfirmed:frozen.manualConfirmed===true,
@@ -2350,6 +2399,7 @@ export function bootBossActions(documentRef=document, overrides={}) {
       active.attempted=true;active.locked=true;persistDraft();
       const result=await runtime.executeBossAction({...validation.value,ignoredDefenses:ignoredFor(frozen.targetId),
         ...(damageReactionsRequest.length?{damageReactions:damageReactionsRequest}:{}),
+        ...(frozen.orderRoll?{orderRoll:frozen.orderRoll}:{}),
         expectedDefenses:frozen.defenses,expectedMarkedIds:frozen.marked?[frozen.targetId]:[],
         ...(evasionAppliesTo(active.action.execution)?{expectedEvasion:frozen.evasion}:{}),...active.binding});
       if(!lifecycle.isCurrent(operation))return;
