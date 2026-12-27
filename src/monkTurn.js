@@ -31,6 +31,7 @@ import { PLANAR, ETHEREAL, PREY, DISTANT, HORIZON, distantMode, distantProgress,
 import { SCOUT, deepAttack, deepFeature, DREAD, GLOOM, STALKER, dreadMode, gloomAttack } from "./rangerGloom.js";
 import { hunterAttack, hunterModes } from "./rangerMultiattack.js";
 import { hunterId, HUNTER, HORDE, hordeAttack, GIANT_KILLER, giantSize } from "./rangerHunter.js";
+import { DRAGON_WINGS } from "./sorcererOptions.js";
 import { GHOST_WALK } from "./phantom.js";
 import { ELEGANT, DETAILS } from "./rogueOptions.js";
 import { STUDY } from "./rogueInquisitive.js";
@@ -67,6 +68,7 @@ BONUS.set(STARRY,"starry");
 BONUS.set(HIDDEN_PATHS,"hiddenPaths");
 BONUS.set(SUMMER_BALM,"summerBalm");
 BONUS.set("stregone-fonte-di-magia","sorcery");
+BONUS.set(DRAGON_WINGS,"dragonWings");
 BONUS.set(WILD_SHAPE+"-bonus","wildShape");
 BONUS.set(WILD_SHAPE+"-end","endShape");
 for(const species of ["lucertoloide","lucertoloide-multiverso"]) BONUS.set("specie-"+species+"-fauci-fameliche","jaws");

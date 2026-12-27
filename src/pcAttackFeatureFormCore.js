@@ -17,6 +17,7 @@ import { astralState } from "./monkAstral.js";
 import { WHISPER_BLADES, whisperBladeBlock } from "./bardWhispers.js";
 import { hawkSpirit } from "./druidSpiritAura.js";
 import { faithfulTrigger } from "./druidFaithful.js";
+import { DRAGON_WINGS } from "./sorcererOptions.js";
 import { INFEST, FAITHFUL_SUMMONS, HAWK_SPIRIT, SPIRIT_TOTEM, SPREAD } from "./druidOptions.js";
 import { COUNTERCHARM, UNBREAKABLE } from "./bardSongs.js";
 import { UNSETTLING } from "./bardOptions.js";
@@ -306,6 +307,12 @@ export function pcAttackFeatureForm(feature, state = {}, options = {}) {
   }
   if (feature?.id===BALM && options.item) return balmForm(baseFeatureForm(feature,state,options),options);
   if (feature?.id===MANTLE && options.item) return mantleForm(baseFeatureForm(feature,state,options),options);
+  if (feature?.id===DRAGON_WINGS && options.item) {
+    const form=baseFeatureForm(feature,state,options);
+    return {...form,label:form.instanceId?"Congeda · bonus":"Spiega le ali · bonus",
+      disabledReason:astralState(options.item).blocked ? "Sei incapacitato." :
+        monkBonusPlan(options.item,options.turnState,DRAGON_WINGS)?.reason || form.disabledReason || ""};
+  }
   if (feature?.id===SPREAD && options.item) {
     const form=baseFeatureForm(feature,state,options);
     return {...form,cube:true,label:form.instanceId?"Congeda · bonus":"Scegli il cubo",note:"Prima casella entro 9 m.",
@@ -692,7 +699,7 @@ export function pcAttackFeatureRequest(feature, form, values = {}, { sourceId = 
       done: create ? `Slot di ${slotLevel}° creato.` : `Slot di ${slotLevel}° convertito in punti.` };
   }
   if ((form.kind === "toggle" && form.instanceId) || form.kind === "end") {
-    return { fn: "deactivateClassFeature", args: [sourceId, form.instanceId, ...(feature.id==="barbaro-ira" || feature.id===SPREAD || wildForm(feature.id) ? [{voluntary:true}] : [])] };
+    return { fn: "deactivateClassFeature", args: [sourceId, form.instanceId, ...(feature.id==="barbaro-ira" || feature.id===SPREAD || feature.id===DRAGON_WINGS || wildForm(feature.id) ? [{voluntary:true}] : [])] };
   }
   if (feature.id===SPREAD) return {fn:"activateClassFeature",
     cell:{ruleId:"boss-action-area:teleport:30ft",meters:9,prompt:"Scegli la prima casella del cubo entro 9 m."},

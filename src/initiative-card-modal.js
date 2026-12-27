@@ -168,7 +168,7 @@ import { NIGHT_STEPS, BALM, ORDER_DEMAND, orderSave, GRAVE_SOUL, GRAVE_EYES, FOR
 import { currentInitiativeTurnKey } from "./turnBoundaryCore.js";
 import { faithfulTrigger } from "./druidFaithful.js";
 import { BLAZING_REVIVAL, revivalParent, CAUTERIZING_FLAMES, FIRE_SPIRIT, FULL_OF_STARS, COSMIC_OMEN, STARRY, INFEST, SPREAD, FAITHFUL_SUMMONS, GUARDIAN_SPIRIT, UNICORN_SPIRIT, MIGHTY_SUMMONER, SPIRIT_TOTEM, DREAM_WALKER, dreamScrying, HIDDEN_PATHS, NATURAL_RECOVERY, SUMMER_BALM, STAR_MAP, THOUSAND_FORMS, wildForm } from "./druidOptions.js";
-import { MAGICAL_GUIDANCE, ANCESTOR, AFFINITY, ancestryTypes, draconicElement } from "./sorcererOptions.js";
+import { MAGICAL_GUIDANCE, DRAGON_WINGS, ANCESTOR, AFFINITY, ancestryTypes, draconicElement } from "./sorcererOptions.js";
 import { sorcerySlotOptions } from "./sorcererFont.js";
 import { sorcererSpellStatus } from "./sorcererSpells.js";
 import { druidSpellStatus } from "./druidSpells.js";
@@ -2647,8 +2647,9 @@ function buildSorcerySourceControls(feature, state) {
     return choice.create ? createClassFeatureSpellSlot(params)
       : convertClassFeatureSpellSlot({...params,slotPact:choice.slotPact});
   },"Fonte di Magia applicata.");
-  select.onchange=()=>{button.textContent=selected()?.create?"Crea slot":"Converti slot";};
-  select.onchange();
+  const updateLabel=()=>{button.textContent=selected()?.create?"Crea slot":"Converti slot";};
+  select.addEventListener("change",updateLabel);
+  updateLabel();
   controls.append(select,button);
   return controls;
 }
@@ -4115,6 +4116,9 @@ function renderClassFeatures() {
         if (isGM && feature?.id===SPREAD && !astralState(item).blocked && !monkBonusPlan(item,featureTurn,SPREAD)?.reason)
           row.append(classFeatureButton("Congeda · bonus","Termina Diffusione di Spore",
             ()=>deactivateClassFeature(item.id,instance.instanceId,{voluntary:true}),"Diffusione di Spore terminata."));
+        if (isGM && feature?.id===DRAGON_WINGS && !astralState(item).blocked && !monkBonusPlan(item,featureTurn,DRAGON_WINGS)?.reason)
+          row.append(classFeatureButton("Congeda · bonus","Ripiega le ali nel tuo turno",
+            ()=>deactivateClassFeature(item.id,instance.instanceId,{voluntary:true}),"Ali congedate."));
         if (isGM && feature?.id===GHOST_WALK)
           row.append(classFeatureButton("Fine Cammino · bonus","Termina la forma nel tuo turno",
             ()=>deactivateClassFeature(item.id,instance.instanceId,{voluntary:true}),"Cammino Fantasma terminato."));
@@ -4262,7 +4266,7 @@ function renderClassFeatures() {
           end.type = "button";
           end.className = "class-feature-end";
           setIconContent(end, "close.svg");
-          end.title = feature?.id===PRIMAL_BEAST?"Congeda la bestia e rimuovi il token evocato":[ETHEREAL,CORONA].includes(feature?.id)?"Rimuovi come GM senza usare l’azione":[GHOST_WALK,SPREAD].includes(feature?.id) || wildForm(feature?.id)?"Rimuovi come GM senza usare il bonus":`Termina ${feature?.name || "capacità"}`;
+          end.title = feature?.id===PRIMAL_BEAST?"Congeda la bestia e rimuovi il token evocato":[ETHEREAL,CORONA].includes(feature?.id)?"Rimuovi come GM senza usare l’azione":[GHOST_WALK,SPREAD,DRAGON_WINGS].includes(feature?.id) || wildForm(feature?.id)?"Rimuovi come GM senza usare il bonus":`Termina ${feature?.name || "capacità"}`;
           end.setAttribute("aria-label", end.title);
           end.disabled = classFeatureMutating;
           end.addEventListener("click", () => void runClassFeatureMutation(
@@ -5273,6 +5277,7 @@ function renderClassFeatures() {
                 ? "Disattiva"
                 : "Attiva";
           if (runtimeSupport.ready && feature.id===FIRE_SPIRIT) activate.textContent=activeInstance?"Sostituisci · azione":"Evoca · azione";
+          if (runtimeSupport.ready && feature.id===DRAGON_WINGS) activate.textContent="Spiega le ali · bonus";
           if (runtimeSupport.ready && feature.id===STARRY) activate.textContent=activeInstance?"Sostituisci · bonus":"Attiva · bonus";
           if (runtimeSupport.ready && feature.id===SPREAD) activate.textContent=activeInstance?"Sostituisci · bonus":"Scegli il cubo";
           if (runtimeSupport.ready && adapter==="stormborn") activate.textContent="All’aperto";
@@ -5363,7 +5368,7 @@ function renderClassFeatures() {
           // Some reviewed actions are resolved only by another console.
           const canInspire=feature.id!==BARDIC_INSPIRATION_FEATURE_ID || !inspirationBlocker(item,featureTurn);
           const canPerform=feature.id!==COUNTERCHARM || alreadyActive || !countercharmBlocker(item,featureTurn);
-          const canAssume=![UNBREAKABLE,NIGHT_STEPS,SPIRIT_TOTEM,SPREAD].includes(feature.id) || (!astralState(item).blocked && !monkBonusPlan(item,featureTurn,feature.id)?.reason);
+          const canAssume=![UNBREAKABLE,NIGHT_STEPS,SPIRIT_TOTEM,SPREAD,DRAGON_WINGS].includes(feature.id) || (feature.id!==DRAGON_WINGS || !alreadyActive) && (!astralState(item).blocked && !monkBonusPlan(item,featureTurn,feature.id)?.reason);
           let canSummon=true;
           if (feature.id===FIRE_SPIRIT) {
             try { classActionTurn(item,featureTurn,FIRE_SPIRIT); }

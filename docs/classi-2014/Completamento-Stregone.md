@@ -85,7 +85,8 @@ L’audit iniziale con `node scripts/audit-class2014.mjs stregone` segnala 35 ve
 | ST4c | Completato | Affinità sul tiro fisico del pannello Incantesimi. |
 | ST4c2 | Completato | Dadi dei trucchetti calcolati sul livello complessivo. |
 | ST4d | Completato | Resilienza Draconica, CA alternativa e PF del token. |
-| ST4e e seguenti | Aperto | Ali e Presenza. |
+| ST4e | Completato | Ali di Drago, controllo del turno e congedo. |
+| ST4f e seguenti | Aperto | Presenza Draconica. |
 | ST5 | Aperto | Magia Selvaggia e tabella degli esiti. |
 | ST6 | Aperto | Anima Divina. |
 | ST7 | Aperto | Magia delle Ombre. |
@@ -430,3 +431,9 @@ La formula dei trucchetti con danni crescenti nel pannello Incantesimi usa la pr
 Secondo [PHB 2014](https://www.dndbeyond.com/sources/dnd/basic-rules-2014/classes#DraconicBloodline) e [Sage Advice](https://www.dndbeyond.com/sources/dnd/sac/sage-advice-compendium) la CA senza armatura è un’alternativa alle altre formule. Nelle statistiche si può applicare 13 + Des, con lo scudo se già dichiarato. Nessuna proposta se manca Des, se è dichiarata un’armatura o se la CA presente è almeno pari. La scelta resta al tavolo quando l’equipaggiamento è ignoto. I PF massimi comprendono 1 PF per livello da Stregone. La scheda non conosce il massimo precedente a questo beneficio. I PG conservano il totale sul token.
 
 [Prove di CA e importazione](../../test/sorcererResilience.test.js), 789 test mirati superati ed entrambe le build riuscite. VTT 17/17 prima e 18/18 dopo. Stregone 6/Mago 14 con Des +3 da CA 13 a 16 dopo conferma, PF 18/20 invariati. Nessun comando per lo Stregone con CA 17 e il Ladro/Mago.
+
+## ST4e · Ali di Drago
+
+Al 14° la velocità di volo segue il passo attuale. L’attivazione e il congedo volontario consumano ciascuno l’azione bonus del proprio turno sulla scheda e nella console. Il DM può correggere lo stato a mano. Con armatura dichiarata si conferma che sia adattata alle ali. Se l’equipaggiamento è ignoto decide il tavolo. Una conferma tardiva dopo il cambio del turno non spende il bonus.
+
+[Prove di turno, armatura e Annulla](../../test/sorcererWings.test.js). Il confronto nel VTT ha segnalato un errore riproducibile anche nella versione precedente della scheda durante il cambio turno. Fonte di Magia ora inizializza l’etichetta direttamente senza richiamare la proprietà onchange del menu. 864 test mirati superati ed entrambe le build riuscite. VTT 12/13 prima con l’errore di console, 17/17 dopo e 18/18 nella ripetizione con verifica della Fonte di Magia. Controllati anche il ripristino delle ali e il congedo al turno successivo.
