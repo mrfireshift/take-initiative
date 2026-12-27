@@ -139,7 +139,29 @@ export function summerBalmError(card,dice,total) {
   return "";
 }
 
+export const COMBAT_SHAPE="druido-circolo-della-luna-forma-selvatica-da-combattimento";
+export const ELEMENTAL_SHAPE="druido-circolo-della-luna-forma-selvatica-elementale";
+// Short rules for the sheet when no private text is installed.
+const druidNotes=new Map([
+  ["druido-druidico","Puoi parlare il Druidico e lasciare messaggi segreti. Chi lo conosce li nota subito. Gli altri possono individuarli con Percezione CD 15, ma serve magia per decifrarli."],
+  ["druido-incantesimi","Usi Saggezza. Dopo un riposo lungo puoi preparare un numero di incantesimi pari al livello da Druido più il modificatore di Saggezza, almeno uno. Puoi lanciare come rituali quelli preparati con il descrittore rituale."],
+  ["druido-circolo-druidico","Scegli un circolo al 2° livello. Ottieni ulteriori privilegi al 6°, 10° e 14° livello da Druido."],
+  [COMBAT_SHAPE,"Puoi assumere la Forma Selvatica come azione bonus. Mentre sei trasformato, con un’azione bonus puoi spendere uno slot e recuperare 1d8 PF per livello dello slot."],
+  ["druido-circolo-della-luna-forme-del-circolo","Puoi assumere forme di bestia fino a GS 1. Dal 6° livello il GS massimo è il livello da Druido diviso per tre, arrotondato per difetto. Restano i limiti di volo e nuoto."],
+  ["druido-circolo-della-luna-colpo-primordiale","In Forma Selvatica i tuoi attacchi contano come magici ai fini delle resistenze e immunità."],
+  [ELEMENTAL_SHAPE,"Puoi spendere due usi di Forma Selvatica insieme per diventare un elementale dell’acqua, dell’aria, del fuoco o della terra."],
+  ["druido-circolo-della-terra-incantesimi-del-circolo","Scegli un terreno. Al 3°, 5°, 7° e 9° livello ottieni due incantesimi del terreno, sempre preparati e fuori dal limite giornaliero."],
+  ["druido-incantesimi-bestiali","In Forma Selvatica puoi fornire le componenti verbali e somatiche degli incantesimi da Druido. Non puoi fornire componenti materiali."],
+  ["druido-arcidruido","Puoi usare Forma Selvatica a volontà. Anche trasformato puoi ignorare le componenti verbali e somatiche dei tuoi incantesimi da Druido e i materiali privi di costo che il lancio non consuma."],
+  [ENHANCED_BOND,"Finché lo spirito è evocato, aggiungi 1d8 a un tiro di danno o di cura di un incantesimo che infligge danni da fuoco o ripristina PF. Se la gittata è diversa da personale, puoi lanciare dalla posizione dello spirito."],
+  [CAUTERIZING_FLAMES,"Se una creatura almeno Piccola muore entro 9 m da te o dallo spirito lascia una fiamma per 1 minuto. Quando vedi una creatura entrare nello spazio, puoi spegnerla con la reazione per curare o infliggere danni da fuoco pari a 2d10 più il tuo modificatore di Saggezza."],
+  [BLAZING_REVIVAL,"Quando scendi a 0 PF e perdi i sensi, puoi sacrificare lo spirito entro 36 m per recuperare metà dei PF massimi e rialzarti subito. Un uso per riposo lungo."],
+]);
+
 export function druidFeature(feature) {
+  if (druidNotes.has(feature.id)) return {...feature,description:feature.description || druidNotes.get(feature.id)};
+  if (feature.id.startsWith("druido-circolo-della-terra-incantesimi-del-circolo-"))
+    return {...feature,description:feature.description || "Se scegli questo terreno, i suoi incantesimi sono sempre preparati e contano come incantesimi da Druido."};
   if (feature.id===FIRE_SPIRIT) return {...feature,description:"Con un’azione spendi un uso di Forma Selvatica per evocare lo spirito in uno spazio libero visibile entro 9 m. All’arrivo ogni creatura entro 3 m, tranne te, subisce 2d6 danni da fuoco se fallisce il TS Destrezza. Lo spirito rimane per un’ora, finché scende a 0 PF, lo evochi di nuovo o muori."};
   if (feature.id===FULL_OF_STARS) return {...feature,missingForExecution:[],
     description:"Mentre sei in Forma Siderale hai resistenza ai danni contundenti, perforanti e taglienti."};
@@ -212,8 +234,6 @@ export function druidFeature(feature) {
     runtimeSupport:{status:"implemented",adapter:"resource-only"},missingForExecution:[],
     trackedResourcePoolIds:[],resourceCosts:[]};
 }
-export const COMBAT_SHAPE="druido-circolo-della-luna-forma-selvatica-da-combattimento";
-export const ELEMENTAL_SHAPE="druido-circolo-della-luna-forma-selvatica-elementale";
 export const wildForm=id=>id===WILD_SHAPE || id===ELEMENTAL_SHAPE;
 export const WILD_USES="druido-forma-selvatica-usi";
 export const DRUID_VERSATILITY="druido-versatilita-dei-trucchetti";
