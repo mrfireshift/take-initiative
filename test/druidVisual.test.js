@@ -140,7 +140,7 @@ const side = (layer) => [layer.effect.variants[0].width, layer.effect.variants[0
 const size = (event) => event.layers.map((layer) => [name(layer), Math.round(layer.effect.variants[0].width / layer.effect.variants[0].distance * layer.radius * 2 / 150 * 100) / 100]);
 const lasting = (items, featureId) => activeMatchedVisualLifecycles(items, { isFeatureVisual: (id) => id === featureId });
 const spot = (x, y = 75, origin = undefined) => ({ start: { x, y }, ...(origin ? { origin } : {}), destination: { x, y }, type: "circle" });
-const stays = (tokenId) => tokenId==="shepherd" ? activeFeatureStays(item(tokenId)) : item(tokenId).metadata[FEATURE_STAYS_META_KEY] || [];
+const stays = (tokenId) => ["shepherd","wildfire"].includes(tokenId) ? activeFeatureStays(item(tokenId)) : item(tokenId).metadata[FEATURE_STAYS_META_KEY] || [];
 const form = (formName, formSize, type = "beast") => ({ name: formName, type, cr: "1", size: formSize, armorClass: 11, hitPoints: { average: 20 }, speeds: { walk: 12 },
   abilities: { str: 10, dex: 10, con: 10, int: 2, wis: 10, cha: 5 }, actions: [], source: "manual" });
 const mounted = async () => { assert.equal(await historyOwner.mountHistoryOwner(), true); assert.equal(await effects.mountEffectsMutationCoordinatorService(), true); };
@@ -298,6 +298,85 @@ test("in the game: the spirit waits at its point and leaves with the totem", asy
   turnOf(["moon","ogre"]);
 });
 
+test("DR9j · sette fiamme indipendenti, dieci round ciascuna e nessuna spesa all'accensione",async()=>{
+  fresh("wildfire");
+  const sourceId="wildfire",featureId=FLAMES;
+  turnOf([sourceId,"ogre"],2);
+  const place=(x)=>placeClassFeatureVisual({sourceId,featureId,position:{x,y:75}});
+  for(let i=0;i<6;i++) await place(75+150*i);
+  const count=()=>activeFeatureStays(item(sourceId)).filter(s=>s.featureId===FLAMES).length;
+  assert.equal(count(),6);
+  await effects.tickRoundEffects([sourceId],-1);
+  turnOf([sourceId,"ogre"],3);
+  await place(975);
+  assert.equal(count(),7);
+  assert.deepEqual(item(sourceId).metadata[META_KEY].classFeatureState.resources,{});
+  await effects.tickRoundEffects(["ogre"],-9);
+  assert.equal(count(),7);
+  await effects.tickRoundEffects([sourceId],-8);
+  assert.equal(count(),7);
+  await effects.tickRoundEffects([sourceId],-1);
+  assert.equal(count(),1);
+  assert.equal(activeFeatureStays(item(sourceId))[0].point.x,975);
+  await effects.tickRoundEffects([sourceId],-1);
+  assert.equal(count(),0);
+  assert.equal(item(sourceId).metadata[META_KEY].wildfireFlames,undefined);
+  await settle();
+  assert.equal(events.filter(e=>e.mode==="end").length,7);
+});
+
+test("DR9j2 · reazione, contatto, annullamento, scelta scaduta, cura e limite di usi",async()=>{
+  const sourceId="wildfire",featureId=FLAMES;
+  fresh(sourceId,["ally"]);
+  turnOf(["ogre",sourceId,"ally"],4);
+  const place=(x)=>placeClassFeatureVisual({sourceId,featureId,position:{x,y:0}});
+  const use=(ask)=>useFeatureStay({sourceId,featureId,cue:"mend",ask});
+  const data=id=>item(id).metadata[META_KEY];
+  const uses=()=>data(sourceId).classFeatureState.resources[FLAMES+"-usi"]?.current;
+  edit("ally",m=>{m.hp=14;m.hpMax=40;});
+  await place(750);
+  await assert.rejects(use(async()=>10),/fiamma/i);
+  await place(150);
+  for (const n of [1,21,2.4]) await assert.rejects(use(async()=>n),/2d10/);
+  await assert.rejects(use(async()=>null));
+  await assert.rejects(use(async()=>{selection=["ogre"];return 10;}));
+  selection=["ally"];
+  assert.equal(uses(),undefined);
+  assert.equal(data("ally").hp,14);
+  assert.equal(stays(sourceId).length,2);
+  await use(async opts=>{assert.match(opts.subject,/ally/);return 10;});
+  await settle();
+  assert.equal(data("ally").hp,29);
+  assert.equal(uses(),5);
+  assert.deepEqual(stays(sourceId).map(s=>s.point.x),[750]);
+  assert.ok(data(sourceId).conditions.instances.some(c=>c.condition==="Reazione usata"));
+  selection=["goblin"];
+  await assert.rejects(useFeatureStay({sourceId,featureId,cue:"burn",ask:async()=>8}),/reazione/i);
+  edit(sourceId,m=>{m.conditions.instances=[];m.classFeatureState.resources[FLAMES+"-usi"].current=0;});
+  await assert.rejects(useFeatureStay({sourceId,featureId,cue:"burn",ask:async()=>8}));
+  assert.equal(stays(sourceId).length,1);
+  await useFeatureStay({sourceId,featureId});
+  await settle();
+  assert.equal(uses(),0);
+  assert.equal(stays(sourceId).length,0);
+  edit("ally",m=>{m.hp=40;});
+});
+
+test("DR9j2 · Brucia applica la resistenza al fuoco prima dei PF temporanei e ammette il Druido stesso",async()=>{
+  const sourceId="wildfire",featureId=FLAMES;
+  fresh(sourceId,[sourceId]);
+  turnOf(["ogre",sourceId],2);
+  edit(sourceId,m=>{m.tempHp=3;m.initiativeCard.damageDefenses={resistances:["fire"]};});
+  await placeClassFeatureVisual({sourceId,featureId,position:{x:75,y:75}});
+  await useFeatureStay({sourceId,featureId,cue:"burn",ask:async()=>10});
+  await settle();
+  assert.equal(meta(sourceId).tempHp??0,0);
+  assert.equal(meta(sourceId).hp,36);
+  assert.equal(stays(sourceId).length,0);
+  assert.equal(instances(sourceId).length,0);
+  edit(sourceId,m=>{m.hp=40;delete m.initiativeCard.damageDefenses;});
+});
+
 test("in the game: the flames wait, more than one, and the nearest one is used", async () => {
   fresh("wildfire");
   await placeClassFeatureVisual({ sourceId: "wildfire", featureId: FLAMES, position: { x: 300, y: 0 } });
@@ -307,10 +386,16 @@ test("in the game: the flames wait, more than one, and the nearest one is used",
   events.length = 0; selection = [];
   await assert.rejects(useFeatureStay({ sourceId: "wildfire", featureId: FLAMES, cue: "burn" }));
   selection = ["goblin"];
-  await useFeatureStay({ sourceId: "wildfire", featureId: FLAMES, cue: "burn" });
+  await useFeatureStay({ sourceId: "wildfire", featureId: FLAMES, cue: "burn", ask:async()=>9 });
+  await settle();
+  assert.equal(item("goblin").metadata[META_KEY].hp,26);
+  assert.equal(item("wildfire").metadata[META_KEY].classFeatureState.resources[FLAMES+"-usi"].current,5);
   assert.deepEqual([stays("wildfire").map((stay) => stay.instanceId), events.map((event) => [event.mode, event.lifecycleId === far, clips(event)])],
     [[near], [["end", true, []], ["start", false, ["f-wildfire-burns-A"]]]]);
   await useFeatureStay({ sourceId: "wildfire", featureId: FLAMES });
+  await settle();
+  assert.equal(events.at(-1).lifecycleId,near);
+  assert.equal(events.at(-1).mode,"end");
   assert.equal(stays("wildfire").length, 0);
   fresh("wildfire", ["ogre"]);
   turnOf(["wildfire","ogre"]);
@@ -377,4 +462,62 @@ test("in the game: the constellation, the arrow, the balm by hand, the slot in a
   await activateClassFeature({ sourceId: "moon", featureId: COMBAT, slotLevel: 1, value: 6 });
   await until(() => events.length === 1, "the heal");
   assert.deepEqual([cast(events[0]).map((row) => row.slice(0, 2)), meta("moon").hp], [[["f-balm-A", "caster"]], 11]);
+});
+
+test("DR9j4 · 0 PF di un mostro, PG e alleato ricorrente, scritture dirette e indirette",async()=>{
+  const saved=clone(scene);
+  try {
+    fresh("wildfire");
+    const actors=[["foe","enemy"],["player","pc"],["companion","ally"],["common","ally"],["spared","enemy"]]
+      .map(([id,attitude],i)=>token(id,150*i,{attitude,hp:3,hpMax:10,
+        initiativeCard:{monster:{tokenSize:"medium"},followsCharacter:id==="companion"}}));
+    scene.items.push(...actors);
+    turnOf(["wildfire",...actors.map(t=>t.id)],2);
+    const hpIntent={mode:"damage",amount:4,eventId:"attack"};
+    const attack=await effects.runEffectsMutation([{type:"hp:set",
+      updates:actors.slice(0,3).map(t=>({itemId:t.id,hp:0,hpMax:10,hpIntent}))}],
+      {kind:"hp",label:"Colpo",targetIds:actors.slice(0,3).map(t=>t.id)});
+    assert.equal(attack.status,"applied");
+    assert.deepEqual(stays("wildfire").map(s=>s.point.x),[0]);
+    const indirect=await effects.runEffectsMutation([{type:"condition:add",targetIds:["spared"],conditionName:"Stabile",
+      instanceIds:{spared:"spared"},options:{manualRemoval:true}}],
+      {kind:"hp",label:"Area",targetIds:["common","spared"],metadataPatches:["common","spared"].map(id=>({
+        id,hpIntent,fields:{hp:{mode:"set",expected:{present:true,value:3},value:0}}}))});
+    assert.equal(indirect.status,"applied");
+    assert.deepEqual(stays("wildfire").map(s=>s.point.x),[0,450]);
+    await settle();
+  } finally { Object.assign(scene,saved); }
+});
+
+test("DR9j3 · la morte confermata crea una fiamma solo con taglia e distanza valide, anche dal proprio spirito",async()=>{
+  const saved=clone(scene);
+  try {
+    fresh("wildfire");
+    const sourceId="wildfire",featureId=FLAMES;
+    const victim=(id,x,tokenSize)=>({...token(id,x,{hp:0,initiativeCard:{monster:{tokenSize}}}),position:{x,y:75}});
+    const near=victim("near",975,"small"), tiny=victim("tiny",75,"tiny"), unknown=victim("unknown",75,"");
+    const remote=victim("remote",2175,"large"), far=victim("far",4125,"medium");
+    const pet=token("pet",3075,{wildfireSpirit:{sourceId,instanceId:"cast"}});
+    pet.position.y=75;
+    const dead=[near,tiny,unknown,remote,far];
+    scene.items.push(...dead,pet);
+    edit(sourceId,m=>{m.conditions.instances=[{id:"spirit",type:"class-feature",condition:"Spirito della Fiamma",active:true,
+      effectId:SPIRIT,parentEffectId:"cast",sourceId,targetId:sourceId,mechanics:{wildfireId:"pet"}}];});
+    turnOf([sourceId,pet.id,...dead.map(t=>t.id)],5);
+    assert.equal(stays(sourceId).length,0);
+    const targetIds=dead.map(t=>t.id);
+    const result=await effects.runEffectsMutation([{type:"condition:add",targetIds,conditionName:"Morto",
+      instanceIds:Object.fromEntries(targetIds.map(id=>[id,"dead-"+id])),options:{manualRemoval:true}}],
+      {kind:"class-feature",targetIds,label:"Morte"});
+    assert.equal(result.status,"applied");
+    await settle();
+    const flames=stays(sourceId);
+    assert.deepEqual(flames.map(f=>f.point.x).sort((a,b)=>a-b),[975,2175]);
+    assert.ok(flames.every(f=>f.remaining===10 && f.startedRound===5));
+    assert.equal(events.filter(e=>e.spellId===FLAMES && e.mode==="start").length,2);
+    assert.equal(flames.find(f=>f.point.x===2175).cells,2);
+    await assert.rejects(placeClassFeatureVisual({sourceId,featureId,position:{x:4125,y:75}}),/9 m/);
+    await placeClassFeatureVisual({sourceId,featureId,position:{x:3975,y:75}});
+    assert.equal(stays(sourceId).length,3);
+  } finally { Object.assign(scene,saved); }
 });

@@ -50,6 +50,8 @@ export function activeFeatureStays(item) {
   const uses = new Set([...(meta[CLASS_FEATURE_STATE_FIELD]?.instances || []).map((entry) => text(entry?.instanceId)),
     ...(meta.conditions?.instances || []).filter((entry) => entry?.active !== false).map((entry) => text(entry?.parentEffectId))]);
   const live=featureStays(item).filter((stay) => !stay.parentId || uses.has(text(stay.parentId)));
+  if (Array.isArray(meta.wildfireFlames)) live.push(...meta.wildfireFlames.filter(s=>
+    s?.remaining>0 && text(s.instanceId) && finitePoint(s.point)));
   // A moved totem follows the condition, including on Undo and on another player's screen.
   const placed=[spiritStay(meta.conditions),cubeStay(meta.conditions)].filter(Boolean);
   return placed.length?[...live.filter(stay=>!placed.some(p=>p.parentId===stay.parentId)),...placed]:live;

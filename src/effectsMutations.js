@@ -44,12 +44,14 @@ import {
 import { catalogSpellApplicationOperations } from "./spellLifecycleOperationsCore.js";
 import {
   rageSavePending,
+  rollsDeathSaves,
   resolveZeroHPUnconsciousAction,
   resolveDamageEndsConditionRemovals,
   ZERO_HP_UNCONSCIOUS_TYPE,
 } from "./hpConditionRulesCore.js";
 import {
   buildEffectsMutationPlan,
+  roundAnchoredDelta,
   expiresAtBoundary,
   EFFECTS_MUTATION_CONDITION_VERSION,
 } from "./effectsMutationCore.js";
@@ -1855,6 +1857,20 @@ export async function prepareEffectsMutation(operations = [], {
   const sceneItems = await OBR.scene.items.getItems();
   if (!canPrepare()) return { status: EFFECTS_MUTATION_STATUS.REJECTED, reason: "stale-after-read" };
   let metadataPatches = Array.isArray(command.metadataPatches) ? command.metadataPatches : [];
+  const roundTick=operations.length===1 && operations[0]?.type==="effects:tick-round" ? operations[0] : null;
+  if (roundTick && Number.isFinite(roundTick.delta)) {
+    const targets=new Set(roundTick.targetIds);
+    for (const item of sceneItems) {
+      const meta=item.metadata?.[META_KEY], flames=meta?.wildfireFlames;
+      if (!Array.isArray(flames) || !targets.has(item.id)) continue;
+      const next=flames.map(s=>({...s,remaining:Math.min(10,s.remaining+roundAnchoredDelta(roundTick,s.startedRound))}))
+        .filter(s=>s.remaining>0);
+      if (next.length===flames.length && next.every((s,i)=>s.remaining===flames[i].remaining)) continue;
+      const expected=metadataFieldSnapshot(meta,"wildfireFlames");
+      metadataPatches=[...metadataPatches,{id:item.id,fields:{wildfireFlames:next.length
+        ? {mode:"set",value:next,expected} : {mode:"delete",expected}}}];
+    }
+  }
   const exclusions=emissaryExclusions(sceneItems,command.history?.payload?.causality,operations,command.sourceId);
   if (exclusions) metadataPatches=[...metadataPatches,exclusions];
   let sharedHpGroups = [];
@@ -2514,6 +2530,34 @@ export async function prepareEffectsMutation(operations = [], {
     mergeClassFeatureReconciliation(plan, reconciliation?.details || []);
   }
 
+  // Ordinary monsters die at zero without a Morto pill. PCs and recurring allies still roll death saves.
+  // Read the final HP after wards, form changes and temporary hit points.
+  const newDeaths=plan.changes.filter(c=>{
+    if (c.fields?.conditions && hasEffectiveCondition(c.after.conditions,"Morto"))
+      return !hasEffectiveCondition(c.before.conditions,"Morto");
+    if (!c.metadataFields?.hp || !(c.beforeMetadata.hp?.value>0) || c.afterMetadata.hp?.value!==0) return false;
+    const item=sceneItems.find(i=>i.id===c.id);
+    const meta=item?.metadata?.[META_KEY];
+    return !!meta && !rollsDeathSaves(meta) && !spellBoardTokenHpTarget(item) &&
+      !hasEffectiveCondition(c.before.conditions,"Morto") && !hasEffectiveCondition(c.after.conditions,"Stabile") &&
+      !hasEffectiveCondition(c.after.conditions,"Privo di sensi");
+  }).map(c=>c.id);
+  if (newDeaths.length && sceneItems.some(i=>i.metadata?.[META_KEY]?.initiativeCard?.characterBuild?.some?.(c=>
+      c.subclassId==="druido-circolo-della-fiamma" && c.level>=10))) {
+    const [{flamesAtDeath},dpi,scale,scene]=await Promise.all([import("./druidFlames.js"),OBR.scene.grid.getDpi(),
+      OBR.scene.grid.getScale(),OBR.scene.getMetadata()]);
+    if (!canPrepare()) return {status:EFFECTS_MUTATION_STATUS.REJECTED,reason:"stale-after-read"};
+    const round=Number(scene?.[ID+"/state"]?.round)||1;
+    const patches=flamesAtDeath(sceneItems,newDeaths,{dpi,scale},round,createId).map(({id,flames})=>{
+      const meta=sceneItems.find(i=>i.id===id).metadata[META_KEY];
+      const expected=metadataFieldSnapshot(meta,"wildfireFlames");
+      const change=plan.changes.find(c=>c.id===id);
+      const kept=change?.metadataFields?.wildfireFlames ? change.afterMetadata.wildfireFlames?.value : meta.wildfireFlames;
+      return {id,fields:{wildfireFlames:{mode:"set",expected,value:[...(Array.isArray(kept)?kept:[]),...flames]}}};
+    });
+    const applied=applyMetadataPatchesToPlan(plan,sceneItems,patches);
+    if (applied.status) return applied;
+  }
   // The snapshot used to plan a simultaneous hit must still match at removal.
   if (plan.changes.some(c=>c.fields?.conditions && c.before?.conditions?.some(p=>p.mechanics?.wildfireId))) {
     plan.wildfireSnapshots=sceneItems.filter(i=>i.metadata?.[META_KEY]?.wildfireSpirit);

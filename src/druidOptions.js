@@ -1,5 +1,6 @@
 export const STARRY="druido-circolo-delle-stelle-forma-siderale";
 export const STAR_ARROW=STARRY+"-arciere";
+export const CAUTERIZING_FLAMES="druido-circolo-della-fiamma-fiamme-cauterizzanti";
 export const FIRE_SPIRIT="druido-circolo-della-fiamma-evocare-spirito-della-fiamma";
 // The link is reciprocal so a token left over from an older summoning cannot grant the die.
 export const ENHANCED_BOND="druido-circolo-della-fiamma-legame-migliorato";

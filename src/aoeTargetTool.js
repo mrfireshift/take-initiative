@@ -532,12 +532,13 @@ async function casterGeometry(casterId) {
 }
 
 async function wildfireOrigin(caster, rule, context) {
-  if (context?.phase !== "cast" || context.recreation || context.spiritOrigin || context.anchorTargetId ||
-      rule.placement.origin !== "point" || !rule.placement.range || context.spellId !== rule.spellId) return null;
+  const flame=context?.phase==="species-trait" && context.cauterizingFlames===true;
+  if (!flame && (context?.phase !== "cast" || context.recreation || context.spiritOrigin || context.anchorTargetId ||
+      rule.placement.origin !== "point" || !rule.placement.range || context.spellId !== rule.spellId)) return null;
   const parent = enhancedBondParent(caster?.item, META_KEY);
   if (!parent) return null;
   const range = getSpellDefinition(rule.spellId)?.range;
-  if (!range || selfRange(range)) return null;
+  if (!flame && (!range || selfRange(range))) return null;
   const spirit = await casterGeometry(parent.mechanics.wildfireId);
   return spirit?.item && enhancedBondSpirit(caster.item, [spirit.item], META_KEY) ? spirit.center : null;
 }

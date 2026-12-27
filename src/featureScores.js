@@ -1226,8 +1226,8 @@ export const featureScores = [
     burns("spirit", 18, { stagger: 6 }),
   ] },
   // The flames wait where a creature fell, more than one at a time (stays); the use puts out the one beside whoever enters.
-  { ...fighter, id: `${WILDFIRE}fiamme-cauterizzanti`, name: "Fiamme Cauterizzanti", level: 10, excludeSelf: false, place: "stay", stays: 6, placeMeters: 36,
-    placeLabel: "Accendi una fiamma", placeHint: "Scegli dove è morta la creatura. Quando qualcuno entra nella fiamma, selezionalo e scegli l'effetto. Solo animazione.",
+  { ...fighter, id: `${WILDFIRE}fiamme-cauterizzanti`, name: "Fiamme Cauterizzanti", level: 10, excludeSelf: false, place: "stay", placeMeters: 9,
+    placeLabel: "Accendi una fiamma", placeHint: "Se manca la fiamma, indica dove è morta una creatura almeno Piccola. Per reagire seleziona chi vedi entrare.",
     uses: [{ cue: "mend", label: "Cura", ends: true }, { cue: "burn", label: "Brucia", ends: true }, { cue: "", label: "Spegni", ends: true }], phases: [
     gesture("f-ember-rises-A", "dest", 50, 20, 0, { fixed: true }),
     { ...held("f-ember-held-A", "dest", 38, 12), fixed: true },

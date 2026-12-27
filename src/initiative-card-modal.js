@@ -167,7 +167,7 @@ import { soulSpent } from "./clericStrikes.js";
 import { NIGHT_STEPS, BALM, ORDER_DEMAND, orderSave, GRAVE_SOUL, GRAVE_EYES, FORGE_BLESSING, FORGE_SAINT, CORONA, DAWN, WAR_PRIEST, MOVE_COPY, DUPLICITY, NATURE_MASTER, CHARM_NATURE, natureSave, READ_THOUGHTS, thoughtSave, VISIONS, visionFocus, PRESERVE_LIFE, CLERIC_HARNESS, INTERVENTION, automaticIntervention } from "./clericOptions.js";
 import { currentInitiativeTurnKey } from "./turnBoundaryCore.js";
 import { faithfulTrigger } from "./druidFaithful.js";
-import { FIRE_SPIRIT, FULL_OF_STARS, COSMIC_OMEN, STARRY, INFEST, SPREAD, FAITHFUL_SUMMONS, GUARDIAN_SPIRIT, UNICORN_SPIRIT, MIGHTY_SUMMONER, SPIRIT_TOTEM, DREAM_WALKER, dreamScrying, HIDDEN_PATHS, NATURAL_RECOVERY, SUMMER_BALM, STAR_MAP, THOUSAND_FORMS, wildForm } from "./druidOptions.js";
+import { CAUTERIZING_FLAMES, FIRE_SPIRIT, FULL_OF_STARS, COSMIC_OMEN, STARRY, INFEST, SPREAD, FAITHFUL_SUMMONS, GUARDIAN_SPIRIT, UNICORN_SPIRIT, MIGHTY_SUMMONER, SPIRIT_TOTEM, DREAM_WALKER, dreamScrying, HIDDEN_PATHS, NATURAL_RECOVERY, SUMMER_BALM, STAR_MAP, THOUSAND_FORMS, wildForm } from "./druidOptions.js";
 import { druidSpellStatus } from "./druidSpells.js";
 import { clericSpellStatus } from "./clericSpells.js";
 import { bardSpellStatus } from "./bardSpells.js";
@@ -2750,9 +2750,9 @@ async function teleportWithSpeciesTrait(feature) {
 }
 
 // The card folds to its header while the GM picks a cell on the map; null, with the reason on the card, when none is picked.
-async function pickFeatureCell(sourceId, ruleId, { cancelled = "Teletrasporto annullato.", spiritOrigin } = {}) {
+async function pickFeatureCell(sourceId, ruleId, { cancelled = "Teletrasporto annullato.", spiritOrigin, flame = false } = {}) {
   return spellTeleportDestinationPosition(await pickFeatureArea(sourceId, ruleId, { cancelled,
-    context: { pointSelection: true, directPointSelection: true, autoConfirmPoint: true, ...(spiritOrigin?{spiritOrigin}:{}) } }));
+    context: { pointSelection: true, directPointSelection: true, autoConfirmPoint: true, ...(flame?{cauterizingFlames:true}:{}), ...(spiritOrigin?{spiritOrigin}:{}) } }));
 }
 // The area the GM draws, as the tool's preview (a cube: a feature swept across it).
 async function pickFeatureArea(sourceId, ruleId, { cancelled, context = {}, guide = "Scegli sulla mappa la casella di arrivo; Esc annulla." } = {}) {
@@ -2884,7 +2884,7 @@ function buildRepeatedVisualControls(score, { over = false } = {}) {
       if (area) await runClassFeatureMutation(() => placeClassFeatureVisual({ sourceId, featureId: score.id, area, targetIds }), `${score.name}: fatto.`);
       return;
     }
-    const position = await pickFeatureCell(score.place === "push" ? targetIds[0] : sourceId, speciesTeleportRuleId({ speciesTeleport: { rangeFeet } }), { cancelled: `${score.name}: annullato.`,spiritOrigin:previous?.point });
+    const position = await pickFeatureCell(score.place === "push" ? targetIds[0] : sourceId, speciesTeleportRuleId({ speciesTeleport: { rangeFeet } }), { cancelled: `${score.name}: annullato.`,spiritOrigin:previous?.point,flame:score.id===CAUTERIZING_FLAMES });
     if (position) await runClassFeatureMutation(() => placeClassFeatureVisual({ sourceId, featureId: score.id, position, targetIds, manualSpeed, prone:knockDown, externalDispersal, expectedTurn, expectedSpirit }), `${score.name}: fatto.`);
   });
   const placedCube=score.id===SPREAD && activeFeatureStays(item).some(s=>s.featureId===SPREAD);
@@ -2906,7 +2906,11 @@ function buildRepeatedVisualControls(score, { over = false } = {}) {
   const staying = stayingFeatureVisual(score.id) && activeFeatureStays(item).some((stay) => stay.featureId === score.id) ? score.uses || [] : [];
   if (staying.some((use) => use.cue) && score.hint) controls.append(Object.assign(document.createElement("small"), { textContent: score.hint }));
   const damageCube=score.id===SPREAD && activeFeatureStays(item).some(s=>s.featureId===SPREAD && s.side);
-  controls.append(...staying.map((use) => classFeatureButton(damageCube?"Danni da spore":use.label,
+  const flames=score.id===CAUTERIZING_FLAMES;
+  const canBurn=flames && creatureCanReact(item) && classFeatureResourceRemaining(CLASS_FEATURE_BY_ID.get(score.id))>0 &&
+    item.metadata?.[META_KEY]?.wildfireFlames?.some(s=>s.remaining>0);
+  controls.append(...staying.filter(use=>!flames || !use.cue || canBurn).map((use) => classFeatureButton(damageCube?"Danni da spore":use.label,
+    flames?(use.cue?"Usa una reazione e spegni la fiamma":"Spegni tutte le fiamme senza spendere usi"):
     damageCube?"Applica i danni a chi ha fallito il tiro salvezza":"Solo animazione: non cambia nulla",
     () => useFeatureStay({ sourceId: item.id, featureId: score.id, cue: use.cue }), `${score.name}: fatto.`)));
   if (waiting) controls.append(score.burstLabel ? classFeatureButton(score.burstLabel, score.burstLabel, () => burstPlacedFeature(item.id), `${score.name}: fatto.`)
@@ -5220,7 +5224,7 @@ function renderClassFeatures() {
                   summonDraft=null;},"Compagno evocato."));
             }
           } else if (adapter === "resource-only") {
-            if (feature.id!==NATURAL_RECOVERY) appendFeatureControl(buildResourceOnlyControls(feature));
+            if (![NATURAL_RECOVERY,CAUTERIZING_FLAMES].includes(feature.id)) appendFeatureControl(buildResourceOnlyControls(feature));
           } else if (transformationTemplateOf(feature) && runtimeSupport.ready) {
             appendFeatureControl(buildTransformationConsoleControl(feature));
           } else {

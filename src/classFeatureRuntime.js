@@ -18,7 +18,7 @@ import { hawkSpirit, inSpiritAura } from "./druidSpiritAura.js";
 import { spiritCondition, spiritPoint, spiritGeometry } from "./druidTotem.js";
 import { faithfulTrigger } from "./druidFaithful.js";
 import { lockedTemporaryHpPill } from "./transformationHpCore.js";
-import { FIRE_SPIRIT, FULL_OF_STARS, COSMIC_OMEN, STARRY, INFEST, SPREAD, SYMBIOSIS, FAITHFUL_SUMMONS, MIGHTY_SUMMONER, shepherdSummon, HAWK_SPIRIT, SPIRIT_TOTEM, HIDDEN_PATHS, SUMMER_BALM, summerBalmError, WILD_COMPANION, WILD_SHAPE, wildForm } from "./druidOptions.js";
+import { CAUTERIZING_FLAMES, FIRE_SPIRIT, FULL_OF_STARS, COSMIC_OMEN, STARRY, INFEST, SPREAD, SYMBIOSIS, FAITHFUL_SUMMONS, MIGHTY_SUMMONER, shepherdSummon, HAWK_SPIRIT, SPIRIT_TOTEM, HIDDEN_PATHS, SUMMER_BALM, summerBalmError, WILD_COMPANION, WILD_SHAPE, wildForm } from "./druidOptions.js";
 import { rageCastingBlock } from "./barbarianRage.js";
 import { wildCastBlock } from "./druidCasting.js";
 import { theftCastingBlock } from "./spellTheft.js";
@@ -1335,6 +1335,16 @@ async function moveSpirit(source,position,sceneEpoch,expectedTurn,expectedSpirit
   return displaySpirit(sourceId,stay,sceneEpoch);
 }
 
+async function writeFlames(source, flames, sceneEpoch, label) {
+  const expected=metadataFieldExpectation(source.metadata[META_KEY],"wildfireFlames");
+  const field=flames.length ? {mode:"set",expected,value:flames} : {mode:"delete",expected};
+  requireAppliedEffectsMutation(await runEffectsMutation([],{
+    sceneEpoch,kind:"class-feature",label,sourceId:source.id,targetIds:[source.id],
+    metadataPatches:[{id:source.id,fields:{wildfireFlames:field}}],
+    history:{kind:"class-feature",label,payload:{featureId:CAUTERIZING_FLAMES}}
+  }));
+}
+
 async function keepAtPoint({ score, sourceItem, point, sceneEpoch }) {
   const use = score.during ? getClassFeatureState(sourceItem).instances.find((entry) => entry.featureId === score.id) : null;
   let at = point;
@@ -1345,14 +1355,25 @@ async function keepAtPoint({ score, sourceItem, point, sceneEpoch }) {
   }
   const instanceId = classFeatureStateOperationId("stay"), element = score.byChoice ? use?.choiceId || "" : "";
   const next = { instanceId, featureId: score.id, point: at, ...(element ? { element } : {}), ...(use ? { parentId: use.instanceId } : {}) };
-  const live = activeFeatureStays(sourceItem), own = live.filter((stay) => stay.featureId === score.id);
-  const gone = own.slice(0, Math.max(0, own.length + 1 - (score.stays || 1)));
-  await writeStays(sourceItem.id, [...live.filter((stay) => !gone.includes(stay)), next]);
-  await Promise.all(gone.map((stay) => endStay(sourceItem.id, stay, sceneEpoch)));
+  if (score.id===CAUTERIZING_FLAMES) {
+    if (!getEnabledClassFeatures(getInitiativeCard(sourceItem)).some(f=>f.id===score.id)) throw classFeatureError("feature-not-enabled");
+    const [{round},items,dpi,scale,{inFlameRange}]=await Promise.all([currentTurnState(),OBR.scene.items.getItems(),
+      OBR.scene.grid.getDpi(),OBR.scene.grid.getScale(),import("./druidFlames.js")]);
+    if (!inFlameRange(sourceItem,items,{position:point},{dpi,scale}))
+      throw new Error("Scegli un punto entro 9 m dal Druido o dal suo spirito.");
+    const previous=sourceItem.metadata[META_KEY].wildfireFlames;
+    await writeFlames(sourceItem,[...(Array.isArray(previous)?previous:[]),{...next,startedRound:round,remaining:10}],sceneEpoch,score.name);
+  } else {
+    const live = activeFeatureStays(sourceItem), own = live.filter((stay) => stay.featureId === score.id);
+    const gone = own.slice(0, Math.max(0, own.length + 1 - (score.stays || 1)));
+    await writeStays(sourceItem.id, [...live.filter((stay) => !gone.includes(stay)), next]);
+    await Promise.all(gone.map((stay) => endStay(sourceItem.id, stay, sceneEpoch)));
+  }
   return emitMatchedClassFeatureVisual({ featureId: score.id, casterId: sourceItem.id, targetIds: [], eventId: instanceId, lifecycleId: instanceId, sceneEpoch,
     preview: { start: at, destination: at, type: "circle" }, ...(element ? { facts: { element } } : {}) });
 }
 const writeStays = (sourceId, stays) => OBR.scene.items.updateItems([sourceId], (drafts) => {
+  stays=stays.filter(s=>s.featureId!==CAUTERIZING_FLAMES || s.remaining==null);
   for (const draft of drafts) if (stays.length) draft.metadata[FEATURE_STAYS_META_KEY] = stays; else delete draft.metadata[FEATURE_STAYS_META_KEY];
 });
 const endStay = (sourceId, stay, sceneEpoch) => emitMatchedClassFeatureVisualEnd({ featureId: stay.featureId, casterId: sourceId, targetIds: [], eventId: `${stay.instanceId}:gone`,
@@ -1374,8 +1395,73 @@ async function closeWizardMind(sourceId, eventId, sceneEpoch, manual = false) {
     eventId, lifecycleId: eventId, sceneEpoch, preview: { start: mind.point, destination: mind.point, type: "circle" } });
 }
 
+// The player confirms entry and line of sight by selecting the creature in the flame.
+async function cauterize(source, targetId, cue, sceneEpoch, ask) {
+  const sourceId=source.id, featureId=CAUTERIZING_FLAMES, meta=source.metadata[META_KEY];
+  const [turn,[target],dpi,{creatureCanReact},{canSeeForDodge},{hasEffectiveCondition}]=await Promise.all([
+    currentTurnState(),OBR.scene.items.getItems([targetId]),OBR.scene.grid.getDpi(),
+    import("./reactionCandidatesCore.js"),import("./tokenSensesCore.js"),import("./conditionRulesCore.js")]);
+  const profile=getInitiativeCard(source),feature=getClassFeatureDefinition(featureId);
+  const enabledFeatureIds=getEnabledClassFeatures(profile).map(entry=>entry.id);
+  if (!enabledFeatureIds.includes(featureId) || !creatureCanReact(source) || !canSeeForDodge(source))
+    throw new Error("Serve una reazione disponibile e devi vedere la creatura.");
+  const hp=target?.metadata?.[META_KEY];
+  if (!target?.position || !Number.isFinite(hp?.hp) || !(hp.hpMax>0) ||
+      hasEffectiveCondition(conditionInstancesForMeta(hp),"Morto")) throw new Error("Scegli una creatura viva con PF registrati.");
+  const healing=cue==="mend";
+  if (healing && hp.hp>=hp.hpMax) throw new Error("La creatura ha già tutti i PF.");
+  const geometry={position:target.position,size:gridFootprintSize(target,dpi)};
+  const flames=Array.isArray(meta.wildfireFlames)?meta.wildfireFlames:[];
+  const flame=flames.find(s=>s.remaining>0 && s.point && classFeatureTargetWithinRange(geometry,{position:s.point,
+    size:{width:(s.cells||1)*dpi,height:(s.cells||1)*dpi}},0,dpi));
+  if (!flame) throw new Error("Seleziona la creatura entrata nella casella di una fiamma attiva.");
+  const reaction=classFeatureReactionSpend(feature,source,turn.state);
+  if (reaction.alreadyUsed) throw new Error(reaction.message);
+  const eventId=classFeatureStateOperationId("cauterize");
+  const activation=planClassFeatureActivation({state:meta[CLASS_FEATURE_STATE_FIELD],feature,
+    poolsById:CLASS_FEATURE_RESOURCE_POOL_BY_ID,characterBuild:profile.characterBuild,abilityModifiers:profile.abilityModifiers,
+    sourceId,targetIds:[sourceId],currentRound:turn.round,currentTurnKey:turn.turnKey,instanceId:eventId,enabledFeatureIds});
+  if (!activation.ok) throw classFeatureError(activation.reason || "invalid-activation",activation.poolId);
+  const wis=abilityModifier(profile.abilityModifiers,"wis");
+  const action=healing?"Cura":"Brucia";
+  const roll=await askGame(OBR,{actorId:sourceId,targetIds:[targetId],checkSelection:true,ask,
+    title:"Fiamme Cauterizzanti",subject:target.name,action,current:()=>isCurrentSceneEpoch(sceneEpoch),
+    field:wis==null ? {label:"Totale 2d10 + Saggezza",integer:true,min:0}
+      : {label:"Tiro di 2d10 · Saggezza "+(wis>=0?"+":"")+wis,integer:true,min:2,max:20}});
+  if (roll==null) throw {cancelled:true};
+  if (!Number.isSafeInteger(Number(roll)) || (wis==null ? Number(roll)<0 : Number(roll)<2 || Number(roll)>20))
+    throw new Error("Verifica il tiro di 2d10.");
+  const amount=Math.max(0,Number(roll)+(wis??0));
+  const updates=[];
+  if (healing) {
+    const change=calculateQuickHPChange({mode:QUICK_HP_MODES.HEAL,value:amount,hp:hp.hp,hpMax:hp.hpMax,tempHp:hp.tempHp});
+    if (change.changed) updates.push({itemId:targetId,hp:change.afterHP,hpMax:change.hpMax,
+      hpIntent:{mode:"heal",amount,eventId},expectedHP:metadataFieldExpectation(hp,"hp"),expectedHPMax:metadataFieldExpectation(hp,"hpMax")});
+  } else updates.push(...wildDamage(target,amount,"fire",eventId));
+  const kept=flames.filter(s=>s!==flame);
+  const metadataPatches=[...new Set([sourceId,targetId])].map(id=>{
+    const data=id===sourceId?meta:hp;
+    const fields=Object.fromEntries(["initiativeCard","conditions",...(id===targetId?["tempHp","hp","hpMax"]:[])].map(field=>
+      [field,{mode:"assert",expected:metadataFieldExpectation(data,field)}]));
+    if (id===sourceId) {
+      fields[CLASS_FEATURE_STATE_FIELD]={mode:"set",expected:metadataFieldExpectation(meta,CLASS_FEATURE_STATE_FIELD),value:activation.state};
+      fields.wildfireFlames={mode:kept.length?"set":"delete",expected:metadataFieldExpectation(meta,"wildfireFlames"),value:kept};
+    }
+    return {id,fields};
+  });
+  const operations=[...reaction.operations];
+  if (updates.length) operations.push({type:"hp:set",updates});
+  const label=feature.name+" · "+action+" · "+target.name;
+  requireAppliedEffectsMutation(await runEffectsMutation(operations,{kind:"class-feature",label,sourceId,
+    targetIds:[...new Set([sourceId,targetId])],sceneEpoch,metadataPatches,
+    sceneMetadataPreconditions:["round","current","order"].filter(field=>turn.state[field]!=null)
+      .map(field=>({key:STATE_KEY,field,value:turn.state[field]})),
+    history:{kind:"class-feature",label,payload:{featureId,targetId,amount,cue}}}));
+  return emitMatchedClassFeatureVisual({featureId,casterId:sourceId,targetIds:[targetId],eventId,lifecycleId:eventId,sceneEpoch,facts:{cue}});
+}
+
 // What it does to the creatures selected (uses of the score: a flame that heals or burns), or nothing but its end (no cue).
-export async function useFeatureStay({ sourceId, featureId, cue = "" } = {}) {
+export async function useFeatureStay({ sourceId, featureId, cue = "", ask } = {}) {
   const score = directionFor(featureId);
   const use = score?.uses?.find((entry) => entry.cue === cue);
   if (!use) throw new Error("Questa capacità non ha questo effetto.");
@@ -1385,6 +1471,10 @@ export async function useFeatureStay({ sourceId, featureId, cue = "" } = {}) {
   if (!own.length) throw new Error(`${score.name}: scegli prima il punto sulla mappa.`);
   const targetIds = cue ? await visualSelectionIds(sourceId, featureId, Infinity) : [];
   if (cue && !targetIds.length) throw new Error(score.hint || score.placeHint);
+  if (featureId===CAUTERIZING_FLAMES && cue) {
+    if (targetIds.length!==1) throw new Error("Seleziona una sola creatura.");
+    return cauterize(sourceItem,targetIds[0],cue,sceneEpoch,ask);
+  }
   if (featureId===SPREAD && cue==="spores" && own[0]?.side) {
     const {resolveCube}=await import("./druidHaloRuntime.js");
     const result=await resolveCube({sourceId,targetIds,expectedCube:own[0].parentId});
@@ -1398,8 +1488,15 @@ export async function useFeatureStay({ sourceId, featureId, cue = "" } = {}) {
       const far = (stay) => Math.hypot(stay.point.x - one.position.x, stay.point.y - one.position.y);
       gone = [own.reduce((near, stay) => (far(stay) < far(near) ? stay : near))];
     }
-    await writeStays(sourceId, live.filter((stay) => !gone.includes(stay)));
-    await Promise.all(gone.map((stay) => endStay(sourceId, stay, sceneEpoch)));
+    const flames=sourceItem.metadata?.[META_KEY]?.wildfireFlames;
+    if (featureId===CAUTERIZING_FLAMES && Array.isArray(flames) && gone.some(s=>flames.includes(s))) {
+      await writeFlames(sourceItem,flames.filter(s=>!gone.includes(s)),sceneEpoch,score.name);
+      gone=gone.filter(s=>!flames.includes(s));
+    }
+    if (gone.length) {
+      await writeStays(sourceId, live.filter((stay) => !gone.includes(stay)));
+      await Promise.all(gone.map((stay) => endStay(sourceId, stay, sceneEpoch)));
+    }
   }
   if (!cue) return null;
   const eventId = classFeatureStateOperationId("stay");

@@ -384,6 +384,10 @@ export function extractUndoVisualReconciliation(mutation, {
       }
     }
 
+    if (change?.metadataFields?.wildfireFlames) {
+      processExternalMetadataDiff(itemId,FEATURE_STAYS_META_KEY,
+        metadataValue(change.beforeMetadata?.wildfireFlames),metadataValue(change.afterMetadata?.wildfireFlames));
+    }
     for (const ext of listValue(change?.externalMetadata)) {
       processExternalMetadataDiff(
         itemId,

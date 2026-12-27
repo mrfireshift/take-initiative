@@ -1627,6 +1627,19 @@ export async function emitMatchedVisualEndsFromMutation(
       dismissedSpirits.set(spirit.parentId,spirit);
       addLifecycleEnd(ends,{lifecycleId:spirit.parentId,featureId:spirit.featureId,casterId:itemId,targetIds:[itemId],partial:false});
     }
+    const keptFlames=listValue(metadataValue(change?.afterMetadata?.wildfireFlames));
+    if (!mutation.duplicate) for (const flame of keptFlames) {
+      if (flame.cells && !listValue(metadataValue(change?.beforeMetadata?.wildfireFlames)).some(s=>s.instanceId===flame.instanceId))
+        void emitMatchedClassFeatureVisual({featureId:flame.featureId,casterId:itemId,targetIds:[],eventId:flame.instanceId,
+          lifecycleId:flame.instanceId,sceneEpoch,preview:{start:flame.point,destination:flame.point,type:"circle"}}).catch(()=>{});
+    }
+    for (const flame of listValue(metadataValue(change?.beforeMetadata?.wildfireFlames))) {
+      if (!keptFlames.some(s=>s.instanceId===flame.instanceId)) {
+        void emitMatchedClassFeatureVisualEnd({featureId:flame.featureId,casterId:itemId,targetIds:[],
+          eventId:mutation.commandId+":"+flame.instanceId,lifecycleId:flame.instanceId,sceneEpoch,
+          preview:{start:flame.point,destination:flame.point,type:"circle"}}).catch(()=>{});
+      }
+    }
     const cube=cubeStay(change?.before?.conditions);
     if (cube && cube.instanceId!==cubeStay(change?.after?.conditions)?.instanceId) {
       dismissedSpirits.set(cube.parentId,cube);

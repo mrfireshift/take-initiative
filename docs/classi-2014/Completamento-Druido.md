@@ -86,7 +86,10 @@ Il catalogo iniziale comprende 56 voci. Il PHB ne conta 27, otto di classe, quat
 | DR9h2 | Completato | Legame Migliorato nella console degli attacchi, un dado per lancio. |
 | DR9i | Completato | Origine alternativa per gli incantesimi con bersagli. |
 | DR9i2 | Completato | Gittata dello spirito durante il posizionamento sulla mappa. |
-| DR9j | Aperto | Fiamme Cauterizzanti, reazione, danno o cura. |
+| DR9j | Completato | Fiamme Cauterizzanti, durata e scadenza indipendenti. |
+| DR9j2 | Completato | Fiamme Cauterizzanti, reazione, danno o cura. |
+| DR9j3 | Completato | Morte confermata, casella e portata per l’accensione. |
+| DR9j4 | Completato | Mostri senza tiri salvezza contro morte. |
 | DR9k | Aperto | Recupero Ardente e riposo lungo. |
 | DR10 | Aperto | Verifica finale, multiclasse, importazione e registro dei dubbi. |
 
@@ -479,3 +482,27 @@ Alla selezione e al lancio la gittata si misura prima dal personaggio. Se serve,
 Per le aree a punto con gittata misurabile, la mappa mostra anche il raggio dallo spirito quando il Legame è attivo al lancio. La sagoma è ammessa se raggiungibile da una delle due origini. Per i lanci con più sagome o più pedine serve una sola origine valida per tutti i punti. Se si toglie una sagoma il suo punto smette di vincolare i successivi. Restano esclusi gli incantesimi personali, lo spostamento di effetti attivi e la ricostruzione delle pedine.
 
 [Prove di posizionamento](../../test/spellAreaPlacementCore.test.js) incluse nei 466 test mirati superati. Riuscite entrambe le build. VTT 13/13 prima e 14/14 dopo. Confrontate le schede e la mappa. Il controllo verifica la conferma effettiva oltre alla presenza del pulsante. Frantumare, prima rifiutato, viene accettato entro 18 m dal solo spirito senza deroga del GM. Dopo la conferma entrambi i cerchi spariscono.
+
+## DR9j · Fiamme Cauterizzanti, durata
+
+L’accensione dalla scheda registra il punto e il round iniziale. Ogni fiamma dura dieci round e scade separatamente, senza il precedente limite di sei punti. Il comando usa lo storico e il conteggio dei round degli altri effetti. L’accensione lascia intatti reazione e usi. Le vecchie fiamme prive di data restano spegnibili a mano. In questo lotto il DM indica il luogo di morte. La risoluzione di Cura e Brucia e la verifica delle morti seguono in DR9j2 e DR9j3.
+
+[Prove di durata e rimozione](../../test/druidVisual.test.js) incluse nei 596 test mirati superati. Riuscite entrambe le build. Sette fiamme distribuite su due round, scadenze distinte e nessuna spesa. VTT 16/16 prima e dopo, con confronto delle tre schede e della mappa. Accesa una fiamma da scheda, il passaggio al nuovo round tramite il tracker riduce la durata da dieci a nove.
+
+## DR9j2 · Cura e Brucia
+
+Il DM conferma l’ingresso e la visibilità selezionando la creatura nella fiamma. Il comando nella capacità richiede il tiro fisico di 2d10, aggiunge Saggezza e applica la cura o il fuoco con le difese del bersaglio. Un uso e la reazione durante il combattimento vengono registrati insieme ai PF e allo spegnimento della sola fiamma interessata. Cura e Brucia sono disponibili solo con una fiamma attiva, usi e reazione. Le fiamme precedenti al tracciamento restano spegnibili manualmente. Un cambio di selezione o un annullamento lascia intatte le risorse.
+
+[Prove di risoluzione](../../test/druidVisual.test.js) incluse nei 616 test mirati superati. Riuscite entrambe le build. Verificati anche la resistenza al fuoco, i PF temporanei e il Druido stesso nella fiamma. VTT 20/20 prima e 23/23 dopo, con confronto della scheda e dei multiclasse. Bruno da 5 a 19 PF con 11 sui dadi e Saggezza +3. Un solo Ctrl+Z sul tracker ripristina la fiamma, i PF, l’uso e la reazione.
+
+## DR9j3 · Accensione alla morte confermata
+
+Il passaggio alla condizione Morto accende automaticamente una fiamma se è nota la taglia almeno Piccola e la creatura si trova entro 9 m dal Druido o dal suo spirito. Ogni Druido idoneo riceve le proprie fiamme. La taglia determina lo spazio coperto. Se l’informazione manca, il GM può indicare il punto sulla mappa. Il comando verifica le due gittate. Per i PG a 0 PF la sola perdita di sensi non basta.
+
+[Prove di accensione](../../test/druidVisual.test.js) incluse nei 716 test mirati superati. Riuscite entrambe le build. VTT 17/17 prima e 18/18 dopo. Confrontate schede, attacco e mappa. Il menu rapido non propone Morto. La prova dalla console con 29 danni su 5/20 PF ha confermato il punto di accensione e la durata di 10 round. Annulla rimuove morte e fiamma insieme.
+
+## DR9j4 · Fiamme per i mostri a zero PF
+
+Il VTT considera morti a 0 PF i mostri ordinari senza tiri contro morte anche quando non viene aggiunta la condizione Morto. Il controllo usa il risultato definitivo dopo protezioni e cambi di forma. Restano esclusi i PG e gli alleati ricorrenti che tirano contro morte, le pedine incantesimo, i bersagli stabili o privi di sensi. Se il tavolo decide di risparmiare un mostro senza registrarlo fra le condizioni, il DM può spegnere la fiamma.
+
+[Prove di risoluzione](../../test/druidVisual.test.js) incluse nei 751 test mirati superati. Riuscite entrambe le build. VTT 17/17 prima e 18/18 dopo, con confronto di schede, attacco e mappa. Un nemico con 5/20 PF subisce 7 danni e lascia una fiamma di dieci round. Un solo Annulla ripristina i PF e rimuove la fiamma.
