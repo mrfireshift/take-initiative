@@ -120,7 +120,11 @@ L’audit iniziale con `node scripts/audit-class2014.mjs stregone` segnala 35 ve
 | ST8b | Completato | Cuore della Tempesta. |
 | ST8c | Completato | Furia della Tempesta. |
 | ST8d | Completato | Anima del Vento. |
-| ST9 | Aperto | Mente Aberrante e Anima Meccanica, incluse le sostituzioni. |
+| ST9a | Completato | Incantesimi Psionici e Magia Meccanica, sostituzioni nel libro. |
+| ST9b | Completato | Conversazione Telepatica. |
+| ST9c | Completato | Difese Psichiche e riepilogo degli incantesimi dell’origine. |
+| ST9d | Completato | Stregoneria Psionica, punti in alternativa allo slot. |
+| ST9e e seguenti | Aperto | Rivelazione della Carne, Implosione Distorcente e capacità di Anima Meccanica. |
 | ST10 | Aperto | Copertura di tutte le voci, importazione, multiclasse e registro finale. |
 
 [Prove di progressione](../../test/sorcererProgression.test.js) su 140 profili, con livelli da Mago fino al 20° complessivo. Verificate le soglie 1, 6, 14 e 18 e i singoli incantesimi concessi ai livelli 1, 3, 5, 7 e 9. Superati 124 test mirati e le due build. VTT 14/14 prima e dopo, con confronto di Mente Aberrante 20, Ombre 14 con Warlock 6 e Ladro 11 con Mago 9.
@@ -692,3 +696,31 @@ L’avviso dopo un colpo in mischia indica il danno da fulmine, pari al livello 
 Dal livello 18 la velocità di volo è di 18 m. «Condividi volo» impegna l’azione e un uso che torna al riposo breve o lungo. Lo Stregone è incluso automaticamente, oltre alle creature selezionate entro 9 m, fino a 3 più il modificatore di Carisma. Per un’ora la velocità concessa da questo privilegio è di 9 m per tutti loro. Restano automatiche le immunità a fulmine e tuono.
 
 [Verifiche](../../test/sorcererWindSoul.test.js). 980 test mirati, entrambe le build e VTT 12/12 prima e 15/15 dopo. Confermati i 600 round e il volo di Alessia e Bruno senza coinvolgere Clara. Provati i livelli 17 e 18, Annulla, il limite con Carisma negativo, il ritorno a 18 m e i due tipi di riposo.
+
+## ST9a · Sostituzioni di Mente Aberrante e Anima Meccanica
+
+In modifica del libro, «Sostituisci un incantesimo dell’origine» mostra gli incantesimi concessi dal livello raggiunto e le alternative di pari livello. Per [Mente Aberrante](https://dnd5e.wikidot.com/sorcerer:aberrant-mind) sono ammesse divinazione e ammaliamento, per [Anima Meccanica](https://dnd5e.wikidot.com/sorcerer:clockwork-soul) abiurazione e trasmutazione. Le opzioni provengono dalle liste di Stregone, Mago e Warlock nel perimetro del piano. Le concessioni restano separate dal limite di incantesimi appresi. Si può ripristinare l’originale.
+
+Il libro salva solo gli scambi. Per importare anche schede avanzate il controllo verifica che ogni scambio sia assegnabile a un diverso livello da Stregone, mai prima della concessione. Il tavolo verifica il momento effettivo del passaggio di livello. La correzione di una scheda non richiede un registro della progressione.
+
+[Prove](../../test/sorcererOriginSpells.test.js). 614 test mirati, entrambe le build, VTT 18/18 prima e 24/24 dopo. Provate entrambe le progressioni da 1 a 20, scuole, duplicati e multiclassi. Salvati e riletti Allarme → Armatura di Agathys e Braccia di Hadar → Sortilegio anche con il libro ordinario vuoto. Il Ladro/Mago non vede i controlli.
+
+## ST9b · Conversazione Telepatica
+
+La [Mente Aberrante](https://dnd5e.wikidot.com/sorcerer:aberrant-mind) sceglie una creatura visibile entro 9 m. Collega usa l’azione bonus, registra l’interlocutore e segue per dieci round per livello da Stregone la durata sulla fonte. Cambiare interlocutore sostituisce il legame precedente. Morte o incapacità dello Stregone lo interrompono. Il tavolo verifica linea di vista, lingue e distanza durante la conversazione. La scheda non gestisce i messaggi.
+
+[Prove](../../test/sorcererTelepathy.test.js). 1.031 test mirati, entrambe le build, VTT 12/12 prima e 15/15 dopo. Con Stregone 14 e Mago 6 il collegamento a Bruno dura 140 round e il comando sparisce dopo l’uso. Provati anche cambio di bersaglio, Annulla, cecità, distanza, turno, stordimento e morte.
+
+## ST9c · Difese Psichiche
+
+Dal 6° livello della [Mente Aberrante](https://dnd5e.wikidot.com/sorcerer:aberrant-mind) la resistenza psichica esistente è affiancata dal vantaggio contro fascino e paura nelle indicazioni dei TS riconosciuti. Basta un solo avviso anche con più fonti di vantaggio. Il tiro resta fisico. Per le due origini di Tasha la scheda riporta gli incantesimi effettivamente conosciuti, comprese le sostituzioni, senza presentarli come preparati.
+
+[Prove](../../test/sorcererPsychicDefense.test.js). 459 test mirati, entrambe le build, VTT 14/14 prima e 15/15 dopo. Charme su persone offre il vantaggio al solo Stregone idoneo. Provati anche livello 5 e 6, opzione disabilitata, TS senza fascino o paura, nomi italiani e sostituzione di Braccia di Hadar.
+
+## ST9d · Stregoneria Psionica
+
+Dal 6° livello della [Mente Aberrante](https://dnd5e.wikidot.com/sorcerer:aberrant-mind) il menu Spendi offre i punti per gli Incantesimi Psionici effettivi, incluse le sostituzioni. Il costo è il livello base dell’incantesimo. Lo slot resta la scelta ordinaria e serve per potenziare il lancio. Nessun addebito per il trucchetto. Al lancio si ricontrollano le concessioni e i punti disponibili dopo la Metamagia.
+
+Quando si spendono punti non servono voce e gesti. Restano solo i materiali consumati, rilevanti per le reazioni che richiedono di vedere il lancio. Fra le opzioni verificate li consumano [Divinazione](https://roll20.net/compendium/dnd5e/Divination) e [Conoscenza delle Leggende](https://roll20.net/compendium/dnd5e/Legend%20Lore). Il tavolo verifica il possesso dei materiali.
+
+[Prove](../../test/sorcererPsionic.test.js). 522 test mirati, entrambe le build, VTT 21/21 prima e 22/22 dopo. Charme su persone al posto di Braccia di Hadar costa un punto, lascia intatti i quattro slot e applica Affascinato. Annulla ripristina insieme costo ed effetto. Provati anche incantesimi estranei, materiali, punti insufficienti, soglia del 6°, privilegio disattivato e multiclasse.

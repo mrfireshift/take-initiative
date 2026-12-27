@@ -22,9 +22,16 @@ export function beguiling(meta) {
   return !!card?.characterBuild?.some?.(c=>c.subclassId==="ranger-viandante-fatato" && c.level>=7) &&
     getEnabledClassFeatures(card).some(f=>f.id===TWIST);
 }
+export function psychicDefenses(meta) {
+  const card=meta?.initiativeCard;
+  return !!card?.characterBuild?.some?.(c=>c.subclassId==="stregone-mente-aberrante" && c.level>=6) &&
+    getEnabledClassFeatures(card).some(f=>f.id==="stregone-mente-aberrante-difese-psichiche");
+}
+const psychicNote="Difese Psichiche · vantaggio al TS.";
 const twistNote="Scambio Seducente · vantaggio al TS contro Affascinato o Spaventato.";
 export function fearHint(item,effect) {
   const conditions=Array.isArray(effect)?effect.map(e=>e.condition):[effect?.condition,...(effect?.also || [])];
+  if (conditions.some(c=>c==="Affascinato" || c==="Spaventato") && psychicDefenses(item?.metadata?.[key])) return psychicNote;
   if (conditions.some(c=>c==="Affascinato" || c==="Spaventato") && beguiling(item?.metadata?.[key])) return twistNote;
   if (conditions.some(c=>c==="Affascinato" || c==="Spaventato") && hearsCountercharm(item?.metadata?.[key])) return countercharmNote;
   return conditions.includes("Spaventato") && steelWill(item?.metadata?.[key]) ? steelNote : "";
@@ -37,6 +44,9 @@ export function beguilingSpellHint(id) {
   if (["charm-person","xanathar-charme-sui-mostri","hypnotic-pattern","dominate-person","dominate-beast",
     "dominate-monster","animal-friendship","modify-memory","geas","phb2014-corona-di-follia"].includes(id)) return twistNote;
   return fearSpellHint(id).replace(steelNote,twistNote);
+}
+export function psychicSpellHint(id) {
+  return beguilingSpellHint(id).replace(twistNote,psychicNote);
 }
 export function countercharmSpellHint(id) {
   return beguilingSpellHint(id).replace(twistNote,countercharmNote);

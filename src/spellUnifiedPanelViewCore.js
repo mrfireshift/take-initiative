@@ -29,7 +29,7 @@ import { GRAVE_VULNERABILITY, mergeDamageDefenses, SPELL_DAMAGE_RESISTANCE, evas
 import { PREY_NOTE } from "./rangerSlayerDefense.js";
 import { explorerHint, greaterSaveHint } from "./rangerRevised.js";
 import { natureWardSource } from "./druidOptions.js";
-import { fearSpellHint, beguilingSpellHint, countercharmSpellHint } from "./rangerHunterDefense.js";
+import { psychicSpellHint, fearSpellHint, beguilingSpellHint, countercharmSpellHint } from "./rangerHunterDefense.js";
 import { deceitNote } from "./rogueOptions.js";
 import { AMBUSH_NOTE } from "./arcaneTrickster.js";
 import { MAJESTY_NOTE } from "./bardPresence.js";
@@ -350,6 +350,7 @@ function normalizeTargetCandidates(
       ...(candidate?.preyId ? {preyId:candidate.preyId} : {}),
       ...(candidate?.counterId ? {counterId:candidate.counterId} : {}),
       ...(candidate?.steelWill ? {steelWill:true} : {}),
+      ...(candidate?.psychicDefenses ? {psychicDefenses:true} : {}),
       ...(candidate?.beguiling ? {beguiling:true} : {}),
       ...(candidate?.countercharm ? {countercharm:true} : {}),
       ...(candidate?.natureWard ? {natureWard:true} : {}),
@@ -1478,10 +1479,11 @@ export function buildUnifiedPanelViewModel({
       ...(saveDescriptor?.ability && ["save","attack-and-save"].includes(outcomeMode) && candidate.houndCasters?.includes(session?.casterId)
         ? ["svant. (Segugio)"] : []),
       ...(saveDescriptor?.ability && ["save","attack-and-save"].includes(outcomeMode) && candidate.preyId && candidate.preyId===session?.casterId ? [PREY_NOTE] : []),
-      ...(candidate.countercharm && !candidate.beguiling && !(candidate.steelWill && fearSpellHint(contract?.spell?.id))
+      ...(candidate.psychicDefenses && psychicSpellHint(contract?.spell?.id)?[psychicSpellHint(contract.spell.id)]:[]),
+      ...(candidate.countercharm && !candidate.psychicDefenses && !candidate.beguiling && !(candidate.steelWill && fearSpellHint(contract?.spell?.id))
         && countercharmSpellHint(contract?.spell?.id)?[countercharmSpellHint(contract.spell.id)]:[]),
-      ...(candidate.beguiling && beguilingSpellHint(contract?.spell?.id)?[beguilingSpellHint(contract.spell.id)]:[]),
-      ...(candidate.steelWill && fearSpellHint(contract?.spell?.id)?[fearSpellHint(contract.spell.id)]:[]),
+      ...(!candidate.psychicDefenses && candidate.beguiling && beguilingSpellHint(contract?.spell?.id)?[beguilingSpellHint(contract.spell.id)]:[]),
+      ...(!candidate.psychicDefenses && candidate.steelWill && fearSpellHint(contract?.spell?.id)?[fearSpellHint(contract.spell.id)]:[]),
       ...(candidate.natureWard && natureWardSource(casterCandidate?.uaType) && beguilingSpellHint(contract?.spell?.id)
         ? ["Interdizione della Natura · immune a charme e paura da questa fonte."] : []),
       ...(candidate.landStride && ["entangle","phb2014-colpo-intrappolante","phb2014-rampicante-afferrante"].includes(contract?.spell?.id)

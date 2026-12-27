@@ -1,0 +1,65 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {reset,cleanup,token,items,meta,history,sdk,apply} from "../test-support/sharedHpHarness.js";
+import {currentSceneEpoch} from "../src/sceneEpoch.js";
+import {ID} from "../src/constants.js";
+const {activateClassFeature}=await import("../src/classFeatureRuntime.js");
+const {getClassFeatureDefinition}=await import("../src/classFeatureCatalog.js");
+const {pcAttackFeatureForm,pcAttackFeatureRequest}=await import("../src/pcAttackFeatureFormCore.js");
+test.after(cleanup);
+const id="stregone-mente-aberrante-conversazione-telepatica";
+const connect=(...targetIds)=>activateClassFeature({sourceId:"s",featureId:id,targetIds});
+const turn=(round=1,current=0)=>sdk.scene.setMetadata({[ID+"/state"]:{order:["s","a"],round,current}});
+const setup=async()=>{
+  const characterBuild=[{classId:"stregone",subclassId:"stregone-mente-aberrante",level:3},{classId:"mago",level:4}];
+  const target=(id,x)=>({...token(id,{attitude:"ally"}),name:"Nome "+id,position:{x,y:0}});
+  await reset([token("s",{attitude:"pc",hp:16,hpMax:20,inInitiative:true,initiativeCard:{characterBuild,abilityModifiers:{cha:3}}}),
+    target("a",150),target("b",900),target("c",1050)]);
+  await turn();
+  sdk.player.getRole=async()=>"GM";
+  sdk.scene.items.getItemBounds=async()=>null;
+  sdk.scene.grid={getDpi:async()=>150,getScale:async()=>({parsed:{multiplier:1.5,unit:"m"}})};
+};
+const undo=async()=>history.undoHistoryThrough((await history.getHistoryEntries()).at(-1).id,{sceneEpoch:currentSceneEpoch()});
+const links=()=>meta("s").classFeatureState?.instances?.filter(i=>i.featureId===id) || [];
+const pill=()=>meta("s").conditions?.instances?.find(i=>i.effectId===id);
+test("ST9b · bonus, durata dal solo Stregone, sostituzione del destinatario e Annulla",async()=>{
+  await setup();
+  await connect("a");
+  assert.equal(links()[0].expiresRound,30);
+  assert.deepEqual(links()[0].targetIds,["a"]);
+  assert.match(pill().effectDetail,/Nome a/);
+  assert.equal(meta("s").pcAttackState.monkTurn.bonus,"telepathicSpeech");
+  await assert.rejects(connect("b"),/bonus/);
+  await turn(2);
+  const feature=getClassFeatureDefinition(id);
+  const form=pcAttackFeatureForm(feature,{},{item:items[0],turnState:{round:2,order:["s","a"],current:0}});
+  const req=pcAttackFeatureRequest(feature,form,{},{sourceId:"s",targetIds:["b"]});
+  await activateClassFeature(req.params);
+  assert.deepEqual(links().map(i=>i.targetIds),[["b"]]);
+  assert.match(pill().effectDetail,/Nome b/);
+  await undo();
+  assert.deepEqual(links().map(i=>i.targetIds),[["a"]]);
+  assert.match(pill().effectDetail,/Nome a/);
+});
+test("ST9b · solo una creatura visibile entro 9 m e solo nel proprio turno",async()=>{
+  await setup();
+  await assert.rejects(connect("c"));
+  await assert.rejects(connect("s"));
+  await assert.rejects(connect("a","b"));
+  await turn(1,1);
+  await assert.rejects(connect("a"));
+  await turn(2);
+  meta("s").conditions={instances:[{id:"blind",condition:"Accecato",active:true}]};
+  await assert.rejects(connect("a"),/vedere/);
+  assert.ok(!links().length && !meta("s").pcAttackState?.monkTurn?.bonus);
+});
+for (const condition of ["Stordito","Morto"]) test("ST9b · fine se lo Stregone è "+condition,async()=>{
+  await setup();
+  await connect("a");
+  await apply([{type:"condition:add-instances",instancesByTarget:{s:[{id:"stop",type:"manual",active:true,condition}]}}]);
+  assert.ok(!pill());
+  assert.equal(links().length,0);
+  await undo();
+  assert.ok(pill());
+});

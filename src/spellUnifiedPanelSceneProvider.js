@@ -4,7 +4,7 @@ import { counterTarget } from "./rangerCounter.js";
 import { defendedPrey } from "./rangerSlayerDefense.js";
 import { explorerAdvantage, greaterEnemy, revisedCreatureType } from "./rangerRevised.js";
 import { hearsCountercharm } from "./bardSongs.js";
-import { steelWill, beguiling } from "./rangerHunterDefense.js";
+import { steelWill, beguiling, psychicDefenses } from "./rangerHunterDefense.js";
 import { warriorOfGods } from "./zealot.js";
 import { inCorona } from "./clericOptions.js";
 import { bearAdvantage } from "./druidSpiritAura.js";
@@ -330,6 +330,7 @@ function targetCandidate(item, dpi = 150, spirits=[]) {
     ...(meta.initiativeCard?.characterBuild?.some(c=>c.subclassId==="ladro-pianificatore")
       && getEnabledClassFeatures(meta.initiativeCard).some(f=>f.id===DECEIT)?{soulOfDeceit:true}:{}),
     ...(steelWill(meta)?{steelWill:true}:{}),
+    ...(psychicDefenses(meta)?{psychicDefenses:true}:{}),
     ...(beguiling(meta)?{beguiling:true}:{}),
     ...(hearsCountercharm(meta)?{countercharm:true}:{}),
     majestySources: majestySources(item),

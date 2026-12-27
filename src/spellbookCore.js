@@ -84,12 +84,16 @@ export function sanitizeSpellbook(value) {
     return classBySpell[id]==="bardo" && [6,10,14,18].includes(tier) ? [[id,tier]] : [];
   }));
   const pact = sanitizePact(source.pact);
+  const sorcererOrigin=Object.fromEntries(Object.entries(source.sorcererOrigin || {}).slice(0,21)
+    .filter(([id,value])=>typeof value==="string" && id && value && id!==value &&
+      id===spellIdValue(id) && value===spellIdValue(value) && !Object.hasOwn(Object.prototype,id)));
   const affinity = spellIdValue(source.divineMagic?.affinity);
   const spellId = spellIdValue(source.divineMagic?.spellId);
   return {
     spellIds,
     pinnedIds,
     ...(pact ? { pact } : {}),
+    ...(Object.keys(sorcererOrigin).length ? {sorcererOrigin} : {}),
     ...(affinity && spellId ? { divineMagic: { affinity, spellId } } : {}),
     ...(Object.keys(bardSecrets).length ? { bardSecrets } : {}),
     ...(unpreparedIds.length ? { unpreparedIds } : {}),
@@ -100,7 +104,7 @@ export function sanitizeSpellbook(value) {
 
 export function hasSpellbook(value) {
   const book = sanitizeSpellbook(value);
-  return !!book.pact || !!book.divineMagic || book.spellIds.length > 0;
+  return !!book.pact || !!book.sorcererOrigin || !!book.divineMagic || book.spellIds.length > 0;
 }
 
 export function spellbookQuickActionId(spellId) {

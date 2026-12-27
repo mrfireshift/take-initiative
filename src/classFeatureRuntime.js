@@ -62,7 +62,7 @@ import { KI_POOL } from "./monkCore.js";
 import { PANACHE, panacheContest, panacheChoice } from "./roguePanache.js";
 import { SOUL_POWER, SOUL_DICE, SOUL_RECOVER, KNACK, psiBoost, PSYCHIC_WHISPERS, VEIL, soulPowerUse, PSI_TELEPORT, psychicDestination } from "./soulknife.js";
 import { unearthlyRecovery, empoweredHealing } from "./sorcererDivine.js";
-import { WIND_SOUL, TEMPEST_FURY, STORM_HEART, stormHeartDamage, TEMPEST_FLIGHT, UMBRAL_FORM, SHADOW_WALK, SHADOW_HOUND, BEND_LUCK, EMPOWERED_HEALING, UNEARTHLY_RECOVERY, DIVINE_WINGS, DRAGON_WINGS, DRAGON_PRESENCE } from "./sorcererOptions.js";
+import { TELEPATHIC_SPEECH, WIND_SOUL, TEMPEST_FURY, STORM_HEART, stormHeartDamage, TEMPEST_FLIGHT, UMBRAL_FORM, SHADOW_WALK, SHADOW_HOUND, BEND_LUCK, EMPOWERED_HEALING, UNEARTHLY_RECOVERY, DIVINE_WINGS, DRAGON_WINGS, DRAGON_PRESENCE } from "./sorcererOptions.js";
 import { GHOST_WALK, ghostPayment, COMPANION, TRINKETS, soulTrinkets, updateTrinkets } from "./phantom.js";
 import { ELEGANT, EYE } from "./rogueOptions.js";
 import { STUDY, studyContest, replaceStudy } from "./rogueInquisitive.js";
@@ -610,7 +610,7 @@ async function resolveTargetIds(sourceId, feature, requestedTargetIds, character
     throw classFeatureError("target-too-many", "", targeting.maxTargets);
   }
 
-  if((feature.id===WIND_SOUL || feature.id===VIGILANT_BLESSING || feature.id===NIGHT_EYES || feature.id===PEACE_BOND || feature.id===SUMMER_BALM || feature.id===PRESERVE_LIFE || feature.id===SPEECH || feature.id===PERFORMANCE || feature.id===WATCHERS_WILL || feature.id===PSYCHIC_WHISPERS || ["turn-undead","turn-creatures"].includes(feature.runtimeSupport?.adapter))
+  if((feature.id===TELEPATHIC_SPEECH || feature.id===WIND_SOUL || feature.id===VIGILANT_BLESSING || feature.id===NIGHT_EYES || feature.id===PEACE_BOND || feature.id===SUMMER_BALM || feature.id===PRESERVE_LIFE || feature.id===SPEECH || feature.id===PERFORMANCE || feature.id===WATCHERS_WILL || feature.id===PSYCHIC_WHISPERS || ["turn-undead","turn-creatures"].includes(feature.runtimeSupport?.adapter))
     && resolvedIds.some(id=>!valid.includes(id))) throw new Error("Un bersaglio non è più disponibile. Ricontrolla la selezione.");
   if (targeting.rangeMeters) {
     const [dpiValue, scale, sourceBounds, targetBounds] = await Promise.all([
@@ -4431,6 +4431,17 @@ export async function activateClassFeature({
         throw new Error("Escludi chi è immune al fascino.");
     }
   }
+  if (feature.id===TELEPATHIC_SPEECH) {
+    const {hasEffectiveCondition}=await import("./conditionRulesCore.js");
+    if (astralState(sourceItem).blocked || hasEffectiveCondition(conditionInstancesForMeta(sourceItem.metadata[META_KEY]),"Accecato"))
+      throw new Error("Devi poter vedere l’interlocutore e agire.");
+    const [[target],dpi,scale]=await Promise.all([OBR.scene.items.getItems(resolvedTargetIds),OBR.scene.grid.getDpi(),OBR.scene.grid.getScale()]);
+    if (resolvedTargetIds.length!==1 || !target?.position || target.id===sourceId || !(dpi>0 && scale?.parsed?.multiplier>0) ||
+        (reactionDistanceFunction({dpi,scale})(sourceItem,target) ?? Infinity)>9)
+      throw new Error("Scegli un interlocutore entro 9 m.");
+    const level=profile.characterBuild.find(c=>c.classId==="stregone")?.level;
+    feature={...feature,duration:{rounds:10*level},effectPlan:{...feature.effectPlan,detail:"Interlocutore · "+(target.name || "Creatura")}};
+  }
   if (feature.id===WIND_SOUL) {
     const cha=abilityModifier(profile.abilityModifiers,"cha");
     if (cha==null || resolvedTargetIds.length-1>3+cha) throw new Error("Verifica il Carisma e il numero di creature scelte.");
@@ -4713,7 +4724,7 @@ export async function activateClassFeature({
   const before = usedDie || priorPresence || backlash || (restoreCompanionKey && feature.id===RANGER_COMPANION && renewInstanceId) ? planClassFeatureDeactivation(getClassFeatureState(sourceItem),renewInstanceId).state
     : renewalState(sourceItem.metadata?.[META_KEY]?.[CLASS_FEATURE_STATE_FIELD],feature.id,renewInstanceId);
   const palm = feature.id===ANIMATE_ITEM ? replaceAnimatedItem(before)
-    : [TRICKSTER,PEACE_BOND,VIGILANT_BLESSING,SPREAD,STARRY,FIRE_SPIRIT].includes(feature.id) ? replaceUniqueEffect(before,feature.id)
+    : [TELEPATHIC_SPEECH,TRICKSTER,PEACE_BOND,VIGILANT_BLESSING,SPREAD,STARRY,FIRE_SPIRIT].includes(feature.id) ? replaceUniqueEffect(before,feature.id)
     : feature.id===PREY ? endPrey(before) : studying && !studyFailed ? replaceStudy(before)
     : feature.id===MARK ? renewMark(before,(await OBR.scene.items.getItems(resolvedTargetIds))[0])
     : feature.id===BRAMBLES ? replaceBrambles(before) : feature.id === SHARPEN ? replaceSharpen(before) : replacePalm(before,feature.id,resolvedTargetIds[0]);
@@ -5359,7 +5370,7 @@ export async function activateClassFeature({
       ...(endsCamouflage?{camouflageAction:{actor:sourceItem.id,pill:endsCamouflage.id}}:{}),
       ...(command?{sceneMetadataPreconditions:command.checks}:{}),
       ...(lastStand?{sceneMetadataPreconditions:lastStand.sceneMetadataPreconditions}:{}),
-      ...(((usedDie || feature.id===INFEST || rerollPlan?.next) && turnState.turnKey) || backlash || stone || reckless || presence || (captureShadow && turnState.turnKey) || actionPatch || (feature.id===TWIST && turnState.turnKey) || ([FORM,HUNT].includes(feature.id) && turnState.turnKey) || (feature.id===PROTECTORS && turnState.turnKey) || (feature.id===WOLF_TRIP && monk) || (autoActivateParentFeatureId && turnState.turnKey) || ([UNEARTHLY_RECOVERY,UMBRAL_FORM,DIVINE_WINGS,DRAGON_WINGS,SPREAD,SPIRIT_TOTEM,SUMMER_BALM,HARNESS,CLERIC_HARNESS,UNSETTLING,UNBREAKABLE,BARDIC_INSPIRATION_FEATURE_ID,"barbaro-ira",ZEALOUS,AIM,STUDY,ELEGANT,GHOST_WALK,PLANAR,ETHEREAL,PREY,TIDE].includes(feature.id) && monk) ? {sceneMetadataPreconditions:["round","current"].map(field=>({key:STATE_KEY,field,value:turnState.state[field]}))}:{}),
+      ...(((usedDie || feature.id===INFEST || rerollPlan?.next) && turnState.turnKey) || backlash || stone || reckless || presence || (captureShadow && turnState.turnKey) || actionPatch || (feature.id===TWIST && turnState.turnKey) || ([FORM,HUNT].includes(feature.id) && turnState.turnKey) || (feature.id===PROTECTORS && turnState.turnKey) || (feature.id===WOLF_TRIP && monk) || (autoActivateParentFeatureId && turnState.turnKey) || ([TELEPATHIC_SPEECH,UNEARTHLY_RECOVERY,UMBRAL_FORM,DIVINE_WINGS,DRAGON_WINGS,SPREAD,SPIRIT_TOTEM,SUMMER_BALM,HARNESS,CLERIC_HARNESS,UNSETTLING,UNBREAKABLE,BARDIC_INSPIRATION_FEATURE_ID,"barbaro-ira",ZEALOUS,AIM,STUDY,ELEGANT,GHOST_WALK,PLANAR,ETHEREAL,PREY,TIDE].includes(feature.id) && monk) ? {sceneMetadataPreconditions:["round","current"].map(field=>({key:STATE_KEY,field,value:turnState.state[field]}))}:{}),
       ...(feature.id===SPELL_THIEF && deniedCast?.metamagic ? {sceneMetadataPreconditions:deniedCast.metamagic.checks} : {}),
       targetIds: arrival ? [...new Set([...itemIds,...arrival.ids])] : itemIds,
       metadataPatches,

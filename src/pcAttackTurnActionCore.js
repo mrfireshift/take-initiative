@@ -39,7 +39,7 @@ import { currentInitiativeTurnKey } from "./turnBoundaryCore.js";
 import { hasEffectiveCondition } from "./conditionRulesCore.js";
 import { fungalZombie, wildfireDodging, wildfireSource } from "./druidOptions.js";
 import { hearsCountercharm } from "./bardSongs.js";
-import { fearHint, countercharmSpellHint, steelWill, fearSpellHint, beguiling, beguilingSpellHint } from "./rangerHunterDefense.js";
+import { psychicDefenses, psychicSpellHint, fearHint, countercharmSpellHint, steelWill, fearSpellHint, beguiling, beguilingSpellHint } from "./rangerHunterDefense.js";
 import { classSaveNote, recklessNotes } from "./barbarianCore.js";
 import { rageCastingBlock } from "./barbarianRage.js";
 import { wildCastBlock } from "./druidCasting.js";
@@ -432,6 +432,7 @@ export function pcAttackTargetNotes({ distance = null, attack = null, targetItem
     if (plane) notes.push(plane);
     if ((attack.cantrip || attack.spell) && ambushSources(targetItem).includes(sourceItem?.id)) notes.push(AMBUSH_NOTE);
     const fear=fearHint(targetItem,attack.monster?.onFail) ||
+      (psychicDefenses(targetItem.metadata?.[META_KEY]) && psychicSpellHint(attack.spell?.spellId || attack.cantrip?.spellId)) ||
       (beguiling(targetItem.metadata?.[META_KEY]) && beguilingSpellHint(attack.spell?.spellId || attack.cantrip?.spellId)) ||
       (hearsCountercharm(targetItem.metadata?.[META_KEY]) && countercharmSpellHint(attack.spell?.spellId || attack.cantrip?.spellId)) ||
       (steelWill(targetItem.metadata?.[META_KEY]) && fearSpellHint(attack.spell?.spellId || attack.cantrip?.spellId));

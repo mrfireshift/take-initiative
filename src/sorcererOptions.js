@@ -27,6 +27,7 @@ export const BOMBARDMENT="stregone-magia-selvaggia-bombardamento-magico";
 export const BOMBARDMENT_NOTE="Un dado al massimo? Ritiralo e somma il risultato una volta per turno.";
 export const BEND_LUCK="stregone-magia-selvaggia-piegare-la-fortuna";
 export const DRAGON_PRESENCE="stregone-discendenza-draconica-presenza-draconica";
+export const TELEPATHIC_SPEECH="stregone-mente-aberrante-conversazione-telepatica";
 export const WIND_SOUL="stregone-stregoneria-della-tempesta-anima-del-vento";
 export const windSoulPool={id:WIND_SOUL+"-usi",name:"Anima del Vento",capacity:{type:"fixed",value:1,class_id:"stregone"},
   maximumByClassLevel:{"18":1},refresh:[{event:"riposo_breve",amount:"massimo"},{event:"riposo_lungo",amount:"massimo"}]};
@@ -88,6 +89,17 @@ export function sorcererFeature(feature) {
       effectPlan:presence(feature.effectPlan),
       choiceOptions:feature.choiceOptions.map(option=>({...option,effectPlan:presence(option.effectPlan)}))};
   }
+  if (feature.id==="stregone-mente-aberrante-stregoneria-psionica") return {...feature,
+    description:"Per lanciare uno dei tuoi Incantesimi Psionici di 1° livello o superiore puoi spendere tanti punti stregoneria quant’è il livello dell’incantesimo. In questo caso servono solo i materiali consumati."};
+  if (feature.id==="stregone-mente-aberrante-incantesimi-psionici") return {...feature,
+    description:"Quando sali di livello da Stregone puoi sostituire nel libro un incantesimo dell’origine con uno dello stesso livello di Ammaliamento o Divinazione dalle liste di Mago, Stregone o Warlock."};
+  if (feature.id==="stregone-mente-aberrante-difese-psichiche") return {...feature,
+    description:"Resisti ai danni psichici e hai vantaggio ai tiri salvezza contro Affascinato e Spaventato."};
+  if (feature.id===TELEPATHIC_SPEECH) return {...feature,quickActionEligible:false,automationLevel:"assistita",
+    activation:{primary:"azione_bonus"},targeting:{mode:"single-target",maxTargets:1,excludeSource:true,rangeMeters:9},
+    trackingMode:"active",runtimeSupport:{status:"implemented",adapter:"condition"},missingForExecution:[],
+    effectPlan:{kind:"condition",conditionName:"Conversazione Telepatica",detail:"Collegamento telepatico."},
+    description:"Scegli una creatura che vedi entro 9 m. Per un minuto per livello da Stregone potete parlarvi mentalmente in una lingua compresa dall’altro, entro un numero di miglia pari al tuo modificatore di Carisma (minimo 1). Il legame termina se scegli un’altra creatura, muori o sei incapacitato."};
   if (feature.id===WIND_SOUL) return {...feature,quickActionEligible:false,
     description:"Sei immune a fulmine e tuono e voli a 18 m. Scegli fino a 3 + il tuo modificatore di Carisma creature entro 9 m. Per un’ora tu e le creature scelte volate a 9 m. Recuperi l’uso con un riposo breve o lungo.",
     trackedResourcePoolIds:[windSoulPool.id],resourceCosts:[{poolId:windSoulPool.id,amount:1}],

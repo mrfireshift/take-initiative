@@ -18,7 +18,7 @@ import { WHISPER_BLADES, whisperBladeBlock } from "./bardWhispers.js";
 import { hawkSpirit } from "./druidSpiritAura.js";
 import { faithfulTrigger } from "./druidFaithful.js";
 import { unearthlyRecovery, empoweredHealing } from "./sorcererDivine.js";
-import { WIND_SOUL, STORM_HEART, stormHeartNote, TEMPEST_FLIGHT, UMBRAL_FORM, BEND_LUCK, EMPOWERED_HEALING, FAVORED, UNEARTHLY_RECOVERY, DRAGON_WINGS, DIVINE_WINGS } from "./sorcererOptions.js";
+import { TELEPATHIC_SPEECH, WIND_SOUL, STORM_HEART, stormHeartNote, TEMPEST_FLIGHT, UMBRAL_FORM, BEND_LUCK, EMPOWERED_HEALING, FAVORED, UNEARTHLY_RECOVERY, DRAGON_WINGS, DIVINE_WINGS } from "./sorcererOptions.js";
 import { bendLuckBlocker } from "./reactionCandidatesCore.js";
 import { INFEST, FAITHFUL_SUMMONS, HAWK_SPIRIT, SPIRIT_TOTEM, SPREAD } from "./druidOptions.js";
 import { COUNTERCHARM, UNBREAKABLE } from "./bardSongs.js";
@@ -286,6 +286,12 @@ function sheetFeature(feature,options) {
 }
 
 export function pcAttackFeatureForm(feature, state = {}, options = {}) {
+  if (feature?.id===TELEPATHIC_SPEECH) return {
+    kind:"choice",selectionTargets:true,label:"Collega",fields:[],targetLabel:"Entro 9 m",note:feature.description,
+    disabledReason:options.item && astralState(options.item).blocked ? "Sei incapacitato." :
+      options.item && monkBonusPlan(options.item,options.turnState,feature.id)?.reason || "",
+    request:(_,sourceId,targetIds)=>targetIds.length===1 ? {fn:"activateClassFeature",params:{sourceId,featureId:feature.id,targetIds}} :
+      {error:"Seleziona un interlocutore."}};
   if (feature?.id===WIND_SOUL) {
     const form=baseFeatureForm(feature,state,options);
     if (form.instanceId) return form;

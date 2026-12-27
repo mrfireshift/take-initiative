@@ -31,7 +31,7 @@ import { PLANAR, ETHEREAL, PREY, DISTANT, HORIZON, distantMode, distantProgress,
 import { SCOUT, deepAttack, deepFeature, DREAD, GLOOM, STALKER, dreadMode, gloomAttack } from "./rangerGloom.js";
 import { hunterAttack, hunterModes } from "./rangerMultiattack.js";
 import { hunterId, HUNTER, HORDE, hordeAttack, GIANT_KILLER, giantSize } from "./rangerHunter.js";
-import { TEMPEST_FLIGHT, UMBRAL_FORM, SHADOW_WALK, SHADOW_HOUND, DRAGON_WINGS, DIVINE_WINGS, UNEARTHLY_RECOVERY } from "./sorcererOptions.js";
+import { TELEPATHIC_SPEECH, TEMPEST_FLIGHT, UMBRAL_FORM, SHADOW_WALK, SHADOW_HOUND, DRAGON_WINGS, DIVINE_WINGS, UNEARTHLY_RECOVERY } from "./sorcererOptions.js";
 import { GHOST_WALK } from "./phantom.js";
 import { ELEGANT, DETAILS } from "./rogueOptions.js";
 import { STUDY } from "./rogueInquisitive.js";
@@ -69,6 +69,7 @@ BONUS.set(HIDDEN_PATHS,"hiddenPaths");
 BONUS.set(SUMMER_BALM,"summerBalm");
 BONUS.set("stregone-fonte-di-magia","sorcery");
 BONUS.set(DRAGON_WINGS,"dragonWings");
+BONUS.set(TELEPATHIC_SPEECH,"telepathicSpeech");
 BONUS.set(TEMPEST_FLIGHT,"tempestuousMagic");
 BONUS.set(UMBRAL_FORM,"umbralForm");
 BONUS.set(SHADOW_WALK,"shadowWalk");

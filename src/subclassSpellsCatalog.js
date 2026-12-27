@@ -4,6 +4,8 @@
 // from: its spells are suggestions, never added by themselves. Derived from the class build on every read: the
 // spellbook never stores them.
 import { BLESSED, blessedCantrips } from "./paladinOptions.js";
+import { wizardOptions } from "./thirdCaster.js";
+import { sanitizeSpellbook } from "./spellbookCore.js";
 import { clericSpells } from "./clericSpellList.js";
 import { SHADOW_EYES, DIVINE_MAGIC, divineAffinitySpells } from "./sorcererOptions.js";
 import { STAR_MAP } from "./druidOptions.js";
@@ -35,14 +37,96 @@ export function subclassSpellId(name) {
   return alias || getSpellDefinition(name)?.id || "";
 }
 
+// The wizard list already covers the first four levels. Only the four
+// relevant schools and levels 0–5 are needed here, including Tasha options.
+const originCandidates=[...new Set([...wizardOptions,
+  "phb2014-armatura-di-agathys","phb2014-sortilegio","enthrall","water-walk","dominate-beast",
+  "animate-objects","xanathar-controllare-venti","dominate-person","hold-monster","xanathar-abilita-potenziata",
+  "xanathar-scossa-sinaptica","telekinesis","contact-other-plane","geas","legend-lore","modify-memory",
+  "passwall","planar-binding","telepathic-bond","scrying","xanathar-trasmutare-roccia"])];
+const originRules={
+  "stregone-mente-aberrante":{feature:"stregone-mente-aberrante-incantesimi-psionici",
+    schools:["divination","enchantment","Divinazione","Ammaliamento"]},
+  "stregone-anima-meccanica":{feature:"stregone-anima-meccanica-magia-meccanica",
+    schools:["abjuration","transmutation","Abiurazione","Trasmutazione"]},
+};
+
+// A sheet can be entered at high level. Allocate one change per level, starting
+// with the latest grants, without storing a separate log of past level-ups.
+function canFitChanges(rows,level) {
+  return rows.filter(r=>r.original!==r.spellId).map(r=>r.classLevel).sort((a,b)=>b-a)
+    .every((minimum,index)=>level-index>=minimum);
+}
+
+function originRows(profile,entry,entries) {
+  const rule=originRules[entry?.subclassId];
+  if (!rule?.feature) return null;
+  if (!getEnabledClassFeatures(profile).some(f=>f.id===rule.feature)) return [];
+  const rows=entries.map(spell=>{
+    const original=subclassSpellId(spell.name);
+    return {original,spellId:original,level:getSpellDefinition(original)?.level,classLevel:spell.level};
+  });
+  for (const row of rows) {
+    const id=profile.spellbook?.sorcererOrigin?.[row.original];
+    if (!id || !originCandidates.includes(id) || rows.some(r=>r.spellId===id || r.original===id)) continue;
+    const spell=getSpellDefinition(id);
+    if (!spell || spell.level!==row.level || !rule.schools.includes(spell.school || spell.italianReference?.school)) continue;
+    row.spellId=id;
+    if (!canFitChanges(rows,entry.level)) row.spellId=row.original;
+  }
+  return rows;
+}
+
+export function sorcererOriginSpells(profile) {
+  const entry=profile?.characterBuild?.find(c=>c.classId==="stregone");
+  const rule=originRules[entry?.subclassId];
+  if (!rule?.feature) return [];
+  const {entries}=getAdditionalSubclassSpellEntries(profile,"stregone");
+  return originRows(profile,entry,entries);
+}
+
+export function originSpellChoices(profile) {
+  const rows=sorcererOriginSpells(profile);
+  if (!rows.length) return [];
+  const entry=profile.characterBuild.find(c=>c.classId==="stregone");
+  const rule=originRules[entry.subclassId];
+  const known=new Set([...(profile.spellbook?.spellIds || []),...rows.flatMap(r=>[r.original,r.spellId])]);
+  const available=originCandidates.filter(id=>{
+    const spell=getSpellDefinition(id);
+    return spell && !known.has(id) && rule.schools.includes(spell.school || spell.italianReference?.school);
+  });
+  return rows.map(row=>{
+    const changed=row.original!==row.spellId;
+    const allowed=changed || canFitChanges([...rows,{...row,spellId:null}],entry.level);
+    const options=allowed ? available.filter(id=>getSpellDefinition(id).level===row.level) : [];
+    if (changed) options.unshift(row.original);
+    return {...row,options};
+  });
+}
+
+export function replaceOriginSpell(profile,original,id) {
+  const row=originSpellChoices(profile).find(r=>r.original===original);
+  if (!row?.options.includes(id)) return null;
+  const book=sanitizeSpellbook(profile.spellbook);
+  const sorcererOrigin={...book.sorcererOrigin};
+  if (id===original) delete sorcererOrigin[original];
+  else sorcererOrigin[original]=id;
+  const origin=book.classBySpell?.[row.spellId];
+  if (!book.manualIds?.includes(row.spellId) && (origin==="stregone" || (!origin && profile.characterBuild.length===1)))
+    book.spellIds=book.spellIds.filter(known=>known!==row.spellId);
+  return sanitizeSpellbook({...book,sorcererOrigin});
+}
+
 function subclassSpells(profile, classes) {
   const spells = [];
   for (const entry of Array.isArray(profile?.characterBuild) ? profile.characterBuild : []) {
     const classId = String(entry?.classId || "").trim();
     if (!classes.has(classId)) continue;
     const { subclass, entries } = getAdditionalSubclassSpellEntries(profile, classId);
-    for (const spell of entries) {
-      const spellId = subclassSpellId(spell.name);
+    const replacements=classId==="stregone" ? originRows(profile,entry,entries) : null;
+    if (replacements && !replacements.length) continue;
+    for (const [index,spell] of entries.entries()) {
+      const spellId = replacements?.[index]?.spellId || subclassSpellId(spell.name);
       if (!spellId || spells.some((known) => known.spellId === spellId)) continue;
       const restriction = spell.name === "Evoca Elementale (solo acqua)" ? "solo acqua" : "";
       spells.push({ spellId, classId, source: subclass?.name || "", classLevel: spell.level,

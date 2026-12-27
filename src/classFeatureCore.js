@@ -1,4 +1,4 @@
-import { WIND_SOUL, AFFINITY, draconicElement } from "./sorcererOptions.js";
+import { TELEPATHIC_SPEECH, WIND_SOUL, AFFINITY, draconicElement } from "./sorcererOptions.js";
 import { SPREAD } from "./druidOptions.js";
 import { ALACRITY, alacritySpeed } from "./paladinGlory.js";
 import { CREATE_ITEM, CRESCENDO } from "./bardOptions.js";
@@ -932,7 +932,7 @@ export function classFeatureConditionInstance(
   const target = shortText(targetId, 220);
   if (!sourceId || !instanceId || !target) return null;
   const targeting = classFeatureTargeting(feature, characterBuild);
-  if (targeting.excludeSource && target === sourceId) return null;
+  if (targeting.excludeSource && target === sourceId && feature.id!==TELEPATHIC_SPEECH) return null;
   const choiceId = shortText(activation?.choiceId, 120);
   const projection = classFeatureEffectProjection(feature, choiceId, characterBuild);
   if (projection.kind === "none") return null;
@@ -1082,7 +1082,8 @@ export function classFeatureConditionInstancesForActivation(
   if (projection.kind === "aura" && feature?.suppressSourceCardPill === true) return [];
   const sourceId = shortText(activation.sourceId, 220);
   const targeting = classFeatureTargeting(feature, characterBuild);
-  const targets = projection.kind === "aura"
+  // Conserva l’interlocutore nella scelta. La durata del legame segue lo Stregone.
+  const targets = projection.kind === "aura" || feature.id===TELEPATHIC_SPEECH
     ? [activation.sourceId]
     : (Array.isArray(activation.targetIds) ? activation.targetIds : [])
       .filter((targetId) => !(targeting.excludeSource
@@ -1646,7 +1647,7 @@ export function appendClassFeatureConditionInstances(
     if (projection.kind === "none") continue;
     const targeting = classFeatureTargeting(feature, sourceBuild);
     const sourceId = String(active.sourceId || "").trim();
-    const sourceIsTargeted = targeting.mode === "self"
+    const sourceIsTargeted = feature.id===TELEPATHIC_SPEECH || targeting.mode === "self"
       || projection.kind === "aura"
       || (Array.isArray(active.targetIds) && active.targetIds.includes(sourceId));
     if (!sourceIsTargeted) continue;

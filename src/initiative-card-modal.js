@@ -78,7 +78,7 @@ import {
   loadSpellbookSpellReference,
 } from "./spellbookCatalog.js";
 import { theftProfile, theftNote } from "./spellTheft.js";
-import { subclassGrantedSpells, subclassSuggestedSpells, divineMagicGrant } from "./subclassSpellsCatalog.js";
+import { subclassGrantedSpells, subclassSuggestedSpells, divineMagicGrant, sorcererOriginSpells, originSpellChoices, replaceOriginSpell } from "./subclassSpellsCatalog.js";
 import { PROTECT, INVEST, REBUKE } from "./warlockLinks.js";
 import { renderPactEditor } from "./warlockPactEditor.js";
 import { monkSummary } from "./monkCore.js";
@@ -169,7 +169,7 @@ import { currentInitiativeTurnKey } from "./turnBoundaryCore.js";
 import { faithfulTrigger } from "./druidFaithful.js";
 import { BLAZING_REVIVAL, revivalParent, CAUTERIZING_FLAMES, FIRE_SPIRIT, FULL_OF_STARS, COSMIC_OMEN, STARRY, INFEST, SPREAD, FAITHFUL_SUMMONS, GUARDIAN_SPIRIT, UNICORN_SPIRIT, MIGHTY_SUMMONER, SPIRIT_TOTEM, DREAM_WALKER, dreamScrying, HIDDEN_PATHS, NATURAL_RECOVERY, SUMMER_BALM, STAR_MAP, THOUSAND_FORMS, wildForm } from "./druidOptions.js";
 import { unearthlyRecovery, empoweredHealing } from "./sorcererDivine.js";
-import { WIND_SOUL, STORM_HEART, stormHeartNote, TEMPEST_FLIGHT, UMBRAL_FORM, SHADOW_WALK, SHADOW_HOUND, GRAVE_STRENGTH, BEND_LUCK, EMPOWERED_HEALING, FAVORED, UNEARTHLY_RECOVERY, MAGICAL_GUIDANCE, DIVINE_WINGS, DRAGON_WINGS, DRAGON_PRESENCE, ANCESTOR, AFFINITY, ancestryTypes, draconicElement } from "./sorcererOptions.js";
+import { TELEPATHIC_SPEECH, WIND_SOUL, STORM_HEART, stormHeartNote, TEMPEST_FLIGHT, UMBRAL_FORM, SHADOW_WALK, SHADOW_HOUND, GRAVE_STRENGTH, BEND_LUCK, EMPOWERED_HEALING, FAVORED, UNEARTHLY_RECOVERY, MAGICAL_GUIDANCE, DIVINE_WINGS, DRAGON_WINGS, DRAGON_PRESENCE, ANCESTOR, AFFINITY, ancestryTypes, draconicElement } from "./sorcererOptions.js";
 import { sorcerySlotOptions } from "./sorcererFont.js";
 import { sorcererSpellStatus, replaceDivineSpell } from "./sorcererSpells.js";
 import { druidSpellStatus } from "./druidSpells.js";
@@ -3876,9 +3876,10 @@ function buildAdditionalSpellsSummary({ subclass, entries }) {
   const box = document.createElement("div");
   box.className = "class-feature-additional-spells";
   const title = document.createElement("strong");
-  title.textContent = "Incantesimi del " + (subclass?.name || "sottoclasse");
+  const origin=subclass?.classId==="stregone";
+  title.textContent = origin ? "Incantesimi · "+subclass.name : "Incantesimi del " + (subclass?.name || "sottoclasse");
   const note = document.createElement("small");
-  note.textContent = "Sempre preparati; non contano nel limite degli incantesimi preparati.";
+  note.textContent = origin ? "Non contano nel limite degli incantesimi conosciuti." : "Sempre preparati; non contano nel limite degli incantesimi preparati.";
   box.append(title, note);
   const list = document.createElement("ul");
   list.className = "class-feature-additional-spells-list";
@@ -5310,7 +5311,7 @@ function renderClassFeatures() {
               appendFeatureControl(change);
             }
           }
-          const alreadyActive = Boolean(activeInstance) && feature.id!==BULWARK && feature.id!==TWIST && feature.id!==SPREAD && feature.id!==INFEST && feature.id!==STARRY && feature.id!==FIRE_SPIRIT && feature.id!==SHADOW_HOUND;
+          const alreadyActive = Boolean(activeInstance) && feature.id!==TELEPATHIC_SPEECH && feature.id!==BULWARK && feature.id!==TWIST && feature.id!==SPREAD && feature.id!==INFEST && feature.id!==STARRY && feature.id!==FIRE_SPIRIT && feature.id!==SHADOW_HOUND;
           const canGrantInspiration = adapter === "bardic-inspiration";
           activate.textContent = !runtimeSupport.ready
             ? "Non disponibile"
@@ -5321,6 +5322,7 @@ function renderClassFeatures() {
                 : "Attiva";
           if (runtimeSupport.ready && feature.id===FIRE_SPIRIT) activate.textContent=activeInstance?"Sostituisci · azione":"Evoca · azione";
           if (runtimeSupport.ready && [DRAGON_WINGS,DIVINE_WINGS].includes(feature.id)) activate.textContent="Spiega le ali";
+          if (runtimeSupport.ready && feature.id===TELEPATHIC_SPEECH) activate.textContent=activeInstance?"Cambia interlocutore":"Collega";
           if (runtimeSupport.ready && feature.id===WIND_SOUL) activate.textContent="Condividi volo";
           if (runtimeSupport.ready && feature.id===UMBRAL_FORM) activate.textContent="Trasformati";
           if (runtimeSupport.ready && feature.id===SHADOW_HOUND) activate.textContent="Evoca Segugio";
@@ -5439,7 +5441,10 @@ function renderClassFeatures() {
             catch { canSummon=false; }
             if (astralState(item).blocked || classFeatureResourceRemaining(feature)===0) canSummon=false;
           }
-          if (canStartPresence && canShare && canTransform && canSummon && feature.id!==FULL_OF_STARS && canAssume && canPerform && canInspire && !automaticOath && !revisedNote && (runtimeSupport.ready || (!barbarianExpansionCoverage(feature) && !rangerExpansionCoverage(feature))))
+          const canSpeak=feature.id!==TELEPATHIC_SPEECH || (!astralState(item).blocked &&
+            !hasEffectiveCondition(getConditionInstances(item.metadata[META_KEY]?.conditions || {}),"Accecato") &&
+            !monkBonusPlan(item,featureTurn,feature.id)?.reason);
+          if (canSpeak && canStartPresence && canShare && canTransform && canSummon && feature.id!==FULL_OF_STARS && canAssume && canPerform && canInspire && !automaticOath && !revisedNote && (runtimeSupport.ready || (!barbarianExpansionCoverage(feature) && !rangerExpansionCoverage(feature))))
             appendFeatureControl(activate);
           }
         }
@@ -5500,6 +5505,11 @@ function renderClassFeatures() {
             profile,
             feature.classId,
           );
+          if (feature.classId==="stregone" && additionalSpells.entries.length)
+            additionalSpells.entries=sorcererOriginSpells(profile).map((row,index)=>({
+              name:row.original===row.spellId ? additionalSpells.entries[index].name : getSpellDefinition(row.spellId)?.displayName,
+              level:row.classLevel
+            }));
           if (additionalSpells.entries.length) {
             card.appendChild(buildAdditionalSpellsSummary(additionalSpells));
           }
@@ -5689,7 +5699,8 @@ function renderSpellbookSubclassHelp(draft) {
   if (bard?.warnings.length) rows.push(bard);
   if (ranger) rows.push(ranger);
   if (paladin) rows.push(paladin);
-  const expanded=third.querySelector("details")?.open;
+  const expanded=third.querySelector("details:not([data-origin-spells])")?.open;
+  const originOpen=third.querySelector("details[data-origin-spells]")?.open;
   third.replaceChildren(...rows.map(row=>{
     const line=document.createElement("p");
     line.textContent=row.summary;
@@ -5793,6 +5804,47 @@ function renderSpellbookSubclassHelp(draft) {
       }
     }
     third.append(field);
+  }
+  const grants=originSpellChoices(bookProfile).filter(row=>row.options.length);
+  if (grants.length) {
+    third.hidden=false;
+    const details=document.createElement("details"),summary=document.createElement("summary");
+    details.dataset.originSpells="";
+    details.open=!!originOpen;
+    summary.textContent="Sostituisci un incantesimo dell’origine";
+    const field=document.createElement("div"),from=document.createElement("select"),to=document.createElement("select");
+    const replace=document.createElement("button");
+    field.className="expertise-grid";
+    from.style.gridColumn="1 / -1";
+    from.setAttribute("aria-label","Incantesimo di origine da sostituire");
+    to.setAttribute("aria-label","Nuovo incantesimo di pari livello");
+    replace.type="button";
+    replace.textContent="Sostituisci";
+    for (const row of grants) {
+      const option=new Option(row.level+"° · "+spellbookSpell(row.spellId).label,row.original);
+      option.dataset.spellId=row.spellId;
+      from.add(option);
+    }
+    const showOptions=()=>{
+      const row=grants.find(g=>g.original===from.value);
+      to.replaceChildren(new Option("Scegli incantesimo…",""));
+      for (const spell of row.options.map(spellbookSpell).sort((a,b)=>a.label.localeCompare(b.label,"it")))
+        to.add(new Option(spell.label,spell.id));
+      replace.disabled=true;
+    };
+    from.onchange=showOptions;
+    to.onchange=()=>{replace.disabled=!to.value;};
+    replace.onclick=()=>{
+      const next=replaceOriginSpell(bookProfile,from.value,to.value);
+      if (!next) return;
+      draftSpellbook=next;
+      setSpellbookEditStatus("Incantesimo sostituito. Premi Salva per confermare.","success");
+      renderSpellbookEditor();
+    };
+    showOptions();
+    field.append(from,to,replace);
+    details.append(summary,field);
+    third.append(details);
   }
   const granted = subclassGrantedSpells(bookProfile);
   const note = $("spellbookGrantedNote");
