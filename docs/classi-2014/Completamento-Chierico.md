@@ -98,7 +98,7 @@ Suddividere i lotti in parti verificabili quando una meccanica coinvolge più fl
 | CH9h3 | Completato | Sudario del Crepuscolo e mezza copertura. |
 | CH9h4 | Completato | Fine di un singolo effetto nel Santuario ufficiale. |
 | CH9i | Completato | Ordine. Attacchi dei mostri, singoli e di gruppo. |
-| CH9i2 | Aperto | Ordine. Attacchi nel pannello di lancio. |
+| CH9i2 | Completato | Ordine. Attacchi nel pannello di lancio. |
 | CH9i3 | Aperto | Ordine. Attacchi di incantesimi attivi e applicazioni preparate. |
 | CH10 | Aperto | Audit trasversale dei domini, opzioni, importazione, riposi e dubbi residui. |
 
@@ -435,3 +435,9 @@ Se più effetti causano la stessa condizione, il promemoria di fine turno distin
 Sui colpi a segno di un alleato si indicano i danni psichici nello stesso gruppo dei danni del colpo. L’attacco singolo distingue il critico. Le azioni con più attacchi hanno un tiro separato per ciascun bersaglio colpito. La conferma ricontrolla la maledizione e lo schieramento, applica le difese pertinenti e termina l’effetto con il danno. I tiri salvezza e i colpi mancati lo conservano.
 
 [Attacchi singoli](../../test/bossActionExecutionCore.test.js), [gruppi](../../test/bossActionTranche9.test.js), [console](../../test/bossActionsPopover.test.js), suite e build delle due versioni. Nel VTT verificati 4 danni da freddo, 4 necrotici e 7 psichici nello stesso colpo da 18 a 3 PF.
+
+## CH9i2 · Ira dell’Ordine al lancio
+
+Dopo la conferma di un attacco con incantesimo, solo per il colpo idoneo, il pannello chiede il totale dei dadi psichici. Le difese si applicano per tipo. In Coltello di Ghiaccio il danno aggiuntivo riguarda solo il frammento. L’esplosione si risolve a parte. Annullare la domanda lascia intatti PF, maledizione e risorse.
+
+[Prove di lancio e Annulla](../../test/clericPath.test.js), suite e build delle due versioni. Nel VTT verificati il tiro contestuale e i PF dopo Dardo Tracciante da 5 più 7 psichici.

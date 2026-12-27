@@ -30,15 +30,50 @@ const {buildSpellUnifiedPanelContract}=await import("../src/spellUnifiedPanelCor
 const {buildSpellAreaResolutionCommand}=await import("../src/spellAreaResolutionCommandCore.js");
 const {executeSpellAreaResolution}=await import("../src/spellAreaResolutionExecutor.js");
 
-async function cast(spellId,attackOutcome,extra={}) {
+async function cast(spellId,attackOutcome,extra={},askOrderWrath) {
   const contract=buildSpellUnifiedPanelContract({spellId,phase:"cast"});
   const command=buildSpellAreaResolutionCommand({contract,spellId,phase:"cast",casterId:"a",slotLevel:2,
     targetIds:["b"],attackOutcome,hpAmount:10,validateSpatial:false,...extra});
   assert.ok(command.valid,JSON.stringify(command.errors));
-  const result=await executeSpellAreaResolution(command,{isCurrent:()=>true,syncHPVisuals:async()=>{},
+  const result=await executeSpellAreaResolution(command,{isCurrent:()=>true,askOrderWrath,syncHPVisuals:async()=>{},
     emitMatchedSpellVisual:async()=>{},getInitiativeActorId:async()=>"a"});
   assert.equal(result.status,"applied",JSON.stringify(result.errors));
 }
+const order=()=>({id:"order",sourceId:"c",targetId:"b",active:true,mechanics:{orderSide:"party"},
+  effectId:"chierico-dominio-dell-ordine-ira-dell-ordine",condition:"Ira dell’Ordine"});
+const cursed=()=>meta("b").conditions?.instances?.some(c=>c.id==="order" && c.active!==false);
+test("CH9i2 · colpo diretto, resistenza psichica, tiro assente sul mancato, Annulla",async()=>{
+  await setup({resistances:["psychic"]});
+  meta("b").conditions={instances:[order()]};
+  await cast("acid-arrow","miss",{},()=>assert.fail("nessun colpo"));
+  assert.equal(meta("b").hp,25);
+  assert.ok(cursed());
+  await cast("guiding-bolt","hit",{},q=>{
+    assert.equal(q.field.max,16);
+    return "7";
+  });
+  assert.equal(meta("b").hp,12);
+  assert.ok(!cursed());
+  await history.undoHistoryThrough((await history.getHistoryEntries()).at(-1).id,{sceneEpoch:currentSceneEpoch()});
+  assert.equal(meta("b").hp,25);
+  assert.ok(cursed());
+  await assert.rejects(cast("guiding-bolt","hit",{},()=>null),/annullata/);
+  assert.ok(cursed());
+  assert.equal(meta("b").hp,25);
+});
+test("CH9i2 · l’Ira segue solo il frammento di Coltello di Ghiaccio",async()=>{
+  await setup();
+  meta("b").conditions={instances:[order()]};
+  const spellId="xanathar-coltello-di-ghiaccio",targetIds=["b","a"];
+  const placement={status:"confirmed",spellId,ruleId:spellId+":cast",casterId:"a",
+    preview:{start:{x:0,y:0},end:{x:3,y:0},gridOrigin:{x:0,y:0},targetIds}};
+  await cast(spellId,"hit",{targetIds,primaryTargetId:"b",primaryDamageAmount:7,
+    placement,outcomes:{b:"failed",a:"failed"}},()=>"6");
+  assert.equal(meta("b").hp,7);
+  assert.equal(meta("a").hp,20);
+  assert.ok(!cursed());
+});
+
 test("CH8g · Freccia Acida mancata conserva la maledizione, Dardo Tracciante la consuma",async()=>{
   await setup();
   await use();

@@ -2381,6 +2381,7 @@ export function bootSpellUnifiedPanel(
     const runtime = {
       ...areaRuntime(operation, ownerSceneContext),
       askFoe: question=>askCast(operation,question),
+      askOrderWrath: question=>askCast(operation,question),
       elderCast:slotSpend.elderCast,companionId:slotSpend.companionId,
       extraOperations: [...slotSpend.extraOperations, ...reactionSpend.operations],
       castCost: slotSpend.spellCost,

@@ -93,6 +93,7 @@ import {
   spellDamagePartsDefenses,
   spellDamageTypes,
 } from "./spellDamageDefenseCore.js";
+import { spellWrath } from "./clericWrath.js";
 import { graveHit, evasionFactor, evasionForItem, featResistanceBypassForItem } from "./damageDefensesCore.js";
 import { planStabilizeTarget, returnFromDeathCondition, STABILIZE_SPELL_ID_SET } from "./stabilizeSpellRules.js";
 import { spellEffectConditionOptions } from "./spellEffectCore.js";
@@ -504,7 +505,7 @@ function spellHpDamagePartRows(hp, item) {
   return parts
     ? spellDamagePartsAfterDefense({
       parts,
-      defenses: magicalDamageDefensesForItem(item, META_KEY, { source:hp?.damageSource, bypass: hp?.resistanceBypass }),
+      defenses: magicalDamageDefensesForItem(item, META_KEY, { grave:!hp.gravePrimary && hp.graveTarget===item.id, source:hp?.damageSource, bypass: hp?.resistanceBypass }),
       ignoredTypes: hp?.ignoredDefenses?.[text(item?.id)],
     }).rows
     : null;
@@ -568,7 +569,7 @@ function hpEntries({ command, items, allItems = items, spell, prismaticSprayPlan
         ? spellDamagePartsAfterDefense({
           parts: spellHpDamageParts(hp),
           factor: factorName,
-          defenses: magicalDamageDefensesForItem(item, META_KEY, { source:hp?.damageSource, bypass: hp?.resistanceBypass }),
+          defenses: magicalDamageDefensesForItem(item, META_KEY, { grave:!hp.gravePrimary && hp.graveTarget===item.id, source:hp?.damageSource, bypass: hp?.resistanceBypass }),
           ignoredTypes: hp?.ignoredDefenses?.[targetId],
         })
         : null;
@@ -601,7 +602,7 @@ function hpEntries({ command, items, allItems = items, spell, prismaticSprayPlan
       // A cast's own hit on its primary target (Ice Knife's shard): its outcome, then its defense, as the panel's preview.
       const primaryHit = spellCastPrimaryHit(spell?.id);
       const primaryTarget = mode === QUICK_HP_MODES.DAMAGE && targetId === primaryTargetId;
-      const primaryValue = !primaryTarget
+      const primaryBase = !primaryTarget
         ? 0
         : primaryHit
           ? spellCastPrimaryHitAmount({
@@ -611,6 +612,10 @@ function hpEntries({ command, items, allItems = items, spell, prismaticSprayPlan
             defense: spellDamageDefenseApplied(spellPrimaryHitDefenseRows(hp, primaryHit, item)),
           })
           : primaryAmount;
+      const primaryValue=primaryBase+(primaryTarget && hp.orderPrimary ? spellDamagePartsAfterDefense({
+        parts:[hp.orderPrimary],defenses:magicalDamageDefensesForItem(item,META_KEY,{
+          grave:hp.gravePrimary && hp.graveTarget===item.id,source:hp.damageSource,bypass:hp.resistanceBypass}),
+        ignoredTypes:hp?.ignoredDefenses?.[targetId]}).after : 0);
       if (!primaryTarget || primaryValue <= 0) {
         return { item, change: withSpellHpFloor(areaChange, hpFloor), outcome, ...(reactionRecords.length ? { reactionRecords } : {}) };
       }
@@ -1542,7 +1547,7 @@ async function buildPlan(command, runtime) {
   // Lot F7-2 of docs/STUDIO_TALENTI.md: the resistances the caster's spells ignore, read from its card (never from the
   // request), for every defense of this cast (hp.resistanceBypass), as the panel's preview counts them.
   if (command?.hp && typeof command.hp === "object") {
-    command = { ...command, hp: { ...command.hp, graveTarget:null, gravePrimary:false, damageSource:caster ? {id:caster.id,creatureKey:creatureKey(caster)} : null,
+    command = { ...command, hp: { ...command.hp, graveTarget:null, gravePrimary:false, orderPrimary:null, damageSource:caster ? {id:caster.id,creatureKey:creatureKey(caster)} : null,
       resistanceBypass: featResistanceBypassForItem(caster, META_KEY, { spell: true }) } };
   }
   let bossActionProfile = null;
@@ -2625,7 +2630,18 @@ async function buildPlan(command, runtime) {
   }
   // Resolve only the immediate attack. A miss can still deal acid damage and Ice Knife has a separate save.
   if (command.hp && foeTarget && (primary || attackResolution)) {
-    const spent=graveHit(caster,liveById.get(foeTarget),META_KEY,primary ? command.hp.primaryAttackOutcome : attackResolution.outcome);
+    const hit=primary ? command.hp.primaryAttackOutcome : attackResolution.outcome;
+    const wrath=await spellWrath(caster,liveById.get(foeTarget),hit,runtime.askOrderWrath);
+    if (wrath?.reason) return {valid:false,errors:[{code:"order-wrath",message:wrath.reason}]};
+    if (wrath) {
+      const hp=command.hp;
+      const bonus={type:"psychic",amount:wrath.amount};
+      const base=spellHpDamageParts(hp) || [{type:hp.damageTypes?.[0] || spellDamageTypes(spell.id)[0],amount:hp.amount}];
+      command={...command,hp:primary ? {...hp,orderPrimary:bonus} :
+        {...hp,parts:[...base,bonus],amount:Number(hp.amount)+wrath.amount}};
+      effectOperations.push(wrath.operation);
+    }
+    const spent=graveHit(caster,liveById.get(foeTarget),META_KEY,hit);
     if (spent.length) {
       command={...command,hp:{...command.hp,graveTarget:foeTarget,gravePrimary:primary}};
       effectOperations.push(...spent);
