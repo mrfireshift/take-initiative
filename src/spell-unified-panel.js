@@ -94,6 +94,8 @@ import { COUNTERSPELL_RESULT_CHANNEL, openCounterspellPopover } from "./counters
 import { createReactionPrompt, reactionPromptCandidates, reactionPromptEffectText } from "./reactionPromptView.js";
 import { loadMonsterReactions, loadReactionSceneContext } from "./reactionSceneContext.js";
 import { wardingInputs } from "./wardingManeuver.js";
+import { bastionButtons, bastionFields, bastionInputs, bastionOffers } from "./bastionInputs.js";
+import { validBastionRoll } from "./bastionDamage.js";
 import { deflectInputs } from "./monkDefenseInputs.js";
 import { planReactionFeatureSpend, useReactionFeature } from "./reactionFeatureRuntime.js";
 import { reactionTriggerEntry } from "./reactionTriggerCatalog.js";
@@ -1071,6 +1073,7 @@ export function bootSpellUnifiedPanel(
   let castDamageReactionsKey = "";
   const castDamageReactionRequest = (row) => ({ reactionId: row.reactionId, reactorId: row.reactorId, reactorName: row.reactorName,
     featureId: row.featureId, targetId: row.targetId, ...(row.die ? {die:row.die} : {}),
+    ...bastionFields(row),
     ...(row.amount !== "" ? { amount: Number(row.amount) } : {}), ...(row.slotLevel !== "" ? { slotLevel: Number(row.slotLevel) } : {}) });
   const sessionWithDamageReactions = (session) => (castDamageReactions.length
     ? { ...session, damageReactions: castDamageReactions.map(castDamageReactionRequest) }
@@ -4074,6 +4077,7 @@ export function bootSpellUnifiedPanel(
   const castDamageReactionMissing = (row) => {
     const effect = reactionTriggerEntry(row.reactionId)?.effect || {};
     if (Number.isInteger(effect.perSlotLevel)) return row.slotLevel === "";
+    if (row.wardId) return !validBastionRoll(row);
     return ["reduce", "reduce-roll"].includes(effect.kind) && row.amount === "";
   };
   let castReactionContext = null;
@@ -4088,6 +4092,7 @@ export function bootSpellUnifiedPanel(
     if (!castDamageReactions.some((row) => row.key === candidate.key)) castDamageReactions.push({ key: candidate.key,
       reactionId: candidate.reactionId, reactorId: candidate.reactorId, reactorName: candidate.reactorName,
       featureId: candidate.featureId, label: candidate.label, targetId: candidate.protectedId || candidate.targetIds?.[0] || "",
+      ...bastionFields(candidate),
       protectedName: candidate.protectedName || "", amount: "", slotLevel: "" });
     damageReactionsSignature = "";
     refreshCastPrompt();
@@ -4123,8 +4128,9 @@ export function bootSpellUnifiedPanel(
   function renderCastDamageReactions() {
     if (!damageReactionsBox) return;
     const rows = activeCastDamageReactions();
+    const offers=bastionOffers(castDamageTargets().map(t=>state.targetCandidates?.find(c=>c.key===t.id)),rows);
     const busy = state.committing === true;
-    const signature = JSON.stringify([rows.map((row) => row.key), busy]);
+    const signature = JSON.stringify([rows.map((row) => row.key),offers,busy]);
     if (signature === damageReactionsSignature) return;
     damageReactionsSignature = signature;
     const node = (tag, text = "", className = "") => {
@@ -4141,7 +4147,8 @@ export function bootSpellUnifiedPanel(
       const label = node("span", `${row.label} di ${row.reactorName}${on}`, "damage-reaction-label");
       label.title = entry?.rule || "";
       line.append(label);
-      if (effect.kind === "halve") line.append(node("span", "danno dimezzato", "damage-reaction-effect"));
+      if (row.wardId) bastionInputs(node,line,row,busy,update);
+      else if (effect.kind === "halve") line.append(node("span", "danno dimezzato", "damage-reaction-effect"));
       else if (effect.acBonusDice) wardingInputs(node,line,row,castReactionContext?.items?.find(i=>i.id===row.targetId),busy,()=>{
         if (!line.isConnected) return;
         remove.click();
@@ -4170,7 +4177,7 @@ export function bootSpellUnifiedPanel(
       }
       const remove = setIconContent(node("button", "", "damage-reaction-remove"), "close.svg");
       remove.type = "button"; remove.disabled = busy;
-      remove.title = "Togli la reazione: niente viene speso";
+      remove.title = row.wardId?"Annulla riduzione":"Togli la reazione: niente viene speso";
       remove.setAttribute("aria-label", remove.title);
       remove.addEventListener("click", () => {
         castDamageReactions = castDamageReactions.filter((other) => other.key !== row.key);
@@ -4181,8 +4188,10 @@ export function bootSpellUnifiedPanel(
       line.append(remove);
       return line;
     });
-    damageReactionsBox.replaceChildren(...(lines.length ? [node("span", "Reazioni al danno", "damage-reactions-caption")] : []), ...lines);
-    damageReactionsBox.hidden = !lines.length;
+    const caption=rows.some(row=>row.wardId) ? "Riduzioni al danno" : "Reazioni al danno";
+    damageReactionsBox.replaceChildren(...(lines.length?[node("span",caption,"damage-reactions-caption")]:[]),...lines,
+      ...bastionButtons(node,offers,busy,addCastDamageReaction));
+    damageReactionsBox.hidden=!offers.length && !lines.length;
     placeReactionBoxes();
   }
   // Synchronous, so that a double click never casts twice (L4): "go" casts now (no prompt here, or the prompt is

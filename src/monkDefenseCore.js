@@ -65,7 +65,7 @@ export function deflectOperations(plan, reactions, item, reaction, turn, eligibl
   const record = plan.options.history.payload.damageReactions?.find(r =>
     r.reactionId === reaction.reactionId && r.id === eligibleId && r.reactorId === eligibleId);
   if (!record || eligibleId !== item.id || reaction.featureId !== DEFLECT || !levelFor(item, DEFLECT)
-    || reactions.filter(r => r.reactorId === item.id).length !== 1)
+    || reactions.filter(r => r.reactorId === item.id && r.reactionId!=="bastion-law").length !== 1)
     throw new Error("Deviare Proiettili richiede un colpo con arma a distanza contro il Monaco.");
   const bonus = missileBonus(item);
   if (bonus !== null && (!Number.isInteger(reaction.die) || reaction.die < 1 || reaction.die > 10

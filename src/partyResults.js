@@ -1,3 +1,4 @@
+import { BASTION } from "./sorcererOptions.js";
 import { directionFor } from "./spellDirection.js";
 
 // Visual facts only, read after the action has been committed. Never infer a cost,
@@ -101,9 +102,18 @@ function guardVisuals(records, attackerId, commandId) {
       eventId: `${commandId}:${record.reactionId}:${record.reactorId}:${record.id}`, facts: { fallen: String(record.id) } }));
 }
 
+function bastionVisuals(records,attackerId,commandId) {
+  return (Array.isArray(records)?records:[]).filter(r=>r?.reactionId==="bastion-law" && r.amount>0 &&
+    r.id && r.wardSource && r.wardParent && commandId).map(r=>({
+    featureId:BASTION,casterId:r.wardSource,lifecycleId:r.wardParent,
+    targetIds:[r.id,...(attackerId && attackerId!==r.id && attackerId!==r.wardSource?[attackerId]:[])],
+    eventId:commandId+":bastion:"+r.id,facts:{cue:"hit",fallen:r.id},
+  }));
+}
+
 export const damageReactionVisuals = (records, rollerId, commandId) =>
   [...cuttingWordsVisuals(records, rollerId, commandId), ...dampenVisuals(records, commandId), ...spiritShieldVisuals(records, rollerId, commandId),
-    ...spectralDefenseVisuals(records, rollerId, commandId), ...guardVisuals(records, rollerId, commandId)];
+    ...spectralDefenseVisuals(records, rollerId, commandId), ...guardVisuals(records, rollerId, commandId), ...bastionVisuals(records,rollerId,commandId)];
 
 export function reactionVisuals(records = []) {
   const events = [];

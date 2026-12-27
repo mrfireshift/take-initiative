@@ -135,6 +135,8 @@ import { reactionMissVisual, showMissVisual } from "./reactionMissVisual.js";
 import { REACTION_PROMPT_CONSOLE_HINT, createReactionPrompt, reactionPromptEffectText, reactionVisualTargetIds } from "./reactionPromptView.js";
 import { reactionTriggerEntry } from "./reactionTriggerCatalog.js";
 import { wardingInputs } from "./wardingManeuver.js";
+import { bastionButtons, bastionFields, bastionInputs, bastionOffers } from "./bastionInputs.js";
+import { validBastionRoll } from "./bastionDamage.js";
 import { deflectInputs } from "./monkDefenseInputs.js";
 import { isMissileReturn, rangedWeapon } from "./monkDefenseCore.js";
 import { isDamageRollReaction } from "./damageReactionCore.js";
@@ -674,11 +676,13 @@ export function bootPcAttack(documentRef=document,overrides={}) {
   }
   const damageReactionRequest=row=>({reactionId:row.reactionId,reactorId:row.reactorId,reactorName:row.reactorName,featureId:row.featureId,targetId:row.targetId,
     ...(row.die?{die:row.die}:{}),...(row.catchMissile?{catchMissile:true}:{}),
+    ...bastionFields(row),
     ...(row.amount!==""?{amount:Number(row.amount)}:{}),...(row.slotLevel!==""?{slotLevel:Number(row.slotLevel)}:{})});
   // A reduction asks the amount rolled at the table; Canzone di Difesa the slot's level.
   const damageReactionMissing=row=>{
     const effect=reactionTriggerEntry(row.reactionId)?.effect || {};
     if(Number.isInteger(effect.perSlotLevel)) return row.slotLevel==="";
+    if (row.wardId) return !validBastionRoll(row);
     return ["reduce","reduce-roll"].includes(effect.kind) && row.amount==="";
   };
   // 3C: an area attack (area cantrip, Piercing Arrow): the creatures ticked with their save outcomes, one damage roll.
@@ -4161,10 +4165,11 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     draft.damageReactions=Array.isArray(draft.damageReactions)?draft.damageReactions:[];
     if(!draft.damageReactions.some(row=>row.key===candidate.key)) draft.damageReactions.push({key:candidate.key,reactionId:candidate.reactionId,
       reactorId:candidate.reactorId,reactorName:candidate.reactorName,featureId:candidate.featureId,label:candidate.label,
+      ...bastionFields(candidate),
       targetId:candidate.protectedId || draft.targetId,protectedName:candidate.protectedName || "",amount:"",slotLevel:""});
     damageReactionsSignature="";renderState();
     const row=draft.damageReactions.find(entry=>entry.key===candidate.key);
-    setStatus(`${candidate.label} di ${candidate.reactorName}: ${damageReactionMissing(row)?"scrivi la riduzione sotto il danno; ":""}Registra spende la reazione.`,"ok");
+    if (!candidate.wardId) setStatus(`${candidate.label} di ${candidate.reactorName}: ${damageReactionMissing(row)?"scrivi la riduzione sotto il danno; ":""}Registra spende la reazione.`,"ok");
     damageReactionsBox?.querySelector?.("input,select")?.focus?.();
   }
   // Lot R3b, Tomb of Levistus (decision E6): the feature's own activation, before Registra (its temporary hit points and
@@ -4796,8 +4801,10 @@ export function bootPcAttack(documentRef=document,overrides={}) {
   function renderDamageReactions() {
     if(!damageReactionsBox) return;
     const rows=activeDamageReactions();
-    damageReactionsBox.hidden=!rows.length;
-    const signature=JSON.stringify([rows.map(row=>row.key),busy]);
+    const offers=bastionOffers(draft && isArea() ? areaMembers().filter(m=>["failed","passed"].includes(m.outcome)).map(m=>m.item)
+      : draft?.outcome && draft.outcome!=="miss" ? [targetById(draft.targetId)] : [],rows);
+    damageReactionsBox.hidden=!offers.length && !rows.length;
+    const signature=JSON.stringify([rows.map(row=>row.key),offers,busy]);
     // Rebuilt only when the lines change: an amount being typed keeps its caret.
     if(signature===damageReactionsSignature) return;
     damageReactionsSignature=signature;
@@ -4808,7 +4815,8 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       const on=isDamageRollReaction(row)?" al tiro":row.protectedName && row.protectedName!==row.reactorName?` su ${row.protectedName}`:"";
       const label=node("span",`${row.label} di ${row.reactorName}${on}`,"damage-reaction-label");label.title=entry?.rule || "";
       line.append(label);
-      if(effect.kind==="halve") line.append(node("span","danno dimezzato","damage-reaction-effect"));
+      if (row.wardId) bastionInputs(node,line,row,busy,renderState);
+      else if(effect.kind==="halve") line.append(node("span","danno dimezzato","damage-reaction-effect"));
       else if (effect.acBonusDice) wardingInputs(node,line,row,targetById(row.targetId),busy,()=>{
         if (!line.isConnected) return;
         remove.click();
@@ -4832,12 +4840,14 @@ export function bootPcAttack(documentRef=document,overrides={}) {
         line.append(node("span","−","damage-reaction-effect"),input);
       }
       const remove=setIconContent(node("button","","damage-reaction-remove"),"close.svg");remove.type="button";remove.disabled=busy;
-      remove.title="Togli la reazione: niente viene speso";remove.setAttribute("aria-label",remove.title);
+      remove.title=row.wardId?"Annulla riduzione":"Togli la reazione: niente viene speso";remove.setAttribute("aria-label",remove.title);
       remove.addEventListener("click",()=>{draft.damageReactions=(draft.damageReactions || []).filter(other=>other.key!==row.key);damageReactionsSignature="";renderState();});
       line.append(remove);
       return line;
     });
-    damageReactionsBox.replaceChildren(...(lines.length?[node("span","Reazioni al danno","damage-reactions-caption")]:[]),...lines);
+    const caption=rows.some(row=>row.wardId) ? "Riduzioni al danno" : "Reazioni al danno";
+    damageReactionsBox.replaceChildren(...(lines.length?[node("span",caption,"damage-reactions-caption")]:[]),...lines,
+      ...bastionButtons(node,offers,busy,addDamageReaction));
   }
   function renderState() {
     if (status.textContent===FUNGAL_HIT && (draft?.outcome!=="hit" || !fungalCriticalGuard(targetById(draft.targetId))))

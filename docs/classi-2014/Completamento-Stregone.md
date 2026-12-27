@@ -127,7 +127,9 @@ L’audit iniziale con `node scripts/audit-class2014.mjs stregone` segnala 35 ve
 | ST9e | Completato | Rivelazione della Carne, scelta combinata e velocità. |
 | ST9f | Completato | Implosione Distorcente, teletrasporto e attrazione. |
 | ST9g | Completato | Ripristino dell’Equilibrio e Magia Meccanica. |
-| ST9h e seguenti | Aperto | Bastione della Legge, Trance dell’Ordine e Cavalleria Meccanica. |
+| ST9h | Completato | Bastione della Legge, assegnazione e durata dei dadi. |
+| ST9h2 | Completato | Dadi del Bastione nella risoluzione dei danni. |
+| ST9i e seguenti | Aperto | Trance dell’Ordine e Cavalleria Meccanica. |
 | ST10 | Aperto | Copertura di tutte le voci, importazione, multiclasse e registro finale. |
 
 [Prove di progressione](../../test/sorcererProgression.test.js) su 140 profili, con livelli da Mago fino al 20° complessivo. Verificate le soglie 1, 6, 14 e 18 e i singoli incantesimi concessi ai livelli 1, 3, 5, 7 e 9. Superati 124 test mirati e le due build. VTT 14/14 prima e dopo, con confronto di Mente Aberrante 20, Ombre 14 con Warlock 6 e Ladro 11 con Mago 9.
@@ -745,3 +747,15 @@ Al 18° livello della [Mente Aberrante](https://dnd5e.wikidot.com/sorcerer:aberr
 Prima del d20 fisico con vantaggio o svantaggio, [Anima Meccanica](https://dnd5e.wikidot.com/sorcerer:clockwork-soul) può normalizzare il tiro in scheda o in Attacchi. La selezione indica chi tira. Se è vuota il bersaglio è lo Stregone. La capacità verifica distanza, cecità, reazione e usi. Al tavolo si verificano la visuale completa e la presenza di vantaggio o svantaggio prima del lancio del dado. La procedura non apre richieste per ogni prova. La scheda ricorda anche la regola di sostituzione di Magia Meccanica.
 
 [Prove](../../test/sorcererBalance.test.js). 1.036 test mirati, entrambe le build, scheda nel VTT 12/12 prima e 15/15 dopo, console 3/3 e 5/5. Fuori turno con Stregone 1 e Mago 19 l’uso e la reazione lasciano cinque usi sui sei della competenza. Provati i confini dei 18 m, incapacità, riserva esaurita, riposi e Annulla.
+
+## ST9h · Bastione della Legge
+
+Dal 6° livello in Anima Meccanica, «Proteggi» assegna da uno a cinque d8 alla creatura visibile selezionata entro 9 m oppure allo Stregone. La prima scelta è già valida. Il menu mostra insieme i dadi e i punti stregoneria necessari. La protezione sulla creatura è l’unica riserva. Il nuovo uso rimuove il Bastione precedente della stessa fonte. Solo il riposo lungo dello Stregone lo scioglie. La visibilità dietro ostacoli resta al tavolo.
+
+[Prove](../../test/sorcererBastion.test.js). 1.212 test mirati, entrambe le build, scheda nel VTT 12/12 prima e 15/15 dopo, console 3/3 e 5/5. Stregone 6 e Mago 14 con tre dadi su un alleato dalla scheda e un dado su di sé dalla console. Verificati soglia, distanza, riserva, azione, altre fonti, riposi e Annulla. Il menu riprende la forma di Fonte di Magia. Segue la spesa dei dadi al danno.
+
+## ST9h2 · Assorbire un colpo con il Bastione
+
+Nelle console Attacchi e Boss e nel pannello degli incantesimi con anteprima dei danni, la riga del Bastione appare solo per chi ha dadi. «Assorbi» permette di scegliere quanti d8 spendere e inserire il totale fisico. La riduzione segue i dimezzamenti e precede le resistenze. Il comando finale ricontrolla la protezione e aggiorna insieme PF e dadi senza usare la reazione. All’esaurimento rimuove la protezione. Restano al tavolo i danni fuori dalle risoluzioni assistite, comprese le modifiche dirette dei PF.
+
+[Prove di integrazione](../../test/damageReactionIntegration.test.js). 1.608 test mirati, entrambe le build e VTT 5/5 prima e 14/14 dopo. Con 18 PF e tre dadi, un colpo da 12 e un tiro di 9 su due d8 lasciano 15 PF e un dado. Annulla ripristina la situazione iniziale. Provati anche Schivata Prodigiosa, l’area di Palla di Fuoco, il danno misto di un mostro, il cambio di riserva fra anteprima e scrittura e la leggibilità del menu nella console compatta.

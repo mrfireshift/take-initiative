@@ -1,6 +1,7 @@
 // Rehydration of persistent Embers loops (Bless, Moonbeam…). The loops are OBR local items, so they
 // vanish when the room closes or the scene changes; the spells stay active in the token metadata.
 // Pure planning: which active lifecycles have a loop, and with which anchors and area geometry.
+import { BASTION } from "./sorcererOptions.js";
 import { cubeStay, spiritStay } from "./druidOptions.js";
 import { ID } from "./constants.js";
 import { visualChoice } from "./partySecondary.js";
@@ -265,7 +266,7 @@ export function activeMatchedVisualLifecycles(items = [], {
         || isSilentFeatureChoice(featureId, condition.choiceId)) continue;
       const caster = tokens.get(casterId);
       if (lapsedFeatureVisual(featureId, item.metadata?.[META_KEY])) continue;
-      if (!caster || caster.metadata?.[META_KEY]?.[CLASS_FEATURE_STATE_FIELD] || caster.metadata?.[FEATURE_SPENT_META_KEY] === lifecycleId) continue;
+      if (!caster || (featureId!==BASTION && caster.metadata?.[META_KEY]?.[CLASS_FEATURE_STATE_FIELD]) || caster.metadata?.[FEATURE_SPENT_META_KEY] === lifecycleId) continue;
       lifecycleEntry(map, lifecycleId, { featureId, casterId, targetIds: [itemId, ...featureCopyIds(items, lifecycleId)], ...featureLoopFacts(featureId, condition.choiceId) });
     }
   }

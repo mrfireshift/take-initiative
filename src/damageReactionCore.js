@@ -11,6 +11,8 @@
 // them, the outcome's halving included, and is the same for every creature the roll damages (damageReactionAppliesTo).
 import { damageDefenseFor, damageDefensesForItem, withSpellDamageResistance, componentDamageAfterDefense, RESISTANCE_VULNERABILITY } from "./damageDefensesCore.js";
 import { reactionTriggerEntry } from "./reactionTriggerCatalog.js";
+import { bastionReduction } from "./bastionDamage.js";
+const damageEntry=id=>id===bastionReduction.id ? bastionReduction : reactionTriggerEntry(id);
 
 const text = (value, limit = 120) => String(value ?? "").trim().slice(0, limit);
 const halfDown = (value) => Math.floor(Math.max(0, Number(value) || 0) / 2);
@@ -29,7 +31,7 @@ export function damageReactionAppliesTo(reaction, targetId) {
 
 // Canzone di Difesa (decision E4): 5 points for each level of the slot spent.
 export function damageReactionAmount(reaction) {
-  const entry = reactionTriggerEntry(reaction?.reactionId);
+  const entry = damageEntry(reaction?.reactionId);
   if (!["reduce", "reduce-roll"].includes(entry?.effect?.kind)) return 0;
   if (Number.isInteger(entry.effect.perSlotLevel)) {
     const level = Math.floor(Number(reaction?.slotLevel));
@@ -45,7 +47,7 @@ export function normalizeDamageReactions(reactions) {
   const seen = new Set();
   const list = [];
   for (const value of Array.isArray(reactions) ? reactions : []) {
-    const entry = reactionTriggerEntry(value?.reactionId);
+    const entry = damageEntry(value?.reactionId);
     const kind = entry?.effect?.kind === "resistance" ? "resistance" : entry?.effect?.kind;
     if (!entry || !DAMAGE_REACTION_KINDS.includes(kind) || !["R3b", "R4"].includes(entry.lot)) continue;
     const reactorId = text(value?.reactorId, 220);
@@ -56,6 +58,7 @@ export function normalizeDamageReactions(reactions) {
     list.push({
       reactionId: entry.id, reactorId, reactorName: text(value?.reactorName, 80) || "Creatura", featureId: text(value?.featureId, 220),
       kind, label: entry.label, types,
+      ...(entry===bastionReduction ? {wardSource:text(value.wardSource,220),wardParent:text(value.wardParent,220)} : {}),
       ...(kind === "reduce" || kind === "reduce-roll" ? { amount: damageReactionAmount(value) } : {}),
       ...(Number.isInteger(entry.effect.perSlotLevel) ? { slotLevel: Math.floor(Number(value?.slotLevel)) || null } : {}),
     });
@@ -134,6 +137,7 @@ export function adjustForDamageReactions({ components = [], inputs = {}, factor 
       taken += take;
     }
     records.push({ reactionId: reaction.reactionId, reactorId: reaction.reactorId, amount: taken,
+      ...(reaction.wardSource && reaction.wardParent ? {wardSource:reaction.wardSource,wardParent:reaction.wardParent} : {}),
       ...(reaction.reactionId === "spirit-shield" ? { vengeance: false } : {}),
       ...(reaction.reactionId === "deflect-missiles" && taken > 0 && rows.every(c => !Number(adjusted[c.id]))
         ? { caughtType: rows[0].type } : {}),

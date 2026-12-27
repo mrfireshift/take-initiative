@@ -27,6 +27,12 @@ export const BOMBARDMENT="stregone-magia-selvaggia-bombardamento-magico";
 export const BOMBARDMENT_NOTE="Un dado al massimo? Ritiralo e somma il risultato una volta per turno.";
 export const BEND_LUCK="stregone-magia-selvaggia-piegare-la-fortuna";
 export const DRAGON_PRESENCE="stregone-discendenza-draconica-presenza-draconica";
+export const BASTION="stregone-anima-meccanica-bastione-della-legge";
+export function bastionOptions(points) {
+  return Array.from({length:Math.min(5,points)},(_,i)=>({
+    value:String(i+1),label:(i+1)+"d8 · "+(i+1)+(i?" punti":" punto"),
+  }));
+}
 export const BALANCE="stregone-anima-meccanica-ripristino-dell-equilibrio";
 export const IMPLOSION="stregone-mente-aberrante-implosione-distorcente";
 export function implosionOffer(meta) {
@@ -124,6 +130,10 @@ export function sorcererFeature(feature) {
     description:"Resisti ai danni psichici e hai vantaggio ai tiri salvezza contro Affascinato e Spaventato."};
   if (feature.id==="stregone-anima-meccanica-magia-meccanica") return {...feature,
     description:"Quando sali di livello da Stregone puoi sostituire nel libro un incantesimo dell’origine con uno dello stesso livello di Abiurazione o Trasmutazione dalle liste di Mago, Stregone o Warlock."};
+  if (feature.id===BASTION) return {...feature,quickActionEligible:false,missingForExecution:[],
+    targetMode:"single-target",targeting:{mode:"single-target",maxTargets:1,excludeSource:false,rangeMeters:9},
+    runtimeSupport:{status:"implemented",adapter:"condition"},effectPlan:{kind:"condition",conditionName:feature.name},
+    description:"Seleziona una creatura visibile entro 9 m o lascia vuota la selezione per proteggere te. Chi subisce danni può spendere uno o più dadi e sottrarre il totale tirato. La protezione termina al tuo riposo lungo o quando ne crei un’altra."};
   if (feature.id===BALANCE) return {...feature,targetMode:"single-target",
     targeting:{mode:"single-target",maxTargets:1,excludeSource:false,rangeMeters:18},
     description:"Prima che una creatura visibile entro 18 m tiri un d20 con vantaggio o svantaggio, puoi farle tirare un solo dado. Seleziona chi tira, oppure lascia la selezione vuota per te."};

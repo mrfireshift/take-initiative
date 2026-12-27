@@ -20,6 +20,19 @@ execution:{kind:"save-damage",save:{ability:"str",dc:15},target:{mode:"single",m
 damage:[{id:"bludgeoning",formula:"2d8",average:9,type:"bludgeoning"},{id:"cold",formula:"2d8",average:9,type:"cold"}],success:"half"} };
 const plan = (overrides={}) => buildBossActionMutation({ profile,action:ice,sourceItem:source(),targetItem:target(),mode:"melee",outcome:"hit",componentAmounts:{slashing:18,cold:7},actionInstanceId:"action-one",...overrides });
 
+test("ST9h2 · il Bastione riduce un solo totale quando il mostro infligge due tipi di danno",()=>{
+  const damageReactions=[{reactionId:"bastion-law",reactorId:"dars",targetId:"dars",amount:9,wardSource:"mage",wardParent:"law"}];
+  const p=plan({damageReactions});
+  assert.equal(p.change.afterHP,44);
+  const records=p.options.history.payload.damageReactions;
+  assert.equal(records.length,1);
+  assert.equal(records[0].amount,9);
+  const [event]=damageReactionVisuals(records,"attacker","hit");
+  assert.equal(event.casterId,"mage");
+  assert.equal(event.lifecycleId,"law");
+  assert.equal(event.facts.cue,"hit");
+});
+
 test("DR7c · Corpo Fungino protegge dai critici del mostro salvo incapacità",()=>{
   const targetItem=target();
   const meta=targetItem.metadata[META];

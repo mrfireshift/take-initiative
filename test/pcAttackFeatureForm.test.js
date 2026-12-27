@@ -115,10 +115,11 @@ test("a reference feature with a fixed cost spends it by hand: Spendi 1, blocked
 test("a variable cost asks the amount, never more than the pool holds", () => {
   const clockwork = { characterBuild: [{ classId: "stregone", level: 6, subclassId: "stregone-anima-meccanica" }] };
   const bastion = form("stregone-anima-meccanica-bastione-della-legge", clockwork);
-  assert.deepEqual([bastion.kind, bastion.label, bastion.fields[0].id, bastion.fields[0].max], ["spend", "Spendi", "amount", 6]);
-  assert.deepEqual(pcAttackFeatureRequest(feature("stregone-anima-meccanica-bastione-della-legge"), bastion, { amount: "3" }, { sourceId: "sor" }).args,
-    ["sor", "stregone-punti-stregoneria", { delta: -3 }, { featureId: "stregone-anima-meccanica-bastione-della-legge" }]);
-  assert.match(pcAttackFeatureRequest(feature("stregone-anima-meccanica-bastione-della-legge"), bastion, { amount: "9" }, { sourceId: "sor" }).error, /Non basta/);
+  const law=feature("stregone-anima-meccanica-bastione-della-legge");
+  assert.deepEqual([bastion.kind,bastion.label,bastion.fields[0].options.length],["choice","Proteggi",5]);
+  assert.deepEqual(pcAttackFeatureRequest(law,bastion,{amount:"3"},{sourceId:"sor"}).params,
+    {sourceId:"sor",featureId:law.id,value:3,targetIds:[]});
+  assert.ok(pcAttackFeatureRequest(law,bastion,{amount:"6"},{sourceId:"sor"}).error);
 });
 
 test("Font of Magic creates or converts a slot and Sorcerous Restoration belongs to the rest", () => {

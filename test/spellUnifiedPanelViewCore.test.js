@@ -765,6 +765,16 @@ test("il controller reale usa adapter e provider senza importare executor o rego
 
 // Avvisi di reazione, lot R3b-5: the reactions to the damage beside the session, on their creature only, as the
 // commit counts them (spellAreaResolutionExecutor.js); immune and the others as before.
+test("ST9h2 · i dadi del Bastione proteggono solo la creatura scelta nell’area, dopo il TS",()=>{
+  const currentContract=contract("fireball");
+  const session=createSpellPanelSession({contract:currentContract,casterId:"caster-a",targetIds:["failed","passed"],
+    outcomes:{failed:"failed",passed:"passed"},hpValues:{damage:20}});
+  const ward={reactionId:"bastion-law",targetId:"passed",reactorId:"passed",amount:6};
+  const view=buildUnifiedPanelViewModel({contract:currentContract,session:{...session,damageReactions:[ward]},
+    targetCandidates:["failed","passed"].map(key=>({key,label:key,hp:20,hpMax:20}))});
+  assert.deepEqual(view.effects.preview.targets.map(t=>t.afterHP),[0,16]);
+});
+
 test("la preview HP conta le reazioni al danno della sua creatura", () => {
   const currentContract = contract("fireball");
   const session = createSpellPanelSession({

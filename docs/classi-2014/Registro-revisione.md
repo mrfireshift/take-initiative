@@ -26,7 +26,7 @@ Verificare anche i lotti già integrati. Confrontare scheda e console Attacchi, 
 | Bardo | [BD0–BD10](Completamento-Bardo.md) conclusi. Sette collegi, 49 voci e 140 profili verificati. |
 | Chierico | [CH0–CH10](Completamento-Chierico.md) conclusi. Dodici domini, 82 voci e 240 profili verificati. Variante privata del Santuario verificata a parte. |
 | Druido | [DR0–DR10](Completamento-Druido.md) conclusi. Sette circoli, 59 voci e 140 profili verificati. |
-| Stregone | [ST0–ST9g](Completamento-Stregone.md) conclusi. Segue ST9h, Bastione della Legge. |
+| Stregone | [ST0–ST9h2](Completamento-Stregone.md) conclusi. Segue ST9i, Trance dell’Ordine. |
 | Mago | Verificare libro, scuole, Portento e Recupero Arcano. |
 
 Le righe indicano da dove partire. Per ciascuna classe estendere il controllo a tutti i suoi privilegi e sottoclassi.

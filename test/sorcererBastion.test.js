@@ -1,0 +1,82 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {reset,cleanup,token,items,meta,history,sdk} from "../test-support/sharedHpHarness.js";
+import {currentSceneEpoch} from "../src/sceneEpoch.js";
+import {ID} from "../src/constants.js";
+const {takeGroupRest,activateClassFeature}=await import("../src/classFeatureRuntime.js");
+const {getClassFeatureDefinition}=await import("../src/classFeatureCatalog.js");
+const {missingFeatureChoice,pcAttackFeatureForm,pcAttackFeatureRequest}=await import("../src/pcAttackFeatureFormCore.js");
+test.after(cleanup);
+const featureId="stregone-anima-meccanica-bastione-della-legge";
+const state={order:["a","e","d"],round:1,current:2};
+const uses=()=>meta("d").classFeatureState?.resources?.["stregone-punti-stregoneria"]?.current ?? 6;
+const spend=(value,targetIds=[])=>activateClassFeature({sourceId:"d",featureId,targetIds,value});
+async function setup(level=6){
+  const characterBuild=[{classId:"stregone",level,subclassId:"stregone-anima-meccanica"},{classId:"mago",level:20-level}];
+  await reset([token("d",{attitude:"pc",inInitiative:true,initiativeCard:{characterBuild}}),
+    {...token("a",{attitude:"pc",inInitiative:true,initiativeCard:{characterBuild:[{classId:"druido",level:5}]}}),position:{x:600,y:0}},
+    {...token("e",{attitude:"enemy",inInitiative:true}),position:{x:700,y:0}}]);
+  await sdk.scene.setMetadata({[ID+"/state"]:state});
+  sdk.scene.grid={getDpi:async()=>100,getScale:async()=>({parsed:{multiplier:5,unit:"ft"}})};
+  sdk.scene.items.getItemBounds=async()=>null;
+}
+const ward=id=>meta(id).conditions?.instances?.find(i=>i.effectId===featureId && i.sourceId==="d");
+test("ST9h · protezione a 9 m, azione, spesa e Annulla",async()=>{
+  await setup(5);
+  await assert.rejects(spend(1));
+  await setup();
+  for (const n of [undefined,0,-1,1.5,6]) await assert.rejects(spend(n));
+  for (const ids of [["e"],["a","d"],["gone"]]) await assert.rejects(spend(2,ids));
+  assert.equal(uses(),6);
+  await spend(3,["a"]);
+  assert.equal(uses(),3);
+  assert.equal(ward("a").mechanics.bastionDice,3);
+  assert.equal(meta("d").pcAttackState.monkTurn.actionFeature,featureId);
+  const {activeMatchedVisualLifecycles}=await import("../src/embersVisualRehydrationCore.js");
+  const loops=activeMatchedVisualLifecycles(items,{isFeatureVisual:id=>id===featureId});
+  assert.deepEqual(loops.map(l=>[l.casterId,l.targetIds]),[["d",["a"]]]);
+  await assert.rejects(spend(2));
+  await history.undoHistoryThrough((await history.getHistoryEntries()).at(-1).id,{sceneEpoch:currentSceneEpoch()});
+  assert.equal(uses(),6);
+  assert.equal(ward("a"),undefined);
+  await spend(5);
+  assert.equal(ward("d").mechanics.bastionDice,5);
+  assert.equal(uses(),1);
+});
+test("ST9h · sostituzione, altra fonte e riposo del solo Stregone",async()=>{
+  await setup();
+  meta("a").conditions={instances:[{id:"old",condition:"Bastione della Legge",effectId:featureId,sourceId:"e",active:true,mechanics:{bastionDice:1}}]};
+  await spend(3,["a"]);
+  await takeGroupRest({sourceIds:["a"],longRest:true});
+  await takeGroupRest({sourceIds:["d"],longRest:false});
+  assert.equal(ward("a").mechanics.bastionDice,3);
+  await sdk.scene.setMetadata({[ID+"/state"]:{...state,round:2}});
+  await assert.rejects(spend(4));
+  assert.equal(ward("a").mechanics.bastionDice,3);
+  await spend(2);
+  assert.equal(ward("a"),undefined);
+  assert.ok(meta("a").conditions.instances.some(i=>i.id==="old"));
+  assert.equal(ward("d").mechanics.bastionDice,2);
+  await history.undoHistoryThrough((await history.getHistoryEntries()).at(-1).id,{sceneEpoch:currentSceneEpoch()});
+  assert.equal(ward("a").mechanics.bastionDice,3);
+  assert.equal(ward("d"),undefined);
+  await takeGroupRest({sourceIds:["d"],longRest:true});
+  assert.equal(ward("a"),undefined);
+  assert.equal(uses(),6);
+});
+test("ST9h · visibilità, selezione in console e punti disponibili",async()=>{
+  await setup();
+  const feature=getClassFeatureDefinition(featureId);
+  meta("d").conditions={instances:[{id:"blind",active:true,condition:"Accecato"}]};
+  await assert.rejects(spend(3,["a"]));
+  const form=pcAttackFeatureForm(feature,{resources:{[featureId]:[{current:2}]}},{item:items[0],turnState:state});
+  assert.equal(form.label,"Proteggi");
+  assert.equal(form.selfFallback,true);
+  assert.equal(missingFeatureChoice(form),undefined);
+  assert.deepEqual(form.fields[0].options.map(x=>x.value),["1","2"]);
+  assert.ok(pcAttackFeatureRequest(feature,form,{amount:"3"},{sourceId:"d"}).error);
+  const req=pcAttackFeatureRequest(feature,form,{amount:"2"},{sourceId:"d",targetIds:["d"]});
+  await activateClassFeature(req.params);
+  assert.equal(uses(),4);
+  assert.equal(ward("d").mechanics.bastionDice,2);
+});

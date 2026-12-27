@@ -28,6 +28,7 @@ import { DISPERSE } from "./rangerSwarm.js";
 import { planReactionSpend, reactionAppliedAt } from "./reactionTrackerCore.js";
 import { spellSlotPoolId, spellSlotStatus } from "./spellSlotCore.js";
 import { spellSlotSpendOperation } from "./spellSlotSpendCore.js";
+import { bastionReduction, bastionSpend } from "./bastionDamage.js";
 import { reactionTriggerEntry } from "./reactionTriggerCatalog.js";
 import { validEnergy } from "./monkAstral.js";
 import { SHIELD } from "./monkOptions.js";
@@ -140,6 +141,9 @@ async function useMonsterReaction({ sourceId = "", label = "" } = {}) {
 import { beastHas, SUPERIOR_UA } from "./revisedBond.js";
 export function planReactionFeatureSpend({ spiritContext=null, damageRecords=null, reactions=[],  reactorItem = null, reaction = {}, initiativeState = null, operationId = "" } = {}) {
   const name = text(reactorItem?.name) || "La creatura";
+  if (reaction.reactionId===bastionReduction.id)
+    return bastionSpend(reactorItem?.metadata?.[META_KEY],reactorItem?.id,reaction,reactions,damageRecords);
+  reactions=reactions.filter(r=>r.reactionId!==bastionReduction.id);
   const entry = reactionTriggerEntry(reaction?.reactionId);
   // Lot R4: a monster's reaction (its stat block's Uncanny Dodge): only the reaction, no resource.
   if (entry?.source === "monster" && reactorItem?.id) {

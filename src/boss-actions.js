@@ -48,6 +48,8 @@ import { offerGloryCounter } from "./gloriousDefense.js";
 import { reactionMissVisual, showMissVisual } from "./reactionMissVisual.js";
 import { reactionTriggerEntry } from "./reactionTriggerCatalog.js";
 import { wardingInputs } from "./wardingManeuver.js";
+import { bastionButtons, bastionFields, bastionInputs, bastionOffers } from "./bastionInputs.js";
+import { validBastionRoll } from "./bastionDamage.js";
 import { deflectInputs } from "./monkDefenseInputs.js";
 import { damageReactionAppliesTo, isDamageRollReaction } from "./damageReactionCore.js";
 import { loadMonsterReactions, loadReactionSceneGrid } from "./reactionSceneContext.js";
@@ -434,10 +436,12 @@ export function bootBossActions(documentRef=document, overrides={}) {
   }
   const bossDamageReactionRequest=row=>({reactionId:row.reactionId,reactorId:row.reactorId,reactorName:row.reactorName,featureId:row.featureId,targetId:row.targetId,
     ...(row.die?{die:row.die}:{}),...(row.catchMissile?{catchMissile:true}:{}),
+    ...bastionFields(row),
     ...(row.amount!==""?{amount:Number(row.amount)}:{}),...(row.slotLevel!==""?{slotLevel:Number(row.slotLevel)}:{})});
   const bossDamageReactionMissing=row=>{
     const effect=reactionTriggerEntry(row.reactionId)?.effect || {};
     if(Number.isInteger(effect.perSlotLevel)) return row.slotLevel==="";
+    if (row.wardId) return !validBastionRoll(row);
     return ["reduce","reduce-roll"].includes(effect.kind) && row.amount==="";
   };
   // The totals after a reaction line changes; a group also redraws each creature's amount (lot R3b-4).
@@ -452,9 +456,11 @@ export function bootBossActions(documentRef=document, overrides={}) {
     if(!box && card){box=node("div","","damage-reactions");box.id="boss-damage-reactions";card.appendChild(box);}
     if(!box) return;
     const rows=activeBossDamageReactions();
-    box.hidden=!rows.length;
+    const offers=bastionOffers(groupSaveDamage() ? groupDamagedIds().map(targetById)
+      : draft && ["attack-damage","save-damage"].includes(draft.kind) && outcomeChoice() && outcomeChoice()!=="miss" ? [targetById(draft.targetId)] : [],rows);
+    box.hidden=!offers.length && !rows.length;
     // Rebuilt only when the lines change: an amount being typed keeps its caret.
-    const signature=JSON.stringify([rows.map(row=>row.key),busy]);
+    const signature=JSON.stringify([rows.map(row=>row.key),offers,busy]);
     if(box.dataset.signature===signature) return;
     box.dataset.signature=signature;
     const lines=rows.map(row=>{
@@ -463,7 +469,8 @@ export function bootBossActions(documentRef=document, overrides={}) {
       const on=isDamageRollReaction(row)?" al tiro":row.protectedName && row.protectedName!==row.reactorName?` su ${row.protectedName}`:"";
       const label=node("span",`${row.label} di ${row.reactorName}${on}`,"damage-reaction-label");label.title=entry?.rule || "";
       line.appendChild(label);
-      if(effect.kind==="halve") line.appendChild(node("span","danno dimezzato","damage-reaction-effect"));
+      if (row.wardId) bastionInputs(node,line,row,busy,()=>{persistDraft();refreshBossDamageView();});
+      else if(effect.kind==="halve") line.appendChild(node("span","danno dimezzato","damage-reaction-effect"));
       else if (effect.acBonusDice) wardingInputs(node,line,row,targetById(row.targetId),busy,()=>{
         if (!line.isConnected) return;
         remove.click();
@@ -488,12 +495,14 @@ export function bootBossActions(documentRef=document, overrides={}) {
         line.append(node("span","−","damage-reaction-effect"),input);
       }
       const remove=setIconContent(button("","damage-reaction-remove"),"close.svg");remove.disabled=busy;
-      remove.title="Togli la reazione: niente viene speso";remove.setAttribute("aria-label",remove.title);
+      remove.title=row.wardId?"Annulla riduzione":"Togli la reazione: niente viene speso";remove.setAttribute("aria-label",remove.title);
       remove.addEventListener("click",()=>{draft.damageReactions=(draft.damageReactions || []).filter(other=>other.key!==row.key);persistDraft();renderBossDamageReactions();refreshBossDamageView();});
       line.appendChild(remove);
       return line;
     });
-    box.replaceChildren(...(lines.length?[node("span","Reazioni al danno","damage-reactions-caption")]:[]),...lines);
+    const caption=rows.some(row=>row.wardId) ? "Riduzioni al danno" : "Reazioni al danno";
+    box.replaceChildren(...(lines.length?[node("span",caption,"damage-reactions-caption")]:[]),...lines,
+      ...bastionButtons(node,offers,busy,addBossDamageReaction));
   }
   // What this target's defenses did to the damage, beside the same total (defendedDamage).
   function defenseCountsFor(id,outcome) {
@@ -971,10 +980,11 @@ export function bootBossActions(documentRef=document, overrides={}) {
     draft.damageReactions=Array.isArray(draft.damageReactions)?draft.damageReactions:[];
     if(!draft.damageReactions.some(row=>row.key===candidate.key)) draft.damageReactions.push({key:candidate.key,reactionId:candidate.reactionId,
       reactorId:candidate.reactorId,reactorName:candidate.reactorName,featureId:candidate.featureId,label:candidate.label,
+      ...bastionFields(candidate),
       targetId:candidate.protectedId || draft.targetId,protectedName:candidate.protectedName || "",amount:"",slotLevel:""});
     persistDraft();renderBossDamageReactions();refreshBossDamageView();
     const row=draft.damageReactions.find(entry=>entry.key===candidate.key);
-    setStatus(`${candidate.label} di ${candidate.reactorName}: ${bossDamageReactionMissing(row)?"scrivi la riduzione sotto il danno; ":""}Registra spende la reazione.`);
+    if (!candidate.wardId) setStatus(`${candidate.label} di ${candidate.reactorName}: ${bossDamageReactionMissing(row)?"scrivi la riduzione sotto il danno; ":""}Registra spende la reazione.`);
     resolution.querySelector?.("#boss-damage-reactions input, #boss-damage-reactions select")?.focus?.();
   }
   // Lot R3b, Tomb of Levistus (decision E6): the feature's own activation, before Registra.

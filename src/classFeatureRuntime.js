@@ -62,7 +62,7 @@ import { KI_POOL } from "./monkCore.js";
 import { PANACHE, panacheContest, panacheChoice } from "./roguePanache.js";
 import { SOUL_POWER, SOUL_DICE, SOUL_RECOVER, KNACK, psiBoost, PSYCHIC_WHISPERS, VEIL, soulPowerUse, PSI_TELEPORT, psychicDestination } from "./soulknife.js";
 import { unearthlyRecovery, empoweredHealing } from "./sorcererDivine.js";
-import { BALANCE, IMPLOSION, REVELATION, TELEPATHIC_SPEECH, WIND_SOUL, TEMPEST_FURY, STORM_HEART, stormHeartDamage, TEMPEST_FLIGHT, UMBRAL_FORM, SHADOW_WALK, SHADOW_HOUND, BEND_LUCK, EMPOWERED_HEALING, UNEARTHLY_RECOVERY, DIVINE_WINGS, DRAGON_WINGS, DRAGON_PRESENCE } from "./sorcererOptions.js";
+import { BASTION, BALANCE, IMPLOSION, REVELATION, TELEPATHIC_SPEECH, WIND_SOUL, TEMPEST_FURY, STORM_HEART, stormHeartDamage, TEMPEST_FLIGHT, UMBRAL_FORM, SHADOW_WALK, SHADOW_HOUND, BEND_LUCK, EMPOWERED_HEALING, UNEARTHLY_RECOVERY, DIVINE_WINGS, DRAGON_WINGS, DRAGON_PRESENCE } from "./sorcererOptions.js";
 import { GHOST_WALK, ghostPayment, COMPANION, TRINKETS, soulTrinkets, updateTrinkets } from "./phantom.js";
 import { ELEGANT, EYE } from "./rogueOptions.js";
 import { STUDY, studyContest, replaceStudy } from "./rogueInquisitive.js";
@@ -579,6 +579,13 @@ export async function inspectAbjuration(source,profile,ids) {
   return {id:target.id,immune,label:(target.name || "Bersaglio")+" · "+(immune?"Immune alla paura":abjureNote(profile,target))};
 }
 
+function bastionEnding(items,sourceId) {
+  const removals=items.flatMap(item=>conditionInstancesForMeta(item.metadata?.[META_KEY] || {})
+    .filter(c=>c.effectId===BASTION && c.sourceId===sourceId)
+    .map(c=>({itemId:item.id,instanceId:c.id})));
+  return removals.length ? [{type:"condition:remove-instances",removals}] : [];
+}
+
 async function resolveTargetIds(sourceId, feature, requestedTargetIds, characterBuild = []) {
   const targeting = classFeatureTargeting(feature, characterBuild);
   if (targeting.mode === "self" || targeting.mode === "aura") return [sourceId];
@@ -610,7 +617,7 @@ async function resolveTargetIds(sourceId, feature, requestedTargetIds, character
     throw classFeatureError("target-too-many", "", targeting.maxTargets);
   }
 
-  if((feature.id===BALANCE || feature.id===TELEPATHIC_SPEECH || feature.id===WIND_SOUL || feature.id===VIGILANT_BLESSING || feature.id===NIGHT_EYES || feature.id===PEACE_BOND || feature.id===SUMMER_BALM || feature.id===PRESERVE_LIFE || feature.id===SPEECH || feature.id===PERFORMANCE || feature.id===WATCHERS_WILL || feature.id===PSYCHIC_WHISPERS || ["turn-undead","turn-creatures"].includes(feature.runtimeSupport?.adapter))
+  if((feature.id===BASTION || feature.id===BALANCE || feature.id===TELEPATHIC_SPEECH || feature.id===WIND_SOUL || feature.id===VIGILANT_BLESSING || feature.id===NIGHT_EYES || feature.id===PEACE_BOND || feature.id===SUMMER_BALM || feature.id===PRESERVE_LIFE || feature.id===SPEECH || feature.id===PERFORMANCE || feature.id===WATCHERS_WILL || feature.id===PSYCHIC_WHISPERS || ["turn-undead","turn-creatures"].includes(feature.runtimeSupport?.adapter))
     && resolvedIds.some(id=>!valid.includes(id))) throw new Error("Un bersaglio non è più disponibile. Ricontrolla la selezione.");
   if (targeting.rangeMeters) {
     const [dpiValue, scale, sourceBounds, targetBounds] = await Promise.all([
@@ -697,6 +704,8 @@ async function guardedVisual(score, sourceId, picked, named = false) {
 // choiceId: the variant chosen, for the clips that tell them apart; gainedIds: who took temporary hit points with it.
 async function emitActivationVisual({ featureId, sourceId, targetIds, instanceId, sceneEpoch, choiceId = "", gainedIds = [], enabledIds = [], turn = null, passedById = "", form = null }) {
   const score = directionFor(featureId);
+  if (featureId===BASTION) return emitMatchedClassFeatureVisual({featureId,casterId:sourceId,targetIds,
+    eventId:instanceId,lifecycleId:instanceId,sceneEpoch});
   // Only a confirmed use of the feature can sacrifice the currently projected book.
   if (featureId === wizard.text) return closeWizardMind(sourceId, instanceId, sceneEpoch);
   // No point, target or confirmed outcome is implicit in a wizard resource counter.
@@ -4457,6 +4466,14 @@ export async function activateClassFeature({
         throw new Error("Escludi chi è immune al fascino.");
     }
   }
+  if (feature.id===BASTION) {
+    const {hasEffectiveCondition}=await import("./conditionRulesCore.js");
+    if (resolvedTargetIds[0]!==sourceId && hasEffectiveCondition(conditionInstancesForMeta(sourceItem.metadata[META_KEY]),"Accecato"))
+      throw new Error("Devi poter vedere la creatura da proteggere.");
+    if (!Number.isInteger(value) || value<1 || value>5) throw new Error("Scegli da 1 a 5 dadi.");
+    feature={...feature,resourceCosts:[{poolId:"stregone-punti-stregoneria",amount:value}],
+      effectPlan:{...feature.effectPlan,detail:value+"d8",mechanics:{bastionDice:value}}};
+  }
   if (feature.id===TELEPATHIC_SPEECH) {
     const {hasEffectiveCondition}=await import("./conditionRulesCore.js");
     if (astralState(sourceItem).blocked || hasEffectiveCondition(conditionInstancesForMeta(sourceItem.metadata[META_KEY]),"Accecato"))
@@ -4659,7 +4676,7 @@ export async function activateClassFeature({
   const moonBonus=wild && getEnabledClassFeatures(profile).some(f=>f.id===feature.id && f.activation?.primary==="azione_bonus");
   if (moonBonus && astralState(sourceItem).blocked) throw new Error("Non puoi agire mentre sei incapacitato.");
   if (feature.id===WIND_SOUL && astralState(sourceItem).blocked) throw new Error("Sei incapacitato.");
-  if ((wild && !moonBonus) || feature.id===WIND_SOUL || presence || feature.id===DRAGON_PRESENCE || feature.id===FIRE_SPIRIT || feature.id===SYMBIOSIS || feature.id===WILD_COMPANION || twilightSanctuary(feature.id) || feature.id===VIGILANT_BLESSING || feature.id===NIGHT_EYES || feature.id===PEACE_BOND || feature.id===CORONA || feature.id===DAWN || feature.id===DUPLICITY || feature.id===TRICKSTER || feature.id===TRICKERY_CLOAK || feature.id===ORDER_DEMAND || feature.id===CHARM_NATURE || feature.id===READ_THOUGHTS || feature.id===PRESERVE_LIFE || feature.id===INTERVENTION || feature.id===SPEECH || feature.id===CREATE_ITEM || feature.id===ANIMATE_ITEM || (feature.id===WHISPER_MANTLE && !captureShadow) || feature.id===SHADOW_LORE || feature.id===COUNTERCHARM || (feature.id===GAZE && renewInstanceId) || feature.id===CONQUERING || feature.id===CONQUEROR || feature.id===ANGEL || feature.id===ABJURE || feature.id===ELDER || feature.id===VINES || feature.id===NIMBUS || turnsCreatures(feature.id) || feature.id===WATCHERS_WILL || feature.id===SACRED_WEAPON || feature.id===GRAVE_PATH || feature.id===GRAVE_EYES || feature.id===DIVINE_SENSE || feature.id===TIRELESS || feature.id===HUNTER_SENSE || feature.id===PORTAL || feature.id===PRIMEVAL || feature.id===AWARENESS || feature.id===BOLSTER || feature.id===EYE || feature.id===PANACHE || feature.id===PSYCHIC_WHISPERS || feature.id===VEIL) {
+  if ((wild && !moonBonus) || feature.id===BASTION || feature.id===WIND_SOUL || presence || feature.id===DRAGON_PRESENCE || feature.id===FIRE_SPIRIT || feature.id===SYMBIOSIS || feature.id===WILD_COMPANION || twilightSanctuary(feature.id) || feature.id===VIGILANT_BLESSING || feature.id===NIGHT_EYES || feature.id===PEACE_BOND || feature.id===CORONA || feature.id===DAWN || feature.id===DUPLICITY || feature.id===TRICKSTER || feature.id===TRICKERY_CLOAK || feature.id===ORDER_DEMAND || feature.id===CHARM_NATURE || feature.id===READ_THOUGHTS || feature.id===PRESERVE_LIFE || feature.id===INTERVENTION || feature.id===SPEECH || feature.id===CREATE_ITEM || feature.id===ANIMATE_ITEM || (feature.id===WHISPER_MANTLE && !captureShadow) || feature.id===SHADOW_LORE || feature.id===COUNTERCHARM || (feature.id===GAZE && renewInstanceId) || feature.id===CONQUERING || feature.id===CONQUEROR || feature.id===ANGEL || feature.id===ABJURE || feature.id===ELDER || feature.id===VINES || feature.id===NIMBUS || turnsCreatures(feature.id) || feature.id===WATCHERS_WILL || feature.id===SACRED_WEAPON || feature.id===GRAVE_PATH || feature.id===GRAVE_EYES || feature.id===DIVINE_SENSE || feature.id===TIRELESS || feature.id===HUNTER_SENSE || feature.id===PORTAL || feature.id===PRIMEVAL || feature.id===AWARENESS || feature.id===BOLSTER || feature.id===EYE || feature.id===PANACHE || feature.id===PSYCHIC_WHISPERS || feature.id===VEIL) {
     if (astralState(sourceItem).blocked && !presence) throw new Error("Non puoi agire mentre sei incapacitato.");
     const next=classActionTurn(sourceItem,turnState.state,feature.id);
     if (next) {
@@ -5395,6 +5412,11 @@ export async function activateClassFeature({
     activationOperations.push(...forgeApplying(sourceItem,target,choiceId));
     Object.assign(metadataPatches[0].fields,guards(sourceItem));
     if (target.id!==sourceId) metadataPatches.push({id:target.id,fields:guards(target)});
+  }
+  if (feature.id===BASTION) {
+    const ending=bastionEnding(await OBR.scene.items.getItems(),sourceId);
+    for (const {itemId} of ending[0]?.removals || []) if (!itemIds.includes(itemId)) itemIds.push(itemId);
+    activationOperations.unshift(...ending);
   }
   activationOperations.push(...reaction.operations);
   const endsCamouflage=["azione","azione_bonus","reazione"].includes(feature.activation?.primary)
@@ -6409,7 +6431,8 @@ async function resetCharacterResources(sourceId, { shortRest = false, meditated,
   const metadataPatches=[...resetRageSave(sourceItem),...companionRest(sourceItem,profile,!shortRest),...shadowRest(sourceItem,longRest),...primalRest(sourceItem,longRest),...redemptionRest(sourceItem,longRest),...thoughtRest(sourceItem,longRest)];
   const prey=endPrey(getClassFeatureState(sourceItem));
   const reset=pools.length || prey.endPreyIds.length;
-  const blessing=longRest ? forgeEnding(await OBR.scene.items.getItems(),sourceId) : [];
+  const sceneItems=longRest ? await OBR.scene.items.getItems() : [];
+  const blessing=longRest ? [...forgeEnding(sceneItems,sourceId),...bastionEnding(sceneItems,sourceId)] : [];
   const endSoul=[...blessing,...soulRest(sourceItem),...prey.operations,...(shortRest?tirelessRest(sourceItem,profile,metadataPatches):[])];
   if (shortRest) endSoul.push(...restoreSorcery(sourceItem,profile),...recoverNaturalSlots(sourceItem,profile,naturalRecovery,metadataPatches));
   if (!reset && !metadataPatches.length && !endSoul.length) return null;
@@ -6454,7 +6477,7 @@ export async function takeGroupRest({ sourceIds = [], longRest = false, recovere
     metadataPatches.push(...resetRageSave(item),...companionRest(item,profile,longRest),...shadowRest(item,longRest),...primalRest(item,longRest),...redemptionRest(item,longRest),...thoughtRest(item,longRest));
     const prey=endPrey(getClassFeatureState(item));
     wards.push(...soulRest(item),...prey.operations);
-    if (longRest) wards.push(...forgeEnding(sceneItems,member.id));
+    if (longRest) wards.push(...forgeEnding(sceneItems,member.id),...bastionEnding(sceneItems,member.id));
     if (!longRest) {
       resourceOperations.push(...restoreSorcery(item,profile));
       wards.push(...tirelessRest(item,profile,metadataPatches));

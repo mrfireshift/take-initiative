@@ -20,7 +20,7 @@ import { faithfulTrigger } from "./druidFaithful.js";
 import { unearthlyRecovery, empoweredHealing } from "./sorcererDivine.js";
 import { ID } from "./constants.js";
 import { currentInitiativeTurnKey } from "./turnBoundaryCore.js";
-import { BALANCE, IMPLOSION, implosionOffer, REVELATION, revelationBenefits, TELEPATHIC_SPEECH, WIND_SOUL, STORM_HEART, stormHeartNote, TEMPEST_FLIGHT, UMBRAL_FORM, BEND_LUCK, EMPOWERED_HEALING, FAVORED, UNEARTHLY_RECOVERY, DRAGON_WINGS, DIVINE_WINGS } from "./sorcererOptions.js";
+import { BASTION, bastionOptions, BALANCE, IMPLOSION, implosionOffer, REVELATION, revelationBenefits, TELEPATHIC_SPEECH, WIND_SOUL, STORM_HEART, stormHeartNote, TEMPEST_FLIGHT, UMBRAL_FORM, BEND_LUCK, EMPOWERED_HEALING, FAVORED, UNEARTHLY_RECOVERY, DRAGON_WINGS, DIVINE_WINGS } from "./sorcererOptions.js";
 import { bendLuckBlocker } from "./reactionCandidatesCore.js";
 import { INFEST, FAITHFUL_SUMMONS, HAWK_SPIRIT, SPIRIT_TOTEM, SPREAD } from "./druidOptions.js";
 import { COUNTERCHARM, UNBREAKABLE } from "./bardSongs.js";
@@ -288,6 +288,22 @@ function sheetFeature(feature,options) {
 }
 
 export function pcAttackFeatureForm(feature, state = {}, options = {}) {
+  if (feature?.id===BASTION) {
+    const points=state.resources?.[feature.id]?.[0]?.current;
+    const choices=bastionOptions(points);
+    let reason=choices.length ? "" : "Punti stregoneria insufficienti.";
+    if (options.item) {
+      try { classActionTurn(options.item,options.turnState,BASTION); }
+      catch (error) {reason=error.message;}
+      if (astralState(options.item).blocked) reason="Sei incapacitato.";
+    }
+    return {kind:"choice",selectionTargets:true,includeSource:true,selfFallback:true,ownTurn:true,label:"Proteggi",targetLabel:"Entro 9 m",
+      fields:[{id:"amount",type:"select",label:"Protezione",options:choices}],
+      note:"Seleziona sulla mappa una creatura che vedi per proteggerla al tuo posto.",
+      disabledReason:reason,request:(values,sourceId,targetIds)=>choices.some(o=>o.value===String(values.amount))
+        ? {fn:"activateClassFeature",params:{sourceId,featureId:BASTION,value:Number(values.amount),targetIds}}
+        : {error:"Scegli quanti dadi assegnare."}};
+  }
   if (feature?.id===IMPLOSION) {
     const offer=implosionOffer(options.item?.metadata?.[ID+"/meta"]);
     let reason=offer.available?"":"Punti stregoneria insufficienti.";

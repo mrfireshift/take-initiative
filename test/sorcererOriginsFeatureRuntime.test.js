@@ -136,7 +136,7 @@ test("Camminare nelle Ombre passa dalla scelta sulla mappa", () => {
 
 test("Rivelazione si attiva dalla scheda, gli incantesimi e le reazioni seguono il proprio flusso", () => {
   assert.equal(classFeatureRuntimeSupport(feature("stregone-mente-aberrante-rivelazione-della-carne")).ready,true);
-  assert.equal(classFeatureRuntimeSupport(feature("stregone-anima-meccanica-bastione-della-legge")).ready,false);
+  assert.equal(classFeatureRuntimeSupport(feature("stregone-anima-meccanica-bastione-della-legge")).ready,true);
   for (const id of [
     "stregone-mente-aberrante-stregoneria-psionica",
     "stregone-stregoneria-della-tempesta-furia-della-tempesta",

@@ -169,7 +169,7 @@ import { currentInitiativeTurnKey } from "./turnBoundaryCore.js";
 import { faithfulTrigger } from "./druidFaithful.js";
 import { BLAZING_REVIVAL, revivalParent, CAUTERIZING_FLAMES, FIRE_SPIRIT, FULL_OF_STARS, COSMIC_OMEN, STARRY, INFEST, SPREAD, FAITHFUL_SUMMONS, GUARDIAN_SPIRIT, UNICORN_SPIRIT, MIGHTY_SUMMONER, SPIRIT_TOTEM, DREAM_WALKER, dreamScrying, HIDDEN_PATHS, NATURAL_RECOVERY, SUMMER_BALM, STAR_MAP, THOUSAND_FORMS, wildForm } from "./druidOptions.js";
 import { unearthlyRecovery, empoweredHealing } from "./sorcererDivine.js";
-import { BALANCE, IMPLOSION, implosionOffer, REVELATION, revelationBenefits, TELEPATHIC_SPEECH, WIND_SOUL, STORM_HEART, stormHeartNote, TEMPEST_FLIGHT, UMBRAL_FORM, SHADOW_WALK, SHADOW_HOUND, GRAVE_STRENGTH, BEND_LUCK, EMPOWERED_HEALING, FAVORED, UNEARTHLY_RECOVERY, MAGICAL_GUIDANCE, DIVINE_WINGS, DRAGON_WINGS, DRAGON_PRESENCE, ANCESTOR, AFFINITY, ancestryTypes, draconicElement } from "./sorcererOptions.js";
+import { BASTION, bastionOptions, BALANCE, IMPLOSION, implosionOffer, REVELATION, revelationBenefits, TELEPATHIC_SPEECH, WIND_SOUL, STORM_HEART, stormHeartNote, TEMPEST_FLIGHT, UMBRAL_FORM, SHADOW_WALK, SHADOW_HOUND, GRAVE_STRENGTH, BEND_LUCK, EMPOWERED_HEALING, FAVORED, UNEARTHLY_RECOVERY, MAGICAL_GUIDANCE, DIVINE_WINGS, DRAGON_WINGS, DRAGON_PRESENCE, ANCESTOR, AFFINITY, ancestryTypes, draconicElement } from "./sorcererOptions.js";
 import { sorcerySlotOptions } from "./sorcererFont.js";
 import { sorcererSpellStatus, replaceDivineSpell } from "./sorcererSpells.js";
 import { druidSpellStatus } from "./druidSpells.js";
@@ -4780,6 +4780,21 @@ function renderClassFeatures() {
           appendFeatureControl(classFeatureButton("Muovi e cura","Scegli le cure lungo il percorso in Attacchi.",
             ()=>openPcAttackConsoleOnEntry(item.id,"feature::"+feature.id),"Scegli i destinatari nella console.",
             classFeatureResourceRemaining(feature)===0));
+        } else if (feature.id===BASTION) {
+          const choices=bastionOptions(classFeatureResourceRemaining(feature));
+          let ready=isGM && choices.length && !astralState(item).blocked;
+          try { if (ready) classActionTurn(item,featureTurn,BASTION); } catch { ready=false; }
+          if (ready) {
+            const dice=document.createElement("select");
+            dice.setAttribute("aria-label","Dadi del Bastione e costo in punti stregoneria");
+            for (const choice of choices) dice.add(new Option(choice.label,choice.value));
+            const controls=document.createElement("div");
+            controls.className="class-feature-special-controls";
+            controls.append(dice,classFeatureButton("Proteggi","Proteggi la creatura selezionata o te stesso.",
+              async()=>activateClassFeature({sourceId:item.id,featureId:BASTION,value:Number(dice.value),
+                targetIds:await classFeatureSelectionTargetIds(feature)}),"Protezione attiva."));
+            appendFeatureControl(controls);
+          }
         } else if (feature.id===REVELATION) {
           const points=classFeatureResourceRemaining(feature);
           if (isGM && points>0 && !active.some(i=>i.featureId===REVELATION) && !astralState(item).blocked &&
@@ -5516,7 +5531,7 @@ function renderClassFeatures() {
           appendFeatureControl(controls);
         }
         const kept = isGM ? keptFeatureVisual(feature.id) : null;
-        if (kept) appendFeatureControl(buildKeptVisualControls(kept));
+        if (kept && (feature.id!==BASTION || item.metadata?.[FEATURE_KEPT_META_KEY]?.featureId===BASTION)) appendFeatureControl(buildKeptVisualControls(kept));
         const result = active.find((entry) => entry.featureId === feature.id)?.choiceId;
         // A spirit still on the map can be made to burst even when Rage has ended.
         const waiting = String(item?.metadata?.[FEATURE_PLACE_META_KEY]?.featureId || "").split(`${feature.id}-risultato-`)[1];

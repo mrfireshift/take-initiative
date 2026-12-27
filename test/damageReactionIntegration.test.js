@@ -270,6 +270,59 @@ async function undoLast() {
   assert.equal(normalizeHistoryUndoResult(result).outcome, HISTORY_UNDO_OUTCOME.COMMITTED, JSON.stringify(result));
 }
 
+const bastionId="stregone-anima-meccanica-bastione-della-legge";
+const bastionRow={reactionId:"bastion-law",featureId:bastionId,reactorId:"vex",targetId:"vex",reactorName:"vex",
+  wardId:"ward-1",available:3,dice:2,amount:9};
+const protectedRogue=()=>resetScene([token("goblin",7,7,{attitude:"enemy",initiativeCard:goblinCard}),
+  token("vex",30,30,{attitude:"pc",initiativeCard:rogueCard,conditions:{version:2,instances:[
+    {type:"class-feature",condition:"Bastione della Legge",active:true,id:"ward-1",parentEffectId:"law",
+      sourceId:"mage",targetId:"vex",effectId:bastionId,effectDetail:"3d8",mechanics:{bastionDice:3}},
+  ]}})]);
+const wardDice=()=>meta("vex").conditions?.instances?.find(i=>i.id==="ward-1")?.mechanics?.bastionDice;
+test("ST9h2 · Bastione, un solo comando regola danni e riserva, senza reazione",async()=>{
+  await protectedRogue();
+  await attack("vex",12,[bastionRow]);
+  assert.equal(meta("vex").hp,27);
+  assert.equal(wardDice(),1);
+  assert.deepEqual(pills("vex"),["Bastione della Legge"]);
+  assert.equal((await history.getHistoryEntries()).length,1);
+  await assert.rejects(attack("vex",10,[bastionRow]));
+  assert.equal(meta("vex").hp,27);
+  await undoLast();
+  assert.equal(wardDice(),3);
+  assert.equal(meta("vex").hp,30);
+});
+test("ST9h2 · la creatura può anche schivare, esaurire i dadi e annullare",async()=>{
+  await protectedRogue();
+  const dodge={reactionId:"uncanny-dodge",featureId:"ladro-schivata-prodigiosa",reactorId:"vex",reactorName:"vex",targetId:"vex"};
+  await attack("vex",20,[dodge,{...bastionRow,dice:3}]);
+  assert.equal(meta("vex").hp,29);
+  assert.equal(wardDice(),undefined);
+  assert.deepEqual(pills("vex"),["Reazione usata"]);
+  await undoLast();
+  assert.equal(wardDice(),3);
+  assert.equal(meta("vex").hp,30);
+});
+test("ST9h2 · niente spesa su altri bersagli o se i dadi cambiano fra controllo e scrittura",async()=>{
+  await protectedRogue();
+  const {buildEffectsMutationPlan}=await import("../src/effectsMutationCore.js");
+  const items=await sdkStub.scene.items.getItems();
+  const op={type:"condition:spend-bastion",targetIds:["vex"],wardId:"ward-1",available:3,dice:1};
+  const plan=buildEffectsMutationPlan(items,[op,op]);
+  assert.equal(plan.status,"conflict");
+  assert.deepEqual(plan.changes,[]);
+  assert.equal(wardDice(),3);
+  assert.equal(meta("vex").hp,30);
+});
+test("ST9h2 · un tiro impossibile, un doppione o una protezione cambiata non consumano dadi",async()=>{
+  await protectedRogue();
+  for (const patch of [{amount:17},{amount:1},{amount:2.5},{dice:4},{dice:0},{available:4},{wardId:"old"},{targetId:"goblin"}])
+    await assert.rejects(attack("vex",11,[{...bastionRow,...patch}]));
+  await assert.rejects(attack("vex",11,[bastionRow,bastionRow]));
+  assert.equal(wardDice(),3);
+  assert.equal(meta("vex").hp,30);
+});
+
 test("Uncanny Dodge: the damage halved, the rogue's reaction in the same command; one Undo gives both back", async () => {
   await resetScene([token("goblin", 7, 7, { attitude: "enemy", initiativeCard: goblinCard }),
     token("vex", 30, 30, { attitude: "pc", initiativeCard: rogueCard })]);

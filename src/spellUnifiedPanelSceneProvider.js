@@ -1,3 +1,4 @@
+import { bastionWard } from "./bastionDamage.js";
 import { SHADOW_HOUND } from "./sorcererOptions.js";
 import { ID } from "./constants.js";
 import { counterTarget } from "./rangerCounter.js";
@@ -291,8 +292,10 @@ function targetCandidate(item, dpi = 150, spirits=[]) {
   const uaGreater=greaterEnemy(item),uaType=revisedCreatureType(item);
   const preyId=defendedPrey(item),counterId=counterTarget(item);
   const affinity=draconicAffinity(meta.initiativeCard);
+  const bastion=bastionWard(meta);
   return {
     key: item.id,
+    ...(bastion?{bastion}:{}),
     ...(affinity?{draconicAffinity:affinity}:{}),
     ...(hasBombardment(meta.initiativeCard)?{bombardment:true}:{}),
     ...(uaGreater?{uaGreater}:{}),

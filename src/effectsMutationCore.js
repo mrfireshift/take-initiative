@@ -1,3 +1,4 @@
+import { spendBastionDice } from "./bastionDamage.js";
 import { wardBlocks } from "./paladinWard.js";
 import { ANIMATE_ITEM, DANCING_DODGE } from "./bardOptions.js";
 import { UNBREAKABLE } from "./bardSongs.js";
@@ -1821,6 +1822,8 @@ function applyOperation(states, operation, options = {}, context = {}) {
       }
       applyConditionAdjustment(states, operation);
       break;
+    case "condition:spend-bastion":
+      return spendBastionDice(states.get(operation.targetIds[0]),operation);
     case "condition:adjust":
       applyConditionAdjustment(states, operation);
       break;
