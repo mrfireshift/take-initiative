@@ -381,6 +381,21 @@ test("the console's reaction preview matches the coordinator: Warding Bond, then
   assert.deepEqual([meta("hero").hp, meta(CASTER).hp], [31, 1]);
 });
 
+test("MG4b6 · Disintegrazione verifica i PF residui senza consumare due volte l’Interdizione",async()=>{
+  const pool="mago-interdizione-arcana-pf";
+  const mage=current=>token("mage",10,40,{attitude:"pc",...ward("mage"),
+    initiativeCard:{characterBuild:[{classId:"mago",subclassId:"mago-scuola-di-abiurazione",level:9}],abilityModifiers:{int:4}},
+    classFeatureState:{resources:{[pool]:{current,maximum:22}}}});
+  for(const [balance,hp,after,protectedFromDeath] of [[15,10,3,true],[5,3,0,true],[2,1,0,false]]) {
+    await resetScene([token("wizard",30,30),mage(balance)]);
+    await castOn("disintegrate",6,"mage",{amount:12,outcome:"failed"});
+    assert.deepEqual([meta("mage").hp,meta("mage").classFeatureState.resources[pool].current],[hp,after]);
+    assert.deepEqual(pills("mage"),protectedFromDeath?["Interdizione alla morte"]:[]);
+    await undoLast();
+    assert.deepEqual([meta("mage").hp,meta("mage").classFeatureState.resources[pool].current],[10,balance]);
+  }
+});
+
 test("Death Ward in the area command: Power Word Kill does nothing but end the ward; Disintegrate leaves 1 HP", async () => {
   await resetScene([token("wizard", 30, 30), token("orc", 50, 60, { attitude: "enemy", ...ward("orc") })]);
   const result = await castOn("power-word-kill", 9, "orc");

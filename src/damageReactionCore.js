@@ -200,22 +200,34 @@ export function defenseWithReactionResistance(defense) {
  * Lot R3b-5, the spell panel's damage (spellDamageDefenseCore.js counts it in parts, one defense per type):
  * parts [{ type, amount }]; factor the outcome's; defenseFor(type) the creature's defense for that type (null: none, or
  * a damage of several types in one number that the GM counts by hand); reactions as adjustForDamageReactions.
- * { value, records } with the reactions, or null without (the caller's count stays as it was).
+ * With a ward, return the amount absorbed and the remaining parts before defenses.
+ * Without reactions or absorption, keep the caller's original calculation.
  */
-export function spellDamageWithReactions({ parts = [], factor = "full", defenseFor = () => null, reactions = [] } = {}) {
-  const list = (Array.isArray(parts) ? parts : []).filter((part) => part && String(part.type || "").trim());
-  if (!list.length || !Array.isArray(reactions) || !reactions.length) return null;
-  const components = list.map((part, index) => ({ id: `p${index}`, type: String(part.type).trim() }));
+export function spellDamageWithReactions({ parts = [], factor = "full", defenseFor = () => null, reactions = [], wardHP = 0 } = {}) {
+  const list = (Array.isArray(parts) ? parts : []).filter((part) => part && (wardHP>0 || String(part.type || "").trim()));
+  if (!list.length || factor==="zero" || (!(wardHP>0) && (!Array.isArray(reactions) || !reactions.length))) return null;
+  const components = list.map((part, index) => ({ id: `p${index}`, type: String(part.type || "").trim() }));
   const inputs = Object.fromEntries(list.map((part, index) => [`p${index}`, Math.max(0, Math.floor(Number(part.amount) || 0))]));
   const adjusted = adjustForDamageReactions({ components, inputs, factor, reactions });
-  if (!adjusted.active) return null;
+  let absorbed=0;
+  if (wardHP>0 && !adjusted.records.some(row=>row.reactionId==="protective-bond")) {
+    if (adjusted.factor==="half") adjusted.inputs=halveByType(components,adjusted.inputs);
+    for (const {id} of components) {
+      const take=Math.min(wardHP-absorbed,adjusted.inputs[id]);
+      adjusted.inputs[id]-=take;
+      absorbed+=take;
+    }
+    adjusted.factor="full";
+  }
+  if (!adjusted.active && !absorbed) return null;
   const resisted = new Set(adjusted.resistanceTypes);
   const byType = new Map();
   for (const component of components) byType.set(component.type, (byType.get(component.type) || 0) + (Number(adjusted.inputs[component.id]) || 0));
   let value = 0;
   for (const [type, total] of byType) {
-    const own = defenseFor(type) || null;
+    const own = type ? defenseFor(type) || null : null;
     value += componentDamageAfterDefense(total, adjusted.factor, resisted.has(type) ? defenseWithReactionResistance(own) : own);
   }
-  return { value:guardianDamage(adjusted.records,undefined,value,[...byType].map(([type,reactionInput])=>({type,reactionInput}))), records: adjusted.records };
+  return { value:guardianDamage(adjusted.records,undefined,value,[...byType].map(([type,reactionInput])=>({type,reactionInput}))), records: adjusted.records,
+    ...(absorbed ? {absorbed,remaining:components.map(({id,type})=>({type,amount:adjusted.inputs[id]}))} : {}) };
 }

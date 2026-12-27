@@ -341,6 +341,7 @@ function normalizeTargetCandidates(
       hpMax: numberOrNull(candidate?.hpMax),
       tempHp: Math.max(0, Math.floor(Number(candidate?.tempHp) || 0)),
       sharedHpSourceId: asText(candidate?.sharedHpSourceId),
+      ...(candidate?.wardHP>0 ? {wardHP:candidate.wardHP} : {}),
       ...(candidate?.magicMissileGuard ? { magicMissileGuard: clone(candidate.magicMissileGuard) } : {}),
       ...(Array.isArray(candidate?.dispelSpells) ? {dispelSpells:candidate.dispelSpells} : {}),
       ...(candidate?.gravePrimary ? {gravePrimary:true} : {}),
@@ -628,6 +629,7 @@ function hpPreviewFor(
       // Avvisi di reazione, lot R3b-5: this creature's reactions to the damage, as the commit counts them (hpEntries).
       const reactionTypes = spellPanelDamageTypes(spellId, session?.triggerRuntime, session?.castContext?.transmutedType);
       const reacted = isHealing || immune || attackMiss || noDamage ? null : spellDamageWithReactions({
+        wardHP:spellCastPrimaryHit(spellId) ? 0 : candidate.wardHP,
         parts: partsWritten ? damageParts : [{ type: reactionTypes[0], amount: value }],
         factor,
         defenseFor: (type) => (!partsWritten && reactionTypes.length > 1 ? null : spellDamageDefenseApplied(spellDamageDefenseRows({
@@ -643,8 +645,11 @@ function hpPreviewFor(
         hpMax,
         tempHp: candidate.tempHp,
       }), isHealing ? 0 : spellCastHpFloor(spellId));
+      const remaining=reacted?.absorbed ? spellDamagePartsAfterDefense({parts:reacted.remaining,
+        defenses:candidate.damageDefenses,ignoredTypes:session?.ignoredDefenses?.[candidate.key]}) : null;
       const defenseCount = isHealing || immune || attackMiss || noDamage
         ? null
+        : remaining ? {...remaining,after:change.requested}
         : parts
           ? { before: parts.before, after: change.requested, rows: parts.rows }
           : { before: spellDamageBeforeDefense(value, factor), after: change.requested };
@@ -691,6 +696,7 @@ function hpPreviewFor(
         afterHP: change.afterHP,
         delta: change.delta,
         change,
+        ...(reacted?.absorbed ? {wardAbsorbed:reacted.absorbed} : {}),
         ...(defenseCount ? { defenseCount } : {}),
       };
     });

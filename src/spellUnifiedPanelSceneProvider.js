@@ -295,6 +295,7 @@ function targetCandidate(item, dpi = 150, spirits=[]) {
   const preyId=defendedPrey(item),counterId=counterTarget(item);
   const affinity=draconicAffinity(meta.initiativeCard);
   const bastion=bastionWard(meta);
+  const magicMissileGuard=magicMissileTargetGuard(item);
   return {
     key: item.id,
     ...(bastion?{bastion}:{}),
@@ -320,7 +321,8 @@ function targetCandidate(item, dpi = 150, spirits=[]) {
     isCreature: item?.layer === "CHARACTER",
     sharedHpSourceId: text(meta.sharedHpSourceId),
     // Its force defense and Shield, for the Magic Missile preview.
-    magicMissileGuard: magicMissileTargetGuard(item),
+    magicMissileGuard,
+    ...(magicMissileGuard.wardHP ? {wardHP:magicMissileGuard.wardHP} : {}),
     // Against a spell's damage, for the preview of the others.
     damageDefenses: magicalDamageDefensesForItem(item, `${ID}/meta`),
     // Lot F7-2 of docs/STUDIO_TALENTI.md: as the caster, the resistances its spells ignore (Elemental Adept, Poisoner).

@@ -55,7 +55,7 @@ function targetHPChangeLabel(target) {
   // CAP-TEMP, lotto T3e: the temporary hit points are what changes (Negative Energy Flood on an undead).
   if (preview.change?.mode === "temp") return `${preview.change.tempHp} \u2192 ${preview.change.afterTempHp} PF temp.`;
   // Evasion: why a passed save takes nothing, or a failed one half.
-  return `${preview.beforeHP} \u2192 ${preview.afterHP} PF${preview.evasion ? " \u00b7 Elusione" : ""}`;
+  return `${preview.beforeHP} \u2192 ${preview.afterHP} PF${preview.wardAbsorbed ? ` · Interdizione −${preview.wardAbsorbed}` : ""}${preview.evasion ? " \u00b7 Elusione" : ""}`;
 }
 
 // A defense at work on this target's damage, under its row. The chip says the sum, its tooltip whose defense it is; a click

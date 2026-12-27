@@ -96,6 +96,21 @@ test("defendedComponents: without reactions exactly as before; with them, after 
 });
 
 // Lot R3b-5: the spell panel's count (parts by type, one defense per type), the same in its preview and its commit.
+test("MG4b6 · danno misto, riduzione, assorbimento e difesa sull’eccedenza", async()=>{
+  const {spellDamageWithReactions}=await import("../src/damageReactionCore.js");
+  const parts=[{type:"fire",amount:9},{type:"cold",amount:15}];
+  const field={reactionId:"protective-field",reactorId:"dars",reactorName:"Dars",amount:3};
+  const result=spellDamageWithReactions({parts,wardHP:4,factor:"half",reactions:[field],defenseFor:type=>type==="cold"?"resistance":null});
+  assert.equal(result.absorbed,4);
+  assert.deepEqual(result.remaining,[{type:"fire",amount:0},{type:"cold",amount:4}]);
+  assert.equal(result.value,2);
+  assert.equal(result.records.length,1);
+  assert.equal(spellDamageWithReactions({parts,wardHP:4,factor:"zero"}),null);
+  const unknown=spellDamageWithReactions({parts:[{amount:7}],wardHP:4});
+  assert.equal(unknown.value,3);
+  assert.equal(unknown.absorbed,4);
+});
+
 test("spell damage: no reactions, null (the panel's own count stays)", async () => {
   const { spellDamageWithReactions } = await import("../src/damageReactionCore.js");
   assert.equal(spellDamageWithReactions({ parts: [{ type: "fire", amount: 20 }], reactions: [] }), null);

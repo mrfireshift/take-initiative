@@ -139,6 +139,14 @@ Scudo blocca i dardi senza consumare l’Interdizione. Altrimenti la protezione 
 
 Superati 1.121 controlli mirati e 19 dopo la rifinitura del riepilogo. Entrambe le build verificate. Nel VTT 12 controlli prima e 13 dopo, compresa la leggibilità del totale su una riga nella finestra di prova.
 
+## MG4b6 · Danno degli incantesimi con attacco o tiro salvezza
+
+Il pannello e l’esecuzione applicano il tiro salvezza e le riduzioni prima dell’Interdizione. Le difese della creatura si applicano all’eccedenza. Con 20 danni da Cono di Freddo, tiro riuscito, 5 PF di Interdizione e resistenza al freddo, il Mago perde 2 PF. Gli altri bersagli mantengono il proprio calcolo. La riga riusa l’indicazione dei PF, con la quantità assorbita solo quando serve.
+
+Il controllo preliminare dei PF usa un saldo separato. Con Disintegrazione da 12 e un Mago a 10 PF, una riserva da 15 scende a 3 senza altri effetti. Una riserva da 5 lascia il Mago a 3 PF e conserva Interdizione alla Morte. Una riserva da 2 lascia passare il danno che attiva Interdizione alla Morte e il Mago resta a 1 PF. Un solo Annulla ripristina i valori iniziali.
+
+[Cono di Freddo](../../test/spellDamageDefense.test.js), [danno misto e reazioni](../../test/damageReactions.test.js), [Disintegrazione e Annulla](../../test/reactionHpIntegration.test.js). Dopo la correzione del controllo preliminare superati 1.245 controlli mirati, 12 verifiche dedicate con il nuovo caso di Disintegrazione ed entrambe le build. Nel VTT 11 controlli prima e 11 dopo con Raggio di Gelo. Con 13 danni, 5 PF di Interdizione e resistenza al freddo, i PF finali passano da 12 a 14 su 18 iniziali.
+
 ## Piano
 
 | Lotto | Consegna e criterio di verifica |
@@ -147,7 +155,7 @@ Superati 1.121 controlli mirati e 19 dopo la rifinitura del riepilogo. Entrambe 
 | MG1 | Recupero Arcano verificato nella scheda e nel riposo di gruppo. Il contatore non si spende dalla console Attacchi. |
 | MG2 | Libro e rituali verificati in MG2a, Formule per Trucchetti in MG2b, Maestria e Incantesimi Personali in MG2c, compresi multiclasse, reazioni e riposi. |
 | MG3 | Portento, Portento Superiore e Terzo Occhio verificati in MG3a. Divinazione Esperta verificata in MG3b. |
-| MG4 | Abiurazione Migliorata verificata in MG4a. Creazione, ricarica e riposo verificati in MG4b. Assorbimento nella console Effetti verificato in MG4b2. Attacchi singoli e aree della console Attacchi verificati in MG4b3. Console Boss verificata in MG4b4. Dardo Incantato verificato in MG4b5. Restano gli altri incantesimi e gli effetti successivi, Interdizione Proiettata e Resistenza agli Incantesimi. Provare assorbimento, eccedenza, alleato, concentrazione e annullamento senza alterare la sincronizzazione dei PF. |
+| MG4 | Abiurazione Migliorata verificata in MG4a. Creazione, ricarica e riposo verificati in MG4b. Assorbimento nella console Effetti verificato in MG4b2. Attacchi singoli e aree della console Attacchi verificati in MG4b3. Console Boss verificata in MG4b4. Dardo Incantato verificato in MG4b5. Danni ordinari del pannello verificati in MG4b6. Restano i casi speciali (colpo ed esplosione, raggi prismatici), i danni trasferiti, gli effetti successivi, Interdizione Proiettata e Resistenza agli Incantesimi. Provare assorbimento, eccedenza, alleato, concentrazione e annullamento senza alterare la sincronizzazione dei PF. |
 | MG5 | Invocazione ed Evocazione. Verificare aree con alleati, danni ripetuti, spostamenti ed evocati. |
 | MG6 | Ammaliamento e Illusione. Verificare bersagli, reazioni e conclusione degli stati. |
 | MG7 | Negromanzia e Trasmutazione. Verificare limiti per turno, creature e portatore della pietra. |

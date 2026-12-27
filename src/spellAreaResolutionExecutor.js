@@ -462,6 +462,14 @@ function magicMissileAllocationFor(command) {
   });
 }
 
+function spendSpellWard(wards,item,absorbed) {
+  if (!absorbed) return;
+  const previous=wards.get(item.id);
+  const ward=previous?.ward ?? wardState(item);
+  const after=(previous?.after ?? ward.current)-absorbed;
+  wards.set(item.id,{ward,after,absorbed:ward.current-after,operation:wardAdjustment(item,ward,after,"absorb")});
+}
+
 function magicMissileHPEntries(command, items, allItems, wards) {
   const allocation = magicMissileAllocationFor(command);
   return (Array.isArray(items) ? items : [])
@@ -471,11 +479,7 @@ function magicMissileHPEntries(command, items, allItems, wards) {
       if (!rolls.length) return null;
       const meta = itemMeta(item);
       const magicMissile = magicMissileTargetDamage({ rolls, guard: magicMissileTargetGuard(item) });
-      if (magicMissile.absorbed) {
-        const ward=wardState(item);
-        const after=ward.current-magicMissile.absorbed;
-        wards.set(item.id,{ward,after,absorbed:magicMissile.absorbed,operation:wardAdjustment(item,ward,after,"absorb")});
-      }
+      spendSpellWard(wards,item,magicMissile.absorbed);
       const change = calculateQuickHPChange({
         mode: QUICK_HP_MODES.DAMAGE,
         value: magicMissile.damage,
@@ -533,7 +537,8 @@ function spellPrimaryHitDefenseRows(hp, primaryHit, item) {
   });
 }
 
-function hpEntries({ command, wards, items, allItems = items, spell, prismaticSprayPlan = null, prevented = [] }) {
+// The preliminary HP branch check uses its own balance. Only the final pass commits it.
+function hpEntries({ command, wards = new Map(), items, allItems = items, spell, prismaticSprayPlan = null, prevented = [] }) {
   if (spell?.id === PRISMATIC_SPRAY_SPELL_ID && prismaticSprayPlan) {
     return prismaticSprayHPEntries(items, prismaticSprayPlan, command?.hp?.ignoredDefenses, command?.hp?.resistanceBypass, command?.hp?.damageSource);
   }
@@ -596,12 +601,14 @@ function hpEntries({ command, wards, items, allItems = items, spell, prismaticSp
       // panel's preview counts them; the reactors' reaction and resource are in the command's extra operations.
       const reactionTypes = Array.isArray(hp?.damageTypes) ? hp.damageTypes : spellDamageTypes(spell?.id);
       const reacted = mode !== QUICK_HP_MODES.DAMAGE || noDamage ? null : spellDamageWithReactions({
+        wardHP:spellCastPrimaryHit(spell?.id) ? 0 : wards.get(item.id)?.after ?? wardState(item)?.current,
         parts: spellHpDamageParts(hp) || [{ type: reactionTypes[0], amount }],
         factor: factorName,
         defenseFor: (type) => (!spellHpDamageParts(hp) && reactionTypes.length > 1 ? null : spellDamageDefenseApplied(spellDamageDefenseRows({
           types: [type], defenses: magicalDamageDefensesForItem(item, META_KEY, { grave:!hp?.gravePrimary && hp?.graveTarget===item.id, source:hp?.damageSource, bypass: hp?.resistanceBypass }), ignoredTypes: hp?.ignoredDefenses?.[targetId] }))),
         reactions: (Array.isArray(hp?.damageReactions) ? hp.damageReactions : []).filter((row) => damageReactionAppliesTo(row, targetId)),
       });
+      spendSpellWard(wards,item,reacted?.absorbed);
       const reactionRecords = reacted ? reacted.records.map((record) => ({ id: targetId, ...record })) : [];
       const scaledChange = calculateQuickHPChange({
         mode,

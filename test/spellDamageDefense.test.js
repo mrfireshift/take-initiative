@@ -274,7 +274,7 @@ function coneContract() {
   return buildSpellUnifiedPanelContract({ spellId: "cone-of-cold", phase: "cast", castContext: { slotLevel: 5 } });
 }
 
-function coneView({ outcomes, hpValues = { damage: 20 }, ignoredDefenses = {}, spellId = null }) {
+function coneView({ wardHP, outcomes, hpValues = { damage: 20 }, ignoredDefenses = {}, spellId = null }) {
   const contract = spellId ? buildSpellUnifiedPanelContract({ spellId, phase: "cast", castContext: { slotLevel: 5 } }) : coneContract();
   const session = createSpellPanelSession({ contract, casterId: "caster", targetIds: Object.keys(outcomes), outcomes, hpValues, ignoredDefenses });
   return buildUnifiedPanelViewModel({
@@ -285,6 +285,7 @@ function coneView({ outcomes, hpValues = { damage: 20 }, ignoredDefenses = {}, s
       label: key,
       hp: 40,
       hpMax: 40,
+      ...(key==="sera" && wardHP ? {wardHP} : {}),
       damageDefenses: key === "sera" ? { resistances: ["cold", "fire"] } : { resistances: [] },
     })),
   });
@@ -347,11 +348,13 @@ test("la sessione conserva le difese ignorate e le dimentica cambiando incantesi
   assert.deepEqual(changeSpellPanelSpell(session, fireball).ignoredDefenses, {});
 });
 
-async function conePlan({ ignoredDefenses = undefined, damageTypes = undefined, outcomes = { sera: "failed", mira: "failed", golem: "passed" } } = {}) {
+async function conePlan({ wardHP, ignoredDefenses = undefined, damageTypes = undefined, outcomes = { sera: "failed", mira: "failed", golem: "passed" } } = {}) {
   const contract = coneContract();
   const items = [
     creature("caster"),
-    creature("sera", RESISTS_COLD),
+    wardHP ? creature("sera",{...RESISTS_COLD,
+      characterBuild:[{classId:"mago",subclassId:"mago-scuola-di-abiurazione",level:9}],abilityModifiers:{int:4}},
+      {classFeatureState:{resources:{"mago-interdizione-arcana-pf":{current:wardHP,maximum:22}}}}) : creature("sera", RESISTS_COLD),
     creature("mira"),
     creature("golem", { damageDefenses: { vulnerabilities: ["cold"] } }),
   ];
@@ -392,6 +395,23 @@ async function conePlan({ ignoredDefenses = undefined, damageTypes = undefined, 
   assert.equal(plan.valid, true, JSON.stringify(plan.errors));
   return { command, plan };
 }
+
+test("MG4b6 · Cono di Freddo, il TS precede l’Interdizione e la resistenza riguarda solo il residuo",async()=>{
+  for (const [outcome,wardHP,expected,after] of [["passed",5,2,0],["failed",5,7,0],["passed",15,0,5]]) {
+    const options={outcomes:{sera:outcome,mira:"failed"},wardHP};
+    const [row,other]=coneView(options).targets.candidates;
+    assert.equal(row.hpPreview.afterHP,40-expected);
+    assert.equal(row.hpPreview.wardAbsorbed,wardHP-after);
+    assert.equal(row.hpPreview.defenseCount.before,Math.max(0,(outcome==="passed"?10:20)-wardHP));
+    assert.equal(other.hpPreview.afterHP,20);
+    const {plan}=await conePlan(options);
+    const changes=plan.effectOperations.filter(op=>op.type==="class-feature:adjust-resource");
+    assert.deepEqual(changes.map(op=>[op.sourceId,op.adjustment.current]),[["sera",after]]);
+    assert.equal(plan.entries.find(e=>e.item.id==="sera")?.change.requested??0,expected);
+    assert.equal(plan.entries.find(e=>e.item.id==="mira").change.afterHP,20);
+    assert.ok(plan.historyIds.includes("sera"));
+  }
+});
 
 test("il lancio applica le difese ai PF, ognuna per il suo bersaglio", async () => {
   const { plan } = await conePlan();
