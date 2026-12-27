@@ -8,6 +8,8 @@ import {
   delayedBlastFireballCastContext,
   delayedBlastFireballCurrentDice,
   delayedBlastFireballSummaryParts,
+  delayedBlastFireballWithAccumulation,
+  normalizeDelayedBlastFireballCastContext,
 } from "../src/delayedBlastFireballRules.js";
 
 const sdkStub = {
@@ -167,6 +169,26 @@ test("il contesto per-instance conserva posizione, CD, slot e descriptor termina
   assert.equal(context.terminalResolution.kind, DELAYED_BLAST_FIREBALL_ID);
   assert.deepEqual(context.terminalResolution.save, { ability: "dex" });
   assert.equal(context.terminalResolution.damage.type, "fuoco");
+});
+
+test("ST3e7 · la perla conserva Trasmutato nell'accumulo e nella detonazione", () => {
+  const castContext = delayedBlastFireballCastContext({ slotLevel: 8, transmutedType: "cold" });
+  assert.equal(castContext.terminalResolution.damage.type, "freddo");
+  const accumulated = delayedBlastFireballWithAccumulation({ castContext }, 3);
+  assert.equal(accumulated.summaryParts[0].label, "16d6 freddo");
+  const next = normalizeDelayedBlastFireballCastContext(accumulated.castContext);
+  assert.equal(next.transmutedType, "cold");
+  assert.equal(next.terminalResolution.damage.type, "freddo");
+  const command = buildDelayedBlastFireballTerminalCommand({
+    casterId: "caster", instanceId: "dbf-1", requestId: "terminal", slotLevel: 8,
+    castContext: next, position: { x: 10, y: 10 }, targetIds: ["a", "b"],
+    outcomes: { a: "failed", b: "passed" }, damage: 46,
+  });
+  assert.deepEqual(command.hp.damageTypes, ["cold"]);
+  assert.deepEqual(command.hp.outcomeFactors, { a: "full", b: "half" });
+  assert.equal(command.hp.amount, 46);
+  assert.equal(command.spell.castContext.transmutedType, "cold");
+  assert.equal(delayedBlastFireballSummaryParts({transmutedType:"force"})[0].label, "12d6 fuoco");
 });
 
 test("fine turno accumula una volta, aggiorna la concentrazione e rispetta il cap", () => {

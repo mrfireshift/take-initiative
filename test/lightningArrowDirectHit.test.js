@@ -77,10 +77,11 @@ const placement = {
   anchorTargetId: "goblin", anchorOrigin: { x: 675, y: 75 }, targetIds: ["orc"],
 };
 
-async function scene({ goblin = {}, orc = {} } = {}) {
+async function scene({ goblin = {}, orc = {}, transmutedType } = {}) {
+  const castContext = { slotLevel: 3, ...(transmutedType ? {transmutedType} : {}) };
   await reset([
     token("caster", { attitude: "pc", inInitiative: true,
-      [SPELLS_KEY]: [{ instanceId: "arrow-1", spellId: SPELL.id, casterId: "caster", castContext: { slotLevel: 3 } }] }),
+      [SPELLS_KEY]: [{ instanceId: "arrow-1", spellId: SPELL.id, casterId: "caster", castContext }] }),
     token("goblin", { hp: 30, hpMax: 30, inInitiative: true, ...goblin }),
     token("orc", { hp: 30, hpMax: 30, inInitiative: true, ...orc }),
   ]);
@@ -89,7 +90,7 @@ async function scene({ goblin = {}, orc = {} } = {}) {
   return buildSpellActiveResolutionPayload({
     spell: SPELL,
     action,
-    group: { instanceId: "arrow-1", casterId: "caster", castContext: { slotLevel: 3 } },
+    group: { instanceId: "arrow-1", casterId: "caster", castContext },
     sceneEpoch: 1,
   });
 }
@@ -102,6 +103,33 @@ const resolve = (payload, directHit, extra = {}) => executeSpellActiveResolution
   damageRoll: 7,
   directHit,
   ...extra,
+});
+
+test("ST3e8 · Trasmutato sul colpo e sullo scoppio, resistenze distinte e Annulla", async () => {
+  const { getSpellCastPhasePlan } = await import("../src/spellCastPhaseCore.js");
+  for (const phase of ["prepare","resolve"]) {
+    const plan = getSpellCastPhasePlan(SPELL, phase, {slotLevel:5, transmutedType:"fire"});
+    const effect = phase === "prepare" ? plan.effects[0] : plan.resolution;
+    assert.equal(effect.mechanics.damageReplacement.type, "fuoco");
+    assert.equal(effect.mechanics.areaDamage.type, "fuoco");
+    assert.match(effect.label, /4d8 fuoco/);
+    assert.ok(effect.summaryParts.some(part => part.label === "6d8 fuoco"));
+  }
+  const payload = await scene({
+    goblin: { initiativeCard: { damageDefenses: { resistances: ["lightning"] } } },
+    orc: { initiativeCard: { damageDefenses: { resistances: ["fire"] } } },
+    transmutedType: "fire",
+  });
+  assert.equal(payload.action.directHit.damage.type, "fuoco");
+  assert.equal(payload.action.damage.type, "fuoco");
+  assert.equal(action.directHit.damage.type, "fulmine");
+  await resolve(payload, { targetId:"goblin", attackOutcome:"miss", damageRoll:18 });
+  assert.equal(meta("goblin").hp, 21);
+  assert.equal(meta("orc").hp, 27);
+  const entry = (await history.getHistoryEntries()).at(-1);
+  assert.ok(await history.undoHistoryThrough(entry.id, {sceneEpoch:currentSceneEpoch()}));
+  assert.equal(meta("goblin").hp, 30);
+  assert.equal(meta("orc").hp, 30);
 });
 
 test("a hit on a target resistant to lightning: 9 to it, the burst's 7 to the creature beside it, one entry", async () => {

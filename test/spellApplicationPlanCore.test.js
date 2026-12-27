@@ -29,6 +29,22 @@ function intentFor(name, overrides = {}) {
   });
 }
 
+test("ST3e9 · una CD mancante non diventa CD 0 nella condizione", () => {
+  for (const dc of [null, undefined, "", 17]) {
+    const spell = getSpellDefinition("Punizione Incandescente");
+    const castContext = { spellSaveDC: dc, slotLevel: 3, phase: "resolve", transmutedType: "cold" };
+    const intent = intentFor(spell.displayName, {
+      spell, castContext, phasePlan: getSpellCastPhasePlan(spell, "resolve", castContext),
+      activeConcentration: { instanceId: "spell-instance", targets: ["caster"] },
+      attackOutcome: "hit", damageValue: 10, manualAttackOutcomeRequired: true,
+    });
+    const plan = planFor(intent);
+    const reminder = plan.operations.find(op => op.type === "condition:add").options.saveReminder;
+    assert.equal(reminder.damage.type, "freddo");
+    assert.equal(reminder.dc ?? null, dc === 17 ? 17 : null);
+  }
+});
+
 function planFor(intent, overrides = {}) {
   return buildSpellApplicationPlan({
     intent,

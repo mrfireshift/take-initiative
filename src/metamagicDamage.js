@@ -32,6 +32,18 @@ export function transmutedSpellEffect(rule, transmutedType) {
   if (rule?.effectId === "vitriolic-sphere-delayed-acid") return transmutedAcidRule(rule, transmutedType);
   const id = rule?.effectId || rule?.id;
   const type = damageTypeLabel(transmutedType);
+  if (id === "searing-smite-burning" && rule.saveReminder?.damage) {
+    const reminder = rule.saveReminder;
+    const describe = text => text?.replace("1d6 fuoco", "1d6 "+type);
+    return {
+      ...rule,
+      ...(rule.condition ? {condition: describe(rule.condition), effectDetail: describe(rule.effectDetail)}
+        : {label: describe(rule.label), detail: describe(rule.detail)}),
+      saveReminder: {...reminder, damage:{...reminder.damage,type}, label:describe(reminder.label)},
+      ...(rule.summaryParts ? {summaryParts:rule.summaryParts.map(part =>
+        part.id==="searing-smite-fire-damage" ? {...part,label:describe(part.label)} : part)} : {}),
+    };
+  }
   if (["immolation-burning","caustic-acid"].includes(id) && rule?.saveReminder?.damage) {
     const burning = id === "immolation-burning";
     const text = burning

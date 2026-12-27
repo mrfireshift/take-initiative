@@ -3,6 +3,22 @@ import test from "node:test";
 import { buildRectangleArea } from "../src/aoeGeometryCore.js";
 import { getSpellAreaRuleById } from "../src/spellAreaRules.js";
 
+test("ST3e8 · l’esplosione ancorata mantiene il centro della pedina fuori griglia", async () => {
+  const { readFileSync } = await import("node:fs");
+  const { nearestGridSnap } = await import("../src/aoeGeometryCore.js");
+  const tool = readFileSync(new URL("../src/aoeTargetTool.js", import.meta.url), "utf8");
+  const drag = tool.slice(tool.indexOf("async function prepareDrag(state)"));
+  const origin = new Function("state", "nearestGridSnap", `
+    const corner = {x: 0, y: 0}, pointPlacement = false, boardTokenPlacement = false, snapToVertex = false;
+    ${drag.slice(drag.indexOf("const snapped ="), drag.indexOf("state.originSnapKind ="))}
+    return state.originCellCenter;
+  `);
+  const center = { x: 41, y: 68 };
+  const state = { type: "circle", rawStart: center, dpi: 150, anchorOrigin: center, context: {anchorTargetId: "a"} };
+  assert.deepEqual(origin(state, nearestGridSnap), center);
+  assert.deepEqual(origin({...state, context:{}}, nearestGridSnap), {x:75, y:75});
+});
+
 // Lot L25 of the bugfix pass: the geometry of the areas.
 
 // MP-04: Thunderwave's cube was centred on a vertex of the caster: towards the left or up it took the caster in.

@@ -286,6 +286,10 @@ test("la Sfera congelante si lancia come prima o trattiene il globo, e il pulsan
   assert.equal(isPreparedSpellCast({ spell, castContext: { phase: "prepare" }, casterId: "c", targetIds: ["c"] }), true);
   const [globe] = getSpellCastPhasePlan(spell, "prepare", { slotLevel: 8 }).effects;
   assert.equal(globe.label, "Globo di Otiluke / 12d6 freddo");
+  const [changed] = getSpellCastPhasePlan(spell, "prepare", { slotLevel: 8, transmutedType: "fire" }).effects;
+  assert.equal(changed.label, "Globo di Otiluke / 12d6 fuoco");
+  assert.match(changed.detail, /12d6 fuoco/u);
+  assert.equal(changed.summaryParts.at(-1).label, "12d6 fuoco");
   assert.match(globe.detail, /12 m.*18 m.*TS Costituzione.*1 minuto/u);
   // The round it explodes at: 1 minute after the cast, only for the kept globe and only in initiative.
   assert.deepEqual(spellPreparedRoundSummaryParts(spell, { phase: "prepare" }, { round: 4 }).map((part) => part.label), ["Esplode al round 14"]);

@@ -1442,7 +1442,10 @@ async function prepareDrag(state) {
       || state.rule?.placement?.snap === "vertex"
       || (state.spellPlacementRequestId && state.type === "square")
       || (state.spellPlacementRequestId && state.type === "line" && ruleWidthCells > 1);
-    const snapped = pointPlacement
+    // An anchored burst follows the actual token center, even between grid snaps.
+    const snapped = state.type === "circle" && state.anchorOrigin && state.context?.anchorTargetId
+      ? { position: state.anchorOrigin, gridOrigin: corner }
+      : pointPlacement
       ? nearestGridFootprintCenter(
         state.rawStart,
         corner,

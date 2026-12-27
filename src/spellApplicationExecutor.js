@@ -52,7 +52,7 @@ import {
   spellDamageDefenseRows,
   spellDamagePartAfterDefense,
   spellDamagePartsDefenses,
-  spellDamageTypes,
+  spellPanelDamageTypes,
 } from "./spellDamageDefenseCore.js";
 import { fungalCriticalGuard, FUNGAL_HIT } from "./druidFungalBody.js";
 import { spellWrath } from "./clericWrath.js";
@@ -2945,7 +2945,7 @@ export async function executeSpellApplication({
     ? await buildPreparedInitialDamageMutation({
       targetIds: intent.subjects,
       amount: manualDamage,
-      damageTypes: spellDamageTypes(spell?.id),
+      damageTypes: spellPanelDamageTypes(spell?.id, null, castContext?.transmutedType),
       ignoredDefenses,
       attackOutcome:intent.attackOutcome, instanceId, askOrderWrath,
       currentScene:()=>!isCurrent || sceneEpoch==null || isCurrent(sceneEpoch),

@@ -421,7 +421,7 @@ export function buildSpellApplicationPlan({
       sourceId: casterId || "",
       sourceName: casterName,
       appliedAt,
-      ...(Number.isFinite(Number(persistedCastContext?.spellSaveDC))
+      ...(String(persistedCastContext?.spellSaveDC ?? "").trim() && Number.isFinite(Number(persistedCastContext.spellSaveDC))
         ? {
           spellSaveDC: Math.max(
             0,

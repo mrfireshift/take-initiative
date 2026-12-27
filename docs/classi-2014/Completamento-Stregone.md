@@ -51,7 +51,11 @@ L’audit iniziale con `node scripts/audit-class2014.mjs stregone` segnala 35 ve
 | ST3e3 | Completato | Trasmutato per le azioni successive di cinque incantesimi. |
 | ST3e4 | Completato | Trasmutato per le aree persistenti di quattro incantesimi. |
 | ST3e5 | Completato | Trasmutato per Immolazione e Miscela Caustica di Tasha, Elusione al lancio. |
-| ST3e6 e seguenti | Aperto | Lanci in più fasi, casi speciali, altre opzioni e console. |
+| ST3e6 | Completato | Trasmutato per il globo della Sfera Congelante. |
+| ST3e7 | Completato | Trasmutato per Palla di Fuoco Ritardata. |
+| ST3e8 | Completato | Trasmutato per Freccia Folgorante e posizione del bersaglio. |
+| ST3e9 | Completato | Trasmutato per Punizione Incandescente e Punizione Tonante. |
+| ST3f e seguenti | Aperto | Preciso, Intensificato, Celato, Raddoppiato, Mirato, Potenziato e verifica delle console. |
 | ST4 | Aperto | Discendenza Draconica. |
 | ST5 | Aperto | Magia Selvaggia e tabella degli esiti. |
 | ST6 | Aperto | Anima Divina. |
@@ -181,3 +185,27 @@ Immolazione mantiene il nuovo tipo di danno nel TS ripetuto a fine turno. Miscel
 La verifica ha evidenziato anche una differenza tra anteprima e conferma del TS iniziale. Il calcolo dei PF ora considera la caratteristica indicata dal flusso di lancio quando manca nel comando, come fa il pannello. Verificati Immolazione e Intimorire Infernale con il Ladro, sia sul fallimento sia sul successo. Il TS successivo di Immolazione non dimezza il danno sul successo e quindi non attiva Elusione.
 
 [Prove di Elusione](../../test/classFeatureEvasion.test.js) e [promemoria ricorrenti](../../test/sorcererTransmuted.test.js) inclusi nei 1.441 test mirati superati. Riuscite entrambe le build. VTT prima 19/21. Con due TS falliti e tiri da 10 e 8, il Ladro resistente al fuoco scendeva da 18 a 13 e poi a 9 PF. Dopo la correzione 21/21 con il fuoco, da 18 a 16 e poi a 12 PF. Con il freddo 25/25, da 18 a 13 e poi a 5 PF. Nessun costo aggiuntivo al secondo tiro.
+
+## ST3e6 · Trasmutato per la Sfera Congelante
+
+Si sceglie il tipo al lancio immediato o quando si trattiene il globo. Il globo riporta il danno aggiornato in base allo slot e all’elemento scelto. L’esplosione usa lo stesso elemento per le reazioni e per le difese dei bersagli. Annulla ripristina il globo e i PF conservando la spesa iniziale.
+
+[Prove di risoluzione e Annulla](../../test/spellSlotSpendUndo.test.js) incluse nei 1.458 test mirati superati. Riuscite entrambe le build. VTT 25/25 prima e 27/27 dopo. Sullo stesso bersaglio resistente al freddo, il tiro da 10 porta da 18 a 13 PF con il freddo e da 18 a 8 PF con il fuoco. Uno slot di 6° e un punto alla preparazione con Trasmutato, nessuna nuova spesa all’esplosione.
+
+## ST3e7 · Trasmutato per Palla di Fuoco Ritardata
+
+L’elemento rimane associato alla perla mentre accumula dadi. Il riepilogo, il tipo indicato alla detonazione e le resistenze applicate ai PF leggono la stessa scelta. Le istanze precedenti prive di scelta conservano il fuoco.
+
+[Prove di accumulo e detonazione](../../test/delayedBlastFireballWorkflow.test.js) incluse nei 1.470 test mirati superati. Riuscite entrambe le build. VTT 25/25 prima e 27/27 dopo. Sul Ladro resistente al fuoco, un tiro da 10 con TS fallito porta da 18 a 16 PF con il fuoco e da 18 a 13 PF con il freddo. La detonazione non consuma altri punti o slot.
+
+## ST3e8 · Freccia Folgorante
+
+Il colpo e l’esplosione conservano lo stesso elemento, con tiri e difese separati. Anche su un mancato si applica prima il dimezzamento e poi la difesa pertinente. Il cerchio ancorato usa il centro effettivo della pedina anche quando non è allineata alla griglia. Resta attiva la verifica della posizione alla conferma.
+
+[Prove di colpo e area](../../test/lightningArrowDirectHit.test.js) e [geometria](../../test/areaGeometryFixes.test.js) incluse nei 1.552 test mirati superati. Riuscite entrambe le build. VTT prima 23/26 per il disallineamento del centro. Dopo la correzione 26/26 con il fulmine e 28/28 con il fuoco. Con due tiri da 10, due bersagli resistenti al fulmine e il secondo con Elusione, i danni sono 5 e 2 con il fulmine, 10 e 5 con il fuoco. Un solo Annulla ripristina i PF di entrambi.
+
+## ST3e9 · Punizione Incandescente e Punizione Tonante
+
+L’elemento scelto al lancio determina il tipo del danno aggiuntivo al colpo. Per Punizione Incandescente cambia anche quello del d6 a inizio turno. Il tiro salvezza su Forza di Punizione Tonante, la spinta e la condizione Prono restano invariati. Il pannello usa la CD del lancio anche per l’effetto differito. Se la scheda non fornisce la CD, il promemoria evita di indicare zero.
+
+[Prove di Trasmutato](../../test/sorcererTransmuted.test.js) e [CD del promemoria](../../test/spellApplicationPlanCore.test.js) incluse nei 1.608 test mirati superati. Una prova sui testi privati di 41 incantesimi è stata saltata in loro assenza. Riuscite entrambe le build. VTT per Punizione Incandescente 26/26 prima, 29/29 dopo con il freddo e 27/27 con il fuoco e CD 16. Con tiri da 10 e 6 contro resistenza al fuoco, da 18 a 13 e poi 10 PF con il fuoco, da 18 a 8 e poi 2 PF con il freddo. VTT per Punizione Tonante 23/23 prima e 25/25 dopo. Su un bersaglio resistente al tuono, 5 danni con il tuono e 10 con il freddo, Prono in entrambi i casi sul TS fallito.

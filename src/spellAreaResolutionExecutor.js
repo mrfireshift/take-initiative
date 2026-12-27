@@ -1152,6 +1152,7 @@ function castContextFor({ spell, resolution, command, mobileAura, boardToken, pl
       || placement?.preview?.gridOrigin;
     const casterSaveDC = Number(caster?.metadata?.[META_KEY]?.initiativeCard?.spellSaveDC);
     return delayedBlastFireballCastContext({
+      transmutedType: command?.spell?.castContext?.transmutedType,
       slotLevel: command?.spell?.slotLevel,
       position: previewPosition,
       spellSaveDC: command?.spell?.castContext?.spellSaveDC

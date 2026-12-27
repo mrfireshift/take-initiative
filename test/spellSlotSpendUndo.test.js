@@ -585,13 +585,13 @@ test("Symbol: the glyph of Death asks for its damage and halves it on a success;
 // pill in the same History entry.
 const { getSpellOverviewActions } = await import("../src/spellActiveActionCore.js");
 
-async function keepGlobe() {
+async function keepGlobe(transmutedType) {
   await executeSpellApplication({
     spell: getSpellDefinition("freezing-sphere"),
     casterId: CASTER_ID,
     targetIds: [CASTER_ID],
     turns: 1,
-    castContext: { slotLevel: 6, phase: "prepare" },
+    castContext: { slotLevel: 6, phase: "prepare", ...(transmutedType ? { transmutedType } : {}) },
     extraOperations: [slotOperation(5)], // As for Symbol: the harness's mage has no 6th level slot.
   });
   await convergeDeferredEffectsHistory();
@@ -613,7 +613,7 @@ function throwGlobe(globe, { hpValue = "35", outcomes = { [TARGET_ID]: "failed",
       casterId: CASTER_ID,
       slotLevel: 6,
       activeConcentration: { instanceId: globe.instanceId, spellId },
-      castContext: { slotLevel: 6, phase: "resolve" },
+      castContext: { ...globe.castContext, slotLevel: 6, phase: "resolve" },
       targetIds,
       outcomes,
       hpValues: { damage: hpValue },
@@ -649,6 +649,25 @@ test("Sfera congelante: «Trattieni il globo» mette solo la pill sul caster, se
   const resolve = actions.find((action) => action.type === "resolve");
   assert.equal(resolve?.buttonLabel, "Lancia il globo");
   assert.equal(resolve.completesInPanel, true);
+});
+
+test("ST3e6 · il globo conserva il tipo scelto anche dopo Annulla", async () => {
+  await resetScene();
+  const globe = await keepGlobe("fire");
+  assert.equal(globe.castContext.transmutedType, "fire");
+  const [caster] = await sdkStub.scene.items.getItems([CASTER_ID]);
+  const pill = caster.metadata[META_KEY].conditions.instances.find(entry => entry.effectId === "freezing-sphere-globe");
+  assert.match(pill.condition, /10d6 fuoco$/u);
+  const command = throwGlobe(globe);
+  assert.deepEqual(command.hp.damageTypes, ["fire"]);
+  const result = await executeSpellAreaResolution(command, areaRuntime());
+  assert.equal(result.status, "applied");
+  await convergeDeferredEffectsHistory();
+  await undoLast();
+  const [restored] = await sdkStub.scene.items.getItems([CASTER_ID]);
+  const back = restored.metadata[META_KEY][SPELLS_KEY].find(entry => entry.spellId === "freezing-sphere");
+  assert.equal(back.castContext.transmutedType, "fire");
+  assert.deepEqual(throwGlobe(back).hp.damageTypes, ["fire"]);
 });
 
 test("Sfera congelante: il globo lanciato esplode come l'incantesimo, anche su chi lo lancia, e chiude la pill; un Annulla lo rimette in mano", async () => {

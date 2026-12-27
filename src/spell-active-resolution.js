@@ -95,7 +95,7 @@ import {
   spellDamageDefenseText,
   spellDamageDefenseTitle,
   spellDamagePartAfterDefense,
-  spellDamageTypes,
+  spellPanelDamageTypes,
 } from "./spellDamageDefenseCore.js";
 
 const META_KEY = `${ID}/meta`;
@@ -1326,7 +1326,7 @@ function resolvedDamage(outcome, roll, defense, direct = false, item = null) {
 // The type of that damage: the action's, or a smite's own (spellDamageDefenseCore.js), by the spell's id as the executor reads it.
 function popupDamageTypes() {
   return isPreparedResolution()
-    ? spellDamageTypes(preparedSpellDefinition({ spellId: payload?.spellId })?.id)
+    ? spellPanelDamageTypes(preparedSpellDefinition({ spellId: payload?.spellId })?.id, null, preparedGroup()?.castContext?.transmutedType)
     : spellActionDamageTypes(payload?.action);
 }
 

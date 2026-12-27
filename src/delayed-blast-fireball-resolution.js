@@ -1,6 +1,7 @@
 import OBR from "@owlbear-rodeo/sdk";
 import { ID } from "./constants.js";
-import { DELAYED_BLAST_FIREBALL_ID } from "./delayedBlastFireballRules.js";
+import { delayedBlastFireballDamageType } from "./delayedBlastFireballRules.js";
+import { damageTypeLabel } from "./damageTypes.js";
 import {
   executeDelayedBlastFireballTerminalResolution,
   getDelayedBlastFireballTerminalContext,
@@ -20,7 +21,6 @@ import {
   spellDamageDefenseRows,
   spellDamageDefenseText,
   spellDamageDefenseTitle,
-  spellDamageTypes,
 } from "./spellDamageDefenseCore.js";
 
 const params = new URLSearchParams(globalThis.location?.search || "");
@@ -115,7 +115,7 @@ function renderSummary(missing, amount = null) {
 // Under the total: each defense at work and what it does to the number. Whose it is, when there are several creatures. A
 // click ignores it, as in the other popups.
 function renderDamageDefenseChips(ids, itemsById, roll) {
-  const types = spellDamageTypes(DELAYED_BLAST_FIREBALL_ID);
+  const types = [delayedBlastFireballDamageType(context)];
   const chips = ids.flatMap((id) => {
     const item = itemsById.get(id);
     const name = text(item?.name) || id;
@@ -196,7 +196,8 @@ function render() {
   const dice = document.createElement("span");
   dice.className = "dice";
   dice.textContent = `${Math.max(0, Number(context?.currentDice) || 0)}d6`;
-  $("damageLabel").replaceChildren("Fuoco", dice);
+  const type = damageTypeLabel(delayedBlastFireballDamageType(context));
+  $("damageLabel").replaceChildren(type[0].toUpperCase() + type.slice(1), dice);
   $("damageField").hidden = !ids.length;
   $("bulkOutcomes").hidden = !ids.length;
   // Empty until the GM writes the roll; with nobody in the radius there is nothing to write.

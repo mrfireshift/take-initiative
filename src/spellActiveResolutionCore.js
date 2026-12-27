@@ -484,6 +484,10 @@ export function spellActiveResolutionActionForCast(action = null, castContext = 
   return {
     ...resolved,
     damage: { ...resolved.damage, type: label },
+    ...(resolved.id === "lightning-arrow-area" && resolved.directHit?.damage ? {
+      label: "Colpo ed esplosione · "+label,
+      directHit: { ...resolved.directHit, damage: { ...resolved.directHit.damage, type: label } },
+    } : {}),
     ...(resolved.id === "witch-bolt-repeat" ? {label: "Ripeti Dardo stregato · 1d12 "+label} : {}),
     ...(resolved.detail ? {detail: resolved.detail.replace("danni da "+damageTypeLabel(original), "danni da "+label)} : {}),
   };

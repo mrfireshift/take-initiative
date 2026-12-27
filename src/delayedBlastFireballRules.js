@@ -4,6 +4,9 @@
 // module owns the spell-specific shape and the small amount of state that is
 // needed while the pearl is waiting to detonate.
 
+import { damageTypeLabel } from "./damageTypes.js";
+import { castDamageType } from "./metamagicDamage.js";
+
 export const DELAYED_BLAST_FIREBALL_ID = "delayed-blast-fireball";
 export const DELAYED_BLAST_FIREBALL_RULE_ID = `${DELAYED_BLAST_FIREBALL_ID}:cast`;
 // The detonation popup's one height: its list of creatures scrolls inside it.
@@ -69,7 +72,11 @@ export function delayedBlastFireballCurrentDice(value = {}) {
   return baseDice + delayedBlastFireballAccumulatedDice(context?.accumulatedDice);
 }
 
-export function delayedBlastFireballTerminalResolutionDescriptor() {
+export function delayedBlastFireballDamageType(value) {
+  return castDamageType("fire", value?.castContext?.transmutedType ?? value?.transmutedType);
+}
+
+export function delayedBlastFireballTerminalResolutionDescriptor(context) {
   return {
     kind: DELAYED_BLAST_FIREBALL_ID,
     spellId: DELAYED_BLAST_FIREBALL_ID,
@@ -79,7 +86,7 @@ export function delayedBlastFireballTerminalResolutionDescriptor() {
     },
     damage: {
       diceSides: 6,
-      type: "fuoco",
+      type: damageTypeLabel(delayedBlastFireballDamageType(context)),
     },
     accumulation: {
       mode: "turn-end",
@@ -95,7 +102,9 @@ export function delayedBlastFireballCastContext({
   position = null,
   spellSaveDC = null,
   accumulatedDice = 0,
+  transmutedType,
 } = {}) {
+  const type = delayedBlastFireballDamageType({transmutedType});
   const normalizedSlot = delayedBlastFireballSlotLevel(slotLevel);
   const normalizedPosition = point(position);
   const hasDc = spellSaveDC !== null
@@ -110,14 +119,15 @@ export function delayedBlastFireballCastContext({
       ...(normalizedPosition ? { position: normalizedPosition } : {}),
       radiusMeters: DELAYED_BLAST_FIREBALL_RADIUS_METERS,
     },
-    terminalResolution: delayedBlastFireballTerminalResolutionDescriptor(),
+    ...(type === "fire" ? {} : { transmutedType: type }),
+    terminalResolution: delayedBlastFireballTerminalResolutionDescriptor({transmutedType}),
     ...(Number.isFinite(normalizedDc) ? { spellSaveDC: Math.round(normalizedDc) } : {}),
   };
 }
 
 export function delayedBlastFireballSummaryParts(value = {}) {
   const currentDice = delayedBlastFireballCurrentDice(value);
-  return [{ id: "delayed-blast-fireball-damage", label: `${currentDice}d6 fuoco` }];
+  return [{ id: "delayed-blast-fireball-damage", label: `${currentDice}d6 ${damageTypeLabel(delayedBlastFireballDamageType(value))}` }];
 }
 
 export function isDelayedBlastFireball(value) {
@@ -263,6 +273,7 @@ export function buildDelayedBlastFireballTerminalCommand({
     hp: {
       required: false,
       mode: "damage",
+      damageTypes: [delayedBlastFireballDamageType(castContext)],
       amount,
       primaryAmount: null,
       primaryTargetId: "",
@@ -308,7 +319,7 @@ export function normalizeDelayedBlastFireballCastContext(value = {}, fallback = 
       ...clone(state),
     },
     terminalResolution: {
-      ...delayedBlastFireballTerminalResolutionDescriptor(),
+      ...delayedBlastFireballTerminalResolutionDescriptor(source),
       ...(source.terminalResolution && typeof source.terminalResolution === "object"
         ? clone(source.terminalResolution)
         : {}),

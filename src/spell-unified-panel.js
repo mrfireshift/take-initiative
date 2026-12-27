@@ -3065,7 +3065,7 @@ export function bootSpellUnifiedPanel(
       commitState: { state: "idle" },
       feedback: {
         state: "info",
-        message: "Glifo pronto: posiziona la sfera dove si trova.",
+        message: spellId === "freezing-sphere" ? "Posiziona la sfera dove esplode il globo." : "Glifo pronto: posiziona la sfera dove si trova.",
       },
     });
     updateEligibility();
@@ -3853,7 +3853,8 @@ export function bootSpellUnifiedPanel(
     const targets = castDamageTargets();
     if (!targets.length) return [];
     const base = { trigger: "damage", attackerId: state.session?.casterId || "", range: "",
-      damageTypes: spellPanelDamageTypes(state.contract?.spell?.id, state.session?.triggerRuntime, selectedMetamagic()?.transmutedType) };
+      damageTypes: spellPanelDamageTypes(state.contract?.spell?.id, state.session?.triggerRuntime,
+        selectedMetamagic()?.transmutedType ?? state.session?.castContext?.transmutedType) };
     if (!["attack", "attack-and-save"].includes(state.model?.targets?.outcomes?.mode)) {
       return [{ ...base, targetIds: targets.map((target) => target.id), attackRoll: false, critical: false }];
     }
@@ -4150,9 +4151,7 @@ export function bootSpellUnifiedPanel(
     state.revision += 1;
     render();
     const caster = state.casters.find((item) => item.id === state.session.casterId);
-    const spellSaveDC = Number.isInteger(slotSpend.spellSaveDC) ? slotSpend.spellSaveDC : numeric(
-      caster?.metadata?.[`${ID}/meta`]?.initiativeCard?.spellSaveDC,
-    );
+    const spellSaveDC = Number.isInteger(slotSpend.spellSaveDC) ? slotSpend.spellSaveDC : castSaveDC();
     // The readied spell of a creature not on the players' side stays the GM's (decision P10, as Hidden).
     const readiedGmOnly = readiedHold
       && !["pc", "ally"].includes(String(caster?.metadata?.[`${ID}/meta`]?.attitude || "").trim().toLowerCase());

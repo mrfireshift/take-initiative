@@ -14,8 +14,36 @@ const card={characterBuild:[{classId:"stregone",level:5}],classFeaturesConfigure
 const caster=(current=1,initiativeCard=card)=>({id:"a",metadata:{[ID+"/meta"]:{initiativeCard,
   classFeatureState:{resources:{[pool]:{current},[feat]:{current:1}}}}}});
 const offers=(spellId,person=caster(),session={})=>metamagicOffers(person,getSpellDefinition(spellId),{},session);
+test("ST3e9 · Punizioni, tipo del colpo e danno ricorrente, senza alterare le altre meccaniche",async()=>{
+  const { getSpellCastPhasePlan } = await import("../src/spellCastPhaseCore.js");
+  for (const id of ["phb2014-punizione-incandescente","phb2014-punizione-tonante"]) {
+    const spell=getSpellDefinition(id), context={slotLevel:3,transmutedType:"cold"};
+    for (const phase of ["prepare","resolve"]) {
+      const plan=getSpellCastPhasePlan(spell,phase,context);
+      const effect=phase==="prepare" ? plan.effects[0] : plan.resolution;
+      assert.equal(effect.mechanics.damageBonus.type,"freddo");
+      assert.match(effect.label,/d6 freddo/);
+      if(id.endsWith("tonante")) {
+        assert.equal(effect.mechanics.forcedMovement.distanceMeters,3);
+        assert.equal(effect.mechanics.savingThrow.ability,"Forza");
+      } else {
+        assert.equal(effect.mechanics.ongoingDamage.type,"freddo");
+        assert.equal(effect.mechanics.damageBonus.dice,"3d6");
+      }
+    }
+  }
+  const id="phb2014-punizione-incandescente";
+  const [burning]=getSpellEffects(id,"",{phase:"resolve",slotLevel:3,transmutedType:"cold"});
+  assert.equal(burning.saveReminder.damage.type,"freddo");
+  assert.equal(burning.saveReminder.timing,"turn-start");
+  assert.match(burning.saveReminder.label,/1d6 freddo/);
+  assert.match(burning.summaryParts[1].label,/1d6 freddo/);
+  assert.equal(getSpellEffects(id,"",{phase:"resolve"})[0].saveReminder.damage.type,"fuoco");
+  assert.deepEqual(offers("branding-smite"),[]);
+});
+
 test("ST3e · cinque tipi alternativi per un punto, niente duplicati o danni non ammessi",()=>{
-  for(const id of ["xanathar-immolazione","wall-of-fire","wall-of-ice","xanathar-creare-falo","incendiary-cloud","acid-arrow","xanathar-sfera-al-vetriolo","fireball","ray-of-frost","phb2014-raggio-di-infermita","chain-lightning","shatter"]) {
+  for(const id of ["phb2014-punizione-tonante","phb2014-punizione-incandescente","phb2014-freccia-folgorante","delayed-blast-fireball","freezing-sphere","xanathar-immolazione","wall-of-fire","wall-of-ice","xanathar-creare-falo","incendiary-cloud","acid-arrow","xanathar-sfera-al-vetriolo","fireball","ray-of-frost","phb2014-raggio-di-infermita","chain-lightning","shatter"]) {
     const spell=getSpellDefinition(id),[original]=spellDamageTypes(id);
     const options=offers(id);
     assert.equal(options.length,5,id);
@@ -31,6 +59,8 @@ test("ST3e · cinque tipi alternativi per un punto, niente duplicati o danni non
   }
   for(const id of ["heroism","chill-touch","guiding-bolt","magic-missile","disintegrate"]) assert.deepEqual(offers(id),[]);
   assert.deepEqual(offers("fireball",caster(),{triggerRuntime:{}}),[]);
+  assert.equal(offers("freezing-sphere",caster(),{phase:"prepare"}).length,5);
+  assert.deepEqual(offers("freezing-sphere",caster(),{phase:"resolve"}),[]);
   assert.deepEqual(spellPanelDamageTypes("fireball",null,"force"),["fire"]);
 });
 test("ST3e3 · le azioni successive usano il tipo scelto senza un nuovo lancio",()=>{

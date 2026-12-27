@@ -1,4 +1,6 @@
 import spellReferenceRuntime from "./spell-reference-it-runtime.json" with { type: "json" };
+import { damageTypeLabel } from "./damageTypes.js";
+import { castDamageType } from "./metamagicDamage.js";
 import { READIED_ACTION_CONDITION } from "./reactionTrackerCore.js";
 
 const freezeEffect = (effect) => Object.freeze({
@@ -51,15 +53,19 @@ const PHASED_SPELLS = Object.freeze({
     resolvePhaseLabel: "Esplosione del globo",
     preparedExpiry: Object.freeze({ mode: "manual" }),
     preparedRoundLimit: Object.freeze({ rounds: 10 }),
-    prepared: (slot) => freezeEffect({
-      id: "freezing-sphere-globe",
-      label: `Globo di Otiluke / ${10 + Math.max(0, slot - 6)}d6 freddo`,
-      detail: `Il globo è in mano al caster o a chi lo riceve: si lancia entro 12 m (o con una fionda) ed esplode come l'incantesimo, una sfera di 18 m di raggio, TS Costituzione, ${10 + Math.max(0, slot - 6)}d6 freddo, metà se superato. Si può posare senza romperlo; dopo 1 minuto esplode da solo, dove si trova.`,
-      summaryParts: Object.freeze([
-        Object.freeze({ id: "freezing-sphere-globe", label: "Globo trattenuto" }),
-        Object.freeze({ id: "freezing-sphere-globe-damage", label: `${10 + Math.max(0, slot - 6)}d6 freddo` }),
-      ]),
-    }),
+    prepared: (slot, castContext) => {
+      const type = damageTypeLabel(castDamageType("cold", castContext?.transmutedType));
+      const damage = `${10 + Math.max(0, slot - 6)}d6 ${type}`;
+      return freezeEffect({
+        id: "freezing-sphere-globe",
+        label: `Globo di Otiluke / ${damage}`,
+        detail: `Il globo è in mano al caster o a chi lo riceve: si lancia entro 12 m (o con una fionda) ed esplode come l'incantesimo, una sfera di 18 m di raggio, TS Costituzione, ${damage}, metà se superato. Si può posare senza romperlo; dopo 1 minuto esplode da solo, dove si trova.`,
+        summaryParts: Object.freeze([
+          Object.freeze({ id: "freezing-sphere-globe", label: "Globo trattenuto" }),
+          Object.freeze({ id: "freezing-sphere-globe-damage", label: damage }),
+        ]),
+      });
+    },
     resolution: () => null,
   }),
   // Symbol (2014): the cast only traces the glyph, with its effect; the zone and the saves come when it is triggered.
@@ -111,20 +117,23 @@ const PHASED_SPELLS = Object.freeze({
     prepareOnly: true,
     resolveAction: "extend",
     attack: meleeWeaponAttack,
-    prepared: (slot) => freezeEffect({
-      id: "searing-smite-ready",
-      label: `Prossimo colpo / +${slot}d6 fuoco / incendio`,
-      detail: `Il prossimo colpo in mischia infligge ${slot}d6 fuoco extra e incendia il bersaglio.`,
-      summaryParts: Object.freeze([
-        Object.freeze({ id: "searing-smite-trigger", label: "Pross. colpo" }),
-        Object.freeze({ id: "searing-smite-trigger-damage", label: `+${slot}d6 fuoco` }),
-        Object.freeze({ id: "searing-smite-trigger-recurring-damage", label: "1d6 fuoco/inizio turno" }),
-      ]),
-      mechanics: {
-        damageBonus: { dice: `${slot}d6`, type: "fuoco" },
-        ongoingDamage: { dice: "1d6", type: "fuoco", timing: "turn-start" },
-      },
-    }),
+    prepared: (slot, castContext) => {
+      const type = damageTypeLabel(castDamageType("fire", castContext?.transmutedType));
+      return freezeEffect({
+        id: "searing-smite-ready",
+        label: `Prossimo colpo / +${slot}d6 ${type} / incendio`,
+        detail: `Il prossimo colpo in mischia infligge ${slot}d6 ${type} extra e incendia il bersaglio.`,
+        summaryParts: Object.freeze([
+          Object.freeze({ id: "searing-smite-trigger", label: "Pross. colpo" }),
+          Object.freeze({ id: "searing-smite-trigger-damage", label: `+${slot}d6 ${type}` }),
+          Object.freeze({ id: "searing-smite-trigger-recurring-damage", label: `1d6 ${type}/inizio turno` }),
+        ]),
+        mechanics: {
+          damageBonus: { dice: `${slot}d6`, type },
+          ongoingDamage: { dice: "1d6", type, timing: "turn-start" },
+        },
+      });
+    },
   }),
   "branding-smite": Object.freeze({
     prepareOnly: true,
@@ -147,21 +156,24 @@ const PHASED_SPELLS = Object.freeze({
     prepareOnly: true,
     resolveAction: "dismiss",
     attack: meleeWeaponAttack,
-    prepared: () => freezeEffect({
-      id: "thunderous-smite-ready",
-      label: "Prossimo colpo / +2d6 tuono / spinta 3 m / TS o Prono",
-      detail: "Il prossimo colpo in mischia infligge 2d6 tuono extra; il bersaglio può essere spinto di 3 metri e reso Prono.",
-      summaryParts: Object.freeze([
-        Object.freeze({ id: "thunderous-smite-trigger", label: "Pross. colpo" }),
-        Object.freeze({ id: "thunderous-smite-damage", label: "+2d6 tuono" }),
-        Object.freeze({ id: "thunderous-smite-push", label: "Spinta 3 m" }),
-      ]),
-      mechanics: {
-        damageBonus: { dice: "2d6", type: "tuono" },
-        forcedMovement: { distanceMeters: 3, direction: "away" },
-        savingThrow: { ability: "Forza", failureCondition: "Prono" },
-      },
-    }),
+    prepared: (_slot, castContext) => {
+      const type = damageTypeLabel(castDamageType("thunder", castContext?.transmutedType));
+      return freezeEffect({
+        id: "thunderous-smite-ready",
+        label: `Prossimo colpo / +2d6 ${type} / spinta 3 m / TS o Prono`,
+        detail: `Il prossimo colpo in mischia infligge 2d6 ${type} extra. Il bersaglio può essere spinto di 3 metri e reso Prono.`,
+        summaryParts: Object.freeze([
+          Object.freeze({ id: "thunderous-smite-trigger", label: "Pross. colpo" }),
+          Object.freeze({ id: "thunderous-smite-damage", label: `+2d6 ${type}` }),
+          Object.freeze({ id: "thunderous-smite-push", label: "Spinta 3 m" }),
+        ]),
+        mechanics: {
+          damageBonus: { dice: "2d6", type },
+          forcedMovement: { distanceMeters: 3, direction: "away" },
+          savingThrow: { ability: "Forza", failureCondition: "Prono" },
+        },
+      });
+    },
   }),
   "phb2014-raffica-di-spine": Object.freeze({
     resolveAction: "dismiss",
@@ -227,35 +239,41 @@ const PHASED_SPELLS = Object.freeze({
       areaAnchor: "primary-target",
     }),
     excludeResolvedEffects: true,
-    prepared: (slot) => freezeEffect({
-      id: "lightning-arrow-trigger",
-      label: `Prossimo attacco a distanza / ${slot + 1}d8 / area ${slot - 1}d8 fulmine`,
-      detail: `Il prossimo attacco a distanza infligge ${slot + 1}d8 fulmine al bersaglio e ${slot - 1}d8 alle creature vicine.`,
-      summaryParts: Object.freeze([
-        Object.freeze({ id: "lightning-arrow-trigger-attack", label: "Pross. att. distanza" }),
-        Object.freeze({ id: "lightning-arrow-trigger-primary-damage", label: `${slot + 1}d8 fulmine` }),
-        Object.freeze({ id: "lightning-arrow-trigger-area-damage", label: `Area 3 m: ${slot - 1}d8 fulmine` }),
-      ]),
-      mechanics: {
-        damageReplacement: { dice: `${slot + 1}d8`, type: "fulmine" },
-        areaDamage: { dice: `${slot - 1}d8`, type: "fulmine" },
-        savingThrow: { ability: "Destrezza", successDamage: "half" },
-      },
-    }),
-    resolution: (slot) => freezeEffect({
-      id: "lightning-arrow-resolution",
-      label: `Freccia Folgorante / ${slot + 1}d8 + area ${slot - 1}d8 fulmine`,
-      detail: `Risolvi il bersaglio colpito e il TS dell'area da ${slot - 1}d8.`,
-      summaryParts: Object.freeze([
-        Object.freeze({ id: "lightning-arrow-resolution-primary-damage", label: `${slot + 1}d8 fulmine` }),
-        Object.freeze({ id: "lightning-arrow-resolution-area-damage", label: `Area 3 m: ${slot - 1}d8 fulmine` }),
-      ]),
-      mechanics: {
-        damageReplacement: { dice: `${slot + 1}d8`, type: "fulmine" },
-        areaDamage: { dice: `${slot - 1}d8`, type: "fulmine" },
-        savingThrow: { ability: "Destrezza", successDamage: "half" },
-      },
-    }),
+    prepared: (slot, castContext) => {
+      const type = damageTypeLabel(castDamageType("lightning", castContext?.transmutedType));
+      return freezeEffect({
+        id: "lightning-arrow-trigger",
+        label: `Prossimo attacco a distanza / ${slot + 1}d8 / area ${slot - 1}d8 ${type}`,
+        detail: `Il prossimo attacco a distanza infligge ${slot + 1}d8 ${type} al bersaglio e ${slot - 1}d8 alle creature vicine.`,
+        summaryParts: Object.freeze([
+          Object.freeze({ id: "lightning-arrow-trigger-attack", label: "Pross. att. distanza" }),
+          Object.freeze({ id: "lightning-arrow-trigger-primary-damage", label: `${slot + 1}d8 ${type}` }),
+          Object.freeze({ id: "lightning-arrow-trigger-area-damage", label: `Area 3 m: ${slot - 1}d8 ${type}` }),
+        ]),
+        mechanics: {
+          damageReplacement: { dice: `${slot + 1}d8`, type },
+          areaDamage: { dice: `${slot - 1}d8`, type },
+          savingThrow: { ability: "Destrezza", successDamage: "half" },
+        },
+      });
+    },
+    resolution: (slot, castContext) => {
+      const type = damageTypeLabel(castDamageType("lightning", castContext?.transmutedType));
+      return freezeEffect({
+        id: "lightning-arrow-resolution",
+        label: `Freccia Folgorante / ${slot + 1}d8 + area ${slot - 1}d8 ${type}`,
+        detail: `Risolvi il bersaglio colpito e il TS dell'area da ${slot - 1}d8.`,
+        summaryParts: Object.freeze([
+          Object.freeze({ id: "lightning-arrow-resolution-primary-damage", label: `${slot + 1}d8 ${type}` }),
+          Object.freeze({ id: "lightning-arrow-resolution-area-damage", label: `Area 3 m: ${slot - 1}d8 ${type}` }),
+        ]),
+        mechanics: {
+          damageReplacement: { dice: `${slot + 1}d8`, type },
+          areaDamage: { dice: `${slot - 1}d8`, type },
+          savingThrow: { ability: "Destrezza", successDamage: "half" },
+        },
+      });
+    },
   }),
   "phb2014-punizione-accecante": Object.freeze({
     prepareOnly: true,
@@ -521,7 +539,7 @@ export function getSpellCastPhasePlan(spell, requestedPhase = "", castContext = 
       subjectMode: "caster",
       useCatalogAutomation: false,
       attack: rule.attack || null,
-      effects: [rule.prepared(slotLevel(spell, castContext))].filter(Boolean),
+      effects: [rule.prepared(slotLevel(spell, castContext), castContext)].filter(Boolean),
       resolution: null,
       concentrationAction: "replace",
       ...(rule.preparedExpiry ? { preparedExpiry: rule.preparedExpiry } : {}),
@@ -533,8 +551,8 @@ export function getSpellCastPhasePlan(spell, requestedPhase = "", castContext = 
     useCatalogAutomation: true,
     effects: rule.excludeResolvedEffects ? [] : null,
       resolution: typeof rule.resolution === "function"
-        ? rule.resolution(slotLevel(spell, castContext))
-      : rule.prepared(slotLevel(spell, castContext)),
+        ? rule.resolution(slotLevel(spell, castContext), castContext)
+      : rule.prepared(slotLevel(spell, castContext), castContext),
     attack: rule.attack || null,
     concentrationAction: rule.resolveAction,
   };

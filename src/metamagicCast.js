@@ -14,10 +14,11 @@ import { damageTypeLabel } from "./damageDefensesCore.js";
 const TRANSMUTED="stregone-metamagia-incantesimo-trasmutato";
 // Casts with a known damage type throughout the initial and any later damage.
 const TYPED_CASTS = new Set([
-  "acid-arrow", "xanathar-sfera-al-vetriolo", "xanathar-immolazione", "tasha-miscela-caustica-di-tasha",
+  "delayed-blast-fireball", "freezing-sphere", "acid-arrow", "xanathar-sfera-al-vetriolo", "xanathar-immolazione", "tasha-miscela-caustica-di-tasha",
   "wall-of-ice", "wall-of-fire", "incendiary-cloud", "xanathar-creare-falo",
   "heat-metal", "call-lightning", "phb2014-dardo-stregato", "xanathar-minuscole-meteore-di-melf",
-  "xanathar-sfera-della-tempesta",
+  "phb2014-punizione-tonante", "phb2014-punizione-incandescente",
+  "xanathar-sfera-della-tempesta", "phb2014-freccia-folgorante",
   "burning-hands", "chain-lightning", "cone-of-cold", "fire-storm", "fireball", "flame-strike",
   "hellish-rebuke", "ice-storm", "lightning-bolt", "meteor-swarm", "ray-of-frost", "shatter", "thunderwave",
   "xanathar-coltello-di-ghiaccio", "xanathar-morsa-del-gelo", "xanathar-passo-del-tuono", "xanathar-rombo-di-tuono",
