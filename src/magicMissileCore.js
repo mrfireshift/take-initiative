@@ -1,4 +1,5 @@
 import { ID } from "./constants.js";
+import { wardState } from "./wizardWard.js";
 import { componentDamageAfterDefense, damageDefenseFor, damageDefensesForItem, RESISTANCE_VULNERABILITY, withSpellDamageResistance } from "./damageDefensesCore.js";
 
 // Magic Missile (PHB 2014): three darts, one more per slot above 1st; each one hits a creature of the caster's
@@ -95,9 +96,11 @@ export function magicMissileBlockedByShield(item) {
 
 // What protects the target from the darts: its force defense, a resistance to spells (the Aura of Warding) and Shield.
 export function magicMissileTargetGuard(item) {
+  const wardHP=wardState(item)?.current;
   return {
     defense: damageDefenseFor(withSpellDamageResistance(damageDefensesForItem(item, META_KEY), item, META_KEY), "force"),
     shielded: magicMissileBlockedByShield(item),
+    ...(wardHP>0 ? {wardHP} : {}),
   };
 }
 
@@ -105,13 +108,18 @@ export function magicMissileTargetGuard(item) {
 export function magicMissileTargetDamage({ rolls = [], guard = {} } = {}) {
   // A dart still to roll counts 0 in the preview (the cast waits for every damage).
   const darts = (Array.isArray(rolls) ? rolls : []).map((roll) => Math.max(0, Math.floor(Number(roll) || 0)));
-  const dartDamages = darts.map((roll) => (
-    guard?.shielded === true ? 0 : componentDamageAfterDefense(roll, "full", guard?.defense || null)
-  ));
+  let absorbed=0;
+  const dartDamages=darts.map(roll=>{
+    if (guard?.shielded) return 0;
+    const take=Math.min(roll,Math.max(0,(guard?.wardHP || 0)-absorbed));
+    absorbed+=take;
+    return componentDamageAfterDefense(roll-take,"full",guard?.defense || null);
+  });
   return {
     darts: darts.length,
     rolls: darts,
     dartDamages,
+    ...(absorbed ? {absorbed} : {}),
     damage: dartDamages.reduce((sum, damage) => sum + damage, 0),
     defense: guard?.defense || null,
     shielded: guard?.shielded === true,
@@ -146,12 +154,12 @@ export function magicMissileDeathSaveHits({ hp = 0, tempHp = 0, dartDamages = []
   return { hitsAtZero, damageInstance: before > 0 ? dealt : largestAtZero };
 }
 
-export function magicMissileTargetText({ darts = 0, dartDamages = [], shielded = false, defense = null } = {}) {
+export function magicMissileTargetText({ darts = 0, dartDamages = [], shielded = false, defense = null, absorbed = 0 } = {}) {
   if (darts <= 0) return "Nessun dardo";
   const count = `${darts} ${darts === 1 ? "dardo" : "dardi"}`;
   if (shielded) return `${count} · bloccati da Scudo`;
   const tag = defense === "immunity" ? " (immune)" : defense === "resistance" ? " (resistenza)"
     : defense === "vulnerability" ? " (vulnerabilità)" : defense === RESISTANCE_VULNERABILITY ? " (resistenza e vulnerabilità)" : "";
   const sum = dartDamages.reduce((total, damage) => total + damage, 0);
-  return `${count} · ${dartDamages.join(" + ")}${dartDamages.length > 1 ? ` = ${sum}` : ""}${tag}`;
+  return `${count} · ${dartDamages.join(" + ")}${dartDamages.length > 1 ? ` = ${sum}` : ""}${tag}${absorbed ? ` · Interdizione −${absorbed}` : ""}`;
 }

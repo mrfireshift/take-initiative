@@ -131,6 +131,14 @@ Con attacchi, tiri salvezza e collisioni, ciascun bersaglio consuma la propria I
 
 [Attacco](../../test/bossActionExecutionCore.test.js), [soffio](../../test/bossActionGroupCore.test.js), [attacchi multipli](../../test/bossActionTranche9.test.js) e [Scagliare](../../test/shothragothS2.test.js). Superati 2.483 controlli mirati ed entrambe le build. Nel VTT 12 controlli prima e 12 dopo. Con 13 danni taglienti, 5 PF di Interdizione e resistenza, Icekiss portava il bersaglio da 20 a 14 PF. Ora ne restano 16 e la riserva è esaurita. Annulla ripristina i due valori insieme.
 
+## MG4b5 · Dardo Incantato
+
+Scudo blocca i dardi senza consumare l’Interdizione. Altrimenti la protezione assorbe i danni nell’ordine dei dardi assegnati al singolo bersaglio. Solo l’eccedenza di ciascun dardo incontra le difese del Mago. Il pannello indica il totale assorbito nello spazio che già presenta i PF. Un solo Annulla ripristina la riserva e i PF, anche quando nessun dardo supera l’Interdizione.
+
+[Prove di risoluzione e annullamento](../../test/magicMissileIntegration.test.js). Con 5 PF di Interdizione, resistenza alla forza e tre dardi da 4, 3 e 5, il Mago subisce 0, 1 e 2 danni e affronta due prove di concentrazione. Con 14 PF di Interdizione ne restano 2 e i PF temporanei sono intatti.
+
+Superati 1.121 controlli mirati e 19 dopo la rifinitura del riepilogo. Entrambe le build verificate. Nel VTT 12 controlli prima e 13 dopo, compresa la leggibilità del totale su una riga nella finestra di prova.
+
 ## Piano
 
 | Lotto | Consegna e criterio di verifica |
@@ -139,7 +147,7 @@ Con attacchi, tiri salvezza e collisioni, ciascun bersaglio consuma la propria I
 | MG1 | Recupero Arcano verificato nella scheda e nel riposo di gruppo. Il contatore non si spende dalla console Attacchi. |
 | MG2 | Libro e rituali verificati in MG2a, Formule per Trucchetti in MG2b, Maestria e Incantesimi Personali in MG2c, compresi multiclasse, reazioni e riposi. |
 | MG3 | Portento, Portento Superiore e Terzo Occhio verificati in MG3a. Divinazione Esperta verificata in MG3b. |
-| MG4 | Abiurazione Migliorata verificata in MG4a. Creazione, ricarica e riposo verificati in MG4b. Assorbimento nella console Effetti verificato in MG4b2. Attacchi singoli e aree della console Attacchi verificati in MG4b3. Console Boss verificata in MG4b4. Restano incantesimi ed effetti successivi, Interdizione Proiettata e Resistenza agli Incantesimi. Provare assorbimento, eccedenza, alleato, concentrazione e annullamento senza alterare la sincronizzazione dei PF. |
+| MG4 | Abiurazione Migliorata verificata in MG4a. Creazione, ricarica e riposo verificati in MG4b. Assorbimento nella console Effetti verificato in MG4b2. Attacchi singoli e aree della console Attacchi verificati in MG4b3. Console Boss verificata in MG4b4. Dardo Incantato verificato in MG4b5. Restano gli altri incantesimi e gli effetti successivi, Interdizione Proiettata e Resistenza agli Incantesimi. Provare assorbimento, eccedenza, alleato, concentrazione e annullamento senza alterare la sincronizzazione dei PF. |
 | MG5 | Invocazione ed Evocazione. Verificare aree con alleati, danni ripetuti, spostamenti ed evocati. |
 | MG6 | Ammaliamento e Illusione. Verificare bersagli, reazioni e conclusione degli stati. |
 | MG7 | Negromanzia e Trasmutazione. Verificare limiti per turno, creature e portatore della pietra. |

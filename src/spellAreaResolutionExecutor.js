@@ -1,3 +1,5 @@
+import { wardState, wardAdjustment } from "./wizardWard.js";
+import { wardOperations, wardRecords } from "./wizardWardDamage.js";
 import { emissaryReturn } from "./emissaryDamage.js";
 import { creatureKey, emissaryExclusions } from "./redemptionEmissary.js";
 import OBR from "@owlbear-rodeo/sdk";
@@ -460,7 +462,7 @@ function magicMissileAllocationFor(command) {
   });
 }
 
-function magicMissileHPEntries(command, items, allItems = items) {
+function magicMissileHPEntries(command, items, allItems, wards) {
   const allocation = magicMissileAllocationFor(command);
   return (Array.isArray(items) ? items : [])
     .filter(trackedHP)
@@ -469,6 +471,11 @@ function magicMissileHPEntries(command, items, allItems = items) {
       if (!rolls.length) return null;
       const meta = itemMeta(item);
       const magicMissile = magicMissileTargetDamage({ rolls, guard: magicMissileTargetGuard(item) });
+      if (magicMissile.absorbed) {
+        const ward=wardState(item);
+        const after=ward.current-magicMissile.absorbed;
+        wards.set(item.id,{ward,after,absorbed:magicMissile.absorbed,operation:wardAdjustment(item,ward,after,"absorb")});
+      }
       const change = calculateQuickHPChange({
         mode: QUICK_HP_MODES.DAMAGE,
         value: magicMissile.damage,
@@ -526,11 +533,11 @@ function spellPrimaryHitDefenseRows(hp, primaryHit, item) {
   });
 }
 
-function hpEntries({ command, items, allItems = items, spell, prismaticSprayPlan = null, prevented = [] }) {
+function hpEntries({ command, wards, items, allItems = items, spell, prismaticSprayPlan = null, prevented = [] }) {
   if (spell?.id === PRISMATIC_SPRAY_SPELL_ID && prismaticSprayPlan) {
     return prismaticSprayHPEntries(items, prismaticSprayPlan, command?.hp?.ignoredDefenses, command?.hp?.resistanceBypass, command?.hp?.damageSource);
   }
-  if (spell?.id === MAGIC_MISSILE_SPELL_ID) return magicMissileHPEntries(command, items, allItems);
+  if (spell?.id === MAGIC_MISSILE_SPELL_ID) return magicMissileHPEntries(command, items, allItems, wards);
   const hp = command?.hp || {};
   if (![QUICK_HP_MODES.DAMAGE, QUICK_HP_MODES.HEAL].includes(hp.mode)) return [];
   const amount = Math.max(0, Math.floor(Number(hp.amount) || 0));
@@ -2639,7 +2646,7 @@ async function buildPlan(command, runtime) {
     }] };
   }
   const primary=!!spellCastPrimaryHit(spell.id);
-  const prevented=[], entries=[], hitRetaliations=[];
+  const prevented=[], entries=[], hitRetaliations=[], wards=new Map();
   let foe=null, returnedDamage=0;
   const cast=command;
   // Each attack has its own roll, defenses and on-hit features. The cast and
@@ -2685,7 +2692,7 @@ async function buildPlan(command, runtime) {
       }
     }
     const changes = hpEntries({
-      command,prevented,
+      command,prevented,wards,
       allItems,
       items: strike ? teleportHPItems.filter(item=>item.id===strike.id) : teleportHPItems,
       spell,
@@ -2700,6 +2707,8 @@ async function buildPlan(command, runtime) {
     if (returned?.damage && !returned.manual) returnedDamage+=returned.damage;
   }
   if (cast.outcomes?.attacks) command=cast;
+  effectOperations.push(...wardOperations(wards));
+  effectSubjectIds.push(...wards.keys());
   if (returnedDamage) {
     const meta=itemMeta(caster);
     const prior=entries.find(e=>e.item.id===caster.id);
@@ -3010,6 +3019,7 @@ async function buildPlan(command, runtime) {
     sharedHpPreview,
     effectOperations,
     effectSubjectIds: uniqueIds(effectSubjectIds),
+    ...(wards.size ? {wardDamage:true} : {}),
     spellInstanceId,
     concentrationAction,
     requestedZoneTrigger,
@@ -3052,7 +3062,7 @@ async function buildPlan(command, runtime) {
     prismaticSprayPlan: resolution.prismaticSpray || null,
     // CAP-CLEANSE: what the GM still has to do (Dispel Magic's spells above its limit, a construct Heal leaves).
     zoneResourceSideEffects: zoneResource?.sideEffects || [],
-    reactionRecords: [...reactionHp.records, ...prevented, ...entries.flatMap((entry) => entry.reactionRecords || [])],
+    reactionRecords: [...reactionHp.records, ...prevented, ...wardRecords(wards), ...entries.flatMap((entry) => entry.reactionRecords || [])],
     notes: [
       ...(cleanse?.notes || []),
       ...(stabilize?.notes || []),
@@ -3664,16 +3674,18 @@ export async function executeSpellAreaResolution(
           canonicalCommitted = true;
           if (!runtime.isCurrent(sceneEpoch)) throw new Error("scene-epoch-stale-after-zone-delete");
         }
-        const sharedHp = plan.sharedHpPreview.groups.length > 0;
-        if (!sharedHp) await updateHP(runtime, entries);
-        if (entries.length && !sharedHp) {
+        // The ward and any damage that gets through must pass the same preconditions.
+        const coordinatedHP = plan.sharedHpPreview.groups.length > 0 || plan.wardDamage;
+        if (!coordinatedHP) await updateHP(runtime, entries);
+        if (entries.length && !coordinatedHP) {
           canonicalCommitted = true;
           if (!runtime.isCurrent(sceneEpoch)) throw new Error("scene-epoch-stale-after-hp-commit");
         }
         const operations = [
-          ...(sharedHp && entries.length ? [{ type: "hp:set", updates: entries.map(entry => ({
+          ...(coordinatedHP && entries.length ? [{ type: "hp:set", updates: entries.map(entry => ({
             itemId: entry.item.id, hp: entry.change.afterHP, hpMax: entry.change.hpMax, tempHp: entry.change.afterTempHp,
             hpIntents: sharedHpIntents(entry, command.commandId || runtime.operationId || plan.spellInstanceId),
+            ...(plan.wardDamage ? {expectedHP:entry.change.hp,expectedHPMax:entry.change.hpMax} : {}),
           })) }] : []),
           ...(plan.zeroHPReconcileIds.length ? [{
             type: "condition:reconcile-zero-hp",

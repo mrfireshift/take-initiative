@@ -281,6 +281,38 @@ async function castDarts(darts, { slotLevel = 1, status = "applied" } = {}) {
 const resistant = { initiativeCard: { damageDefenses: { resistances: ["force"] } } };
 const shield = conditions([pill("shield", "Scudo", "shielded", { mechanics: { immunities: ["magic-missile"] } })]);
 
+const wardId="mago-interdizione-arcana-pf";
+const wardedMage=(current,extra={})=>token("mage",18,20,{
+  initiativeCard:{characterBuild:[{classId:"mago",subclassId:"mago-scuola-di-abiurazione",level:9}],
+    abilityModifiers:{int:4},damageDefenses:{resistances:["force"]}},
+  classFeatureState:{resources:{[wardId]:{current,maximum:22}}},...extra,
+});
+const balance=()=>meta("mage").classFeatureState.resources[wardId].current;
+
+test("MG4b5 · Interdizione, resistenza e concentrazione si risolvono dardo per dardo",async()=>{
+  await resetScene([token(CASTER,30,30),wardedMage(5,{
+    [CONCENTRATION_KEY]:{Benedizione:{instanceId:"bless-1",name:"Benedizione",targets:[]}},
+  })]);
+  const result=await castDarts({mage:"4 3 5"});
+  assert.deepEqual([meta("mage").hp,balance()],[15,0]);
+  assert.match(result.notes.join(" "),/0 \+ 1 \+ 2 = 3.*Interdizione.*5/);
+  await new Promise(resolve=>setTimeout(resolve,0));
+  assert.deepEqual(concentrationWarnings.filter(w=>w.notice.targets[0].id==="mage").map(w=>w.damage),[1,2]);
+  await undoLast();
+  assert.deepEqual([meta("mage").hp,balance()],[18,5]);
+});
+
+test("MG4b5 · assorbimento completo senza toccare PF o PF temporanei e Scudo senza spesa",async()=>{
+  await resetScene([token(CASTER,30,30),wardedMage(14,{tempHp:3})]);
+  await castDarts({mage:"4 3 5"});
+  assert.deepEqual([meta("mage").hp,meta("mage").tempHp,balance()],[18,3,2]);
+  await undoLast();
+  assert.equal(balance(),14);
+  await resetScene([token(CASTER,30,30),wardedMage(5,shield),token("orc",20,20)]);
+  await castDarts({mage:"4 3",orc:"5"});
+  assert.deepEqual([meta("mage").hp,balance(),meta("orc").hp],[18,5,15]);
+});
+
 test("each dart its own roll: 2 darts of 4 and 3 on the goblin, one of 5 halved on the orc; one Undo", async () => {
   await resetScene([token(CASTER, 30, 30), token("goblin", 20, 20), token("orc", 20, 20, resistant)]);
   const result = await castDarts({ goblin: "4 3", orc: "5" });

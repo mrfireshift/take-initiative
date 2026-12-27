@@ -850,10 +850,10 @@ function magicMissileDartsView(allocation, selectedTargets = []) {
         canAdd: !full,
         canRemove: values.length > 0,
         total: darts.damage,
-        note: darts.shielded ? "Scudo: nessun danno"
-          : darts.defense === "resistance" ? "Resistenza: metà per dardo"
-            : darts.defense === "immunity" ? "Immune" : darts.defense === "vulnerability" ? "Vulnerabile: doppio"
-              : darts.defense === RESISTANCE_VULNERABILITY ? "Resistenza e vulnerabilità: metà, poi doppio, per dardo" : "",
+        note: [darts.absorbed ? `Interdizione −${darts.absorbed}` : "", darts.shielded ? "Scudo: nessun danno"
+          : darts.defense === "resistance" ? (darts.absorbed ? "Res. forza" : "Resistenza: metà per dardo")
+            : darts.defense === "immunity" ? "Immune" : darts.defense === "vulnerability" ? (darts.absorbed ? "Vuln. forza" : "Vulnerabile: doppio")
+              : darts.defense === RESISTANCE_VULNERABILITY ? (darts.absorbed ? "Res. e vuln." : "Resistenza e vulnerabilità: metà, poi doppio, per dardo") : ""].filter(Boolean).join(" · "),
         hpLabel: change ? `${hp} → ${change.afterHP} PF` : "",
       };
     }),
