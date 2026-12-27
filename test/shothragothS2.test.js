@@ -91,6 +91,24 @@ test("Il Corpo Non Era Qui: DEX 18, force damage, Prono as a standard condition 
   assert.deepEqual(passed.conditions, []);
 });
 
+const protectedWizard=(resistances=[],current=5)=>({
+  initiativeCard:{characterBuild:[{classId:"mago",subclassId:"mago-scuola-di-abiurazione",level:9}],abilityModifiers:{int:4},
+    damageDefenses:{immunities:[],resistances,vulnerabilities:[]}},
+  classFeatureState:{resources:{"mago-interdizione-arcana-pf":{current,maximum:22}}},
+});
+const balances=result=>result.operations.filter(op=>op.type==="class-feature:adjust-resource").map(op=>[op.sourceId,op.adjustment.current]);
+
+test("MG4b4 · Scagliare risolve separatamente le due interdizioni",()=>{
+  const targetItem=creature("dars",60,{...held,...protectedWizard()});
+  const collisionItem=creature("mira",45,protectedWizard(["force"],7));
+  const result=throwIt({targetItem,collisionItem,collisionOutcome:"failed"});
+  assert.deepEqual(balances(result),[["dars",0],["mira",0]]);
+  assert.equal(result.change.afterHP,52);
+  assert.equal(result.causality.throw.collision.requestedDamage,3);
+  assert.equal(result.options.history.payload.damageReactions.length,2);
+  assert.deepEqual(balances(throwIt({targetItem,collisionItem,collisionOutcome:"passed"})),[["dars",0]]);
+});
+
 test("Scagliare: flat force damage, always Prono, the grapple ends; a creature it hits saves DEX 18 for the same roll and Prono", () => {
   const alone = throwIt();
   assert.equal(alone.change.afterHP, 47);

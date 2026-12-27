@@ -413,9 +413,9 @@ export function bootBossActions(documentRef=document, overrides={}) {
   const heavyFor=(id,outcome)=>outcome && outcome!=="miss"
     ?heavyArmorInputs(componentsFor(id),amountsFor(id),{item:targetById(id),metaKey:META_KEY,weapon:heavyWeapon(),ignoredTypes:ignoredFor(id)}):null;
   const defendedAmountsFor=(id,outcome)=>heavyFor(id,outcome)?.inputs || amountsFor(id);
-  function defendedDamage(id,outcome) {
+  function defendedDamage(id,outcome,wards=new Map()) {
     return bossDefendedDamage(componentsFor(id),defendedAmountsFor(id,outcome),outcome,hitDefenses(id),ignoredFor(id),markReadyFor(id),evasionUsedFor(id),
-      id?activeBossDamageReactions().filter(row=>damageReactionAppliesTo(row,id)).map(bossDamageReactionRequest):[]);
+      id?activeBossDamageReactions().filter(row=>damageReactionAppliesTo(row,id)).map(bossDamageReactionRequest):[],targetById(id),wards);
   }
   // Lot R3b-4: a group save with damage (not an attack group): the creatures with a save outcome.
   const groupSaveDamage=()=>draft?.kind==="group-save" && !attackGroup() && draft.action?.execution?.kind==="save-damage";
@@ -507,9 +507,13 @@ export function bootBossActions(documentRef=document, overrides={}) {
   // What this target's defenses did to the damage, beside the same total (defendedDamage).
   function defenseCountsFor(id,outcome) {
     if(outcomeFactor(outcome,id)==="zero") return [];
+    const wards=new Map();
+    defendedDamage(id,outcome,wards);
+    const ward=wards.get(id);
     const heavy=heavyFor(id,outcome);
     return [...(heavy?.reduction?[{type:HEAVY_ARMOR_DEFENSE,reduction:heavy.reduction}]:[]),
-      ...markNonmagicalDefenses(bossDefenseCounts(componentsFor(id),defendedAmountsFor(id,outcome),outcome,hitDefenses(id),ignoredFor(id),markReadyFor(id),evasionUsedFor(id)),targetById(id)?.metadata?.[META_KEY]?.initiativeCard)];
+      ...markNonmagicalDefenses(bossDefenseCounts(componentsFor(id),ward?.inputs??defendedAmountsFor(id,outcome),ward?"hit":outcome,
+        hitDefenses(id),ignoredFor(id),markReadyFor(id),!ward && evasionUsedFor(id)),targetById(id)?.metadata?.[META_KEY]?.initiativeCard)];
   }
   function markBadge(id) {
     if(!draft || !bossTargetMarked(targetById(id),presentation?.profile)) return null;
@@ -1390,11 +1394,14 @@ export function bootBossActions(documentRef=document, overrides={}) {
     renderOrderDamage();
     const total=$("boss-total");
     if(total && ["attack-damage","save-damage"].includes(draft.kind)) {
-      const amount=noDamageOutcome()?0:draft.targetId?defendedDamage(draft.targetId,draft.outcome):bossDamageTotal(bossActionDamageComponents(draft.action),draft.amounts,draft.outcome);
+      const wards=new Map();
+      const amount=noDamageOutcome()?0:draft.targetId?defendedDamage(draft.targetId,draft.outcome,wards):bossDamageTotal(bossActionDamageComponents(draft.action),draft.amounts,draft.outcome);
+      const ward=wards.get(draft.targetId);
       clear(total);total.append(node("strong",String(amount))," danni",noDamageOutcome()?"":draft.outcome==="passed"?" (metà)":draft.outcome==="miss"?" (mancato)":"",hpChangeText(draft.targetId,amount));
+      if(ward)total.append(" · Interdizione −"+ward.absorbed);
       if(draft.action.execution.drain && draft.outcome==="hit" && draft.targetId) {
         const necrotic=bossDefendedDamage(bossActionDamageComponents(draft.action).filter(component=>component.id===draft.action.execution.drain.component),
-          draft.amounts,"hit",hitDefenses(draft.targetId),ignoredFor(draft.targetId));
+          ward?.inputs??draft.amounts,"hit",hitDefenses(draft.targetId),ignoredFor(draft.targetId));
         total.append(` · boss +${necrotic} PF`);
       }
     }
@@ -1717,10 +1724,14 @@ export function bootBossActions(documentRef=document, overrides={}) {
       formula.textContent=draft.distance || !draft.action.execution.distance.step?`${label} ${throwFormula(draft.distance)}`:label;}
     const total=$("boss-total");
     if(total && draft.kind==="throw") {
-      const amount=draft.targetId?bossDefendedDamage([throwComponent()],{[throwComponent().id]:draft.damage},"hit",hitDefenses(draft.targetId),ignoredFor(draft.targetId)):0;
-      clear(total);total.append(node("strong",String(amount))," danni",hpChangeText(draft.targetId,amount),draft.landing==="edge"?" · oltre il bordo":draft.landing==="platform"?" · Prono":"");
+      const wards=new Map();
+      const throwDamage=id=>bossDefendedDamage([throwComponent()],{[throwComponent().id]:draft.damage},"hit",hitDefenses(id),
+        ignoredFor(id),false,false,[],targetById(id),wards);
+      const note=id=>wards.has(id)?" · Interdizione −"+wards.get(id).absorbed:"";
+      const amount=draft.targetId?throwDamage(draft.targetId):0;
+      clear(total);total.append(node("strong",String(amount))," danni",hpChangeText(draft.targetId,amount),draft.landing==="edge"?" · oltre il bordo":draft.landing==="platform"?" · Prono":"",note(draft.targetId));
       const hit=targetById(draft.collisionTargetId);
-      if(hit && draft.collisionOutcome==="failed")total.append(` · ${hit.name || hit.id} −${bossDefendedDamage([throwComponent()],{[throwComponent().id]:draft.damage},"hit",hitDefenses(hit.id),ignoredFor(hit.id))} e Prono`);
+      if(hit && draft.collisionOutcome==="failed")total.append(` · ${hit.name || hit.id} −${throwDamage(hit.id)} e Prono`,note(hit.id));
       else if(hit && draft.collisionOutcome==="passed")total.append(` · ${hit.name || hit.id} illeso`);
     }
     if(draft.kind==="seam" && draft.action.execution.seam.points) {
@@ -1904,7 +1915,7 @@ export function bootBossActions(documentRef=document, overrides={}) {
   const chosenSegments=()=>(Array.isArray(draft?.seamSegments)?draft.seamSegments:seamSegments().map(entry=>entry.index)).filter(index=>seamSegments().some(entry=>entry.index===index));
   const areaDrawn=()=>multiArea()?(draft.areas || []).length===multiArea().count:segmentArea()?!!chosenSegments().length && (draft.areas || []).length===chosenSegments().length:!!draft?.area;
   const immuneTo=id=>!!draft?.action?.execution?.onPassed?.immunity && bossTargetImmune(targetById(id),draft.action);
-  function groupRowDamage(outcome,id) {return outcome ? (id ? defendedDamage(id,outcome) : bossDamageTotal(groupComponents(),draft.amounts,outcome)) : null;}
+  function groupRowDamage(outcome,id,wards) {return outcome ? (id ? defendedDamage(id,outcome,wards) : bossDamageTotal(groupComponents(),draft.amounts,outcome)) : null;}
   function setGroup(ids,{explicit=true}={}) {
     const next=[...new Set(ids)];
     const changed=next.length!==draft.targetIds.length || next.some(id=>!draft.targetIds.includes(id));
@@ -2008,6 +2019,12 @@ export function bootBossActions(documentRef=document, overrides={}) {
       row.appendChild(name);
       if(chips)row.appendChild(chips);
       const damageCell=node("span","","group-damage");
+      const renderDamage=()=>{
+        const wards=new Map();
+        const damage=groupRowDamage(outcome,id,wards);
+        damageCell.textContent=!groupComponents().length || damage===null?"":"−"+damage;
+        damageCell.title=wards.has(id)?"Interdizione Arcana −"+wards.get(id).absorbed+" PF":"";
+      };
       // Typing on the row redraws only its total and these counts: a rebuilt row would lose the caret.
       const renderCounts=()=>{
         const counts=defenseCountsFor(id,outcome);
@@ -2027,13 +2044,13 @@ export function bootBossActions(documentRef=document, overrides={}) {
           input.title=`${capitalize(bossDamageTypeLabel(component.type))} ${component.formula}`;input.setAttribute("aria-label",`Danni ${bossDamageTypeLabel(component.type)} di ${item?.name || id}`);
           input.addEventListener("input",()=>{
             draft.targetAmounts={...draft.targetAmounts,[id]:{...(draft.targetAmounts?.[id] || {}),[component.id]:input.value}};
-            lockDraft();damageCell.textContent="−"+groupRowDamage("hit",id);renderCounts();renderGroupState();persistDraft();
+            lockDraft();renderDamage();renderCounts();renderGroupState();persistDraft();
           });
           typed.appendChild(input);
         }
         const curse=orderCurse(id);
         if(curse) typed.appendChild(orderInput(id,curse,()=>{
-          damageCell.textContent="−"+groupRowDamage("hit",id);renderCounts();renderGroupState();
+          renderDamage();renderCounts();renderGroupState();
         }));
         details.appendChild(typed);
       }
@@ -2044,8 +2061,7 @@ export function bootBossActions(documentRef=document, overrides={}) {
         choice.addEventListener("click",()=>setGroupOutcome([id],value));seg.appendChild(choice);
       }
       row.appendChild(seg);
-      const damage=groupRowDamage(outcome,id);
-      damageCell.textContent=!groupComponents().length || damage===null?"":"−"+damage;
+      renderDamage();
       row.appendChild(damageCell);
       const immunity=draft.action.execution.onPassed?.immunity;
       // An effect pill (Soul-Numbing Cold) shows a short tag; its parts are in the tooltip.

@@ -1,4 +1,4 @@
-import { wardedDamage } from "./wizardWardDamage.js";
+import { wardedDamage, wardOperations, wardRecords } from "./wizardWardDamage.js";
 import { majestyAttempt } from "./bardPresence.js";
 import { ID } from "./constants.js";
 import { endSurgeVeil } from "./wildMagicInvisibility.js";
@@ -407,12 +407,14 @@ export function buildBossActionMutation({
   // slashing, before the reactions and the defenses; the GM takes it off with its chip (ignoredDefenses).
   const heavy = !miss ? heavyArmorInputs(components,inputs,{item:targetItem,metaKey:META_KEY,weapon:attack && execution.attack?.type==="weapon",
     ignoredTypes:ignoredDefenses}) : null;
+  const wards = new Map();
   const defendedInputs = heavy?.inputs || inputs;
   const damageComponents = defendedComponents(components,defendedInputs,miss?"zero":factor,targetItem,ignoredDefenses,expectedDefenses,marked,
-    {source:sourceItem,attacker:attack?sourceItem:null,reactions:reactionsOnTarget});
+    {source:sourceItem,attacker:attack?sourceItem:null,reactions:reactionsOnTarget,wards});
   // Why the damage is what it is (lot R3b): one line per reaction, for the History and the combat log.
   const damageReactionRecords = reactionsOnTarget.length
     ? adjustForDamageReactions({components,inputs:defendedInputs,factor,reactions:reactionsOnTarget}).records.map(record=>({id:targetItem.id,...record})) : [];
+  damageReactionRecords.push(...wardRecords(wards));
   const heavyArmorRecord = heavy?.reduction?.amount > 0 ? {name:HEAVY_ARMOR_MASTER_NAME,...heavy.reduction}
     : heavy?.off ? {name:HEAVY_ARMOR_MASTER_NAME,off:true} : null;
   const requestedDamage = guardianDamage(damageReactionRecords,targetItem.id,damageComponents.reduce((sum,c)=>sum+c.amount,0),damageComponents);
@@ -484,7 +486,7 @@ export function buildBossActionMutation({
       ...(drain?.healing.changed?[{itemId:sourceItem.id,hp:drain.healing.afterHP,hpMax:drain.healing.hpMax,tempHp:drain.healing.afterTempHp,
         hpIntent:{mode:"heal",amount:drain.healing.requested,eventId:`${actionInstanceId}:drain`},
         expectedHP:bossMetadataSnapshot(sourceMeta,"hp"),expectedHPMax:bossMetadataSnapshot(sourceMeta,"hpMax")}]:[]),
-    ]}] : []),...conditionOperations,
+    ]}] : []),...wardOperations(wards),...conditionOperations,
     ...graveHit(attack?sourceItem:null,targetItem,META_KEY,recordedOutcome),
     ...(wrath.removals?[{type:"condition:remove-instances",removals:wrath.removals,targetIds:[targetItem.id]}]:[]),
     ...(attack?endSurgeVeil(sourceItem):[]),
@@ -721,7 +723,7 @@ export function buildBossActionGroupMutation({
   const failedConditions = execution.onFailed?.conditions || [];
   const failedMark = execution.onFailed?.mark || null;
   const failedEffect = execution.onFailed?.effect || null;
-  const hpUpdates = [], changes = [], causalTargets = [], conditionOperations = [], groupReactionRecords = [];
+  const hpUpdates = [], changes = [], causalTargets = [], conditionOperations = [], groupReactionRecords = [], wards = new Map();
   const conditionExpiry = (entry) => ({...clone(entry.expiry),...(entry.expiry.actor === "source" ? {actorId:sourceItem.id} : {})});
   const immunityOptions = immunity ? {sourceId:sourceItem.id,sourceName:sourceItem.name || profile.name,parentEffectId:"",type:"automatic",
     effectId:bossImmunityEffectId(action),effectKind:"buff",effectDetail:`Immune a ${immunity.condition} di ${action.name} per 24 ore.`,
@@ -732,7 +734,7 @@ export function buildBossActionGroupMutation({
     const factor = factorFor(target);
     const targetReactions = (Array.isArray(damageReactions) ? damageReactions : []).filter((reaction) => damageReactionAppliesTo(reaction, target.id));
     const damageComponents = defendedComponents(componentsFor(target),inputs,factor,target,ignoredDefenses?.[target.id] || [],
-      expectedDefenses === undefined ? undefined : expectedDefenses?.[target.id] || {},markedIds.includes(target.id),{source:sourceItem,reactions:targetReactions});
+      expectedDefenses === undefined ? undefined : expectedDefenses?.[target.id] || {},markedIds.includes(target.id),{source:sourceItem,reactions:targetReactions,wards});
     if (targetReactions.length) groupReactionRecords.push(...adjustForDamageReactions({components:componentsFor(target),inputs,factor,reactions:targetReactions})
       .records.map((record)=>({id:target.id,...record})));
     const requestedDamage = guardianDamage(groupReactionRecords,target.id,damageComponents.reduce((sum,component)=>sum+component.amount,0),damageComponents);
@@ -803,9 +805,10 @@ export function buildBossActionGroupMutation({
     instanceIds:Object.fromEntries(immuneNow.map((id) => [id,bossGroupConditionInstanceId(actionInstanceId,"immune",id)])),
     options:{...clone(immunityOptions),...(appliedAt?{appliedAt}:{})},
   });
+  groupReactionRecords.push(...wardRecords(wards));
   const operations = [
     ...(hpUpdates.length ? [{type:"hp:set",updates:hpUpdates}] : []),
-    ...conditionOperations,
+    ...wardOperations(wards),...conditionOperations,
     ...(conditionOperations.length ? [{type:"condition:automate",subjectIds:conditionOperations.flatMap((operation)=>operation.targetIds)}] : []),
   ];
   const chosenIds = causalTargets.map((target) => target.id);
@@ -930,7 +933,7 @@ export function buildBossActionGroupAttackMutation({
   markExpectation(expectedMarkedIds,targets,markedIds);
   const use = buildBossActionUse({profile,action,sourceItem,actionInstanceId,round});
   recordMarkUses(use.runtimeState,markedIds,round);
-  const hpUpdates = [], changes = [], causalTargets = [];
+  const hpUpdates = [], changes = [], causalTargets = [], wards = new Map();
   for (const target of targets) {
     const outcome = outcomes[target.id];
     // Heavy Armor Master (lot F7-3): each target's own −3, on a weapon attack.
@@ -940,7 +943,7 @@ export function buildBossActionGroupAttackMutation({
     const inputs=heavy?.inputs || inputsFor[target.id];
     const damageComponents = defendedComponents(wrath?[...components,wrath.component]:components,
       wrath?{...inputs,[wrath.component.id]:wrath.amount}:inputs,outcome === "miss" ? "zero" : "full",target,
-      ignoredDefenses?.[target.id] || [],expectedDefenses === undefined ? undefined : expectedDefenses?.[target.id] || {},markedIds.includes(target.id),{attacker:sourceItem});
+      ignoredDefenses?.[target.id] || [],expectedDefenses === undefined ? undefined : expectedDefenses?.[target.id] || {},markedIds.includes(target.id),{attacker:sourceItem,wards});
     const requestedDamage = damageComponents.reduce((sum,component)=>sum+component.amount,0);
     const heavyArmorRecord = heavy?.reduction?.amount > 0 ? {name:HEAVY_ARMOR_MASTER_NAME,...heavy.reduction}
       : heavy?.off ? {name:HEAVY_ARMOR_MASTER_NAME,off:true} : null;
@@ -979,6 +982,7 @@ export function buildBossActionGroupAttackMutation({
     changes,causality,manualText:action.manualText || "",
     damageComponents:causalTargets.map((target)=>({targetId:target.id,components:target.damageComponents})),
     operations:[...(hpUpdates.length ? [{type:"hp:set",updates:hpUpdates}] : []),
+      ...wardOperations(wards),
       ...targets.flatMap(target=>graveHit(sourceItem,target,META_KEY,outcomes[target.id])),
       ...Array.from(wrathByTarget,([id,wrath])=>({type:"condition:remove-instances",removals:wrath.removals,targetIds:[id]})),
       ...endSurgeVeil(sourceItem),
@@ -990,6 +994,7 @@ export function buildBossActionGroupAttackMutation({
       sceneMetadataPreconditions:use.sceneMetadataPreconditions,
       history:{kind:"monster-action",label,payload:{causality,
         damageComponents:causalTargets.map((target)=>({targetId:target.id,components:clone(target.damageComponents)})),
+        ...(wards.size?{damageReactions:wardRecords(wards)}:{}),
         manualRemainder:manualSteps.join("\n")}},
     },
   };
@@ -1028,7 +1033,8 @@ export function buildBossThrowMutation({
   if (collisionItem && !["failed", "passed"].includes(collisionOutcome)) throw new Error("Scegli l’esito del TS della creatura colpita.");
   const [component] = execution.damage;
   const inputs = { [component.id]: damageAmount(damage) };
-  const damageComponents = defendedComponents([component], inputs, "full", targetItem, ignoredDefenses, expectedDefenses, false, {source:sourceItem});
+  const wards = new Map();
+  const damageComponents = defendedComponents([component], inputs, "full", targetItem, ignoredDefenses, expectedDefenses, false, {source:sourceItem,wards});
   const requestedDamage = damageComponents.reduce((sum, entry) => sum + entry.amount, 0);
   const targetMeta = targetItem.metadata?.[META_KEY] || {};
   if (!Number.isFinite(targetMeta.hp) || !Number.isFinite(targetMeta.hpMax) || targetMeta.hp < 0 || targetMeta.hpMax < 0)
@@ -1042,7 +1048,7 @@ export function buildBossThrowMutation({
     if (!Number.isFinite(collisionMeta.hp) || !Number.isFinite(collisionMeta.hpMax) || collisionMeta.hp < 0 || collisionMeta.hpMax < 0)
       throw new Error("La creatura colpita non ha PF canonici validi.");
     const failed = collisionOutcome === "failed";
-    const collisionComponents = defendedComponents([component], inputs, failed ? "full" : "zero", collisionItem, collisionIgnoredDefenses, collisionExpectedDefenses, false, {source:sourceItem});
+    const collisionComponents = defendedComponents([component], inputs, failed ? "full" : "zero", collisionItem, collisionIgnoredDefenses, collisionExpectedDefenses, false, {source:sourceItem,wards});
     const collisionDamage = collisionComponents.reduce((sum, entry) => sum + entry.amount, 0);
     collision = { item: collisionItem, meta: collisionMeta, outcome: collisionOutcome, components: collisionComponents, damage: collisionDamage,
       change: calculateQuickHPChange({ value: collisionDamage, hp: collisionMeta.hp, hpMax: collisionMeta.hpMax, tempHp: collisionMeta.tempHp,
@@ -1074,6 +1080,7 @@ export function buildBossThrowMutation({
         hpIntent: { mode: "damage", amount: collision.change.requested, eventId: `${actionInstanceId}:${collisionItem.id}` },
         expectedHP: bossMetadataSnapshot(collision.meta, "hp"), expectedHPMax: bossMetadataSnapshot(collision.meta, "hpMax") }] : []),
     ] }] : []),
+    ...wardOperations(wards),
     ...(released.length ? [{ type: "condition:remove-instances", targetIds: [targetItem.id], removals: released.map((entry) => ({ itemId: targetItem.id, instanceId: entry.id })) }] : []),
     ...(landingCondition ? [{ type: "condition:add", targetIds: [targetItem.id], conditionName: landingCondition.condition,
       instanceIds: { [targetItem.id]: landingCondition.instanceId },
@@ -1110,7 +1117,8 @@ export function buildBossThrowMutation({
       commandId: actionInstanceId, correlationId: actionInstanceId, sourceId: sourceItem.id, targetIds: [targetItem.id, ...(collision ? [collisionItem.id] : [])], kind: "monster-action", label,
       metadataPatches: [...use.metadataPatches, ...(change.changed ? [targetProfileAssert(targetItem)] : []), ...(collision?.change.changed ? [targetProfileAssert(collisionItem)] : [])],
       sceneMetadataPreconditions: use.sceneMetadataPreconditions,
-      history: { kind: "monster-action", label, payload: { causality, damageComponents: clone(damageComponents), manualRemainder } },
+      history: { kind: "monster-action", label, payload: { causality, damageComponents: clone(damageComponents), manualRemainder,
+        ...(wards.size ? {damageReactions:wardRecords(wards)} : {}) } },
     },
   };
 }

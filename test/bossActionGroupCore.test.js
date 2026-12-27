@@ -18,6 +18,23 @@ const build = (overrides = {}) => buildBossActionGroupMutation({ profile, action
   actionInstanceId: "breath-1", round: 1, turnState, manualConfirmed: true,
   areaPlacement: { ruleId: "boss-action-area:cone:60ft", start: { x: 0, y: 0 }, end: { x: 600, y: 0 }, areaTargetIds: ["dars", "mira", "sera"] }, ...overrides });
 
+const protectedWizard=(resistances=[],current=5)=>({
+  initiativeCard:{characterBuild:[{classId:"mago",subclassId:"mago-scuola-di-abiurazione",level:9}],abilityModifiers:{int:4},
+    damageDefenses:{immunities:[],resistances,vulnerabilities:[]}},
+  classFeatureState:{resources:{"mago-interdizione-arcana-pf":{current,maximum:22}}},
+});
+const balances=result=>result.operations.filter(op=>op.type==="class-feature:adjust-resource").map(op=>[op.sourceId,op.adjustment.current]);
+
+test("MG4b4 · soffio, prima il TS per componente e poi le singole interdizioni",()=>{
+  const targetItems=[creature("dars",60),creature("mira",45),creature("sera",38)];
+  Object.assign(targetItems[0].metadata[META],protectedWizard(["cold"]));
+  Object.assign(targetItems[1].metadata[META],protectedWizard([],7));
+  const result=build({targetItems});
+  assert.deepEqual(result.causality.targets.map(t=>t.requestedDamage),[6,0,5]);
+  assert.deepEqual(balances(result),[["dars",0],["mira",2]]);
+  assert.deepEqual(result.options.history.payload.damageReactions.map(r=>r.amount),[5,5]);
+});
+
 test("odd base amounts are halved per component with the shared policy before summing", () => {
   const plan = build();
   const sera = plan.causality.targets.find((target) => target.id === "sera");

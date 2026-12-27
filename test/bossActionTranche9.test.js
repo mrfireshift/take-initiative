@@ -27,6 +27,20 @@ const plan = (overrides = {}) => buildBossActionGroupMutation({
   manualConfirmed: true, areaPlacement: EMANATION(["dars", "mira", "sera"]), ...overrides,
 });
 
+const protectedWizard=(resistances=[],current=5)=>({
+  initiativeCard:{characterBuild:[{classId:"mago",subclassId:"mago-scuola-di-abiurazione",level:9}],abilityModifiers:{int:4},
+    damageDefenses:{immunities:[],resistances,vulnerabilities:[]}},
+  classFeatureState:{resources:{"mago-interdizione-arcana-pf":{current,maximum:22}}},
+});
+const balances=result=>result.operations.filter(op=>op.type==="class-feature:adjust-resource").map(op=>[op.sourceId,op.adjustment.current]);
+
+test("MG4b4 · attacchi multipli, solo il Mago colpito usa la riserva",()=>{
+  const result=plan({targetItems:[creature("dars",60,protectedWizard(["cold"])),creature("mira",45),creature("sera",38,protectedWizard())]});
+  assert.deepEqual(balances(result),[["dars",0]]);
+  assert.equal(result.causality.targets[0].requestedDamage,12);
+  assert.equal(result.options.history.payload.damageReactions[0].id,"dars");
+});
+
 test("CH9i · attacchi multipli con Ira dell’Ordine su un colpito e un mancato",()=>{
   const curse={conditions:{instances:[{id:"curse",active:true,sourceId:"priest",mechanics:{orderSide:"party"},
     effectId:"chierico-dominio-dell-ordine-ira-dell-ordine"}]}};

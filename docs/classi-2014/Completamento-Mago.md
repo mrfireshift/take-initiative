@@ -125,6 +125,12 @@ Il totale indica quanto ha assorbito l’Interdizione. Il dettaglio di una resis
 
 [Prove di attacco e area](../../test/wizardWardAttacks.test.js). Superati 2.444 controlli mirati ed entrambe le build. Nel VTT 10 controlli prima e 10 dopo. Un colpo da 13 taglienti contro 5 PF di Interdizione e resistenza ai taglienti faceva perdere 6 PF al Mago e lasciava la riserva intatta. Ora la riserva scende a zero e il Mago perde 4 PF. Un solo Annulla ripristina entrambi i valori.
 
+## MG4b4 · Interdizione nella console Boss
+
+Con attacchi, tiri salvezza e collisioni, ciascun bersaglio consuma la propria Interdizione dopo l’esito del tiro e prima delle difese personali. Il danno residuo determina anche il recupero dei PF negli attacchi che assorbono vita. La protezione non richiede una reazione del Mago. La console usa lo spazio del totale già presente. Per gli attacchi multipli il dettaglio è sul totale della singola creatura.
+
+[Attacco](../../test/bossActionExecutionCore.test.js), [soffio](../../test/bossActionGroupCore.test.js), [attacchi multipli](../../test/bossActionTranche9.test.js) e [Scagliare](../../test/shothragothS2.test.js). Superati 2.483 controlli mirati ed entrambe le build. Nel VTT 12 controlli prima e 12 dopo. Con 13 danni taglienti, 5 PF di Interdizione e resistenza, Icekiss portava il bersaglio da 20 a 14 PF. Ora ne restano 16 e la riserva è esaurita. Annulla ripristina i due valori insieme.
+
 ## Piano
 
 | Lotto | Consegna e criterio di verifica |
@@ -133,7 +139,7 @@ Il totale indica quanto ha assorbito l’Interdizione. Il dettaglio di una resis
 | MG1 | Recupero Arcano verificato nella scheda e nel riposo di gruppo. Il contatore non si spende dalla console Attacchi. |
 | MG2 | Libro e rituali verificati in MG2a, Formule per Trucchetti in MG2b, Maestria e Incantesimi Personali in MG2c, compresi multiclasse, reazioni e riposi. |
 | MG3 | Portento, Portento Superiore e Terzo Occhio verificati in MG3a. Divinazione Esperta verificata in MG3b. |
-| MG4 | Abiurazione Migliorata verificata in MG4a. Creazione, ricarica e riposo verificati in MG4b. Assorbimento nella console Effetti verificato in MG4b2. Attacchi singoli e aree della console Attacchi verificati in MG4b3. Restano console Boss, incantesimi ed effetti successivi, Interdizione Proiettata e Resistenza agli Incantesimi. Provare assorbimento, eccedenza, alleato, concentrazione e annullamento senza alterare la sincronizzazione dei PF. |
+| MG4 | Abiurazione Migliorata verificata in MG4a. Creazione, ricarica e riposo verificati in MG4b. Assorbimento nella console Effetti verificato in MG4b2. Attacchi singoli e aree della console Attacchi verificati in MG4b3. Console Boss verificata in MG4b4. Restano incantesimi ed effetti successivi, Interdizione Proiettata e Resistenza agli Incantesimi. Provare assorbimento, eccedenza, alleato, concentrazione e annullamento senza alterare la sincronizzazione dei PF. |
 | MG5 | Invocazione ed Evocazione. Verificare aree con alleati, danni ripetuti, spostamenti ed evocati. |
 | MG6 | Ammaliamento e Illusione. Verificare bersagli, reazioni e conclusione degli stati. |
 | MG7 | Negromanzia e Trasmutazione. Verificare limiti per turno, creature e portatore della pietra. |

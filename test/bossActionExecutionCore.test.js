@@ -20,6 +20,26 @@ execution:{kind:"save-damage",save:{ability:"str",dc:15},target:{mode:"single",m
 damage:[{id:"bludgeoning",formula:"2d8",average:9,type:"bludgeoning"},{id:"cold",formula:"2d8",average:9,type:"cold"}],success:"half"} };
 const plan = (overrides={}) => buildBossActionMutation({ profile,action:ice,sourceItem:source(),targetItem:target(),mode:"melee",outcome:"hit",componentAmounts:{slashing:18,cold:7},actionInstanceId:"action-one",...overrides });
 
+const protectedWizard=(resistances=[],current=5)=>({
+  initiativeCard:{characterBuild:[{classId:"mago",subclassId:"mago-scuola-di-abiurazione",level:9}],abilityModifiers:{int:4},
+    damageDefenses:{immunities:[],resistances,vulnerabilities:[]}},
+  classFeatureState:{resources:{"mago-interdizione-arcana-pf":{current,maximum:22}}},
+});
+const balances=result=>result.operations.filter(op=>op.type==="class-feature:adjust-resource").map(op=>[op.sourceId,op.adjustment.current]);
+
+test("MG4b4 · Interdizione prima della resistenza, nessun consumo se mancato",()=>{
+  const item=target();
+  Object.assign(item.metadata[META],protectedWizard(["slashing"]));
+  const result=plan({targetItem:item,componentAmounts:{slashing:13,cold:0}});
+  assert.equal(result.change.afterHP,56);
+  assert.deepEqual(balances(result),[["dars",0]]);
+  assert.equal(result.options.history.payload.damageReactions[0].amount,5);
+  assert.deepEqual(balances(plan({targetItem:item,outcome:"miss",componentAmounts:{}})),[]);
+  const shielded=plan({targetItem:item,componentAmounts:{slashing:2,cold:2}});
+  assert.deepEqual(balances(shielded),[["dars",1]]);
+  assert.ok(!shielded.operations.some(op=>op.type==="hp:set"));
+});
+
 test("ST9h2 · il Bastione riduce un solo totale quando il mostro infligge due tipi di danno",()=>{
   const damageReactions=[{reactionId:"bastion-law",reactorId:"dars",targetId:"dars",amount:9,wardSource:"mage",wardParent:"law"}];
   const p=plan({damageReactions});
