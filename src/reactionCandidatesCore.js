@@ -243,6 +243,11 @@ function protectedTargets(entry, reactor, attacker, targets, distance) {
     return targets.filter(t=>t===reactor || (friendly(reactor,t) && hasEnabledFeature(reactor,[IMPROVED_FLARE]))).slice(0,1);
   }
   if (entry.id==="wrath-of-the-storm" && (!canSeeForDodge(reactor) || !attacker)) return [];
+  if (entry.id==="cosmic-omen") {
+    if (!attacker || !canSeeForDodge(reactor)) return [];
+    return reactor.id===attacker.id || within(distance,reactor,attacker,entry.attackerRangeMeters)===true
+      ? targets : [];
+  }
   if (entry.id==="war-blessing") {
     return attacker && friendly(reactor,attacker) && within(distance,reactor,attacker,entry.attackerRangeMeters)===true
       ? targets.slice(0,1) : [];
@@ -377,12 +382,12 @@ export function reactionCandidates(event, { items = [], state = null, options = 
     && (isPlayerCharacter(item) ? opts.actors.pcs : opts.actors.npcs || movement) && (creatureCanReact(item) || movement && vigilantAvailable(item,state) || event.confirmedDamage?.length));
 
   for (const entry of reactionTriggerEntriesFor(value.trigger)) {
-    if (event.groupAttack && entry.id!=="hawk-spirit") continue;
+    if (event.groupAttack && !["hawk-spirit","cosmic-omen"].includes(entry.id)) continue;
     if (entry.id === "counterspell" && value.spellLevel === 0 && !opts.counterspellCantrips) continue;
     if (["targeted", "hit", "damage", "miss"].includes(value.trigger) && !filtersMatch(entry, value)) continue;
     for (const reactor of reactors) {
       const isFury=entry.id==="raging-storm";
-      if (baseId(reactor.id)===origin && !isFury && entry.id!=="hawk-spirit" && entry.flow!=="trinket") continue;
+      if (baseId(reactor.id)===origin && !isFury && entry.id!=="hawk-spirit" && entry.id!=="cosmic-omen" && entry.flow!=="trinket") continue;
       if (!entry.opportunityAttack && entry.link!=="protected" && !creatureCanReact(reactor)) continue;
       if (entry.flow==="pact" && !event.attackInstanceId) continue;
       const actorKey = reactionActorKey(reactor);

@@ -231,6 +231,9 @@ function __normalizeConditionInstance(value, fallbackId) {
   }
   if (value.magical === true) instance.magical = true;
   if (value.resourceDie) instance.resourceDie = String(value.resourceDie).trim();
+  // The chosen constellation must survive the condition snapshot used by Undo.
+  if (value.effectId==="druido-circolo-delle-stelle-forma-siderale" && ["arciere","calice","drago"].includes(value.choiceId))
+    instance.choiceId=value.choiceId;
   if (value.effectDetail) instance.effectDetail = String(value.effectDetail);
   if (value.theme && typeof value.theme === "object") {
     instance.theme = { ...value.theme };

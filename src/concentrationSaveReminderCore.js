@@ -1,3 +1,4 @@
+import { dragonConcentration } from "./druidStars.js";
 import { preySaveNote } from "./rangerSlayerDefense.js";
 import { tokenPortraitUrl } from "./tokenPortraitCore.js";
 import { companionSave } from "./rangerCompanion.js";
@@ -201,7 +202,7 @@ export function concentrationSaveWarningsForItems({
       attitude: meta.attitude || "neutral",
       eventId,
       causeHistoryEntryId,
-      saveHint,
+      saveHint:dragonConcentration(item,saveHint),
     });
     if (warning) warnings.push(warning);
   }

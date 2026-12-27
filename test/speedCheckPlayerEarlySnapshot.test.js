@@ -27,7 +27,7 @@ function stub(path, namedExports) {
 }
 stub("../src/initiativeCards.js", { getInitiativeCard: () => ({}), loadInitiativeCard: async () => ({}) });
 stub("../src/classFeatureCatalog.js", { getEnabledClassFeatures: () => [] });
-stub("../src/classFeatureCore.js", { classFeaturePassiveMovementMechanics: () => null });
+stub("../src/classFeatureCore.js", { classFeaturePassiveMovementMechanics: () => null, activeClassFeatureInstances: () => [] });
 stub("../src/conditions.js", { getConditionInstances: () => [] });
 stub("../src/sceneItemEvents.js", {
   readSceneItemsSnapshot: () => ({ items: [], complete: true, sceneEpoch: 0 }),

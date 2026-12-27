@@ -82,7 +82,7 @@ stub("../src/initiativeCards.js", {
 });
 // A card may name its features for a test (Mobile, lot F2-1 of docs/STUDIO_TALENTI.md); none by default.
 stub("../src/classFeatureCatalog.js", { getEnabledClassFeatures: (card) => card?.diagnosticFeatures || [] });
-stub("../src/classFeatureCore.js", { classFeaturePassiveMovementMechanics: () => null });
+stub("../src/classFeatureCore.js", { classFeaturePassiveMovementMechanics: () => null, activeClassFeatureInstances: () => [] });
 stub("../src/conditions.js", { getConditionInstances: (conditions) => conditions?.instances || [] });
 stub("../src/sceneItemEvents.js", {
   readSceneItemsSnapshot: () => ({ items: clone(env.items), complete: true, sceneEpoch: env.epoch }),

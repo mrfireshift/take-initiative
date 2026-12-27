@@ -70,10 +70,10 @@ Il catalogo iniziale comprende 56 voci. Il PHB ne conta 27, otto di classe, quat
 | DR8c | Completato | Forma Siderale, attivazione, durata e interruzioni. |
 | DR8d | Completato | Arciere, attacco e azione bonus. |
 | DR8e | Completato | Calice dopo un incantesimo di cura con slot. |
-| DR8f | Aperto | Drago, concentrazione e volo. |
-| DR8g | Aperto | Profezia Cosmica e reazione. |
-| DR8h | Aperto | Costellazioni Scintillanti e cambio a inizio turno. |
-| DR8i | Aperto | Manto di Stelle e resistenze fisiche. |
+| DR8f | Completato | Drago, concentrazione e volo. |
+| DR8g | Completato | Profezia Cosmica e reazione. |
+| DR8h | Completato | Costellazioni Scintillanti e cambio a inizio turno. |
+| DR8i | Completato | Manto di Stelle e resistenze fisiche. |
 | DR9 | Aperto | Fiamma. |
 | DR10 | Aperto | Verifica finale, multiclasse, importazione e registro dei dubbi. |
 
@@ -370,3 +370,27 @@ La freccia compare tra gli attacchi solo con la costellazione corretta. Usa Sagg
 Se il lancio spende uno slot e ripristina PF, la finestra chiede un solo beneficiario entro 9 m dal druido e il risultato del tiro fisico. Aggiunge Saggezza quando disponibile e rispetta i PF massimi. È possibile proseguire con il solo incantesimo. Una scelta annullata o scaduta ferma l’intera operazione. I recuperi dei turni successivi non attivano il Calice.
 
 [Prove del Calice](../../test/druidChalice.test.js) e regressioni, 782 test mirati e 30 di [integrazione](../../test/tempHpIntegration.test.js) con Rigenerazione. Entrambe le build riuscite. Nel VTT 16/16 prima e 17/17 dopo. Parola Guaritrice ha curato Clara di 11 PF e il Calice ha curato Alessia di 10. Bruno è rimasto a 5. Un solo Annulla ha ripristinato PF e slot. Confrontate le schede del Druido 10 / Mago 10, del Bardo 15 / Guerriero 5 e del Ladro 11 / Mago 9.
+
+## DR8f · Drago
+
+L’avviso di concentrazione per danni o aura ricorda il minimo di 10 sul d20 senza sostituire bonus, CD o decisione del tavolo. Le prove di Intelligenza e Saggezza restano fisiche. Dal 10° livello da druido il profilo di movimento include volo 6 m soltanto mentre è attivo il Drago. La possibilità di fluttuare è indicata nella descrizione.
+
+[Prove del Drago](../../test/druidDragon.test.js) con soglie 2, 9, 10 e 20, annullamento fino all’attivazione e confronto con le altre forme. Aggiornate le simulazioni di movimento per le capacità attive, 1.338 test mirati superati e due build riuscite. Nel VTT 23/23 prima e dopo, compresa la fine della Forma Siderale per perdita dei sensi. Al 20° il Manto produce una seconda voce di cronologia da verificare in DR8i.
+
+## DR8g · Profezia Cosmica
+
+Prima del tiro per colpire, le console del PG e del mostro propongono la reazione per l’attaccante visibile entro 9 m. Negli attacchi di gruppo si sceglie il singolo tiro ancora da fare. Il tavolo verifica la visuale e usa il presagio del riposo lungo e il d6 fisico. Per prove e TS basta la reazione dalla scheda. L’uso e la reazione tornano indietro insieme.
+
+[Prove di Profezia Cosmica](../../test/druidOmen.test.js), soglia al 6°, distanza, bersaglio cambiato, reazione già spesa, riposi e Annulla. Superati 1.929 test mirati e due build. Nel VTT 11/11 prima e 16/16 dopo per il tiro di Bruno contro Clara. Nel gruppo 14/14 e 18/18. Alessia, Druido 6 / Mago 14, consuma un uso su sei e una reazione, senza nuove richieste dopo la scelta.
+
+## DR8h · Costellazioni Scintillanti
+
+Dal 10° livello il selettore indica la costellazione attiva. All’inizio del turno, scegliendone una diversa, compare il cambio gratuito. Si aggiornano soltanto la scelta e il suo effetto. L’azione bonus, la riserva e la scadenza restano invariate. Un nuovo turno, un movimento o un’azione registrati rendono obsoleta la richiesta. Per i movimenti e le azioni al tavolo vale la conferma del giocatore.
+
+[Prove di cambio](../../test/druidConstellation.test.js), 1.484 test mirati superati e due build riuscite. Annulla ripristina la costellazione anche nella condizione. Nel VTT 26/26 controlli prima e 30/30 dopo. Il Druido 10 / Mago 10 passa dal Drago all’Arciere conservando l’identità della forma e l’uso residuo. Il secondo cambio nello stesso turno non è più proposto.
+
+## DR8i · Manto di Stelle
+
+Dal 14° livello le difese leggono direttamente la Forma Siderale e il privilegio abilitato. In scheda basta la descrizione. Non serve una seconda attivazione. Le partite precedenti continuano a riconoscere il Manto già registrato. Il cambio di costellazione non interrompe le resistenze. Il congedo e Annulla le rimuovono insieme alla forma.
+
+[Prove di Manto di Stelle](../../test/druidMantle.test.js), soglie 13, 14 e 20, attacchi magici e danni misti. Superati 1.488 test mirati e due build. Nel VTT 21/21 prima e 23/23 dopo, Druido 14 / Mago 6. Nove danni taglienti sono diventati quattro sia in anteprima sia alla conferma. Nessuna seconda condizione e un solo Annulla anche al 20° livello.

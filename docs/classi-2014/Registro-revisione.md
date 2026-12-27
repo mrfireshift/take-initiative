@@ -21,7 +21,7 @@ Confrontare il catalogo con PHB 2014, Xanathar e Tasha distinguendo opzioni, ver
 | Paladino | [P0–P10](Completamento-Paladino.md) conclusi. Sette giuramenti, 62 voci, 70 concessioni di incantesimi e 140 profili verificati. |
 | Bardo | [BD0–BD10](Completamento-Bardo.md) conclusi. Sette collegi, 49 voci e 140 profili verificati. |
 | Chierico | [CH0–CH10](Completamento-Chierico.md) conclusi. Dodici domini, 82 voci e 240 profili verificati. Variante privata del Santuario verificata a parte. |
-| Druido | [DR0–DR8e](Completamento-Druido.md) conclusi. Luna, Terra, Sogni, Pastore e Spore verificati. Per le Stelle conclusi Carta Celeste, Forma Siderale, Arciere e Calice. Segue il Drago. |
+| Druido | [DR0–DR8i](Completamento-Druido.md) conclusi. Luna, Terra, Sogni, Pastore, Spore e Stelle verificati. Segue il Circolo della Fiamma. |
 | Stregone | Verificare conversioni di slot e varianti di Metamagia al lancio. |
 | Mago | Verificare libro, scuole, Portento e Recupero Arcano. |
 

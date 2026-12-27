@@ -18,7 +18,7 @@ import { hawkSpirit, inSpiritAura } from "./druidSpiritAura.js";
 import { spiritCondition, spiritPoint, spiritGeometry } from "./druidTotem.js";
 import { faithfulTrigger } from "./druidFaithful.js";
 import { lockedTemporaryHpPill } from "./transformationHpCore.js";
-import { STARRY, INFEST, SPREAD, SYMBIOSIS, FAITHFUL_SUMMONS, MIGHTY_SUMMONER, shepherdSummon, HAWK_SPIRIT, SPIRIT_TOTEM, HIDDEN_PATHS, SUMMER_BALM, summerBalmError, WILD_COMPANION, WILD_SHAPE, wildForm } from "./druidOptions.js";
+import { FULL_OF_STARS, COSMIC_OMEN, STARRY, INFEST, SPREAD, SYMBIOSIS, FAITHFUL_SUMMONS, MIGHTY_SUMMONER, shepherdSummon, HAWK_SPIRIT, SPIRIT_TOTEM, HIDDEN_PATHS, SUMMER_BALM, summerBalmError, WILD_COMPANION, WILD_SHAPE, wildForm } from "./druidOptions.js";
 import { rageCastingBlock } from "./barbarianRage.js";
 import { wildCastBlock } from "./druidCasting.js";
 import { theftCastingBlock } from "./spellTheft.js";
@@ -527,6 +527,38 @@ async function readTurnMovement(turnKey) {
     void OBR.broadcast.sendMessage(channel,{type:"request-speed-state",turnKey},{destination:"LOCAL"}).catch(()=>finish(null));
   });
   return snapshot;
+}
+
+export async function changeConstellation(sourceId,instanceId,choiceId,expectedTurn) {
+  const sceneEpoch=currentSceneEpoch();
+  const [{starChangeTurn, constellation},[item],turn]=await Promise.all([
+    import("./druidStars.js"),OBR.scene.items.getItems([sourceId]),currentTurnState()]);
+  if (!expectedTurn || !item || starChangeTurn(item,turn.state,instanceId)!==expectedTurn || astralState(item).blocked)
+    throw new Error("Puoi cambiare costellazione solo a inizio del tuo turno.");
+  const meta=item.metadata[META_KEY],feature=getClassFeatureDefinition(STARRY);
+  const form=constellation(item,turn.round);
+  if (choiceId===form.choiceId || !feature.choiceOptions.some(c=>c.id===choiceId))
+    throw new Error("Scegli una costellazione diversa.");
+  const movement=await readTurnMovement(expectedTurn);
+  if (movement?.available && movement.totalMeters>0) throw new Error("Cambia costellazione a inizio turno, prima di muoverti.");
+  const [next]=classFeatureConditionInstancesForActivation(feature,{...form,choiceId},item.name,meta.initiativeCard.characterBuild);
+  const conditions=conditionInstancesForMeta(meta).map(c=>c.parentEffectId===instanceId && c.effectId===STARRY
+    ? {...c,choiceId,displayLabel:next.displayLabel,effectDetail:next.effectDetail,theme:next.theme} : c);
+  const current=meta[CLASS_FEATURE_STATE_FIELD];
+  const fields={
+    conditions:{mode:"assert",expected:metadataFieldExpectation(meta,"conditions")},
+    initiativeCard:{mode:"assert",expected:metadataFieldExpectation(meta,"initiativeCard")},
+    [CLASS_FEATURE_STATE_FIELD]:{mode:"set",expected:metadataFieldExpectation(meta,CLASS_FEATURE_STATE_FIELD),
+      value:{...current,instances:current.instances.map(i=>i.instanceId===instanceId?{...i,choiceId}:i)}},
+    pcAttackState:{mode:"set",expected:metadataFieldExpectation(meta,"pcAttackState"),
+      value:{...meta.pcAttackState,version:1,starChangeTurn:expectedTurn}},
+  };
+  const label="Cambia costellazione · "+next.displayLabel;
+  requireAppliedEffectsMutation(await runEffectsMutation([
+    {type:"condition:set-instances",instancesByTarget:{[sourceId]:conditions}},
+  ],{kind:"class-feature",sceneEpoch,targetIds:[sourceId],label,metadataPatches:[{id:sourceId,fields}],
+    sceneMetadataPreconditions:["round","current","order"].map(field=>({key:STATE_KEY,field,value:turn.state[field]})),
+    history:{kind:"class-feature",label,payload:{}}}));
 }
 
 async function requireSwapMovement(turnKey) {
@@ -3891,6 +3923,7 @@ export async function activateClassFeature({
   const captureShadow=feature.id===WHISPER_MANTLE && mode==="capture";
   if (captureShadow) feature={...feature,name:"Cattura dell’ombra",activation:{primary:"reazione"},trackingMode:"instant",
     duration:{rounds:null},effectPlan:{kind:"none"},resourceCosts:[{poolId:shadowPool.id,amount:1}]};
+  if (feature.id===FULL_OF_STARS) throw new Error("Manto di Stelle si applica automaticamente in Forma Siderale.");
   if (feature.id===WHISPER_MANTLE && !captureShadow && !shadowCount(sourceItem))
     throw new Error("Non hai un’ombra da usare.");
   if (feature.id===CREATE_ITEM || feature.id===ANIMATE_ITEM) {
@@ -4641,6 +4674,21 @@ export async function activateClassFeature({
       throw new Error("Infestazione annullata.");
     animateCorpse(instancesByTarget[target.id]?.find(i=>i.effectId===INFEST),target,await OBR.scene.items.getItems());
   }
+  if (feature.id===COSMIC_OMEN) {
+    const [{creatureCanReact},{canSeeForDodge}]=await Promise.all([
+      import("./reactionCandidatesCore.js"),import("./tokenSensesCore.js")]);
+    const druid=currentById.get(sourceId);
+    if (!spendReaction || reaction.alreadyUsed || !creatureCanReact(druid))
+      throw new Error("Profezia Cosmica richiede una reazione disponibile.");
+    if (!canSeeForDodge(druid)) throw new Error("Devi poter vedere chi tira.");
+    if (mode==="attack-roll") {
+      const [attacker]=targetIds?.length===1 ? await OBR.scene.items.getItems(targetIds) : [];
+      if (attacker?.layer!=="CHARACTER" || attacker.attachedTo) throw new Error("Seleziona un bersaglio visibile.");
+      const distance=await (await import("./reactionSceneContext.js")).loadReactionSceneGrid();
+      if (attacker.id!==sourceId && (distance(druid,attacker)??Infinity)>9)
+        throw new Error("Profezia Cosmica richiede un bersaglio entro 9 m.");
+    }
+  }
   if (feature.id===WAR_BLESSING) {
     const {creatureCanReact}=await import("./reactionCandidatesCore.js");
     if (!spendReaction || reaction.alreadyUsed || !creatureCanReact(currentById.get(sourceId)))
@@ -5129,6 +5177,8 @@ export async function activateClassFeature({
     for (const childFeatureId of feature.autoActivateFeatureIds) {
       const childId = String(childFeatureId || "").trim();
       if (!childId || !enabledIds.has(childId)) continue;
+      // Full of Stars follows the parent directly in damageDefensesCore. A second mutation would split Undo.
+      if (feature.id===STARRY && childId===FULL_OF_STARS) continue;
       if (childId===EAGLE_SPIRIT && profile.barbarianEquipment==="heavy") continue;
       if (latestState.instances.some((entry) => entry.featureId === childId)) continue;
       const child = getClassFeatureDefinition(childId);

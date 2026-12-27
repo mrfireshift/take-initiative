@@ -4159,11 +4159,11 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     reactionsBusy=true;renderTargetReactions();
     try {
       const {activateClassFeature}=await import("./classFeatureRuntime.js");
-      const blessing=candidate.reactionId==="war-blessing";
-      if (blessing && (!draft || draft.outcome || draft.targetId!==candidate.protectedId || sourceId!==candidate.targetIds[0]))
+      const rollReaction=["war-blessing","cosmic-omen"].includes(candidate.reactionId);
+      if (rollReaction && (!draft || draft.outcome || draft.targetId!==candidate.protectedId || sourceId!==candidate.targetIds[0]))
         throw new Error("Attacco cambiato o esito già noto.");
       await activateClassFeature({sourceId:candidate.reactorId,featureId:candidate.featureId,
-        ...(blessing?{mode:"attack-roll",targetIds:[sourceId]}:{})});
+        ...(rollReaction?{mode:"attack-roll",targetIds:[sourceId]}:{})});
       setStatus(`${candidate.reactorName} · ${candidate.label}: attivata. ${candidate.rule}`,"ok");
     } catch(error) {setStatus(String(error?.message || error),"error");}
     finally {reactionsBusy=false;renderTargetReactions();scheduleRefresh();}

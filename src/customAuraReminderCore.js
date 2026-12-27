@@ -1,3 +1,4 @@
+import { dragonConcentration } from "./druidStars.js";
 import { tokenPortraitUrl } from "./tokenPortraitCore.js";
 import {
   CUSTOM_AURA_META_KEY,
@@ -39,6 +40,7 @@ function concentrationWarningsFromActivations(aura, activations, itemsById) {
         casterName: item.name || "Token",
         concentration: meta[CONCENTRATION_KEY],
         dc: reminder.dc ?? 10,
+        saveHint:dragonConcentration(item),
         cause: aura.name || "Aura",
         portrait: tokenPortraitUrl(item),
         attitude: meta.attitude || "neutral",

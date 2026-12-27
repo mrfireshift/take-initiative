@@ -934,7 +934,7 @@ export function bootBossActions(documentRef=document, overrides={}) {
   let reactionsBusy=false;
   // Avvisi di reazione (lot R1): the draft's events as the reactions under the target read them; a hit is also a damage.
   function bossReactionPromptEvent() {
-    // A group of separate attack rolls. Offer the Hawk only for the rolls still to make.
+    // A group of separate attack rolls. Only offer reactions for the rolls still to make.
     if (view==="resolve" && attackGroup()) {
       const targetIds=draft.targetIds.filter(id=>!draft.outcomes[id]);
       return targetIds.length ? [{trigger:"targeted",attackerId:presentation?.item?.id || sourceId,
@@ -983,11 +983,13 @@ export function bootBossActions(documentRef=document, overrides={}) {
     reactionsBusy=true;renderBossTargetReactions();
     try {
       const {activateClassFeature}=await import("./classFeatureRuntime.js");
-      const blessing=candidate.reactionId==="war-blessing";
-      if (blessing && (!draft || outcomeChoice() || draft.targetId!==candidate.protectedId || sourceId!==candidate.targetIds[0]))
+      const rollReaction=["war-blessing","cosmic-omen"].includes(candidate.reactionId);
+      if (rollReaction && (!draft || sourceId!==candidate.targetIds[0] ||
+          (attackGroup() ? candidate.reactionId!=="cosmic-omen" || !draft.targetIds.includes(candidate.protectedId) || draft.outcomes[candidate.protectedId]
+            : outcomeChoice() || draft.targetId!==candidate.protectedId)))
         throw new Error("Attacco cambiato o esito già noto.");
       await activateClassFeature({sourceId:candidate.reactorId,featureId:candidate.featureId,
-        ...(blessing?{mode:"attack-roll",targetIds:[sourceId]}:{})});
+        ...(rollReaction?{mode:"attack-roll",targetIds:[sourceId]}:{})});
       targets=bossActionTargets(await api.scene.items.getItems(),sourceId);
       setStatus(`${candidate.reactorName} · ${candidate.label}: attivata. ${candidate.rule}`);
     } catch(error) {setStatus(String(error?.message || error));}

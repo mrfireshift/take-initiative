@@ -1,5 +1,6 @@
 // Damage-type defenses stored in the Actor Profile (initiativeCard.damageDefenses).
 // Pure data + arithmetic: no SDK, no metadata writes.
+import { STARRY, FULL_OF_STARS } from "./druidOptions.js";
 import { GRAVE_PATH, graveSide, FORGE_SAINT } from "./clericOptions.js";
 import { PROTECTORS } from "./ancestralGuardian.js";
 import { scaledQuickHPAmount } from "./quickHpCore.js";
@@ -242,8 +243,13 @@ export function withSpellDamageResistance(defenses, item, metaKey) {
 // Active effects (species traits, consumables, buffs) may grant defenses through
 // instance.mechanics.damageDefenses, the same shape as the Actor Profile field; a class feature's pill, from the catalog.
 export function effectDamageDefensesForItem(item, metaKey) {
-  const heavy = item?.metadata?.[metaKey]?.initiativeCard?.barbarianEquipment === "heavy";
-  return mergeDamageDefenses(...activeConditionInstances(item, metaKey)
+  const card=item?.metadata?.[metaKey]?.initiativeCard;
+  const heavy = card?.barbarianEquipment === "heavy";
+  const instances=activeConditionInstances(item, metaKey);
+  // One form, including its passive defenses. Keep reading the separate effect in older saves.
+  const mantle=instances.some(c=>c.type===CLASS_FEATURE_PILL_TYPE && c.effectId===STARRY)
+    ? getEnabledClassFeatures(card).find(f=>f.id===FULL_OF_STARS)?.effectPlan?.damageDefenses : null;
+  return mergeDamageDefenses(mantle,...instances
     .filter(instance => !heavy || instance.type !== CLASS_FEATURE_PILL_TYPE || instance.effectId !== "barbaro-ira")
     .flatMap((instance) => [instance.mechanics?.[DAMAGE_DEFENSES_FIELD], classFeaturePillDamageDefenses(instance)]));
 }

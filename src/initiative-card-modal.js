@@ -157,7 +157,8 @@ import { knackControls, explorerInitiative } from "./classExpertiseControls.js";
 import { defenseAC, fightingStyles, styleOptions } from "./fightingStyle.js";
 import { ANIMAL } from "./revisedBond.js";
 import { animalEditor } from "./revisedBondEditor.js";
-import { syncRangerCompanion } from "./classFeatureRuntime.js";
+import { starChangeTurn } from "./druidStars.js";
+import { changeConstellation, syncRangerCompanion } from "./classFeatureRuntime.js";
 import { UA_AWARE, awarenessPanel } from "./rangerRevisedAwareness.js";
 import { revisedAwarenessReport } from "./classFeatureRuntime.js";
 import { rangerSpellStatus, revisedSpellChange } from "./rangerSpells.js";
@@ -166,7 +167,7 @@ import { soulSpent } from "./clericStrikes.js";
 import { NIGHT_STEPS, BALM, ORDER_DEMAND, orderSave, GRAVE_SOUL, GRAVE_EYES, FORGE_BLESSING, FORGE_SAINT, CORONA, DAWN, WAR_PRIEST, MOVE_COPY, DUPLICITY, NATURE_MASTER, CHARM_NATURE, natureSave, READ_THOUGHTS, thoughtSave, VISIONS, visionFocus, PRESERVE_LIFE, CLERIC_HARNESS, INTERVENTION, automaticIntervention } from "./clericOptions.js";
 import { currentInitiativeTurnKey } from "./turnBoundaryCore.js";
 import { faithfulTrigger } from "./druidFaithful.js";
-import { STARRY, INFEST, SPREAD, FAITHFUL_SUMMONS, GUARDIAN_SPIRIT, UNICORN_SPIRIT, MIGHTY_SUMMONER, SPIRIT_TOTEM, DREAM_WALKER, dreamScrying, HIDDEN_PATHS, NATURAL_RECOVERY, SUMMER_BALM, STAR_MAP, THOUSAND_FORMS, wildForm } from "./druidOptions.js";
+import { FULL_OF_STARS, COSMIC_OMEN, STARRY, INFEST, SPREAD, FAITHFUL_SUMMONS, GUARDIAN_SPIRIT, UNICORN_SPIRIT, MIGHTY_SUMMONER, SPIRIT_TOTEM, DREAM_WALKER, dreamScrying, HIDDEN_PATHS, NATURAL_RECOVERY, SUMMER_BALM, STAR_MAP, THOUSAND_FORMS, wildForm } from "./druidOptions.js";
 import { druidSpellStatus } from "./druidSpells.js";
 import { clericSpellStatus } from "./clericSpells.js";
 import { bardSpellStatus } from "./bardSpells.js";
@@ -3296,6 +3297,11 @@ function forgeControl(feature) {
 }
 
 function buildResourceOnlyControls(feature) {
+  if (feature.id===COSMIC_OMEN) {
+    if (!creatureCanReact(item) || !classFeatureResourceRemaining(feature)) return null;
+    return classFeatureButton("Reazione · Profezia","Conferma il presagio prima del tiro di una creatura visibile entro 9 m.",
+      ()=>activateClassFeature({sourceId:item.id,featureId:feature.id}),"Presagio pari +1d6, dispari −1d6.");
+  }
   if (feature.id===DREAM_WALKER) {
     if (classFeatureResourceRemaining(feature)===0) return null;
     const controls=document.createElement("div");
@@ -5270,6 +5276,19 @@ function renderClassFeatures() {
           const activate = document.createElement("button");
           activate.type = "button";
           const activeInstance = active.find((entry) => entry.featureId === feature.id) || null;
+          if (feature.id===STARRY && activeInstance && choiceControl) {
+            const sourceId=item.id,instanceId=activeInstance.instanceId;
+            choiceControl.value=activeInstance.choiceId;
+            const key=starChangeTurn(item,featureTurn,instanceId);
+            if (key && !astralState(item).blocked) {
+              const change=classFeatureButton("Cambia · inizio turno","Mantieni la durata della Forma Siderale.",
+                ()=>changeConstellation(sourceId,instanceId,choiceControl.value,key),"Costellazione cambiata.");
+              const update=()=>{change.hidden=choiceControl.value===activeInstance.choiceId;};
+              choiceControl.addEventListener("change",update);
+              update();
+              appendFeatureControl(change);
+            }
+          }
           const alreadyActive = Boolean(activeInstance) && feature.id!==BULWARK && feature.id!==TWIST && feature.id!==SPREAD && feature.id!==INFEST && feature.id!==STARRY;
           const canGrantInspiration = adapter === "bardic-inspiration";
           activate.textContent = !runtimeSupport.ready
@@ -5363,7 +5382,7 @@ function renderClassFeatures() {
           const canInspire=feature.id!==BARDIC_INSPIRATION_FEATURE_ID || !inspirationBlocker(item,featureTurn);
           const canPerform=feature.id!==COUNTERCHARM || alreadyActive || !countercharmBlocker(item,featureTurn);
           const canAssume=![UNBREAKABLE,NIGHT_STEPS,SPIRIT_TOTEM,SPREAD].includes(feature.id) || (!astralState(item).blocked && !monkBonusPlan(item,featureTurn,feature.id)?.reason);
-          if (canAssume && canPerform && canInspire && !automaticOath && !revisedNote && (runtimeSupport.ready || (!barbarianExpansionCoverage(feature) && !rangerExpansionCoverage(feature))))
+          if (feature.id!==FULL_OF_STARS && canAssume && canPerform && canInspire && !automaticOath && !revisedNote && (runtimeSupport.ready || (!barbarianExpansionCoverage(feature) && !rangerExpansionCoverage(feature))))
             appendFeatureControl(activate);
           }
         }
@@ -8531,7 +8550,7 @@ function subscribeToSceneStateChanges() {
       (dancingOrderPlan(item,featureTurn)?.next.turnKey!==dancingOrderPlan(item,next)?.next.turnKey ||
         inspirationBlocker(item,featureTurn)!==inspirationBlocker(item,next) ||
         countercharmBlocker(item,featureTurn)!==countercharmBlocker(item,next));
-    const pathChanged=item && profile?.characterBuild?.some(row=>["druido-circolo-dei-sogni","druido-circolo-del-pastore"].includes(row.subclassId)) &&
+    const pathChanged=item && profile?.characterBuild?.some(row=>["druido-circolo-dei-sogni","druido-circolo-del-pastore","druido-circolo-delle-stelle"].includes(row.subclassId)) &&
       currentInitiativeTurnKey(featureTurn)!==currentInitiativeTurnKey(next);
     const readingChanged=item && getClassFeatureState(item).instances.some(i=>i.featureId===READ_THOUGHTS) &&
       canSuggest(item,featureTurn)!==canSuggest(item,next);

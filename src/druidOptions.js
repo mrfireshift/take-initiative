@@ -1,5 +1,8 @@
 export const STARRY="druido-circolo-delle-stelle-forma-siderale";
 export const STAR_ARROW=STARRY+"-arciere";
+export const FULL_OF_STARS="druido-circolo-delle-stelle-manto-di-stelle";
+export const TWINKLING="druido-circolo-delle-stelle-costellazioni-scintillanti";
+export const COSMIC_OMEN="druido-circolo-delle-stelle-profezia-cosmica";
 export const STAR_MAP="druido-circolo-delle-stelle-carta-celeste";
 export const starMapPool={id:STAR_MAP+"-usi",classId:"druido",name:"Carta Celeste",
   capacity:{type:"formula",expression:"bonus_competenza"},refresh:[{event:"riposo_lungo",amount:"massimo"}]};
@@ -98,6 +101,12 @@ export function summerBalmError(card,dice,total) {
 }
 
 export function druidFeature(feature) {
+  if (feature.id===FULL_OF_STARS) return {...feature,missingForExecution:[],
+    description:"Mentre sei in Forma Siderale hai resistenza ai danni contundenti, perforanti e taglienti."};
+  if (feature.id===TWINKLING) return {...feature,description:"All’inizio di ogni tuo turno puoi cambiare la costellazione della Forma Siderale senza spendere azioni. Arciere e Calice usano 2d8 e il Drago ti permette di volare a 6 m e fluttuare."};
+  if (feature.id===COSMIC_OMEN) return {...feature,missingForExecution:[],
+    description:"Al termine di un riposo lungo puoi consultare la Carta Celeste e tirare un dado. Fino al prossimo riposo lungo, prima che una creatura visibile entro 9 m effettui un tiro per colpire, un tiro salvezza o una prova di caratteristica, puoi usare la reazione per aggiungere 1d6 al tiro se il presagio era pari o sottrarre 1d6 se era dispari."};
+  if (feature.id===STARRY+"-drago") return {...feature,description:"Per le prove di Intelligenza e Saggezza e i tiri salvezza su Costituzione per mantenere la concentrazione su un incantesimo, puoi trattare un risultato del d20 inferiore a 10 come 10. Dal 10° livello puoi volare a 6 m e fluttuare."};
   if (feature.id===STARRY+"-calice") return {...feature,description:"Quando lanci con uno slot un incantesimo che ripristina PF, puoi far recuperare a te o a una creatura entro 9 m altri 1d8 PF più il modificatore di Saggezza (2d8 dal 10° livello)."};
   if (feature.id===STAR_ARROW) return {...feature,description:"Quando assumi questa forma e con un’azione bonus nei turni successivi, puoi effettuare un attacco a distanza con incantesimo entro 18 m. Se colpisci infliggi 1d8 danni radiosi più il modificatore di Saggezza (2d8 dal 10° livello)."};
   if (feature.id===STARRY) return {...feature,description:"Con un’azione bonus spendi un uso di Forma Selvatica e scegli una costellazione. Mantieni le tue statistiche ed emani luce intensa entro 3 m e fioca per altri 3 m. Dura 10 minuti o finché la congedi senza azioni, diventi incapacitato, muori o la attivi di nuovo."};
