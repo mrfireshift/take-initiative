@@ -19,7 +19,22 @@ const metamagicText={
   preciso:"Per 1 punto scegli fino a un numero di creature pari al modificatore di Carisma (minimo una). Superano automaticamente il tiro salvezza contro l’incantesimo. Si applicano gli eventuali effetti del successo.",
   raddoppiato:"Se al livello usato l’incantesimo può bersagliare una sola creatura e non ha gittata personale, puoi scegliere una seconda creatura entro gittata. Spendi tanti punti quanti i livelli dell’incantesimo, oppure 1 per un trucchetto.",
 };
+export const ANCESTOR="stregone-discendenza-draconica-antenato-draconico";
+export const AFFINITY="stregone-discendenza-draconica-affinita-elementale";
+// Only the element affects combat. A missing or ambiguous import leaves the choice at the table.
+export const ancestryTypes=Object.freeze({
+  acid:"Acido (nero, rame)",cold:"Freddo (argento, bianco)",fire:"Fuoco (oro, ottone, rosso)",
+  lightning:"Fulmine (blu, bronzo)",poison:"Veleno (verde)",
+});
+export function draconicElement(ids) {
+  const enabled=new Set(ids || []);
+  if (!enabled.has(ANCESTOR)) return "";
+  const matching=Object.keys(ancestryTypes).filter(type=>enabled.has(ANCESTOR+"-"+type));
+  return matching.length===1 ? matching[0] : "";
+}
 export function sorcererFeature(feature) {
+  if (feature.id===ANCESTOR) return {...feature,description:"Il tuo antenato determina il tipo di danno di Affinità Elementale. Conosci il Draconico e raddoppi il bonus di competenza, quando applicabile, nelle prove di Carisma con i draghi."};
+  if (feature.id===AFFINITY) return {...feature,description:"Quando lanci un incantesimo che infligge il tipo di danno del tuo antenato, puoi aggiungere il modificatore di Carisma a un tiro di danno. Puoi anche spendere 1 punto stregoneria per ottenere resistenza a quel tipo per un’ora."};
   if (feature.id==="stregone-metamagia") return {...feature,
     description:"Scegli due opzioni al 3° livello e una in più al 10° e al 17°. Per ogni lancio puoi usare una sola opzione, salvo eccezioni indicate nel testo."};
   if (feature.parentFeatureId!=="stregone-metamagia" || feature.description) return feature;

@@ -77,6 +77,7 @@ import {
   spellSaveDamageFactor,
   spellCastHpFloor,
   withSpellHpFloor,
+  scaledCantripFormula,
   spellCantripDamageHint,
   spellCastDamageParts,
   spellCastDamagePartsHint,
@@ -979,6 +980,7 @@ function normalizeEffectFields(
   spellId = "",
   damageInputVisible = true,
   life=null,
+  characterLevel=null,
 ) {
   const inputs = presentation?.inputs || {};
   const hpValues = session?.hpValues || {};
@@ -1006,7 +1008,9 @@ function normalizeEffectFields(
     const passedFormula = spellSaveDamageFormula(spellId, "passed", session?.slotLevel, session?.variant);
     const failedFormula = spellSaveDamageFormula(spellId, "failed", session?.slotLevel, session?.variant);
     // Mixed outcomes roll the same dice when the save only halves or spares them.
-    const shownFormula = selectedFormula || (!passedFormula || passedFormula === failedFormula ? failedFormula : "");
+    const baseFormula = selectedFormula || (!passedFormula || passedFormula === failedFormula ? failedFormula : "");
+    const scaled = baseFormula && scaledCantripFormula(spellId,characterLevel);
+    const shownFormula = scaled || baseFormula;
     // Two types in one damage: a box for each part, named by its type, with its dice ("Fuoco · 4d6", "Radiosi · 4d6").
     const damageParts = inputs.secondDamage?.visible
       ? spellCastDamageParts(spellId, { slotLevel: session?.slotLevel, choiceValue: session?.variant, transmutedType: session?.castContext?.transmutedType })
@@ -1032,7 +1036,7 @@ function normalizeEffectFields(
         ? `Danno al caster · ${shownFormula} ${hpRelation.damageType}`
         : shownFormula ? `Danno · ${shownFormula}` : damageFormula,
       hint: shownFormula
-        ? spellCantripDamageHint(spellId)
+        ? (scaled ? "" : spellCantripDamageHint(spellId))
         : areaDamage
           ? "Tiro unico dell'esplosione; il fattore dipende dall'esito del TS."
           : passedFormula && failedFormula
@@ -1376,6 +1380,7 @@ export function buildUnifiedPanelViewModel({
     contract?.spell?.id,
     damageInputVisible,
     life,
+    casterCandidate?.characterLevel,
   );
   if (session?.twinAttacks) {
     effectFields.length=0;
@@ -1398,14 +1403,22 @@ export function buildUnifiedPanelViewModel({
   } else if (grave) healingField.label="Cura a 0 PF · "+grave.max;
   // Enhanced Bond affects one physical roll. The entered amount is already
   // the total, so saves, defenses, shared HP and Undo keep the ordinary path.
-  if (casterCandidate?.enhancedBond && !workflow.activeAction && !session?.triggerRuntime && phase.plan?.phase!=="prepare") {
+  const affinity=casterCandidate?.draconicAffinity;
+  if ((casterCandidate?.enhancedBond || affinity) && !workflow.activeAction && !session?.triggerRuntime && phase.plan?.phase!=="prepare") {
     const id=contract?.spell?.id;
     const parts=spellCastDamageParts(id,{slotLevel:session?.slotLevel,choiceValue:session?.variant,transmutedType:session?.castContext?.transmutedType});
-    const field=parts.length ? parts.find(p=>p.type==="fire")?.field :
-      spellPanelDamageTypes(id,null,session?.castContext?.transmutedType).includes("fire") ? "damage" : "";
-    const fire=field && effectFields.find(f=>f.id===field);
-    const roll=fire || (healingField && /\d+d\d+/i.test(healingField.label) ? healingField : null);
-    if (roll) roll.label+=" + 1d8";
+    const damageRoll=type=>{
+      const field=parts.length ? parts.find(p=>p.type===type)?.field :
+        spellPanelDamageTypes(id,null,session?.castContext?.transmutedType).includes(type) ? "damage" : "";
+      return field && effectFields.find(f=>f.id===field);
+    };
+    if (casterCandidate.enhancedBond) {
+      const roll=damageRoll("fire") || (healingField && /\d+d\d+/i.test(healingField.label) ? healingField : null);
+      if (roll) roll.label+=" + 1d8";
+    }
+    // Elemental Affinity is optional on one roll. As with the physical d8, the GM enters the total.
+    const roll=affinity && damageRoll(affinity.type);
+    if (roll) roll.label+=" (+"+affinity.bonus+" CAR)";
   }
   const manualControlsVisible = manualCapability.available === true && effectFields.length > 0;
   const automationVisible = Boolean(

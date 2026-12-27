@@ -37,7 +37,7 @@ import { FEATS, FEATS_FIELD, FEAT_FEATURES, FEAT_RESOURCE_POOLS, FEAT_THEME, fea
   featFeaturesForProfile, sanitizeFeats } from "./featCatalog.js";
 import { SPELL_SLOT_RESOURCE_POOLS } from "./spellSlotCore.js";
 import { LAND_CHOICE, LAND_CIRCLE, landSpellsByLevel } from "./landCircleSpells.js";
-import { optionalSorcererFeatures, sorcererFeature } from "./sorcererOptions.js";
+import { ANCESTOR, ancestryTypes, draconicElement, optionalSorcererFeatures, sorcererFeature } from "./sorcererOptions.js";
 import { druidFeature, optionalDruidFeatures, starMapPool } from "./druidOptions.js";
 import { clericReplacement, optionalClericFeatures, clericHarnessPool, clericFeature, interventionPool, warPriestPool, wrathPool, graveEyesPool, sentinelPool, flarePool } from "./clericOptions.js";
 import { creationFeature, optionalBardFeatures } from "./bardOptions.js";
@@ -70,6 +70,11 @@ export const CLASS_FEATURES = Object.freeze(
   [...catalog.features, ...OPTIONAL_WARLOCK_FEATURES, ...optionalMonkFeatures, ...optionalBarbarianFeatures, optionalAim, ...optionalRangerFeatures, ...optionalPaladinFeatures, ...optionalBardFeatures, ...optionalClericFeatures, ...optionalDruidFeatures, ...optionalSorcererFeatures, ...ironChoices, ...additionalManeuvers, ...optionalFighterFeatures].map(withWarlockRules).map(withMonkRules).map(withFighterRules).map(withRuneRules).map(withPsiRules).map(withBeastRules).map(withWildRules).map(withRogueRules).map(withPrimevalAwareness).map(withCompanionRules).map(withGloomRules).map(withHunterSense).map(withFeyMagic).map(withSwarmRules).map(withDivineSense).map(withPaladinHealth).map(withTurning).map(withAncients).map(withConquest).map(withRedemption).map(withGlory).map(withWatchers).map(withBardSongs).map(swordFeature).map(whisperFeature).map(creationFeature).map(clericFeature).map(druidFeature).map(sorcererFeature).map((feature) => Object.freeze(
     Object.hasOwn(CLASS_FEATURE_ENDS_ON_ATTACK, feature?.id) ? { ...feature, endsOnAttack: CLASS_FEATURE_ENDS_ON_ATTACK[feature.id] } : feature))
 );
+const ancestor=CLASS_FEATURES.find(f=>f.id===ANCESTOR);
+const ancestryChoices=Object.entries(ancestryTypes).map(([element,name])=>Object.freeze({
+  ...ancestor,id:ANCESTOR+"-"+element,name,collection:"opzioni",parentFeatureId:ANCESTOR,
+  optionGroup:ANCESTOR,defaultEnabled:false,
+}));
 export const TECHNIQUES = Object.freeze(techniqueOptions(CLASS_FEATURES).map(Object.freeze));
 export const CLASS_FEATURE_CLASSES = Object.freeze(
   (Array.isArray(catalog.classes) ? catalog.classes : []).map(Object.freeze)
@@ -159,7 +164,7 @@ export const FEAT_OPTION_FEATURES = Object.freeze([...FEAT_OPTIONS_BY_FEAT.value
 // but stay out of CLASS_FEATURES so the class editor and the catalog audits never list them. The feats
 // (featCatalog.js, docs/STUDIO_TALENTI.md) do the same, and so do the options they borrow (lot F9).
 export const CLASS_FEATURE_BY_ID = new Map(
-  [...CLASS_FEATURES, ...TECHNIQUES, ...SPECIES_FEATURES, ...FEAT_FEATURES, ...FEAT_OPTION_FEATURES].map((feature) => [feature.id, feature])
+  [...CLASS_FEATURES, ...TECHNIQUES, ...ancestryChoices, ...SPECIES_FEATURES, ...FEAT_FEATURES, ...FEAT_OPTION_FEATURES].map((feature) => [feature.id, feature])
 );
 
 // The options a feat lets choose (lot F9), for the sheet's menus and the import: { slug, name, minimumLevel, featureId },
@@ -296,7 +301,7 @@ export function classFeatureAvailableForBuild(feature, characterBuild) {
 }
 
 export function getAvailableClassFeatures(characterBuild) {
-  const available=[...CLASS_FEATURES,...TECHNIQUES].filter((feature) =>
+  const available=[...CLASS_FEATURES,...TECHNIQUES,...ancestryChoices].filter((feature) =>
     classFeatureAvailableForBuild(feature, characterBuild)
   ).map(feature => withArcanumLevels(feature, characterBuild));
   return clericReplacement(available);
@@ -313,6 +318,7 @@ export function getEnabledClassFeatures(profile) {
   const seenOptionGroups = new Set();
   const result = [];
   for (const feature of selected) {
+    if (feature.parentFeatureId===ANCESTOR && !draconicElement(enabled)) continue;
     if (feature.parentFeatureId===KNOWLEDGE && !primalSkillIds(profile).includes(feature.id)) continue;
     if (feature.parentFeatureId===TECHNIQUE && !enabled.has(TECHNIQUE)) continue;
     if (feature.optionGroup) {

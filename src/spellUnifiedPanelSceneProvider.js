@@ -58,6 +58,8 @@ import { graveAttack } from "./damageDefensesCore.js";
 import { hasEmissary, emissaryProtects } from "./redemptionEmissary.js";
 import { evasionForItem, featResistanceBypassForItem } from "./damageDefensesCore.js";
 import { DECEIT } from "./rogueOptions.js";
+import { AFFINITY, draconicElement } from "./sorcererOptions.js";
+import { abilityModifier } from "./abilityModifiersCore.js";
 import { getEnabledClassFeatures } from "./classFeatureCatalog.js";
 import { enhancedBondParent, enhancedBondSpirit, spiritStay, hasNatureWard } from "./druidOptions.js";
 import { isLandStride } from "./classFeatureCore.js";
@@ -263,6 +265,14 @@ export async function getActiveConcentration(obr, casterId, spell) {
   return findActiveSpellConcentration(concentrations, spell);
 }
 
+function draconicAffinity(card) {
+  if (!card?.characterBuild?.some(c=>c.subclassId==="stregone-discendenza-draconica" && c.level>=6)) return null;
+  const ids=getEnabledClassFeatures(card).map(f=>f.id);
+  const type=draconicElement(ids);
+  const bonus=abilityModifier(card.abilityModifiers,"cha");
+  return ids.includes(AFFINITY) && type && bonus>0 ? {type,bonus} : null;
+}
+
 function targetCandidate(item, dpi = 150, spirits=[]) {
   const meta = item?.metadata?.[META_KEY] || {};
   const boardToken = spellBoardTokenView(item);
@@ -278,8 +288,10 @@ function targetCandidate(item, dpi = 150, spirits=[]) {
   ].map(text).find(Boolean) || "Token";
   const uaGreater=greaterEnemy(item),uaType=revisedCreatureType(item);
   const preyId=defendedPrey(item),counterId=counterTarget(item);
+  const affinity=draconicAffinity(meta.initiativeCard);
   return {
     key: item.id,
+    ...(affinity?{draconicAffinity:affinity}:{}),
     ...(uaGreater?{uaGreater}:{}),
     ...(uaType?{uaType}:{}),
     ...(hasNatureWard(meta.initiativeCard)?{natureWard:true}:{}),

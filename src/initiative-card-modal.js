@@ -168,7 +168,7 @@ import { NIGHT_STEPS, BALM, ORDER_DEMAND, orderSave, GRAVE_SOUL, GRAVE_EYES, FOR
 import { currentInitiativeTurnKey } from "./turnBoundaryCore.js";
 import { faithfulTrigger } from "./druidFaithful.js";
 import { BLAZING_REVIVAL, revivalParent, CAUTERIZING_FLAMES, FIRE_SPIRIT, FULL_OF_STARS, COSMIC_OMEN, STARRY, INFEST, SPREAD, FAITHFUL_SUMMONS, GUARDIAN_SPIRIT, UNICORN_SPIRIT, MIGHTY_SUMMONER, SPIRIT_TOTEM, DREAM_WALKER, dreamScrying, HIDDEN_PATHS, NATURAL_RECOVERY, SUMMER_BALM, STAR_MAP, THOUSAND_FORMS, wildForm } from "./druidOptions.js";
-import { MAGICAL_GUIDANCE } from "./sorcererOptions.js";
+import { MAGICAL_GUIDANCE, ANCESTOR, AFFINITY, ancestryTypes, draconicElement } from "./sorcererOptions.js";
 import { sorcerySlotOptions } from "./sorcererFont.js";
 import { sorcererSpellStatus } from "./sorcererSpells.js";
 import { druidSpellStatus } from "./druidSpells.js";
@@ -4315,7 +4315,9 @@ function renderClassFeatures() {
         copy.className = "class-feature-copy";
         const name = document.createElement("strong");
         const displayName = classFeatureDisplayNameWithParent(feature);
-        name.textContent = displayName;
+        const element=feature.id===AFFINITY && draconicElement(enabled.map(f=>f.id));
+        const resistance=element && classFeatureChoiceOptions(feature).find(o=>o.id===element)?.label;
+        name.textContent = resistance ? displayName+" · "+resistance : displayName;
         const meta = document.createElement("span");
         meta.className = "class-feature-meta";
         meta.textContent = classFeatureMetaText(feature);
@@ -7426,6 +7428,20 @@ function buildClassFeatureEditor() {
     const meta = document.createElement("small");
     meta.textContent = classFeatureMetaText(feature);
     copy.append(name, meta);
+    if (feature.id===ANCESTOR) {
+      const menu=selectControl([["","Scegli il tipo di danno"],...Object.entries(ancestryTypes)],draconicElement(draftEnabledFeatureIds));
+      menu.setAttribute("aria-label","Danno dell’antenato draconico");
+      menu.style.maxWidth="100%";
+      const sync=()=>{
+        menu.hidden=!checkbox.checked;
+        for (const type of Object.keys(ancestryTypes)) draftEnabledFeatureIds.delete(ANCESTOR+"-"+type);
+        if (checkbox.checked && menu.value) draftEnabledFeatureIds.add(ANCESTOR+"-"+menu.value);
+      };
+      menu.hidden=!checkbox.checked;
+      checkbox.addEventListener("change",sync);
+      menu.addEventListener("change",sync);
+      copy.append(menu);
+    }
     if (feature.id===TECHNIQUE) {
       const current=TECHNIQUES.find(f=>draftEnabledFeatureIds.has(f.id));
       const menu=techniqueMenu(current?.id.slice(TECHNIQUE_PREFIX.length));

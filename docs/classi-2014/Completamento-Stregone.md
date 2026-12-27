@@ -80,7 +80,11 @@ L’audit iniziale con `node scripts/audit-class2014.mjs stregone` segnala 35 ve
 | ST3l5 | Completato | Potenziato sui danni ricorrenti nei promemoria di turno. |
 | ST3l6 | Completato | Potenziato alla detonazione di Palla di Fuoco Ritardata. |
 | ST3l7 | Completato | Rilascio di un incantesimo preparato e danni delle aree differite. |
-| ST4 | Aperto | Discendenza Draconica. |
+| ST4a | Completato | Antenato Draconico e resistenza di Affinità Elementale. |
+| ST4b | Completato | Affinità Elementale nella console degli attacchi. |
+| ST4c | Completato | Affinità sul tiro fisico del pannello Incantesimi. |
+| ST4c2 | Completato | Dadi dei trucchetti calcolati sul livello complessivo. |
+| ST4d e seguenti | Aperto | Resilienza, Ali e Presenza. |
 | ST5 | Aperto | Magia Selvaggia e tabella degli esiti. |
 | ST6 | Aperto | Anima Divina. |
 | ST7 | Aperto | Magia delle Ombre. |
@@ -397,3 +401,25 @@ La perla calcola i bersagli presenti al momento dello scoppio. Se non ci sono be
 Al rilascio, solo Mirato e Potenziato si applicano al tiro fisico del momento. Il controllo comprende l’identificativo della preparazione e lo slot originario. Le scelte di slot e di spesa restano nascoste per un lancio già pagato. Un vecchio pannello non può consumare punti per una nuova preparazione dello stesso incantesimo.
 
 [Integrazione di Palla di Fuoco](../../test/spellReadiedReleaseIntegration.test.js) con preparazione, reazione e un punto. Annulla ripristina la reazione, i PF, il punto e la preparazione. 2.364 test mirati superati. Una prova saltata per assenza dei testi privati. Riuscite entrambe le build. VTT 28/28 prima e 29/29 dopo. Sfera Congelante trattenuta e trasmutata in fuoco resta al 6° e tira 10d6. Clara passa da 18 a 8 PF. Annulla ripristina il globo e il punto di Potenziato. Restano spesi lo slot e il punto per Trasmutato.
+
+## ST4a · Antenato e resistenza
+
+Nel [PHB 2014](https://www.dndbeyond.com/sources/dnd/basic-rules-2014/classes#DraconicBloodline) i dieci antenati corrispondono a cinque tipi di danno. L’editor propone una sola scelta in Antenato Draconico, salvata con le normali opzioni di classe. I cinque valori aiutano a risolvere la stessa capacità e non alterano il censimento. Lingua e prove di Carisma con i draghi restano al tavolo.
+
+Al 6° livello da Stregone la resistenza di Affinità Elementale costa un punto per un’ora e segue il tipo salvato. Una richiesta discordante viene respinta prima della spesa. Le schede senza un tipo univoco mantengono la scelta all’uso. [Prove](../../test/sorcererDraconic.test.js) sui cinque tipi, configurazioni ambigue e cambi di origine. 913 test mirati superati, uno saltato. Entrambe le build riuscite. VTT 16/16 prima e 19/19 dopo. Stregone 6/Mago 14 passato da fuoco a freddo con una sola scelta salvata, resistenza freddo, punti da 4 a 3 e PF invariati. Verificate anche le schede Stregone 19/Warlock 1 senza scelta e Ladro 11/Mago 9.
+
+## ST4b · Un tiro di danno nella console degli attacchi
+
+Come indicato nel [PHB 2014](https://www.dndbeyond.com/sources/dnd/basic-rules-2014/classes#DraconicBloodline), il bonus è facoltativo e vale per un solo tiro di danno del lancio, anche con più raggi o balzi. La console verifica di nuovo tipo e Carisma al momento della registrazione. Il critico non raddoppia il modificatore. Se manca l’antenato la console ammette solo i cinque elementi e la conferma del tipo resta al tavolo.
+
+[Prove](../../test/sorcererAffinityAttacks.test.js) con critico, Fiotto Acido, Globo Cromatico, Raggio Rovente e Dardo di Caos. 1.176 test mirati superati ed entrambe le build riuscite. VTT 13/13 prima e 17/17 dopo. Stregone 8/Mago 12 con antenato di fuoco, Raggio di Gelo escluso e Dardo di Fuoco con tiro 6 e Carisma 3. Da 18 a 9 PF, poi 18 con Annulla. Controllate anche le schede del Chierico e del Ladro/Mago.
+
+## ST4c · Affinità nel pannello Incantesimi
+
+L’indicazione facoltativa accanto alla formula usa il tipo di danno dopo Trasmutato, una sola volta sul tiro pertinente. Come per Legame Migliorato il tavolo inserisce il totale finale, che include l’eventuale bonus. Nessuna seconda somma, nessun campo aggiuntivo. [Prove](../../test/sorcererAffinityPanel.test.js) con più componenti, cure, Trasmutato e Legame Migliorato. 557 test mirati superati ed entrambe le build riuscite. VTT 23/23 prima e 24/24 dopo. Morsa del Gelo trasmutata in fuoco con totale 10 porta Clara da 18 a 8 PF. Tornando a freddo scompare il bonus e la resistenza porta l’anteprima a 13. Annulla ripristina PF e punto. Il controllo visivo ha evidenziato la formula base 1d6 anche al livello complessivo 20, da correggere in ST4c2.
+
+## ST4c2 · Livello del personaggio per i trucchetti
+
+La formula dei trucchetti con danni crescenti nel pannello Incantesimi usa la progressione della console attacchi, sul livello complessivo del lanciatore. Se il livello è ignoto rimane la progressione scritta. Il totale inserito e il calcolo dei PF restano invariati. [Prove delle soglie](../../test/sorcererAffinityPanel.test.js) al 5°, 11° e 17° livello, anche dopo Trasmutato, e del livello mancante.
+
+825 test mirati superati ed entrambe le build riuscite. VTT 24/24 prima e 25/25 dopo. Su Stregone 6/Mago 14 la formula di Morsa del Gelo trasmutata in fuoco passa da 1d6 a 4d6, con lo stesso bonus facoltativo di Carisma. Il tiro totale di 10 produce gli stessi PF in anteprima e alla conferma. Annulla ripristina i PF e il punto.

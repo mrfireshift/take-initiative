@@ -1,3 +1,4 @@
+import { pcAttackCantripTier } from "./pcAttackCantripCatalog.js";
 import { HEAT_METAL_DROP_CHOICE_EFFECT } from "./spellActiveResolutionRules.js";
 import { castDamageType, spellActionDamageTypes, spellDamageAfterDefense } from "./spellDamageDefenseCore.js";
 import { damageTypeLabel } from "./damageDefensesCore.js";
@@ -618,7 +619,13 @@ export function spellCastDamagePartsHint(spellOrId, slotLevel = null, transmuted
   return count ? `Slot superiore: +${count}${extra.die} ${where}, a tua scelta. Scrivili nella casella che scegli.` : "";
 }
 
-// A cantrip's dice grow with the character's level, which the panel does not know: the hint says how.
+// The same tier as the attack console. Without a known caster, keep the printed progression.
+export function scaledCantripFormula(spellOrId, characterLevel) {
+  const definition=SPELL_CAST_DAMAGE_DICE[spellIdOf(spellOrId)];
+  const match=definition?.cantrip && definition.formula.match(/^(\d+)d(\d+)$/iu);
+  if (!match || !Number.isInteger(characterLevel) || characterLevel<1) return "";
+  return Number(match[1])*pcAttackCantripTier(characterLevel)+"d"+match[2];
+}
 export function spellCantripDamageHint(spellOrId) {
   const definition = SPELL_CAST_DAMAGE_DICE[spellIdOf(spellOrId)];
   if (definition?.hint) return definition.hint;

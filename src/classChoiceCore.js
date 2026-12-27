@@ -4,6 +4,7 @@ import { getAvailableClassFeatures, getClassFeatureDefinition } from "./classFea
 import { featChosenOptionIds, featGrantedSpells, ADEPT_ABILITIES } from "./featCatalog.js";
 import { sanitizeCharacterBuild } from "./classFeatureCore.js";
 
+import { ANCESTOR } from "./sorcererOptions.js";
 import { KNOWLEDGE } from "./barbarianOptions.js";
 import { CARVER } from "./runeKnight.js";
 import { SWORD_STYLE } from "./bardSwords.js";
@@ -94,6 +95,7 @@ export function adeptWarnings(entry, profile) {
 
 // Keep historical choices in the profile. Only the cantrip grants a spell.
 export function sheetFeatureOption(feature) {
+  if (feature.parentFeatureId===ANCESTOR) return false;
   const parent=feature.parentFeatureId;
   if (parent===LORE) return !!feature.grantedCantrip;
   return ![SAMURAI_SKILL,CAVALIER_SKILL,KNOWLEDGE].includes(parent);

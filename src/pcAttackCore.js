@@ -34,6 +34,7 @@ import { DREAD, STALKER, dreadMode, dreadDamage } from "./rangerGloom.js";
 import { hunterModes, multiKey, volleyPoint } from "./rangerMultiattack.js";
 import { hunterDefenseOperations } from "./rangerHunterDefense.js";
 import { fungalCriticalGuard, FUNGAL_HIT } from "./druidFungalBody.js";
+import { AFFINITY, ancestryTypes, draconicElement } from "./sorcererOptions.js";
 import { ENHANCED_BOND, enhancedBondParent, STAR_ARROW, wildfireSource, fungalZombie, hasNatureWard, natureWardBlocks } from "./druidOptions.js";
 import { revisedCreatureType, revisedWeaponBonus } from "./rangerRevised.js";
 import { slayerPlan } from "./rangerSlayer.js";
@@ -987,8 +988,8 @@ function riderBlocker(rider, { attack, sourceItem, targetItem, turn, uses, round
   if (requires.firstRound && turn.round !== 1) return "Solo nel primo round del combattimento.";
   if (requires.targetNotActed && !targetItem) return "Scegli il bersaglio.";
   if (requires.targetNotActed && !targetNotActedYet(turnState, targetItem.id)) return "Il bersaglio ha già agito in questo combattimento.";
-  // Casters' riders exist only on cantrips (Agonizing Blast only on Eldritch Blast); the others need a weapon.
-  if (rider.spellOnly && !attack.cantrip) return "Solo per i trucchetti.";
+  // Elemental Affinity also applies to leveled spell attacks, once per cast.
+  if (rider.spellOnly && !attack.cantrip && rider.id!==AFFINITY) return "Solo per i trucchetti.";
   if (rider.potentCleric) {
     const card=sourceItem.metadata?.[META_KEY]?.initiativeCard || {};
     if (clericOrigin(attack,card)===false) return "Solo per i trucchetti da Chierico.";
@@ -1059,6 +1060,23 @@ export function pcAttackRiderOptions({ spellCast = null, favoredFoe = null, acti
   return options;
 }
 
+function affinityOption(attack,sourceItem,spellCast,turnState,card,weaponTypes) {
+  const type=draconicElement(getEnabledClassFeatures(card).map(f=>f.id));
+  const types=weaponTypes.filter(t=>type ? t===type : Object.hasOwn(ancestryTypes,t));
+  const cha=abilityModifier(card.abilityModifiers,"cha");
+  const open=attack.spell && pcAttackOpenSpellCast({sourceItem,turnState,spellId:attack.spell.spellId});
+  const reason=!(attack.cantrip || attack.spell) || attack.spell?.fromActiveSpell || !types.length
+    ? "Serve un incantesimo del tipo dell’antenato."
+    : open && open.castId===spellCast?.castId && open.affinityUsed ? "Affinità già usata per questo lancio."
+    : cha!==null && cha<=0 ? "Nessun bonus di Carisma." : "";
+  return {available:!reason,reason,types,...(cha>0 ? {fixedAmount:cha} : {}),
+    ...(!type && !reason ? {warning:"Solo per il tipo di danno dell’antenato."} : {})};
+}
+function fixedBonusError(id) {
+  if (id===AFFINITY) return "Verifica il modificatore di Carisma.";
+  return id==="barbaro-ira" ? "Verifica il bonus dell’Ira." : "Verifica il modificatore di Saggezza.";
+}
+
 function bondOption(attack,sourceItem,spellCast,turnState) {
   if (!(attack?.spell || attack?.cantrip) || attack.spell?.fromActiveSpell ||
       !attack.components.some(c=>c.type==="fire")) return [];
@@ -1106,6 +1124,7 @@ function riderOptionsFor(attack, { spellCast = null, favoredFoe = null, sourceIt
       ...([PLANAR,PREY].includes(rider.id) && !reason ? {mandatory:true,
         ...(rider.id===PLANAR ? {warning:"Tutti i danni del colpo diventano forza."} : {types:weaponTypes.slice(0,1)})} : {}),
       ...(rider.id===DREAD && dreadMode(monkMode) && !reason ? {mandatory:true,types:weaponTypes.slice(0,1)} : {}),
+      ...(rider.id===AFFINITY && !reason ? affinityOption(attack,sourceItem,spellCast,turnState,card,weaponTypes) : {}),
       ...(rider.potentCleric && !reason ? potentBonus(card,attack) : {}),
       ...(rider.id===DIVINE_FURY ? divineRider(card,!!turn && !reason) : {}),
       ...(rider.id==="barbaro-ira" ? {fixedAmount:Number(pcAttackRiderDice(rider,card)),
@@ -1926,7 +1945,7 @@ export function pcAttackPreview({
       ? divineRollBlocker(option,rider.amount,outcome==="critical") : "Verifica il tipo di Furia Divina.";
     if (rider.id===BITES && validAmount(rider.amount)) return swarmRollError(option,rider.amount,outcome);
     if (rider.id===HUNT && (huntRollError(rider,outcome) || !total)) return huntRollError(rider,outcome) || "Chiamata alla Caccia richiede danni.";
-    if (option.fixedAmount!=null && Number(rider.amount)!==option.fixedAmount) return rider.id==="barbaro-ira" ? "Verifica il bonus dell’Ira." : "Verifica il modificatore di Saggezza.";
+    if (option.fixedAmount!=null && Number(rider.amount)!==option.fixedAmount) return fixedBonusError(rider.id);
     if (rider.pact && (!option.pactLevel || option.pactLevel!==rider.slotLevel)) return "Verifica il livello dello slot del Patto.";
     if (option.slotLevels && !option.slotLevels.includes(rider.slotLevel)) return `${option.label}: scegli il livello dello slot.`;
     const smiteError=validAmount(rider.amount) && smiteRollError(option,rider,outcome);
@@ -2163,7 +2182,7 @@ export function buildPcAttackMutation({
     const option = options.find((entry) => entry.id === request?.id);
     if (!option) throw new Error("Extra non disponibile per questo attaccante: riapri l'attacco.");
     if (!option.available) throw new Error(`${option.label}: ${option.reason} Riapri l'attacco.`);
-    if (option.fixedAmount!=null && Number(request.amount)!==option.fixedAmount) throw new Error(request.id==="barbaro-ira" ? "Verifica il bonus dell’Ira." : "Verifica il modificatore di Saggezza.");
+    if (option.fixedAmount!=null && Number(request.amount)!==option.fixedAmount) throw new Error(fixedBonusError(request.id));
     if (!option.types.includes(request.type)) throw new Error(`${option.label}: tipo di danno non valido.`);
     const rollError=bondError(request,outcome) || (request.id===BLESSED_STRIKES && blessedRollError(request.amount,outcome==="critical")) ||
       swarmRollError(option,request.amount,outcome) || sneakRollError(option,request.amount,outcome) || huntRollError(request,outcome) || divineRollBlocker(option,request.amount,outcome==="critical");
@@ -2180,6 +2199,9 @@ export function buildPcAttackMutation({
     const dice = slotLevel ? (bonus ? option.bonus.diceBySlot : option.diceBySlot)[slotLevel] : option.dice;
     return { id: option.id, type: request.type, amount: damageAmount(request.amount), option, slotLevel, pact:request.pact===true, bonus, onHit: request.onHit === true, dice };
   });
+  if (spellPlan?.next && (chosenRiders.some(r=>r.id===AFFINITY) ||
+      !spellPlan.firstOfCast && sourceMeta.pcAttackState?.spellCast?.affinityUsed))
+    spellPlan.next.affinityUsed=true;
   const usedBond=chosenRiders.some(r=>r.id===ENHANCED_BOND);
   const bond=(usedBond || spellPlan?.next && !spellPlan.next.complete) && enhancedBondParent(sourceItem,META_KEY);
   if (bond && !usedBond && spellPlan?.next && !spellPlan.next.complete &&
@@ -3341,7 +3363,7 @@ export function buildPcAttackAreaMutation({
     if (!option) throw new Error("Extra non disponibile per questo attaccante: riapri l'attacco.");
     if (!option.available) throw new Error(`${option.label}: ${option.reason} Riapri l'attacco.`);
     if (!option.types.includes(request.type)) throw new Error(`${option.label}: tipo di danno non valido.`);
-    if (option.fixedAmount!=null && Number(request.amount)!==option.fixedAmount) throw new Error("Verifica il modificatore di Saggezza.");
+    if (option.fixedAmount!=null && Number(request.amount)!==option.fixedAmount) throw new Error(fixedBonusError(request.id));
     if (request.id===BLESSED_STRIKES) {
       if (!list.some(m=>m.item.id===request.targetId)) throw new Error("Scegli una creatura per Colpi Benedetti.");
       const error=blessedRollError(request.amount);

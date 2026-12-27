@@ -68,8 +68,19 @@ test("la tranche 2 mantiene solo blocker e conseguenze operative", () => {
   assert.match(activeResolution, /Seleziona l'esito del TS/);
   assert.match(activeResolution, /Seleziona un bersaglio prima di continuare/);
   assert.doesNotMatch(activeResolution, /: "Scegli una creatura\."/);
-  // With the dice in the label the field has no hint, except how a cantrip's dice grow (lotto P2 of the polish).
-  assert.match(panelViewCore, /hint: shownFormula\s*\n\s*\? spellCantripDamageHint\(spellId\)/);
+  // Show the progression only if the caster's level is unavailable.
+  const spellId = "xanathar-morsa-del-gelo";
+  const contract = buildSpellUnifiedPanelContract({ spellId });
+  const session = createSpellPanelSession({ contract, casterId: "caster", targetIds: ["target"], outcomes: {target:"failed"} });
+  const damage = characterLevel => buildUnifiedPanelViewModel({
+    contract, session, targetCandidates: [
+      {key:"caster", label:"Mago", characterLevel},
+      {key:"target", label:"Bersaglio", hp:20, hpMax:30},
+    ],
+  }).effects.fields.find(field=>field.id==="damage");
+  assert.match(damage(null).hint, /2d6.*3d6.*4d6/);
+  assert.equal(damage(11).label, "Danno · 3d6");
+  assert.equal(damage(11).hint, "");
   assert.doesNotMatch(panelViewCore, /Inserisci il totale del tiro \$\{selectedFormula\}/);
   assert.doesNotMatch(panelViewCore, /Valore da applicare ai bersagli\./);
   assert.match(turnNotice, /const saveInstruction = \[/);

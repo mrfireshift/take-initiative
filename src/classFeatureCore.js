@@ -1,3 +1,4 @@
+import { AFFINITY, draconicElement } from "./sorcererOptions.js";
 import { SPREAD } from "./druidOptions.js";
 import { ALACRITY, alacritySpeed } from "./paladinGlory.js";
 import { CREATE_ITEM, CRESCENDO } from "./bardOptions.js";
@@ -169,6 +170,7 @@ export function classFeatureChoiceOptions(feature) {
 // chooses. The catalog names each sub-feature of a feature with variants after it (test/classFeatureActivationChoice
 // .test.js checks it). The runtime reads it too, for a configuration that starts with its parent (Storm Aura, with Rage).
 export function classFeatureEnabledVariantChoiceId(feature, enabledFeatureIds = []) {
+  if (feature?.id===AFFINITY) return draconicElement(enabledFeatureIds);
   if (!feature?.id || feature.choiceMode !== "configuration") return "";
   const prefix = `${feature.id}-`;
   const choices = classFeatureChoiceOptions(feature);
@@ -1288,6 +1290,8 @@ export function planClassFeatureActivation({
   const choices = classFeatureChoiceOptions(feature);
   // The variant the sheet fixes, read as classFeatureRequiresActivationChoice reads it: then no choice was asked.
   const enabledChoiceId = classFeatureEnabledVariantChoiceId(feature, enabledFeatureIds);
+  if (feature.id===AFFINITY && enabledChoiceId && choiceId && choiceId!==enabledChoiceId)
+    return {ok:false,reason:"invalid-choice"};
   const canonicalConfigChoiceId = parentInstance?.choiceId
     || requiredActiveInstance?.choiceId
     || enabledChoiceId

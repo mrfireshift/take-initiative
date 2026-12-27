@@ -6,7 +6,7 @@ import {getSpellDefinition} from "../src/spells-srd.js";
 
 // Number of entries granted at each origin threshold, including choices.
 const origins=[
-  ["discendenza-draconica","phb2014",2,1],["magia-selvaggia","phb2014",2,1],
+  ["discendenza-draconica","phb2014",7,1],["magia-selvaggia","phb2014",2,1],
   ["anima-divina","xanathar",7,1],["magia-delle-ombre","xanathar",2,1],
   ["stregoneria-della-tempesta","xanathar",2,2],
   ["mente-aberrante","tasha",2,2],["anima-meccanica","tasha",2,1],
