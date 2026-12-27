@@ -2714,7 +2714,7 @@ async function buildPlan(command, runtime) {
     entries.push(...changes);
     const directHit=changes.find(e=>e.item.id===foeTarget);
     const returned=emissaryReturn(directHit?.item,caster,hit,
-      primary?directHit?.change?.primaryRequested:directHit?.change?.requested);
+      primary?directHit?.change?.primaryRequested:directHit?.change?.requested,wards);
     if (returned) hitRetaliations.push(returned);
     if (returned?.damage && !returned.manual) returnedDamage+=returned.damage;
   }

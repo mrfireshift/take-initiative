@@ -807,7 +807,7 @@ async function buildPreparedInitialDamageMutation({
     const taken = wardedFullDamage(wards,item,damage,defenses)
       + (wrath ? wardedFullDamage(wards,item,wrath.roll,wrath.defenses) : 0);
     if (wrath) defenses.push(...wrath.defenses);
-    const returned=emissaryReturn(item,source,attackOutcome,taken);
+    const returned=emissaryReturn(item,source,attackOutcome,taken,wards);
     if (returned) hitRetaliations.push(returned);
     const hpChange = calculateQuickHPChange({
       mode: QUICK_HP_MODES.DAMAGE,

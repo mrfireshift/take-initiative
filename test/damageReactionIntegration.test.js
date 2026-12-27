@@ -462,6 +462,24 @@ test("BA7a3 · Spiriti Protettori richiede un’altra creatura entro 9 m, Ira e 
   assert.equal(meta("vex").hp,30);
 });
 
+test("MG4b13 · Antenati Vendicativi, prima la riserva e poi la resistenza alla forza",async()=>{
+  const pool="mago-interdizione-arcana-pf";
+  const mage=current=>({
+    initiativeCard:{characterBuild:[{classId:"mago",subclassId:"mago-scuola-di-abiurazione",level:9}],abilityModifiers:{int:4},
+      damageDefenses:{resistances:["force"]}},
+    classFeatureState:{resources:{[pool]:{current,maximum:22}}}});
+  const actor=mage(4);
+  await spiritScene(14,actor.initiativeCard);
+  meta("goblin").classFeatureState=actor.classFeatureState;
+  await attack("vex",10,[shield(7)]);
+  const state=()=>[meta("vex").hp,meta("goblin").hp,meta("goblin").classFeatureState.resources[pool].current];
+  assert.deepEqual(state(),[27,29,0]);
+  assert.ok(pills("brok").includes("Reazione usata"));
+  await undoLast();
+  assert.deepEqual(state(),[30,30,4]);
+  assert.deepEqual(pills("brok"),["Ira"]);
+});
+
 test("BA7a4 · Antenati Vendicativi usa i danni tolti, applica resistenza e PF temporanei e si annulla con la reazione",async()=>{
   for (const [level,defenses,expected] of [[13,{},30],[14,{},27],[14,{resistances:["force"]},29],
     [14,{immunities:["force"]},30],[14,{vulnerabilities:["force"]},24]]) {

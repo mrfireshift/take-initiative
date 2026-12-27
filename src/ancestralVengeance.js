@@ -1,5 +1,5 @@
 import { priorWardBalances } from "./reactionHpCore.js";
-import { wardedBondParts } from "./wizardWardDamage.js";
+import { wardedBondParts, retaliationDamage, retaliationWardText } from "./wizardWardDamage.js";
 import { bondDamage } from "./damageReactionCore.js";
 import { abilityModifier } from "./abilityModifiersCore.js";
 import { hasEffectiveCondition } from "./conditionRulesCore.js";
@@ -14,10 +14,32 @@ import { getEnabledClassFeatures } from "./classFeatureCatalog.js";
 import { calculateQuickHPChange } from "./quickHpCore.js";
 import { takesDeathSaveDamage } from "./deathSaveCore.js";
 import { bossMetadataSnapshot } from "./bossActionExecutionCore.js";
-import { componentDamageAfterDefense, damageDefenseFor, damageDefensesForItem } from "./damageDefensesCore.js";
+import { damageDefenseFor, damageDefensesForItem } from "./damageDefensesCore.js";
 
 const key=ID+"/meta";
 const feature="barbaro-cammino-del-guardiano-ancestrale-antenati-vendicativi";
+
+// Every return on an attack sees the previous balance. Keep a single guarded
+// adjustment, even when the last return is entirely absorbed.
+function withAttackWard(plan,item,resolve) {
+  const wards=priorWardBalances(plan.operations,new Map([[item.id,item]]));
+  const prior=wards.get(item.id);
+  const value=resolve(wards);
+  const next=wards.get(item.id);
+  if (next && next!==prior) {
+    if (prior) {
+      const index=plan.operations.indexOf(prior.operation);
+      plan.operations[index]={...prior.operation,adjustment:{...prior.operation.adjustment,current:next.after}};
+    } else plan.operations.push(next.operation);
+    plan.options.targetIds=[...new Set([...plan.options.targetIds,item.id])];
+  }
+  return value;
+}
+
+function returnDamage(plan,attacker,known,amount,type) {
+  const defense=damageDefenseFor(damageDefensesForItem(attacker,key),type);
+  return withAttackWard(plan,attacker,wards=>retaliationDamage(known?wards:null,attacker,amount,defense));
+}
 
 // Use the reduction recorded by the damage resolver, never the uncapped dice entered in the form.
 export function appendVengeance(plan,attacker,reactors,attack) {
@@ -30,10 +52,10 @@ export function appendVengeance(plan,attacker,reactors,attack) {
     row.vengeance=false;
     const card=reactors.find(i=>i.id===row.reactorId)?.metadata?.[key]?.initiativeCard;
     if (!attack || !row.amount || !card || !getEnabledClassFeatures(card).some(f=>f.id===feature)) continue;
-    const defense=damageDefenseFor(damageDefensesForItem(attacker,key),"force");
-    const damage=componentDamageAfterDefense(row.amount,"full",defense);
-    row.vengeance={targetId:attacker.id,damage,manual:!known};
-    row.text+=" · Antenati Vendicativi · "+damage+" danni da forza a "+(attacker.name || attacker.id)+(known?"":" (PF al tavolo)");
+    const returned=returnDamage(plan,attacker,known,row.amount,"force");
+    const {damage}=returned;
+    row.vengeance={targetId:attacker.id,...returned,manual:!known};
+    row.text+=" · Antenati Vendicativi · "+damage+(damage===1?" danno da forza a ":" danni da forza a ")+(attacker.name || attacker.id)+(known?retaliationWardText(returned):" (PF al tavolo)");
     sourceId=row.reactorId;
     amount+=damage;
   }
@@ -56,10 +78,11 @@ export function appendWildRetribution(plan,attacker,hits,round,rollDie=randomDie
     if (!active.some(i=>i.featureId===WILD_SURGE && i.choiceId==="5"
       && active.some(p=>p.featureId==="barbaro-ira" && p.instanceId===i.parentInstanceId))) continue;
     const roll=rollDie(6);
-    const damage=componentDamageAfterDefense(roll,"full",damageDefenseFor(damageDefensesForItem(attacker,key),"force"));
-    rows.push({id:attacker.id,sourceId:item.id,roll,damage,manual:!known,
-      text:"Ritorsione della Forza · "+(item.name || item.id)+" · 1d6 ("+roll+") · "+damage+" danni da forza a "+
-        (attacker.name || attacker.id)+(known?"":" (PF al tavolo)")});
+    const returned=returnDamage(plan,attacker,known,roll,"force");
+    const {damage}=returned;
+    rows.push({id:attacker.id,sourceId:item.id,roll,...returned,manual:!known,
+      text:"Ritorsione della Forza · "+(item.name || item.id)+" · 1d6 ("+roll+") · "+damage+(damage===1?" danno da forza a ":" danni da forza a ")+
+        (attacker.name || attacker.id)+(known?retaliationWardText(returned):" (PF al tavolo)")});
   }
   if (!rows.length) return;
   plan.options.history.payload.wildRetribution=rows;
@@ -78,18 +101,18 @@ export function appendHitRetaliations(plan,attacker,hits,round) {
     const target=item.metadata?.[key];
     const card=target?.initiativeCard;
     const received=(plan.changes?.find(row=>row.targetId===item.id)?.change ?? plan.change)?.requested;
-    const returned=emissaryReturn(item,attacker,outcome,received);
+    const returned=withAttackWard(plan,attacker,wards=>emissaryReturn(item,attacker,outcome,received,wards));
     if (returned) rows.push(returned);
     if (!card?.characterBuild?.some(c=>c?.subclassId==="paladino-giuramento-di-conquista" && c.level>=15)
       || !getEnabledClassFeatures(card).some(f=>f.id===REBUKE)
       || hasEffectiveCondition(target.conditions?.instances ?? target.conditions,"Incapacitato")) continue;
     const cha=abilityModifier(card.abilityModifiers,"cha");
-    const damage=cha===null ? null : componentDamageAfterDefense(Math.max(1,cha),"full",
-      damageDefenseFor(damageDefensesForItem(attacker,key),"psychic"));
+    const rebuke=cha===null ? {damage:null} : returnDamage(plan,attacker,known,Math.max(1,cha),"psychic");
+    const {damage}=rebuke;
     const value=damage===null ? "modificatore di Carisma, minimo 1" : damage;
-    rows.push({id:attacker.id,sourceId:item.id,featureId:REBUKE,damage,manual:!known || damage===null,
-      text:"Intimorire Sprezzante · "+(item.name || item.id)+" · "+value+" danni psichici a "+
-        (attacker.name || attacker.id)+(known && damage!==null?"":" (PF al tavolo)")});
+    rows.push({id:attacker.id,sourceId:item.id,featureId:REBUKE,...rebuke,manual:!known || damage===null,
+      text:"Intimorire Sprezzante · "+(item.name || item.id)+" · "+value+(damage===1?" danno psichico a ":" danni psichici a ")+
+        (attacker.name || attacker.id)+(known && damage!==null?retaliationWardText(rebuke):" (PF al tavolo)")});
   }
   if (!rows.length) return;
   plan.options.history.payload.hitRetaliations=rows;
@@ -104,18 +127,8 @@ export function appendGuardianDamage(plan,paladin,bond=null) {
   if (!Number.isFinite(meta?.hp) || !(meta.hpMax>0)) throw new Error("Verifica i PF del Guardiano.");
   let amount=record.amount;
   if (bond) {
-    const wards=priorWardBalances(plan.operations,new Map([[paladin.id,paladin]]));
-    const prior=wards.get(paladin.id);
-    const parts=wardedBondParts(record,paladin,wards);
-    amount=bondDamage(record,paladin,key,bond,false,parts);
-    const next=wards.get(paladin.id);
-    if (next && next!==prior) {
-      if (prior) {
-        const index=plan.operations.indexOf(prior.operation);
-        plan.operations[index]={...prior.operation,adjustment:{...prior.operation.adjustment,current:next.after}};
-      } else plan.operations.push(next.operation);
-      plan.options.targetIds=[...new Set([...plan.options.targetIds,paladin.id])];
-    }
+    amount=withAttackWard(plan,paladin,wards=>
+      bondDamage(record,paladin,key,bond,false,wardedBondParts(record,paladin,wards)));
   }
   if (amount>0) appendForceDamage(plan,paladin,amount,plan.options.sourceId,"guardian:"+paladin.id,true);
 }

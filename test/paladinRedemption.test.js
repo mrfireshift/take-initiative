@@ -34,6 +34,22 @@ async function fireArrow(sourceId,targetId,outcome) {
     attackInstanceId:"emissary-"+sourceId+outcome,outcome,componentAmounts:outcome==="miss"?{}:{c1:19}});
 }
 
+test("MG4b13 · Emissario e Interdizione, su un critico resta un solo danno riflesso",async()=>{
+  const pool="mago-interdizione-arcana-pf";
+  const mage=current=>({
+    initiativeCard:{characterBuild:[{classId:"mago",subclassId:"mago-scuola-di-abiurazione",level:9}],abilityModifiers:{int:4},
+      damageDefenses:{resistances:["radiant"]}},
+    classFeatureState:{resources:{[pool]:{current,maximum:22}}}});
+  await setup(20);
+  Object.assign(meta("b"),mage(2));
+  const hit=await fireArrow("b","p","critical");
+  assert.ok(hit.followUps.some(note=>note.includes("1 danno radioso") && note.includes("Interdizione −2")));
+  const state=()=>[meta("p").hp,meta("b").hp,meta("b").classFeatureState.resources[pool].current];
+  assert.deepEqual(state(),[291,299,0]);
+  await undo();
+  assert.deepEqual(state(),[300,300,2]);
+});
+
 test("P7i · al colpo dimezza il danno, poi riflette metà del residuo anche con PF temporanei",async()=>{
   await setup(20);
   meta("p").tempHp=3;

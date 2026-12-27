@@ -372,6 +372,23 @@ test("Cutting Words on a two-creature cast: the roll reduced for both, before th
     "the die is back");
 });
 
+test("MG4b13 · Dardo Tracciante, la riserva dell’attaccante precede la resistenza al danno riflesso",async()=>{
+  const pool="mago-interdizione-arcana-pf";
+  const mage=current=>({
+    initiativeCard:{characterBuild:[{classId:"mago",subclassId:"mago-scuola-di-abiurazione",level:9}],abilityModifiers:{int:4},
+      damageDefenses:{resistances:["radiant"]}},
+    classFeatureState:{resources:{[pool]:{current,maximum:22}}}});
+  const paladin={characterBuild:[{classId:"paladino",level:20,subclassId:"paladino-giuramento-di-redenzione"}]};
+  for (const [current,hp,left] of [[2,39,0],[7,40,2]]) {
+    await resetScene([token(CASTER,40,40,mage(current)),token("p",40,40,{attitude:"pc",initiativeCard:paladin})]);
+    await cast("guiding-bolt",1,{p:""},{amount:21,attackOutcome:"hit"});
+    const state=()=>[meta("p").hp,meta(CASTER).hp,meta(CASTER).classFeatureState.resources[pool].current];
+    assert.deepEqual(state(),[30,hp,left]);
+    await undoLast();
+    assert.deepEqual(state(),[40,40,current]);
+  }
+});
+
 test("P7i · Dardo Tracciante restituisce danno solo sul colpo, Annulla ripristina anche il lanciatore",async()=>{
   const paladin={characterBuild:[{classId:"paladino",level:20,subclassId:"paladino-giuramento-di-redenzione"}]};
   await resetScene([token(CASTER,40,40),token("p",40,40,{attitude:"pc",initiativeCard:paladin})]);

@@ -50,6 +50,17 @@ export function wardedSpellHit(wards,item,damage,defense) {
   return {...damage,amount:componentDamageAfterDefense(result.inputs.spell,"full",defense)};
 }
 
+// A retaliation is separate from the hit that triggered it. The recipient may
+// already have spent part of this ward on an earlier retaliation.
+export function retaliationDamage(wards,item,amount,defense) {
+  const part=wardedDamage(wards,item,[{id:"return"}],{return:amount},"full",null);
+  const remaining=part?.inputs.return ?? amount;
+  return {damage:componentDamageAfterDefense(remaining,"full",defense),
+    ...(remaining<amount ? {wardAbsorbed:amount-remaining} : {})};
+}
+
+export const retaliationWardText=row=>row?.wardAbsorbed ? " · Interdizione −"+row.wardAbsorbed : "";
+
 // The recipient of Protective Bond takes the original components. The caller
 // applies its own defenses (including Expansive Bond) to the remainder.
 export function wardedBondParts(record,protector,wards) {

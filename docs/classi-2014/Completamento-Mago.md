@@ -195,6 +195,14 @@ L’Aura del Guardiano mantiene il criterio di P7g. Il Paladino riceve il danno 
 
 Prove della [console Attacchi](../../test/clericPeace.test.js), dell’[attacco misto del Boss](../../test/bossActionExecutionCore.test.js), di [Palla di Fuoco](../../test/spellDamageReactionIntegration.test.js) e del [Paladino multiclasse](../../test/paladinRedemption.test.js). Superati 3.032 controlli mirati e altre 50 verifiche dopo l’aggiunta dei casi Boss e Paladino. Entrambe le build riuscite. Nel VTT 12 verifiche prima e 12 dopo. Con 13 danni trasferiti, 5 di riserva e Legame Espansivo, Clara perde 4 PF. Bruno ne perde zero. Annulla restituisce PF, riserva e reazione.
 
+## MG4b13 · Ritorsioni sull’attaccante
+
+La riserva dell’Abiuratore che attacca assorbe le ritorsioni prima delle sue difese. Sono stati controllati [Antenati Vendicativi](https://dnd5e.wikidot.com/barbarian:ancestral-guardian), [Ritorsione della Forza](https://dnd5e.wikidot.com/barbarian:wild-magic), [Intimorire Sprezzante](https://dnd5e.wikidot.com/paladin:conquest) ed [Emissario di Redenzione](https://dnd5e.wikidot.com/paladin:redemption). Se più effetti rispondono allo stesso attacco, la riserva disponibile per ciascuno è quella rimasta dopo i precedenti. Il riepilogo distingue il danno subito dai punti assorbiti. Le ritorsioni risolte al tavolo restano manuali.
+
+Le [prove della console Boss](../../test/bossActionExecutionCore.test.js) includono due ritorsioni consecutive. Le prove del [Paladino](../../test/paladinRedemption.test.js) e del [Barbaro](../../test/damageReactionIntegration.test.js) controllano anche Annulla. Il ritorno radioso si applica al colpo effettivo di [Dardo Tracciante](../../test/spellDamageReactionIntegration.test.js) e delle [punizioni preparate](../../test/preparedSpellApplicationExecutor.test.js).
+
+Superati 3.175 controlli mirati, poi 86 dopo la correzione del singolare, ed entrambe le build. Nel VTT 11 verifiche prima e 12 dopo. Con 5 danni psichici, 2 di protezione e resistenza, l’attaccante scende da 20 a 19 PF. Un solo Annulla ripristina la riserva e i PF delle due creature.
+
 ## Piano
 
 | Lotto | Consegna e criterio di verifica |
@@ -203,7 +211,7 @@ Prove della [console Attacchi](../../test/clericPeace.test.js), dell’[attacco 
 | MG1 | Recupero Arcano verificato nella scheda e nel riposo di gruppo. Il contatore non si spende dalla console Attacchi. |
 | MG2 | Libro e rituali verificati in MG2a, Formule per Trucchetti in MG2b, Maestria e Incantesimi Personali in MG2c, compresi multiclasse, reazioni e riposi. |
 | MG3 | Portento, Portento Superiore e Terzo Occhio verificati in MG3a. Divinazione Esperta verificata in MG3b. |
-| MG4 | Abiurazione Migliorata verificata in MG4a. Creazione, ricarica e riposo verificati in MG4b. Assorbimento nella console Effetti verificato in MG4b2. Attacchi singoli e aree della console Attacchi verificati in MG4b3. Console Boss verificata in MG4b4. Dardo Incantato verificato in MG4b5. Danni ordinari del pannello verificati in MG4b6. Colpo ed esplosione verificati in MG4b7. Spruzzo Prismatico verificato in MG4b8. Muro Prismatico verificato in MG4b9. Attacchi ripetuti, azioni degli incantesimi attivi e punizioni verificati in MG4b10. Vincolo di Interdizione verificato in MG4b11. Reazioni di trasferimento verificate in MG4b12. Restano i danni di ritorsione, gli effetti successivi, Interdizione Proiettata e Resistenza agli Incantesimi. Provare assorbimento, eccedenza, alleato, concentrazione e annullamento senza alterare la sincronizzazione dei PF. |
+| MG4 | Abiurazione Migliorata verificata in MG4a. Creazione, ricarica e riposo verificati in MG4b. Assorbimento nella console Effetti verificato in MG4b2. Attacchi singoli e aree della console Attacchi verificati in MG4b3. Console Boss verificata in MG4b4. Dardo Incantato verificato in MG4b5. Danni ordinari del pannello verificati in MG4b6. Colpo ed esplosione verificati in MG4b7. Spruzzo Prismatico verificato in MG4b8. Muro Prismatico verificato in MG4b9. Attacchi ripetuti, azioni degli incantesimi attivi e punizioni verificati in MG4b10. Vincolo di Interdizione verificato in MG4b11. Reazioni di trasferimento verificate in MG4b12. Ritorsioni verificate in MG4b13. Restano i promemoria di turno, gli altri effetti successivi, Interdizione Proiettata e Resistenza agli Incantesimi. Provare assorbimento, eccedenza, alleato, concentrazione e annullamento senza alterare la sincronizzazione dei PF. |
 | MG5 | Invocazione ed Evocazione. Verificare aree con alleati, danni ripetuti, spostamenti ed evocati. |
 | MG6 | Ammaliamento e Illusione. Verificare bersagli, reazioni e conclusione degli stati. |
 | MG7 | Negromanzia e Trasmutazione. Verificare limiti per turno, creature e portatore della pietra. |

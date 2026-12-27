@@ -152,6 +152,22 @@ function request(overrides = {}) {
   };
 }
 
+test("MG4b13 · Punizione Tonante e ritorno radioso nella stessa operazione",async()=>{
+  const pool="mago-interdizione-arcana-pf";
+  const mage=current=>({
+    initiativeCard:{characterBuild:[{classId:"mago",subclassId:"mago-scuola-di-abiurazione",level:9}],abilityModifiers:{int:4},
+      damageDefenses:{resistances:["radiant"]}},
+    classFeatureState:{resources:{[pool]:{current,maximum:22}}}});
+  resetScene();
+  Object.assign(items.get("caster").metadata[META_KEY],mage(6));
+  items.get("target").metadata[META_KEY].initiativeCard={characterBuild:[{classId:"paladino",level:20,subclassId:"paladino-giuramento-di-redenzione"}]};
+  await executeSpellApplication(request({damageValue:20}));
+  const [{operations,options}]=mutationCalls;
+  assert.equal(options.metadataPatches[0].fields.hp.value,40);
+  assert.deepEqual(operations.filter(o=>o.type==="class-feature:adjust-resource").map(o=>[o.sourceId,o.adjustment.current]),[["caster",1]]);
+  assert.ok(!operations.some(op=>op.type==="hp:set"));
+});
+
 test("MG4b10 · Punizione Tonante, assorbimento e resistenza condividono la mutazione",async()=>{
   resetScene();
   const meta=items.get("target").metadata[META_KEY];

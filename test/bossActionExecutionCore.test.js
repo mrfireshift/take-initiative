@@ -234,6 +234,27 @@ test("BA7a4 · il risucchio del mostro e il contraccolpo sono due intenti ordina
   assert.equal(damageReactionVisuals(save.options.history.payload.damageReactions,actor.id,"shield").length,1);
 });
 
+test("MG4b13 · Ritorsione della Forza e Intimorire Sprezzante condividono la riserva dell’attaccante",async()=>{
+  const {appendWildRetribution,appendHitRetaliations}=await import("../src/ancestralVengeance.js");
+  const actor=source();
+  const meta=actor.metadata[META],binding=meta.initiativeCard.bossActionBinding;
+  Object.assign(meta,protectedWizard(["psychic"],6));
+  meta.initiativeCard.bossActionBinding=binding;
+  const p=plan({sourceItem:actor});
+  const victim={id:"dars",metadata:{[META]:{classFeatureState:{instances:[
+    {instanceId:"ira",featureId:"barbaro-ira"},{instanceId:"impeto",parentInstanceId:"ira",
+      featureId:"barbaro-cammino-della-magia-selvaggia-impeto-selvaggio",choiceId:"5"}]}}}};
+  appendWildRetribution(p,actor,[{item:victim,outcome:"hit"}],1,()=>5);
+  assert.deepEqual(balances(p),[[actor.id,1]]);
+  const paladin={id:"other",metadata:{[META]:{initiativeCard:{characterBuild:[{classId:"paladino",level:15,
+    subclassId:"paladino-giuramento-di-conquista"}],abilityModifiers:{cha:5}}}}};
+  appendHitRetaliations(p,actor,[{item:paladin,outcome:"hit"}],1);
+  assert.deepEqual(balances(p),[[actor.id,0]]);
+  assert.equal(p.options.history.payload.wildRetribution[0].damage,0);
+  assert.equal(p.options.history.payload.hitRetaliations[0].damage,2);
+  assert.deepEqual(p.operations.flatMap(op=>op.updates || []).filter(u=>u.itemId===actor.id).map(u=>u.hp),[578]);
+});
+
 test("BA9b7 · dopo il risucchio si applica il d6 di forza con le difese del mostro",async()=>{
   const {appendWildRetribution}=await import("../src/ancestralVengeance.js");
   const actor=source();

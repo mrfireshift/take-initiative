@@ -123,7 +123,7 @@ test("P7c · Intimorire Sprezzante si risolve nel colpo a distanza, anche se cri
   assert.equal(result.attackDamage,8);
   assert.equal(meta("a").hp,299);
   assert.equal(meta("p").hp,292);
-  assert.ok(result.followUps.some(t=>t.includes("Intimorire Sprezzante")));
+  assert.ok(result.followUps.some(t=>t.includes("Intimorire Sprezzante") && t.includes("1 danno psichico")));
   assert.equal((await strike("critical")).duplicate,true);
   assert.deepEqual(visuals.filter(v=>v.featureId===oath+"-intimorire-sprezzante").map(v=>[v.casterId,v.targetIds]),[["p",["a"]]]);
   assert.equal(meta("a").hp,299);
