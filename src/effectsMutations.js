@@ -7,7 +7,7 @@ import { panacheBreaks, panachePairs } from "./roguePanache.js";
 import { presencePairs } from "./berserker.js";
 import { hasPurity, wardSource } from "./paladinWard.js";
 import { revisedCreatureType } from "./rangerRevised.js";
-import { hasNatureWard } from "./druidOptions.js";
+import { FIRE_SPIRIT, hasNatureWard } from "./druidOptions.js";
 import { ENMITY } from "./paladinVengeance.js";
 import { forgeEnding } from "./clericForge.js";
 import { SACRED_WEAPON } from "./sacredWeapon.js";
@@ -1878,7 +1878,10 @@ export async function prepareEffectsMutation(operations = [], {
       const dance=await danceAtStart(sceneItems,tick.boundaries.at(-1),OBR.scene.grid);
       if (dance) operations=operations.map(op=>op===tick?{...tick,dance}:op);
       if (!canPrepare()) return {status:EFFECTS_MUTATION_STATUS.REJECTED,reason:"stale-after-read"};
-      const dodge=dancingDodgeAtStart(sceneItems,tick.boundaries.at(-1));
+      const start=tick.boundaries.at(-1);
+      const spirit=sceneItems.find(i=>i.id===start.actorId && i.metadata?.[META_KEY]?.wildfireSpirit);
+      const dodge=spirit ? (await import("./druidWildfire.js")).wildfireDodgeAtStart(sceneItems,spirit,start)
+        : dancingDodgeAtStart(sceneItems,start);
       if (dodge) operations=[...operations,dodge];
     }
   }
@@ -2176,6 +2179,19 @@ export async function prepareEffectsMutation(operations = [], {
       item.metadata[META_KEY] = { ...hpMeta, hp, hpMax };
       hpOperations.push({ type: "condition:reconcile-zero-hp", targetIds: [item.id] });
     }
+  }
+  // Use the effective HP after transformations and Death Ward, for both HP writers.
+  // The token itself is removed only after the usual patch preconditions are checked.
+  for (const {id,fields} of [...hpPatches,...metadataPatches]) {
+    if (fields.hp?.mode==="assert" || fields.hp?.value!==0) continue;
+    const spirit=sceneItems.find(i=>i.id===id)?.metadata?.[META_KEY];
+    const link=spirit?.wildfireSpirit;
+    if (!link?.instanceId || !link.sourceId || !(spirit.hp>0)) continue;
+    const owner=hpItemsById.get(link.sourceId)?.metadata?.[META_KEY];
+    const parent=getConditionInstances(owner?.conditions || {}).find(c=>c.effectId===FIRE_SPIRIT &&
+      c.sourceId===link.sourceId && c.parentEffectId===link.instanceId && c.mechanics?.wildfireId===id && c.active!==false);
+    if (parent) hpOperations.push({type:"condition:remove-instances",
+      removals:[{itemId:link.sourceId,instanceId:parent.id}]});
   }
   // A new drop gets a new Relentless Rage choice, including after a natural 20.
   const recovered=new Set();
@@ -2498,6 +2514,10 @@ export async function prepareEffectsMutation(operations = [], {
     mergeClassFeatureReconciliation(plan, reconciliation?.details || []);
   }
 
+  // The snapshot used to plan a simultaneous hit must still match at removal.
+  if (plan.changes.some(c=>c.fields?.conditions && c.before?.conditions?.some(p=>p.mechanics?.wildfireId))) {
+    plan.wildfireSnapshots=sceneItems.filter(i=>i.metadata?.[META_KEY]?.wildfireSpirit);
+  }
   mutationStats.plans += 1;
   mutationStats.commands += preparedOperations.length;
   mutationStats.changedItems += plan.changedIds.length;
@@ -3708,7 +3728,22 @@ async function showZoneEjectionNotices(notices) {
 async function prepareEffectsSideEffects(plan, command) {
   const descriptors = Array.isArray(command?.sideEffects) ? command.sideEffects : [];
   const prepared = [];
+  if (descriptors.some(d=>d?.type==="wildfire:create") ||
+      plan.changes.some(c=>c.fields?.conditions && c.before?.conditions?.some(p=>p.mechanics?.wildfireId))) {
+    const {prepareWildfire}=await import("./druidWildfire.js");
+    const wildfire=await prepareWildfire(plan,descriptors);
+    for (const {type,item} of wildfire) {
+      if (type!=="wildfire:remove") continue;
+      const snapshot=plan.wildfireSnapshots?.find(i=>i.id===item.id);
+      if (!snapshot || !sameValue(snapshot,item)) throw new Error("Legame dello spirito cambiato.");
+      // A single item history entry restores its pre-hit HP and conditions.
+      plan.changes=plan.changes.filter(c=>c.id!==item.id);
+      plan.changedIds=plan.changedIds.filter(id=>id!==item.id);
+    }
+    prepared.push(...wildfire);
+  }
   for (const descriptor of descriptors) {
+    if (descriptor?.type==="wildfire:create") continue;
     if (descriptor?.type === "spell-active-resolution:validate") {
       const { validateSpellActiveResolutionCommit } = await import(
         "./spellActiveResolutionValidation.js"
@@ -4748,7 +4783,7 @@ async function applyPreparedSideEffect(sideEffect, isCurrent) {
       after: clone(after),
     }];
   }
-  if (sideEffect.type === "spell-board-token:create" || sideEffect.type==="ranger-beast:create") {
+  if (sideEffect.type === "spell-board-token:create" || sideEffect.type==="ranger-beast:create" || sideEffect.type==="wildfire:create") {
     const item = sideEffect.item;
     if (!item?.id) return [];
     const [existing] = await OBR.scene.items.getItems([item.id]);
@@ -4760,7 +4795,7 @@ async function applyPreparedSideEffect(sideEffect, isCurrent) {
     await OBR.scene.items.addItems([clone(item)]);
     return [{ id: item.id, type: "item", before: null, after: clone(item) }];
   }
-  if (sideEffect.type === "spell-board-token:remove" || sideEffect.type==="ranger-beast:remove") {
+  if (sideEffect.type === "spell-board-token:remove" || sideEffect.type==="ranger-beast:remove" || sideEffect.type==="wildfire:remove") {
     const expected = sideEffect.item;
     if (!expected?.id) return [];
     const [actual] = await OBR.scene.items.getItems([expected.id]);

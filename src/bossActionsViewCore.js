@@ -1,6 +1,6 @@
 import { adjustForDamageReactions, defenseWithReactionResistance } from "./damageReactionCore.js";
 import { ID } from "./constants.js";
-import { fungalZombie } from "./druidOptions.js";
+import { fungalZombie, wildfireSource } from "./druidOptions.js";
 import { bossSpellReferenceIds, BOSS_ACTION_SPELL_IDS } from "./bossActionProfileCore.js";
 import { scaledQuickHPAmount } from "./quickHpCore.js";
 import { componentDamageAfterDefense, damageDefenseFor, evasionFactor } from "./damageDefensesCore.js";
@@ -27,7 +27,7 @@ export function bossActionTargets(items = [], sourceId = "") {
   return (Array.isArray(items) ? items : [])
     .filter((item) => (isBossActionSourceItem(item) && item.id !== sourceId
       && (item.metadata?.[META_KEY]?.inInitiative === true || !!item.metadata?.[META_KEY]?.sharedHpSourceId
-        || !!fungalZombie(item.metadata?.[META_KEY])))
+        || !!fungalZombie(item.metadata?.[META_KEY]) || !!wildfireSource(item.metadata?.[META_KEY])))
       // A spell's token with hit points (Mano arcana) can be hit like a creature.
       || isBossActionObjectTarget(item))
     .sort((a, b) => String(a.name || a.id).localeCompare(String(b.name || b.id), "it"));

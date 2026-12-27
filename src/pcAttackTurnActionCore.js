@@ -33,7 +33,7 @@ import { DETAILS } from "./rogueOptions.js";
 import { HANDS } from "./rogueThief.js";
 import { elusive, ELUSIVE_NOTE } from "./rogueDefenses.js";
 import { ID } from "./constants.js";
-import { fungalZombie } from "./druidOptions.js";
+import { fungalZombie, wildfireDodging } from "./druidOptions.js";
 import { hearsCountercharm } from "./bardSongs.js";
 import { fearHint, countercharmSpellHint, steelWill, fearSpellHint, beguiling, beguilingSpellHint } from "./rangerHunterDefense.js";
 import { classSaveNote, recklessNotes } from "./barbarianCore.js";
@@ -178,6 +178,8 @@ export function pcTurnActionBlocker({ commanderId = "", kind = "", sourceItem = 
   fortitude = null } = {}) {
   if (!LABELS[kind]) return "Azione non valida.";
   if (fungalZombie(sourceItem?.metadata?.[META_KEY])) return "Lo zombi può usare solo Schianto.";
+  if (wildfireDodging(sourceItem?.metadata?.[META_KEY]) && turnState?.order?.length)
+    return "Senza ordini lo spirito usa Schivata.";
   if (dancingDodgeActive(sourceItem?.metadata?.[META_KEY]) && turnState?.order?.length)
     return "Senza ordini l’oggetto usa Schivata.";
   const turned=turnedActionBlock(sourceItem,turnState,kind);

@@ -313,6 +313,7 @@ test("in the game: the flames wait, more than one, and the nearest one is used",
   await useFeatureStay({ sourceId: "wildfire", featureId: FLAMES });
   assert.equal(stays("wildfire").length, 0);
   fresh("wildfire", ["ogre"]);
+  turnOf(["wildfire","ogre"]);
   await activateClassFeature({ sourceId: "wildfire", featureId: SPIRIT });
   await settle();
   assert.equal(events.length, 0, "the point first");

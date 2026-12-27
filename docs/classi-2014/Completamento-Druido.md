@@ -74,7 +74,18 @@ Il catalogo iniziale comprende 56 voci. Il PHB ne conta 27, otto di classe, quat
 | DR8g | Completato | Profezia Cosmica e reazione. |
 | DR8h | Completato | Costellazioni Scintillanti e cambio a inizio turno. |
 | DR8i | Completato | Manto di Stelle e resistenze fisiche. |
-| DR9 | Aperto | Fiamma. |
+| DR9a | Completato | Evocazione, azione, durata, usi, sostituzione e morte del Druido. |
+| DR9b | Completato | Pedina sulla mappa, statistiche, congedo e Annulla. |
+| DR9c | Completato | Fine a zero PF e interazioni con le protezioni. |
+| DR9d | Completato | Ordine di iniziativa e turno subito dopo il Druido. |
+| DR9e | Completato | Comando, Schivata e incapacità. |
+| DR9e2 | Completato | Seme di Fiamma e anteprima dell’attacco. |
+| DR9f | Aperto | Danni all’arrivo dello spirito, TS Destrezza e area. |
+| DR9g | Aperto | Teletrasporto dello spirito e degli alleati consenzienti, area lasciata libera. |
+| DR9h | Aperto | Legame Migliorato, danni da fuoco e cure. |
+| DR9i | Aperto | Origine alternativa dell’incantesimo. |
+| DR9j | Aperto | Fiamme Cauterizzanti, reazione, danno o cura. |
+| DR9k | Aperto | Recupero Ardente e riposo lungo. |
 | DR10 | Aperto | Verifica finale, multiclasse, importazione e registro dei dubbi. |
 
 ## DR1 · Preparazione e lista di classe
@@ -394,3 +405,39 @@ Dal 10° livello il selettore indica la costellazione attiva. All’inizio del t
 Dal 14° livello le difese leggono direttamente la Forma Siderale e il privilegio abilitato. In scheda basta la descrizione. Non serve una seconda attivazione. Le partite precedenti continuano a riconoscere il Manto già registrato. Il cambio di costellazione non interrompe le resistenze. Il congedo e Annulla le rimuovono insieme alla forma.
 
 [Prove di Manto di Stelle](../../test/druidMantle.test.js), soglie 13, 14 e 20, attacchi magici e danni misti. Superati 1.488 test mirati e due build. Nel VTT 21/21 prima e 23/23 dopo, Druido 14 / Mago 6. Nove danni taglienti sono diventati quattro sia in anteprima sia alla conferma. Nessuna seconda condizione e un solo Annulla anche al 20° livello.
+
+## DR9a · Evocare Spirito della Fiamma
+
+Il [Circolo della Fiamma](https://dnd5e.wikidot.com/druid:wildfire) spende l’azione insieme a un uso di Forma Selvatica. Evocare di nuovo sostituisce lo spirito e fa ripartire i 600 round. L’incapacità del druido non lo rimuove, la morte del druido sì. Iniziativa, posizione e azioni dello spirito hanno prove separate nei lotti successivi.
+
+[Prove di evocazione](../../test/druidWildfire.test.js), 1.285 test mirati superati ed entrambe le build riuscite. Nel VTT 20/20 prima e dopo, Druido 6 / Mago 14. Un attacco da 29 danni contro 5 PF su 20 ha provocato morte istantanea. Prima lo spirito rimaneva attivo. Dopo la correzione termina con il druido. Verificati anche la nuova evocazione al turno seguente e il ripristino dello spirito precedente con Annulla nelle prove automatiche.
+
+## DR9b · Pedina dello Spirito della Fiamma
+
+Dalla scheda si sceglie uno spazio libero entro 9 m. La pedina eredita la visibilità del Druido, i PF dal livello da Druido e il bonus di competenza dal livello totale. Il legame reciproco identifica la singola evocazione. Congedo, scadenza, sostituzione e morte del Druido rimuovono soltanto la pedina legata. Annulla ripristina insieme effetto e pedina.
+
+[Prove di evocazione](../../test/druidWildfireSpirit.test.js) incluse nei 1.292 test mirati superati. Entrambe le build riuscite. VTT prima 21/21, dopo 24/24. Con Druido 6 / Mago 14 verificati la posizione, 35 PF, il costo e la rimozione alla morte. Confrontate anche le schede di un Druido della Terra e di un Ladro / Mago.
+
+## DR9c · Scomparsa a 0 PF
+
+Il coordinatore verifica i PF dopo le protezioni, sia per i danni sia per le modifiche dirette. Quando lo spirito scende a 0 PF termina la sua evocazione. I controlli sui precedenti PF e sul legame impediscono di congedare una nuova evocazione al posto di quella colpita. La cronologia conserva la pedina prima del colpo. Un solo Annulla la ripristina con gli stessi PF e lo stesso legame. Interdizione alla Morte lo lascia invece a 1 PF.
+
+[Prove di evocazione](../../test/druidWildfireSpirit.test.js) incluse nei 1.327 test mirati superati. Riuscite entrambe le build. VTT 24/24 prima e dopo, aggiungendo lo spirito all’iniziativa per poterlo bersagliare in attesa di DR9d. Con 40 danni su 35 PF la pedina e il legame ora scompaiono insieme, il Druido rimane a 5 PF. Confrontate la console e le tre schede, comprese due multiclasse di livello 20.
+
+## DR9d · Turno dello spirito
+
+Il tracker usa l’iniziativa del Druido e colloca lo spirito subito dopo di lui, come per le creature animate. Le console di attacco includono lo spirito tra i bersagli anche senza inserimento manuale. Un cambio di PF aggiorna la singola scheda. Entrata e uscita aggiornano l’ordine mantenendo il turno in corso.
+
+[Prove di iniziativa](../../test/druidWildfireOrder.test.js) incluse nei 1.085 test mirati superati. Riuscite entrambe le build. VTT 26/26 prima e 30/30 dopo. Il Druido a iniziativa 20 ha conservato il turno, seguito dallo spirito a 20 e dal secondo personaggio a 16. L’attacco di quest’ultimo ha eliminato la pedina senza cambiare il personaggio attivo. Confrontati il tracker e le tre schede.
+
+## DR9e · Ordine e Schivata
+
+In Attive compare Ordina soltanto nel turno del Druido con spirito evocato e azione bonus libera. L’ordine vale per la singola evocazione nel round in corso. L’azione bonus e il legame vengono verificati di nuovo alla conferma. Annulla restituisce il comando senza congedare lo spirito. In assenza di ordini lo spirito usa Schivata all’inizio del proprio turno, salvo incapacità del Druido. Le reazioni rimangono disponibili.
+
+[Prove di comando](../../test/druidWildfireSpirit.test.js) incluse nei 1.360 test mirati superati. Riuscite entrambe le build. VTT 27/27 prima e 29/29 dopo. Osservata Schivata al primo turno dello spirito e poi verificato il comando nella scheda del multiclasse al turno successivo. Lo spirito era libero di agire e il Druido aveva speso il bonus. Confrontati tracker, scheda e controlli delle altre classi.
+
+## DR9e2 · Seme di Fiamma
+
+Il primo tiro nel turno dello spirito registra l’attacco anche quando manca. La console controlla anche in anteprima se lo spirito sta usando Schivata perché non ha ricevuto ordini o se ha già attaccato. Durante questa Schivata non consente neppure Lotta e Spinta. Rimangono disponibili le reazioni previste fuori dal turno.
+
+[Prove di Seme di Fiamma](../../test/druidWildfireSpirit.test.js) incluse nei 1.381 test mirati superati. Riuscite entrambe le build. VTT 33/33 prima e dopo, con confronto delle tre schede e della console. Dopo un ordine e un tiro mancato contro Bruno, riaprire la console consentiva di attaccare di nuovo. Ora Registra è disabilitato con il motivo visibile.

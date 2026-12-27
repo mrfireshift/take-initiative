@@ -1,0 +1,76 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {reset,cleanup,token,meta,sdk,history,apply} from "../test-support/sharedHpHarness.js";
+import {ID} from "../src/constants.js";
+import {currentSceneEpoch} from "../src/sceneEpoch.js";
+const {activateClassFeature,deactivateClassFeature,shortRestClassFeatureResources}=await import("../src/classFeatureRuntime.js");
+test.after(cleanup);
+const id="druido-circolo-della-fiamma-evocare-spirito-della-fiamma";
+const uses=()=>meta("d").classFeatureState?.resources?.["druido-forma-selvatica-usi"]?.current;
+const spirits=()=>meta("d").conditions?.instances?.filter(c=>c.effectId===id && c.active!==false)||[];
+const active=()=>meta("d").classFeatureState?.instances?.filter(i=>i.featureId===id)||[];
+const action=()=>meta("d").pcAttackState?.monkTurn?.actionFeature;
+const summon=(extra={})=>activateClassFeature({sourceId:"d",featureId:id,...extra});
+const turn=(round=1,current=0)=>sdk.scene.setMetadata({[ID+"/state"]:{order:["d","b"],round,current}});
+const undo=async()=>history.undoHistoryThrough((await history.getHistoryEntries()).at(-1).id,{sceneEpoch:currentSceneEpoch()});
+async function setup() {
+  const characterBuild=[{classId:"druido",level:6,subclassId:"druido-circolo-della-fiamma"},{classId:"mago",level:14}];
+  await reset([token("d",{attitude:"pc",hp:28,hpMax:36,initiativeCard:{characterBuild,abilityModifiers:{wis:3}}}),
+    token("b",{attitude:"ally",hp:10,hpMax:14})]);
+  await turn();
+}
+test("DR9a · azione nel turno del druido, un uso di Forma Selvatica, 600 round e Annulla",async()=>{
+  await setup();
+  await turn(1,1);
+  await assert.rejects(summon(),/turno/);
+  await turn();
+  await assert.rejects(summon({expectedTurn:"1:1:b"}),/turno/i);
+  assert.equal(uses()??2,2);
+  const {instance}=await summon();
+  assert.equal(action(),id);
+  assert.equal(instance.expiresRound,600);
+  const {activeClassFeatureInstances}=await import("../src/classFeatureCore.js");
+  assert.equal(activeClassFeatureInstances(meta("d").classFeatureState,600).length,1);
+  assert.equal(activeClassFeatureInstances(meta("d").classFeatureState,601).length,0);
+  assert.equal(uses(),1);
+  assert.equal(spirits().length,1);
+  await assert.rejects(summon(),/azione|già/i);
+  await undo();
+  assert.equal(active().length,0);
+  assert.equal(spirits().length,0);
+  assert.equal(uses()??2,2);
+  assert.ok(!action());
+});
+test("DR9a · rievocazione sostituisce la precedente, Annulla la recupera e il riposo breve ricarica",async()=>{
+  await setup();
+  const first=(await summon()).instance;
+  await turn(2);
+  const second=(await summon()).instance;
+  assert.equal(uses(),0);
+  assert.deepEqual(active().map(i=>i.instanceId),[second.instanceId]);
+  assert.deepEqual(spirits().map(c=>c.parentEffectId),[second.instanceId]);
+  await turn(3);
+  await assert.rejects(summon());
+  assert.deepEqual(active().map(i=>i.instanceId),[second.instanceId]);
+  await undo();
+  assert.deepEqual(active().map(i=>i.instanceId),[first.instanceId]);
+  assert.equal(uses(),1);
+  await deactivateClassFeature("d",first.instanceId);
+  await shortRestClassFeatureResources("d");
+  assert.equal(uses()??2,2);
+});
+test("DR9a · con il druido stordito lo spirito resta, alla morte termina",async()=>{
+  await setup();
+  await summon();
+  await turn(2);
+  const condition=name=>apply([{type:"condition:add-instances",instancesByTarget:{d:[{id:name,type:"manual",active:true,condition:name}]}}]);
+  await condition("Stordito");
+  assert.equal(spirits().length,1);
+  await assert.rejects(summon(),/incapacitat/);
+  await condition("Morto");
+  assert.equal(spirits().length,0);
+  assert.equal(active().length,0);
+  await undo();
+  assert.equal(spirits().length,1);
+  assert.equal(uses(),1);
+});

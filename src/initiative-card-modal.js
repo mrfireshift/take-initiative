@@ -167,7 +167,7 @@ import { soulSpent } from "./clericStrikes.js";
 import { NIGHT_STEPS, BALM, ORDER_DEMAND, orderSave, GRAVE_SOUL, GRAVE_EYES, FORGE_BLESSING, FORGE_SAINT, CORONA, DAWN, WAR_PRIEST, MOVE_COPY, DUPLICITY, NATURE_MASTER, CHARM_NATURE, natureSave, READ_THOUGHTS, thoughtSave, VISIONS, visionFocus, PRESERVE_LIFE, CLERIC_HARNESS, INTERVENTION, automaticIntervention } from "./clericOptions.js";
 import { currentInitiativeTurnKey } from "./turnBoundaryCore.js";
 import { faithfulTrigger } from "./druidFaithful.js";
-import { FULL_OF_STARS, COSMIC_OMEN, STARRY, INFEST, SPREAD, FAITHFUL_SUMMONS, GUARDIAN_SPIRIT, UNICORN_SPIRIT, MIGHTY_SUMMONER, SPIRIT_TOTEM, DREAM_WALKER, dreamScrying, HIDDEN_PATHS, NATURAL_RECOVERY, SUMMER_BALM, STAR_MAP, THOUSAND_FORMS, wildForm } from "./druidOptions.js";
+import { FIRE_SPIRIT, FULL_OF_STARS, COSMIC_OMEN, STARRY, INFEST, SPREAD, FAITHFUL_SUMMONS, GUARDIAN_SPIRIT, UNICORN_SPIRIT, MIGHTY_SUMMONER, SPIRIT_TOTEM, DREAM_WALKER, dreamScrying, HIDDEN_PATHS, NATURAL_RECOVERY, SUMMER_BALM, STAR_MAP, THOUSAND_FORMS, wildForm } from "./druidOptions.js";
 import { druidSpellStatus } from "./druidSpells.js";
 import { clericSpellStatus } from "./clericSpells.js";
 import { bardSpellStatus } from "./bardSpells.js";
@@ -200,7 +200,7 @@ import { primalForms } from "./rangerPrimalBeast.js";
 import { primalDead } from "./rangerPrimalDeath.js";
 import { companionOrdersFor, autonomousCompanion } from "./rangerCommands.js";
 import { companionSave, COMPANION as RANGER_COMPANION, TRAINING as BEAST_TRAINING, FURY as BEAST_FURY } from "./rangerCompanion.js";
-import { classActionTurn, dancingOrderPlan, monkBonusPlan } from "./monkTurn.js";
+import { classActionTurn, wildfireOrderPlan, dancingOrderPlan, monkBonusPlan } from "./monkTurn.js";
 import { creatureCanReact } from "./reactionCandidatesCore.js";
 import { oathCapstone, fifthSlot, legendReaction } from "./paladinCapstone.js";
 import { unsettlingBlocker } from "./bardInspiration.js";
@@ -265,7 +265,7 @@ import {
   activateClassFeature,
   divineSenseReport,
   primevalReport,
-  moveDuplicate, commandNature, commandCompanion, commandDancingItem, applyDancingSpeed,
+  moveDuplicate, commandNature, commandCompanion, commandWildfire, commandDancingItem, applyDancingSpeed,
   magicSchoolsNearby,
   infuseWildWeapon,
   markShepherdSummons,
@@ -4137,6 +4137,14 @@ function renderClassFeatures() {
         if (isGM && feature?.id===ETHEREAL)
           row.append(classFeatureButton("Rientra · azione","Termina la forma prima della fine del turno",
             ()=>deactivateClassFeature(item.id,instance.instanceId,{voluntary:true}),"Passo Etereo terminato."));
+        if (isGM && feature?.id===FIRE_SPIRIT && !astralState(item).blocked) {
+          const conditions=getConditionInstances(item.metadata?.[META_KEY]?.conditions || {});
+          const order=wildfireOrderPlan(item,featureTurn,instance.instanceId);
+          if (order && !hasEffectiveCondition(conditions,"Incapacitato") &&
+              conditions.some(c=>c.active!==false && c.parentEffectId===instance.instanceId && c.mechanics?.wildfireId))
+            row.append(classFeatureButton("Ordina · bonus","Lo spirito può compiere un’azione diversa da Schivata nel suo turno.",
+              ()=>commandWildfire(item.id,instance.instanceId,order.turnKey),"Ordine impartito."));
+        }
         if (isGM && feature?.id===ANIMATE_ITEM) danceControls(copy,instance);
         if (isGM && feature?.id===ANIMATE_ITEM && !astralState(item).blocked) {
           const order=dancingOrderPlan(item,featureTurn);
@@ -5289,7 +5297,7 @@ function renderClassFeatures() {
               appendFeatureControl(change);
             }
           }
-          const alreadyActive = Boolean(activeInstance) && feature.id!==BULWARK && feature.id!==TWIST && feature.id!==SPREAD && feature.id!==INFEST && feature.id!==STARRY;
+          const alreadyActive = Boolean(activeInstance) && feature.id!==BULWARK && feature.id!==TWIST && feature.id!==SPREAD && feature.id!==INFEST && feature.id!==STARRY && feature.id!==FIRE_SPIRIT;
           const canGrantInspiration = adapter === "bardic-inspiration";
           activate.textContent = !runtimeSupport.ready
             ? "Non disponibile"
@@ -5298,6 +5306,7 @@ function renderClassFeatures() {
               : isAuraToggle && alreadyActive
                 ? "Disattiva"
                 : "Attiva";
+          if (runtimeSupport.ready && feature.id===FIRE_SPIRIT) activate.textContent=activeInstance?"Sostituisci · azione":"Evoca · azione";
           if (runtimeSupport.ready && feature.id===STARRY) activate.textContent=activeInstance?"Sostituisci · bonus":"Attiva · bonus";
           if (runtimeSupport.ready && feature.id===SPREAD) activate.textContent=activeInstance?"Sostituisci · bonus":"Scegli il cubo";
           if (runtimeSupport.ready && adapter==="stormborn") activate.textContent="All’aperto";
@@ -5336,6 +5345,13 @@ function renderClassFeatures() {
               if (isAuraToggle && activeInstance) {
                 await deactivateClassFeature(item.id, activeInstance.instanceId,{voluntary:feature.id===CORONA});
                 return;
+              }
+              if (feature.id===FIRE_SPIRIT) {
+                const sourceId=item.id,expectedTurn=currentInitiativeTurnKey(featureTurn);
+                const position=await pickFeatureCell(sourceId,speciesTeleportRuleId({speciesTeleport:{rangeFeet:30}}),
+                  {cancelled:"Evocazione annullata."});
+                if (!position || item?.id!==sourceId) throw new Error("Evocazione annullata.");
+                return activateClassFeature({sourceId,featureId:FIRE_SPIRIT,position,expectedTurn,expectedSpirit:activeInstance?.instanceId || ""});
               }
               if (feature.id===SPREAD) {
                 const sourceId=item.id,expectedTurn=currentInitiativeTurnKey(featureTurn);
@@ -5382,7 +5398,13 @@ function renderClassFeatures() {
           const canInspire=feature.id!==BARDIC_INSPIRATION_FEATURE_ID || !inspirationBlocker(item,featureTurn);
           const canPerform=feature.id!==COUNTERCHARM || alreadyActive || !countercharmBlocker(item,featureTurn);
           const canAssume=![UNBREAKABLE,NIGHT_STEPS,SPIRIT_TOTEM,SPREAD].includes(feature.id) || (!astralState(item).blocked && !monkBonusPlan(item,featureTurn,feature.id)?.reason);
-          if (feature.id!==FULL_OF_STARS && canAssume && canPerform && canInspire && !automaticOath && !revisedNote && (runtimeSupport.ready || (!barbarianExpansionCoverage(feature) && !rangerExpansionCoverage(feature))))
+          let canSummon=true;
+          if (feature.id===FIRE_SPIRIT) {
+            try { classActionTurn(item,featureTurn,FIRE_SPIRIT); }
+            catch { canSummon=false; }
+            if (astralState(item).blocked || classFeatureResourceRemaining(feature)===0) canSummon=false;
+          }
+          if (canSummon && feature.id!==FULL_OF_STARS && canAssume && canPerform && canInspire && !automaticOath && !revisedNote && (runtimeSupport.ready || (!barbarianExpansionCoverage(feature) && !rangerExpansionCoverage(feature))))
             appendFeatureControl(activate);
           }
         }
@@ -8550,7 +8572,7 @@ function subscribeToSceneStateChanges() {
       (dancingOrderPlan(item,featureTurn)?.next.turnKey!==dancingOrderPlan(item,next)?.next.turnKey ||
         inspirationBlocker(item,featureTurn)!==inspirationBlocker(item,next) ||
         countercharmBlocker(item,featureTurn)!==countercharmBlocker(item,next));
-    const pathChanged=item && profile?.characterBuild?.some(row=>["druido-circolo-dei-sogni","druido-circolo-del-pastore","druido-circolo-delle-stelle"].includes(row.subclassId)) &&
+    const pathChanged=item && profile?.characterBuild?.some(row=>["druido-circolo-dei-sogni","druido-circolo-del-pastore","druido-circolo-delle-stelle","druido-circolo-della-fiamma"].includes(row.subclassId)) &&
       currentInitiativeTurnKey(featureTurn)!==currentInitiativeTurnKey(next);
     const readingChanged=item && getClassFeatureState(item).instances.some(i=>i.featureId===READ_THOUGHTS) &&
       canSuggest(item,featureTurn)!==canSuggest(item,next);

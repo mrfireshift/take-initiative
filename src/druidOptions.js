@@ -1,5 +1,15 @@
 export const STARRY="druido-circolo-delle-stelle-forma-siderale";
 export const STAR_ARROW=STARRY+"-arciere";
+export const FIRE_SPIRIT="druido-circolo-della-fiamma-evocare-spirito-della-fiamma";
+export const WILDFIRE_DODGE=FIRE_SPIRIT+"-schivata";
+export function wildfireDodging(meta) {
+  const pills=meta?.conditions?.instances ?? meta?.conditions;
+  return !!wildfireSource(meta) && Array.isArray(pills) && pills.some(c=>c.active!==false && c.effectId===WILDFIRE_DODGE);
+}
+export function wildfireSource(meta) {
+  const link=meta?.wildfireSpirit;
+  return link?.instanceId && link.sourceId || null;
+}
 export const FULL_OF_STARS="druido-circolo-delle-stelle-manto-di-stelle";
 export const TWINKLING="druido-circolo-delle-stelle-costellazioni-scintillanti";
 export const COSMIC_OMEN="druido-circolo-delle-stelle-profezia-cosmica";
@@ -101,6 +111,7 @@ export function summerBalmError(card,dice,total) {
 }
 
 export function druidFeature(feature) {
+  if (feature.id===FIRE_SPIRIT) return {...feature,description:"Con un’azione spendi un uso di Forma Selvatica per evocare lo spirito in uno spazio libero visibile entro 9 m. All’arrivo ogni creatura entro 3 m, tranne te, subisce 2d6 danni da fuoco se fallisce il TS Destrezza. Lo spirito rimane per un’ora, finché scende a 0 PF, lo evochi di nuovo o muori."};
   if (feature.id===FULL_OF_STARS) return {...feature,missingForExecution:[],
     description:"Mentre sei in Forma Siderale hai resistenza ai danni contundenti, perforanti e taglienti."};
   if (feature.id===TWINKLING) return {...feature,description:"All’inizio di ogni tuo turno puoi cambiare la costellazione della Forma Siderale senza spendere azioni. Arciere e Calice usano 2d8 e il Drago ti permette di volare a 6 m e fluttuare."};

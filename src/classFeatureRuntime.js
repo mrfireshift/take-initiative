@@ -18,7 +18,7 @@ import { hawkSpirit, inSpiritAura } from "./druidSpiritAura.js";
 import { spiritCondition, spiritPoint, spiritGeometry } from "./druidTotem.js";
 import { faithfulTrigger } from "./druidFaithful.js";
 import { lockedTemporaryHpPill } from "./transformationHpCore.js";
-import { FULL_OF_STARS, COSMIC_OMEN, STARRY, INFEST, SPREAD, SYMBIOSIS, FAITHFUL_SUMMONS, MIGHTY_SUMMONER, shepherdSummon, HAWK_SPIRIT, SPIRIT_TOTEM, HIDDEN_PATHS, SUMMER_BALM, summerBalmError, WILD_COMPANION, WILD_SHAPE, wildForm } from "./druidOptions.js";
+import { FIRE_SPIRIT, FULL_OF_STARS, COSMIC_OMEN, STARRY, INFEST, SPREAD, SYMBIOSIS, FAITHFUL_SUMMONS, MIGHTY_SUMMONER, shepherdSummon, HAWK_SPIRIT, SPIRIT_TOTEM, HIDDEN_PATHS, SUMMER_BALM, summerBalmError, WILD_COMPANION, WILD_SHAPE, wildForm } from "./druidOptions.js";
 import { rageCastingBlock } from "./barbarianRage.js";
 import { wildCastBlock } from "./druidCasting.js";
 import { theftCastingBlock } from "./spellTheft.js";
@@ -57,7 +57,7 @@ import { ARMS, VISAGE, AWAKENED, astralForm, ULTIMATE, SHIELD, LIGHT_OFF, SHARPE
 import { wholenessAmount, tranquilityRest, replacePalm } from "./monkHandCore.js";
 import { HUNTER_SENSE, inspectDefenses } from "./rangerHunterSense.js";
 import { PLANAR, ETHEREAL, PREY, PORTAL, DISTANT, RETURN as ETHEREAL_RETURN } from "./rangerHorizon.js";
-import { dancingOrderPlan, classActionTurn, arcaneChargeTurn, distantStepTurn, flurryTechnique, monkBonusPlan, quickHealing } from "./monkTurn.js";
+import { wildfireOrderPlan, dancingOrderPlan, classActionTurn, arcaneChargeTurn, distantStepTurn, flurryTechnique, monkBonusPlan, quickHealing } from "./monkTurn.js";
 import { KI_POOL } from "./monkCore.js";
 import { PANACHE, panacheContest, panacheChoice } from "./roguePanache.js";
 import { SOUL_POWER, SOUL_DICE, SOUL_RECOVER, KNACK, psiBoost, PSYCHIC_WHISPERS, VEIL, soulPowerUse, PSI_TELEPORT, psychicDestination } from "./soulknife.js";
@@ -2926,6 +2926,33 @@ export async function commandNature(sourceId,expectedTurn) {
     metadataPatches:[{id:sourceId,fields},...recipients.map(i=>({id:i.id,fields:{conditions:guard(i.metadata[META_KEY],"conditions")}}))]}));
 }
 
+export async function commandWildfire(sourceId,instanceId,expectedTurn) {
+  const sceneEpoch=currentSceneEpoch();
+  if (await OBR.player.getRole()!=="GM") throw new Error("Comando riservato al GM.");
+  const [turn,[druid]]=await Promise.all([currentTurnState(),OBR.scene.items.getItems([sourceId])]);
+  const active=druid && activeClassFeatureInstances(getClassFeatureState(druid),turn.round)
+    .find(i=>i.featureId===FIRE_SPIRIT && i.instanceId===instanceId);
+  const next=active && wildfireOrderPlan(druid,turn.state,instanceId);
+  if (!next || turn.turnKey!==expectedTurn) throw new Error("Verifica turno, spirito e azione bonus del Druido.");
+  const meta=druid.metadata[META_KEY];
+  const {hasEffectiveCondition}=await import("./conditionRulesCore.js");
+  const conditions=conditionInstancesForMeta(meta);
+  const petId=conditions.find(c=>c.active!==false && c.effectId===FIRE_SPIRIT && c.sourceId===sourceId &&
+    c.parentEffectId===instanceId)?.mechanics?.wildfireId;
+  if (!petId || hasEffectiveCondition(conditions,"Incapacitato")) throw new Error("Ordine non disponibile.");
+  const [pet]=await OBR.scene.items.getItems([petId]);
+  const data=pet?.metadata?.[META_KEY];
+  if (data?.wildfireSpirit?.sourceId!==sourceId || data.wildfireSpirit.instanceId!==instanceId)
+    throw new Error("Legame dello spirito cambiato.");
+  const fields={pcAttackState:{mode:"set",expected:metadataFieldExpectation(meta,"pcAttackState"),
+    value:{...meta.pcAttackState,version:1,monkTurn:next}},
+    conditions:{mode:"assert",expected:metadataFieldExpectation(meta,"conditions")}};
+  requireAppliedEffectsMutation(await runEffectsMutation([],{sceneEpoch,kind:"class-feature",sourceId,
+    targetIds:[sourceId,petId],label:"Spirito della Fiamma · ordine",
+    sceneMetadataPreconditions:["round","current"].map(field=>({key:STATE_KEY,field,value:turn.state[field]})),
+    metadataPatches:[{id:sourceId,fields},{id:petId,fields:{wildfireSpirit:{mode:"assert",expected:metadataFieldExpectation(data,"wildfireSpirit")}}}]}));
+}
+
 export async function commandDancingItem(sourceId,instanceId,expectedTurn,included) {
   const sceneEpoch=currentSceneEpoch();
   if (await OBR.player.getRole()!=="GM") throw new Error("Comando riservato al GM.");
@@ -3825,6 +3852,8 @@ export async function activateClassFeature({
   requireInactive = false,
   expectedTurn,
   expectedCube,
+  expectedSpirit,
+  makeImage,
   expectedSamurai,
   expectedWhisperCost,
   checkTotal,
@@ -4412,10 +4441,12 @@ export async function activateClassFeature({
   }
   if (feature.id===COUNTERCHARM && silenced(conditionInstancesForMeta(sourceItem.metadata?.[META_KEY])))
     throw new Error("Non puoi esibirti nel silenzio.");
+  if (feature.id===FIRE_SPIRIT && expectedTurn!==undefined && turnState.turnKey!==expectedTurn)
+    throw new Error("Turno cambiato. Ricontrolla l’evocazione.");
   const wild=wildForm(feature.id);
   const moonBonus=wild && getEnabledClassFeatures(profile).some(f=>f.id===feature.id && f.activation?.primary==="azione_bonus");
   if (moonBonus && astralState(sourceItem).blocked) throw new Error("Non puoi agire mentre sei incapacitato.");
-  if ((wild && !moonBonus) || presence || feature.id===SYMBIOSIS || feature.id===WILD_COMPANION || twilightSanctuary(feature.id) || feature.id===VIGILANT_BLESSING || feature.id===NIGHT_EYES || feature.id===PEACE_BOND || feature.id===CORONA || feature.id===DAWN || feature.id===DUPLICITY || feature.id===TRICKSTER || feature.id===TRICKERY_CLOAK || feature.id===ORDER_DEMAND || feature.id===CHARM_NATURE || feature.id===READ_THOUGHTS || feature.id===PRESERVE_LIFE || feature.id===INTERVENTION || feature.id===SPEECH || feature.id===CREATE_ITEM || feature.id===ANIMATE_ITEM || (feature.id===WHISPER_MANTLE && !captureShadow) || feature.id===SHADOW_LORE || feature.id===COUNTERCHARM || (feature.id===GAZE && renewInstanceId) || feature.id===CONQUERING || feature.id===CONQUEROR || feature.id===ANGEL || feature.id===ABJURE || feature.id===ELDER || feature.id===VINES || feature.id===NIMBUS || turnsCreatures(feature.id) || feature.id===WATCHERS_WILL || feature.id===SACRED_WEAPON || feature.id===GRAVE_PATH || feature.id===GRAVE_EYES || feature.id===DIVINE_SENSE || feature.id===TIRELESS || feature.id===HUNTER_SENSE || feature.id===PORTAL || feature.id===PRIMEVAL || feature.id===AWARENESS || feature.id===BOLSTER || feature.id===EYE || feature.id===PANACHE || feature.id===PSYCHIC_WHISPERS || feature.id===VEIL) {
+  if ((wild && !moonBonus) || presence || feature.id===FIRE_SPIRIT || feature.id===SYMBIOSIS || feature.id===WILD_COMPANION || twilightSanctuary(feature.id) || feature.id===VIGILANT_BLESSING || feature.id===NIGHT_EYES || feature.id===PEACE_BOND || feature.id===CORONA || feature.id===DAWN || feature.id===DUPLICITY || feature.id===TRICKSTER || feature.id===TRICKERY_CLOAK || feature.id===ORDER_DEMAND || feature.id===CHARM_NATURE || feature.id===READ_THOUGHTS || feature.id===PRESERVE_LIFE || feature.id===INTERVENTION || feature.id===SPEECH || feature.id===CREATE_ITEM || feature.id===ANIMATE_ITEM || (feature.id===WHISPER_MANTLE && !captureShadow) || feature.id===SHADOW_LORE || feature.id===COUNTERCHARM || (feature.id===GAZE && renewInstanceId) || feature.id===CONQUERING || feature.id===CONQUEROR || feature.id===ANGEL || feature.id===ABJURE || feature.id===ELDER || feature.id===VINES || feature.id===NIMBUS || turnsCreatures(feature.id) || feature.id===WATCHERS_WILL || feature.id===SACRED_WEAPON || feature.id===GRAVE_PATH || feature.id===GRAVE_EYES || feature.id===DIVINE_SENSE || feature.id===TIRELESS || feature.id===HUNTER_SENSE || feature.id===PORTAL || feature.id===PRIMEVAL || feature.id===AWARENESS || feature.id===BOLSTER || feature.id===EYE || feature.id===PANACHE || feature.id===PSYCHIC_WHISPERS || feature.id===VEIL) {
     if (astralState(sourceItem).blocked && !presence) throw new Error("Non puoi agire mentre sei incapacitato.");
     const next=classActionTurn(sourceItem,turnState.state,feature.id);
     if (next) {
@@ -4506,7 +4537,7 @@ export async function activateClassFeature({
   const before = usedDie || priorPresence || backlash || (restoreCompanionKey && feature.id===RANGER_COMPANION && renewInstanceId) ? planClassFeatureDeactivation(getClassFeatureState(sourceItem),renewInstanceId).state
     : renewalState(sourceItem.metadata?.[META_KEY]?.[CLASS_FEATURE_STATE_FIELD],feature.id,renewInstanceId);
   const palm = feature.id===ANIMATE_ITEM ? replaceAnimatedItem(before)
-    : [TRICKSTER,PEACE_BOND,VIGILANT_BLESSING,SPREAD,STARRY].includes(feature.id) ? replaceUniqueEffect(before,feature.id)
+    : [TRICKSTER,PEACE_BOND,VIGILANT_BLESSING,SPREAD,STARRY,FIRE_SPIRIT].includes(feature.id) ? replaceUniqueEffect(before,feature.id)
     : feature.id===PREY ? endPrey(before) : studying && !studyFailed ? replaceStudy(before)
     : feature.id===MARK ? renewMark(before,(await OBR.scene.items.getItems(resolvedTargetIds))[0])
     : feature.id===BRAMBLES ? replaceBrambles(before) : feature.id === SHARPEN ? replaceSharpen(before) : replacePalm(before,feature.id,resolvedTargetIds[0]);
@@ -4597,6 +4628,13 @@ export async function activateClassFeature({
   if (feature.id===SYMBIOSIS) {
     if (!symbiosis) throw new Error("Entità Simbiotica non disponibile.");
     symbiosis.mechanics={...symbiosis.mechanics,endsWhenTempHpGone:true,endsWhenTempHpReplaced:true};
+  }
+  let summonedSpirit=null;
+  if (feature.id===FIRE_SPIRIT && position) {
+    const previous=getClassFeatureState(sourceItem).instances.find(i=>i.featureId===FIRE_SPIRIT);
+    if (expectedSpirit!==undefined && expectedSpirit!==(previous?.instanceId || "")) throw new Error("Spirito cambiato.");
+    const {wildfireToken}=await import("./druidWildfire.js");
+    summonedSpirit=wildfireToken(sourceItem,profile,additions.find(c=>c.effectId===FIRE_SPIRIT),position,makeImage);
   }
   const instancesByTarget = {};
   for (const instance of additions) {
@@ -4972,7 +5010,7 @@ export async function activateClassFeature({
     activationOperations.push(...spellLifecycleOperations({casterId:sourceItem.id,targetIds:[sourceItem.id],
       spellId:feature.id,name:feature.name,concentration:true,turns:minutes*10,instanceId,appliedAt:bossConditionAppliedAt(turnState.state)}));
   }
-  if ([SPREAD,SPIRIT_TOTEM,STARRY].includes(feature.id)) {
+  if ([SPREAD,SPIRIT_TOTEM,STARRY,FIRE_SPIRIT].includes(feature.id)) {
     for (const field of ["conditions","initiativeCard"])
       metadataPatches[0].fields[field]={mode:"assert",expected:metadataFieldExpectation(sourceItem.metadata[META_KEY],field)};
   }
@@ -5110,7 +5148,7 @@ export async function activateClassFeature({
       targetIds: itemIds,
       metadataPatches,
       sceneEpoch: originEpoch,
-      sideEffects: classFeatureBreaksConcentration(feature)
+      sideEffects: summonedSpirit ? [summonedSpirit] : classFeatureBreaksConcentration(feature)
         ? [{
           type: "static-zone:remove-ended",
           selectors: [{ casterId: sourceItem.id }],

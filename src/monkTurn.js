@@ -1,7 +1,7 @@
 import { UNSETTLING, ANIMATE_ITEM, dancingDodgeActive } from "./bardOptions.js";
 import { ATHLETE, INSPIRING, LEGEND, MORTAL_BULWARK } from "./paladinGlory.js";
 import { starArrow } from "./druidStars.js";
-import { STARRY, STAR_ARROW, fungalZombie, COMBAT_SHAPE, SPREAD, SPIRIT_TOTEM, HIDDEN_PATHS, SUMMER_BALM, WILD_SHAPE } from "./druidOptions.js";
+import { STARRY, STAR_ARROW, wildfireSource, wildfireDodging, fungalZombie, COMBAT_SHAPE, SPREAD, SPIRIT_TOTEM, HIDDEN_PATHS, SUMMER_BALM, WILD_SHAPE } from "./druidOptions.js";
 import { NIGHT_STEPS, WAR_PRIEST, MOVE_COPY, NATURE_MASTER, CLERIC_HARNESS } from "./clericOptions.js";
 import { HARNESS } from "./paladinOptions.js";
 import { PEACE } from "./paladinRedemption.js";
@@ -267,6 +267,12 @@ function bonusBlocker(state, bonus) {
 
 // The sheet and the action console reserve the same bonus action. A Flurry paid
 // here leaves two unarmed strikes available. Outside combat the GM keeps manual control.
+export function wildfireOrderPlan(item,turnState,instanceId) {
+  const {own,state}=turnInfo(item,turnState);
+  if (!own || state.bonus || !instanceId) return null;
+  return {...state,bonus:"wildfire",wildfireOrder:instanceId,immediate:false};
+}
+
 export function dancingOrderPlan(item,turnState) {
   const {own,state}=turnInfo(item,turnState);
   if (!own || (state.bonus && state.bonus!=="inspiration")) return null;
@@ -325,6 +331,11 @@ export function monkAttackPlan(item, turnState, attack, mode, outside = false, t
     if (mode || attack?.range!=="melee" || !attack.id || attack.id!==firstFormAttackId(item)) return {reason:"Lo zombi può usare solo Schianto."};
     if (!own) return {};
     if (state.attacks || state.actionFeature) return {reason:"Schianto già usato in questo turno."};
+    return {next:{...state,attacks:1}};
+  }
+  if (own && !outside && wildfireDodging(meta)) return {reason:"Senza ordini lo spirito usa Schivata."};
+  if (own && !outside && wildfireSource(meta) && attack?.id==="flame-seed") {
+    if (state.attacks || state.actionFeature) return {reason:"Seme di Fiamma già usato in questo turno."};
     return {next:{...state,attacks:1}};
   }
   if (own && !outside && dancingDodgeActive(meta)) return {reason:"Senza ordini l’oggetto usa Schivata."};

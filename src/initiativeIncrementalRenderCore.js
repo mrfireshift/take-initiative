@@ -1,4 +1,4 @@
-import { fungalZombie } from "./druidOptions.js";
+import { fungalZombie, wildfireSource } from "./druidOptions.js";
 import { dancingSource } from "./bardOptions.js";
 import { ID } from "./constants.js";
 import {
@@ -8,9 +8,9 @@ import {
 
 const META_KEY = `${ID}/meta`;
 
-// Both animated objects and fungal zombies take a real turn immediately after their creator.
+// Animated objects, fungal zombies and wildfire spirits act immediately after their creator.
 export function followingOwner(meta) {
-  return fungalZombie(meta)?.sourceId || dancingSource(meta);
+  return fungalZombie(meta)?.sourceId || wildfireSource(meta) || dancingSource(meta);
 }
 
 export function planIncrementalTrackerItemRender(event) {
