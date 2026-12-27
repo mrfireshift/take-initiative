@@ -42,7 +42,9 @@ Il catalogo iniziale comprende 56 voci. Il PHB ne conta 27, otto di classe, quat
 | DR6d | Completato | Falco, reazione sugli attacchi contro un bersaglio nell’aura. |
 | DR6d2 | Completato | Falco, attacchi di gruppo dei boss. |
 | DR6e | Completato | Unicorno, cure da incantesimi con slot. |
-| DR6f | Aperto | Evocatore Possente, Spirito Guardiano ed Evocazioni Fedeli. |
+| DR6f | Completato | Evocatore Possente. |
+| DR6f2 | Completato | Spirito Guardiano. |
+| DR6f3 | Completato | Evocazioni Fedeli. |
 | DR7 | Aperto | Spore. |
 | DR8 | Aperto | Stelle. |
 | DR9 | Aperto | Fiamma. |
@@ -171,3 +173,23 @@ Il Pastore sceglie i beneficiari nell’aura quando un incantesimo restituisce P
 Nessun nuovo innesco dai turni di Rigenerazione, dalle bacche o dalle cure ripetute. Per Trasferimento di Vita il danno resta intero e il caso del lanciatore ridotto a zero rimane al tavolo come in CH5f.
 
 [Prove di selezione e slot](../../test/druidUnicorn.test.js) e [Trasferimento di Vita con Annulla](../../test/capRelationIntegration.test.js). Superate 685 prove mirate, le 9 sul trasferimento e le due build. VTT con 16 controlli prima e 17 dopo. Parola Guaritrice di 2° ha portato Clara da 5 a 16 e l’Unicorno del Druido 10/Mago 10 da 16 a 26. Alessia è passata da 5 a 15 e Bruno è rimasto a 5. Un solo Annulla ha ripristinato i PF e lo slot.
+
+## DR6f · Evocatore Possente
+
+Gli incantesimi di evocazione non identificano le pedine collocate dal GM. Con **Collega evocazioni** il GM indica le bestie e i folletti creati dagli incantesimi del Pastore. I tipi noti incompatibili sono rifiutati. Per una pedina senza tipo la selezione del GM vale come conferma. La scheda fornisce i Dadi Vita, con domanda solo quando il dato manca. Per le creature senza Dadi Vita si indica zero.
+
+Un unico effetto rimovibile sulla creatura tiene insieme il legame al Pastore e i PF massimi e attuali aggiuntivi. Le armi naturali riconosciute dal nome, come Morso e Artigli, risultano magiche nella console. Per denominazioni non riconosciute resta il comando Magica del tavolo. Quando l’evocazione termina si rimuove la pedina o il legame, senza cambiare la scheda del mostro.
+
+[Prove di Evocatore Possente](../../test/druidSummons.test.js). Superate 793 prove mirate e le due build. Nel VTT 8 controlli prima e 13 dopo, compresi 6 PF da 3 DV, Morso magico ed effettiva applicazione di 5 danni. Testati anche doppia selezione, soglia, rimozione e Annulla di gruppo.
+
+## DR6f2 · Spirito Guardiano
+
+Al termine del turno di un’evocazione collegata al Pastore di almeno 10° livello, il Totem attivo cura la creatura nella propria aura di metà del livello da Druido, arrotondato per difetto. Si applicano i limiti alle cure, il massimo dei PF e le verifiche di distanza. Restano invariati i PF temporanei. In scheda basta la descrizione.
+
+[Prove di fine turno](../../test/druidGuardian.test.js) con passaggio ripetuto e Annulla. Superate 335 prove mirate e le due build. Nel VTT 12 controlli prima e 13 dopo. Con il passaggio da Bruno a Clara i PF di Bruno salgono da 8 a 13 su 20, restano 3 PF temporanei. Alessia e Clara invariate.
+
+## DR6f3 · Evocazioni Fedeli
+
+A 0 PF o in caso di incapacità il Pastore dal 14° può attivare l’effetto fuori turno. Il DM verifica che l’incapacità sia involontaria e dispone le quattro bestie di GS 2 o inferiore entro 6 m. L’effetto consuma l’uso per riposo lungo e resta attivo per un’ora senza concentrazione, con congedo gratuito. Nessuna azione né slot impegnati.
+
+[Prove di innesco e durata](../../test/druidFaithful.test.js). Superate 749 prove mirate e le due build. Nel VTT 10 controlli prima e 15 dopo, compreso il confronto tra Pastore a 0 PF e Pastore in salute. La scheda multiclasse di controllo resta invariata.

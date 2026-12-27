@@ -60,7 +60,7 @@ import { PC_ATTACK_OUTCOME_LABELS, MAX_PC_ATTACK_EXTRAS, pcAttackPreview, pcAtta
   pcAttackCantripDiceFor, pcAttackCantripIds, pcAttackResolvedAction, pcAttackOutcomesFor, pcAttackSaveLabel, pcAttackDamageFactor,
   pcAttackCantripPillLabels, pcAttackWeaponCantripOptions, pcAttackActionWeaponCantripIds, pcAttackQuiveringPalm,
   pcAttackModeOptions, pcAttackAreaPreview, pcAttackAreaRowDamage, pcAttackActionPanelCantripIds, pcAttackSpellIds, pcAttackWithSpellType, pcAttackOpenSpellCast, pcAttackReadiedRelease,
-  pcAttackMonsterAreaNote, pcAttackMonsterTags, pcAttackSpellBonusTags, pcAttackWeaponBonusTags, pcAttackMagicToggleable, pcAttackMagicHint, pcAttackPactHint, pcAttackPactWeapon, pcAttackMagicArrow, pcAttackKiWeapon, fireSnakeStrike, pcAttackDefenseText,
+  pcAttackMonsterAreaNote, pcAttackMonsterTags, pcAttackSpellBonusTags, pcAttackWeaponBonusTags, pcAttackMagicToggleable, pcAttackMagicHint, pcAttackPactHint, pcAttackPactWeapon, shepherdWeapon, pcAttackMagicArrow, pcAttackKiWeapon, fireSnakeStrike, pcAttackDefenseText,
   pcAttackRollBonus, pcAttackSaveDC } from "./pcAttackCore.js";
 import { STRIKE } from "./psiWarrior.js";
 import { initiativeFeature } from "./pcAttackInitiativeCore.js";
@@ -4602,9 +4602,10 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     const pact=pcAttackPactWeapon(presentation?.action,attackerCard());
     const ki=pcAttackKiWeapon(presentation?.action,attackerCard());
     const arrow=pcAttackMagicArrow(presentation?.action,attackerCard());
+    const summoned=shepherdWeapon(presentation?.action,presentation?.item);
     const companion=resolved()?.companionMagic;
     const sacred=consecration();
-    const on=!!forged() || !!sacred || companion || pact || ki || arrow || presentation?.action?.magical===true;
+    const on=!!forged() || !!sacred || summoned || companion || pact || ki || arrow || presentation?.action?.magical===true;
     button.setAttribute("aria-pressed",String(on));
     if (presentation?.action?.wildInfusion) {
       button.disabled=true;
@@ -4627,6 +4628,12 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       button.title="Arma Consacrata · magica. "+(sacred.bonus===null
         ?"Carisma assente. Aggiungi al tavolo il modificatore, minimo +1."
         :"+"+sacred.bonus+" al tiro per colpire.");
+      if (hint) { hint.textContent=button.title; hint.hidden=false; }
+      return;
+    }
+    if (summoned) {
+      button.disabled=true;
+      button.title="Evocatore Possente · arma naturale magica.";
       if (hint) { hint.textContent=button.title; hint.hidden=false; }
       return;
     }

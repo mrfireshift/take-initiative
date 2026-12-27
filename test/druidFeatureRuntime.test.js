@@ -58,13 +58,13 @@ const CONDITIONS = [
   "druido-circolo-delle-spore-diffusione-di-spore",
   "druido-circolo-della-fiamma-evocare-spirito-della-fiamma",
   "druido-circolo-del-pastore-totem-spirituale",
+  "druido-circolo-del-pastore-evocazioni-fedeli",
 ];
 
 const RESOURCE_ONLY = [
   "druido-circolo-delle-stelle-profezia-cosmica",
   "druido-circolo-della-fiamma-fiamme-cauterizzanti",
   "druido-circolo-della-fiamma-recupero-ardente",
-  "druido-circolo-del-pastore-evocazioni-fedeli",
   "druido-circolo-dei-sogni-viandante-dei-sogni",
   "druido-circolo-della-terra-recupero-naturale",
 ];

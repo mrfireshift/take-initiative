@@ -44,6 +44,13 @@ export function natureWardResolution(resolution,sourceType,wardedIds) {
 export const NATURE_SANCTUARY="druido-circolo-della-terra-rifugio-della-natura";
 export const SPIRIT_TOTEM="druido-circolo-del-pastore-totem-spirituale";
 export const UNICORN_SPIRIT=SPIRIT_TOTEM+"-spirito-unicorno";
+export const FAITHFUL_SUMMONS="druido-circolo-del-pastore-evocazioni-fedeli";
+export const GUARDIAN_SPIRIT="druido-circolo-del-pastore-spirito-guardiano";
+export const MIGHTY_SUMMONER="druido-circolo-del-pastore-evocatore-possente";
+export function shepherdSummon(meta) {
+  const pills=meta?.conditions?.instances ?? meta?.conditions;
+  return Array.isArray(pills) && pills.find(p=>p?.effectId===MIGHTY_SUMMONER && p.sourceId && p.active!==false);
+}
 export const HAWK_SPIRIT=SPIRIT_TOTEM+"-spirito-falco";
 export function spiritStay(conditions) {
   const pills=Array.isArray(conditions)?conditions:conditions?.instances;
@@ -73,6 +80,16 @@ export function druidFeature(feature) {
     description:"All’inizio di un riposo breve o lungo puoi toccare il centro di una sfera invisibile di 9 m di raggio. Al suo interno tu e gli alleati avete +5 a Furtività e Percezione e la luce delle fiamme libere non si vede da fuori. La copertura totale blocca la sfera. Termina a fine riposo o quando ne esci."};
   if (feature.id==="druido-circolo-del-pastore-lingua-dei-boschi") return {...feature,
     description:"Conosci il Silvano. Le bestie capiscono le tue parole e puoi interpretarne i suoni e i gesti. Restano limitate dalla loro intelligenza e non diventano automaticamente amichevoli."};
+  if (feature.id===FAITHFUL_SUMMONS) return {...feature,missingForExecution:[],
+    description:"Quando scendi a 0 PF o sei incapacitato contro la tua volontà, puoi evocare subito quattro bestie di GS 2 o inferiore entro 6 m. Senza ordini ti difendono e attaccano i nemici. Durano un’ora o fino al congedo gratuito, senza concentrazione. Un uso per riposo lungo.",
+    runtimeSupport:{status:"implemented",adapter:"condition",reason:null},trackingMode:"active",
+    duration:{rounds:600},breaksConcentration:false,
+    effectPlan:{kind:"condition",conditionName:"Evocazioni Fedeli",detail:"Quattro bestie · GS ≤ 2 · senza concentrazione."}};
+  if (feature.id===GUARDIAN_SPIRIT) return {...feature,quickActionEligible:false,missingForExecution:[],
+    activation:{primary:"passiva_o_non_specificata"},
+    description:"Quando una bestia o un folletto collegato con Evocatore Possente termina il turno nell’aura del tuo Totem, recupera PF pari a metà del tuo livello da Druido."};
+  if (feature.id===MIGHTY_SUMMONER) return {...feature,quickActionEligible:false,
+    description:"Seleziona le bestie e i folletti evocati o creati dai tuoi incantesimi. Ottengono 2 PF in più per Dado Vita. Le armi naturali superano le difese contro gli attacchi non magici."};
   if (feature.id===UNICORN_SPIRIT) return {...feature,
     description:"Al lancio di un incantesimo con slot che ripristina PF, le creature a tua scelta nell’aura recuperano PF pari al tuo livello da Druido. Tu e gli alleati avete vantaggio alle prove per individuare creature nell’aura."};
   if (feature.id===HAWK_SPIRIT) return {...feature,

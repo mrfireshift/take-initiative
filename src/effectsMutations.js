@@ -1853,10 +1853,12 @@ export async function prepareEffectsMutation(operations = [], {
   // A turn's healing enters the ordinary HP path before shared groups and History are planned.
   const tick=operations.length===1 && operations[0]?.type==="effects:tick-boundaries" ? operations[0] : null;
   if (Array.isArray(tick?.boundaries) && Array.isArray(tick.targetIds) && tick.boundaries.some(b=>b?.phase==="start" || b?.phase==="end")) {
-    const [{survivorUpdates},{protectiveSpiritUpdates}]=await Promise.all([import("./fighterCore.js"),import("./protectiveSpirit.js")]);
+    const [{survivorUpdates},{protectiveSpiritUpdates},{guardianSpiritUpdates}]=await Promise.all([
+      import("./fighterCore.js"),import("./protectiveSpirit.js"),import("./druidGuardian.js")]);
     if (!canPrepare()) return {status:EFFECTS_MUTATION_STATUS.REJECTED,reason:"stale-after-read"};
     const updates=survivorUpdates(sceneItems,tick.boundaries,tick.targetIds);
     updates.push(...protectiveSpiritUpdates(sceneItems,tick.boundaries,tick.targetIds));
+    updates.push(...guardianSpiritUpdates(sceneItems,tick.boundaries,tick.targetIds));
     if (updates.length) operations=[tick,{type:"hp:set",updates}];
     if (tick.boundaries.at(-1)?.phase==="start") {
       const {alacrityAtStart}=await import("./alacrityTurn.js");

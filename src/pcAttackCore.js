@@ -42,6 +42,7 @@ import { ID } from "./constants.js";
 import { calculateQuickHPChange, QUICK_HP_MODES } from "./quickHpCore.js";
 import { guardianDamage, adjustForDamageReactions, damageReactionAppliesTo } from "./damageReactionCore.js";
 import { takesDeathSaveDamage } from "./deathSaveCore.js";
+import { shepherdSummon } from "./druidOptions.js";
 import { drainBonus } from "./clericHealing.js";
 import { spellCasterHealingChange } from "./spellDamageHealingCore.js";
 import { sanitizeQuickAction, sanitizeQuickActions, QUICK_ACTION_ATTACK_DAMAGE_TYPES, QUICK_ACTION_VERSION, quickActionRechargeState,
@@ -1689,10 +1690,15 @@ export function fireSnakeStrike(action, sourceItem, round) {
 export function pcAttackMagicArrow(action,card) {
   return action?.magicArrow===true && action.range==="ranged" && getEnabledClassFeatureIds(card || {}).has(MAGIC_ARROW);
 }
+export function shepherdWeapon(action,sourceItem) {
+  if (!shepherdSummon(sourceItem?.metadata?.[META_KEY]) || !action || action.save || action.spell ||
+      action.spellAttack || action.cantrip || action.source || action.breath || action.area || action.mode) return false;
+  return /^(?:morso|artigli[oa]?|coda|zann[ae]|corn[oa]|zoccol[oi]|tentacol[oi]|becco|pungiglione|bite|claws?|tail|tusks?|horns?|hooves|hoof|tentacles?|beak|sting|talons?)\b/iu.test(String(action.label || "").trim());
+}
 function withPactMagic(action, sourceItem, round) {
   action = fireSnakeStrike(action, sourceItem, round);
   const card = sourceItem?.metadata?.[META_KEY]?.initiativeCard;
-  return forgeBonus(sourceItem,action) || sacredWeaponBenefit(sourceItem,action,round) || pcAttackPactWeapon(action, card) || pcAttackKiWeapon(action, card) || pcAttackMagicArrow(action,card) ? { ...action, magical: true } : action;
+  return shepherdWeapon(action,sourceItem) || forgeBonus(sourceItem,action) || sacredWeaponBenefit(sourceItem,action,round) || pcAttackPactWeapon(action, card) || pcAttackKiWeapon(action, card) || pcAttackMagicArrow(action,card) ? { ...action, magical: true } : action;
 }
 
 export function pcAttackKiWeapon(action, card) {

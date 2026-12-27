@@ -16,7 +16,8 @@ import { askGame } from "./gameQuestion.js";
 import { naturalRecoveryChoices } from "./druidRecovery.js";
 import { hawkSpirit, inSpiritAura } from "./druidSpiritAura.js";
 import { spiritCondition, spiritPoint, spiritGeometry } from "./druidTotem.js";
-import { HAWK_SPIRIT, SPIRIT_TOTEM, HIDDEN_PATHS, SUMMER_BALM, summerBalmError, WILD_COMPANION, WILD_SHAPE, wildForm } from "./druidOptions.js";
+import { faithfulTrigger } from "./druidFaithful.js";
+import { FAITHFUL_SUMMONS, MIGHTY_SUMMONER, shepherdSummon, HAWK_SPIRIT, SPIRIT_TOTEM, HIDDEN_PATHS, SUMMER_BALM, summerBalmError, WILD_COMPANION, WILD_SHAPE, wildForm } from "./druidOptions.js";
 import { rageCastingBlock } from "./barbarianRage.js";
 import { wildCastBlock } from "./druidCasting.js";
 import { theftCastingBlock } from "./spellTheft.js";
@@ -3522,6 +3523,54 @@ export async function toggleSunShield(sourceId,{expectedOff}={}) {
   await refreshConditionLabels([sourceId]);
 }
 
+// Conjure Animals and similar spells have no automatic link to the tokens the GM placed.
+// Only that explicit selection becomes a summon, with one removable maximum-HP effect.
+export async function markShepherdSummons(sourceId) {
+  const epoch=currentSceneEpoch();
+  if (await OBR.player.getRole()!=="GM") throw new Error("Comando riservato al GM.");
+  const ids=[...new Set((await OBR.player.getSelection() || []).filter(id=>id!==sourceId))];
+  if (!ids.length) throw new Error("Seleziona le bestie o i folletti evocati dal Druido.");
+  const {revisedCreatureType}=await import("./rangerRevised.js");
+  const read=async()=>{
+    const items=await OBR.scene.items.getItems([sourceId,...ids]);
+    const source=items.find(i=>i.id===sourceId);
+    if (!source || !getEnabledClassFeatures(getInitiativeCard(source)).some(f=>f.id===MIGHTY_SUMMONER))
+      throw new Error("Evocatore Possente non disponibile.");
+    const targets=ids.map(id=>{
+      const item=items.find(i=>i.id===id);
+      const meta=item?.metadata?.[META_KEY];
+      if (!meta || item.layer!=="CHARACTER" || item.attachedTo || !Number.isFinite(meta.hp) || !(meta.hpMax>0))
+        throw new Error("Seleziona creature con i PF tracciati.");
+      const type=revisedCreatureType(item);
+      if (type && !["beast","fey"].includes(type)) throw new Error(item.name+" non è una bestia o un folletto.");
+      if (shepherdSummon(meta)) throw new Error(item.name+" ha già Evocatore Possente.");
+      return {id,name:item.name,count:speciesTargetHitDice(meta)};
+    });
+    return {source,targets};
+  };
+  const {source,targets}=await read();
+  const operations=[];
+  for (const target of targets) {
+    let count=target.count;
+    if (count===null) {
+      const value=await askGame(OBR,{actorId:sourceId,targetIds:ids,checkSelection:true,
+        title:"Evocatore Possente",subject:target.name,action:"Conferma",
+        field:{label:"Dadi Vita · 0 se assenti",integer:true,min:0,max:1000}});
+      if (value==null) throw new Error("Evocazione annullata.");
+      count=Number(value);
+    }
+    const mechanics=count ? {maxHp:{amount:2*count,raisesCurrent:true,stack:MIGHTY_SUMMONER}} : {};
+    operations.push({type:"condition:add",targetIds:[target.id],conditionName:"Evocatore Possente",
+      options:{sourceId,sourceName:source.name,effectId:MIGHTY_SUMMONER,type:"class-feature",expiry:{mode:"manual"},
+        manualRemoval:true,mechanics}});
+  }
+  if (!isCurrentSceneEpoch(epoch) || JSON.stringify((await read()).targets)!==JSON.stringify(targets))
+    throw new Error("Evocazioni cambiate. Ricontrolla le pedine.");
+  requireAppliedEffectsMutation(await runEffectsMutation(operations,{sceneEpoch:epoch,sourceId,kind:"class-feature",
+    label:"Evocatore Possente",targetIds:ids}));
+  await refreshConditionLabels(ids);
+}
+
 export async function unarmedGrapple({sourceId,targetIds,value}) {
   const sceneEpoch=currentSceneEpoch();
   if (!Number.isInteger(value) || value<1 || value>4) throw new Error("Indica il risultato di 1d4.");
@@ -3876,6 +3925,8 @@ export async function activateClassFeature({
     throw new Error("Concentrazione Fanatica richiede Ira attiva.");
   if (feature.id===FLOURISH && conditionInstancesForMeta(sourceItem.metadata?.[META_KEY])
     .some(c=>c.effectId===FLOURISH && c.active!==false)) throw new Error("Velocità del Virtuosismo già applicata.");
+  if (feature.id===FAITHFUL_SUMMONS && !faithfulTrigger(sourceItem))
+    throw new Error("Evocazioni Fedeli richiede 0 PF o incapacità involontaria.");
   if (feature.id===SPIRIT_TOTEM && astralState(sourceItem).blocked)
     throw new Error("Non puoi evocare lo spirito mentre sei incapacitato.");
   if (feature.id===UNBREAKABLE && astralState(sourceItem).blocked) throw new Error("Non puoi attivare Maestà Inviolabile mentre sei incapacitato.");

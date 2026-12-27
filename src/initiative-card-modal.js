@@ -165,7 +165,8 @@ import { forgeOptions } from "./clericForge.js";
 import { soulSpent } from "./clericStrikes.js";
 import { NIGHT_STEPS, BALM, ORDER_DEMAND, orderSave, GRAVE_SOUL, GRAVE_EYES, FORGE_BLESSING, FORGE_SAINT, CORONA, DAWN, WAR_PRIEST, MOVE_COPY, DUPLICITY, NATURE_MASTER, CHARM_NATURE, natureSave, READ_THOUGHTS, thoughtSave, VISIONS, visionFocus, PRESERVE_LIFE, CLERIC_HARNESS, INTERVENTION, automaticIntervention } from "./clericOptions.js";
 import { currentInitiativeTurnKey } from "./turnBoundaryCore.js";
-import { SPIRIT_TOTEM, DREAM_WALKER, dreamScrying, HIDDEN_PATHS, NATURAL_RECOVERY, SUMMER_BALM, THOUSAND_FORMS, wildForm } from "./druidOptions.js";
+import { faithfulTrigger } from "./druidFaithful.js";
+import { FAITHFUL_SUMMONS, GUARDIAN_SPIRIT, UNICORN_SPIRIT, MIGHTY_SUMMONER, SPIRIT_TOTEM, DREAM_WALKER, dreamScrying, HIDDEN_PATHS, NATURAL_RECOVERY, SUMMER_BALM, THOUSAND_FORMS, wildForm } from "./druidOptions.js";
 import { druidSpellStatus } from "./druidSpells.js";
 import { clericSpellStatus } from "./clericSpells.js";
 import { bardSpellStatus } from "./bardSpells.js";
@@ -266,6 +267,7 @@ import {
   moveDuplicate, commandNature, commandCompanion, commandDancingItem, applyDancingSpeed,
   magicSchoolsNearby,
   infuseWildWeapon,
+  markShepherdSummons,
   useClassFeatureReaction,
   resolvePactIntervention,
   useMercy,
@@ -3370,7 +3372,7 @@ function buildManualVisualControls(feature) {
   const controls = document.createElement("div");
   controls.className = "class-feature-special-controls";
   const hint = featureVisualHint(feature.id);
-  if (hint) {
+  if (hint && ![GUARDIAN_SPIRIT,UNICORN_SPIRIT].includes(feature.id)) {
     const note = document.createElement("small");
     note.textContent = hint;
     controls.append(note);
@@ -4746,6 +4748,13 @@ function renderClassFeatures() {
             classFeatureResourceRemaining(feature)===0));
         } else if (feature.id===HIDDEN_PATHS) {
           // Both commands need a map destination and share the same daily uses.
+        } else if (feature.id===FAITHFUL_SUMMONS && !faithfulTrigger(item)) {
+          // The onset and its involuntary nature are confirmed at the table.
+        } else if (feature.id===GUARDIAN_SPIRIT) {
+          // The end-of-turn heal follows the summon linked by the Shepherd.
+        } else if (isGM && feature.id===MIGHTY_SUMMONER) {
+          appendFeatureControl(classFeatureButton("Collega evocazioni","Applica il beneficio alle creature selezionate sulla mappa.",
+            ()=>markShepherdSummons(item.id),"Evocazioni collegate al Pastore."));
         } else if (isGM && feature.id===SUMMER_BALM) {
           appendFeatureControl(classFeatureButton("Cura","Scegli un alleato e indica i dadi in Attacchi.",
             ()=>openPcAttackConsoleOnEntry(item.id,"feature::"+feature.id),"Scegli un alleato nella console.",

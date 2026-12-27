@@ -15,7 +15,8 @@ import { monkBonusPlan } from "./monkTurn.js";
 import { astralState } from "./monkAstral.js";
 import { WHISPER_BLADES, whisperBladeBlock } from "./bardWhispers.js";
 import { hawkSpirit } from "./druidSpiritAura.js";
-import { HAWK_SPIRIT, SPIRIT_TOTEM } from "./druidOptions.js";
+import { faithfulTrigger } from "./druidFaithful.js";
+import { FAITHFUL_SUMMONS, HAWK_SPIRIT, SPIRIT_TOTEM } from "./druidOptions.js";
 import { COUNTERCHARM, UNBREAKABLE } from "./bardSongs.js";
 import { UNSETTLING } from "./bardOptions.js";
 import { INSPIRATION, unsettlingBlocker, inspirationBlocker, countercharmBlocker } from "./bardInspiration.js";
@@ -286,6 +287,8 @@ export function pcAttackFeatureForm(feature, state = {}, options = {}) {
   const choice=feature && (sheetFeature(feature,options) || companionChoices(feature.id,state,options) || activeChoices(feature,state,options) || eventChoices(feature,state,options) || hpChoices(feature,state,options) || featureChoices(feature,state,options));
   if(choice) return choice;
   const spell = pcAttackFeatureSpellForm(feature, options);
+  if (feature?.id===FAITHFUL_SUMMONS && options.item && !faithfulTrigger(options.item))
+    return {...baseFeatureForm(feature,state,options),disabledReason:"Servono 0 PF o incapacità involontaria."};
   if (feature?.id===HAWK_SPIRIT && options.item && !hawkSpirit(options.item))
     return {...reactionForm(feature,options.reaction),disabledReason:"Serve lo Spirito Falco attivo."};
   if (feature?.id===UNSETTLING && options.item) {
