@@ -131,6 +131,15 @@ test("la ricerca per soggetto mostra il passaggio tradotto con evidenziazione lo
   const [hit]=occurrencesOf(ws,source,index);
   assert.equal(hit.excerpt,"Brilla il faro.");
   assert.ok(!hit.highlight);
+  assert.equal(hit.alternate,"source");
+  assert.equal(lore.alternate,undefined);
+  const [reverse]=occurrencesOf(ws,topic,index,false);
+  assert.equal(reverse.excerpt,"The lighthouse shines.");
+  assert.equal(reverse.alternate,"translation");
+  assert.ok(!reverse.highlight);
+  const [both]=occurrencesOf(ws,{...topic,aliases:["lighthouse"]},index,false);
+  assert.equal(both.excerpt.slice(...both.highlight),"lighthouse");
+  assert.equal(both.alternate,undefined);
   assert.equal(mentions(ws,r,{...topic,name:"baia"},index),true);
   assert.equal(authoredTopics(ws,index)[0].name,"Brilla il faro.");
 });

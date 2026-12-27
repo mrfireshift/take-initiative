@@ -52,7 +52,7 @@ export function followText(app,text) {
 export function openTopic(app,topic) {
   const {ws,current}=app;
   const id=ws.state.topics?.indexOf(topic)??-1;
-  const hits=occurrencesOf(ws,topic,app.translations.searchIndex());
+  const hits=occurrencesOf(ws,topic,app.translations.searchIndex(),app.translations.showing);
   const controls=row(button("Indice",()=>topicIndex(app),"","back"),
     button(id<0?"Segui":"Modifica",()=>edit(app,topic,id,()=>openTopic(app,topic)),id<0?"primary":"","pen"));
   if (id>=0 && current && !current.old) {
@@ -86,11 +86,14 @@ export function openTopic(app,topic) {
     for (const hit of matching.slice(offset,offset+40)) {
       const item=button("",()=>{dismiss();app.passage(hit);},"topic-hit");
       const badge=type[hit.kind]??"";
-      item.append(el("small","origin",[hit.linked?"Collegata":"",origin(app,hit.row),badge].filter(Boolean).join(" · ")));
+      const match=hit.alternate==="source"?"Trovato nell’originale":hit.alternate==="translation"?"Trovato nella traduzione":"";
+      item.append(el("small","origin",[hit.linked?"Collegata":"",origin(app,hit.row),badge,match].filter(Boolean).join(" · ")));
       if (hit.kind!=="title") {
-        const [start,end]=hit.highlight;
         const text=hit.excerpt;
-        item.append(el("span","",text.slice(0,start),el("mark","",text.slice(start,end)),text.slice(end)));
+        if (hit.highlight) {
+          const [start,end]=hit.highlight;
+          item.append(el("span","",text.slice(0,start),el("mark","",text.slice(start,end)),text.slice(end)));
+        } else item.append(el("span","",text));
       }
       body.append(item);
     }
@@ -117,7 +120,7 @@ export function topicIndex(app) {
   field.placeholder="Nome, alias, fatto o termine da cercare…";
   field.setAttribute("aria-label","Cerca nei personaggi e nella lore");
   const list=el("div","topic-results");
-  const authored=authoredTopics(ws,app.translations.searchIndex());
+  const authored=authoredTopics(ws,app.translations.showing?app.translations.searchIndex():undefined);
   const topics=ws.state.topics??[];
   const active=new Set(current && topics.filter(t=>mentions(ws,current,t,app.translations.searchIndex())));
   function paint() {

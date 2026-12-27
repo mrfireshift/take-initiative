@@ -15,7 +15,7 @@ export function groups(app,base,at,back,reserve=false) {
   const refresh=()=>groups(app,base,at,back,reserve);
   const title=id=>{
     const item=ws.rows.get(id);
-    return item?.book.enabled && !item.old ? (item.code||item.title)+" · "+item.book.name : "Fonte sospesa o sezione precedente";
+    return item?.book.enabled && !item.old ? (item.code||app.translations.title(item))+" · "+app.translations.bookName(item.book) : "Fonte sospesa o sezione precedente";
   };
   const here=availability(state,base.id,card?.plan,reserve,at);
   const peer=here.peer;
@@ -55,7 +55,7 @@ export function groups(app,base,at,back,reserve=false) {
     for (const r of [false,true]) if (groupRows(c.plan,r).length && !(peer?.id===id && peer.reserve===r))
       others.push(entry({id,reserve:r}));
   }
-  subdialog(back,"Gruppi · "+(base.code||base.title),
+  subdialog(back,"Gruppi · "+(base.code||app.translations.title(base)),
     row(button("Indietro",back,"","back"),
       select("Gruppo da collegare",options.map(r=>[String(r),kind(r)]),String(reserve),r=>groups(app,base,at,back,r==="true"))),
     hint(describe(here.rows)||"Questa bozza non ha più il gruppo collegato."),

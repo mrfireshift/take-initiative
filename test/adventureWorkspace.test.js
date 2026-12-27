@@ -105,6 +105,8 @@ test("gli arrivi e le alternative restano privati e persistono unicamente nella 
   assert.equal(dispatchSummary(saved,a.id,false,place).label,"Inviati · 1/2");
   assert.equal(dispatchSummary(saved,b.id,false,place).label,"Già da "+a.title);
   assert.equal(dispatchSummary(saved,b.id,false,null).label,"Alternativa · "+a.title);
+  assert.equal(dispatchSummary(saved,b.id,false,null,()=>"La cava").label,"Alternativa · La cava");
+  assert.equal(dispatchSummary(saved,a.id,false,{scene:"B"},()=>"La cava").label,"Alternativa · "+b.code);
   assert.equal(dispatchSummary(saved,a.id,false,{scene:"B"}).label,"Alternativa · "+b.code);
   assert.equal(dispatchSummary(saved,a.id,false,{...place,floor:"2"}).label,"Inviati · 1/2");
   assert.deepEqual(availability(saved.state,a.id,plan(a),false,place).pending,[0]);

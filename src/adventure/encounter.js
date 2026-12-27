@@ -26,7 +26,7 @@ export async function lookupMonster(app,base,term) {
     dismiss();
     return encounter(app,base,-1,null,{m,ref:{name:m.name},manual:true});
   };
-  picker(models,{name:term},dismiss,choose,catalog,base.code||base.title);
+  picker(models,{name:term},dismiss,choose,catalog,base.code||app.translations.title(base));
 }
 
 // A monster may come from the right column, a joined passage or a reminder.
@@ -74,7 +74,7 @@ function afterPlacement(app,base,at,result) {
       status(result.count+" nemici in iniziativa");
     } catch { status("Nemici aggiunti. Apri il tracker per controllare."); }
   },"primary","swords","Aggiungi come nemici e apri il tracker");
-  const bar=el("aside","placed",el("span","grow",(base.code||base.title)+" · "+result.count+
+  const bar=el("aside","placed",el("span","grow",(base.code||app.translations.title(base))+" · "+result.count+
     " pedine visibili"+(result.selected?" e selezionate":"")),add,tool("close","Lascia fuori iniziativa",()=>bar.remove()));
   document.getElementById("workspace").after(bar);
 }
@@ -195,7 +195,7 @@ async function confirmDeployment(app,base,section,plan,reserve,models,back,reque
   const area=preview?.enclosed?"Nella stanza indicata":preview?.walls?"Muri del piano verificati":"Piano senza muri di movimento";
   const modal=dialog("Conferma la posa visibile",
     el("strong","origin",[at.name,at.level].filter(Boolean).join(" · ") || "Mappa aperta"),
-    locations.length>0 && el("p","alert","Piano diverso dalla stanza · "+(base.code||base.title)+
+    locations.length>0 && el("p","alert","Piano diverso dalla stanza · "+(base.code||app.translations.title(base))+
       " è collegata a "+locations.join(", ")+". Conferma qui solo se il gruppo si è spostato."),
     preview && hint("Anteprima solo GM · "+area+". Controlla il terreno sulla mappa."),
     ...members.map((m,i)=>row(preview && el("span","footprint-number",String(i+1)),
@@ -371,7 +371,7 @@ export async function encounter(app,base,requested=-1,from=null,selected=null,si
         }
         if (peer) {
           const target=ws.rows.get(peer.id);
-          const label=target?.book.enabled && !target.old ? target.code||target.title : "Altra fonte";
+          const label=target?.book.enabled && !target.old ? target.code||app.translations.title(target) : "Altra fonte";
           messages.append(el("small",reason && pending.length?"alert":"origin",
             (reserve?"Rinforzi":"Iniziale")+" ↔ "+label+(reason && pending.length?" · "+reason:"")));
         }
