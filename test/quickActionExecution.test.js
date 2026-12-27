@@ -219,6 +219,19 @@ test("with no slot left the GM confirms the cast without a slot, or cancels it",
   assert.deepEqual(areaCalls[0].runtime.extraOperations, []);
 });
 
+test("MG3b · il lancio diretto del Marchio del Cacciatore con slot superiore recupera uno slot inferiore",async()=>{
+  resetScene();
+  withBuild([{classId:"mago",subclassId:"mago-scuola-di-divinazione",level:6},{classId:"ranger",level:2}],
+    {"spell-slot-1":{current:0,maximum:4}});
+  const result=await executeDirectQuickAction({
+    action:spellbookQuickAction("hunters-mark"),sourceItem:sceneItems.get("caster"),selectedTargetIds:["target-a"],
+    confirmSpellSlot:(_,question)=>question.upcastLevel===2,
+  });
+  assert.equal(result.mode,"executed");
+  assert.equal(result.session.slotLevel,2);
+  assert.match(result.spellCost,/recuperato.*1°/);
+});
+
 test("a Ranger out of 1st-level slots casts with a 2nd-level one, when the GM says so", async () => {
   resetScene();
   withBuild([{ classId: "ranger", level: 5 }], { "spell-slot-1": { current: 0, maximum: 4 } });

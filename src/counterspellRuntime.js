@@ -10,6 +10,7 @@ import { wildCastBlock } from "./druidCasting.js";
 import { theftCastingBlock } from "./spellTheft.js";
 import { getSpellDefinition } from "./spells-srd.js";
 import { sanitizeQuickActions } from "./quickActionsCore.js";
+import { resolveDivination } from "./wizardDivination.js";
 import { planSpellCastCost, spellSlotChoices } from "./spellSlotSpendCore.js";
 import { planSpeciesSpellCost, speciesSpellActionId, speciesSpellCast } from "./speciesInnateSpellCore.js";
 import { planSpellReactionSpend } from "./spellReactionCore.js";
@@ -137,7 +138,7 @@ export async function castCounterspell(selection = {}, { confirm = () => false }
     ? counteredFeatureCost(target,selection.targetFeatureId,selection.spell?.id,preview.context.spellLevel)
     : null;
   if (grantCost?.exhausted) return {status:"invalid",message:grantCost.message};
-  const targetCost = grantCost || (target && countered && selection.spendTargetSlot !== false && preview.context.spellLevel >= 1
+  let targetCost = grantCost || (target && countered && selection.spendTargetSlot !== false && preview.context.spellLevel >= 1
     ? planSpellCastCost({
       card:targetCard,spellId:selection.spell?.id,
       sourceId: target.id,
@@ -149,12 +150,6 @@ export async function castCounterspell(selection = {}, { confirm = () => false }
       phase: "cast",
     })
     : null);
-  const targetOperation = targetCost?.operation
-    ? { ...targetCost.operation, operationId: `${targetCost.operation.operationId}:countered` }
-    : null;
-  const planned = planCounterspellContext({
-    ...selection, target, slotLevel, targetSlot: targetOperation ? targetCost.spent : "",
-  });
 
   const before = (await OBR.scene.getMetadata())?.[STATE_KEY];
   const turn = reactionTurn(before);
@@ -172,7 +167,18 @@ export async function castCounterspell(selection = {}, { confirm = () => false }
   if (reaction.alreadyUsed && !await confirm({ ...context, title: "Reazione già usata", action: "Lancia comunque" })) {
     return declined();
   }
-  if (cost.exhausted || reaction.alreadyUsed) {
+  if (targetCost) {
+    targetCost=await resolveDivination(metaOf(target),selection.spell,targetCost,
+      question=>confirm({...context,...question,actorId:target.id,targetIds:[caster.id],subject:selection.spell?.displayName}));
+    if (!targetCost) return declined();
+  }
+  const targetOperation = targetCost?.operation
+    ? { ...targetCost.operation, operationId: `${targetCost.operation.operationId}:countered` }
+    : null;
+  const planned = planCounterspellContext({
+    ...selection, target, slotLevel, targetSlot: targetOperation ? targetCost.spent : "",
+  });
+  if (cost.exhausted || reaction.alreadyUsed || targetCost?.recovery) {
     const now = (await OBR.scene.getMetadata())?.[STATE_KEY];
     if (reactionTurn(now) !== turn) return expired;
   }
@@ -188,7 +194,7 @@ export async function castCounterspell(selection = {}, { confirm = () => false }
     isCurrent: isCurrentSceneEpoch,
     sceneIdentity: sceneContext.sceneIdentity,
     commandId: sceneContext.commandId,
-    extraOperations: [...endSurgeVeil(caster), ...endSurgeVeil(target), ...(cost.operation ? [cost.operation] : []), ...reaction.operations, ...[targetOperation, grantCost?.slotOperation, grantCost?.counterOperation].filter(Boolean)],
+    extraOperations: [...endSurgeVeil(caster), ...endSurgeVeil(target), ...(cost.operation ? [cost.operation] : []), ...reaction.operations, ...[targetOperation, targetCost?.slotOperation, targetCost?.recovery, targetCost?.counterOperation].filter(Boolean)],
     castCost: cost.spent,
   });
   const spent = [cost.spent, reaction.applies && !reaction.alreadyUsed ? "reazione" : "", planned.context.targetSlot

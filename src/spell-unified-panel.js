@@ -57,6 +57,7 @@ import {
 import { shareOffer, resolveShare } from "./rangerShare.js";
 import { psionicCost } from "./sorcererPsionic.js";
 import { shadowCost } from "./sorcererShadow.js";
+import { resolveDivination } from "./wizardDivination.js";
 import { planSpellCastCost, spellSlotChoices } from "./spellSlotSpendCore.js";
 import { DREAM_WALKER, STAR_MAP, THOUSAND_FORMS } from "./druidOptions.js";
 import { planSpeciesSpellCost, speciesSpellCast, speciesSpellFeatureId } from "./speciesInnateSpellCore.js";
@@ -987,13 +988,15 @@ export function bootSpellUnifiedPanel(
         return null;
       }
     }
+    cost=await resolveDivination(meta,spell,cost,question=>askCast(operation,question));
+    if (!cost || !sceneLifecycle.isCurrent(operation)) return null;
     const ends = monkCastEnds(caster, hostile);
     const surge = surgeRolls(caster,state.contract,state.session);
     if (surge) ends.push(surge.operation);
     const featDC = speciesCast ? null : featCastDC(caster, spell?.id);
     return {
       authority:speciesCast ? null : authorityCast(caster,sceneMetadata?.[ID+"/state"],state.session,cost),
-      extraOperations: [cost.operation, cost.slotOperation, cost.counterOperation, elderCast?.lawCost, elderCast?.pointCost, elderCast?.rollCost, targetOperation, ...ends, ...reaction.operations].filter(Boolean),
+      extraOperations: [cost.operation, cost.slotOperation, cost.recovery, cost.counterOperation, elderCast?.lawCost, elderCast?.pointCost, elderCast?.rollCost, targetOperation, ...ends, ...reaction.operations].filter(Boolean),
       ...(companionId?{companionId}:{}),
       // Reuse the guarded cast-time patch transported to all three executors.
       elderCast:elderCast || bardCastPatch(caster,sceneMetadata?.[ID+"/state"],spell,{

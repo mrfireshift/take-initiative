@@ -126,6 +126,31 @@ test("Counterspell's 60 ft are a circle: the diagonal is measured in a straight 
 });
 
 
+test("MG3b · la divinazione contrastata spende lo slot e recupera quello inferiore, con un solo Annulla",async()=>{
+  meta("sera").initiativeCard={characterBuild:[{classId:"mago",level:8,subclassId:"mago-scuola-di-divinazione"}]};
+  meta("sera").classFeatureState={resources:{"spell-slot-1":{current:0},"spell-slot-2":{current:0}}};
+  const action={casterId:"mira",slot:counterspellSlotOptions(sceneItems[0])[0],targetId:"sera",
+    spell:getSpellDefinition("xanathar-aculeo-mentale"),spellLevel:3,spendTargetSlot:true};
+  const cancelled=await castCounterspell(action,{confirm:()=>null});
+  assert.equal(cancelled.status,"cancelled");
+  assert.equal(slot("mira",3),undefined);
+  assert.equal(slot("sera",3),undefined);
+  const result=await castCounterspell(action,{confirm:question=>{
+    assert.equal(question.actorId,"sera");
+    return "spell-slot-2";
+  }});
+  assert.equal(result.status,"cast",result.message);
+  assert.equal(slot("mira",3),2);
+  assert.equal(slot("sera",3),2);
+  assert.equal(slot("sera",2),1);
+  assert.equal(slot("sera",1),0);
+  const [entry]=await history.getHistoryEntries();
+  await history.undoHistoryThrough(entry.id,{sceneEpoch:currentSceneEpoch()});
+  assert.equal(slot("sera",2),0);
+  assert.equal(slot("sera",3),undefined);
+  assert.equal(slot("mira",3),undefined);
+});
+
 test("MG2c · Controincantesimo e Palla di Fuoco personali, due usi indipendenti e un solo Annulla",async()=>{
   for (const id of ["mira","sera"]) {
     meta(id).initiativeCard={...wizard(20),spellbook:{spellIds:["counterspell","fireball"],signature:{1:"counterspell",2:"fireball"}}};

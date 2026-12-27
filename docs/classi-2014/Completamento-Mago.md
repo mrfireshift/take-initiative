@@ -79,6 +79,16 @@ Terzo Occhio conserva la scelta del beneficio. L’effetto termina con l’incap
 
 [Prove di turno, durata e riposo](../../test/wizardDivination.test.js). La suite mirata supera 1.019 controlli con uno saltato. Nel VTT si passa da 8 controlli iniziali a 12 con il limite attivo. Un Divinatore 14 / Warlock 3 usa Portento nel proprio turno e di nuovo in quello altrui. L’Abiuratore non ha il comando.
 
+## MG3b · Divinazione Esperta
+
+Dal 6° livello della [Scuola di Divinazione](https://dnd5e.wikidot.com/wizard:divination), spendere uno slot per una divinazione dal 2° in su recupera uno slot speso di livello inferiore, al massimo di 5°. Vale il [livello effettivo del lancio](https://www.dndbeyond.com/sources/dnd/basic-rules-2014/spellcasting#CastingaSpellataHigherLevel), anche con uno slot superiore o del Patto. La scuola si legge anche dal riferimento italiano, incluso Aculeo Mentale. Sono riconosciute le scuole di tutte le 477 magie locali.
+
+Il recupero è automatico con un’unica possibilità. Quando più livelli sono ammissibili il DM sceglie nello stesso tipo di menu usato per il riposo. Nessuna domanda con gli slot pieni. I rituali, le cariche e i lanci gratuiti non restituiscono slot. Una preparazione esegue entrambe le variazioni prima del rilascio. Una divinazione contrastata le registra con il Controincantesimo. Una scelta scaduta interrompe l’operazione.
+
+[Limiti e conflitti](../../test/wizardExpert.test.js) · [Lancio diretto](../../test/quickActionExecution.test.js) · [Preparazione](../../test/pcAttackReadiedSpellPrepare.test.js) · [Controincantesimo](../../test/counterspellIntegration.test.js)
+
+La suite mirata supera 1.519 controlli. Entrambe le build sono riuscite. Nel VTT, 8 controlli prima e 10 dopo. Vedere Invisibilità lanciato al 3° restituisce lo slot di 1° scelto dal DM senza toccare quelli di 2°. Un solo Annulla sul tracker ripristina i livelli precedenti.
+
 ## Piano
 
 | Lotto | Consegna e criterio di verifica |
@@ -86,7 +96,7 @@ Terzo Occhio conserva la scelta del beneficio. L’effetto termina con l’incap
 | MG0 | Inventario e confronto della scheda iniziale. Verificati 220 profili, con livelli restanti da Guerriero e nessuna tradizione disponibile prima del 2°. |
 | MG1 | Recupero Arcano verificato nella scheda e nel riposo di gruppo. Il contatore non si spende dalla console Attacchi. |
 | MG2 | Libro e rituali verificati in MG2a, Formule per Trucchetti in MG2b, Maestria e Incantesimi Personali in MG2c, compresi multiclasse, reazioni e riposi. |
-| MG3 | Portento, Portento Superiore e Terzo Occhio verificati in MG3a. Resta il recupero di slot con Divinazione Esperta. |
+| MG3 | Portento, Portento Superiore e Terzo Occhio verificati in MG3a. Divinazione Esperta verificata in MG3b. |
 | MG4 | Abiurazione. Provare colpo assorbito, eccedenza, alleato, concentrazione e annullamento senza alterare la sincronizzazione dei PF. |
 | MG5 | Invocazione ed Evocazione. Verificare aree con alleati, danni ripetuti, spostamenti ed evocati. |
 | MG6 | Ammaliamento e Illusione. Verificare bersagli, reazioni e conclusione degli stati. |

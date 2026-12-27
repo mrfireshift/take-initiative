@@ -80,6 +80,18 @@ test("the hold's pill names «Incantesimo preparato», which agrees whatever the
   assert.doesNotMatch(pill.detail, /Palla di fuoco preparato/u, "«Palla di fuoco» is feminine");
 });
 
+test("MG3b · la preparazione paga e recupera prima del rilascio, senza scegliere al posto del Mago",()=>{
+  const actor=wizard({initiativeCard:{characterBuild:[{classId:"mago",subclassId:"mago-scuola-di-divinazione",level:6}]},
+    classFeatureState:{resources:{"spell-slot-1":{current:0},"spell-slot-2":{current:1}}}});
+  const ready=recoverSlot=>hold(actor,{spellId:"xanathar-aculeo-mentale",slotLevel:3,recoverSlot});
+  assert.throws(()=>ready(),/Scegli lo slot/);
+  assert.throws(()=>ready("spell-slot-3"),/recuperare/);
+  const plan=ready("spell-slot-2");
+  assert.deepEqual(plan.operations.filter(op=>op.pool).map(op=>[op.pool.id,op.adjustment.delta]),
+    [["spell-slot-3",-1],["spell-slot-2",1]]);
+  assert.match(plan.spent,/recuperato.*2°/);
+});
+
 test("the tracker no longer opens the spell panel for a hold: the console's request goes back to its cast", () => {
   const tracker = source("initiativeList.js");
   assert.equal(tracker.includes("__openTrackerReadiedSpell"), false);

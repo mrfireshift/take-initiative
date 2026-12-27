@@ -57,6 +57,7 @@ import { getSpellDefinition } from "./spells-srd.js";
 import { spellCanBeReadied } from "./spellCastPhaseCore.js";
 import { buildSpellApplicationIntent, buildSpellApplicationPlan } from "./spellApplicationPlanCore.js";
 import { turnedActionBlock } from "./paladinTurning.js";
+import { divinationCost } from "./wizardDivination.js";
 import { planSpellCastCost } from "./spellSlotSpendCore.js";
 import { buildSpellCausality } from "./combatLogCausalityCore.js";
 import { withSpellCastCost } from "./spellCastRecordCore.js";
@@ -370,7 +371,7 @@ export function buildPcTurnActionMutation({ commanderId = "", kind = "", sourceI
 // one Undo: the pill «Azione preparata · Palla di fuoco (3°)», the spell record and its concentration, the other
 // concentrations ended (the console asks first), the slot spent (P3: none for a cantrip; castWithoutSlot when the GM
 // prepares it anyway); a creature not on the players' side keeps its hold to the GM (P10). instanceId: the hold's.
-export function buildPcReadiedSpellMutation({ sourceItem, spellId = "", slotLevel = null, pact = false, castWithoutSlot = false,
+export function buildPcReadiedSpellMutation({ sourceItem, recoverSlot = "", spellId = "", slotLevel = null, pact = false, castWithoutSlot = false,
   turnState = null, instanceId = "", attackInstanceId = "" } = {}) {
   if (!attackInstanceId || !instanceId) throw new Error("Identità della preparazione mancante.");
   const blocker = pcTurnActionBlocker({ kind: "ready", sourceItem, turnState });
@@ -381,8 +382,10 @@ export function buildPcReadiedSpellMutation({ sourceItem, spellId = "", slotLeve
   const card = meta.initiativeCard || {};
   const castingBlock=rageCastingBlock(meta) || theftCastingBlock(meta,spell.id) || wildCastBlock(meta,spell.id);
   if (castingBlock) throw new Error(castingBlock);
-  const cost = planSpellCastCost({ card,spellId:spell.id,sourceId: sourceItem.id, characterBuild: card.characterBuild, abilityModifiers: card.abilityModifiers || null,
+  const payment = planSpellCastCost({ card,spellId:spell.id,sourceId: sourceItem.id, characterBuild: card.characterBuild, abilityModifiers: card.abilityModifiers || null,
     resources: meta.classFeatureState?.resources || {}, spellLevel: spell.level, slotLevel, source: pact ? "pact" : "", phase: "prepare" });
+  const cost=divinationCost(meta,spell,payment,recoverSlot);
+  if (cost.question) throw new Error("Scegli lo slot da recuperare con Divinazione Esperta.");
   if (cost.exhausted && !castWithoutSlot) throw new Error(`${cost.message} Conferma la preparazione senza slot.`);
   const level = Math.max(0, Math.floor(Number(spell.level) || 0));
   const requested = Math.floor(Number(slotLevel));
@@ -400,7 +403,7 @@ export function buildPcReadiedSpellMutation({ sourceItem, spellId = "", slotLeve
   return {
     hold: { instanceId, spellId: spell.id, name: spell.displayName || spell.name, ...(heldLevel ? { slotLevel: heldLevel } : {}) },
     spent: cost.spent, labelTargetIds: [sourceItem.id],
-    operations: [...plan.operations, ...(cost.operation ? [cost.operation] : [])],
+    operations: [...plan.operations, cost.operation, cost.recovery].filter(Boolean),
     options: {
       commandId: attackInstanceId, correlationId: attackInstanceId, sourceId: sourceItem.id, targetIds: [sourceItem.id],
       kind: "spell", label, history: { kind: "spell", label, payload: { causality } },

@@ -1,3 +1,4 @@
+import { spellSlotStatus } from "./spellSlotCore.js";
 import { THIRD_EYE } from "./wizardOptions.js";
 import { PREY } from "./rangerHorizon.js";
 import {
@@ -114,6 +115,10 @@ function planOperation(state, operation) {
   }
   if (operation.type === "class-feature:adjust-resource") {
     if (!operation.pool?.id) return { ok: false, reason: "resource-pool-missing" };
+    if (operation.requireSpentSlot && !spellSlotStatus(operation.characterBuild,state.resources)
+      .some(row=>row.poolId===operation.pool.id && row.current<row.maximum)) {
+      return {ok:false,reason:"slot-already-full"};
+    }
     if (operation.requireEmpty && storedResourceCurrent(state,operation.pool.id,operation.characterBuild) !== 0) {
       return {ok:false, reason:"resource-not-empty"};
     }

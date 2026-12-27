@@ -26,6 +26,7 @@ import {
   validateSpellCasterRange,
 } from "./spellUnifiedPanelSceneProvider.js";
 import { getSpellDefinition } from "./spells-srd.js";
+import { resolveDivination } from "./wizardDivination.js";
 import { nextSpellSlotUp, planSpellCastCost } from "./spellSlotSpendCore.js";
 import { planSpellReactionSpend } from "./spellReactionCore.js";
 
@@ -198,8 +199,13 @@ export async function executeDirectQuickAction({
       return { ...decision, mode: "cancelled", reason: "spell-reaction-cancelled" };
     }
   }
-  const extraOperations = [...(cost.operation ? [cost.operation] : []), ...reaction.operations];
-  const spellCost = cost.spent;
+  const paid=await resolveDivination(sourceMeta,spell,cost,async question=>{
+    const {askGame}=await import("./gameQuestion.js");
+    return askGame(OBR,{...context,...question,subject:context.spell,current:()=>isCurrentSceneEpoch(sceneEpoch)});
+  });
+  if (!paid) return {...decision,mode:"cancelled",reason:"spell-slot-cancelled"};
+  const extraOperations = [paid.operation,paid.recovery,...reaction.operations].filter(Boolean);
+  const spellCost = paid.spent;
   const session = cost.slotLevel !== null && cost.slotLevel !== decision.session?.slotLevel
     ? {
       ...decision.session,

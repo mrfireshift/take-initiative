@@ -86,6 +86,7 @@ import { monsterStatblockTextRef } from "./monsterStatblockTextCore.js";
 import { createMonsterStatblockTextLoader } from "./monsterStatblockTextLoader.js";
 import { getPcAttackSpell, pcAttackSpellDice } from "./pcAttackSpellCatalog.js";
 import { spellTeleportDestinationPosition } from "./spellTeleportCore.js";
+import { resolveDivination } from "./wizardDivination.js";
 import { PORTENT, portentSpent } from "./wizardOptions.js";
 import { wizardCastBenefit, wizardBookChoice } from "./wizardSpellUse.js";
 import { planSpellCastCost, spellLaunchSlotChoices, spellSlotChoices } from "./spellSlotSpendCore.js";
@@ -3789,9 +3790,12 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       setStatus("Preparazione annullata: nessuno slot disponibile.","warn");
       return;
     }
+    const paid=await resolveDivination(meta,getSpellDefinition(row.spellId),cost,question=>confirmSwitch({...question,subject:row.label}));
+    if (!paid) return;
     return perform(async operation=>{
       try {
         const result=await runtime.executePcReadiedSpell({sourceId,spellId:row.spellId,slotLevel:slot.slotLevel ?? null,pact:slot.pact===true,
+          ...(paid.recovery?{recoverSlot:paid.recovery.pool.id}:{}),
           castWithoutSlot:cost.exhausted===true,attackInstanceId:turnActionId,sceneIdentity:presentation.sceneIdentity});
         if(!lifecycle.isCurrent(operation)) return;
         showUndo(result);
