@@ -1122,10 +1122,12 @@ export async function resolveWildSpirit({sourceId,instanceId,saves,roll}) {
   const failed=saves.filter(s=>s.save==="failed");
   if (failed.length && (!Number.isInteger(roll) || roll<1 || roll>6)) throw new Error("Inserisci 1d6 da forza.");
   if (failed.some(s=>!items.some(i=>i.id===s.id))) throw new Error("Escludi le creature non più in scena.");
-  const updates=failed.flatMap(s=>wildDamage(items.find(i=>i.id===s.id),roll,"force",instanceId));
+  const operations=[];
+  const updates=failed.flatMap(s=>wildDamage(items.find(i=>i.id===s.id),roll,"force",instanceId,operations));
+  if (updates.length) operations.push({type:"hp:set",updates});
   const label="Spirito Esplosivo";
   const targetIds=[...new Set([sourceId,...targets.filter(t=>items.some(i=>i.id===t.id)).map(t=>t.id)])];
-  requireAppliedEffectsMutation(await runEffectsMutation(updates.length?[{type:"hp:set",updates}]:[],{
+  requireAppliedEffectsMutation(await runEffectsMutation(operations,{
     sceneEpoch,kind:"class-feature",label,sourceId,targetIds,
     metadataPatches:[{id:sourceId,fields:{wildSpirit:{mode:"delete",expected:metadataFieldExpectation(meta,"wildSpirit")}}}],
     history:{kind:"class-feature",label,payload:{featureId:wildWisp,dc:spirit.dc,saves,roll}}}));
@@ -1274,7 +1276,8 @@ export async function placeClassFeatureVisual({ sourceId, featureId, position, a
     if (!isCurrentSceneEpoch(sceneEpoch)) throw new Error("Scena cambiata.");
     if (nemesis) operations.push(...nemesis.operations);
     const burst=implosion && !nemesis?.blocked
-      ? await (await import("./sorcererImplosion.js")).resolveImplosion(OBR,sourceItem,point,eventId,ask,wildDamage) : null;
+      ? await (await import("./sorcererImplosion.js")).resolveImplosion(OBR,sourceItem,point,eventId,ask,
+          (target,amount,type,id)=>wildDamage(target,amount,type,id,operations)) : null;
     if (!isCurrentSceneEpoch(sceneEpoch)) throw new Error("Scena cambiata.");
     if (burst?.updates.length) operations.push({type:"hp:set",updates:burst.updates});
     // Before the command, as the spells' teleports do: the token is still there, and visible to everyone.
@@ -1480,23 +1483,24 @@ async function cauterize(source, targetId, cue, sceneEpoch, ask) {
     throw new Error("Verifica il tiro di 2d10.");
   const amount=Math.max(0,Number(roll)+(wis??0));
   const updates=[];
+  const operations=[...reaction.operations];
   if (healing) {
     const change=calculateQuickHPChange({mode:QUICK_HP_MODES.HEAL,value:amount,hp:hp.hp,hpMax:hp.hpMax,tempHp:hp.tempHp});
     if (change.changed) updates.push({itemId:targetId,hp:change.afterHP,hpMax:change.hpMax,
       hpIntent:{mode:"heal",amount,eventId},expectedHP:metadataFieldExpectation(hp,"hp"),expectedHPMax:metadataFieldExpectation(hp,"hpMax")});
-  } else updates.push(...wildDamage(target,amount,"fire",eventId));
+  } else updates.push(...wildDamage(target,amount,"fire",eventId,operations));
   const kept=flames.filter(s=>s!==flame);
   const metadataPatches=[...new Set([sourceId,targetId])].map(id=>{
     const data=id===sourceId?meta:hp;
     const fields=Object.fromEntries(["initiativeCard","conditions",...(id===targetId?["tempHp","hp","hpMax"]:[])].map(field=>
       [field,{mode:"assert",expected:metadataFieldExpectation(data,field)}]));
     if (id===sourceId) {
-      fields[CLASS_FEATURE_STATE_FIELD]={mode:"set",expected:metadataFieldExpectation(meta,CLASS_FEATURE_STATE_FIELD),value:activation.state};
+      fields[CLASS_FEATURE_STATE_FIELD]={mode:"set",expected:metadataFieldExpectation(meta,CLASS_FEATURE_STATE_FIELD),
+        value:featureStateAfterDamage(operations,sourceId,activation.state)};
       fields.wildfireFlames={mode:kept.length?"set":"delete",expected:metadataFieldExpectation(meta,"wildfireFlames"),value:kept};
     }
     return {id,fields};
   });
-  const operations=[...reaction.operations];
   if (updates.length) operations.push({type:"hp:set",updates});
   const label=feature.name+" · "+action+" · "+target.name;
   requireAppliedEffectsMutation(await runEffectsMutation(operations,{kind:"class-feature",label,sourceId,
@@ -3267,8 +3271,8 @@ export async function vigilantRebuke(sourceId,targetId,roll) {
   if (!reaction.applies || reaction.alreadyUsed || !creatureCanReact(source)) throw new Error("Serve una reazione disponibile.");
   if (!isCurrentSceneEpoch(sceneEpoch)) throw new Error("Scena cambiata.");
   const eventId=classFeatureStateOperationId("vigilant");
-  const updates=wildDamage(target,Math.max(0,roll+cha),"force",eventId);
   const operations=[...reaction.operations];
+  const updates=wildDamage(target,Math.max(0,roll+cha),"force",eventId,operations);
   if (updates.length) operations.push({type:"hp:set",updates});
   const label="Punizione Solerte · "+(updates[0]?.hpIntent.amount ?? 0)+" danni da forza";
   const targetIds=[...new Set([sourceId,targetId])];
@@ -3295,8 +3299,8 @@ export async function rebukeViolent(sourceId,targetId,damage,save) {
     reaction:{featureId:VIOLENT,reactionId:"rebuke-the-violent",reactorId:sourceId}});
   if (!spend.ok) throw new Error(spend.message);
   const amount=save==="passed"?Math.floor(damage/2):damage;
-  const updates=amount ? wildDamage(target,amount,"radiant",eventId) : [];
   const operations=[...spend.operations];
+  const updates=amount ? wildDamage(target,amount,"radiant",eventId,operations) : [];
   if (updates.length) operations.push({type:"hp:set",updates});
   const label="Intimorire i Violenti · TS "+(save==="passed"?"superato":"fallito")+" · "+
     (updates[0]?.hpIntent.amount ?? 0)+" danni radiosi";
@@ -3473,8 +3477,10 @@ export async function resolveWildSave(request) {
   const failed=saves.filter(s=>s.save==="failed");
   if (failed.length && (!Number.isInteger(roll) || roll<1 || roll>die)) throw new Error("Inserisci il tiro di 1d"+die+".");
   const eventId=classFeatureStateOperationId("wild");
-  const updates=failed.flatMap(({id})=>wildDamage(targets.find(t=>t.id===id),roll,bolt?"radiant":"necrotic",eventId));
-  const operations=updates.length?[{type:"hp:set",updates}]:[];
+  const operations=[];
+  const updates=failed.flatMap(({id})=>wildDamage(targets.find(t=>t.id===id),roll,bolt?"radiant":"necrotic",eventId,operations));
+  if (initial) fields.classFeatureState.value=featureStateAfterDamage(operations,sourceId,fields.classFeatureState.value);
+  if (updates.length) operations.push({type:"hp:set",updates});
   if (bolt && failed.length) {
     const target=targets.find(t=>t.id===failed[0].id);
     const {pcAttackTargetConditionImmune}=await import("./pcAttackCore.js");
@@ -3525,8 +3531,8 @@ export async function etherealReturnPreview(sourceId,instanceId) {
 export async function resolveEtherealReturn(sourceId,instanceId,expectedFeet) {
   const {feet,actor,meta,sceneEpoch}=await etherealReturnContext(sourceId,instanceId);
   if(expectedFeet!==undefined && feet!==expectedFeet) throw new Error("Distanza cambiata. Verifica di nuovo il rientro.");
-  const updates=wildDamage(actor,2*feet,"force",classFeatureStateOperationId("ethereal"));
   const operations=[{type:"condition:remove-instances",removals:[{itemId:sourceId,instanceId}]}];
+  const updates=wildDamage(actor,2*feet,"force",classFeatureStateOperationId("ethereal"),operations);
   if (updates.length) operations.push({type:"hp:set",updates});
   requireAppliedEffectsMutation(await runEffectsMutation(operations,{
     sceneEpoch,kind:"class-feature",label:"Rientro etereo · "+feet+" piedi",targetIds:[sourceId],
@@ -3535,10 +3541,21 @@ export async function resolveEtherealReturn(sourceId,instanceId,expectedFeet) {
   await refreshConditionLabels([sourceId]);
 }
 
-function wildDamage(item,roll,type,eventId) {
+// A command that already replaces the actor's feature state must keep both
+// the newly resolved feature and the spent ward in the same guarded patch.
+function featureStateAfterDamage(operations,sourceId,state) {
+  const index=operations.findIndex(op=>op.sourceId===sourceId && Object.hasOwn(op,"expectedWard"));
+  if (index<0) return state;
+  const [op]=operations.splice(index,1);
+  return planClassFeatureResourceAdjustment(state,op.pool,op.characterBuild,op.adjustment,op.abilityModifiers).state;
+}
+
+function wildDamage(item,roll,type,eventId,operations) {
   const meta=item.metadata?.[META_KEY];
   if (!Number.isFinite(meta?.hp) || !(meta.hpMax>0)) throw new Error("Verifica i PF di "+(item.name || item.id)+".");
-  const value=componentDamageAfterDefense(roll,"full",damageDefenseFor(damageDefensesForItem(item,META_KEY),type));
+  const ward=absorbWard(item,roll);
+  if (ward) operations.push(ward.operation);
+  const value=componentDamageAfterDefense(ward?.remaining ?? roll,"full",damageDefenseFor(damageDefensesForItem(item,META_KEY),type));
   const change=calculateQuickHPChange({value,mode:"damage",hp:meta.hp,hpMax:meta.hpMax,tempHp:meta.tempHp,
     deathSaveDamage:takesDeathSaveDamage(meta)});
   return change.changed ? [{itemId:item.id,hp:change.afterHP,hpMax:change.hpMax,tempHp:change.afterTempHp,
@@ -3604,7 +3621,9 @@ export async function resolveStormPulse(request) {
       classFeatureState:{mode:"set",expected:metadataFieldExpectation(meta,"classFeatureState"),value:meta.classFeatureState},
     }}],history:{kind:"class-feature",label,payload:{featureId:STORM_AURA,initial,choice:stats.choice,targetIds:ids,
       ...(stats.choice==="mare"?{roll:request.roll,save:request.save,dc:stats.dc}:{amount:stats.amount})}}};
-  requireAppliedEffectsMutation(await runEffectsMutation(updates.length?[{type:"hp:set",updates}]:[],options));
+  const operations=rows.flatMap(row=>row.ward?[row.ward.operation]:[]);
+  if (updates.length) operations.push({type:"hp:set",updates});
+  requireAppliedEffectsMutation(await runEffectsMutation(operations,options));
   if (isCurrentSceneEpoch(sceneEpoch)) {
     await refreshConditionLabels(options.targetIds);
     if (!initial) void emitMatchedClassFeatureVisual({featureId:STORM_AURA,casterId:sourceId,targetIds:ids,
@@ -5665,7 +5684,7 @@ export async function deactivateClassFeature(sourceId, instanceId, { automatic =
       fields:guard(sourceMeta,[CONC_META_KEY,"conditions","initiativeCard"]),
       check:{id:target.id,fields:guard(target.metadata[META_KEY],["conditions","initiativeCard"])}};
   }
-  let moteUpdates=[];
+  const moteUpdates=[],moteOperations=[];
   if (mote) {
     const active=removedEntries.find(i=>i.instanceId===instanceId);
     const card=getInitiativeCard(sourceItem);
@@ -5692,7 +5711,7 @@ export async function deactivateClassFeature(sourceId, instanceId, { automatic =
       for (const id of ids) {
         const target=sceneItems.find(i=>i.id===id);
         if (!target || !isBossActionCreature(target)) throw new Error("Seleziona solo le creature che hanno fallito il TS.");
-        moteUpdates.push(...wildDamage(target,mote.roll,"thunder",instanceId));
+        moteUpdates.push(...wildDamage(target,mote.roll,"thunder",instanceId,moteOperations));
         if (!itemIds.includes(id)) itemIds.push(id);
       }
     } else throw new Error("Uso del Granello non disponibile.");
@@ -5730,6 +5749,8 @@ export async function deactivateClassFeature(sourceId, instanceId, { automatic =
     if (entry.featureId===MAJESTY || entry.featureId===DUPLICITY || entry.featureId===DRAGON_PRESENCE) operations.push({type:"concentration:break",casterIds:[sourceId],reference:entry.instanceId});
   }
   if (thought) operations.push(...thought.operations);
+  const removalState=featureStateAfterDamage(moteOperations,sourceId,plannedRemoval.state);
+  operations.push(...moteOperations);
   if (moteUpdates.length) operations.push({type:"hp:set",updates:moteUpdates});
   if (armor) operations.push(...armor.operations);
   if (frenzyAdditions.length) {
@@ -5757,7 +5778,7 @@ export async function deactivateClassFeature(sourceId, instanceId, { automatic =
           value:{...sourceMeta.pcAttackState,version:1,monkTurn:bonus.next}}} : {}),
         [CLASS_FEATURE_STATE_FIELD]: {
           mode: "set",
-          value: plannedRemoval.state,
+          value: removalState,
           expected: metadataFieldExpectation(sourceMeta, CLASS_FEATURE_STATE_FIELD),
         },
       },
@@ -6001,10 +6022,12 @@ export async function resolveStormHeart({sourceId,targetIds=[],element}={}) {
     throw new Error("Verifica le creature visibili entro 3 m.");
   if (!isCurrentSceneEpoch(sceneEpoch)) throw new Error("Scena cambiata.");
   const damage=stormHeartDamage(card),eventId=classFeatureStateOperationId("storm-heart");
-  const updates=targets.flatMap(target=>wildDamage(target,damage,element,eventId));
+  const operations=[];
+  const updates=targets.flatMap(target=>wildDamage(target,damage,element,eventId,operations));
+  if (updates.length) operations.push({type:"hp:set",updates});
   const label="Cuore della Tempesta · "+(element==="lightning"?"fulmine":"tuono");
-  if (updates.length) {
-    requireAppliedEffectsMutation(await runEffectsMutation([{type:"hp:set",updates}],{
+  if (operations.length) {
+    requireAppliedEffectsMutation(await runEffectsMutation(operations,{
       sceneEpoch,kind:"class-feature",label,sourceId,targetIds:[sourceId,...ids],commandId:eventId,correlationId:eventId,
       metadataPatches:[{id:sourceId,fields:{
         initiativeCard:{mode:"assert",expected:metadataFieldExpectation(meta,"initiativeCard")},
@@ -6043,8 +6066,8 @@ export async function resolveTempestFury(sourceId,targetId,save) {
     sideEffects.push({...pushAway({source,target,meters,dpi,scale},6),operationId:eventId});
   }
   if (!isCurrentSceneEpoch(sceneEpoch)) throw new Error("Scena cambiata.");
-  const updates=wildDamage(target,level,"lightning",eventId);
   const operations=[...spend.operations];
+  const updates=wildDamage(target,level,"lightning",eventId,operations);
   if (updates.length) operations.push({type:"hp:set",updates});
   const label="Furia della Tempesta · "+(updates[0]?.hpIntent.amount ?? 0)+" danni da fulmine"+
     (meters?" · spinta di "+String(meters).replace(".",",")+" m":"");
@@ -6081,7 +6104,7 @@ export async function tempestWrath(sourceId,targetId,{element,save,roll,maximize
   }
   if (!isCurrentSceneEpoch(sceneEpoch)) throw new Error("Scena cambiata.");
   const damage=maximize===true ? 16 : roll;
-  const updates=wildDamage(target,save==="passed"?Math.floor(damage/2):damage,element,eventId);
+  const updates=wildDamage(target,save==="passed"?Math.floor(damage/2):damage,element,eventId,operations);
   if (updates.length) operations.push({type:"hp:set",updates});
   const label="Collera della Tempesta · "+(updates[0]?.hpIntent.amount ?? 0)+" danni da "+(element==="lightning"?"fulmine":"tuono");
   const result=requireAppliedEffectsMutation(await runEffectsMutation(operations,{sceneEpoch,kind:"class-feature",label,

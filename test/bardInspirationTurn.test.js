@@ -53,6 +53,23 @@ test("BD8b · il Granello sul TS aggiunge PF temporanei una volta, minimo uno, A
   }
 });
 
+test("MG4b16 · il Granello può colpire il Bardo Abiuratore senza restituire il dado speso",async()=>{
+  const spend=await potential();
+  const ward="mago-interdizione-arcana-pf",actor=meta("b");
+  actor.initiativeCard.characterBuild.push({classId:"mago",level:9,subclassId:"mago-scuola-di-abiurazione"});
+  actor.initiativeCard.abilityModifiers.int=4;
+  actor.classFeatureState.resources[ward]={current:9,maximum:22};
+  const hp=actor.hp;
+  await spend("attack",7,["b"]);
+  assert.equal(meta("b").hp,hp);
+  assert.equal(meta("b").classFeatureState.resources[ward].current,2);
+  assert.ok(!held());
+  await assert.rejects(spend("attack",7,["b"]),/terminata/);
+  await undo();
+  assert.ok(held());
+  assert.equal(meta("b").classFeatureState.resources[ward].current,9);
+});
+
 test("BD8b · tuono sui fallimenti scelti, difese per creatura e un solo Annulla",async()=>{
   const spend=await potential();
   const hp=meta("other").hp;

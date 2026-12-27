@@ -28,6 +28,22 @@ const wait=async(x)=>{
   for(let n=0;n<100 && items[0].position.x!==x;n++) await new Promise(resolve=>setTimeout(resolve,35));
   assert.equal(items[0].position.x,x);
 };
+test("MG4b16 · Implosione applica il tiro prima della riserva e conserva l’attrazione",async()=>{
+  await setup();
+  const ward="mago-interdizione-arcana-pf";
+  const equip=(target,current)=>{
+    target.initiativeCard={...target.initiativeCard,characterBuild:[{classId:"mago",level:9,subclassId:"mago-scuola-di-abiurazione"}],abilityModifiers:{int:4}};
+    target.classFeatureState={resources:{[ward]:{current,maximum:22}}};
+  };
+  equip(meta("a"),15);
+  equip(meta("c"),4);
+  await move();
+  await wait(-2400);
+  assert.deepEqual(["a","c"].map(k=>[meta(k).hp,meta(k).classFeatureState.resources[ward].current]),[[40,2],[38,0]]);
+  assert.equal(items[1].position.x,0);
+  assert.equal(items[3].position.y,600);
+});
+
 test("ST9f · CD, raggio dalla partenza, dimezzamento, attrazione senza sovrapposizioni e Annulla",async()=>{
   await setup();
   await move({ask:async q=>{

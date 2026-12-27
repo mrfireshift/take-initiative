@@ -16,6 +16,7 @@ import { currentSceneEpoch } from "./sceneEpoch.js";
 import { getInitiativeCard } from "./initiativeCards.js";
 import { spellSlotStatus } from "./spellSlotCore.js";
 import { calculateQuickHPChange, QUICK_HP_MODES } from "./quickHpCore.js";
+import { absorbWard } from "./wizardWardDamage.js";
 import { componentDamageAfterDefense, damageDefenseFor, damageDefensesForItem } from "./damageDefensesCore.js";
 import { takesDeathSaveDamage, isDeadByDeathSaves, planDeathSaveHpChange } from "./deathSaveCore.js";
 import { planTransformationRevert } from "./transformationHpCore.js";
@@ -141,7 +142,7 @@ async function surgeDamage(item, { amount, type, targetIds }) {
     OBR.scene.items.getItems(targetIds), OBR.scene.grid.getDpi(), OBR.scene.grid.getScale(),
   ]);
   const distance = reactionDistanceFunction({ dpi, scale });
-  const updates = [];
+  const updates = [],operations=[];
   const eventId = crypto.randomUUID();
   let total = 0;
   let source = item;
@@ -152,7 +153,9 @@ async function surgeDamage(item, { amount, type, targetIds }) {
       throw new Error("Controlla i bersagli selezionati e i loro PF.");
     if (id !== item.id && (!item.position || !target.position || (distance(item,target) ?? Infinity) > 9))
       throw new Error("Seleziona solo bersagli entro 9 m.");
-    const value = componentDamageAfterDefense(amount, "full", damageDefenseFor(damageDefensesForItem(target,META_KEY),type));
+    const ward=absorbWard(target,amount);
+    if (ward) operations.push(ward.operation);
+    const value = componentDamageAfterDefense(ward?.remaining ?? amount, "full", damageDefenseFor(damageDefensesForItem(target,META_KEY),type));
     if (!value) continue;
     total += value;
     const change = calculateQuickHPChange({ mode: QUICK_HP_MODES.DAMAGE, value, hp:meta.hp, hpMax:meta.hpMax,
@@ -163,7 +166,7 @@ async function surgeDamage(item, { amount, type, targetIds }) {
       hpIntent:{ mode:"damage", amount:value, eventId } });
     if (id === item.id && type === "necrotic") source = afterSurgeHit(item,change);
   }
-  const operations = updates.length ? [{type:"hp:set",updates}] : [];
+  if (updates.length) operations.push({type:"hp:set",updates});
   let summary = total + (type === "lightning" ? " danni da fulmine" : " danni necrotici");
   if (type === "necrotic" && total && source && !isDeadByDeathSaves(getConditionInstances(source.metadata[META_KEY].conditions || {}))) {
     const {change,operation} = healOperation(source,{amount:total});

@@ -422,6 +422,25 @@ test("BA7b1 · Deserto include alleati ed esclude il Barbaro e la copertura, un 
   assert.equal((await classFeatureRuntime.stormPulsePreview(entry)).initial,false);
 });
 
+test("MG4b16 · Aura Tempestosa, Elusione prima della riserva e nessun consumo sul successo",async()=>{
+  const entry=await stormEntry("mare",15);
+  const ward="mago-interdizione-arcana-pf";
+  const equip=(target,current)=>{
+    target.initiativeCard={...target.initiativeCard,characterBuild:[{classId:"mago",level:9,subclassId:"mago-scuola-di-abiurazione"}],abilityModifiers:{int:4}};
+    target.classFeatureState={resources:{[ward]:{current,maximum:22}}};
+  };
+  equip(metaOf("near"),6);
+  metaOf("near").initiativeCard.characterBuild.push({classId:"ladro",level:7});
+  metaOf("near").initiativeCard.damageDefenses={resistances:["lightning"]};
+  const pulse=save=>classFeatureRuntime.resolveStormPulse({...entry,targetIds:["near"],roll:17,save});
+  await pulse("passed");
+  assert.equal(metaOf("near").classFeatureState.resources[ward].current,6);
+  scene.metadata[STATE_KEY].round++;
+  await pulse("failed");
+  assert.equal(metaOf("near").hp,19);
+  assert.equal(metaOf("near").classFeatureState.resources[ward].current,0);
+});
+
 test("BA7b1 · Mare ricontrolla distanza, scelta singola, tiro e salvezza con Elusione",async()=>{
   const entry=await stormEntry("mare",15);
   const {dice,dc}=await classFeatureRuntime.stormPulsePreview(entry);

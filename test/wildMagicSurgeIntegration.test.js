@@ -290,6 +290,24 @@ async function hit(range,selectionIds,healTotal,recoverTides=false) {
   assert.equal(plan.kind,"damage");
   return applyWildMagicSurgePlan(plan,request);
 }
+test("MG4b16 · l’Impulso necrotico cura solo per il danno che supera le riserve e le difese",async()=>{
+  addTarget("a",{resistances:["necrotic"]});
+  addTarget("b");
+  const ward="mago-interdizione-arcana-pf";
+  const equip=(target,current)=>{
+    target.initiativeCard={...target.initiativeCard,characterBuild:[{classId:"mago",level:9,subclassId:"mago-scuola-di-abiurazione"}],abilityModifiers:{int:4}};
+    target.classFeatureState={resources:{[ward]:{current,maximum:22}}};
+  };
+  equip(meta("a"),3);
+  equip(meta("b"),9);
+  await hit("83-84",["a","b"],7);
+  assert.deepEqual(["a","b","sor"].map(id=>meta(id).hp),[18,20,12]);
+  assert.deepEqual(["a","b"].map(id=>meta(id).classFeatureState.resources[ward].current),[0,2]);
+  await history.undoHistoryThrough((await history.getHistoryEntries()).at(-1).id,{sceneEpoch:currentSceneEpoch()});
+  assert.deepEqual(["a","b"].map(id=>meta(id).classFeatureState.resources[ward].current),[3,9]);
+  assert.equal(meta("sor").hp,10);
+});
+
 test("ST5i · fulmine unico su tre, resistenza, immunità, vulnerabilità, PF temporanei e Annulla",async()=>{
   addTarget("a",{resistances:["lightning"]});
   addTarget("b",{immunities:["lightning"]});

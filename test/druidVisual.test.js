@@ -362,6 +362,33 @@ test("DR9j2 · reazione, contatto, annullamento, scelta scaduta, cura e limite d
   edit("ally",m=>{m.hp=40;});
 });
 
+test("MG4b16 · Brucia sul Druido Abiuratore spende una fiamma e la riserva nella stessa azione",async()=>{
+  const sourceId="wildfire",featureId=FLAMES,ward="mago-interdizione-arcana-pf";
+  const prior=structuredClone(meta(sourceId));
+  fresh(sourceId,[sourceId]);
+  turnOf(["ogre",sourceId],2);
+  try {
+    edit(sourceId,m=>{
+      m.initiativeCard.characterBuild[0].level=11;
+      m.initiativeCard.characterBuild.push({classId:"mago",subclassId:"mago-scuola-di-abiurazione",level:9});
+      m.initiativeCard.abilityModifiers.int=4;
+      m.initiativeCard.enabledClassFeatureIds.push("mago-scuola-di-abiurazione-interdizione-arcana");
+      m.classFeatureState.resources[ward]={current:18,maximum:22};
+    });
+    await placeClassFeatureVisual({sourceId,featureId,position:{x:75,y:75}});
+    const hp=meta(sourceId).hp;
+    await useFeatureStay({sourceId,featureId,cue:"burn",ask:async()=>10});
+    await settle();
+    const resources=meta(sourceId).classFeatureState.resources;
+    assert.equal(meta(sourceId).hp,hp);
+    assert.equal(resources[ward].current,3);
+    assert.equal(resources[FLAMES+"-usi"].current,5);
+    assert.equal(stays(sourceId).length,0);
+  } finally {
+    edit(sourceId,m=>{m.initiativeCard=prior.initiativeCard;m.hp=prior.hp;m.classFeatureState=prior.classFeatureState;});
+  }
+});
+
 test("DR9j2 · Brucia applica la resistenza al fuoco prima dei PF temporanei e ammette il Druido stesso",async()=>{
   const sourceId="wildfire",featureId=FLAMES;
   fresh(sourceId,[sourceId]);

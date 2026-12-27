@@ -1,4 +1,5 @@
 import { abilityModifier, proficiencyBonusForLevel, totalCharacterLevel } from "./abilityModifiersCore.js";
+import { absorbWard } from "./wizardWardDamage.js";
 import { componentDamageAfterDefense, damageDefenseFor, damageDefensesForItem, evasionForItem, evasionFactor } from "./damageDefensesCore.js";
 import { takesDeathSaveDamage } from "./deathSaveCore.js";
 import { calculateQuickHPChange } from "./quickHpCore.js";
@@ -31,11 +32,13 @@ export function stormPulseChanges({choice,amount,dice},targets,{roll,save}) {
     const type=sea?"lightning":"fire";
     const factor=sea && save==="passed"?"half":"full";
     const afterSave=sea && evasionForItem(item,key)?evasionFactor(factor):factor;
-    const value=temp?amount:afterSave==="zero"?0:componentDamageAfterDefense(sea?roll:amount,
-      afterSave,damageDefenseFor(damageDefensesForItem(item,key),type));
+    const incoming=temp || afterSave==="zero" ? 0 : componentDamageAfterDefense(sea?roll:amount,afterSave,null);
+    const ward=absorbWard(item,incoming);
+    const value=temp?amount:componentDamageAfterDefense(ward?.remaining ?? incoming,
+      "full",damageDefenseFor(damageDefensesForItem(item,key),type));
     const change=calculateQuickHPChange({value,mode,hp:meta.hp,hpMax:meta.hpMax,tempHp:meta.tempHp,
       deathSaveDamage:!temp && takesDeathSaveDamage(meta)});
-    return {item,mode,change};
+    return {item,mode,change,...(ward?{ward}:{})};
   });
 }
 

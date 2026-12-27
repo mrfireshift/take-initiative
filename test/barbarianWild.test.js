@@ -143,6 +143,39 @@ async function raging(choice) {
   const instance=meta("b").classFeatureState.instances.find(i=>i.featureId===surge);
   return {sourceId:"b",instanceId:instance.instanceId};
 }
+test("MG4b16 · Viti Oscure sul Barbaro Abiuratore consuma la riserva senza riaprire l’Impeto",async()=>{
+  const request=await raging("1"),actor=meta("b"),ward="mago-interdizione-arcana-pf";
+  actor.initiativeCard.characterBuild.push({classId:"mago",level:9,subclassId:"mago-scuola-di-abiurazione"});
+  actor.initiativeCard.abilityModifiers.int=4;
+  actor.initiativeCard.enabledClassFeatureIds.push("mago-scuola-di-abiurazione-interdizione-arcana");
+  actor.classFeatureState.resources[ward]={current:10,maximum:22};
+  const apply=()=>runtime.resolveWildSave({...request,saves:[{id:"b",save:"failed"}],roll:9});
+  await apply();
+  assert.equal(meta("b").tempHp,8);
+  assert.equal(meta("b").classFeatureState.resources[ward].current,1);
+  await assert.rejects(apply(),/risol|esaur/);
+  await undo();
+  assert.equal(meta("b").classFeatureState.resources[ward].current,10);
+  await apply();
+});
+
+test("MG4b16 · Viti Oscure lascia intatta la riserva di chi supera il tiro",async()=>{
+  const request=await raging("1");
+  items.push(token("a",{hp:30,hpMax:30}));
+  const ward="mago-interdizione-arcana-pf";
+  const equip=(target,current)=>{
+    target.initiativeCard={...target.initiativeCard,characterBuild:[{classId:"mago",level:9,subclassId:"mago-scuola-di-abiurazione"}],abilityModifiers:{int:4}};
+    target.classFeatureState={resources:{[ward]:{current,maximum:22}}};
+  };
+  for(const id of ["t","a"]) equip(meta(id),6);
+  await runtime.resolveWildSave({...request,saves:[{id:"t",save:"failed"},{id:"a",save:"passed"}],roll:11});
+  assert.equal(meta("t").hp,295);
+  assert.deepEqual(["t","a"].map(id=>meta(id).classFeatureState.resources[ward].current),[0,6]);
+  await undo();
+  assert.equal(meta("t").hp,300);
+  assert.equal(meta("t").classFeatureState.resources[ward].current,6);
+});
+
 test("BA9b4 · Viti Oscure una volta, danno comune, esiti distinti e Annulla",async()=>{
   const request=await raging("1");
   items.push(token("a",{hp:30,hpMax:30}));

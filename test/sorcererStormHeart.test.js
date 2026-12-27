@@ -20,6 +20,22 @@ async function setup(level=11) {
   sdk.scene.grid={getDpi:async()=>100,getScale:async()=>({parsed:{multiplier:5,unit:"ft"}})};
   await sdk.scene.setMetadata({[ID+"/state"]:{order:["s","a"],round:1,current:1}});
 }
+test("MG4b16 · Cuore della Tempesta consuma le riserve anche senza variazione dei PF",async()=>{
+  await setup();
+  const ward="mago-interdizione-arcana-pf";
+  const equip=(target,current)=>{
+    target.initiativeCard={...target.initiativeCard,characterBuild:[{classId:"mago",level:9,subclassId:"mago-scuola-di-abiurazione"}],abilityModifiers:{int:4}};
+    target.classFeatureState={resources:{[ward]:{current,maximum:22}}};
+  };
+  equip(meta("a"),4);
+  equip(meta("b"),7);
+  const values=()=>["a","b"].map(id=>[meta(id).hp,meta(id).tempHp,meta(id).classFeatureState.resources[ward].current]);
+  await use(["a","b","a"]);
+  assert.deepEqual(values(),[[20,1,0],[20,1,2]]);
+  await history.undoHistoryThrough((await history.getHistoryEntries()).at(-1).id,{sceneEpoch:currentSceneEpoch()});
+  assert.deepEqual(values(),[[20,1,4],[20,1,7]]);
+});
+
 test("ST8b · il lancio può avvenire fuori turno, dimezza solo il livello da Stregone, applica difese e PF temporanei una volta",async()=>{
   await setup();
   await use(["a","b","a"]);
