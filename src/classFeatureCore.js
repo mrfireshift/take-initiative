@@ -1111,6 +1111,8 @@ export function activeClassFeatureInstances(stateValue, currentRound = null) {
   const byId = new Map(state.instances.map((instance) => [instance.instanceId, instance]));
   const isActive = (instance, seen = new Set()) => {
     if (!instance || seen.has(instance.instanceId)) return false;
+    // Older sheets also stored an indefinite reminder for a slot already in the inventory.
+    if (instance.featureId==="stregone-fonte-di-magia" && /^slot-[1-5]$/.test(instance.choiceId)) return false;
     seen.add(instance.instanceId);
     const remaining = classFeatureRemainingRounds(instance, currentRound);
     if (remaining !== null && remaining <= 0) return false;
@@ -1434,9 +1436,11 @@ export function planClassFeatureResourceAdjustment(
     ? resolved.maximum
     : optionalInteger(maximum, 0, 9999);
   // allowAboveMaximum: a spell slot created with Font of Magic adds to a full pool (spell slot pools only).
-  const ceiling = allowAboveMaximum === true && isSpellSlotPool(pool)
-    ? 9999
-    : nextMaximum ?? 9999;
+  const slot = isSpellSlotPool(pool);
+  const ceiling = slot && allowAboveMaximum === true ? 9999
+    : slot && delta < 0 ? Math.max(nextMaximum ?? 0,resolved.current ?? 0) : nextMaximum ?? 9999;
+  // A click can spend one of several extra slots, but cannot create one.
+  const explicitCeiling = slot && current < resolved.current ? resolved.current : nextMaximum ?? 9999;
   const nextCurrent = resolved.unlimited
     ? null
     : reset
@@ -1447,7 +1451,7 @@ export function planClassFeatureResourceAdjustment(
           (resolved.current ?? nextMaximum ?? 0) + Math.round(Number(delta) || 0)
         ))
         : Math.max(0, Math.min(
-          nextMaximum ?? 9999,
+          explicitCeiling,
           optionalInteger(current, 0, 9999) ?? 0
         ));
   const entry = {

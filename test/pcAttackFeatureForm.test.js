@@ -28,8 +28,8 @@ test("Font of Magic offers only what the sorcerer can do: the slots its level al
   const values = (points, spellSlots) => pcAttackFeatureForm(feature("stregone-fonte-di-magia"), fontState(points), { characterBuild: sorcerer.characterBuild, spellSlots })
     .fields[0]?.options.map((option) => option.value) || [];
   const slots = [{ level: 1, current: 2, maximum: 4 }, { level: 2, current: 0, maximum: 3 }, { level: 3, current: 3, maximum: 3 }];
-  assert.deepEqual(values(6, slots), ["create:1", "create:2", "create:3", "convert:1", "convert:3"],
-    "no 4th level slot before the 7th sorcerer level; no slot of a level spent or not owned to convert");
+  assert.deepEqual(values(6, slots), ["create:1", "create:2", "create:3", "create:4"],
+    "six points buy a 4th level slot under the 2014 rules, even before learning spells of that level");
   assert.deepEqual(values(3, slots), ["create:1", "create:2", "convert:1", "convert:3"], "three points: no 3rd level slot (5)");
   const none = pcAttackFeatureForm(feature("stregone-fonte-di-magia"), fontState(1), { characterBuild: sorcerer.characterBuild, spellSlots: [] });
   assert.deepEqual([none.fields.length, none.disabledReason], [0, "Nessuna operazione possibile: punti e slot esauriti."]);
@@ -121,9 +121,9 @@ test("a variable cost asks the amount, never more than the pool holds", () => {
   assert.match(pcAttackFeatureRequest(feature("stregone-anima-meccanica-bastione-della-legge"), bastion, { amount: "9" }, { sourceId: "sor" }).error, /Non basta/);
 });
 
-test("Font of Magic creates or converts a slot; Sorcerous Restoration takes its 4 points back", () => {
+test("Font of Magic creates or converts a slot and Sorcerous Restoration belongs to the rest", () => {
   const sorcerer = { characterBuild: [{ classId: "stregone", level: 20 }] };
-  const font = form("stregone-fonte-di-magia", sorcerer);
+  const font = form("stregone-fonte-di-magia", sorcerer,{resources:{"stregone-punti-stregoneria":{current:10}}});
   assert.equal(font.kind, "activate");
   const values = font.fields[0].options.map((option) => option.value);
   assert.ok(values.includes("create:1") && values.includes("create:5") && values.includes("convert:9"));
@@ -131,8 +131,8 @@ test("Font of Magic creates or converts a slot; Sorcerous Restoration takes its 
     { fn: "createClassFeatureSpellSlot", params: { sourceId: "sor", featureId: "stregone-fonte-di-magia", slotLevel: 2 }, done: "Slot di 2° creato." });
   assert.equal(pcAttackFeatureRequest(feature("stregone-fonte-di-magia"), font, { operation: "convert:3" }, { sourceId: "sor" }).fn, "convertClassFeatureSpellSlot");
   const restoration = form("stregone-ripristino-stregonesco", sorcerer);
-  assert.deepEqual([restoration.kind, restoration.label], ["activate", "Recupera 4"]);
-  assert.equal(pcAttackFeatureRequest(feature("stregone-ripristino-stregonesco"), restoration, {}, { sourceId: "sor" }).fn, "applySorcerousRestoration");
+  assert.equal(restoration.kind, "reference");
+  assert.equal(pcAttackFeatureUsable(feature("stregone-ripristino-stregonesco")),false);
 });
 
 test("the bard's Eloquence: Unsettling Words takes the die rolled, Universal Speech its payment, Contagious Inspiration requires a granted die", () => {

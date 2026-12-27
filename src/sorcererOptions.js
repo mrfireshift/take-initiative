@@ -1,3 +1,4 @@
+export const MAGICAL_GUIDANCE="stregone-guida-magica";
 export const EXTRA_SORCERER="stregone-incantesimi-aggiuntivi";
 export const SORCERER_VERSATILITY="stregone-versatilita-stregonesca";
 export const extraSorcererSpells=Object.freeze([
@@ -16,6 +17,12 @@ const optional={
   trackedResourcePoolIds:[],resourceCosts:[],
 };
 export const optionalSorcererFeatures=[
+  {...optional,id:MAGICAL_GUIDANCE,minimumLevel:5,name:"Guida Magica",
+    description:"Quando fallisci una prova di caratteristica puoi spendere 1 punto stregoneria per ritirare il d20. Devi usare il nuovo risultato.",
+    activation:{primary:"innesco"},automationLevel:"assistita",
+    runtimeSupport:{status:"implemented",adapter:"resource-only",reason:null},
+    targeting:{mode:"self",rangeMeters:null,maxTargets:1,excludeSource:false},
+    trackedResourcePoolIds:["stregone-punti-stregoneria"],resourceCosts:[{poolId:"stregone-punti-stregoneria",amount:1}]},
   {...optional,id:EXTRA_SORCERER,minimumLevel:1,name:"Incantesimi dello Stregone aggiuntivi",
     description:"Puoi scegliere anche gli incantesimi aggiuntivi di Tasha quando impari un incantesimo da Stregone."},
   {...optional,id:SORCERER_VERSATILITY,minimumLevel:4,name:"Versatilità Stregonesca",

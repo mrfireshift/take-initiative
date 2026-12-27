@@ -168,6 +168,8 @@ import { NIGHT_STEPS, BALM, ORDER_DEMAND, orderSave, GRAVE_SOUL, GRAVE_EYES, FOR
 import { currentInitiativeTurnKey } from "./turnBoundaryCore.js";
 import { faithfulTrigger } from "./druidFaithful.js";
 import { BLAZING_REVIVAL, revivalParent, CAUTERIZING_FLAMES, FIRE_SPIRIT, FULL_OF_STARS, COSMIC_OMEN, STARRY, INFEST, SPREAD, FAITHFUL_SUMMONS, GUARDIAN_SPIRIT, UNICORN_SPIRIT, MIGHTY_SUMMONER, SPIRIT_TOTEM, DREAM_WALKER, dreamScrying, HIDDEN_PATHS, NATURAL_RECOVERY, SUMMER_BALM, STAR_MAP, THOUSAND_FORMS, wildForm } from "./druidOptions.js";
+import { MAGICAL_GUIDANCE } from "./sorcererOptions.js";
+import { sorcerySlotOptions } from "./sorcererFont.js";
 import { sorcererSpellStatus } from "./sorcererSpells.js";
 import { druidSpellStatus } from "./druidSpells.js";
 import { clericSpellStatus } from "./clericSpells.js";
@@ -251,7 +253,6 @@ import {
   classFeatureResourceEntries,
   classFeatureRequiresActivationChoice,
   classFeatureSpecialRefresh,
-  classFeatureSpellSlotCreationCost,
   classFeatureTemporaryHpAmount,
   classFeatureTemporaryHpDie,
   classFeatureTwinnedSpellCost,
@@ -281,7 +282,6 @@ import {
   regainSuperiority,
   resolveMonkPrivilege,
   applyMonkDiscipline,
-  applySorcerousRestoration,
   applyEldritchMaster,
   adjustClassFeatureResource,
   convertClassFeatureSpellSlot,
@@ -421,9 +421,7 @@ let spellSlotWriting = false;
 
 const spellOptions = getQuickActionSpellOptions();
 
-const SORCERY_SOURCE_FEATURE_ID = "stregone-fonte-di-magia";
 const BARDIC_INSPIRATION_FEATURE_ID = "bardo-ispirazione-bardica";
-const SORCERY_RESTORATION_FEATURE_ID = "stregone-ripristino-stregonesco";
 const SORCERY_POINTS_POOL_ID = "stregone-punti-stregoneria";
 const WILD_MAGIC_SURGE_FEATURE_ID = "stregone-magia-selvaggia-impulso-di-magia-selvaggia";
 const WILD_MAGIC_TIDES_FEATURE_ID = "stregone-magia-selvaggia-onde-di-caos";
@@ -1382,14 +1380,14 @@ function renderSpellSlots() {
         pip.type = "button";
         // Locked only while another change of the card runs; a slot write in progress takes the new click.
         pip.disabled = classFeatureMutating && !spellSlotWriting;
-        pip.title = `${available ? "Spendi" : "Ripristina"}: ${name}, ne restano ${next} su ${row.maximum}`;
+        pip.title = `${available ? "Spendi" : "Ripristina"}: ${name}, ne restano ${next}` + (row.maximum ? ` su ${row.maximum}` : "");
         pip.setAttribute("aria-label", pip.title);
         pip.addEventListener("click", () => void setSpellSlotCurrent(row.poolId, next, name));
       }
       pips.appendChild(pip);
     }
     const count = document.createElement("span");
-    count.textContent = `${row.current}/${row.maximum}`;
+    count.textContent = row.maximum===0 ? `+${row.current}` : `${row.current}/${row.maximum}`;
     if (row.temporary) count.title = `${row.temporary} ${row.temporary === 1 ? "slot creato" : "slot creati"} con Fonte di Magia`;
     line.append(label, pips, count);
     return line;
@@ -2631,77 +2629,27 @@ function buildEldritchMasterControls(feature, state) {
     !slot || slot.current >= slot.maximum || !uses?.current);
 }
 
-function buildSorcerousRestorationControls(feature, state) {
-  const controls = document.createElement("div");
-  controls.className = "class-feature-special-controls";
-  const pool = CLASS_FEATURE_RESOURCE_POOL_BY_ID.get(SORCERY_POINTS_POOL_ID);
-  const entry = classFeatureResourceEntries(
-    state,
-    [{ trackedResourcePoolIds: [SORCERY_POINTS_POOL_ID] }],
-    CLASS_FEATURE_RESOURCE_POOL_BY_ID,
-    profile?.characterBuild,
-    profile?.abilityModifiers,
-  ).find((value) => value.pool.id === SORCERY_POINTS_POOL_ID);
-  const special = classFeatureSpecialRefresh(pool, profile?.characterBuild, "riposo_breve");
-  const unavailable = !special || (entry?.maximum !== null && entry?.current >= entry?.maximum);
-  controls.appendChild(classFeatureButton(
-    "Recupera 4",
-    "Recupera 4 punti, senza superare il massimo",
-    () => applySorcerousRestoration({ sourceId: item.id, featureId: feature.id }),
-    "Ripristino Stregonesco applicato.",
-    unavailable,
-  ));
-  return controls;
-}
-
 function buildSorcerySourceControls(feature, state) {
-  const controls = document.createElement("div");
-  controls.className = "class-feature-special-controls class-feature-sorcery-source-controls";
-  const createLabel = document.createElement("label");
-  createLabel.textContent = "Crea slot";
-  const createSelect = document.createElement("select");
-  for (let level = 1; level <= 5; level += 1) {
-    const cost = classFeatureSpellSlotCreationCost(feature, level);
-    const option = document.createElement("option");
-    option.value = String(level);
-    option.textContent = `Livello ${level} · ${cost} punti`;
-    createSelect.appendChild(option);
-  }
-  createLabel.appendChild(createSelect);
-  const createButton = classFeatureButton(
-    "Crea slot",
-    "Consuma punti e aggiunge uno slot, anche oltre il massimo, fino al riposo lungo",
-    () => createClassFeatureSpellSlot({
-      sourceId: item.id,
-      featureId: feature.id,
-      slotLevel: Number(createSelect.value),
-    }),
-    "Slot temporaneo creato.",
-  );
-
-  const convertLabel = document.createElement("label");
-  convertLabel.textContent = "Converti uno slot";
-  const convertSelect = document.createElement("select");
-  for (let level = 1; level <= 9; level += 1) {
-    const option = document.createElement("option");
-    option.value = String(level);
-    option.textContent = `Livello ${level} → +${level} punti`;
-    convertSelect.appendChild(option);
-  }
-  convertLabel.appendChild(convertSelect);
-  const convertButton = classFeatureButton(
-    "Converti slot",
-    "Spende uno slot di quel livello e recupera i punti stregoneria",
-    () => convertClassFeatureSpellSlot({
-      sourceId: item.id,
-      featureId: feature.id,
-      slotLevel: Number(convertSelect.value),
-    }),
-    "Slot convertito in punti.",
-  );
-  const note = document.createElement("small");
-  note.textContent = "Gli slot si aggiornano nella scheda Incantesimi; quelli creati restano fino a quando li spendi o al riposo lungo.";
-  controls.append(createLabel, createButton, convertLabel, convertButton, note);
+  const level=profile.characterBuild.find(c=>c.classId==="stregone")?.level;
+  const choices=sorcerySlotOptions(feature,level,classFeatureResourceRemaining(feature,state),
+    spellSlotStatus(profile.characterBuild,state.resources));
+  if (!choices.length) return null;
+  const controls=document.createElement("div");
+  controls.className="class-feature-special-controls class-feature-sorcery-source-controls";
+  const select=document.createElement("select");
+  select.setAttribute("aria-label","Fonte di Magia");
+  for (const choice of choices) select.add(new Option(choice.label,choice.value));
+  const selected=()=>choices.find(c=>c.value===select.value);
+  const button=classFeatureButton("Conferma","Azione bonus · Fonte di Magia",()=>{
+    const choice=selected();
+    if (!choice) throw new Error("Scegli l’operazione.");
+    const params={sourceId:item.id,featureId:feature.id,slotLevel:choice.slotLevel};
+    return choice.create ? createClassFeatureSpellSlot(params)
+      : convertClassFeatureSpellSlot({...params,slotPact:choice.slotPact});
+  },"Fonte di Magia applicata.");
+  select.onchange=()=>{button.textContent=selected()?.create?"Crea slot":"Converti slot";};
+  select.onchange();
+  controls.append(select,button);
   return controls;
 }
 
@@ -4042,13 +3990,8 @@ function renderClassFeatures() {
           ? CLASS_FEATURE_BY_ID.get(parentFeatureId)
           : null;
         const durationTiming = classFeatureDurationTiming(feature);
-        const temporarySlotLevel = feature?.id === SORCERY_SOURCE_FEATURE_ID
-          ? Number(String(instance.choiceId || "").replace(/^slot-/, ""))
-          : null;
         const durationLabel = feature?.id===INTERVENTION ? "Termina dopo sette giorni di gioco" : bardicInspirationDie
           ? `Dado concesso: ${bardicInspirationDie}`
-          : Number.isInteger(temporarySlotLevel) && temporarySlotLevel >= 1
-          ? `slot temporaneo di livello ${temporarySlotLevel}; termina quando speso o al riposo lungo`
           : durationTiming === "next-turn"
           ? feature?.id === UNSETTLING_WORDS_FEATURE_ID
             ? "fino all'inizio del prossimo turno"
@@ -4916,7 +4859,8 @@ function renderClassFeatures() {
             && feature.id === CONTAGIOUS_INSPIRATION_FEATURE_ID) {
             // The reaction belongs to the exact die chosen in Attive.
           } else if (adapter === "sorcery-source") {
-            appendFeatureControl(buildSorcerySourceControls(feature, state));
+            if (!astralState(item).blocked && !monkBonusPlan(item,featureTurn,feature.id)?.reason)
+              appendFeatureControl(buildSorcerySourceControls(feature, state));
           } else if (feature.id===RANGER_TIRELESS) {
             appendFeatureControl(classFeatureButton("Instancabile · azione","Tira 1d8. Il modificatore di Saggezza è aggiunto automaticamente.",
               async()=>activateClassFeature({sourceId:item.id,featureId:feature.id,value:Number(await askTempHp(feature.name,"1d8",[]))}),
@@ -4934,7 +4878,7 @@ function renderClassFeatures() {
           } else if (feature.id === MASTER) {
             appendFeatureControl(buildEldritchMasterControls(feature, state));
           } else if (adapter === "sorcerous-restoration") {
-            appendFeatureControl(buildSorcerousRestorationControls(feature, state));
+            // Included in the character and group short rest.
           } else if (adapter === "wild-magic-surge") {
             appendFeatureControl(buildWildMagicSurgeControls());
           } else if (adapter === "wild-magic-tides") {
@@ -5231,7 +5175,11 @@ function renderClassFeatures() {
                   summonDraft=null;},"Compagno evocato."));
             }
           } else if (adapter === "resource-only") {
-            if (![NATURAL_RECOVERY,CAUTERIZING_FLAMES].includes(feature.id)) appendFeatureControl(buildResourceOnlyControls(feature));
+            if (feature.id===MAGICAL_GUIDANCE) {
+              if (classFeatureResourceRemaining(feature,state)>0) appendFeatureControl(classFeatureButton(
+                "Spendi 1 punto","Ritira il d20 al tavolo dopo una prova fallita.",
+                ()=>activateClassFeature({sourceId:item.id,featureId:feature.id}),"Guida Magica applicata."));
+            } else if (![NATURAL_RECOVERY,CAUTERIZING_FLAMES].includes(feature.id)) appendFeatureControl(buildResourceOnlyControls(feature));
           } else if (transformationTemplateOf(feature) && runtimeSupport.ready) {
             appendFeatureControl(buildTransformationConsoleControl(feature));
           } else {

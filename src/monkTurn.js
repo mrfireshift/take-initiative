@@ -66,6 +66,7 @@ BONUS.set(SPREAD,"spreadSpores");
 BONUS.set(STARRY,"starry");
 BONUS.set(HIDDEN_PATHS,"hiddenPaths");
 BONUS.set(SUMMER_BALM,"summerBalm");
+BONUS.set("stregone-fonte-di-magia","sorcery");
 BONUS.set(WILD_SHAPE+"-bonus","wildShape");
 BONUS.set(WILD_SHAPE+"-end","endShape");
 for(const species of ["lucertoloide","lucertoloide-multiverso"]) BONUS.set("specie-"+species+"-fauci-fameliche","jaws");

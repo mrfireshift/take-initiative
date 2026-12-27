@@ -33,7 +33,11 @@ L’audit iniziale con `node scripts/audit-class2014.mjs stregone` segnala 35 ve
 |---|---|---|
 | ST0 | Completato | Soglie delle sette origini e incantesimi iniziali di Tasha. |
 | ST1 | Completato | Lista, libro, limiti, ampliamento facoltativo e Versatilità. |
-| ST2 | Aperto | Fonte di Magia, punti, Guida Magica, conversioni, riposi e Ripristino. |
+| ST2a | Completato | Ripristino Stregonesco al riposo breve. |
+| ST2b | Completato | Fonte di Magia e azione bonus per creare e convertire slot. |
+| ST2c | Completato | Spesa e durata degli slot creati. |
+| ST2c2 | Completato | Scelta dello slot e limite dei punti recuperati. |
+| ST2d | Completato | Guida Magica facoltativa. |
 | ST3 | Aperto | Dieci opzioni di Metamagia, scelte, talento e applicazione al lancio. |
 | ST4 | Aperto | Discendenza Draconica. |
 | ST5 | Aperto | Magia Selvaggia e tabella degli esiti. |
@@ -52,3 +56,35 @@ Il libro offre la [lista da Stregone](../../src/sorcererSpells.js) nei limiti de
 L’editor tiene separati trucchetti e incantesimi conosciuti. Gli avvisi non cancellano scelte importate. Le concessioni di sottoclasse non occupano posti e un libro multiclasse conserva la classe di apprendimento. Le eccezioni delle singole origini sono previste nei lotti ST6–ST9.
 
 [Prove del libro](../../test/sorcererSpells.test.js) incluse nei 188 test mirati superati. Riuscite entrambe le build. VTT 16/16 prima e 22/22 dopo. Mente Aberrante 20 esclude le concessioni già presenti. Ombre 2 con Warlock 18 può apprendere Individuazione del Magico e conserva la classe dopo il salvataggio, senza accedere a Passo Velato dalla lista da Stregone. La scheda del Ladro 11 con Mago 9 rimane invariata.
+
+## ST2a · Ripristino Stregonesco
+
+Il riposo breve della scheda e quello del gruppo recuperano automaticamente quattro punti al 20° livello da Stregone, senza superare il massimo. Il conteggio dipende dal livello di classe e dall’abilitazione del privilegio. Rimosso il recupero separato dalla scheda e dalla console. Il riposo lungo resta invariato.
+
+[Prove di regressione](../../test/sorcererRest.test.js) individuali e di gruppo, inclusi massimo, privilegio disattivato, esclusione dei PG non selezionati e Annulla di punti e PF insieme. Prima della correzione fallivano i recuperi da 13 a 17 e da 18 a 20. Superati 531 test mirati e le due build. VTT 19/19 prima e dopo, con confronto della scheda. Lo Stregone 20 passa da 13 a 17. Lo Stregone 19 con Warlock 1 resta a 13 e recupera lo slot del Patto. Entrambi mantengono gli slot ordinari spesi.
+
+## ST2b · Azione bonus per Fonte di Magia
+
+Il controllo condiviso del turno vale per entrambe le conversioni in combattimento. La scheda non propone l’operazione se manca l’azione bonus, la console spiega il motivo e la conferma verifica il turno e le risorse. Fuori iniziativa sono consentite operazioni consecutive. Il rifiuto non modifica slot, punti o azione bonus.
+
+[Prove di regressione](../../test/sorcererFont.test.js) con due errori riprodotti prima della modifica. Superati 772 test mirati e le due build. VTT 19/19 prima e dopo. Creare uno slot di 1° da 13 punti ne lascia 11 e usa il bonus. I comandi spariscono dopo la spesa e fuori turno. Annulla ripristina i punti, gli slot e la disponibilità dell’azione bonus.
+
+## ST2c · Inventario degli slot temporanei
+
+La [tabella del 2014](https://www.dndbeyond.com/sources/dnd/basic-rules-2014/classes) fissa il costo in punti. Sei punti consentono uno slot di 4° e sette uno di 5° anche se il livello della classe non consente ancora di apprendere incantesimi di quel livello. Il libro continua ad applicare la propria progressione. La console usava impropriamente la progressione degli incantesimi conosciuti. Aggiornata anche la relativa attesa del test.
+
+Gli slot risiedono nell’inventario. Eliminato il promemoria persistente che impediva una seconda creazione. Gli slot aggiunti si spendono uno alla volta anche dalla scheda e sopravvivono al riposo breve. Il riposo lungo ripristina i massimi ordinari.
+
+[Prove di regressione](../../test/sorcererSlots.test.js) con tre errori iniziali riprodotti. Superati 832 test mirati e le due build. VTT 19/19 prima e dopo. Da sei slot di 1°, una spesa ne lascia cinque e Annulla ne ripristina sei. Il multiclasse Stregone 7 con Warlock 13 mostra lo slot di 5° creato separatamente dagli slot del Patto.
+
+## ST2c2 · Scegliere lo slot da convertire
+
+La scheda e la console offrono le [stesse scelte](../../src/sorcererFont.js). La scheda usa un selettore e un comando contestuale. Gli slot ordinari e del Patto di pari livello si scelgono separatamente. La conferma non spende un altro slot se nel frattempo quello scelto si è esaurito. A riserva piena la conversione non è disponibile. Per uno slot che supera i punti mancanti il selettore mostra quanto si recupera effettivamente. Nel libro lo slot extra senza massimo ordinario è indicato da +1.
+
+[Prove di regressione](../../test/sorcererConversion.test.js) con tre errori iniziali riprodotti. Superati 835 test mirati e le due build. VTT 13/13 prima e 19/19 dopo. Con Stregone 15 e Warlock 5, conversione di uno slot del Patto di 3° da 14 a 15 punti, senza consumare i tre slot ordinari. Annulla ripristina le due riserve e l’azione bonus.
+
+## ST2d · Guida Magica
+
+Opzione dal 5° livello da Stregone. Dopo aver fallito una prova di caratteristica al tavolo il giocatore può spendere un punto per ritirare il d20, tenendo il secondo risultato. La scheda non chiede né il risultato della prova né l’abilità. Il comando scompare a zero punti.
+
+[Prove di Guida Magica](../../test/sorcererGuidance.test.js) incluse nei 549 test mirati superati. Riuscite entrambe le build. VTT 13/13 prima e 18/18 dopo. Stregone 5 con Mago 15, spesa fuori turno, nessuna azione impegnata, Annulla di punto e comando. Verificata anche l’assenza del privilegio sullo Stregone 19 che non l’ha scelto e sulla scheda di un Ladro con livelli da Mago.

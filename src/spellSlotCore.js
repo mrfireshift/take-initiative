@@ -153,6 +153,11 @@ export function spellSlotStatus(characterBuild, resources = {}) {
   };
   return [
     ...Object.entries(slots).map(([level, maximum]) => row(spellSlotPoolId(level), maximum, { level: Number(level), pact: false })),
+    // Six or seven sorcery points can buy a slot before the class table grants one.
+    // A previous build's regular slots must not become temporary after lowering a level.
+    ...[4,5].filter(level=>!slots[level] && resources?.[spellSlotPoolId(level)]?.maximum===0 &&
+      characterBuild?.some?.(c=>c.classId==="stregone" && c.level>=level+2))
+      .map(level=>row(spellSlotPoolId(level),0,{level,pact:false})).filter(s=>s.current>0),
     ...(pact ? [row(SPELL_SLOT_PACT_POOL_ID, pact.count, { level: pact.level, pact: true })] : []),
   ];
 }

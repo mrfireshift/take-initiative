@@ -119,6 +119,7 @@ import {
   classFeatureEffectPlan,
   resolveClassFeatureResourceDie,
   classFeatureResourceRefreshEvents,
+  resolveClassFeatureResourceMaximum,
   classFeatureResourceEntries,
   normalizeClassFeatureState,
   planClassFeatureActivation,
@@ -2529,6 +2530,20 @@ export function getClassFeatureState(item) {
   );
 }
 
+function sorceryTurnCost(item,state) {
+  const meta=item.metadata?.[META_KEY] || {};
+  if (astralState(item).blocked) throw new Error("Sei incapacitato.");
+  const bonus=monkBonusPlan(item,state,"stregone-fonte-di-magia");
+  if (bonus?.reason) throw new Error(bonus.reason);
+  const fields=Object.fromEntries(["initiativeCard","conditions","hp",CLASS_FEATURE_STATE_FIELD].map(field=>
+    [field,{mode:"assert",expected:metadataFieldExpectation(meta,field)}]));
+  if (bonus) fields.pcAttackState={mode:"set",expected:metadataFieldExpectation(meta,"pcAttackState"),
+    value:{...meta.pcAttackState,version:1,monkTurn:bonus.next}};
+  return {metadataPatches:[{id:item.id,fields}],
+    sceneMetadataPreconditions:["round","current","order"].filter(field=>state[field]!==undefined)
+      .map(field=>({key:STATE_KEY,field,value:state[field]}))};
+}
+
 async function createSorcerySlot({ sourceId, feature, slotLevel } = {}) {
   const { sourceItem, profile } = await loadEnabledClassFeatureSource(sourceId, feature);
   const level = Number(slotLevel);
@@ -2538,18 +2553,14 @@ async function createSorcerySlot({ sourceId, feature, slotLevel } = {}) {
   if (!poolId) throw classFeatureError("resource-pool-missing");
   const turnState = await currentTurnState();
   const instanceId = createInstanceId();
-  const reminderFeature = {
-    ...feature,
-    trackingMode: "active",
-    duration: { rounds: null },
-  };
+  // The slot inventory already tracks creation, spending and expiry at the long rest.
   const operationId = classFeatureStateOperationId("create-spell-slot");
   const mutation = await runEffectsMutation([{
     type: "class-feature:activate-state",
     operationId,
     sourceId: sourceItem.id,
-    feature: reminderFeature,
-    pools: classFeatureMutationPools(reminderFeature),
+    feature,
+    pools: classFeatureMutationPools(feature),
     characterBuild: profile.characterBuild,
     abilityModifiers: profile.abilityModifiers,
     targetIds: [sourceItem.id],
@@ -2571,6 +2582,7 @@ async function createSorcerySlot({ sourceId, feature, slotLevel } = {}) {
     adjustment: { delta: 1, allowAboveMaximum: true },
   }] : [])], {
     kind: "class-feature",
+    ...sorceryTurnCost(sourceItem,turnState.state),
     label: `Slot temporaneo di livello ${level}`,
     targetIds: [sourceItem.id],
   });
@@ -2597,6 +2609,7 @@ export async function convertClassFeatureSpellSlot({
   sourceId,
   featureId = "stregone-fonte-di-magia",
   slotLevel,
+  slotPact,
 } = {}) {
   const feature = getClassFeatureDefinition(featureId);
   const { sourceItem, profile } = await loadEnabledClassFeatureSource(sourceId, feature);
@@ -2607,12 +2620,15 @@ export async function convertClassFeatureSpellSlot({
   const poolId = feature.resourceCosts?.[0]?.poolId;
   const pool = getClassFeatureResourcePool(poolId);
   if (!pool) throw classFeatureError("resource-pool-missing", poolId);
-  // The slot comes out of the inventory in the same command: a slot of that level, or a Pact Magic slot of
-  // that level when none is left.
-  const slots = spellSlotStatus(profile.characterBuild, getClassFeatureState(sourceItem).resources)
-    .filter((row) => row.level === level && row.current > 0);
-  const slot = slots.find((row) => !row.pact) || slots[0] || null;
+  // Only older callers omit the source. Never switch an explicit choice after a stale read.
+  const resources=getClassFeatureState(sourceItem).resources;
+  const slot=spellSlotStatus(profile.characterBuild,resources).find(row=>row.level===level &&
+    row.current>0 && (slotPact===undefined || row.pact===slotPact));
   if (!slot) throw classFeatureError("spell-slot-unavailable");
+  const {maximum}=resolveClassFeatureResourceMaximum(pool,profile.characterBuild,profile.abilityModifiers);
+  const gain=Math.min(level,maximum-(resources[poolId]?.current ?? maximum));
+  if (!(gain>0)) throw new Error("Punti stregoneria già al massimo.");
+  const turnState=await currentTurnState();
   const operationId = classFeatureStateOperationId("convert-spell-slot");
   const mutation = await runEffectsMutation([{
     type: "class-feature:adjust-resource",
@@ -2621,7 +2637,7 @@ export async function convertClassFeatureSpellSlot({
     pool,
     characterBuild: profile.characterBuild,
     abilityModifiers: profile.abilityModifiers,
-    adjustment: { delta: level },
+    adjustment: { delta: gain },
   }, {
     type: "class-feature:adjust-resource",
     operationId: classFeatureStateOperationId("convert-spell-slot-inventory"),
@@ -2629,9 +2645,10 @@ export async function convertClassFeatureSpellSlot({
     pool: getClassFeatureResourcePool(slot.poolId),
     characterBuild: profile.characterBuild,
     abilityModifiers: profile.abilityModifiers,
-    adjustment: { delta: -1 },
+    adjustment: { delta: -1 },requireAvailable:true,
   }], {
     kind: "class-feature",
+    ...sorceryTurnCost(sourceItem,turnState.state),
     label: `Slot di livello ${level} convertito in punti stregoneria`,
     targetIds: [sourceItem.id],
   });
@@ -2640,7 +2657,7 @@ export async function convertClassFeatureSpellSlot({
     feature,
     ...result,
     slotLevel: level,
-    pointsRecovered: level,
+    pointsRecovered: gain,
   };
 }
 
@@ -6136,6 +6153,17 @@ function resetRageSave(item) {
   return meta?.rageSaveDC ? [{id:item.id,fields:{rageSaveDC:{mode:"delete",expected:metadataFieldExpectation(meta,"rageSaveDC")}}}] : [];
 }
 
+// A level-20 sorcerer recovers only four points, never a full reset on a short rest.
+function restoreSorcery(item,profile) {
+  const pool=getClassFeatureResourcePool("stregone-punti-stregoneria");
+  const current=getClassFeatureState(item).resources?.[pool.id]?.current;
+  if (!Number.isFinite(current) || !getEnabledClassFeatures(profile).some(f=>f.id==="stregone-ripristino-stregonesco")) return [];
+  const {maximum}=resolveClassFeatureResourceMaximum(pool,profile.characterBuild,profile.abilityModifiers);
+  if (current>=maximum) return [];
+  return [{type:"class-feature:special-refresh",operationId:classFeatureStateOperationId("sorcerous-restoration"),
+    sourceId:item.id,pool,characterBuild:profile.characterBuild,abilityModifiers:profile.abilityModifiers,event:"riposo_breve"}];
+}
+
 function restPools(item, profile, shortRest, meditated) {
   return characterResourcePools(item, profile).filter(pool =>
     (pool.id !== KI_POOL || meditated === true) &&
@@ -6188,7 +6216,7 @@ async function resetCharacterResources(sourceId, { shortRest = false, meditated,
   const reset=pools.length || prey.endPreyIds.length;
   const blessing=longRest ? forgeEnding(await OBR.scene.items.getItems(),sourceId) : [];
   const endSoul=[...blessing,...soulRest(sourceItem),...prey.operations,...(shortRest?tirelessRest(sourceItem,profile,metadataPatches):[])];
-  if (shortRest) endSoul.push(...recoverNaturalSlots(sourceItem,profile,naturalRecovery,metadataPatches));
+  if (shortRest) endSoul.push(...restoreSorcery(sourceItem,profile),...recoverNaturalSlots(sourceItem,profile,naturalRecovery,metadataPatches));
   if (!reset && !metadataPatches.length && !endSoul.length) return null;
   const operationId = classFeatureStateOperationId(shortRest ? "short-rest" : "reset-resources");
   const mutation = await runEffectsMutation([...endSoul,...(reset ? [{
@@ -6233,6 +6261,7 @@ export async function takeGroupRest({ sourceIds = [], longRest = false, recovere
     wards.push(...soulRest(item),...prey.operations);
     if (longRest) wards.push(...forgeEnding(sceneItems,member.id));
     if (!longRest) {
+      resourceOperations.push(...restoreSorcery(item,profile));
       wards.push(...tirelessRest(item,profile,metadataPatches));
       if (Object.hasOwn(naturalRecovery,member.id))
         wards.push(...recoverNaturalSlots(item,profile,naturalRecovery[member.id],metadataPatches));
@@ -6291,7 +6320,7 @@ export async function takeGroupRest({ sourceIds = [], longRest = false, recovere
     historyPending: mutation.historyPending === true,
     members,
     hpUpdates,
-    restoredIds: resourceOperations.map((operation) => operation.sourceId),
+    restoredIds: [...new Set(resourceOperations.map((operation) => operation.sourceId))],
     preparingIds,
     label,
   };

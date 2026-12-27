@@ -12,6 +12,7 @@ import { featureChoices } from "./pcAttackFeatureChoices.js";
 import { TRINKETS } from "./phantom.js";
 import { CUTTING, PEERLESS } from "./bardLore.js";
 import { monkBonusPlan } from "./monkTurn.js";
+import { sorcerySlotOptions } from "./sorcererFont.js";
 import { astralState } from "./monkAstral.js";
 import { WHISPER_BLADES, whisperBladeBlock } from "./bardWhispers.js";
 import { hawkSpirit } from "./druidSpiritAura.js";
@@ -57,7 +58,6 @@ import {
   classFeatureRequiresActivationChoice,
   classFeatureResourceEntries,
   classFeatureRuntimeSupport,
-  classFeatureSpellSlotCreationCost,
   classFeatureTargeting,
   classFeatureTemporaryHpDie,
   classFeatureTwinnedSpellCost,
@@ -159,7 +159,7 @@ const adapterOf = (feature) => String(feature?.runtimeSupport?.adapter || "").tr
 // a feature that grants an action of the Azioni tab too (lot T4a), which the console does itself.
 export function pcAttackFeatureUsable(feature) {
   // Linking needs the sheet editor, and camouflage is a choice inside Hide.
-  if (["harness","emissary","protective-spirit","hit-retaliation","guardian"].includes(adapterOf(feature))) return false;
+  if (["harness","emissary","protective-spirit","hit-retaliation","guardian","sorcerous-restoration"].includes(adapterOf(feature))) return false;
   if (feature?.id===ANIMAL || feature?.id==="ranger-revised-nascondersi-in-piena-vista") return false;
   if(companionFeature(feature?.id) || sheetFeatures.has(feature?.id)) return true;
   if(feature?.id===FERAL || feature?.id===TRINKETS || initiativeFeature(feature?.id) || pactField(feature?.id)) return true;
@@ -262,8 +262,7 @@ const choiceField = (feature, enabledIds, { id = "choice", label = "" } = {}) =>
 };
 
 // The form of one feature. state: pcAttackFeatureState's. characterBuild: for the targeting (the aura's radius).
-// Creating Spell Slots (PHB 2014): the minimum sorcerer level for each slot level.
-const SORCERY_SLOT_MIN_LEVEL = Object.freeze({ 1: 2, 2: 3, 3: 5, 4: 7, 5: 9 });
+// The sorcerer's point maximum and the slot's cost set the limit.
 
 // spellSlots: the actor's slots (spellSlotStatus's rows), for Font of Magic's conversions; without them every level is
 // offered, as before.
@@ -313,7 +312,8 @@ export function pcAttackFeatureForm(feature, state = {}, options = {}) {
       disabledReason:astralState(options.item).blocked ? "Sei incapacitato." :
         monkBonusPlan(options.item,options.turnState,SPREAD)?.reason || form.disabledReason || ""};
   }
-  if ([UNBREAKABLE,SPIRIT_TOTEM].includes(feature?.id) && options.item && !state.active?.[feature.id]?.length) {
+  if (options.item && (feature?.id==="stregone-fonte-di-magia" ||
+      ([UNBREAKABLE,SPIRIT_TOTEM].includes(feature?.id) && !state.active?.[feature.id]?.length))) {
     const form=baseFeatureForm(feature,state,options);
     return {...form,disabledReason:astralState(options.item).blocked ? "Sei incapacitato." :
       monkBonusPlan(options.item,options.turnState,feature.id)?.reason || form.disabledReason || ""};
@@ -464,13 +464,7 @@ function baseFeatureForm(feature, state, { canCamouflage=false, characterBuild =
   // Only what the sorcerer can do now: a slot its level allows and its points pay for; a slot it has left to convert.
   if (adapter === "sorcery-source") {
     const sorcererLevel = Array.isArray(characterBuild) && characterBuild.length ? characterClassLevel(characterBuild, "stregone") : Infinity;
-    const options = [
-      ...[1, 2, 3, 4, 5].map((level) => ({ level, cost: classFeatureSpellSlotCreationCost(feature, level) }))
-        .filter((entry) => entry.cost !== null && sorcererLevel >= SORCERY_SLOT_MIN_LEVEL[entry.level] && (remaining === null || entry.cost <= remaining))
-        .map(({ level, cost }) => ({ value: `create:${level}`, label: `Crea uno slot di ${level}° · ${cost} punti` })),
-      ...[1, 2, 3, 4, 5, 6, 7, 8, 9].filter((level) => !Array.isArray(spellSlots) || spellSlots.some((row) => row.level === level && row.current > 0))
-        .map((level) => ({ value: `convert:${level}`, label: `Converti uno slot di ${level}° → +${level} punti` })),
-    ];
+    const options=sorcerySlotOptions(feature,sorcererLevel,remaining,spellSlots);
     return { kind: "activate", label: "Conferma", call: "sorcerySource", fields: options.length ? [{ id: "operation", type: "select", label: "Operazione", options }] : [],
       note: "Gli slot creati restano finché li spendi o fino al riposo lungo.",
       disabledReason: options.length ? "" : "Nessuna operazione possibile: punti e slot esauriti." };
@@ -492,10 +486,8 @@ function baseFeatureForm(feature, state, { canCamouflage=false, characterBuild =
       disabledReason: !inForm ? `Richiede prima ${CLASS_FEATURE_BY_ID.get(required)?.name || "la Forma Selvatica"}.`
         : options.length ? "" : "Nessuno slot rimasto." };
   }
-  // Sorcerous Restoration: 4 points back, never above the maximum.
-  if (adapter === "sorcerous-restoration") {
-    return { kind: "activate", label: "Recupera 4", call: "applySorcerousRestoration", fields: [] };
-  }
+  // Both the group and individual short rest already restore the points.
+  if (adapter === "sorcerous-restoration") return { kind: "reference", fields: [], label: "" };
   // Unsettling Words: the Bardic Inspiration die rolled at the table, on the creature selected.
   if (adapter === "unsettling-words") {
     const die = resolveClassFeatureResourceDie(CLASS_FEATURE_RESOURCE_POOL_BY_ID.get(BARDIC_INSPIRATION_POOL_ID), characterBuild);
@@ -692,15 +684,12 @@ export function pcAttackFeatureRequest(feature, form, values = {}, { sourceId = 
     return { fn: "adjustClassFeatureResource", args: [sourceId, form.poolId, { delta: -amount }, { featureId: feature.id,...(selected?{visualTargetIds:targetIds}:{}) }], done: `Risorsa spesa: ${form.poolName} −${amount} (${feature.name}).` };
   }
   if (form.call === "sorcerySource") {
-    const [operation, rawLevel] = String(values.operation || "").split(":");
-    const slotLevel = Number(rawLevel);
-    if (!["create", "convert"].includes(operation) || !Number.isInteger(slotLevel)) return { error: "Scegli l'operazione." };
-    return { fn: operation === "create" ? "createClassFeatureSpellSlot" : "convertClassFeatureSpellSlot",
-      params: { sourceId, featureId: feature.id, slotLevel },
-      done: operation === "create" ? `Slot di ${slotLevel}° creato.` : `Slot di ${slotLevel}° convertito in punti.` };
-  }
-  if (form.call === "applySorcerousRestoration") {
-    return { fn: "applySorcerousRestoration", params: { sourceId, featureId: feature.id }, done: "Ripristino Stregonesco applicato." };
+    const choice=form.fields[0]?.options?.find(option=>option.value===values.operation);
+    if (!choice) return { error: "Scegli l'operazione." };
+    const {slotLevel,create,slotPact}=choice;
+    return { fn: create ? "createClassFeatureSpellSlot" : "convertClassFeatureSpellSlot",
+      params: { sourceId, featureId: feature.id, slotLevel,...(create?{}:{slotPact}) },
+      done: create ? `Slot di ${slotLevel}° creato.` : `Slot di ${slotLevel}° convertito in punti.` };
   }
   if ((form.kind === "toggle" && form.instanceId) || form.kind === "end") {
     return { fn: "deactivateClassFeature", args: [sourceId, form.instanceId, ...(feature.id==="barbaro-ira" || feature.id===SPREAD || wildForm(feature.id) ? [{voluntary:true}] : [])] };
