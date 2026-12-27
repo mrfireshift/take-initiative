@@ -86,7 +86,7 @@ Suddividere i lotti in parti verificabili quando una meccanica coinvolge più fl
 | CH8i | Completato | Tomba. Custode delle Anime. |
 | CH9a | Completato | Pretesa dell’Ordine. |
 | CH9b | Completato | Incarnazione della Legge. |
-| CH9c | Aperto | Voce dell’Autorità. |
+| CH9c | Completato | Voce dell’Autorità. |
 | CH9c2 | Aperto | Ira dell’Ordine. |
 | CH9d | Aperto | Pace e Crepuscolo, compresa la variante del tavolo. |
 | CH10 | Aperto | Audit trasversale dei domini, opzioni, importazione, riposi e dubbi residui. |
@@ -352,3 +352,9 @@ Il DM sceglie i fallimenti del TS Saggezza entro 9 m. Basta che il bersaglio ved
 Il pannello di lancio offre l’azione bonus per una magia di Ammaliamento da un’azione con slot. Alla conferma ricontrolla privilegio, usi, slot e turno. Un solo Annulla ripristina la spesa dello slot, l’uso e l’azione bonus. Il limite di un altro trucchetto da un’azione segue il controllo già usato da Campione degli Antichi e Cerchio di Mortalità. In scheda resta il consumo per un lancio risolto al tavolo.
 
 [Prove di dominio](../../test/clericOrder.test.js), suite e build delle due versioni. Nel VTT verificati Eroismo a contatto, slot di primo livello, riserva e azione bonus.
+
+## CH9c · Voce dell’Autorità
+
+Dopo un lancio confermato con slot nel pannello incantesimi, il Chierico sceglie al massimo un alleato fra i bersagli ancora in grado di reagire. L’elenco viene ricalcolato dopo le cure e la disponibilità viene ricontrollata alla conferma nello stesso turno. Si può ignorare la proposta. La reazione ha un proprio Annulla. Il tavolo risolve l’attacco con arma contro una creatura visibile indicata dal Chierico.
+
+[Prove di Voce dell’Autorità](../../test/clericAuthority.test.js), suite e build delle due versioni. Nel VTT verificati Eroismo, spesa dello slot e reazione della sola alleata scelta.

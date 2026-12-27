@@ -73,6 +73,7 @@ import { abilitySaveDC } from "./abilityModifiersCore.js";
 import { fitPopoverToContent } from "./popoverFit.js";
 import { planSpellReactionSpend } from "./spellReactionCore.js";
 import { bardCastPatch } from "./bardCast.js";
+import { authorityCast, voiceAllies, voiceReaction } from "./clericAuthority.js";
 import { ORDER_LAW } from "./clericOptions.js";
 import { elderOffer, elderSpend, elderCastBlock } from "./elderCast.js";
 import { readiedHoldName } from "./reactionTrackerCore.js";
@@ -824,6 +825,7 @@ export function bootSpellUnifiedPanel(
     const ends = monkCastEnds(caster, hostile);
     const featDC = speciesCast ? null : featCastDC(caster, spell?.id);
     return {
+      authority:speciesCast ? null : authorityCast(caster,sceneMetadata?.[ID+"/state"],state.session,cost),
       extraOperations: [cost.operation, cost.slotOperation, cost.counterOperation, elderCast?.lawCost, targetOperation, ...ends, ...reaction.operations].filter(Boolean),
       ...(companionId?{companionId}:{}),
       // Reuse the guarded cast-time patch transported to all three executors.
@@ -2463,6 +2465,7 @@ export function bootSpellUnifiedPanel(
         render();
         if (reactionSpend.reactorIds.length) void Promise.resolve(refreshConditionLabels(reactionSpend.reactorIds)).catch(() => {});
         await refreshScene();
+        if (result.status===SPELL_UNIFIED_AREA_STATUS.APPLIED) await offerVoice(slotSpend.authority,operation);
         return;
       }
 
@@ -3458,7 +3461,41 @@ export function bootSpellUnifiedPanel(
     if (reactionBox?.style) reactionBox.style.bottom = `${base + lines}px`;
     if (reactionWait?.style) reactionWait.style.bottom = `${base + lines}px`;
   };
+  let voiceKey="";
+  const voiceContext=()=>JSON.stringify([castReactionKey(),state.session?.targetIds,state.session?.commitState?.activationId]);
+  async function offerVoice(cast,operation) {
+    if (!cast || !reactionWait || !sceneLifecycle.isCurrent(operation)) return;
+    const obr=runtimeOverrides.obr || OBR;
+    const scene=async()=>{
+      const [items,metadata]=await Promise.all([obr.scene.items.getItems([cast.casterId,...cast.ids]),obr.scene.getMetadata()]);
+      return {items,turn:metadata?.[ID+"/state"]};
+    };
+    const key=voiceContext();
+    const available=await scene().catch(()=>null);
+    if (!available || !sceneLifecycle.isCurrent(operation) || key!==voiceContext()) return;
+    const allies=voiceAllies(cast,available.items,available.turn);
+    if (!allies.length) return;
+    voiceKey=key;
+    showReactionWait("Voce dell’Autorità · un attacco con arma al tavolo contro un bersaglio che vedi. Segna la reazione di un alleato.",
+      [...allies.map(a=>[a.name || a.id,a.id,"reaction-prompt-use"]),["Ignora",""]],async actorId=>{
+        if (voiceKey!==key || key!==voiceContext()) return;
+        hideReactionWait();
+        if (!actorId) return;
+        try {
+          const {items,turn}=await scene();
+          if (!sceneLifecycle.isCurrent(operation) || key!==voiceContext()) return;
+          const plan=voiceReaction(cast,items,turn,actorId);
+          const result=await runEffectsMutation(plan.operations,{...plan.options,sceneEpoch:operation.epoch});
+          requireAppliedEffectsMutation(result);
+          void Promise.resolve(refreshConditionLabels([actorId])).catch(()=>{});
+          if (sceneLifecycle.isCurrent(operation)) await refreshScene();
+        } catch (error) {
+          if (sceneLifecycle.isCurrent(operation)) patchSession({ feedback:{state:"error",message:error.message} },{clearFeedback:false});
+        }
+      });
+  }
   const hideReactionWait = () => {
+    voiceKey="";
     if (!reactionWait) return;
     reactionWait.hidden = true;
     reactionWait.replaceChildren();
@@ -3576,7 +3613,7 @@ export function bootSpellUnifiedPanel(
       : `Controincantesimo chiuso senza lancio.` } }, { clearFeedback: false });
   };
   const COUNTERSPELL_WAIT_BUTTONS = [["Annullato: non lanciare", "countered"], ["Prosegui", "proceed-now", "reaction-prompt-use"]];
-  const showReactionWait = (message, buttons = COUNTERSPELL_WAIT_BUTTONS) => {
+  const showReactionWait = (message, buttons = COUNTERSPELL_WAIT_BUTTONS,choose=settleCastReaction) => {
     if (!reactionWait) return;
     const text = documentRef.createElement("span");
     text.className = "reaction-prompt-why";
@@ -3587,7 +3624,7 @@ export function bootSpellUnifiedPanel(
       node.className = `reaction-prompt-button${className ? ` ${className}` : ""}`;
       node.textContent = label;
       node.dataset.reactionWait = outcome;
-      node.addEventListener("click", () => { void settleCastReaction(outcome); });
+      node.addEventListener("click", () => { void choose(outcome); });
       return node;
     };
     const foot = documentRef.createElement("div");
@@ -3663,6 +3700,7 @@ export function bootSpellUnifiedPanel(
   function syncCastReaction() {
     // A render before this block has run (the boot) has nothing to sync.
     try {
+      if (voiceKey && voiceContext()!==voiceKey) hideReactionWait();
       if (castDamageReactions.length && castDamageReactionsKey !== castReactionKey()) castDamageReactions = [];
       renderCastDamageReactions();
       if (!castReaction.key || castReaction.key === castReactionKey()) { labelCastResume(); return; }
@@ -4043,6 +4081,7 @@ export function bootSpellUnifiedPanel(
         },
       });
       await refreshScene();
+      await offerVoice(slotSpend.authority,operation);
       return;
     }
     if (result.status === SPELL_UNIFIED_LIFECYCLE_STATUS.NOOP) {

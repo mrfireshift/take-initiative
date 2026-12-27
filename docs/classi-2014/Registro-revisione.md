@@ -20,7 +20,7 @@ Confrontare il catalogo con PHB 2014, Xanathar e Tasha distinguendo opzioni, ver
 | Ranger | [R0–R12](Completamento-Ranger.md) conclusi. Verificati 7 archetipi, 84 voci e 140 profili. |
 | Paladino | [P0–P10](Completamento-Paladino.md) conclusi. Sette giuramenti, 62 voci, 70 concessioni di incantesimi e 140 profili verificati. |
 | Bardo | [BD0–BD10](Completamento-Bardo.md) conclusi. Sette collegi, 49 voci e 140 profili verificati. |
-| Chierico | [CH0–CH9b](Completamento-Chierico.md) conclusi. Verificati classe, libro, danni dei dodici domini, PHB, Xanathar, Pretesa dell’Ordine e Incarnazione della Legge. Prossimo lotto CH9c, Voce dell’Autorità. |
+| Chierico | [CH0–CH9c](Completamento-Chierico.md) conclusi. Verificati classe, libro, danni dei dodici domini, PHB, Xanathar e Ordine fino a Voce dell’Autorità. Prossimo lotto CH9c2, Ira dell’Ordine. |
 | Druido | Verificare Forma Selvatica, circoli e recuperi. |
 | Stregone | Verificare conversioni di slot e varianti di Metamagia al lancio. |
 | Mago | Verificare libro, scuole, Portento e Recupero Arcano. |
@@ -28,6 +28,8 @@ Confrontare il catalogo con PHB 2014, Xanathar e Tasha distinguendo opzioni, ver
 Le righe indicano da dove partire. Per ciascuna classe estendere il controllo a tutti i suoi privilegi e sottoclassi.
 
 ## Dubbi da risolvere insieme a fine revisione
+
+- **Chierico, CH9c · Voce dell’Autorità.** Il pannello conosce gli alleati bersaglio del lancio, ma il Chierico indica al tavolo quale creatura vede. Si può aprire una seconda console o segnare soltanto la reazione. Raccomando la seconda soluzione e il tiro fisico, evitando una doppia spesa. Per i lanci esterni al pannello resta il comando ordinario della reazione.
 
 - **Chierico, CH8f · Verso la Tomba.** Le alleanze possono cambiare mentre la maledizione è attiva. Si potrebbe chiedere conferma a ogni colpo oppure registrare la fazione del Chierico quando lancia la maledizione. Raccomando la seconda soluzione adottata, con fazione dell’attaccante letta sul momento. Il DM verifica visibilità e accordi eccezionali, può ignorare la vulnerabilità e conserva il comando manuale per i colpi al tavolo. Nessuna finestra aggiuntiva.
 
