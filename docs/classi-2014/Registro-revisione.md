@@ -27,7 +27,7 @@ Verificare anche i lotti già integrati. Confrontare scheda e console Attacchi, 
 | Chierico | [CH0–CH10](Completamento-Chierico.md) conclusi. Dodici domini, 82 voci e 240 profili verificati. Variante privata del Santuario verificata a parte. |
 | Druido | [DR0–DR10](Completamento-Druido.md) conclusi. Sette circoli, 59 voci e 140 profili verificati. |
 | Stregone | [ST0–ST10](Completamento-Stregone.md) conclusi. Sette origini, 61 voci e 140 profili verificati. |
-| Mago | [MG0–MG2](Completamento-Mago.md) verificati. Proseguire con MG3, Scuola di Divinazione. |
+| Mago | [MG0–MG3a](Completamento-Mago.md) verificati. Proseguire con MG3b, Divinazione Esperta. |
 
 Le righe indicano da dove partire. Per ciascuna classe estendere il controllo a tutti i suoi privilegi e sottoclassi.
 
@@ -43,10 +43,11 @@ Le sigle dei passaggi identificano le prove mirate e i confronti visivi. Nelle l
 - Magia Selvaggia · ST5a–ST5d, ST5e–ST5n.
 - Origini di Xanathar · ST6a–ST6e, ST7a–ST7d2, ST7d3–ST7f, ST8a–ST8d.
 - Origini di Tasha e verifica · ST9a–ST9d, ST9e–ST9g, ST9h–ST9h2, ST9i, ST9j, ST10.
-- Mago · MG0, MG1, MG2a–MG2c.
+- Mago · MG0, MG1, MG2a–MG2c, MG3a.
 
 ## Dubbi da risolvere insieme a fine revisione
 
+- **Mago, MG3a · Risultati di Portento.** Il giocatore annota i d20 fisici e sceglie quale usare prima del tiro. Si possono duplicare i singoli valori nella scheda o mantenere il contatore. Si raccomanda il contatore finché il gioco riceve gli esiti dal tavolo. Due risultati uguali restano due usi indipendenti. Il DM verifica quale valore sostituire e la visibilità della creatura. Il sistema controlla la spesa per turno e la ricarica.
 - **Mago, MG2c · Studio e scelte del libro.** Il tempo di studio non si ricava dai round. Si potrebbe chiedere una conferma a ogni cambio di Maestria o lasciare la verifica al tavolo. Si raccomanda il controllo al tavolo. Il DM può correggere anche i Personali, senza ottenere nuovi usi cambiando una scelta già spesa. La selezione dei Personali resta quella del 20° livello.
 - **Mago, MG2a · Rituali nei libri condivisi.** Una scheda precedente può avere un rituale privo di origine. Si può attribuirlo al Mago per ipotesi o attendere l’assegnazione nel selettore già presente. Raccomando la seconda soluzione. Il libro conserva la voce e il DM indica una sola volta la classe per sbloccare il beneficio corretto.
 

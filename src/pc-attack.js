@@ -86,6 +86,7 @@ import { monsterStatblockTextRef } from "./monsterStatblockTextCore.js";
 import { createMonsterStatblockTextLoader } from "./monsterStatblockTextLoader.js";
 import { getPcAttackSpell, pcAttackSpellDice } from "./pcAttackSpellCatalog.js";
 import { spellTeleportDestinationPosition } from "./spellTeleportCore.js";
+import { PORTENT, portentSpent } from "./wizardOptions.js";
 import { wizardCastBenefit, wizardBookChoice } from "./wizardSpellUse.js";
 import { planSpellCastCost, spellLaunchSlotChoices, spellSlotChoices } from "./spellSlotSpendCore.js";
 import { pcAttackHasPotentCantrip } from "./pcAttackRiderCatalog.js";
@@ -2626,7 +2627,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     const active=state.active?.[entry.featureId] || [];
     const definition=getClassFeatureDefinition(entry.featureId);
     const targeting=definition?.targeting?.mode;
-    const target=form.targetLabel || (form.kind==="feature-spell"?(form.self?"Su di sé":""):
+    const target=entry.featureId===PORTENT ? "" : form.targetLabel || (form.kind==="feature-spell"?(form.self?"Su di sé":""):
       form.weapon?"Sull’arma":
       form.auraMeters?`Aura ${form.auraMeters} m`:targeting==="aura"?"Aura":targeting==="single-target"?"Su un bersaglio":entry.mode==="activate"?"Su di sé":"");
     const remaining=active[0]?.remainingRounds;
@@ -2635,6 +2636,8 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     // Lot T4a: an action of the Azioni tab granted by the feature, on the creature's own turn only, as Registra there.
     // Lot T4b: a movement without opportunity attacks, in combat; on the creature's own turn for an action or a bonus action.
     const disabledReason=form.disabledReason
+      || (entry.featureId===PORTENT && portentSpent(presentation?.item?.metadata?.[META_KEY]?.classFeatureState,
+        currentInitiativeTurnKey(presentation?.turnState)) && "Portento già usato in questo turno.")
       || (form.weapon && weaponTurnBlocker(presentation.item,presentation.turnState,entry.featureId))
       || (form.allowOutside ? "" : form.kind==="turn-action" || (form.kind==="no-opportunity" && form.ownTurn)
         ?pcTurnActionTurnBlocker({sourceItem:presentation?.item,turnState:presentation?.turnState})

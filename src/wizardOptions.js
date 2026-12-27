@@ -1,3 +1,9 @@
+export const PORTENT="mago-scuola-di-divinazione-portento";
+export const PORTENT_DICE="mago-portento-dadi";
+export function portentSpent(state,turnKey) {
+  return !!turnKey && state?.resources?.[PORTENT_DICE]?.spentTurn===turnKey;
+}
+export const THIRD_EYE="mago-scuola-di-divinazione-terzo-occhio";
 export const MASTERY="mago-maestria-negli-incantesimi";
 export const SIGNATURE="mago-incantesimi-personali";
 export const signaturePools=[1,2].map(n=>({
@@ -25,6 +31,8 @@ export const optionalWizardFeatures=[
 ];
 
 export function wizardFeature(feature) {
+  if (feature.id===PORTENT) return {...feature,description:"Al termine del riposo lungo tira e annota due d20, tre dal 14° livello. Prima di un tiro per colpire, di una prova o di un tiro salvezza tuo o di una creatura che vedi, puoi sostituire il d20 con uno dei risultati. Ogni risultato vale una volta, al massimo uno per turno."};
+  if (feature.id===THIRD_EYE) return {...feature,description:"Con un’azione scegli un beneficio fino a quando sei incapacitato o completi un riposo breve o lungo. Puoi vedere al buio o nel Piano Etereo entro 18 m, leggere ogni lingua o vedere creature e oggetti invisibili in linea di vista entro 3 m."};
   if (feature.id===MASTERY) return {...feature,description:"Scegli dal libro un incantesimo di 1° e uno di 2°. Finché li prepari puoi lanciarli al livello base senza slot. Puoi cambiarne uno o entrambi dopo 8 ore di studio."};
   if (feature.id===SIGNATURE) return {...feature,description:"Scegli dal libro due incantesimi di 3°. Sono sempre preparati, senza contare nel limite. Puoi lanciare ciascuno al 3° senza slot una volta per riposo breve o lungo."};
   if (feature.id!==ARCANE_RECOVERY) return feature;

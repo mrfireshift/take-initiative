@@ -75,6 +75,7 @@ import {
 import { calculateQuickHPChange, QUICK_HP_MODES, quickHPTempHpPatchField } from "./quickHpCore.js";
 import { getInitiativeCard, initiativeCardBaseExhaustion } from "./initiativeCards.js";
 import { PRIMAL_BEAST } from "./rangerCompanionLink.js";
+import { PORTENT, THIRD_EYE } from "./wizardOptions.js";
 import { PUSH_SWARM, STEP_SWARM, TIDE, DISPERSE } from "./rangerSwarm.js";
 import { TWIST, rangerSpellDC } from "./rangerHunterDefense.js";
 import { TIRELESS } from "./rangerOptions.js";
@@ -277,6 +278,7 @@ function classFeatureError(reason, poolId = "", maxTargets = null) {
   if (reason === "target-effect-already-active") {
     return new Error("Il bersaglio possiede già Ispirazione Bardica.");
   }
+  if (reason === "portent-this-turn") return new Error("Hai già usato Portento in questo turno.");
   if (reason === "feature-already-active") {
     return new Error("Questa capacità è già attiva.");
   }
@@ -4008,12 +4010,12 @@ function replaceUniqueEffect(state,featureId) {
     parentEffectIds:prior.map(i=>i.instanceId)}]:[]};
 }
 
-function endPrey(state) {
-  const prior=normalizeClassFeatureState(state).instances.filter(i=>i.featureId===PREY);
-  const endPreyIds=prior.map(i=>i.instanceId);
-  for (const id of endPreyIds) state=planClassFeatureDeactivation(state,id).state;
-  const operations=endPreyIds.length?[{type:"condition:remove-parent-effects",parentEffectIds:endPreyIds,conditionTypes:["class-feature"]}]:[];
-  return {state,operations,endPreyIds};
+function endRestFeatures(state,features=[PREY,THIRD_EYE]) {
+  const prior=normalizeClassFeatureState(state).instances.filter(i=>features.includes(i.featureId));
+  const endRestIds=prior.map(i=>i.instanceId);
+  for (const id of endRestIds) state=planClassFeatureDeactivation(state,id).state;
+  const operations=endRestIds.length?[{type:"condition:remove-parent-effects",parentEffectIds:endRestIds,conditionTypes:["class-feature"]}]:[];
+  return {state,operations,endRestIds};
 }
 
 export async function inspectUndead(sourceId,targetIds) {
@@ -4204,6 +4206,7 @@ export async function activateClassFeature({
   if ([SPIRIT_TOTEM,SPREAD,STARRY].includes(feature.id) && astralState(sourceItem).blocked)
     throw new Error(feature.id!==SPIRIT_TOTEM?"Non puoi agire mentre sei incapacitato.":"Non puoi evocare lo spirito mentre sei incapacitato.");
   if (feature.id===UNBREAKABLE && astralState(sourceItem).blocked) throw new Error("Non puoi attivare Maestà Inviolabile mentre sei incapacitato.");
+  if (feature.id===THIRD_EYE && astralState(sourceItem).blocked) throw new Error("Non puoi aprire il Terzo Occhio mentre sei incapacitato.");
   if ([NIGHT_STEPS,TIDE].includes(feature.id) && astralState(sourceItem).blocked) throw new Error("Non puoi volare mentre sei incapacitato.");
   if (feature.id===ZEALOUS && astralState(sourceItem).blocked) throw new Error("Non puoi gridare mentre sei incapacitato.");
   if (feature.id==="barbaro-ira" && astralState(sourceItem).blocked) throw new Error("Non puoi entrare in Ira mentre sei incapacitato.");
@@ -4572,6 +4575,8 @@ export async function activateClassFeature({
   }
   const turnState = await currentTurnState();
   const round = turnState.round;
+  if (feature.id===PORTENT && expectedTurn!==undefined && turnState.turnKey!==expectedTurn)
+    throw new Error("Turno cambiato. Controlla il tiro da sostituire.");
   if (feature.id===SPREAD) {
     if (expectedTurn!==undefined && turnState.turnKey!==expectedTurn) throw new Error("Turno cambiato. Ricontrolla il cubo.");
     const previous=activeClassFeatureInstances(getClassFeatureState(sourceItem),round).find(i=>i.featureId===SPREAD);
@@ -4779,7 +4784,7 @@ export async function activateClassFeature({
     : renewalState(sourceItem.metadata?.[META_KEY]?.[CLASS_FEATURE_STATE_FIELD],feature.id,renewInstanceId);
   const palm = feature.id===ANIMATE_ITEM ? replaceAnimatedItem(before)
     : [TELEPATHIC_SPEECH,TRICKSTER,PEACE_BOND,VIGILANT_BLESSING,SPREAD,STARRY,FIRE_SPIRIT].includes(feature.id) ? replaceUniqueEffect(before,feature.id)
-    : feature.id===PREY ? endPrey(before) : studying && !studyFailed ? replaceStudy(before)
+    : feature.id===PREY ? endRestFeatures(before,[PREY]) : studying && !studyFailed ? replaceStudy(before)
     : feature.id===MARK ? renewMark(before,(await OBR.scene.items.getItems(resolvedTargetIds))[0])
     : feature.id===BRAMBLES ? replaceBrambles(before) : feature.id === SHARPEN ? replaceSharpen(before) : replacePalm(before,feature.id,resolvedTargetIds[0]);
   if (oathCapstone(feature.id)) feature=capstoneUse(feature,sourceItem,slotLevel,round);
@@ -5447,7 +5452,7 @@ export async function activateClassFeature({
       ...(endsCamouflage?{camouflageAction:{actor:sourceItem.id,pill:endsCamouflage.id}}:{}),
       ...(command?{sceneMetadataPreconditions:command.checks}:{}),
       ...(lastStand?{sceneMetadataPreconditions:lastStand.sceneMetadataPreconditions}:{}),
-      ...(((usedDie || feature.id===INFEST || rerollPlan?.next) && turnState.turnKey) || backlash || stone || reckless || presence || (captureShadow && turnState.turnKey) || actionPatch || (feature.id===TWIST && turnState.turnKey) || ([FORM,HUNT].includes(feature.id) && turnState.turnKey) || (feature.id===PROTECTORS && turnState.turnKey) || (feature.id===WOLF_TRIP && monk) || (autoActivateParentFeatureId && turnState.turnKey) || ([TRANCE,REVELATION,TELEPATHIC_SPEECH,UNEARTHLY_RECOVERY,UMBRAL_FORM,DIVINE_WINGS,DRAGON_WINGS,SPREAD,SPIRIT_TOTEM,SUMMER_BALM,HARNESS,CLERIC_HARNESS,UNSETTLING,UNBREAKABLE,BARDIC_INSPIRATION_FEATURE_ID,"barbaro-ira",ZEALOUS,AIM,STUDY,ELEGANT,GHOST_WALK,PLANAR,ETHEREAL,PREY,TIDE].includes(feature.id) && monk) ? {sceneMetadataPreconditions:["round","current"].map(field=>({key:STATE_KEY,field,value:turnState.state[field]}))}:{}),
+      ...(((usedDie || feature.id===INFEST || rerollPlan?.next) && turnState.turnKey) || backlash || stone || reckless || presence || (captureShadow && turnState.turnKey) || actionPatch || ([TWIST,PORTENT].includes(feature.id) && turnState.turnKey) || ([FORM,HUNT].includes(feature.id) && turnState.turnKey) || (feature.id===PROTECTORS && turnState.turnKey) || (feature.id===WOLF_TRIP && monk) || (autoActivateParentFeatureId && turnState.turnKey) || ([TRANCE,REVELATION,TELEPATHIC_SPEECH,UNEARTHLY_RECOVERY,UMBRAL_FORM,DIVINE_WINGS,DRAGON_WINGS,SPREAD,SPIRIT_TOTEM,SUMMER_BALM,HARNESS,CLERIC_HARNESS,UNSETTLING,UNBREAKABLE,BARDIC_INSPIRATION_FEATURE_ID,"barbaro-ira",ZEALOUS,AIM,STUDY,ELEGANT,GHOST_WALK,PLANAR,ETHEREAL,PREY,TIDE].includes(feature.id) && monk) ? {sceneMetadataPreconditions:["round","current"].map(field=>({key:STATE_KEY,field,value:turnState.state[field]}))}:{}),
       ...(feature.id===SPELL_THIEF && deniedCast?.metamagic ? {sceneMetadataPreconditions:deniedCast.metamagic.checks} : {}),
       targetIds: arrival ? [...new Set([...itemIds,...arrival.ids])] : itemIds,
       metadataPatches,
@@ -6470,16 +6475,16 @@ async function resetCharacterResources(sourceId, { shortRest = false, meditated,
   // Divinity...); the long rest, every pool.
   const pools = restPools(sourceItem, profile, shortRest, meditated);
   const metadataPatches=[...resetRageSave(sourceItem),...companionRest(sourceItem,profile,!shortRest),...shadowRest(sourceItem,longRest),...primalRest(sourceItem,longRest),...redemptionRest(sourceItem,longRest),...thoughtRest(sourceItem,longRest)];
-  const prey=endPrey(getClassFeatureState(sourceItem));
-  const reset=pools.length || prey.endPreyIds.length;
+  const ending=endRestFeatures(getClassFeatureState(sourceItem));
+  const reset=pools.length || ending.endRestIds.length;
   const sceneItems=longRest ? await OBR.scene.items.getItems() : [];
   const blessing=longRest ? [...forgeEnding(sceneItems,sourceId),...bastionEnding(sceneItems,sourceId)] : [];
-  const endSoul=[...blessing,...soulRest(sourceItem),...prey.operations,...(shortRest?tirelessRest(sourceItem,profile,metadataPatches):[])];
+  const endSoul=[...blessing,...soulRest(sourceItem),...ending.operations,...(shortRest?tirelessRest(sourceItem,profile,metadataPatches):[])];
   if (shortRest) endSoul.push(...restoreSorcery(sourceItem,profile),...recoverNaturalSlots(sourceItem,profile,naturalRecovery,metadataPatches,arcaneRecovery));
   if (!reset && !metadataPatches.length && !endSoul.length) return null;
   const operationId = classFeatureStateOperationId(shortRest ? "short-rest" : "reset-resources");
   const mutation = await runEffectsMutation([...endSoul,...(reset ? [{
-    endPreyIds:prey.endPreyIds,
+    endRestIds:ending.endRestIds,
     type: "class-feature:reset-resources",
     operationId,
     sourceId,
@@ -6516,8 +6521,8 @@ export async function takeGroupRest({ sourceIds = [], longRest = false, recovere
     const item = itemsById.get(member.id);
     const profile = getInitiativeCard(item);
     metadataPatches.push(...resetRageSave(item),...companionRest(item,profile,longRest),...shadowRest(item,longRest),...primalRest(item,longRest),...redemptionRest(item,longRest),...thoughtRest(item,longRest));
-    const prey=endPrey(getClassFeatureState(item));
-    wards.push(...soulRest(item),...prey.operations);
+    const ending=endRestFeatures(getClassFeatureState(item));
+    wards.push(...soulRest(item),...ending.operations);
     if (longRest) wards.push(...forgeEnding(sceneItems,member.id),...bastionEnding(sceneItems,member.id));
     if (!longRest) {
       resourceOperations.push(...restoreSorcery(item,profile));
@@ -6529,9 +6534,9 @@ export async function takeGroupRest({ sourceIds = [], longRest = false, recovere
     if (longRest) wards.push(...tranquilityRest(member.id, item.metadata?.[META_KEY]?.conditions,
       getEnabledClassFeatures(profile).some(f=>f.id===TRANQUILITY)));
     if (longRest && spellbookPreparation(profile).preparing) preparingIds.push(member.id);
-    if (!pools.length && !prey.endPreyIds.length) continue;
+    if (!pools.length && !ending.endRestIds.length) continue;
     resourceOperations.push({
-      endPreyIds:prey.endPreyIds,
+      endRestIds:ending.endRestIds,
       type: "class-feature:reset-resources",
       operationId: classFeatureStateOperationId(longRest ? "group-long-rest" : "group-short-rest"),
       sourceId: member.id,

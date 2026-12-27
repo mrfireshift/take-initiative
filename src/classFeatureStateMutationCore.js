@@ -1,3 +1,4 @@
+import { THIRD_EYE } from "./wizardOptions.js";
 import { PREY } from "./rangerHorizon.js";
 import {
   CLASS_FEATURE_STATE_FIELD,
@@ -136,8 +137,9 @@ function planOperation(state, operation) {
       operation.poolIds,
       operation.abilityModifiers,
     );
-    for (const id of Array.isArray(operation.endPreyIds)?operation.endPreyIds:[]) {
-      if (!result.state.instances.some(i=>i.featureId===PREY && i.instanceId===id)) continue;
+    const ending=operation.endRestIds ?? operation.endPreyIds;
+    for (const id of Array.isArray(ending)?ending:[]) {
+      if (!result.state.instances.some(i=>[PREY,THIRD_EYE].includes(i.featureId) && i.instanceId===id)) continue;
       result.state=planClassFeatureDeactivation(result.state,id).state;
       result.changed=true;
     }

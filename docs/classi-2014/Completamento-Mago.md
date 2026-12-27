@@ -71,6 +71,14 @@ Il libro propone le magie del Mago. In un libro condiviso serve l’origine espl
 
 Prova nel VTT con Chrome. Il libro supera 16 verifiche prima della modifica e 20 dopo. I quattro menu del Mago 20 conservano le scelte dopo il salvataggio e seguono la geometria del libro, 32 px di altezza e raggio 8 px. Nessun campo aggiuntivo per Mago 2 / Warlock 18 e Ladro 11 / Stregone 9. La console Attacchi e il pannello incantesimi superano 6 verifiche prima e 10 dopo la modifica. Con tutti gli slot esauriti, Raggio Rovente resta selezionabile al 2° grazie a Maestria e Palla di Fuoco propone l’uso personale al 3°. Al 4° lo stesso incantesimo richiede uno slot. La suite mirata supera 1.373 controlli, con una prova saltata.
 
+## MG3a · Portento e Terzo Occhio
+
+Per la [Scuola di Divinazione del 2014](https://dnd5e.wikidot.com/wizard:divination) il DM registra Portento prima del tiro, anche durante il turno di un altro attore. Il contatore già presente scala un risultato per volta e passa da due a tre al 14°. Il turno in corso impedisce una seconda spesa. Annulla ripristina sia il dado sia la possibilità di spenderlo. Fuori iniziativa la distinzione tra turni resta al tavolo. Il riposo breve conserva i dadi residui e il lungo rinnova la riserva.
+
+Terzo Occhio conserva la scelta del beneficio. L’effetto termina con l’incapacitazione, la morte o un riposo breve o lungo, anche di gruppo. Il riposo ripristina l’uso. Le conseguenze percettive e la trascrizione di magie nella scuola restano al tavolo.
+
+[Prove di turno, durata e riposo](../../test/wizardDivination.test.js). La suite mirata supera 1.019 controlli con uno saltato. Nel VTT si passa da 8 controlli iniziali a 12 con il limite attivo. Un Divinatore 14 / Warlock 3 usa Portento nel proprio turno e di nuovo in quello altrui. L’Abiuratore non ha il comando.
+
 ## Piano
 
 | Lotto | Consegna e criterio di verifica |
@@ -78,7 +86,7 @@ Prova nel VTT con Chrome. Il libro supera 16 verifiche prima della modifica e 20
 | MG0 | Inventario e confronto della scheda iniziale. Verificati 220 profili, con livelli restanti da Guerriero e nessuna tradizione disponibile prima del 2°. |
 | MG1 | Recupero Arcano verificato nella scheda e nel riposo di gruppo. Il contatore non si spende dalla console Attacchi. |
 | MG2 | Libro e rituali verificati in MG2a, Formule per Trucchetti in MG2b, Maestria e Incantesimi Personali in MG2c, compresi multiclasse, reazioni e riposi. |
-| MG3 | Divinazione. Provare due risultati uguali, sostituzione di un solo dado, ricarica e recupero di slot. |
+| MG3 | Portento, Portento Superiore e Terzo Occhio verificati in MG3a. Resta il recupero di slot con Divinazione Esperta. |
 | MG4 | Abiurazione. Provare colpo assorbito, eccedenza, alleato, concentrazione e annullamento senza alterare la sincronizzazione dei PF. |
 | MG5 | Invocazione ed Evocazione. Verificare aree con alleati, danni ripetuti, spostamenti ed evocati. |
 | MG6 | Ammaliamento e Illusione. Verificare bersagli, reazioni e conclusione degli stati. |

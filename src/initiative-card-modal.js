@@ -168,7 +168,7 @@ import { NIGHT_STEPS, BALM, ORDER_DEMAND, orderSave, GRAVE_SOUL, GRAVE_EYES, FOR
 import { currentInitiativeTurnKey } from "./turnBoundaryCore.js";
 import { faithfulTrigger } from "./druidFaithful.js";
 import { BLAZING_REVIVAL, revivalParent, CAUTERIZING_FLAMES, FIRE_SPIRIT, FULL_OF_STARS, COSMIC_OMEN, STARRY, INFEST, SPREAD, FAITHFUL_SUMMONS, GUARDIAN_SPIRIT, UNICORN_SPIRIT, MIGHTY_SUMMONER, SPIRIT_TOTEM, DREAM_WALKER, dreamScrying, HIDDEN_PATHS, NATURAL_RECOVERY, SUMMER_BALM, STAR_MAP, THOUSAND_FORMS, wildForm } from "./druidOptions.js";
-import { ARCANE_RECOVERY } from "./wizardOptions.js";
+import { ARCANE_RECOVERY, PORTENT, portentSpent } from "./wizardOptions.js";
 import { unearthlyRecovery, empoweredHealing } from "./sorcererDivine.js";
 import { CAVALCADE, cavalcadeOffer, TRANCE, tranceOffer, BASTION, bastionOptions, BALANCE, IMPLOSION, implosionOffer, REVELATION, revelationBenefits, TELEPATHIC_SPEECH, WIND_SOUL, STORM_HEART, stormHeartNote, TEMPEST_FLIGHT, UMBRAL_FORM, SHADOW_WALK, SHADOW_HOUND, GRAVE_STRENGTH, BEND_LUCK, EMPOWERED_HEALING, FAVORED, UNEARTHLY_RECOVERY, MAGICAL_GUIDANCE, DIVINE_WINGS, DRAGON_WINGS, DRAGON_PRESENCE, ANCESTOR, AFFINITY, ancestryTypes, draconicElement } from "./sorcererOptions.js";
 import { sorcerySlotOptions } from "./sorcererFont.js";
@@ -3316,6 +3316,12 @@ function forgeControl(feature) {
 }
 
 function buildResourceOnlyControls(feature,meta) {
+  if (feature.id===PORTENT) {
+    const expectedTurn=currentInitiativeTurnKey(featureTurn);
+    if (!classFeatureResourceRemaining(feature) || portentSpent(getClassFeatureState(item),expectedTurn)) return null;
+    return classFeatureButton("Sostituisci tiro","Prima del tiro scegli uno dei risultati annotati al tavolo.",
+      ()=>activateClassFeature({sourceId:item.id,featureId:PORTENT,expectedTurn}),"Portento registrato.");
+  }
   if (feature.id===GRAVE_STRENGTH) return null;
   if (feature.id===FAVORED || feature.id===EMPOWERED_HEALING) {
     const favor=feature.id===FAVORED;
@@ -8842,7 +8848,7 @@ function subscribeToSceneStateChanges() {
       (dancingOrderPlan(item,featureTurn)?.next.turnKey!==dancingOrderPlan(item,next)?.next.turnKey ||
         inspirationBlocker(item,featureTurn)!==inspirationBlocker(item,next) ||
         countercharmBlocker(item,featureTurn)!==countercharmBlocker(item,next));
-    const pathChanged=item && profile?.characterBuild?.some(row=>["druido-circolo-dei-sogni","druido-circolo-del-pastore","druido-circolo-delle-stelle","druido-circolo-della-fiamma"].includes(row.subclassId)) &&
+    const pathChanged=item && profile?.characterBuild?.some(row=>["mago-scuola-di-divinazione","druido-circolo-dei-sogni","druido-circolo-del-pastore","druido-circolo-delle-stelle","druido-circolo-della-fiamma"].includes(row.subclassId)) &&
       currentInitiativeTurnKey(featureTurn)!==currentInitiativeTurnKey(next);
     const readingChanged=item && getClassFeatureState(item).instances.some(i=>i.featureId===READ_THOUGHTS) &&
       canSuggest(item,featureTurn)!==canSuggest(item,next);

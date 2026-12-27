@@ -3,6 +3,7 @@ import { SPREAD } from "./druidOptions.js";
 import { ALACRITY, alacritySpeed } from "./paladinGlory.js";
 import { CREATE_ITEM, CRESCENDO } from "./bardOptions.js";
 import { SHADOW_HOUND } from "./sorcererOptions.js";
+import { PORTENT_DICE } from "./wizardOptions.js";
 import { BULWARK } from "./psiWarrior.js";
 import { BRAMBLES } from "./classProgression.js";
 import { gridRangeDistance } from "./distance3dCore.js";
@@ -376,6 +377,7 @@ export function normalizeClassFeatureState(value) {
     const current = optionalInteger(entry.current, 0, 9999);
     resources[id] = {
       current: current ?? maximum,
+      ...(id===PORTENT_DICE && shortText(entry.spentTurn,220) ? {spentTurn:shortText(entry.spentTurn,220)} : {}),
       maximum,
       unlimited: entry.unlimited === true,
     };
@@ -1352,6 +1354,9 @@ export function planClassFeatureActivation({
     }
     const pool = poolsById.get(cost.poolId);
     if (!pool) return { ok: false, reason: "resource-pool-missing", poolId: cost.poolId };
+    const spentTurn=cost.poolId===PORTENT_DICE && shortText(currentTurnKey,220);
+    if (spentTurn && state.resources[cost.poolId]?.spentTurn===spentTurn)
+      return {ok:false,reason:"portent-this-turn"};
     const amount = revelation?.amount ?? classFeatureResourceCostAmount(cost, resourceValues);
     if (amount === null) {
       return { ok: false, reason: "resource-value-required", poolId: cost.poolId };
@@ -1365,6 +1370,7 @@ export function planClassFeatureActivation({
       : entry.current === null
         ? entry
         : { ...entry, current: entry.current - amount };
+    if (spentTurn) updated.spentTurn=spentTurn;
     Object.assign(next.resources,resourceUpdate(cost.poolId,updated,characterBuild));
   }
 
@@ -1479,6 +1485,7 @@ export function planClassFeatureResourceAdjustment(
         ));
   const entry = {
     current: nextCurrent,
+    ...(pool.id===PORTENT_DICE && !reset && state.resources[pool.id]?.spentTurn ? {spentTurn:state.resources[pool.id].spentTurn} : {}),
     maximum: nextMaximum,
     unlimited: resolved.unlimited,
   };
