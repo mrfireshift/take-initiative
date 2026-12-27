@@ -74,9 +74,9 @@ function measures(text,preserveWords) {
   return values;
 }
 
-export function protect(text,terms=[],block={},prefs,preserveWords=false) {
+export function protect(text,terms=[],block={},prefs,wholeVolume=false) {
   if(!readableText(text))throw Error("Brano troppo lungo o segnaposto già presenti nel testo.");
-  const matches=prefs?.from==="en" && prefs.to==="it"?measures(text,preserveWords):[];
+  const matches=prefs?.from==="en" && prefs.to==="it"?measures(text,wholeVolume):[];
   for(const m of text.matchAll(fixed)){
     matches.push({start:m.index,end:m.index+m[0].length,value:m[0]});
     if(matches.length>4000)throw failure();
@@ -94,7 +94,7 @@ export function protect(text,terms=[],block={},prefs,preserveWords=false) {
     }
   }
   if(prefs?.from==="en" && prefs.to==="it"){
-    const rules=rulePhrases(text,matches.slice(customStart));
+    const rules=rulePhrases(text,matches.slice(customStart),wholeVolume);
     if(matches.length+rules.length>8000)throw failure();
     matches.push(...rules);
   }

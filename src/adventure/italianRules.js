@@ -22,7 +22,7 @@ export function diceColumn(label,terms) {
   return headings.get(key);
 }
 
-const check=/\b(?:(with a successful|a successful|a|an) )?(?:DC|CD)\s?(\d{1,2}) (Strength|Dexterity|Constitution|Intelligence|Wisdom|Charisma)(?: \(([A-Za-z ,]{3,88})\))? (saving throw|check)\b/gi;
+const check=/\b(?:(with a successful|a successful|a|an) )?(?:DC|CD)\s?(\d{1,2}) (Strength|Dexterity|Constitution|Intelligence|Wisdom|Charisma)(?: \(([A-Za-z ,’']{3,88})\))? (saving throw|check)\b/gi;
 const coins=/(?<![\w+−-])(\d+(?:[.,]\d+)*) (cp|sp|ep|gp|pp)\b/gi;
 const currency={cp:"mr",sp:"ma",ep:"me",gp:"mo",pp:"mp"};
 
@@ -30,7 +30,32 @@ const abbreviations={AC:"CA",HP:"PF",XP:"PE",CR:"GS"};
 const ruleStats=/\b(?:AC|HP|XP|CR)\b/g;
 const lead=/\b(?:its|his|her|their|your|my|the|base|current|maximum|temporary|bonus|remaining|creature['’]s|target['’]s)\s+$/i;
 
-export function rulePhrases(text,custom) {
+// A single marker keeps the two outcomes together. Leave comparisons
+// without a roll and ambiguous nouns (chest, trunk, bolt) to the model.
+const half=/\bon a (failed save|failed saving throw|failure),? (or|and) half (as much(?: damage)?|damage) on a (?:success|successful (?:one|save|saving throw))\b/gi;
+const containers=new Map([
+  ["iron chest","forziere di ferro"],["wooden chest","forziere di legno"],["treasure chest","forziere del tesoro"],
+  ["locked chest","forziere chiuso a chiave"],["wooden trunk","baule di legno"],
+]);
+function volumePhrases(text,append) {
+  for(const m of text.matchAll(half)){
+    const save=m[1].toLowerCase()!=="failure";
+    const link=m[2].toLowerCase()==="or"?" o ":" e ";
+    const amount=m[3].toLowerCase()==="as much"?"la metà":"la metà dei danni";
+    append(m,(save?"se fallisce il tiro salvezza,":"in caso di fallimento")+link+amount+
+      (save?" se lo supera":" in caso di successo"));
+  }
+  for(const m of text.matchAll(/\bOn a failure(?=,)/g))append(m,"In caso di fallimento");
+  for(const m of text.matchAll(/\bHit (Die|Dice)\b/g))append(m,m[1]==="Die"?"Dado Vita":"Dadi Vita");
+  for(const m of text.matchAll(/\bcrossbow bolts?\b/gi))append(m,/s$/i.test(m[0])?"quadrelli per balestra":"quadrello per balestra");
+  for(const m of text.matchAll(/\bthe chest contains(?= \d+ (?:cp|sp|ep|gp|pp)\b)/gi))append(m,"il forziere contiene");
+  for(const m of text.matchAll(/\b(?:(an?|the) )?((?:iron|wooden|treasure|locked) chest|wooden trunk)\b/gi)){
+    const article=!m[1]?"":m[1].toLowerCase()==="the"?"il ":"un ";
+    append(m,article+containers.get(m[2].toLowerCase()));
+  }
+}
+
+export function rulePhrases(text,custom,wholeVolume=false) {
   const matches=[];
   function append(m,value) {
     const start=m.index,end=start+m[0].length;
@@ -39,12 +64,16 @@ export function rulePhrases(text,custom) {
       value=value[0].toUpperCase()+value.slice(1);
     matches.push({start,end,value});
   }
+  // The marker list is part of the cache key for single-passage readings.
+  // Limit new rules to volumes, which use the original layout as their key.
+  if(wholeVolume)volumePhrases(text,append);
   for(const match of text.matchAll(check)){
     const [,article,dc,attribute,label,kind]=match;
     const save=kind.toLowerCase()==="saving throw";
     if(save && label)continue;
     const skill=label?.toLowerCase().split(/( or | and |, )/);
-    const words=skill?.map((t,i)=>i%2?t===" or "?" o ":t===" and "?" e ":", ":skills.get(t));
+    const words=wholeVolume && /^thieves['’] tools$/i.test(label??"")?["arnesi da scasso"]:
+      skill?.map((t,i)=>i%2?t===" or "?" o ":t===" and "?" e ":", ":skills.get(t));
     if(words?.some(w=>!w))continue;
     let value=(save?"tiro salvezza su ":"prova di ")+abilities[attribute.toLowerCase()]+
       (words?" ("+words.join("")+")":"")+" con CD "+dc;
