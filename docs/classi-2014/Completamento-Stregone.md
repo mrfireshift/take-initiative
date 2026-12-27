@@ -86,7 +86,7 @@ L’audit iniziale con `node scripts/audit-class2014.mjs stregone` segnala 35 ve
 | ST4c2 | Completato | Dadi dei trucchetti calcolati sul livello complessivo. |
 | ST4d | Completato | Resilienza Draconica, CA alternativa e PF del token. |
 | ST4e | Completato | Ali di Drago, controllo del turno e congedo. |
-| ST4f e seguenti | Aperto | Presenza Draconica. |
+| ST4f | Completato | Presenza Draconica. |
 | ST5 | Aperto | Magia Selvaggia e tabella degli esiti. |
 | ST6 | Aperto | Anima Divina. |
 | ST7 | Aperto | Magia delle Ombre. |
@@ -437,3 +437,11 @@ Secondo [PHB 2014](https://www.dndbeyond.com/sources/dnd/basic-rules-2014/classe
 Al 14° la velocità di volo segue il passo attuale. L’attivazione e il congedo volontario consumano ciascuno l’azione bonus del proprio turno sulla scheda e nella console. Il DM può correggere lo stato a mano. Con armatura dichiarata si conferma che sia adattata alle ali. Se l’equipaggiamento è ignoto decide il tavolo. Una conferma tardiva dopo il cambio del turno non spende il bonus.
 
 [Prove di turno, armatura e Annulla](../../test/sorcererWings.test.js). Il confronto nel VTT ha segnalato un errore riproducibile anche nella versione precedente della scheda durante il cambio turno. Fonte di Magia ora inizializza l’etichetta direttamente senza richiamare la proprietà onchange del menu. 864 test mirati superati ed entrambe le build riuscite. VTT 12/13 prima con l’errore di console, 17/17 dopo e 18/18 nella ripetizione con verifica della Fonte di Magia. Controllati anche il ripristino delle ali e il congedo al turno successivo.
+
+## ST4f · Presenza Draconica
+
+[PHB 2014, Discendenza Draconica](https://www.dndbeyond.com/sources/dnd/basic-rules-2014/classes#DraconicBloodline). Dal livello 18 la scelta fra Paura e Venerazione costa un’azione e 5 punti stregoneria. L’aura dura al massimo dieci round e richiede concentrazione. Si conferma l’eventuale interruzione di una concentrazione precedente.
+
+Quando un nemico inizia il turno entro 18 m, il promemoria esistente chiede l’esito del TS Saggezza con CD su Carisma. Un fallimento applica una sola condizione legata all’aura anche se la creatura si allontana. Un successo blocca i successivi tiri per lo stesso Stregone. Il DM rimuove l’immunità dopo 24 ore di gioco.
+
+[Prove di attivazione, cambio di concentrazione, esiti e Annulla](../../test/sorcererPresence.test.js). 1.141 test mirati superati e due build riuscite. Confronto VTT con Stregone 18/Mago 2, Bardo 15/Guerriero 5 e Ladro 11/Mago 9. Prima 15/15. La prima verifica della modifica ha rilevato la lettura anticipata dello stato della capacità. Dopo la correzione 18/18, compresi la spesa dei punti, l’azione e un solo Spaventato dopo il tiro fisico fallito.

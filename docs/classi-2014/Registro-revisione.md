@@ -22,7 +22,7 @@ Confrontare il catalogo con PHB 2014, Xanathar e Tasha distinguendo opzioni, ver
 | Bardo | [BD0–BD10](Completamento-Bardo.md) conclusi. Sette collegi, 49 voci e 140 profili verificati. |
 | Chierico | [CH0–CH10](Completamento-Chierico.md) conclusi. Dodici domini, 82 voci e 240 profili verificati. Variante privata del Santuario verificata a parte. |
 | Druido | [DR0–DR10](Completamento-Druido.md) conclusi. Sette circoli, 59 voci e 140 profili verificati. |
-| Stregone | [ST0–ST4e](Completamento-Stregone.md) conclusi. Segue ST4f, Presenza Draconica. |
+| Stregone | [ST0–ST4f](Completamento-Stregone.md) conclusi. Segue ST5, Magia Selvaggia. |
 | Mago | Verificare libro, scuole, Portento e Recupero Arcano. |
 
 Le righe indicano da dove partire. Per ciascuna classe estendere il controllo a tutti i suoi privilegi e sottoclassi.
@@ -35,7 +35,7 @@ Le sigle dei passaggi identificano le prove mirate e i confronti visivi. Nelle l
 - Pastore e Spore · DR6a–DR6e, DR6f–DR6f3, DR7a–DR7d2, DR7e–DR7f, DR7g–DR7h4, DR7i–DR7i6.
 - Stelle, Fiamma e verifica · DR8a–DR8e, DR8f–DR8i, DR9a–DR9e2, DR9f–DR9g, DR9h–DR9i2, DR9j–DR9j4, DR9k, DR10.
 - Stregone e Metamagia · ST0, ST1, ST2a–ST2d, ST3a–ST3b, ST3c–ST3d, ST3e–ST3e5, ST3e6–ST3e9, ST3f–ST3h, ST3i–ST3i7, ST3i8–ST3i13, ST3j–ST3k, ST3l–ST3l7.
-- Discendenza Draconica · ST4a–ST4c2, ST4d, ST4e. Segue la verifica di Presenza Draconica.
+- Discendenza Draconica · ST4a–ST4c2, ST4d, ST4e, ST4f.
 
 ## Dubbi da risolvere insieme a fine revisione
 
@@ -221,5 +221,6 @@ Le sigle dei passaggi identificano le prove mirate e i confronti visivi. Nelle l
 - **Stregone · Raddoppiato e Contagio** · Il [piano degli incantesimi](../PIANO_POLISH_INCANTESIMI.md) conserva la gestione originaria della malattia. Il [testo 2014 aggiornato](https://www.dndbeyond.com/sources/dnd/basic-rules-2014/spells#Contagion) avvelena il colpito e applica la malattia dopo il terzo fallimento. Tra mantenere la versione attuale e adeguare il tracciamento per tutti gli incantatori, raccomando la seconda soluzione in un intervento dedicato. Cambierebbero immunità, rimozioni e momento di comparsa dei promemoria. Nessuna nuova scelta sulla scheda. ST3i13 conserva la sequenza già presente su ogni colpito.
 - **Stregone · Azione preparata** · Alla preparazione generica il bersaglio può essere ancora ignoto. Si potrebbe chiedere subito la Metamagia con i suoi vincoli oppure lasciare al tavolo le opzioni che modificano il lancio. Raccomando di usare per ora la spesa manuale sulla scheda e di gestire al rilascio solo Mirato e Potenziato. Si evita una seconda richiesta sul bersaglio ma il DM deve ricordare le modifiche decise in preparazione. Da riesaminare in ST10.
 - **Stregone · Resilienza Draconica** · Il massimo sul token può già includere il beneficio. Si potrebbe chiedere un valore base oppure lasciare al tavolo l’aggiornamento. Raccomando di conservare il massimo del token, come avviene per gli altri totali gestiti sulla scheda. Nessun doppio conteggio e nessun nuovo campo, ma chi sale di livello deve riportare il massimo aggiornato.
+- **Stregone · Presenza Draconica** · Dopo un fallimento il testo lega la durata della condizione alla fine dell’aura. Un successivo successo concede immunità. Si può far cessare anche la condizione precedente oppure mantenerla fino al termine indicato. Consiglio la seconda lettura, adottata qui. Il bersaglio smette di ricevere richieste di tiro e il DM può togliere la condizione anticipatamente. Le 24 ore di gioco dell’immunità si gestiscono al tavolo, senza introdurre un orologio.
 - **Fonti** · Distinguere le regole controllate dai testi integrali delle espansioni ancora da confrontare. Riunire qui solo le differenze che cambiano una decisione al tavolo.
 - **Monaco, M4** · Gli attacchi a distanza importati in precedenza possono conservare solo il segno di magia, comune a incantesimi e armi magiche. Per i casi ambigui il GM può ignorare l’avviso. Una nuova importazione con codice di attacco esplicito distingue le due origini. Verificare a fine revisione se serve anche un selettore manuale per i vecchi profili.

@@ -19,6 +19,7 @@ const metamagicText={
   preciso:"Per 1 punto scegli fino a un numero di creature pari al modificatore di Carisma (minimo una). Superano automaticamente il tiro salvezza contro l’incantesimo. Si applicano gli eventuali effetti del successo.",
   raddoppiato:"Se al livello usato l’incantesimo può bersagliare una sola creatura e non ha gittata personale, puoi scegliere una seconda creatura entro gittata. Spendi tanti punti quanti i livelli dell’incantesimo, oppure 1 per un trucchetto.",
 };
+export const DRAGON_PRESENCE="stregone-discendenza-draconica-presenza-draconica";
 export const DRAGON_WINGS="stregone-discendenza-draconica-ali-di-drago";
 export const RESILIENCE="stregone-discendenza-draconica-resilienza-draconica";
 export const ANCESTOR="stregone-discendenza-draconica-antenato-draconico";
@@ -35,6 +36,13 @@ export function draconicElement(ids) {
   return matching.length===1 ? matching[0] : "";
 }
 export function sorcererFeature(feature) {
+  if (feature.id===DRAGON_PRESENCE) {
+    // The failed save persists outside the circle. Membership alone never applies a condition.
+    const presence=plan=>({...plan,membershipTargeting:plan.targetEffect.targeting,targetEffect:null});
+    return {...feature,description:"Azione e 5 punti stregoneria. Per 1 minuto con concentrazione, i nemici che iniziano il turno entro 18 m fanno un TS Saggezza. Chi fallisce è affascinato o spaventato fino alla fine dell’aura. Chi supera il tiro è immune alla tua presenza per 24 ore.",
+      effectPlan:presence(feature.effectPlan),
+      choiceOptions:feature.choiceOptions.map(option=>({...option,effectPlan:presence(option.effectPlan)}))};
+  }
   if (feature.id===DRAGON_WINGS) return {...feature,description:"Nel tuo turno puoi usare un’azione bonus per spiegare o congedare le ali. Voli alla tua velocità attuale. Se indossi un’armatura, deve essere adattata alle ali."};
   if (feature.id===RESILIENCE) return {...feature,description:"Aggiungi 1 PF al massimo per ogni livello da Stregone. Senza armatura puoi usare CA 13 + Des al posto di un’altra formula di CA."};
   if (feature.id===ANCESTOR) return {...feature,description:"Il tuo antenato determina il tipo di danno di Affinità Elementale. Conosci il Draconico e raddoppi il bonus di competenza, quando applicabile, nelle prove di Carisma con i draghi."};

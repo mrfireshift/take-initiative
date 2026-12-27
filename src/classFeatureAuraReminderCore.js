@@ -1,3 +1,5 @@
+import { DRAGON_PRESENCE } from "./sorcererOptions.js";
+import { immuneToPresence, presenceSave } from "./draconicPresence.js";
 import { CONQUEST } from "./paladinConquest.js";
 import { ANGEL, angelSave } from "./paladinVengeance.js";
 import { CLASS_FEATURE_AURA_META_KEY } from "./classFeatureAuraCore.js";
@@ -45,6 +47,11 @@ function auraTriggerPolicyForSource({ aura, itemsById, candidateIds, reactionUse
   const suppressedTargetIdsByTrigger = {};
   let changed = false;
   const nextTriggers = triggers.map((trigger) => {
+    if (aura.featureId===DRAGON_PRESENCE) {
+      changed=true;
+      suppressedTargetIdsByTrigger[trigger.id]=candidateIds.filter(id=>immuneToPresence(itemsById.get(id),aura.sourceId));
+      return presenceSave(trigger,aura,source);
+    }
     if (aura.featureId===ANGEL) {
       changed=true;
       return angelSave(trigger);
@@ -93,7 +100,7 @@ export function planClassFeatureAuraReminder({
     auraMetadata.triggerRuntime,
   );
   // A single transformation can cover several battles. Do not reuse the previous battle's save ids.
-  if ((aura?.featureId===ANGEL || aura?.featureId===CONQUEST) && Array.isArray(initiativeState?.order) && !initiativeState.order.length) {
+  if ((aura?.featureId===DRAGON_PRESENCE || aura?.featureId===ANGEL || aura?.featureId===CONQUEST) && Array.isArray(initiativeState?.order) && !initiativeState.order.length) {
     const runtime=normalizeSpellZoneTriggerRuntime({sequence:previousRuntime.sequence});
     return {changed:JSON.stringify(runtime)!==JSON.stringify(previousRuntime),resetBattle:true,
       baseRuntime:previousRuntime,runtime,newActivations:[],notices:[]};

@@ -1,4 +1,6 @@
 import { ID } from "./constants.js";
+import { DRAGON_PRESENCE } from "./sorcererOptions.js";
+import { immuneToPresence, presenceActive, affectedByPresence } from "./draconicPresence.js";
 import { SANCTUARY } from "./clericOptions.js";
 import { lifeReminder } from "./clericHealing.js";
 import { calculateQuickHPChange, QUICK_HP_MODES, quickHPTempHpPatchField } from "./quickHpCore.js";
@@ -1905,6 +1907,11 @@ export function buildReminderResolutionPlan({
     if (!root || !currentActivation) {
       return { status: "stale", message: "L'attivazione della zona non è più disponibile." };
     }
+    const pending=currentActivation.activation;
+    if (pending.ruleId===DRAGON_PRESENCE && (pending.casterId!==sourceId ||
+        pending.instanceId!==resolution.activation.instanceId ||
+        !presenceActive(itemsById.get(sourceId),pending.instanceId) || immuneToPresence(target,sourceId)))
+      return {status:"stale",message:"Presenza Draconica non più applicabile."};
     zoneSideEffect = {
       type: "reminder:consume-zone-activation",
       itemId: zoneItemId,
@@ -2077,6 +2084,8 @@ export function buildReminderResolutionPlan({
   const actionSideEffects = [];
   const actionMetadataPatches = [];
   for (const action of turbine ? [] : outcomeActions(resolution, normalizedOutcome)) {
+    if (resolution.activation?.ruleId===DRAGON_PRESENCE && normalizedOutcome==="failed" &&
+        action.kind==="condition" && affectedByPresence(target,resolution.activation.instanceId)) continue;
     const result = actionOperations({ action, targetId, itemsById, sceneMetadata, now });
     if (result.error) return { status: "stale", message: result.error };
     operations.push(...result.operations);

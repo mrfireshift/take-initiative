@@ -61,7 +61,7 @@ import { wildfireOrderPlan, dancingOrderPlan, classActionTurn, arcaneChargeTurn,
 import { KI_POOL } from "./monkCore.js";
 import { PANACHE, panacheContest, panacheChoice } from "./roguePanache.js";
 import { SOUL_POWER, SOUL_DICE, SOUL_RECOVER, KNACK, psiBoost, PSYCHIC_WHISPERS, VEIL, soulPowerUse, PSI_TELEPORT, psychicDestination } from "./soulknife.js";
-import { DRAGON_WINGS } from "./sorcererOptions.js";
+import { DRAGON_WINGS, DRAGON_PRESENCE } from "./sorcererOptions.js";
 import { GHOST_WALK, ghostPayment, COMPANION, TRINKETS, soulTrinkets, updateTrinkets } from "./phantom.js";
 import { ELEGANT, EYE } from "./rogueOptions.js";
 import { STUDY, studyContest, replaceStudy } from "./rogueInquisitive.js";
@@ -3985,6 +3985,7 @@ export async function inspectUndead(sourceId,targetIds) {
 
 export async function activateClassFeature({
   askArmor,
+  askPresence,
   askReplacement,
   healing = null,
   undead = null,
@@ -4604,7 +4605,7 @@ export async function activateClassFeature({
   const wild=wildForm(feature.id);
   const moonBonus=wild && getEnabledClassFeatures(profile).some(f=>f.id===feature.id && f.activation?.primary==="azione_bonus");
   if (moonBonus && astralState(sourceItem).blocked) throw new Error("Non puoi agire mentre sei incapacitato.");
-  if ((wild && !moonBonus) || presence || feature.id===FIRE_SPIRIT || feature.id===SYMBIOSIS || feature.id===WILD_COMPANION || twilightSanctuary(feature.id) || feature.id===VIGILANT_BLESSING || feature.id===NIGHT_EYES || feature.id===PEACE_BOND || feature.id===CORONA || feature.id===DAWN || feature.id===DUPLICITY || feature.id===TRICKSTER || feature.id===TRICKERY_CLOAK || feature.id===ORDER_DEMAND || feature.id===CHARM_NATURE || feature.id===READ_THOUGHTS || feature.id===PRESERVE_LIFE || feature.id===INTERVENTION || feature.id===SPEECH || feature.id===CREATE_ITEM || feature.id===ANIMATE_ITEM || (feature.id===WHISPER_MANTLE && !captureShadow) || feature.id===SHADOW_LORE || feature.id===COUNTERCHARM || (feature.id===GAZE && renewInstanceId) || feature.id===CONQUERING || feature.id===CONQUEROR || feature.id===ANGEL || feature.id===ABJURE || feature.id===ELDER || feature.id===VINES || feature.id===NIMBUS || turnsCreatures(feature.id) || feature.id===WATCHERS_WILL || feature.id===SACRED_WEAPON || feature.id===GRAVE_PATH || feature.id===GRAVE_EYES || feature.id===DIVINE_SENSE || feature.id===TIRELESS || feature.id===HUNTER_SENSE || feature.id===PORTAL || feature.id===PRIMEVAL || feature.id===AWARENESS || feature.id===BOLSTER || feature.id===EYE || feature.id===PANACHE || feature.id===PSYCHIC_WHISPERS || feature.id===VEIL) {
+  if ((wild && !moonBonus) || presence || feature.id===DRAGON_PRESENCE || feature.id===FIRE_SPIRIT || feature.id===SYMBIOSIS || feature.id===WILD_COMPANION || twilightSanctuary(feature.id) || feature.id===VIGILANT_BLESSING || feature.id===NIGHT_EYES || feature.id===PEACE_BOND || feature.id===CORONA || feature.id===DAWN || feature.id===DUPLICITY || feature.id===TRICKSTER || feature.id===TRICKERY_CLOAK || feature.id===ORDER_DEMAND || feature.id===CHARM_NATURE || feature.id===READ_THOUGHTS || feature.id===PRESERVE_LIFE || feature.id===INTERVENTION || feature.id===SPEECH || feature.id===CREATE_ITEM || feature.id===ANIMATE_ITEM || (feature.id===WHISPER_MANTLE && !captureShadow) || feature.id===SHADOW_LORE || feature.id===COUNTERCHARM || (feature.id===GAZE && renewInstanceId) || feature.id===CONQUERING || feature.id===CONQUEROR || feature.id===ANGEL || feature.id===ABJURE || feature.id===ELDER || feature.id===VINES || feature.id===NIMBUS || turnsCreatures(feature.id) || feature.id===WATCHERS_WILL || feature.id===SACRED_WEAPON || feature.id===GRAVE_PATH || feature.id===GRAVE_EYES || feature.id===DIVINE_SENSE || feature.id===TIRELESS || feature.id===HUNTER_SENSE || feature.id===PORTAL || feature.id===PRIMEVAL || feature.id===AWARENESS || feature.id===BOLSTER || feature.id===EYE || feature.id===PANACHE || feature.id===PSYCHIC_WHISPERS || feature.id===VEIL) {
     if (astralState(sourceItem).blocked && !presence) throw new Error("Non puoi agire mentre sei incapacitato.");
     const next=classActionTurn(sourceItem,turnState.state,feature.id);
     if (next) {
@@ -5163,13 +5164,18 @@ export async function activateClassFeature({
     metadataPatches.push({id:target.id,fields:Object.fromEntries(["actorProfileId","initiativeCard"].map(field=>
       [field,{mode:"assert",expected:metadataFieldExpectation(targetMeta,field)}]))});
   }
-  if (feature.id===VISIONS || feature.id===DUPLICITY) {
+  if (feature.id===VISIONS || feature.id===DUPLICITY || feature.id===DRAGON_PRESENCE) {
     const meta=sourceItem.metadata[META_KEY];
     const vision=feature.id===VISIONS;
     const minutes=vision ? meditation?.minutes : 1;
     if (!Number.isInteger(minutes) || minutes<1 || minutes>30) throw new Error("Indica i minuti di meditazione, al massimo pari a Saggezza.");
     const {hasEffectiveCondition}=await import("./conditionRulesCore.js");
-    if ((vision?meditation.focus:duplicateFocus)!==visionFocus(meta[CONC_META_KEY])) throw new Error("La concentrazione è cambiata.");
+    const focus=visionFocus(meta[CONC_META_KEY]);
+    if (feature.id===DRAGON_PRESENCE) {
+      if (focus && !await askGame(OBR,{actorId:sourceId,current:()=>isCurrentSceneEpoch(originEpoch),
+        title:feature.name,subject:"Termini la concentrazione attuale.",action:"Attiva",ask:askPresence}))
+        throw new Error("Attivazione annullata.");
+    } else if ((vision?meditation.focus:duplicateFocus)!==focus) throw new Error("La concentrazione è cambiata.");
     if (hasEffectiveCondition(conditionInstancesForMeta(meta),"Incapacitato")) throw new Error("Non puoi concentrarti.");
     const {spellLifecycleOperations}=await import("./spellLifecycleOperationsCore.js");
     const {bossConditionAppliedAt}=await import("./bossActionExecutionCore.js");
@@ -5569,7 +5575,7 @@ export async function deactivateClassFeature(sourceId, instanceId, { automatic =
     conditionTypes: ["class-feature", "class-feature-area"],
   }];
   for (const entry of removedEntries) {
-    if (entry.featureId===MAJESTY || entry.featureId===DUPLICITY) operations.push({type:"concentration:break",casterIds:[sourceId],reference:entry.instanceId});
+    if (entry.featureId===MAJESTY || entry.featureId===DUPLICITY || entry.featureId===DRAGON_PRESENCE) operations.push({type:"concentration:break",casterIds:[sourceId],reference:entry.instanceId});
   }
   if (thought) operations.push(...thought.operations);
   if (moteUpdates.length) operations.push({type:"hp:set",updates:moteUpdates});

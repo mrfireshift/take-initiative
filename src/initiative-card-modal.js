@@ -168,7 +168,7 @@ import { NIGHT_STEPS, BALM, ORDER_DEMAND, orderSave, GRAVE_SOUL, GRAVE_EYES, FOR
 import { currentInitiativeTurnKey } from "./turnBoundaryCore.js";
 import { faithfulTrigger } from "./druidFaithful.js";
 import { BLAZING_REVIVAL, revivalParent, CAUTERIZING_FLAMES, FIRE_SPIRIT, FULL_OF_STARS, COSMIC_OMEN, STARRY, INFEST, SPREAD, FAITHFUL_SUMMONS, GUARDIAN_SPIRIT, UNICORN_SPIRIT, MIGHTY_SUMMONER, SPIRIT_TOTEM, DREAM_WALKER, dreamScrying, HIDDEN_PATHS, NATURAL_RECOVERY, SUMMER_BALM, STAR_MAP, THOUSAND_FORMS, wildForm } from "./druidOptions.js";
-import { MAGICAL_GUIDANCE, DRAGON_WINGS, ANCESTOR, AFFINITY, ancestryTypes, draconicElement } from "./sorcererOptions.js";
+import { MAGICAL_GUIDANCE, DRAGON_WINGS, DRAGON_PRESENCE, ANCESTOR, AFFINITY, ancestryTypes, draconicElement } from "./sorcererOptions.js";
 import { sorcerySlotOptions } from "./sorcererFont.js";
 import { sorcererSpellStatus } from "./sorcererSpells.js";
 import { druidSpellStatus } from "./druidSpells.js";
@@ -5201,7 +5201,14 @@ function renderClassFeatures() {
           const autoChoiceControls = classFeatureAutoChoiceControls(feature, {
             enabledFeatureIds: enabledList,
           });
-          if (choiceControl) appendFeatureControl(choiceControl);
+          const activeInstance = active.find((entry) => entry.featureId === feature.id) || null;
+          let canStartPresence=true;
+          if (feature.id===DRAGON_PRESENCE && !activeInstance) {
+            try { classActionTurn(item,featureTurn,feature.id); }
+            catch { canStartPresence=false; }
+            if (astralState(item).blocked || classFeatureResourceRemaining(feature,state)<5) canStartPresence=false;
+          }
+          if (choiceControl && (feature.id!==DRAGON_PRESENCE || !activeInstance && canStartPresence)) appendFeatureControl(choiceControl);
           for (const control of autoChoiceControls.values()) appendFeatureControl(control);
           const surgeChoice=feature.id===WILD_SURGE ? choiceControl : autoChoiceControls.get(WILD_SURGE);
           const dice=surgeChoice && enabledList.includes(CONTROLLED) ? wildDiceControl(surgeChoice) : null;
@@ -5253,7 +5260,6 @@ function renderClassFeatures() {
           }
           const activate = document.createElement("button");
           activate.type = "button";
-          const activeInstance = active.find((entry) => entry.featureId === feature.id) || null;
           if (feature.id===STARRY && activeInstance && choiceControl) {
             const sourceId=item.id,instanceId=activeInstance.instanceId;
             choiceControl.value=activeInstance.choiceId;
@@ -5375,7 +5381,7 @@ function renderClassFeatures() {
             catch { canSummon=false; }
             if (astralState(item).blocked || classFeatureResourceRemaining(feature)===0) canSummon=false;
           }
-          if (canSummon && feature.id!==FULL_OF_STARS && canAssume && canPerform && canInspire && !automaticOath && !revisedNote && (runtimeSupport.ready || (!barbarianExpansionCoverage(feature) && !rangerExpansionCoverage(feature))))
+          if (canStartPresence && canSummon && feature.id!==FULL_OF_STARS && canAssume && canPerform && canInspire && !automaticOath && !revisedNote && (runtimeSupport.ready || (!barbarianExpansionCoverage(feature) && !rangerExpansionCoverage(feature))))
             appendFeatureControl(activate);
           }
         }

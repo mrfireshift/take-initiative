@@ -2,6 +2,7 @@ import { SHROUD, graveSide, twilightSanctuary } from "./clericOptions.js";
 import { WATCHERS_AURA } from "./paladinWatchers.js";
 import { ALACRITY } from "./paladinGlory.js";
 import { CONQUEST, conquestTrigger } from "./paladinConquest.js";
+import { DRAGON_PRESENCE } from "./sorcererOptions.js";
 import { ANGEL } from "./paladinVengeance.js";
 import { ELDER } from "./paladinAncients.js";
 import { NIMBUS, paladinAuraEffect } from "./paladinAura.js";
@@ -219,7 +220,7 @@ export function classFeatureAuraTargetIds({
     }
     return ids.filter(id=>afraid.has(id));
   }
-  if (aura.featureId===WILD_SURGE || aura.featureId===ANGEL || aura.featureId===ELDER || aura.featureId===NIMBUS) {
+  if (aura.featureId===DRAGON_PRESENCE || aura.featureId===WILD_SURGE || aura.featureId===ANGEL || aura.featureId===ELDER || aura.featureId===NIMBUS) {
     // Neutral creatures have no declared alliance or hostility.
     const known=new Set(candidates.filter(({item})=>["pc","ally","enemy"].includes(item?.metadata?.[metaKey]?.attitude))
       .map(({item})=>item.id));
