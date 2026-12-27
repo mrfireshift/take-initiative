@@ -1,3 +1,4 @@
+import { componentDamageAfterDefense } from "./damageDefensesCore.js";
 import { halveByType } from "./damageReactionCore.js";
 import { wardAdjustment, wardState } from "./wizardWard.js";
 import { calculateQuickHPChange, QUICK_HP_FACTORS, QUICK_HP_MODES, scaledQuickHPAmount } from "./quickHpCore.js";
@@ -36,6 +37,17 @@ export function wardedDamage(wards,item,components,inputs,factor,reacted) {
   wards.set(item.id,{ward,after,absorbed,inputs:previous?.inputs ?? parts,
     operation:wardAdjustment(item,ward,after,"absorb")});
   return {active:true,inputs:parts,factor:"full",resistanceTypes:reacted?.resistanceTypes || [],records:reacted?.records || []};
+}
+
+// The resolution already knows the outcome (including Evasion or a missed bolt).
+// Spend on the scaled roll, then apply the creature's defense only to the excess.
+export function wardedSpellHit(wards,item,damage,defense) {
+  if (!damage?.valid || !item || !(damage.factor>0)) return damage;
+  const incoming=Math.floor(damage.roll*damage.factor);
+  if (!(incoming>0)) return damage;
+  const result=wardedDamage(wards,item,[{id:"spell"}],{spell:incoming},"full",null);
+  if (!result) return damage;
+  return {...damage,amount:componentDamageAfterDefense(result.inputs.spell,"full",defense)};
 }
 
 export const wardOperations=wards=>Array.from(wards.values(),entry=>entry.operation);

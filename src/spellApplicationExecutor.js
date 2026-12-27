@@ -1,3 +1,4 @@
+import { wardedSpellHit, wardOperations, wardRecords } from "./wizardWardDamage.js";
 import { wardState, wardAdjustment } from "./wizardWard.js";
 import { emissaryReturn } from "./emissaryDamage.js";
 import OBR from "@owlbear-rodeo/sdk";
@@ -739,6 +740,12 @@ async function buildCastTemporaryHpMutation({ spell, phase = "", targetIds = [],
 // A smite's damage, written apart from the weapon's: each target's defense against its type counts, as in every other spell
 // (spellDamageDefenseCore.js), unless the GM ignored it with a click on its chip (ignoredDefenses, by target).
 // bypass (lot F7-2 of docs/STUDIO_TALENTI.md): the resistances the caster's spells ignore.
+function wardedFullDamage(wards,item,roll,rows) {
+  const defense=spellDamageDefenseApplied(rows);
+  const damage={valid:true,roll,factor:1,amount:spellDamageAfterDefense(roll,"full",defense)};
+  return wardedSpellHit(wards,item,damage,defense).amount;
+}
+
 async function attackWrath({source,item,outcome,ask,current,grave,ignoredTypes,operations}) {
   const wrath=await spellWrath(source,item,outcome,ask || (async question=>{
     const {askGame}=await import("./gameQuestion.js");
@@ -749,7 +756,7 @@ async function attackWrath({source,item,outcome,ask,current,grave,ignoredTypes,o
   const defenses=spellDamageDefenseRows({types:["psychic"],
     defenses:magicalDamageDefensesForItem(item,ID+"/meta",{source,grave}),ignoredTypes});
   operations.push(wrath.operation);
-  return {amount:spellDamageAfterDefense(wrath.amount,"full",spellDamageDefenseApplied(defenses)),defenses};
+  return {roll:wrath.amount,defenses};
 }
 
 async function buildPreparedInitialDamageMutation({
@@ -771,6 +778,7 @@ async function buildPreparedInitialDamageMutation({
   const unconsciousIds = [];
   const unconsciousRemovals = [];
   const targets = [];
+  const wards = new Map();
   const currentHpById = new Map();
   if (attackOutcome==="critical" && items.some(fungalCriticalGuard)) throw new Error(FUNGAL_HIT);
   const hitRetaliations=[];
@@ -796,7 +804,8 @@ async function buildPreparedInitialDamageMutation({
     });
     const wrath=await attackWrath({source,item,outcome:attackOutcome,ask:askOrderWrath,current:currentScene,
       grave:spent.length>0,ignoredTypes:ignoredDefenses?.[targetId],operations});
-    const taken = spellDamageAfterDefense(damage, "full", spellDamageDefenseApplied(defenses))+(wrath?.amount || 0);
+    const taken = wardedFullDamage(wards,item,damage,defenses)
+      + (wrath ? wardedFullDamage(wards,item,wrath.roll,wrath.defenses) : 0);
     if (wrath) defenses.push(...wrath.defenses);
     const returned=emissaryReturn(item,source,attackOutcome,taken);
     if (returned) hitRetaliations.push(returned);
@@ -814,6 +823,7 @@ async function buildPreparedInitialDamageMutation({
       id: targetId,
       name: item.name,
       requestedDamage: taken,
+      ...(wards.has(targetId) ? {wardAbsorbed:wards.get(targetId).absorbed} : {}),
       appliedDamage: Math.max(0, -hpChange.delta),
       beforeHP: currentHp,
       afterHP: hpChange.afterHP,
@@ -871,6 +881,7 @@ async function buildPreparedInitialDamageMutation({
   if (unconsciousRemovals.length) {
     operations.push({ type: "condition:remove-instances", removals: unconsciousRemovals });
   }
+  operations.push(...wardOperations(wards));
   const reflected=hitRetaliations.reduce((n,r)=>n+(r.manual?0:r.damage),0);
   if (reflected) {
     const meta=source.metadata?.[`${ID}/meta`];
@@ -1648,6 +1659,7 @@ export async function executeSpellActiveResolution({
   const unconsciousIds = [];
   const unconsciousRemovals = [];
   const resolutionDamageByTarget = new Map();
+  const wards = new Map();
   const resolutionHealingByTarget = new Map();
   const action = activeResolutionAction(payload);
   let rollPayment=null;
@@ -2226,18 +2238,20 @@ export async function executeSpellActiveResolution({
             evasion: evasionForItem(item, `${ID}/meta`),
           });
         if (!damage.valid) throw new Error(direct ? "active-resolution-direct-hit-invalid" : "active-resolution-damage-invalid");
+        damage=wardedSpellHit(wards,item,damage,spellDamageDefenseApplied(defenses));
         if (attack && !wrathSpent.has(targetId)) {
           const wrath=await attackWrath({source:options.source,item,outcome,ask:askOrderWrath,
             current:()=>!isCurrent || sceneEpoch==null || isCurrent(sceneEpoch),grave:spent.length>0,
             ignoredTypes:ignoredDefenses?.[targetId],operations});
           if (wrath) {
             wrathSpent.add(targetId);
-            damage={...damage,amount:damage.amount+wrath.amount};
+            damage={...damage,amount:damage.amount+wardedFullDamage(wards,item,wrath.roll,wrath.defenses)};
             defenses.push(...wrath.defenses);
           }
         }
         if (foe && attack && foe.record.targetId===targetId && !foeTurnPatch) foeTurnPatch=foe.turnPatch(damage.amount);
-        resolutionDamageByTarget.set(targetId, { damage, outcome, defenses });
+        const prior=resolutionDamageByTarget.get(targetId)?.damage?.amount || 0;
+        resolutionDamageByTarget.set(targetId, { damage:prior ? {...damage,amount:prior+damage.amount} : damage, outcome, defenses });
         sharedHpIntents.push({ targetId, mode: "damage", amount: damage.amount,
           eventId: direct ? "active-direct-hit"
             : action?.resolutionKind === "single-attack" ? `active-attack:${sharedHpIntents.length}` : "active-save",
@@ -2407,6 +2421,7 @@ export async function executeSpellActiveResolution({
     operations.push({ type: "condition:remove-instances", removals: unconsciousRemovals });
   }
   const spellName = String(payload.spellName || payload.spellId).trim();
+  operations.push(...wardOperations(wards));
   for (const targetId of new Set(sharedHpIntents.map(entry => entry.targetId))) {
     const meta = byId.get(targetId)?.metadata?.[`${ID}/meta`] || {};
     let patch = metadataPatches.find(entry => entry.id === targetId);
@@ -2488,6 +2503,7 @@ export async function executeSpellActiveResolution({
       ? { directHit: { ...directHitEntry, damageRoll: Math.max(0, Math.floor(Number(directHitEntry.damageRoll) || 0)) } }
       : {}),
     ...(prismaticWallHistory ? { prismaticWall: prismaticWallHistory } : {}),
+    ...(wards.size ? {damageReactions:wardRecords(wards)} : {}),
     ...(action?.shortenStaticZone ? { shorteningFrom: String(shorteningFrom || action.shortenStaticZone.from || "end") } : {}),
     naturalStormBonus: naturalStormBonus === true,
     causality: buildSpellCausality({

@@ -171,6 +171,14 @@ L’attraversamento del [Muro Prismatico](https://www.dndbeyond.com/spells/2215-
 
 Superati 1.362 controlli mirati ed entrambe le build. Nel VTT 9 verifiche prima e 17 dopo. Ripristinato il tiro da 11 e confermato l’attraversamento, il bersaglio scende da 18 a 16 PF con la riserva a zero. Un solo Annulla restituisce entrambi i valori.
 
+## MG4b10 · Attacchi ripetuti e danni degli incantesimi attivi
+
+La [Lama del Disastro](https://www.dungeonlib.com/en/2014/spells/blade-of-disaster) può colpire due volte la stessa creatura. La protezione rimasta dopo il primo attacco vale per il secondo. Se le creature sono diverse, ognuna usa la sua riserva. Il riepilogo mostra i danni effettivi e quanto ha assorbito l’Interdizione. Il comando della resistenza considera tutti i colpi su quel bersaglio. Un solo Annulla ripristina riserve e punti ferita.
+
+La stessa [regola dell’Interdizione](https://www.dndbeyond.com/sources/dnd/sac/sage-advice-compendium) si applica al colpo e allo scoppio di Freccia Folgorante, a Prigione Mentale e alle punizioni preparate. Si calcola quanto arriva dopo l’esito, si assorbe la parte protetta e si applicano le difese della creatura all’eccedenza. Il danno psichico aggiuntivo di Ira dell’Ordine usa il saldo rimasto dopo il colpo.
+
+[Prove di colpi a segno, critici, colpi mancati e Annulla](../../test/wizardWardActive.test.js) e [due bersagli di Freccia Folgorante](../../test/lightningArrowDirectHit.test.js). Superati 1.762 test mirati, due saltati per testi privati assenti. Entrambe le build riuscite. Nel VTT 14 verifiche prima e 14 dopo. Con 8 PF di Interdizione e resistenza alla forza, i tiri 5 e 13 consumano prima 5 e poi 3 PF di protezione. Restano 10 danni, ridotti a 5. Il Mago passa da 18 a 13 PF e Annulla ripristina 18 PF e 8 di protezione.
+
 ## Piano
 
 | Lotto | Consegna e criterio di verifica |
@@ -179,7 +187,7 @@ Superati 1.362 controlli mirati ed entrambe le build. Nel VTT 9 verifiche prima 
 | MG1 | Recupero Arcano verificato nella scheda e nel riposo di gruppo. Il contatore non si spende dalla console Attacchi. |
 | MG2 | Libro e rituali verificati in MG2a, Formule per Trucchetti in MG2b, Maestria e Incantesimi Personali in MG2c, compresi multiclasse, reazioni e riposi. |
 | MG3 | Portento, Portento Superiore e Terzo Occhio verificati in MG3a. Divinazione Esperta verificata in MG3b. |
-| MG4 | Abiurazione Migliorata verificata in MG4a. Creazione, ricarica e riposo verificati in MG4b. Assorbimento nella console Effetti verificato in MG4b2. Attacchi singoli e aree della console Attacchi verificati in MG4b3. Console Boss verificata in MG4b4. Dardo Incantato verificato in MG4b5. Danni ordinari del pannello verificati in MG4b6. Colpo ed esplosione verificati in MG4b7. Spruzzo Prismatico verificato in MG4b8. Muro Prismatico verificato in MG4b9. Restano le altre azioni degli incantesimi attivi, i danni trasferiti, gli effetti successivi, Interdizione Proiettata e Resistenza agli Incantesimi. Provare assorbimento, eccedenza, alleato, concentrazione e annullamento senza alterare la sincronizzazione dei PF. |
+| MG4 | Abiurazione Migliorata verificata in MG4a. Creazione, ricarica e riposo verificati in MG4b. Assorbimento nella console Effetti verificato in MG4b2. Attacchi singoli e aree della console Attacchi verificati in MG4b3. Console Boss verificata in MG4b4. Dardo Incantato verificato in MG4b5. Danni ordinari del pannello verificati in MG4b6. Colpo ed esplosione verificati in MG4b7. Spruzzo Prismatico verificato in MG4b8. Muro Prismatico verificato in MG4b9. Attacchi ripetuti, azioni degli incantesimi attivi e punizioni verificati in MG4b10. Restano i danni trasferiti, gli effetti successivi, Interdizione Proiettata e Resistenza agli Incantesimi. Provare assorbimento, eccedenza, alleato, concentrazione e annullamento senza alterare la sincronizzazione dei PF. |
 | MG5 | Invocazione ed Evocazione. Verificare aree con alleati, danni ripetuti, spostamenti ed evocati. |
 | MG6 | Ammaliamento e Illusione. Verificare bersagli, reazioni e conclusione degli stati. |
 | MG7 | Negromanzia e Trasmutazione. Verificare limiti per turno, creature e portatore della pietra. |

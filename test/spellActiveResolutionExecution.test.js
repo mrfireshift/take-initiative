@@ -147,6 +147,20 @@ function mentalPrisonPayload() {
   });
 }
 
+test("MG4b10 · Prigione Mentale, prima la protezione e poi la resistenza",async()=>{
+  const payload=mentalPrisonPayload();
+  const meta=items.get("target").metadata[META_KEY];
+  meta.initiativeCard={characterBuild:[{classId:"mago",subclassId:"mago-scuola-di-abiurazione",level:9}],
+    abilityModifiers:{int:4},damageDefenses:{resistances:["psychic"]}};
+  meta.classFeatureState={resources:{"mago-interdizione-arcana-pf":{current:8,maximum:22}}};
+  await executeSpellActiveResolution({payload,targetIds:["target"],outcomes:{target:"failed"},damageRoll:53,
+    sceneEpoch:7,isCurrent:()=>true});
+  const [{operations,options}]=mutationCalls;
+  assert.equal(options.metadataPatches.find(p=>p.id==="target").fields.hp.value,58);
+  assert.deepEqual(operations.filter(o=>o.type==="class-feature:adjust-resource").map(o=>[o.expectedWard,o.adjustment.current]),[[8,0]]);
+  assert.ok(operations.some(o=>o.type==="concentration:break" && o.reference==="prison-1"));
+});
+
 test("Prigione Mentale: attraversamento applica danno e termina l'istanza nella stessa mutazione Undoabile", async () => {
   const activePayload = mentalPrisonPayload();
   const result = await executeSpellActiveResolution({

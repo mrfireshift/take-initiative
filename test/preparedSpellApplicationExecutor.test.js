@@ -152,6 +152,20 @@ function request(overrides = {}) {
   };
 }
 
+test("MG4b10 · Punizione Tonante, assorbimento e resistenza condividono la mutazione",async()=>{
+  resetScene();
+  const meta=items.get("target").metadata[META_KEY];
+  meta.initiativeCard={characterBuild:[{classId:"mago",subclassId:"mago-scuola-di-abiurazione",level:9}],
+    abilityModifiers:{int:4},damageDefenses:{resistances:["thunder"]}};
+  meta.classFeatureState={resources:{"mago-interdizione-arcana-pf":{current:4,maximum:22}}};
+  await executeSpellApplication(request());
+  assert.equal(mutationCalls.length,1);
+  const [{operations,options}]=mutationCalls;
+  assert.equal(options.metadataPatches[0].fields.hp.value,49);
+  assert.deepEqual(operations.filter(o=>o.type==="class-feature:adjust-resource").map(o=>[o.expectedWard,o.adjustment.current]),[[4,0]]);
+  assert.equal(options.history.payload.causality.targets[0].requestedDamage,1);
+});
+
 test("prepared resolve usa HP/History canonici e dismiss scoped", async () => {
   resetScene();
   const result = await executeSpellApplication(request());

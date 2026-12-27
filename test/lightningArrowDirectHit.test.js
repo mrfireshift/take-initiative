@@ -154,6 +154,24 @@ test("a hit on a target resistant to lightning: 9 to it, the burst's 7 to the cr
   assert.equal(meta("orc").hp, 30);
 });
 
+test("MG4b10 · Freccia Folgorante, colpo mancato e scoppio su due Interdizioni",async()=>{
+  const pool="mago-interdizione-arcana-pf";
+  const mage=current=>({
+    initiativeCard:{characterBuild:[{classId:"mago",subclassId:"mago-scuola-di-abiurazione",level:9}],
+      abilityModifiers:{int:4},damageDefenses:{resistances:["lightning"]}},
+    classFeatureState:{resources:{[pool]:{current,maximum:22}}}});
+  const payload=await scene({goblin:mage(5),orc:mage(8)});
+  await resolve(payload,{targetId:"goblin",attackOutcome:"miss",damageRoll:19},{outcomes:{orc:"passed"}});
+  const state=id=>[meta(id).hp,meta(id).classFeatureState.resources[pool].current];
+  assert.deepEqual(state("goblin"),[28,0]);
+  assert.deepEqual(state("orc"),[30,5]);
+  const entry=(await history.getHistoryEntries()).at(-1);
+  assert.deepEqual(entry.payload.damageReactions.map(r=>[r.id,r.amount]).sort(),[["goblin",5],["orc",3]]);
+  await history.undoHistoryThrough(entry.id,{sceneEpoch:currentSceneEpoch()});
+  assert.deepEqual(state("goblin"),[30,5]);
+  assert.deepEqual(state("orc"),[30,8]);
+});
+
 test("a miss: half of the roll, and the defense after the half", async () => {
   const payload = await scene({ goblin: { initiativeCard: { damageDefenses: { resistances: ["lightning"] } } } });
   await resolve(payload, { targetId: "goblin", attackOutcome: "miss", damageRoll: 18 });
@@ -194,7 +212,7 @@ test("the popup sends the hit with the burst, and the main button waits for its 
   assert.match(source, /if \(!directHitOutcome\) return "Manca l'esito del colpo\.";/);
   assert.match(source, /return directHitRoll\(\) \? "" : "Manca il danno del colpo\.";/);
   assert.match(source, /\|\| !!hitMissing/);
-  assert.match(source, /renderSummary\(hitMissing \|\| areaMissing, "Colpo", subjectDamage\(directHitSubject\(\)\)/);
+  assert.match(source, /renderSummary\(hitMissing \|\| areaMissing, "Colpo", subjectDamage\(directHitSubject\(\),\s*wards\)/);
   const page = readFileSync(new URL("../spell-active-resolution.html", import.meta.url), "utf8");
   assert.match(page, /<div id="directHit" class="direct-hit" hidden>/);
   for (const outcome of ["hit", "critical", "miss"]) assert.match(page, new RegExp(`data-direct-hit-outcome="${outcome}"`));

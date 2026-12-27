@@ -1,3 +1,4 @@
+import { wardedSpellHit } from "./wizardWardDamage.js";
 import { wardState } from "./wizardWard.js";
 import { rollMetamagicControl } from "./metamagicControl.js";
 import { fungalCriticalGuard, FUNGAL_HIT } from "./druidFungalBody.js";
@@ -1307,21 +1308,31 @@ function renderSummary(missing = "", label = "", amount = null, extra = []) {
 }
 
 // The damage a creature takes, after its defense, once its outcome and its number are known.
-function subjectDamage(subject) {
+function subjectDamage(subject,wards=new Map()) {
   const written = String(subject?.roll ?? "").trim() !== "" && Number.isFinite(Number(subject?.roll));
   if (!subject?.outcome || !written) return null;
   const rows = targetDefenseRows(subject.item, subject.direct ? directHitTypes() : undefined,subject);
-  const resolved = resolvedDamage(subject.outcome, subject.roll, spellDamageDefenseApplied(rows), subject.direct === true, subject.item);
+  const resolved = resolvedDamage(subject.outcome, subject.roll, spellDamageDefenseApplied(rows), subject.direct === true, subject.item, wards);
   return resolved?.valid ? resolved.amount : null;
+}
+
+function wardSummary(wards) {
+  const absorbed=Array.from(wards.values()).reduce((sum,entry)=>sum+entry.absorbed,0);
+  return absorbed ? [["Interdizione",-absorbed]] : [];
+}
+
+function resolvedDamage(outcome,roll,defense,direct=false,item=null,wards=new Map()) {
+  const damage=unwardedDamage(outcome,roll,defense,direct,item);
+  return wardedSpellHit(wards,item,damage,defense);
 }
 
 // The damage this popup writes, after a defense. A smite's has no save to halve it: only the defense changes it. item: the
 // creature, for its Evasion against a Dexterity save that halves.
-function resolvedDamage(outcome, roll, defense, direct = false, item = null) {
+function unwardedDamage(outcome, roll, defense, direct, item) {
   if (direct) {
     return resolveSpellActiveResolutionDirectHitDamage({ action: payload.action, slotLevel: payload.slotLevel, outcome, roll, defense });
   }
-  if (isPreparedResolution()) return { valid: true, amount: spellDamageAfterDefense(Number(roll), "full", defense) };
+  if (isPreparedResolution()) return { valid: true, roll:Number(roll), factor:1, amount: spellDamageAfterDefense(Number(roll), "full", defense) };
   return resolveSpellActiveResolutionDamage({ action: payload.action, slotLevel: payload.slotLevel, outcome, roll: Number(roll), defense,
     evasion: evasionForItem(item, META_KEY) });
 }
@@ -1865,12 +1876,14 @@ async function renderSingleSave() {
   const saveOutcomeRequiredNotice = "Seleziona l'esito del TS";
   // CAP-ORIGIN, lotto O1: what the GM does by hand after a failed save (the vine's pull), beside the button.
   const failureNotice = saveOutcome === "failed" ? String(payload?.action?.failureNotice || "").trim() : "";
+  const wards=new Map();
   renderSummary(
     !selectedSaveTarget ? "Manca il bersaglio."
       : !manualSave && !saveOutcome ? `${saveOutcomeRequiredNotice}.`
       : !damageReady ? "Manca il danno." : failureNotice,
     "Danni",
-    damageRequired ? subjectDamage(damageDefenseSubjects()[0]) : null,
+    damageRequired ? subjectDamage(damageDefenseSubjects()[0],wards) : null,
+    wardSummary(wards),
   );
   renderDamageDefenseChips();
   renderHeadingSubtitle();
@@ -1955,13 +1968,15 @@ async function renderStorm() {
     if (attackField) attackField.hidden = !damageNeeded;
     $("footer").hidden = false;
     $("apply").disabled = !baseReady || !attackOutcome || (damageNeeded && !damageValue);
+    const wards=new Map();
     renderSummary(
       !selectedAttackTarget ? "Manca il bersaglio."
         : !attackOutcome ? "Manca l'esito."
         : damageNeeded && !damageValue ? "Manca il danno." : "",
       "Danni",
       // No damage asked once the outcome is known: a miss, 0 as in the console.
-      damageNeeded ? subjectDamage(damageDefenseSubjects()[0]) : payload?.action?.damage ? 0 : null,
+      damageNeeded ? subjectDamage(damageDefenseSubjects()[0],wards) : payload?.action?.damage ? 0 : null,
+      wardSummary(wards),
     );
     // Here and not on the click: the field appears only now, after the scene's answers.
     if (attackDamageFocus && damageNeeded) $("attackDamage").focus?.();
@@ -1970,6 +1985,7 @@ async function renderStorm() {
     const chosen = attackEntries.filter((entry) => entry.targetId);
     const done = chosen.filter(attackEntryComplete);
     const struck=new Set();
+    const wards=new Map();
     renderSummary(!chosen.length ? "Manca almeno un attacco."
       : done.length < chosen.length ? "Manca l'esito o il danno di un attacco." : "",
       "Danni",
@@ -1977,8 +1993,8 @@ async function renderStorm() {
         const item = entries.find((candidate) => candidate.item.id === entry.targetId)?.item;
         const repeated=struck.has(entry.targetId);
         if (["hit","critical"].includes(entry.attackOutcome)) struck.add(entry.targetId);
-        return sum + (subjectDamage({ item, repeated, outcome: entry.attackOutcome, roll: attackEntryRoll(entry) }) ?? 0);
-      }, 0));
+        return sum + (subjectDamage({ item, repeated, outcome: entry.attackOutcome, roll: attackEntryRoll(entry) },wards) ?? 0);
+      }, 0),wardSummary(wards));
   }
   // The boxes are drawn again with every answer of the scene: the field being written keeps the cursor.
   const writing = document.activeElement;
@@ -2212,14 +2228,16 @@ async function renderPrepared() {
     || !damageReady
     || !saveReady;
   $("apply").textContent = "Risolvi";
+  const wards=new Map();
   renderSummary(
     !selectedAttackTarget ? "Manca il bersaglio."
       : !saveReady ? "Seleziona l'esito del TS."
       : !damageReady ? "Manca il danno." : "",
     "Danni",
     damageRequired && damageReady
-      ? subjectDamage(damageDefenseSubjects()[0]) ?? Number(damageInput.value)
+      ? subjectDamage(damageDefenseSubjects()[0],wards) ?? Number(damageInput.value)
       : null,
+    wardSummary(wards),
   );
   // F1 of the purple popups' audit: the target's defense against the smite, in the fixed row as in every other popup.
   renderDamageDefenseChips();
@@ -2695,7 +2713,15 @@ function renderDamageDefenseChips() {
   const chips = subjects.flatMap(({ item, outcome, roll, direct = false }) => {
     const rows = targetDefenseRows(item, direct ? directHitTypes() : undefined,{outcome,direct});
     const written = String(roll ?? "").trim() !== "" && Number.isFinite(Number(roll));
-    const resolve = (defense) => (outcome && written ? resolvedDamage(outcome, roll, defense, direct, item) : null);
+    const resolve = (defense) => {
+      if (!isMultiAttack() || !wardState(item)?.current)
+        return outcome && written ? resolvedDamage(outcome,roll,defense,direct,item) : null;
+      // The chip represents the whole target. Each comparison starts with a fresh ward.
+      const wards=new Map();
+      const hits=attackEntries.filter(entry=>entry.targetId===item.id && attackEntryComplete(entry) && entry.attackOutcome!=="miss");
+      return {valid:true,amount:hits.reduce((sum,entry)=>sum+
+        resolvedDamage(entry.attackOutcome,attackEntryRoll(entry),defense,false,item,wards).amount,0)};
+    };
     return rows.map((row) => {
       const before = resolve(null);
       const after = resolve(row.ignored ? null : row.defense);
@@ -2896,8 +2922,9 @@ function render() {
     if (directHitAction() && !child) {
       // Lightning Arrow: what its target takes, then the burst's roll when it hits someone.
       const burstRoll = areaTargets.length && !damageInputMissing ? Number($("damage").value) : null;
-      renderSummary(hitMissing || areaMissing, "Colpo", subjectDamage(directHitSubject()),
-        Number.isFinite(burstRoll) ? [["Esplosione", burstRoll]] : []);
+      const wards=new Map();
+      renderSummary(hitMissing || areaMissing, "Colpo", subjectDamage(directHitSubject(),wards),
+        [...wardSummary(wards),...(Number.isFinite(burstRoll) ? [["Esplosione", burstRoll]] : [])]);
     } else {
       renderSummary(areaMissing, "Danni",
         !child && payload?.action?.damage && !damageInputMissing ? Number($("damage").value) : null);
@@ -2925,9 +2952,8 @@ function render() {
   sharedControls.hidden = true;
   if (save && !child && payload.action.damage) {
     const entries = currentTargetItems().filter(item => outcomes.has(item.id)).map(item => {
-      const damage = resolveSpellActiveResolutionDamage({ action: payload.action, slotLevel: payload.slotLevel,
-        outcome: outcomes.get(item.id), roll: Number($("damage").value),
-        defense: spellDamageDefenseApplied(targetDefenseRows(item)), evasion: evasionForItem(item, META_KEY) });
+      const damage = resolvedDamage(outcomes.get(item.id),$("damage").value,
+        spellDamageDefenseApplied(targetDefenseRows(item)),false,item);
       return { item, change: damage.valid ? calculateQuickHPChange({ mode: "damage", value: damage.amount,
         hp: item.metadata?.[META_KEY]?.hp, hpMax: item.metadata?.[META_KEY]?.hpMax,
         tempHp: item.metadata?.[META_KEY]?.tempHp }) : null };

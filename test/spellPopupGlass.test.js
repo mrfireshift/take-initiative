@@ -532,7 +532,7 @@ test("D4: a miss asks no damage in any attack, and the field appears with the ou
     assert.equal(spellActiveResolutionAttackDamageRequired(action, "hit"), true, action.id);
     assert.equal("consoleFlow" in action.attack, false, action.id);
   }
-  assert.match(activeController, /damageNeeded \? subjectDamage\(damageDefenseSubjects\(\)\[0\]\) : payload\?\.action\?\.damage \? 0 : null/, "a miss says 0, as the console");
+  assert.match(activeController, /damageNeeded \? subjectDamage\(damageDefenseSubjects\(\)\[0\],\s*wards\) : payload\?\.action\?\.damage \? 0 : null/, "a miss says 0, as the console");
   assert.match(activeController, /return attackOutcome === "miss" \? \[\] : byId\(selectedAttackTarget/, "no chip on a miss");
   assert.match(activeController, /entry\.targetId && entry\.attackOutcome !== "miss"/, "nor on a miss of several");
 });
@@ -576,9 +576,9 @@ test("the attack's heights hold the button: the line of the advantage has its ow
 // F1 of the audit: the smite's popup says the target's defense and counts it, as every other popup.
 test("F1: the smite's popup reads the smite's type, draws the chip and passes the click on", () => {
   assert.match(activeController, /function popupDamageTypes\(\) \{\s*return isPreparedResolution\(\)\s*\? spellPanelDamageTypes\(preparedSpellDefinition\(\{ spellId: payload\?\.spellId \}\)\?\.id, null, preparedGroup\(\)\?\.castContext\?\.transmutedType\)\s*: spellActionDamageTypes\(payload\?\.action\);/);
-  assert.match(activeController, /if \(isPreparedResolution\(\)\) return \{ valid: true, amount: spellDamageAfterDefense\(Number\(roll\), "full", defense\) \};/, "a smite has no save that halves it");
+  assert.match(activeController, /if \(isPreparedResolution\(\)\) return \{ valid: true, roll:Number\(roll\), factor:1, amount: spellDamageAfterDefense\(Number\(roll\), "full", defense\) \};/, "a smite has no save that halves it");
   assert.match(activeController, /if \(isPreparedResolution\(\)\) \{\s*return preparedPhasePlan\(\)\?\.resolution\?\.mechanics\?\.damageBonus \? byId\(selectedAttackTarget, "hit", \$\("attackDamage"\)\.value\) : \[\];/);
-  assert.match(activeController, /subjectDamage\(damageDefenseSubjects\(\)\[0\]\) \?\? Number\(damageInput\.value\)/, "the fixed row's total is after the defense");
+  assert.match(activeController, /subjectDamage\(damageDefenseSubjects\(\)\[0\],\s*wards\) \?\? Number\(damageInput\.value\)/, "the fixed row's total is after the defense");
   assert.match(activeController, /ignoredDefenses: Object\.fromEntries\(\[\.\.\.ignoredDefenses\]\.map\(\(\[targetId, types\]\) => \[targetId, \[\.\.\.types\]\]\)\),\s*\}\);\s*return executeSpellApplication/);
   const preparedBranch = activeController.slice(activeController.indexOf("async function renderPrepared"), activeController.indexOf("function prismaticWallNumericDamageReady"));
   assert.match(preparedBranch, /renderDamageDefenseChips\(\);/);
