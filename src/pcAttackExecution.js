@@ -1,3 +1,4 @@
+import { BALM } from "./clericOptions.js";
 import { MANTLE } from "./bardSongs.js";
 import { companionSceneItems } from "./rangerCompanion.js";
 import { companionFeature } from "./rangerCompanionLink.js";
@@ -1077,8 +1078,8 @@ export function createPcAttackRuntime({
   async function executePcNoOpportunity(request={}) {
     const {sourceId}=request;
     const targetIds=[...new Set((Array.isArray(request.targetIds)?request.targetIds:[]).filter(Boolean))];
-    const movingIds=request.movingIds || [];
-    return runManeuver(request,{kind:"no-opportunity",sourceId,via:request.via || "",targetIds,movingIds},
+    const movingIds=request.movingIds || [],balm=request.balm || [];
+    return runManeuver(request,{kind:"no-opportunity",sourceId,via:request.via || "",targetIds,movingIds,balm},
       async(scope,attackInstanceId)=>{
         const targetItems=targetIds.length?await api.scene.items.getItems(targetIds):[];
         if(targetItems.length!==targetIds.length) throw new Error("Una creatura scelta non è più presente nella scena.");
@@ -1090,13 +1091,13 @@ export function createPcAttackRuntime({
           distance=reactionDistanceFunction({dpi,scale});
         }
         return buildPcNoOpportunityMutation({featureId:request.via || "",sourceItem:scope.item,turnState:scope.turnState,
-          targetItems,movingIds,distance,attackInstanceId});
+          targetItems,movingIds,balm,distance,attackInstanceId});
       },(scope,attackInstanceId)=>{
         const score=featureScores.find(entry=>entry.id===request.via);
         if(!score) return;
-        // Balm of Peace moves the Cleric alone: its clips go to whoever is selected.
+        // Only confirmed recipients get a healing clip, even if the selection has since changed.
         void Promise.resolve().then(async()=>emitFeature({featureId:request.via,casterId:sourceId,
-          targetIds:score.optionalTargetMeters?await (await import("./classFeatureRuntime.js")).visualSelectionIds(sourceId,request.via):targetIds,
+          targetIds:request.via===BALM && request.balm ? targetIds : score.optionalTargetMeters?await (await import("./classFeatureRuntime.js")).visualSelectionIds(sourceId,request.via):targetIds,
           eventId:`${attackInstanceId}:${request.via}`,lifecycleId:`${attackInstanceId}:${request.via}`,sceneEpoch:scope.epoch}))
           .catch(error=>console.warn("[pc-attack] feature visual:",error?.message || error));
       });

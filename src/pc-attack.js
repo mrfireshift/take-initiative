@@ -2,6 +2,7 @@ import { bondHint } from "./clericPeace.js";
 import { wrathOnHit } from "./clericWrath.js";
 import { lifeDomain } from "./clericHealing.js";
 import { BLESSED_STRIKES } from "./clericOptions.js";
+import { BALM } from "./clericOptions.js";
 import { MANTLE, mantleSummary } from "./bardSongs.js";
 import { COUNTER_CHANNEL, counterButton, counterTarget } from "./rangerCounter.js";
 import { elderMagicNote } from "./paladinAncients.js";
@@ -3780,7 +3781,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
         showUndo(result);
         setStatus([turnActionSummary(result,actorName()),...(result.warnings || [])].join("\n"),"ok");
         turnActionId=newAttackId();
-        if(entry.featureId===MANTLE) featureValues.delete(MANTLE);
+        if([MANTLE,BALM].includes(entry.featureId)) featureValues.delete(entry.featureId);
         rememberEntry(entry.key);
         await refresh(operation);
       } catch(error) {
@@ -5140,6 +5141,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       if(selectedItems.length!==selectedBefore.length || selectedItems.some(i=>!selectedBefore.includes(i.id))) {
         visibilityOverride="";
         featureValues.delete(MANTLE);
+        featureValues.delete(BALM);
         if(choiceReport?.targeted) {
           if(status.textContent===choiceReport.text) setStatus("");
           choiceReport=null;

@@ -89,7 +89,7 @@ Suddividere i lotti in parti verificabili quando una meccanica coinvolge più fl
 | CH9c | Completato | Voce dell’Autorità. |
 | CH9c2 | Completato | Ira dell’Ordine. |
 | CH9d | Completato | Pace. Legame Incoraggiante e portata del Legame Espansivo. |
-| CH9e | Aperto | Pace. Balsamo della Pace, movimento e cure. |
+| CH9e | Completato | Pace. Balsamo della Pace, movimento e cure. |
 | CH9f | Aperto | Pace. Legame Protettivo e resistenza del Legame Espansivo. |
 | CH9g | Aperto | Crepuscolo. Scurovisione condivisa e iniziativa. |
 | CH9h | Aperto | Crepuscolo. Santuario, variante del tavolo, volo e copertura. |
@@ -375,3 +375,9 @@ La console verifica che Colpo Divino abbia inflitto danni e conserva lo schieram
 L’attivazione spende l’azione e un uso. La selezione entro 9 m comprende il Chierico se selezionato e il massimo segue la competenza totale. Un nuovo legame chiude il precedente, anche sui destinatari cambiati. La console degli attacchi ricorda il d4 per il tiro per colpire e i TS solo in presenza di un altro partecipante dello stesso legame entro 9 m, o 18 m con Legame Espansivo. Il giocatore tiene conto del dado già usato nel turno, comprese le prove sulla propria scheda. Strumento di Pace conferisce una competenza gestita al tavolo.
 
 [Prove di distanza, multiclasse e Annulla](../../test/clericPeace.test.js), suite e build delle due versioni. Nel VTT verificati il legame a due, la portata estesa e il richiamo del d4 sulla spada dell’alleato.
+
+## CH9e · Balsamo della Pace
+
+Dalla scheda Muovi e cura apre la capacità nella console. Il DM indica chi viene raggiunto entro 1,5 m sul percorso e il totale dei 2d6 per ciascuno. L’azione e Incanalare Divinità si spendono una volta, anche per il solo movimento. Si aggiunge Saggezza con minimo 1 PF e si controllano duplicati, gruppi con PF condivisi, variazioni di PF e selezione. Il Chierico si muove senza provocare attacchi di opportunità e non può curarsi con questo privilegio. Un solo Annulla comprende cure, risorsa e azione. La posizione della pedina resta gestita al tavolo.
+
+[Prove di Balsamo](../../test/clericBalm.test.js), suite e build delle due versioni. Nel VTT verificati l’accesso dalla scheda e il passaggio da 5 a 15 PF per entrambi i destinatari con una sola spesa.

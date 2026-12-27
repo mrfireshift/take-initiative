@@ -163,7 +163,7 @@ import { revisedAwarenessReport } from "./classFeatureRuntime.js";
 import { rangerSpellStatus, revisedSpellChange } from "./rangerSpells.js";
 import { forgeOptions } from "./clericForge.js";
 import { soulSpent } from "./clericStrikes.js";
-import { ORDER_DEMAND, orderSave, GRAVE_SOUL, GRAVE_EYES, FORGE_BLESSING, FORGE_SAINT, CORONA, DAWN, WAR_PRIEST, MOVE_COPY, DUPLICITY, NATURE_MASTER, CHARM_NATURE, natureSave, READ_THOUGHTS, thoughtSave, VISIONS, visionFocus, PRESERVE_LIFE, CLERIC_HARNESS, INTERVENTION, automaticIntervention } from "./clericOptions.js";
+import { BALM, ORDER_DEMAND, orderSave, GRAVE_SOUL, GRAVE_EYES, FORGE_BLESSING, FORGE_SAINT, CORONA, DAWN, WAR_PRIEST, MOVE_COPY, DUPLICITY, NATURE_MASTER, CHARM_NATURE, natureSave, READ_THOUGHTS, thoughtSave, VISIONS, visionFocus, PRESERVE_LIFE, CLERIC_HARNESS, INTERVENTION, automaticIntervention } from "./clericOptions.js";
 import { clericSpellStatus } from "./clericSpells.js";
 import { bardSpellStatus } from "./bardSpells.js";
 import { paladinSpellStatus } from "./paladinSpells.js";
@@ -4736,6 +4736,10 @@ function renderClassFeatures() {
         } else if (isGM && feature.id===MAJESTY) {
           appendFeatureControl(classFeatureButton("Comando","Scegli l’ordine nella console.",
             ()=>openPcAttackConsoleOnEntry(item.id,"feature::"+feature.id),"Scegli l’ordine nella console."));
+        } else if (isGM && feature.id===BALM) {
+          appendFeatureControl(classFeatureButton("Muovi e cura","Scegli le cure lungo il percorso in Attacchi.",
+            ()=>openPcAttackConsoleOnEntry(item.id,"feature::"+feature.id),"Scegli i destinatari nella console.",
+            classFeatureResourceRemaining(feature)===0));
         } else if (isGM && feature.id===PRESERVE_LIFE) {
           appendFeatureControl(classFeatureButton("Distribuisci PF","Scegli le cure in Attacchi.",
             ()=>openPcAttackConsoleOnEntry(item.id,"feature::"+feature.id),"Scegli i destinatari nella console.",

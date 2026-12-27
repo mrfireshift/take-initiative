@@ -1,3 +1,5 @@
+import { BALM } from "./clericOptions.js";
+import { balmForm, balmRequest } from "./clericBalm.js";
 import { MANTLE } from "./bardSongs.js";
 import { mantleForm } from "./bardMantle.js";
 import { pcAttackFeatureSpellForm } from "./pcAttackFeatureSpellCore.js";
@@ -290,6 +292,7 @@ export function pcAttackFeatureForm(feature, state = {}, options = {}) {
     return {...form,disabledReason:whisperBladeBlock(options.item,options.turnState) || form.disabledReason || "",
       note:"Solo per un colpo con arma già risolto al tavolo."};
   }
+  if (feature?.id===BALM && options.item) return balmForm(baseFeatureForm(feature,state,options),options);
   if (feature?.id===MANTLE && options.item) return mantleForm(baseFeatureForm(feature,state,options),options);
   if (feature?.id===UNBREAKABLE && options.item && !state.active?.[feature.id]?.length) {
     const form=baseFeatureForm(feature,state,options);
@@ -642,6 +645,7 @@ export function pcAttackFeatureRequest(feature, form, values = {}, { sourceId = 
   // Lot T4b: the console's command for a movement without opportunity attacks; the Mantle's creatures from the map.
   if (form.call === "no-opportunity") {
     const ids = [...new Set((Array.isArray(targetIds) ? targetIds : []).filter(Boolean))];
+    if (feature.id===BALM && form.selection) return balmRequest(form,ids.filter(id=>id!==sourceId),values);
     if (form.selectionTargets && !ids.length) return { error: "Seleziona sulla mappa le creature a cui dare PF temporanei." };
     if (feature.id===MANTLE && form.selection) {
       if (form.selection.length!==ids.length || ids.some(id=>!form.selection.includes(id))) return {error:"Selezione cambiata. Verifica i destinatari."};

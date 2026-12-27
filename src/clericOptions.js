@@ -70,6 +70,7 @@ export const MOVE_COPY=DUPLICITY+"-move";
 export const IMPROVED_DUPLICITY="chierico-dominio-dell-inganno-duplicato-migliorato";
 export const TRICKSTER="chierico-dominio-dell-inganno-benedizione-dell-ingannatore";
 export const TRICKERY_CLOAK="chierico-dominio-dell-inganno-incanalare-divinita-manto-di-ombre";
+export const BALM="chierico-dominio-della-pace-incanalare-divinita-balsamo-della-pace";
 export const PEACE_BOND="chierico-dominio-della-pace-legame-incoraggiante";
 export const EXPANSIVE_BOND="chierico-dominio-della-pace-legame-espansivo";
 export const ORDER_WRATH="chierico-dominio-dell-ordine-ira-dell-ordine";
@@ -169,6 +170,8 @@ export function clericFeature(feature) {
     description:"Quando lanci un incantesimo di almeno 1° livello che ripristina PF a un’altra creatura, recuperi 2 PF più il livello dell’incantesimo."};
   if (feature.id==="chierico-dominio-della-vita-guarigione-suprema") return {...feature,
     description:"Quando tiri dadi per ripristinare PF con un incantesimo, usa il valore massimo di ciascun dado."};
+  if (feature.id===BALM) return {...feature,quickActionEligible:false,
+    description:"Muoviti fino alla tua velocità senza provocare attacchi di opportunità. Puoi curare ogni altra creatura raggiunta entro 1,5 m una volta, per 2d6 + Saggezza PF (minimo 1)."};
   if (feature.id===PRESERVE_LIFE) return {...feature,quickActionEligible:false,
     description:"Distribuisci fino a 5 PF per livello da Chierico entro 9 m. Nessuno può superare metà dei PF massimi. Escludi costrutti e non morti.",
     runtimeSupport:{status:"implemented",adapter:"preserve-life",reason:null},targetMode:"selection",

@@ -5,6 +5,8 @@
 // Guided bonus actions share the turn counter with attacks (monkTurn.js).
 import { classFeatureResourceStatus, getClassFeatureDefinition, getClassFeatureResourcePool, getEnabledClassFeatures } from "./classFeatureCatalog.js";
 import { MANTLE } from "./bardSongs.js";
+import { BALM } from "./clericOptions.js";
+import { balmPlan } from "./clericBalm.js";
 import { mantleBlocker, mantlePlan } from "./bardMantle.js";
 import { HAND } from "./arcaneTrickster.js";
 import { EAGLE_SPIRIT } from "./totemWarrior.js";
@@ -141,8 +143,8 @@ export function planPcTurnActionVia({ featureId = "", kind = "", sourceItem = nu
 const freezeMove = (fields) => Object.freeze({ subject: "self", ...fields });
 const SWIFTSTRIDE_NOTE = "In mutazione, quando una creatura finisce il turno entro 1,5 m da lui: fino a 3 m.";
 export const PC_NO_OPPORTUNITY_FEATURES = Object.freeze({
-  "chierico-dominio-della-pace-incanalare-divinita-balsamo-della-pace": freezeMove({ ownTurn: true,
-    note: "Si muove fino alla sua velocità; chi gli passa entro 1,5 m può recuperare 2d6 + Saggezza PF, da registrare a parte." }),
+  [BALM]: freezeMove({ ownTurn: true,
+    note: "Puoi curare una volta ciascuna altra creatura raggiunta entro 1,5 m." }),
   "stregone-stregoneria-della-tempesta-magia-tempestosa": freezeMove({ ownTurn: true,
     note: "Dopo un incantesimo di 1° livello o superiore: vola fino a 3 m." }),
   "specie-harengon-salto-del-coniglio": freezeMove({ ownTurn: true,
@@ -209,7 +211,7 @@ export function pcNoOpportunityBlocker({ featureId = "", sourceItem = null, turn
 // in the expiry: a reaction comes in someone else's turn), the feature's pool, the reaction it spends. Its causality is
 // a turn action of kind "no-opportunity", read by the console and the Combat Log as the others (with lot T4a's via).
 // "pc-attack": PC_ATTACK_HISTORY_KIND (pcAttackCore.js), written out to keep this module light.
-export function buildPcNoOpportunityMutation({ featureId = "", sourceItem = null, turnState = null, targetItems = [], movingIds = [], distance, attackInstanceId = "" } = {}) {
+export function buildPcNoOpportunityMutation({ featureId = "", sourceItem = null, turnState = null, targetItems = [], movingIds = [], balm = [], distance, attackInstanceId = "" } = {}) {
   if (!attackInstanceId || typeof attackInstanceId !== "string") throw new Error("Identità dell'azione mancante.");
   const blocker = pcNoOpportunityBlocker({ featureId, sourceItem, turnState, targetItems });
   if (blocker) throw new Error(blocker);
@@ -219,8 +221,10 @@ export function buildPcNoOpportunityMutation({ featureId = "", sourceItem = null
   const sourceName = sourceItem.name || sourceItem.id;
   const targets = spec.subject === "selection" ? targetItems.filter((item) => item?.id) : [sourceItem];
   const mantle=featureId===MANTLE ? mantlePlan(sourceItem,turnState,targets,movingIds,distance,attackInstanceId) : null;
+  const healing=featureId===BALM ? balmPlan(sourceItem,turnState,targetItems,balm,attackInstanceId) : null;
   const movers=mantle ? targets.filter(item=>mantle.moving.has(item.id)) : targets;
-  const targetIds=targets.map(item=>item.id);
+  const affected=healing?[...targets,...targetItems]:targets;
+  const targetIds=affected.map(item=>item.id);
   const moverIds = [...new Set(movers.map((item) => item.id))];
   const appliedAt = bossConditionAppliedAt(turnState);
   const turnCreatureId = initiativeTurnCreatureId(turnState) || sourceItem.id;
@@ -239,7 +243,7 @@ export function buildPcNoOpportunityMutation({ featureId = "", sourceItem = null
       movers: movers.map(item=>item.name || item.id), ...(mantle ? {mantle:mantle.detail} : {}), ...(spec.reaction ? { reaction: true } : {}),
       via: { featureId: feature.id, name: feature.name, ...(spent ? { spent } : {}) } },
     ...(appliedAt?.turnKey ? { turn: appliedAt } : {}),
-    targets: targets.map((item) => ({ id: item.id, name: item.name || item.id,
+    targets: affected.map((item) => ({ id: item.id, name: item.name || item.id,
       conditions: moverIds.includes(item.id) ? [{ condition: NO_OPPORTUNITY_PILL, instanceId: instanceIds[item.id] }] : [] })),
   };
   return {
@@ -249,10 +253,10 @@ export function buildPcNoOpportunityMutation({ featureId = "", sourceItem = null
       options: { sourceId: sourceItem.id, sourceName, parentEffectId: "", type: "automatic", manualRemoval: true,
         expiry: { mode: "turn-end", actor: "source", actorId: turnCreatureId, remaining: 1 }, ...(appliedAt ? { appliedAt } : {}) },
     }, { type: "condition:automate", subjectIds: moverIds }] : []), ...costOperations, ...reaction.operations,
-      ...(mantle?.operations || [])],
+      ...(mantle?.operations || []),...(healing?.operations || [])],
     options: {
       commandId: attackInstanceId, correlationId: attackInstanceId, sourceId: sourceItem.id, targetIds,
-      ...mantle?.options,
+      ...mantle?.options,...healing?.options,
       kind: "pc-attack", label, history: { kind: "pc-attack", label, payload: { causality, damageComponents: [] } },
     },
   };
