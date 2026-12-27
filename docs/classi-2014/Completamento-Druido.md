@@ -50,8 +50,9 @@ Il catalogo iniziale comprende 56 voci. Il PHB ne conta 27, otto di classe, quat
 | DR7c | Completato | Critici nella console dei mostri. |
 | DR7d | Completato | Critici con incantesimi al lancio. |
 | DR7d2 | Completato | Incantesimi attivi e attacchi ripetuti. |
-| DR7e | Aperto | Entità Simbiotica, PF temporanei e durata. |
-| DR7f | Aperto | Danni necrotici degli attacchi in mischia. |
+| DR7e | Completato | Entità Simbiotica, PF temporanei e durata. |
+| DR7e2 | Completato | Sostituzione dei PF temporanei precedenti. |
+| DR7f | Completato | Danni necrotici degli attacchi in mischia. |
 | DR7g | Aperto | Alone di Spore. |
 | DR7h | Aperto | Diffusione di Spore. |
 | DR7i | Aperto | Infestazione Fungina. |
@@ -232,3 +233,21 @@ Contro Corpo Fungino il pannello al lancio converte Critico in Colpito sul bersa
 La risoluzione di un attacco singolo, dei colpi ripetuti e del colpo diretto di una zona controlla il bersaglio di ciascun tiro. Un critico incompatibile con Corpo Fungino interrompe l’intera sequenza prima degli effetti del primo colpo. Una Punizione già preparata resta disponibile.
 
 [Prove di risoluzione](../../test/druidFungalCast.test.js) con Arma Spirituale, Lama del Disastro e Punizione Marchiante. Superate 402 prove mirate e le due build. Nel VTT 12 controlli prima e 13 dopo. Con Arma Spirituale la formula torna da 2d8 a 1d8 più modificatore e la conferma di 5 danni porta Alessia da 18 a 13 PF.
+
+## DR7e · Entità Simbiotica
+
+Un’azione e un uso di Forma Selvatica conferiscono 4 PF temporanei per livello da Druido. La condizione identifica questi PF per distinguerli da quelli di un’altra fonte. Il beneficio termina se vengono esauriti o sostituiti, quando il Druido si trasforma o allo scadere dei 100 round. Annulla conserva lo stato precedente alla spesa anche se lo stesso comando rimuove un altro effetto di classe.
+
+[Prove di attivazione, durata e Annulla](../../test/druidSymbiosis.test.js). Superate 673 prove mirate e le due build. Nel VTT 13 controlli prima e 18 dopo. Il Druido 7 / Guerriero 13 riceve 28 PF temporanei e resta a 18 PF.
+
+## DR7e2 · Sostituzione dei PF temporanei
+
+Con PF temporanei già presenti, il comando mostra i due valori e chiede conferma prima di sostituirli. Annullando, o se nel frattempo cambia il turno, si mantengono i PF, l’azione e la risorsa. I punti di una trasformazione che ne impedisce la sostituzione rimangono protetti.
+
+[Prove di sostituzione](../../test/druidSymbiosis.test.js) con valori inferiori, uguali e superiori. Superate 716 prove mirate e le due build. Nel VTT 13 controlli prima e 19 dopo. Alessia passa da 34 a 28 PF temporanei solo alla conferma, senza danni ai PF propri.
+
+## DR7f · Danni necrotici in mischia
+
+Con Entità Simbiotica attiva, nella console Attacchi il DM inserisce il danno necrotico del colpo in mischia, anche senz’armi. Il dado passa da 1d6 a 2d6 sul critico. Sono esclusi gli attacchi a distanza e gli attacchi con incantesimi. La conferma ricontrolla la stessa attivazione prima di applicare le resistenze per tipo.
+
+[Prove di attacco](../../test/druidSymbioticHit.test.js) con annullamento e attivazione scaduta. Nel VTT un Druido 7 / Guerriero 13 infligge 6 taglienti e 5 necrotici. Il bersaglio passa da 18 a 7 PF. Il Druido conserva 28 PF temporanei. Confronto delle due righe di danno su colpo e critico, 16 controlli superati.

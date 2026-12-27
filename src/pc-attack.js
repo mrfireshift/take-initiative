@@ -1,5 +1,6 @@
 import { fungalCriticalGuard, FUNGAL_HIT } from "./druidFungalBody.js";
 import { bondHint } from "./clericPeace.js";
+import { symbioticHit } from "./druidSporeAttack.js";
 import { wrathOnHit } from "./clericWrath.js";
 import { lifeDomain } from "./clericHealing.js";
 import { BLESSED_STRIKES } from "./clericOptions.js";
@@ -722,6 +723,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
   function kenseiRequest() {
     if(!draft)return {};
     return {...(["hit","critical"].includes(draft.outcome) && draft.orderRoll ? {orderRoll:draft.orderRoll} : {}),
+      ...(draft.symbioticRoll ? {symbioticRoll:draft.symbioticRoll} : {}),
       ...(["hit","critical"].includes(draft.outcome) && draft.commandRoll ? {commandRoll:Number(draft.commandRoll)} : {}),
       ...(draft.parryId && draft.monkMode==="attack"?{parryId:draft.parryId}:{}),
       ...(draft.accuracy?{accuracy:true}:{}),
@@ -4592,6 +4594,20 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       }
       return componentRow(null,body,input);
     }),...(attack?.mode?[modeRow(attack)]:[]));
+    const spores=symbioticHit(presentation.item,attack,draft.outcome,presentation.turnState?.round);
+    if (!spores || draft.symbioticRoll?.id!==spores.id || draft.symbioticRoll?.count!==spores.count)
+      draft.symbioticRoll=null;
+    if (spores) {
+      const label=`Entità Simbiotica · ${spores.count}d6 necrotici`;
+      const roll=amountInput(draft.symbioticRoll?.amount || "",label);
+      roll.min=String(spores.count);
+      roll.max=String(6*spores.count);
+      roll.disabled=busy || invalidated;
+      roll.addEventListener("input",()=>{draft.symbioticRoll={...spores,amount:Number(roll.value)};renderState();});
+      const body=node("div","","component-body");
+      body.append(node("span","Entità Simbiotica","component-title"),node("span",spores.count+"d6 necrotici","component-meta"));
+      damage.append(componentRow(null,body,roll));
+    }
     updateDamageMeta();
     updateMagicToggle();
   }

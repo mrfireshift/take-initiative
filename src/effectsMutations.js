@@ -928,12 +928,14 @@ function hpWriteTempHpRecord(itemId, meta, update, tempHp) {
 
 // CAP-TEMP, lotto T3a: the pill that ends when the temporary hit points it gave are gone (Armor of Agathys), as a
 // removal, after a write that leaves none of them.
-function tempHpSourcePillEnding(item, meta, beforeTemp, afterTemp) {
+function tempHpSourcePillEnding(item, meta, beforeTemp, afterTemp, nextSource) {
   const source = String(meta?.tempHpSource || "").trim();
-  if (!source || afterTemp > 0 || !(beforeTemp > 0)) return null;
+  const replaced = afterTemp > 0 && nextSource != null && nextSource !== source;
+  if (!source || (afterTemp > 0 && !replaced) || !(beforeTemp > 0)) return null;
   const pill = getConditionInstances(meta?.conditions || {})
     .find((instance) => instance?.active !== false && String(instance?.id || "") === source
-      && instance?.mechanics?.endsWhenTempHpGone === true);
+      && instance?.mechanics?.endsWhenTempHpGone === true
+      && (!replaced || instance.mechanics.endsWhenTempHpReplaced === true));
   return pill ? { type: "condition:remove-instances", removals: [{ itemId: item.id, instanceId: pill.id }] } : null;
 }
 
@@ -1760,7 +1762,9 @@ function mergeClassFeatureReconciliation(plan, details = []) {
       change.beforeMetadata ||= {};
       change.afterMetadata ||= {};
       change.metadataFields[CLASS_FEATURE_STATE_FIELD] = true;
-      change.beforeMetadata[CLASS_FEATURE_STATE_FIELD] = clone(detail.beforeState);
+      // Reconciliation reads the projected scene. Undo needs the state before any payment in this command.
+      if (!Object.prototype.hasOwnProperty.call(change.beforeMetadata, CLASS_FEATURE_STATE_FIELD))
+        change.beforeMetadata[CLASS_FEATURE_STATE_FIELD] = clone(detail.beforeState);
       change.afterMetadata[CLASS_FEATURE_STATE_FIELD] = clone(detail.afterState);
     }
   }
@@ -2030,7 +2034,7 @@ export async function prepareEffectsMutation(operations = [], {
       const tempHpSourceField = tempHpSource === null ? null : quickHPTempHpSourcePatchField(meta, tempHpSource);
       if (tempHp !== null) {
         tempHpAfterById.set(item.id, tempHp);
-        const ending = boardToken ? null : tempHpSourcePillEnding(item, meta, beforeTempHp, tempHp);
+        const ending = boardToken ? null : tempHpSourcePillEnding(item, meta, beforeTempHp, tempHp, tempHpSource);
         if (ending) hpOperations.push(ending);
       }
       if (tempHpSource !== null) tempHpSourceAfterById.set(item.id, tempHpSource);
@@ -2093,14 +2097,16 @@ export async function prepareEffectsMutation(operations = [], {
     const patchTempHp = !tempHpField || tempHpField.mode === "assert" ? undefined
       : tempHpField.mode === "delete" ? 0 : Number(tempHpField.value);
     let patchWrite = { hp: Number(hpField.value), tempHp: patchTempHp, hpIntent: patch.hpIntent, hpIntents: patch.hpIntents };
-    if (item && checkRageActivity(meta.initiativeCard) && hpWriteDamage(patchWrite,meta)>0) rageDamage.add(item);
+    // An explicit grant can replace a larger pool. Surrendered points aren't damage.
+    const replacement=patch.tempHpSourceId && patch.tempHpSourceId===patch.fields.tempHpSource?.value && patchTempHp>0;
+    if (item && !replacement && checkRageActivity(meta.initiativeCard) && hpWriteDamage(patchWrite,meta)>0) rageDamage.add(item);
     const patchTempHpRecord = item && patchTempHp !== undefined && Number.isFinite(patchTempHp)
       ? hpWriteTempHpRecord(item.id, meta, patchWrite, patchTempHp) : null;
     if (patchTempHpRecord) tempHpRecords.push(patchTempHpRecord);
     // Their source (lotto T3a), as in the hp:set block above: the patch's grant source is patch.tempHpSourceId.
     if (item && patchTempHp !== undefined && Number.isFinite(patchTempHp)) {
       const beforeTempHp = quickHPStateOf(meta).tempHp;
-      const source = quickHPTempHpSourceAfter({ beforeTemp: beforeTempHp, afterTemp: patchTempHp,
+      const source = replacement ? patch.tempHpSourceId : quickHPTempHpSourceAfter({ beforeTemp: beforeTempHp, afterTemp: patchTempHp,
         currentSource: meta.tempHpSource, grantSource: patch.tempHpSourceId });
       const sourceField = source === null || patch.fields.tempHpSource ? null : quickHPTempHpSourcePatchField(meta, source);
       if (sourceField) {
@@ -2109,7 +2115,7 @@ export async function prepareEffectsMutation(operations = [], {
       }
       tempHpAfterById.set(item.id, patchTempHp);
       if (source !== null) tempHpSourceAfterById.set(item.id, source);
-      const ending = spellBoardTokenHpTarget(item) ? null : tempHpSourcePillEnding(item, meta, beforeTempHp, patchTempHp);
+      const ending = spellBoardTokenHpTarget(item) ? null : tempHpSourcePillEnding(item, meta, beforeTempHp, patchTempHp, source);
       if (ending) hpOperations.push(ending);
     }
     // Trasformazioni, lotto W5b: the return of the hp:set block above, on the patch's copy: its HP, its maximum (the

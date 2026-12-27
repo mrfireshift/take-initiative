@@ -327,6 +327,7 @@ test("in the game: the flames wait, more than one, and the nearest one is used",
 
 test("in the game: the symbiosis goes with its temporary hit points, the cube with its feature", async () => {
   fresh("spores");
+  turnOf(["spores","ogre"]);
   await activateClassFeature({ sourceId: "spores", featureId: SYMBIOTIC });
   await until(() => events.length === 1, "the symbiosis");
   assert.ok(meta("spores").tempHp > 0);
@@ -343,7 +344,7 @@ test("in the game: the symbiosis goes with its temporary hit points, the cube wi
   await effects.runEffectsMutation([{ type: "hp:set", updates: [{ itemId: "spores", hp: 40, hpMax: 40, tempHp: 0 }] }], { kind: "hp", label: "colpo", targetIds: ["spores"] });
   await until(() => events.some((event) => event.lifecycleId === instanceId), "the loop goes");
   assert.equal(lasting(scene.items, SYMBIOTIC).length, 0, "and does not come back after a reload");
-  assert.ok(instances("spores").some((entry) => entry.featureId === SYMBIOTIC), "the rule is the table's");
+  assert.ok(!instances("spores").some((entry) => entry.featureId === SYMBIOTIC), "the symbiosis ends with its temporary hit points");
 });
 
 test("in the game: the constellation, the arrow, the balm by hand, the slot in a form, the paths", async () => {

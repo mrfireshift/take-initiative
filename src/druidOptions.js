@@ -3,6 +3,7 @@ export const WILD_COMPANION="druido-compagno-selvatico";
 export const WILD_SHAPE="druido-forma-selvatica";
 export const THOUSAND_FORMS="druido-circolo-della-luna-mille-forme";
 export const NATURAL_RECOVERY="druido-circolo-della-terra-recupero-naturale";
+export const SYMBIOSIS="druido-circolo-delle-spore-entita-simbiotica";
 export const FUNGAL_BODY="druido-circolo-delle-spore-corpo-fungino";
 export const NATURE_WARD="druido-circolo-della-terra-interdizione-della-natura";
 
@@ -77,6 +78,7 @@ export function summerBalmError(card,dice,total) {
 }
 
 export function druidFeature(feature) {
+  if (feature.id===SYMBIOSIS) return {...feature,description:"Con un’azione spendi un uso di Forma Selvatica e ottieni 4 PF temporanei per livello da Druido. Tira due volte il dado di Alone di Spore. Gli attacchi in mischia con arma infliggono 1d6 necrotici aggiuntivi. Dura 10 minuti, finché perdi questi PF temporanei o finché usi di nuovo Forma Selvatica."};
   if (feature.id===FUNGAL_BODY) return {...feature,passiveMechanics:{...feature.passiveMechanics,
     conditionImmunities:["Accecato","Assordato","Spaventato","Avvelenato"]},
     description:"Sei immune alle condizioni Accecato, Assordato, Spaventato e Avvelenato. Se non sei incapacitato, un colpo critico contro di te diventa un colpo normale."};

@@ -17,7 +17,8 @@ import { naturalRecoveryChoices } from "./druidRecovery.js";
 import { hawkSpirit, inSpiritAura } from "./druidSpiritAura.js";
 import { spiritCondition, spiritPoint, spiritGeometry } from "./druidTotem.js";
 import { faithfulTrigger } from "./druidFaithful.js";
-import { FAITHFUL_SUMMONS, MIGHTY_SUMMONER, shepherdSummon, HAWK_SPIRIT, SPIRIT_TOTEM, HIDDEN_PATHS, SUMMER_BALM, summerBalmError, WILD_COMPANION, WILD_SHAPE, wildForm } from "./druidOptions.js";
+import { lockedTemporaryHpPill } from "./transformationHpCore.js";
+import { SYMBIOSIS, FAITHFUL_SUMMONS, MIGHTY_SUMMONER, shepherdSummon, HAWK_SPIRIT, SPIRIT_TOTEM, HIDDEN_PATHS, SUMMER_BALM, summerBalmError, WILD_COMPANION, WILD_SHAPE, wildForm } from "./druidOptions.js";
 import { rageCastingBlock } from "./barbarianRage.js";
 import { wildCastBlock } from "./druidCasting.js";
 import { theftCastingBlock } from "./spellTheft.js";
@@ -3762,6 +3763,7 @@ export async function inspectUndead(sourceId,targetIds) {
 }
 
 export async function activateClassFeature({
+  askReplacement,
   healing = null,
   undead = null,
   majesty = null,
@@ -4366,7 +4368,7 @@ export async function activateClassFeature({
   const wild=wildForm(feature.id);
   const moonBonus=wild && getEnabledClassFeatures(profile).some(f=>f.id===feature.id && f.activation?.primary==="azione_bonus");
   if (moonBonus && astralState(sourceItem).blocked) throw new Error("Non puoi agire mentre sei incapacitato.");
-  if ((wild && !moonBonus) || presence || feature.id===WILD_COMPANION || twilightSanctuary(feature.id) || feature.id===VIGILANT_BLESSING || feature.id===NIGHT_EYES || feature.id===PEACE_BOND || feature.id===CORONA || feature.id===DAWN || feature.id===DUPLICITY || feature.id===TRICKSTER || feature.id===TRICKERY_CLOAK || feature.id===ORDER_DEMAND || feature.id===CHARM_NATURE || feature.id===READ_THOUGHTS || feature.id===PRESERVE_LIFE || feature.id===INTERVENTION || feature.id===SPEECH || feature.id===CREATE_ITEM || feature.id===ANIMATE_ITEM || (feature.id===WHISPER_MANTLE && !captureShadow) || feature.id===SHADOW_LORE || feature.id===COUNTERCHARM || (feature.id===GAZE && renewInstanceId) || feature.id===CONQUERING || feature.id===CONQUEROR || feature.id===ANGEL || feature.id===ABJURE || feature.id===ELDER || feature.id===VINES || feature.id===NIMBUS || turnsCreatures(feature.id) || feature.id===WATCHERS_WILL || feature.id===SACRED_WEAPON || feature.id===GRAVE_PATH || feature.id===GRAVE_EYES || feature.id===DIVINE_SENSE || feature.id===TIRELESS || feature.id===HUNTER_SENSE || feature.id===PORTAL || feature.id===PRIMEVAL || feature.id===AWARENESS || feature.id===BOLSTER || feature.id===EYE || feature.id===PANACHE || feature.id===PSYCHIC_WHISPERS || feature.id===VEIL) {
+  if ((wild && !moonBonus) || presence || feature.id===SYMBIOSIS || feature.id===WILD_COMPANION || twilightSanctuary(feature.id) || feature.id===VIGILANT_BLESSING || feature.id===NIGHT_EYES || feature.id===PEACE_BOND || feature.id===CORONA || feature.id===DAWN || feature.id===DUPLICITY || feature.id===TRICKSTER || feature.id===TRICKERY_CLOAK || feature.id===ORDER_DEMAND || feature.id===CHARM_NATURE || feature.id===READ_THOUGHTS || feature.id===PRESERVE_LIFE || feature.id===INTERVENTION || feature.id===SPEECH || feature.id===CREATE_ITEM || feature.id===ANIMATE_ITEM || (feature.id===WHISPER_MANTLE && !captureShadow) || feature.id===SHADOW_LORE || feature.id===COUNTERCHARM || (feature.id===GAZE && renewInstanceId) || feature.id===CONQUERING || feature.id===CONQUEROR || feature.id===ANGEL || feature.id===ABJURE || feature.id===ELDER || feature.id===VINES || feature.id===NIMBUS || turnsCreatures(feature.id) || feature.id===WATCHERS_WILL || feature.id===SACRED_WEAPON || feature.id===GRAVE_PATH || feature.id===GRAVE_EYES || feature.id===DIVINE_SENSE || feature.id===TIRELESS || feature.id===HUNTER_SENSE || feature.id===PORTAL || feature.id===PRIMEVAL || feature.id===AWARENESS || feature.id===BOLSTER || feature.id===EYE || feature.id===PANACHE || feature.id===PSYCHIC_WHISPERS || feature.id===VEIL) {
     if (astralState(sourceItem).blocked && !presence) throw new Error("Non puoi agire mentre sei incapacitato.");
     const next=classActionTurn(sourceItem,turnState.state,feature.id);
     if (next) {
@@ -4543,6 +4545,11 @@ export async function activateClassFeature({
     if (!second.ok) throw classFeatureError(second.reason,second.poolId);
     activation.state = second.state;
     additions.push(...classFeatureConditionInstancesForActivation(visage,second.instance,sourceItem.name,profile.characterBuild));
+  }
+  const symbiosis=feature.id===SYMBIOSIS && additions.find(c=>c.effectId===SYMBIOSIS && c.targetId===sourceId);
+  if (feature.id===SYMBIOSIS) {
+    if (!symbiosis) throw new Error("Entità Simbiotica non disponibile.");
+    symbiosis.mechanics={...symbiosis.mechanics,endsWhenTempHpGone:true,endsWhenTempHpReplaced:true};
   }
   const instancesByTarget = {};
   for (const instance of additions) {
@@ -4788,7 +4795,10 @@ export async function activateClassFeature({
     const meta = item?.metadata?.[META_KEY] || {};
     const hp = Number(meta.hp);
     const hpMax = Number(meta.hpMax);
-    if (!Number.isFinite(hp) || !Number.isFinite(hpMax) || hpMax <= 0) continue;
+    if (!Number.isFinite(hp) || !Number.isFinite(hpMax) || hpMax <= 0) {
+      if (symbiosis) throw new Error("Imposta prima i PF del Druido.");
+      continue;
+    }
     const change = calculateQuickHPChange({
       mode: QUICK_HP_MODES.TEMP,
       value: application.amount,
@@ -4796,13 +4806,22 @@ export async function activateClassFeature({
       hpMax,
       tempHp: meta.tempHp,
     });
-    if (!change.changed) continue;
+    if (symbiosis && change.tempHp>0) {
+      if (lockedTemporaryHpPill(meta)) throw new Error("I PF temporanei della trasformazione non si possono sostituire.");
+      const accepted=await askGame(OBR,{actorId:sourceId,current:()=>isCurrentSceneEpoch(originEpoch),
+        title:"Entità Simbiotica",subject:`PF temporanei ${change.tempHp} → ${change.requested}`,
+        action:"Sostituisci e attiva",ask:askReplacement});
+      if (!accepted) throw new Error("Attivazione annullata.");
+    }
+    if (!symbiosis && !change.changed) continue;
     gainedIds.push(application.targetId);
     // CAP-TEMP: the temporary hit points in their own field (quickHpCore.js).
-    const tempHpField = quickHPTempHpPatchField(meta, change.afterTempHp, metadataFieldExpectation(meta, "tempHp"));
+    const tempHpField = quickHPTempHpPatchField(meta, symbiosis ? change.requested : change.afterTempHp, metadataFieldExpectation(meta, "tempHp"));
     metadataPatches.push({
       id: application.targetId,
+      ...(symbiosis ? {tempHpSourceId:symbiosis.id} : {}),
       fields: {
+        ...(symbiosis ? {tempHpSource:{value:symbiosis.id,expected:metadataFieldExpectation(meta,"tempHpSource")}} : {}),
         hp: {
           mode: "set",
           value: change.afterHP,
@@ -4819,6 +4838,12 @@ export async function activateClassFeature({
   const activationOperations = Object.keys(instancesByTarget).length
     ? [{ type: "condition:add-instances", instancesByTarget }]
     : [];
+  if (wild || symbiosis) {
+    const removals=conditionInstancesForMeta(sourceItem.metadata[META_KEY])
+      .filter(c=>c.active!==false && c.effectId===SYMBIOSIS && c.sourceId===sourceId)
+      .map(c=>({itemId:sourceId,instanceId:c.id}));
+    if (removals.length) activationOperations.unshift({type:"condition:remove-instances",removals});
+  }
   if (feature.id===READ_THOUGHTS) {
     const {creatureKey}=await import("./redemptionEmissary.js");
     const target=currentById.get(resolvedTargetIds[0]);
