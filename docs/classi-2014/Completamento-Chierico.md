@@ -100,7 +100,7 @@ Suddividere i lotti in parti verificabili quando una meccanica coinvolge più fl
 | CH9i | Completato | Ordine. Attacchi dei mostri, singoli e di gruppo. |
 | CH9i2 | Completato | Ordine. Attacchi nel pannello di lancio. |
 | CH9i3 | Completato | Ordine. Attacchi di incantesimi attivi e applicazioni preparate. |
-| CH10 | Aperto | Audit trasversale dei domini, opzioni, importazione, riposi e dubbi residui. |
+| CH10 | Completato | Audit trasversale dei domini, opzioni, importazione, riposi e dubbi residui. |
 
 CH0 nel VTT confronta Vita 6, Crepuscolo 17/Paladino 3 e Ladro 11/Mago 9. L’audit per fonte parte da 31 voci dei supplementi ancora da classificare. Le classificazioni PHB preesistenti saranno riesaminate durante i lotti.
 
@@ -447,3 +447,9 @@ Dopo la conferma di un attacco con incantesimo, solo per il colpo idoneo, il pan
 Per un attacco risolto da un incantesimo attivo o preparato si chiede il tiro al primo colpo idoneo. In caso di critico si usano quattro dadi. I colpi successivi della Lama del Disastro sulla stessa creatura non ripetono il beneficio. La spesa può coincidere con Verso la Tomba e Annulla ripristina gli effetti e i PF.
 
 [Incantesimi attivi e Punizione Marchiante](../../test/clericPath.test.js), suite e build delle due versioni. Il primo giro nel VTT ha rivelato che mancava il collegamento alla domanda del tiro fisico. Corretto e riprovato con Arma Spirituale da 5 e 7 psichici, da 18 a 6 PF.
+
+## CH10 · Verifica finale dei dodici domini
+
+L’audit su 240 profili di classe copre gli 82 privilegi e opzioni. Al PHB corrispondono 47 voci, a Xanathar 12, a Tasha 19 di dominio e quattro opzioni. Per 68 voci il plugin interviene nelle meccaniche, per quattro conserva la scelta e per dieci assiste il tavolo. La variante privata del Santuario resta separata. Il controllo PHB ha verificato 4.297 casi senza anomalie. I venti casi in più controllano la concessione di Luce.
+
+[Verifiche di copertura, importazione e cambio di dominio](../../test/clericCompletion.test.js) con [classificazione per l’audit](../../src/clericCoverage.js). Provate le due build, il Chierico della Pace di 20° e il multiclasse Crepuscolo e Warlock nel VTT. Dal confronto visivo sono emerse nove descrizioni mancanti in assenza del pacchetto privato. Ora il testo di riserva lascia la precedenza a quello importato.

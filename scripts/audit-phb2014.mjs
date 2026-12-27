@@ -7,6 +7,7 @@ const C = await load('classFeatureCatalog'), D = await load('classFeatureDescrip
 const {spellPreparationLimit} = await load('spellPreparationCore')
 const K = await load('classFeatureCore')
 const {phbCoverage} = await load('phbCoverage')
+const {clericCoverage} = await load('clericCoverage')
 const { spellSlotMaximums } = await load('spellSlotCore')
 const { subclassGrantedSpells, subclassSuggestedSpells } = await load('subclassSpellsCatalog')
 const { derivedCharacterStats } = await load('characterDerivedStatsCore')
@@ -57,7 +58,10 @@ for(const sub of db.sottoclassi)for(let l=1;l<=20;l++){
   }
   const limits={paladino:[3,5,9,13,17],chierico:[1,3,5,7,9],warlock:[1,3,5,7,9]}[sub.classe_id]
   if(limits){
-    const granted=subclassGrantedSpells(p).length, suggestions=subclassSuggestedSpells(p).length
+    const entries=subclassGrantedSpells(p), suggestions=subclassSuggestedSpells(p).length
+    const light=sub.id==='chierico-dominio-della-luce'
+    if(light)check('trucchetto di dominio',loc,entries.filter(g=>g.spellId==='light').length,1)
+    const granted=light ? entries.filter(g=>g.spellId!=='light').length : entries.length
     const n=2*limits.filter(x=>x<=l).length
     check('liste',loc,[granted,suggestions],sub.classe_id==='warlock'?[0,n]:[n,0])
     if(l===20)lists[sub.id]=granted+suggestions
@@ -92,7 +96,7 @@ const rows=ph.map(f=>{
   check('livello',id,f.minimumLevel,min)
   check('abilitazione',id,C.getEnabledClassFeatures(p).some(o=>o.id===id),true)
   if(min>1)check('precedente',id,C.classFeatureAvailableForBuild(f,profile(f.classId,min-1,f.subclassId).characterBuild),false)
-  const {kind,notes,files}=phbCoverage(f)
+  const {kind,notes,files}=f.classId==='chierico'?clericCoverage(f):phbCoverage(f)
   const adapter=C.classFeatureRuntimeSupport(f).adapter
   const cost=K.classFeatureResourceEntries(null,[f],pools,p.characterBuild,p.abilityModifiers)
   return {id,classe:cl.nome,nome:f.name,sub:sub?.nome||'Classe base',liv:min,livelli:s.livelli||[min],pag:f.page,voce:s.parent_id?'Opzione':'Privilegio',

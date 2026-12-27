@@ -106,7 +106,22 @@ export function natureSave(card) {
 export const VISIONS="chierico-dominio-della-conoscenza-visioni-del-passato";
 export const visionFocus=concentration=>Object.values(concentration || {}).map(row=>row.instanceId || row.spellId || row.name).sort().join("|");
 export const PRESERVE_LIFE="chierico-dominio-della-vita-incanalare-divinita-preservare-vita";
+// Short fallbacks only. classFeatureDescription gives precedence to the imported text.
+const domainNotes=new Map([
+  ["chierico-dominio-della-forgia-competenze-bonus","Ottieni competenza nelle armature pesanti e negli strumenti da fabbro."],
+  ["chierico-dominio-dell-ordine-competenze-bonus","Ottieni competenza nelle armature pesanti e in Intimidire o Persuasione, a tua scelta."],
+  ["chierico-dominio-del-crepuscolo-competenze-bonus","Ottieni competenza nelle armature pesanti e nelle armi da guerra."],
+  ["chierico-dominio-della-pace-strumento-di-pace","Scegli una competenza tra Intuizione, Intrattenere e Persuasione."],
+]);
+for (const [domain,type] of [["della-forgia","da fuoco"],["dell-ordine","psichici"],["del-crepuscolo","radiosi"]])
+  domainNotes.set("chierico-dominio-"+domain+"-colpo-divino",
+    "Una volta nel tuo turno, quando colpisci con un’arma, puoi infliggere 1d8 danni "+type+" extra. Dal 14° livello da Chierico i danni extra sono 2d8.");
+for (const domain of ["della-pace","della-tomba"])
+  domainNotes.set("chierico-dominio-"+domain+"-incantesimi-potenti",
+    "Aggiungi il tuo modificatore di Saggezza ai danni dei trucchetti da Chierico.");
+
 export function clericFeature(feature) {
+  if (domainNotes.has(feature.id)) return {...feature,description:feature.description || domainNotes.get(feature.id)};
   if (feature.id===PROTECTIVE_BOND) return {...feature,description:"Quando un partecipante sta per subire danni, un altro entro 9 m può usare la reazione per teletrasportarsi in uno spazio libero entro 1,5 m da lui e subire i danni al suo posto."};
   if (feature.id===EXPANSIVE_BOND) return {...feature,description:"I benefici tra partecipanti funzionano entro 18 m. Chi prende i danni al posto di un altro tramite Legame Protettivo ha resistenza a quei danni."};
   if (feature.id===PEACE_BOND) {
