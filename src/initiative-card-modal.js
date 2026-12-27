@@ -164,7 +164,7 @@ import { rangerSpellStatus, revisedSpellChange } from "./rangerSpells.js";
 import { forgeOptions } from "./clericForge.js";
 import { soulSpent } from "./clericStrikes.js";
 import { NIGHT_STEPS, BALM, ORDER_DEMAND, orderSave, GRAVE_SOUL, GRAVE_EYES, FORGE_BLESSING, FORGE_SAINT, CORONA, DAWN, WAR_PRIEST, MOVE_COPY, DUPLICITY, NATURE_MASTER, CHARM_NATURE, natureSave, READ_THOUGHTS, thoughtSave, VISIONS, visionFocus, PRESERVE_LIFE, CLERIC_HARNESS, INTERVENTION, automaticIntervention } from "./clericOptions.js";
-import { THOUSAND_FORMS, wildForm } from "./druidOptions.js";
+import { NATURAL_RECOVERY, THOUSAND_FORMS, wildForm } from "./druidOptions.js";
 import { druidSpellStatus } from "./druidSpells.js";
 import { clericSpellStatus } from "./clericSpells.js";
 import { bardSpellStatus } from "./bardSpells.js";
@@ -295,6 +295,7 @@ import {
   purifyClassFeatureSpell,
   restoreWildMagicTidesOfChaos,
   resetClassFeatureResources,
+  chooseNaturalRecovery,
   shortRestClassFeatureResources,
   keepGraveSoul, showClassFeatureVisual,
   placeClassFeatureVisual,
@@ -1426,7 +1427,10 @@ async function takeRest(shortRest, statusId, meditated) {
   status.textContent = "Aggiornamento…";
   status.dataset.tone = "";
   try {
-    await (shortRest ? shortRestClassFeatureResources : resetClassFeatureResources)(item.id, { meditated, longRest:!shortRest });
+    const sourceId=item.id;
+    const choices=shortRest ? await chooseNaturalRecovery([sourceId],()=>sceneLifecycle.isCurrent(sceneOperation) && item?.id===sourceId) : {};
+    if (!choices) { status.textContent=""; return; }
+    await (shortRest ? shortRestClassFeatureResources : resetClassFeatureResources)(sourceId, { meditated, longRest:!shortRest, naturalRecovery:choices[sourceId] });
     if (!sceneLifecycle.isCurrent(sceneOperation)) throw new Error("Scena cambiata: riapri la scheda.");
     await refreshClassFeatureItem();
     if (!sceneLifecycle.isCurrent(sceneOperation)) throw new Error("Scena cambiata: riapri la scheda.");
@@ -5140,7 +5144,7 @@ function renderClassFeatures() {
                   summonDraft=null;},"Compagno evocato."));
             }
           } else if (adapter === "resource-only") {
-            appendFeatureControl(buildResourceOnlyControls(feature));
+            if (feature.id!==NATURAL_RECOVERY) appendFeatureControl(buildResourceOnlyControls(feature));
           } else if (transformationTemplateOf(feature) && runtimeSupport.ready) {
             appendFeatureControl(buildTransformationConsoleControl(feature));
           } else {

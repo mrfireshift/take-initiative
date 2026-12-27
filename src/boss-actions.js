@@ -40,6 +40,7 @@ import { bossSeamDrawingIds,bossSeamPortalSpecs,bossSeamChainPortalSpecs,BOSS_SE
 import "./popoverDrag.js";
 import { BOSS_ACTIONS_CONSOLE_CHANNEL } from "./bossActionsLauncher.js";
 import { MIRROR_IMAGE_DESTROY_ACTION_ID, mirrorImageNotice, mirrorImageShortNotice, mirrorImageState } from "./mirrorImageCore.js";
+import { natureSanctuaryAttempt } from "./attackReactionsCore.js";
 import { renderAttackReactions } from "./attackReactionsView.js";
 import { createReactionPrompt, reactionPromptEffectText, reactionVisualTargetIds } from "./reactionPromptView.js";
 import { offerGloryCounter } from "./gloriousDefense.js";
@@ -1107,7 +1108,28 @@ export function bootBossActions(documentRef=document, overrides={}) {
       target,attacker:presentation?.item || null,turnState:turnState,items:[...targets,...(presentation?.item?[presentation.item]:[])],
       attack:{roll:draft.kind==="attack-damage",melee:mode==="melee",outcome:outcomeChoice(),
         damageTypes:bossActionDamageComponents(draft.action).map(component=>component.type)},
-    },{busy:busy || reactionsBusy,retaliate:retaliateOnBoss,cast:castTargetReaction,majesty:resolveMajesty,compact:true});
+    },{busy:busy || reactionsBusy,retaliate:retaliateOnBoss,cast:castTargetReaction,majesty:resolveMajesty,natureSanctuary:resolveNatureSanctuary,compact:true});
+  }
+  async function resolveNatureSanctuary(row,success) {
+    const group=attackGroup();
+    if(reactionsBusy || busy || row.attackerId!==presentation?.item?.id ||
+      (group ? !draft.targetIds.includes(row.targetId) : row.targetId!==draft?.targetId)) return;
+    if (!success) {
+      draft.outcome="miss";draft.critical=false;lockDraft();persistDraft();renderTargetBox();renderDecisions();
+      setStatus("TS fallito. Cambia bersaglio o registra il mancato.");
+      return;
+    }
+    reactionsBusy=true;
+    if(group)renderGroupTargets();else renderBossTargetReactions();
+    try {
+      const {recordNatureSanctuary}=await import("./attackReactionsRuntime.js");
+      setStatus(await recordNatureSanctuary(row),"ok");
+    } catch(error) {setStatus(String(error?.message || error),"error");}
+    finally {
+      reactionsBusy=false;
+      if(attackGroup())renderGroupTargets();else renderBossTargetReactions();
+      scheduleRefresh();
+    }
   }
   async function resolveMajesty(row,success) {
     if(reactionsBusy || busy || row.attackerId!==presentation?.item?.id || row.bardId!==draft?.targetId) return;
@@ -1940,6 +1962,19 @@ export function bootBossActions(documentRef=document, overrides={}) {
         if(!chips){chips=node("span","","defense-chips");chips.dataset.defensesFor=id;}
         const badge=node("small",SHIELD_MASTER_SAVE_NOTE,"save-advantage-badge");badge.title=SHIELD_MASTER_SAVE_TITLE;
         chips.appendChild(badge);
+      }
+      const sanctuary=attackGroup() && natureSanctuaryAttempt(presentation?.item,item,turnState);
+      if (sanctuary) {
+        if(!chips){chips=node("span","","defense-chips");chips.dataset.defensesFor=id;}
+        chips.appendChild(node("small",sanctuary.short,"save-advantage-badge"));
+        const passed=button("TS superato","defense-chip");
+        passed.title=sanctuary.text;
+        passed.disabled=busy || reactionsBusy;
+        passed.addEventListener("click",event=>{
+          event.stopPropagation();
+          if(attackGroup() && draft.targetIds.includes(id))void resolveNatureSanctuary(sanctuary,true);
+        });
+        chips.appendChild(passed);
       }
       row.appendChild(name);
       if(chips)row.appendChild(chips);

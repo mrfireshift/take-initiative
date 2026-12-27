@@ -21,7 +21,7 @@ Confrontare il catalogo con PHB 2014, Xanathar e Tasha distinguendo opzioni, ver
 | Paladino | [P0–P10](Completamento-Paladino.md) conclusi. Sette giuramenti, 62 voci, 70 concessioni di incantesimi e 140 profili verificati. |
 | Bardo | [BD0–BD10](Completamento-Bardo.md) conclusi. Sette collegi, 49 voci e 140 profili verificati. |
 | Chierico | [CH0–CH10](Completamento-Chierico.md) conclusi. Dodici domini, 82 voci e 240 profili verificati. Variante privata del Santuario verificata a parte. |
-| Druido | [DR0–DR3b](Completamento-Druido.md) conclusi. Verificati classe, Compagno Selvatico, trasformazioni e Luna. Prossimo lotto DR4, Terra. |
+| Druido | [DR0–DR4d](Completamento-Druido.md) conclusi. Verificati classe, Compagno Selvatico, trasformazioni, Luna e Terra. Prossimo lotto DR5, Sogni. |
 | Stregone | Verificare conversioni di slot e varianti di Metamagia al lancio. |
 | Mago | Verificare libro, scuole, Portento e Recupero Arcano. |
 
@@ -67,6 +67,8 @@ Le righe indicano da dove partire. Per ciascuna classe estendere il controllo a 
 - **Paladino, Aura di Conquista** · La distanza è nota, la copertura totale può dipendere da ostacoli dichiarati al tavolo. Fra applicare sempre i danni e chiedere la conferma sul turno interessato, si raccomanda la conferma con importo proposto. Evita i danni attraverso la copertura. Il GM deve verificare anche la velocità se la mappa non rappresenta una barriera.
 
 - **Paladino, P6** · Al cambio di battaglia il tracker usa lo svuotamento dell’iniziativa. Verificare i casi in cui il GM conserva lo stesso ordine. Ripetere a fine revisione i controlli sui testi privati quando l’archivio torna disponibile.
+
+- **Druido, DR4d** · Rifugio della Natura protegge dalle richieste di un nuovo TS per 24 ore di gioco dopo un successo. Il tempo fra le scene è ignoto. Fra contare round, usare un riposo e far rimuovere l’immunità dal GM raccomando la rimozione manuale come per Presenza Intimidatoria. Evita una scadenza anticipata dopo un riposo ma occorre ricordare la rimozione per ripristinare il TS.
 
 - **Paladino, P9g** · La scena non identifica il piano natale né il tempo di viaggio fuori combattimento. Si potrebbe rimuovere la pedina o far scadere l’immunità contando round. Raccomando di segnare l’esilio e l’immunità sul bersaglio, lasciando al GM lo spostamento e la rimozione alla scadenza delle 24 ore. Evita cancellazioni e riordini e conserva Annulla. Il GM deve togliere la protezione quando scade.
 

@@ -6,6 +6,8 @@ import { emissaryExclusions } from "./redemptionEmissary.js";
 import { panacheBreaks, panachePairs } from "./roguePanache.js";
 import { presencePairs } from "./berserker.js";
 import { hasPurity, wardSource } from "./paladinWard.js";
+import { revisedCreatureType } from "./rangerRevised.js";
+import { hasNatureWard } from "./druidOptions.js";
 import { ENMITY } from "./paladinVengeance.js";
 import { forgeEnding } from "./clericForge.js";
 import { SACRED_WEAPON } from "./sacredWeapon.js";
@@ -838,7 +840,8 @@ function normalizedSceneItem(item) {
     // The species' and class features' condition immunities (a yuan-ti, a monk of 10th level: never poisoned): read only, by
     // the immunity check.
     ...(hasPurity(meta.initiativeCard) ? {purity:true} : {}),
-    ...(wardSource(meta) ? {wardSource:true} : {}),
+    ...(wardSource(meta) ? {wardSource:true,wardSourceType:revisedCreatureType(item)} : {}),
+    ...(hasNatureWard(meta.initiativeCard) ? {natureWard:true} : {}),
     ...(diseaseImmune(meta.initiativeCard) ? {diseaseImmune:true} : {}),
     ...(creatureConditionImmunities(meta.initiativeCard).length
       ? { conditionImmunities: creatureConditionImmunities(meta.initiativeCard) } : {}),

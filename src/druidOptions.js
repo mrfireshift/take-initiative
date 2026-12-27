@@ -2,7 +2,55 @@ export const EXTRA_DRUID="druido-incantesimi-aggiuntivi";
 export const WILD_COMPANION="druido-compagno-selvatico";
 export const WILD_SHAPE="druido-forma-selvatica";
 export const THOUSAND_FORMS="druido-circolo-della-luna-mille-forme";
+export const NATURAL_RECOVERY="druido-circolo-della-terra-recupero-naturale";
+export const NATURE_WARD="druido-circolo-della-terra-interdizione-della-natura";
+
+export function hasNatureWard(card) {
+  return Array.isArray(card?.characterBuild) && card.characterBuild.some(c=>c?.classId==="druido" &&
+    c.subclassId==="druido-circolo-della-terra" && c.level>=10) &&
+    (!card.classFeaturesConfigured || card.enabledClassFeatureIds?.includes(NATURE_WARD)===true);
+}
+
+export const natureWardSource=type=>type==="elemental" || type==="fey";
+export function natureWardBlocks(sourceType,condition) {
+  return natureWardSource(sourceType) &&
+    ["affascinato","spaventato"].includes(String(condition||"").trim().toLowerCase());
+}
+
+// The secondary conditions of these spells last only while the target is charmed or frightened.
+const wardDependents=new Map([
+  ["hypnotic-pattern","Incapacitato"],["modify-memory","Incapacitato"],
+  ["fear","Paura: deve fuggire"],["phb2014-corona-di-follia","Azione: attacco imposto"],
+]);
+export function natureWardResolution(resolution,sourceType,wardedIds) {
+  if (!wardedIds.size || !natureWardSource(sourceType)) return resolution;
+  const blocked=new Set();
+  for (const app of resolution.conditionApplications || []) {
+    if (!natureWardBlocks(sourceType,app.conditionName)) continue;
+    for (const id of app.targetIds) if (wardedIds.has(id)) blocked.add(id);
+  }
+  if (!blocked.size) return resolution;
+  const dependent=wardDependents.get(resolution.spellId);
+  const conditionApplications=resolution.conditionApplications.flatMap(app=>{
+    if (!natureWardBlocks(sourceType,app.conditionName) && (!dependent || app.conditionName!==dependent)) return [app];
+    const targetIds=app.targetIds.filter(id=>!blocked.has(id));
+    return targetIds.length ? [{...app,targetIds}] : [];
+  });
+  const retained=new Set(conditionApplications.flatMap(app=>app.targetIds));
+  return {...resolution,conditionApplications,
+    spellTargetIds:resolution.spellTargetIds.filter(id=>!blocked.has(id) || retained.has(id))};
+}
+
+export const NATURE_SANCTUARY="druido-circolo-della-terra-rifugio-della-natura";
 export function druidFeature(feature) {
+  if (feature.id===NATURE_SANCTUARY) return {...feature,
+    description:"Una bestia o un vegetale che ti attacca deve superare un TS Saggezza contro la tua CD degli incantesimi. Se fallisce cambia bersaglio o manca. Se riesce è immune a questo privilegio per 24 ore."};
+  if (feature.id===NATURE_WARD) return {...feature,passiveMechanics:{...feature.passiveMechanics,diseaseImmunity:true},
+    description:"Sei immune a veleno e malattie. Elementali e folletti non possono affascinarti né spaventarti."};
+  if (feature.id==="druido-circolo-della-terra-andatura-sul-territorio") return {...feature,
+    description:"Ignori il terreno difficile non magico e attraversi le piante non magiche senza rallentamenti né danni. Hai vantaggio ai TS contro le piante che ostacolano il movimento per magia."};
+  if (feature.id===NATURAL_RECOVERY) return {...feature,quickActionEligible:false,missingForExecution:[],
+    description:"Durante un riposo breve puoi recuperare slot fino al 5° livello, per un totale di livelli pari al massimo a metà del livello da Druido arrotondata per eccesso. Un uso per riposo lungo."};
   if (feature.id!==THOUSAND_FORMS) return feature;
   return {...feature,innateSpell:{spellId:"alter-self",slotLevel:2,self:true,ability:"wis"},
     activation:{primary:"azione"},quickActionEligible:true,trackingMode:"instant",automationLevel:"assistita",

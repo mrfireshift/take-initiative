@@ -12,7 +12,7 @@ function element(documentRef, tag, text = "", className = "") {
 // box: the container; context: attackTargetReactions' input; handlers: retaliate(row, amount), cast(offer);
 // buttonClass: the console's own small button; compact: the datum that counts on one line, the whole rule in its tooltip.
 export function renderAttackReactions(box, context = {}, {
-  busy = false, retaliate = null, cast = null, majesty = null, buttonClass = "mini-button", documentRef = globalThis.document, compact = false,
+  busy = false, retaliate = null, cast = null, majesty = null, natureSanctuary = null, buttonClass = "mini-button", documentRef = globalThis.document, compact = false,
 } = {}) {
   if (!box) return;
   const model = attackTargetReactions(context);
@@ -27,14 +27,15 @@ export function renderAttackReactions(box, context = {}, {
   };
   const rows = [];
   if (model.sanctuary) rows.push(note(model.sanctuary));
-  if (model.majesty && !(model.majesty.blocked && context.majestyInPreview)) {
-    const row=model.majesty, line=element(documentRef,"div","","attack-reaction");
+  for (const [row,resolve] of [[model.majesty,majesty],[model.natureSanctuary,natureSanctuary]]) {
+    if (!row || (row.blocked && context.majestyInPreview)) continue;
+    const line=element(documentRef,"div","","attack-reaction");
     line.append(note(row));
-    if (row.key && majesty) for (const [label,success] of [["Fallito",false],["Superato",true]]) {
+    if (resolve && (row.key || row===model.natureSanctuary)) for (const [label,success] of [["Fallito",false],["Superato",true]]) {
       const button=element(documentRef,"button",label,buttonClass);
       button.type="button";
       button.disabled=busy;
-      button.addEventListener("click",()=>void majesty(row,success));
+      button.addEventListener("click",()=>void resolve(row,success));
       line.append(button);
     }
     rows.push(line);

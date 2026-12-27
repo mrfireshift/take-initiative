@@ -230,6 +230,8 @@ import {
 import { buildTerminationResumeOperation } from "./spellTerminationGatewayCore.js";
 import { withSpellCastCost } from "./spellCastRecordCore.js";
 
+import { hasNatureWard, natureWardResolution } from "./druidOptions.js";
+import { revisedCreatureType } from "./rangerRevised.js";
 const META_KEY = `${ID}/meta`;
 const SPELLS_KEY = `${ID}/spells`;
 const CONCENTRATION_KEY = `${ID}/concentration`;
@@ -1979,6 +1981,10 @@ async function buildPlan(command, runtime) {
   // The counter of an area spell without a zone (Melf's Minute Meteors) needs a pill to live on: the caster's.
   if (!trigger && casterId && casterHoldsAreaCounter({ spell, command, mobileAura, boardToken })) {
     resolved.persistence = { ...(resolved.persistence || {}), owner: "caster" };
+  }
+  if (caster && resolved.conditionApplications?.length) {
+    const warded=new Set(liveItems.filter(item=>hasNatureWard(item.metadata?.[META_KEY]?.initiativeCard)).map(item=>item.id));
+    if (warded.size) resolved=natureWardResolution(resolved,revisedCreatureType(caster),warded);
   }
   const effectSubjectIds = uniqueIds([
     ...resolved.spellTargetIds,

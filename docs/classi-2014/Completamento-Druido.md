@@ -29,7 +29,10 @@ Il catalogo iniziale comprende 56 voci. Il PHB ne conta 27, otto di classe, quat
 | DR2d | Completato | Ritorno per perdita di sensi o morte con PF residui. |
 | DR3a | Completato | Luna, cura in forma e slot. |
 | DR3b | Completato | Luna, Mille Forme. |
-| DR4 | Aperto | Terra. |
+| DR4a | Completato | Terra, Recupero Naturale. |
+| DR4b | Completato | Terra, Andatura sul Territorio. |
+| DR4c | Completato | Terra, Interdizione della Natura. |
+| DR4d | Completato | Terra, Rifugio della Natura. |
 | DR5 | Aperto | Sogni. |
 | DR6 | Aperto | Pastore. |
 | DR7 | Aperto | Spore. |
@@ -80,3 +83,27 @@ Il selettore degli slot distingue quelli normali da quelli del Patto anche a par
 Dal 14° livello della Luna la scheda e la console aprono Alterare Se Stesso su chi lo lancia. Il pannello identifica la capacità del Druido e mantiene le scelte dell’incantesimo. Il lancio ricontrolla circolo e livello, senza consumare slot del Druido o del Patto né aggiungere una voce al libro. In Forma Selvatica valgono i limiti di Incantesimi Bestiali.
 
 [Prove di Mille Forme](../../test/druidMoon.test.js). Nel VTT un Druido 14 e Warlock 6 ha applicato Adattamento acquatico senza spendere slot. La capacità resta assente con tredici livelli nella Luna e sul personaggio senza Druido.
+
+## DR4a · Terra e Recupero Naturale
+
+Dal 2° livello del Circolo della Terra, il riposo breve della scheda e quello di gruppo offrono solo combinazioni di slot già spesi, fino al 5° livello e per un totale massimo di metà del livello da Druido arrotondata per eccesso. La scelta iniziale conserva l’uso. Annulla interrompe il riposo prima delle scritture. La conferma ricontrolla disponibilità e livello, ripristina gli slot scelti e consuma l’uso insieme alle altre operazioni del riposo. Gli slot del Patto seguono il loro recupero ordinario.
+
+[Prove di Recupero Naturale](../../test/druidRecovery.test.js). Un solo Annulla per PF, slot e uso del gruppo. Nel VTT verificati entrambi i punti di accesso, la rinuncia e il lancio del riposo da scheda per un Druido 5, Warlock 3 e Mago 12. Sei combinazioni valide, recuperati un 1° e un 2° più entrambi gli slot del Patto, nessuna nuova proposta prima del riposo lungo.
+
+## DR4b · Andatura sul Territorio
+
+Il Circolo della Terra dal 6° livello usa la regola del Ranger per il costo del terreno difficile non magico. Restano attivi il terreno magico e i vincoli come Trattenuto. Il pannello segnala il vantaggio al TS per Intralciare, Colpo Intrappolante e Rampicante Afferrante. La presenza di spine e altri ostacoli vegetali privi di un effetto sulla mappa si valuta al tavolo.
+
+[Prove di movimento e tiri salvezza](../../test/druidStride.test.js). Prima della modifica entrambe le prove fallivano. Nel VTT il vantaggio compare sulla riga del solo Druido con sei livelli nella Terra, anche con quattordici livelli da Mago. Rimane assente per il Druido di 5° e per il personaggio senza Druido.
+
+## DR4c · Interdizione della Natura
+
+Dal 10° della Terra al veleno e ad Avvelenato si aggiungono le malattie identificate e la protezione contro charme e paura da folletti ed elementali. Si legge il tipo della fonte, inclusa la trasformazione attiva. Un tipo sconosciuto o ancora da scegliere resta al tavolo. Il pannello segnala la protezione per gli incantesimi pertinenti. La risoluzione evita anche gli effetti che dipendono da charme e paura e la registrazione di un incantesimo senza più effetti sul Druido. Gli altri bersagli e gli effetti indipendenti restano invariati.
+
+[Prove di immunità](../../test/druidWard.test.js) con origini miste, livelli di classe e multiclasse, malattie, Trama Ipnotica, Paura, Modificare Memoria e Corona di Follia. Nel VTT, a parità di tiro fallito contro Charme su persone da un folletto, lo slot è stato speso e il Druido non ha conservato né Affascinato né un incantesimo attivo.
+
+## DR4d · Rifugio della Natura
+
+Dal 14° della Terra le console del personaggio e del mostro segnalano il TS Saggezza prima dell’attacco di una bestia o di un vegetale. Usano la CD del Druido calcolata con Saggezza e la competenza del personaggio. Se manca il tipo della creatura si verifica al tavolo. Fallito imposta un mancato modificabile nella bozza, lasciando possibile il cambio del bersaglio. Negli attacchi multipli si registra il mancato direttamente sulla riga. Superato concede all’attaccante l’immunità contro quel solo Druido. Una volta trascorse 24 ore di gioco il GM la rimuove come per Presenza Intimidatoria.
+
+[Prove di Rifugio](../../test/druidSanctuary.test.js) con più Druidi, soglia di livello, Annulla, cambio di turno, tipo e CD. Nel VTT verificati entrambi gli esiti con una bestia nella console del personaggio e la riga del solo Druido fra i due bersagli di un vegetale nella console del mostro.

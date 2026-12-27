@@ -2,7 +2,7 @@ import { wardBlocks } from "./paladinWard.js";
 import { ANIMATE_ITEM, DANCING_DODGE } from "./bardOptions.js";
 import { UNBREAKABLE } from "./bardSongs.js";
 import { STORM } from "./runeKnight.js";
-import { wildForm } from "./druidOptions.js";
+import { natureWardBlocks, wildForm } from "./druidOptions.js";
 import { astralForm } from "./monkOptions.js";
 import {
   conditionKey,
@@ -105,6 +105,7 @@ function magicalConditionApplication(options = {}) {
 
 function conditionBlockedByImmunity(state, conditionName, options = {}, states) {
   if (wardBlocks(state.purity,state.conditions,states?.get(options.sourceId)?.wardSource,conditionName)) return true;
+  if (state.natureWard && natureWardBlocks(states?.get(options.sourceId)?.wardSourceType,conditionName)) return true;
   if (state.diseaseImmune && isDiseaseInstance(options)) return true;
   const name = conditionKey(conditionName);
   if (!name) return false;
@@ -142,6 +143,8 @@ function normalizeState(item) {
     conditions: Array.isArray(item?.conditions) ? clone(item.conditions) : [],
     ...(item?.purity ? {purity:true} : {}),
     ...(item?.wardSource ? {wardSource:true} : {}),
+    ...(item?.wardSourceType ? {wardSourceType:item.wardSourceType} : {}),
+    ...(item?.natureWard ? {natureWard:true} : {}),
     ...(item?.diseaseImmune ? { diseaseImmune:true } : {}),
     ...(Array.isArray(item?.conditionImmunities) && item.conditionImmunities.length
       ? { conditionImmunities: clone(item.conditionImmunities) } : {}),

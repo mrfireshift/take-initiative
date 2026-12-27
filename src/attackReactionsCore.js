@@ -1,3 +1,7 @@
+import { NATURE_SANCTUARY } from "./druidOptions.js";
+import { getEnabledClassFeatures } from "./classFeatureCatalog.js";
+import { revisedCreatureType } from "./rangerRevised.js";
+import { currentInitiativeTurnKey } from "./turnBoundaryCore.js";
 import { majestyAttempt } from "./bardPresence.js";
 import { ID } from "./constants.js";
 import { wildCastBlock } from "./druidCasting.js";
@@ -36,6 +40,19 @@ function activePills(item) {
   const value = metaOf(item).conditions;
   const instances = Array.isArray(value) ? value : Array.isArray(value?.instances) ? value.instances : [];
   return instances.filter((instance) => instance && instance.active !== false);
+}
+
+export function natureSanctuaryAttempt(attacker,target,turnState) {
+  if (!attacker?.id || !target?.id || attacker.id===target.id) return null;
+  const card=metaOf(target).initiativeCard;
+  if (!card?.characterBuild?.some(c=>c?.classId==="druido" && c.subclassId==="druido-circolo-della-terra" && c.level>=14)
+    || !getEnabledClassFeatures(card).some(f=>f.id===NATURE_SANCTUARY)
+    || !["beast","plant"].includes(revisedCreatureType(attacker))
+    || activePills(attacker).some(c=>c.effectId===NATURE_SANCTUARY && c.sourceId===target.id)) return null;
+  const dc=abilitySaveDC(card,"wis");
+  const short="Rifugio · TS Saggezza"+(dc?" CD "+dc:"");
+  return {attackerId:attacker.id,targetId:target.id,key:currentInitiativeTurnKey(turnState),short,
+    text:short+". Se fallisce cambia bersaglio o manca. Se supera il tiro è immune per 24 ore contro questo Druido."};
 }
 
 // A damage type by its key or its Italian label ("freddo": cold).
@@ -144,5 +161,6 @@ export function attackTargetReactions({ target = null, attacker = null, attack =
     }
   }
   const majesty=attack.roll ? majestyAttempt(attacker,target,turnState) : null;
-  return { sanctuary, retaliations, offers, ...(majesty?{majesty}:{}) };
+  const natureSanctuary=attack.roll ? natureSanctuaryAttempt(attacker,target,turnState) : null;
+  return { sanctuary, retaliations, offers, ...(majesty?{majesty}:{}), ...(natureSanctuary?{natureSanctuary}:{}) };
 }

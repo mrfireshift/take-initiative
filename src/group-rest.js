@@ -4,7 +4,7 @@ import { createSceneLifecycleAdapter } from "./sceneLifecycle.js";
 import { subscribeSceneItemChanges } from "./sceneItemEvents.js";
 import { groupRestBenefits, groupRestFeatNotes, groupRestMemberSummary, groupRestMembers } from "./groupRestCore.js";
 import { monkSummary } from "./monkCore.js";
-import { takeGroupRest } from "./classFeatureRuntime.js";
+import { chooseNaturalRecovery, takeGroupRest } from "./classFeatureRuntime.js";
 import { getEffectsMutationSceneContext } from "./effectsMutations.js";
 import { getInitiativeCard, initiativeCardBaseExhaustion, saveInitiativeCard } from "./initiativeCards.js";
 import { syncHPBatchToMemory } from "./hpMemory.js";
@@ -155,8 +155,11 @@ async function rest(longRest) {
   setStatus("");
   render();
   try {
+    const sourceIds=[...chosen];
+    const naturalRecovery=longRest ? {} : await chooseNaturalRecovery(sourceIds,()=>lifecycle.isCurrent(operation));
+    if (!naturalRecovery) return;
     const outcome = await takeGroupRest({
-      sourceIds: [...chosen],
+      sourceIds, naturalRecovery,
       meditatedIds: [...meditated],
       longRest,
       recovered: longRest ? {} : Object.fromEntries(recovered),

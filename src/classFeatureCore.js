@@ -111,6 +111,10 @@ export function classFeatureParentFeatureId(feature) {
   );
 }
 
+export function isLandStride(feature) {
+  return feature?.id==="ranger-andatura-sul-territorio" || feature?.id==="druido-circolo-della-terra-andatura-sul-territorio";
+}
+
 export function classFeaturePassiveMovementMechanics(feature, profile = null, enabled = []) {
   if (feature?.id===ALACRITY) return alacritySpeed;
   if (feature?.id === "barbaro-cammino-dell-araldo-della-tempesta-anima-tempestosa"
@@ -122,7 +126,7 @@ export function classFeaturePassiveMovementMechanics(feature, profile = null, en
   }
   if (feature?.id === "ranger-revised-esploratore-nato")
     return {ignoreDifficultTerrain:true,label:"Esploratore Nato"};
-  if (feature?.id === "ranger-andatura-sul-territorio")
+  if (isLandStride(feature))
     return {ignoreNaturalDifficultTerrain:true,label:"Andatura sul Territorio"};
   if (feature?.id === "ladro-esploratore-mobilita-superiore")
     return {addMeters:3,appliesTo:["walk","swim","climb"],label:"Mobilità Superiore (+3 m)"};

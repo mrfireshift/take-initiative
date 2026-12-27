@@ -31,8 +31,9 @@ export function askValue({ title, subject = "", action, danger = false, field = 
     add(dialog, "p", subject).id = "ti-question-subject";
     dialog.setAttribute("aria-describedby", "ti-question-subject");
   }
-  const input = field && add(add(dialog, "label", field.label), "input");
+  const input = field && add(add(dialog, "label", field.label), field.options ? "select" : "input");
   if (input) {
+    for (const option of field.options || []) add(input, "option", option.label).value = option.value;
     input.autocomplete = "off";
     input.value = field.value ?? "";
     if (field.limit) input.maxLength = field.limit;
@@ -98,7 +99,7 @@ export function askValue({ title, subject = "", action, danger = false, field = 
     window.addEventListener("pagehide", dismissQuestion);
     dialog.showModal();
     (input || cancel || accept).focus({ preventScroll: true });
-    input?.select();
+    input?.select?.();
   });
 }
 

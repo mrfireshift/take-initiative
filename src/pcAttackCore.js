@@ -33,7 +33,8 @@ import { PLANAR, PREY, HORIZON, SLAYER, distantMode, planarBond, markedDamage, p
 import { DREAD, STALKER, dreadMode, dreadDamage } from "./rangerGloom.js";
 import { hunterModes, multiKey, volleyPoint } from "./rangerMultiattack.js";
 import { hunterDefenseOperations } from "./rangerHunterDefense.js";
-import { revisedWeaponBonus } from "./rangerRevised.js";
+import { hasNatureWard, natureWardBlocks } from "./druidOptions.js";
+import { revisedCreatureType, revisedWeaponBonus } from "./rangerRevised.js";
 import { slayerPlan } from "./rangerSlayer.js";
 import { duelistError, spendDuelist, strokeError, spendStroke } from "./rogueLuck.js";
 import { elusive, ELUSIVE_NOTE } from "./rogueDefenses.js";
@@ -172,6 +173,7 @@ export function pcAttackTargetSaveBonus(item, ability) {
 // and class features (a monk of 10th level is never poisoned), as the effects engine reads them.
 export function pcAttackTargetConditionImmune(item, condition, sourceItem=null) {
   const meta=item?.metadata?.[META_KEY];
+  if (sourceItem && hasNatureWard(meta?.initiativeCard) && natureWardBlocks(revisedCreatureType(sourceItem),condition)) return true;
   if (sourceItem && wardBlocks(hasPurity(meta?.initiativeCard),meta?.conditions,wardSource(sourceItem.metadata?.[META_KEY]),condition)) return true;
   const card = item?.metadata?.[META_KEY]?.initiativeCard;
   const monster = card?.[MONSTER_PROFILE_FIELD]?.conditionImmunities;

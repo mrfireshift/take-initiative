@@ -27,6 +27,7 @@ import { getSpellAttackResolution } from "./spellAttackResolutionCore.js";
 import { GRAVE_VULNERABILITY, mergeDamageDefenses, SPELL_DAMAGE_RESISTANCE, evasionFactor, RESISTANCE_VULNERABILITY, withResistanceBypass } from "./damageDefensesCore.js";
 import { PREY_NOTE } from "./rangerSlayerDefense.js";
 import { explorerHint, greaterSaveHint } from "./rangerRevised.js";
+import { natureWardSource } from "./druidOptions.js";
 import { fearSpellHint, beguilingSpellHint, countercharmSpellHint } from "./rangerHunterDefense.js";
 import { deceitNote } from "./rogueOptions.js";
 import { AMBUSH_NOTE } from "./arcaneTrickster.js";
@@ -348,6 +349,7 @@ function normalizeTargetCandidates(
       ...(candidate?.steelWill ? {steelWill:true} : {}),
       ...(candidate?.beguiling ? {beguiling:true} : {}),
       ...(candidate?.countercharm ? {countercharm:true} : {}),
+      ...(candidate?.natureWard ? {natureWard:true} : {}),
       ...(candidate?.landStride ? {landStride:true} : {}),
       ...(candidate?.soulOfDeceit ? {soulOfDeceit:true} : {}),
       ...(candidate?.ambushSources?.length ? { ambushSources:candidate.ambushSources } : {}),
@@ -1425,6 +1427,8 @@ export function buildUnifiedPanelViewModel({
         && countercharmSpellHint(contract?.spell?.id)?[countercharmSpellHint(contract.spell.id)]:[]),
       ...(candidate.beguiling && beguilingSpellHint(contract?.spell?.id)?[beguilingSpellHint(contract.spell.id)]:[]),
       ...(candidate.steelWill && fearSpellHint(contract?.spell?.id)?[fearSpellHint(contract.spell.id)]:[]),
+      ...(candidate.natureWard && natureWardSource(casterCandidate?.uaType) && beguilingSpellHint(contract?.spell?.id)
+        ? ["Interdizione della Natura · immune a charme e paura da questa fonte."] : []),
       ...(candidate.landStride && ["entangle","phb2014-colpo-intrappolante","phb2014-rampicante-afferrante"].includes(contract?.spell?.id)
         ? ["Andatura sul Territorio · vantaggio al TS contro piante magiche che ostacolano il movimento."] : []),
       ...(corona?[corona]:[]),

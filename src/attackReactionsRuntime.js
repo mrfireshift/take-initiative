@@ -2,6 +2,8 @@
 // damage on the attacker is a command of its own, with its History entry and the usual post-damage projections;
 // Shield is cast as the spellbook casts it (slot and reaction in its command); the other reactions open the spell
 // panel ready for them.
+import { NATURE_SANCTUARY } from "./druidOptions.js";
+import { natureSanctuaryAttempt } from "./attackReactionsCore.js";
 import { majestyAttempt, majestySaveOperation } from "./bardPresence.js";
 import { bossConditionAppliedAt } from "./bossActionExecutionCore.js";
 import { announceImpacts } from "./consoleImpacts.js";
@@ -18,6 +20,29 @@ const snapshot = (meta, field) => (Object.hasOwn(meta || {}, field) ? { present:
 const newId = () => `attack-reaction:${globalThis.crypto?.randomUUID?.() || `${Date.now().toString(36)}:${Math.random().toString(36).slice(2)}`}`;
 
 // The damage the attacker takes, after its own defense against the type: { ok, damage, message }.
+export async function recordNatureSanctuary(row) {
+  const sceneEpoch=currentSceneEpoch();
+  const ids=[row.attackerId,row.targetId];
+  const [items,metadata,{runEffectsMutation,requireAppliedEffectsMutation}]=await Promise.all([
+    OBR.scene.items.getItems(ids),OBR.scene.getMetadata(),import("./effectsMutations.js")]);
+  const turn=metadata?.[ID+"/state"];
+  const [actor,druid]=ids.map(id=>items.find(i=>i.id===id));
+  const live=natureSanctuaryAttempt(actor,druid,turn);
+  if (!live || live.key!==row.key || live.short!==row.short || !isCurrentSceneEpoch(sceneEpoch))
+    throw new Error("Turno o Rifugio della Natura cambiati. Ricontrolla il bersaglio.");
+  const operation={type:"condition:add",targetIds:[actor.id],conditionName:"Immunità a Rifugio della Natura",
+    options:{type:"automatic",effectId:NATURE_SANCTUARY,sourceId:druid.id,sourceName:druid.name,
+      expiry:{mode:"manual"},manualRemoval:true,effectDetail:"TS superato. Immunità contro "+(druid.name || "il Druido")+" per 24 ore di gioco."}};
+  requireAppliedEffectsMutation(await runEffectsMutation([operation],{
+    sceneEpoch,kind:"class-feature",sourceId:druid.id,targetIds:[actor.id],label:"Rifugio della Natura · TS superato",
+    ...(row.key?{sceneMetadataPreconditions:["round","current","order"].map(field=>({key:ID+"/state",field,value:turn[field]}))}:{}),
+    metadataPatches:[actor,druid].map(item=>({id:item.id,fields:Object.fromEntries(
+      (item===actor?["conditions","initiativeCard","creatureType","creatureTypeName","creatureTypeLabel"]:["initiativeCard"])
+        .map(field=>[field,{mode:"assert",expected:snapshot(item.metadata[META_KEY],field)}]))})),
+  }));
+  return "TS superato. Immunità per 24 ore contro "+(druid.name || "il Druido")+".";
+}
+
 export async function recordMajestySave(row,success) {
   const sceneEpoch=currentSceneEpoch();
   const ids=[row.attackerId,row.bardId];

@@ -4001,7 +4001,21 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       target,attacker:presentation?.item || null,turnState:presentation?.turnState,majestyInPreview:true,items:[...(presentation?.targets || []),...(presentation?.item?[presentation.item]:[])],
       attack:{roll:pcAttackOutcomesFor(resolved()).includes("hit"),melee:resolved()?.range==="melee",outcome:draft?.outcome || "",
         damageTypes:(attack?.components || []).map(component=>component.type)},
-    },{busy:busy || reactionsBusy,retaliate:retaliateOnAttacker,cast:castTargetReaction,majesty:resolveMajesty,compact:true});
+    },{busy:busy || reactionsBusy,retaliate:retaliateOnAttacker,cast:castTargetReaction,majesty:resolveMajesty,natureSanctuary:resolveNatureSanctuary,compact:true});
+  }
+  async function resolveNatureSanctuary(row,success) {
+    if(reactionsBusy || busy || row.attackerId!==presentation?.item?.id || row.targetId!==draft?.targetId) return;
+    if (!success) {
+      outcomes.querySelector('[data-outcome="miss"]')?.click();
+      setStatus("TS fallito. Cambia bersaglio o registra il mancato.");
+      return;
+    }
+    reactionsBusy=true;renderTargetReactions();
+    try {
+      const {recordNatureSanctuary}=await import("./attackReactionsRuntime.js");
+      setStatus(await recordNatureSanctuary(row),"ok");
+    } catch(error) {setStatus(String(error?.message || error),"error");}
+    finally {reactionsBusy=false;renderTargetReactions();scheduleRefresh();}
   }
   async function resolveMajesty(row,success) {
     if(reactionsBusy || busy || row.attackerId!==presentation?.item?.id || row.bardId!==draft?.targetId) return;
