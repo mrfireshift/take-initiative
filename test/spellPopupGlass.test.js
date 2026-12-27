@@ -287,7 +287,7 @@ test("the wall: a row per layer, and the fixed row says what is missing, then wh
   assert.match(activeController, /Manca l'esito di \$\{layersCount\(missingOutcomes\)\}/);
   assert.match(activeController, /Manca il danno di \$\{layersCount\(missingDamage\)\}/);
   assert.match(activeController, /prismaticWallTraversalPlan\(\{/);
-  assert.match(activeController, /spellDamagePartAfterDefense\(part, defenses, ignored\)/);
+  assert.match(activeController, /spellSeriesAfterDefense\(plan\.damageContributions,\s*defenses,\s*ignored,\s*wardState\(item\)\?\.current\)/);
   assert.match(pages.active, /\.prismatic-wall-layers \{[^}]*overflow: auto/);
 });
 

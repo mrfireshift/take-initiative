@@ -163,6 +163,14 @@ Per [Spruzzo Prismatico](https://www.dndbeyond.com/spells/2214-prismatic-spray) 
 
 Superati 1.625 controlli mirati ed entrambe le build. Nel VTT 11 controlli sull’anteprima prima e 11 dopo. La riga del bersaglio indica la riserva consumata e i PF previsti soltanto quando interviene l’Interdizione.
 
+## MG4b9 · Muro Prismatico
+
+L’attraversamento del [Muro Prismatico](https://www.dndbeyond.com/spells/2215-prismatic-wall) considera in ordine solo gli strati ancora presenti. Dopo il tiro salvezza di ciascuno strato, la protezione assorbe prima delle difese del Mago. Il consumo della riserva si registra insieme a PF, condizioni e attraversamento. Se il DM corregge il tiro di uno strato, il totale e le resistenze successive si aggiornano senza spostare il cursore.
+
+[Prove di assorbimento completo e parziale](../../test/prismaticWallWorkflow.test.js). Con gli strati rosso e blu, due tiri riusciti, danni 11 e 15, 8 PF di protezione e resistenza al freddo, il Mago perde 2 PF. Portando il primo tiro da 11 a 15 il freddo che supera l’Interdizione passa da 4 a 6 e la perdita sale a 3 PF.
+
+Superati 1.362 controlli mirati ed entrambe le build. Nel VTT 9 verifiche prima e 17 dopo. Ripristinato il tiro da 11 e confermato l’attraversamento, il bersaglio scende da 18 a 16 PF con la riserva a zero. Un solo Annulla restituisce entrambi i valori.
+
 ## Piano
 
 | Lotto | Consegna e criterio di verifica |
@@ -171,7 +179,7 @@ Superati 1.625 controlli mirati ed entrambe le build. Nel VTT 11 controlli sull�
 | MG1 | Recupero Arcano verificato nella scheda e nel riposo di gruppo. Il contatore non si spende dalla console Attacchi. |
 | MG2 | Libro e rituali verificati in MG2a, Formule per Trucchetti in MG2b, Maestria e Incantesimi Personali in MG2c, compresi multiclasse, reazioni e riposi. |
 | MG3 | Portento, Portento Superiore e Terzo Occhio verificati in MG3a. Divinazione Esperta verificata in MG3b. |
-| MG4 | Abiurazione Migliorata verificata in MG4a. Creazione, ricarica e riposo verificati in MG4b. Assorbimento nella console Effetti verificato in MG4b2. Attacchi singoli e aree della console Attacchi verificati in MG4b3. Console Boss verificata in MG4b4. Dardo Incantato verificato in MG4b5. Danni ordinari del pannello verificati in MG4b6. Colpo ed esplosione verificati in MG4b7. Spruzzo Prismatico verificato in MG4b8. Restano Muro Prismatico, i danni trasferiti, gli effetti successivi, Interdizione Proiettata e Resistenza agli Incantesimi. Provare assorbimento, eccedenza, alleato, concentrazione e annullamento senza alterare la sincronizzazione dei PF. |
+| MG4 | Abiurazione Migliorata verificata in MG4a. Creazione, ricarica e riposo verificati in MG4b. Assorbimento nella console Effetti verificato in MG4b2. Attacchi singoli e aree della console Attacchi verificati in MG4b3. Console Boss verificata in MG4b4. Dardo Incantato verificato in MG4b5. Danni ordinari del pannello verificati in MG4b6. Colpo ed esplosione verificati in MG4b7. Spruzzo Prismatico verificato in MG4b8. Muro Prismatico verificato in MG4b9. Restano le altre azioni degli incantesimi attivi, i danni trasferiti, gli effetti successivi, Interdizione Proiettata e Resistenza agli Incantesimi. Provare assorbimento, eccedenza, alleato, concentrazione e annullamento senza alterare la sincronizzazione dei PF. |
 | MG5 | Invocazione ed Evocazione. Verificare aree con alleati, danni ripetuti, spostamenti ed evocati. |
 | MG6 | Ammaliamento e Illusione. Verificare bersagli, reazioni e conclusione degli stati. |
 | MG7 | Negromanzia e Trasmutazione. Verificare limiti per turno, creature e portatore della pietra. |

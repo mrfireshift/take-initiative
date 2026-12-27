@@ -785,6 +785,29 @@ test("active traversal: una transazione semantica, danni separati, marker e Undo
   assert.equal(options.sideEffects[0].type, "spell-active-resolution:validate");
 });
 
+test("MG4b9 · il muro consuma una sola Interdizione nell’ordine degli strati rimasti",async()=>{
+  for (const [current,hp,after,amounts] of [[8,16,0,[0,2]],[15,18,3,[0,0]]]) {
+    const context=resetScene({remainingLayers:["red","blue"],targetHp:18});
+    const meta=sceneItems.get("target").metadata[META_KEY];
+    meta.initiativeCard={characterBuild:[{classId:"mago",subclassId:"mago-scuola-di-abiurazione",level:9}],
+      abilityModifiers:{int:4},damageDefenses:{resistances:["cold"]}};
+    meta.classFeatureState={resources:{"mago-interdizione-arcana-pf":{current,maximum:22}}};
+    await executeSpellActiveResolution({payload:activePayload("prismatic-wall-traversal",context),targetIds:["target"],
+      layerOutcomes:{red:"passed",blue:"passed"},layerDamage:{red:11,blue:15},traversalId:"through",
+      sceneEpoch:7,isCurrent:()=>true});
+    assert.equal(mutationCalls.length,1);
+    const [{operations,options}]=mutationCalls;
+    const ward=operations.filter(op=>op.type==="class-feature:adjust-resource");
+    assert.deepEqual(ward.map(op=>[op.sourceId,op.expectedWard,op.adjustment.current]),[["target",current,after]]);
+    const update=options.metadataPatches.find(p=>p.id==="target");
+    assert.equal(update?.fields.hp.value ?? 18,hp);
+    const parts=options.history.payload.prismaticWall.damageContributions;
+    assert.deepEqual(parts.map(p=>p.amount),amounts);
+    assert.deepEqual(parts.map(p=>p.roll),[11,15]);
+    assert.deepEqual(parts.map(p=>p.wardAbsorbed),[5,current===8?3:7]);
+  }
+});
+
 test("active traversal: la difesa del bersaglio conta strato per strato, sui PF e nella cronologia", async () => {
   const traverse = async (options = {}) => {
     resetScene();

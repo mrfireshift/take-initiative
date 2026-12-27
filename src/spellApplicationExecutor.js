@@ -1,3 +1,4 @@
+import { wardState, wardAdjustment } from "./wizardWard.js";
 import { emissaryReturn } from "./emissaryDamage.js";
 import OBR from "@owlbear-rodeo/sdk";
 import { ID } from "./constants.js";
@@ -52,7 +53,7 @@ import {
   spellDamageAfterDefense,
   spellDamageDefenseApplied,
   spellDamageDefenseRows,
-  spellDamagePartAfterDefense,
+  spellSeriesAfterDefense,
   spellDamagePartsDefenses,
   spellPanelDamageTypes,
 } from "./spellDamageDefenseCore.js";
@@ -1897,11 +1898,10 @@ export async function executeSpellActiveResolution({
       // Each layer with its own type and save, after the creature's defense. A copy: the plan is frozen, and the commit's
       // validation reads it as it is.
       const wallDefenses = await casterDefenseOptions();
-      const damageContributions = (targetPlan?.damageContributions || []).map((contribution) => spellDamagePartAfterDefense(
-        contribution,
-        magicalDamageDefensesForItem(byId.get(contribution.targetId), `${ID}/meta`, wallDefenses),
-        ignoredDefenses?.[contribution.targetId],
-      ));
+      const ward=wardState(target);
+      const {contributions:damageContributions,absorbed}=spellSeriesAfterDefense(targetPlan?.damageContributions || [],
+        magicalDamageDefensesForItem(target,`${ID}/meta`,wallDefenses),ignoredDefenses?.[targetId],ward?.current);
+      if (absorbed) operations.push(wardAdjustment(target,ward,ward.current-absorbed,"absorb"));
       const currentHpById = new Map();
       for (const contribution of damageContributions) {
         const item = byId.get(contribution.targetId);
@@ -2012,6 +2012,7 @@ export async function executeSpellActiveResolution({
           ? { ...entry, damage: damageContributions.find((part) => part.layerId === entry.layerId) || entry.damage }
           : entry))),
         damageContributions: cloneValue(damageContributions),
+        ...(absorbed ? {wardAbsorbed:absorbed} : {}),
       };
     }
     if (isLayerManagement || !traversalExempt) {

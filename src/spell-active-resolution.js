@@ -1,3 +1,4 @@
+import { wardState } from "./wizardWard.js";
 import { rollMetamagicControl } from "./metamagicControl.js";
 import { fungalCriticalGuard, FUNGAL_HIT } from "./druidFungalBody.js";
 import { counterButton, counterTarget } from "./rangerCounter.js";
@@ -96,7 +97,7 @@ import {
   spellDamageDefenseRows,
   spellDamageDefenseText,
   spellDamageDefenseTitle,
-  spellDamagePartAfterDefense,
+  spellSeriesAfterDefense,
   spellPanelDamageTypes,
 } from "./spellDamageDefenseCore.js";
 
@@ -2245,7 +2246,7 @@ function prismaticWallTraversalReady(state) {
   });
 }
 
-function updatePrismaticWallApplyState(state = prismaticWallLiveState()) {
+function updatePrismaticWallApplyState(state = prismaticWallLiveState(),preview=null) {
   const ready = isPrismaticWallTraversal()
     ? prismaticWallTraversalReady(state)
     : !!prismaticWallLayerId;
@@ -2263,6 +2264,7 @@ function updatePrismaticWallApplyState(state = prismaticWallLiveState()) {
     return;
   }
   const layersCount = (count) => `${count} ${count === 1 ? "strato" : "strati"}`;
+  const damage=preview ?? prismaticWallTraversalDamage(state);
   const missingOutcomes = state.remainingLayers.filter((layerId) => !prismaticLayerOutcomes.has(layerId)).length;
   const missingDamage = state.remainingLayers.filter((layerId) => {
     const outcome = prismaticLayerOutcomes.get(layerId);
@@ -2273,7 +2275,8 @@ function updatePrismaticWallApplyState(state = prismaticWallLiveState()) {
     missingOutcomes ? `Manca l'esito di ${layersCount(missingOutcomes)}.`
       : missingDamage ? `Manca il danno di ${layersCount(missingDamage)}.` : "",
     "Danni",
-    prismaticWallTraversalDamage(state),
+    damage.amount,
+    damage.absorbed ? [["Interdizione",-damage.absorbed]] : [],
   );
 }
 
@@ -2297,10 +2300,8 @@ function prismaticWallTraversalDamage(state) {
   });
   const defenses = magicalDamageDefensesForItem(item, META_KEY, casterDefenseOptions());
   const ignored = [...(ignoredDefenses.get(selectedPrismaticTarget) || [])];
-  return plan.damageContributions.reduce(
-    (sum, part) => sum + (Number(spellDamagePartAfterDefense(part, defenses, ignored)?.amount) || 0),
-    0,
-  );
+  const {contributions,absorbed}=spellSeriesAfterDefense(plan.damageContributions,defenses,ignored,wardState(item)?.current);
+  return {contributions,absorbed,amount:contributions.reduce((sum,c)=>sum+c.amount,0)};
 }
 
 function renderPrismaticWall() {
@@ -2340,6 +2341,8 @@ function renderPrismaticWall() {
     detail.hidden = true;
     layerWrap.replaceChildren();
     // One row per layer, as the creatures of an area: its name and its damage, its outcome, its number.
+    const refreshers=[];
+    const preview=prismaticWallTraversalDamage(state);
     for (const layerId of exempt ? [] : state.remainingLayers) {
       const layer = prismaticWallLayerById(layerId);
       if (!layer) continue;
@@ -2384,16 +2387,19 @@ function renderPrismaticWall() {
         damageInput.disabled = busy || !selectedPrismaticTarget || prismaticLayerOutcomes.get(layerId) === "immune";
         const defenseBox = document.createElement("div");
         defenseBox.className = "damage-defenses";
-        const refreshDefenseChips = () => {
-          const chips = prismaticLayerDefenseChips(layer, layerId);
+        const refreshDefenseChips = damage => {
+          const chips = prismaticLayerDefenseChips(layer, layerId, damage);
           defenseBox.replaceChildren(...chips);
           defenseBox.hidden = chips.length === 0;
         };
-        refreshDefenseChips();
+        refreshers.push(refreshDefenseChips);
+        refreshDefenseChips(preview);
         damageInput.addEventListener("input", (event) => {
           prismaticLayerDamage.set(layerId, event.target.value);
-          updatePrismaticWallApplyState(state);
-          refreshDefenseChips();
+          // Earlier layers can change the protection left for every later layer.
+          const damage=prismaticWallTraversalDamage(state);
+          updatePrismaticWallApplyState(state,damage);
+          for (const refresh of refreshers) refresh(damage);
         });
         row.append(damageInput, defenseBox);
       } else {
@@ -2703,7 +2709,7 @@ function renderDamageDefenseChips() {
 }
 
 // A layer of Prismatic Wall has its own type and its own save: the chip sits in its row, beside its number.
-function prismaticLayerDefenseChips(layer, layerId) {
+function prismaticLayerDefenseChips(layer, layerId, damage) {
   const item = sceneItems.find((entry) => entry?.id === selectedPrismaticTarget);
   const outcome = prismaticLayerOutcomes.get(layerId);
   if (!item || !layer?.damage || outcome === "immune") return [];
@@ -2715,8 +2721,9 @@ function prismaticLayerDefenseChips(layer, layerId) {
     defenses: magicalDamageDefensesForItem(item, META_KEY, casterDefenseOptions()),
     ignoredTypes: [...(ignoredDefenses.get(item.id) || [])],
   }).map((row) => {
-    const before = Math.floor(roll * factor);
-    const numbers = { before, after: row.ignored ? before : spellDamageAfterDefense(roll, factor === 1 ? "full" : "half", row.defense) };
+    const part=damage.contributions.find(c=>c.layerId===layerId);
+    const before=Math.floor(roll*factor)-(part?.wardAbsorbed || 0);
+    const numbers={before,after:row.ignored ? before : spellDamageAfterDefense(before,"full",row.defense)};
     return damageDefenseChip({ item, row, numbers, label: spellDamageDefenseText(row, numbers) });
   });
 }
