@@ -703,7 +703,7 @@ export function bootSpellUnifiedPanel(
     const candidateSpell=getSpellDefinition(state.contract?.spell?.id);
     const lawSlot=state.slotSource!=="psionic" && meta.initiativeCard?.characterBuild?.some(c=>c.subclassId==="chierico-dominio-dell-ordine") &&
       !state.session?.castContext?.ritual && !speciesCastFor(caster,candidateSpell?.id) &&
-      !!planSpellCastCost({action:meta.initiativeCard.quickActions?.find(a=>a.id===route?.quickActionId && a.spellId===candidateSpell?.id),
+      !!planSpellCastCost({card:meta.initiativeCard,spellId:candidateSpell?.id,action:meta.initiativeCard.quickActions?.find(a=>a.id===route?.quickActionId && a.spellId===candidateSpell?.id),
         sourceId:caster.id,characterBuild:meta.initiativeCard.characterBuild,resources:meta.classFeatureState?.resources,
         spellLevel:candidateSpell?.level,slotLevel:state.session?.slotLevel,source:state.slotSource,phase:state.session?.phase}).slotLevel;
     const options=metamagicOffers(caster,candidateSpell,metamagicState,state.session,metamagicTargets())
@@ -764,8 +764,11 @@ export function bootSpellUnifiedPanel(
       };
       return;
     }
+    const launch=meta.initiativeCard?.quickActions?.find(a=>a.id===route?.quickActionId && a.spellId===candidateSpell?.id);
+    const ownCost=launch?.cost==="free" || launch?.cost==="uses" || state.session.castContext?.ritual;
     const choices = slotSpendApplies()
       ? spellSlotChoices({
+        card:ownCost?null:meta.initiativeCard,spellId:candidateSpell?.id,
         characterBuild: meta.initiativeCard?.characterBuild,
         resources: meta.classFeatureState?.resources,
         spellLevel: getSpellDefinition(state.contract?.spell?.id)?.level,
@@ -778,8 +781,11 @@ export function bootSpellUnifiedPanel(
     const standard = new Map(choices.filter((choice) => !choice.pact).map((choice) => [choice.value, choice]));
     slot.options = slot.options.map((option) => {
       const choice = standard.get(String(option.value));
+      if (choice?.benefit && !state.slotSource) return option;
       return choice ? { ...option, label: `${option.label} · ${choice.current}/${choice.maximum}` } : option;
     });
+    const wizardOffer=choices.find(c=>c.benefit && c.level===Number(state.session.slotLevel || candidateSpell?.level))?.benefit;
+    if (!wizardOffer?.pool && state.slotSource==="standard") state.slotSource="";
     const pact = choices.find((choice) => choice.pact);
     const shadow=shadowCost({caster,spellId:candidateSpell?.id,slotLevel:state.session.slotLevel,
       action:meta.initiativeCard?.quickActions?.find(a=>a.id===route?.quickActionId && a.spellId===candidateSpell?.id)});
@@ -790,7 +796,8 @@ export function bootSpellUnifiedPanel(
       label: "Spendi",
       value: state.slotSource,
       options: [
-        { value: "", label: "Automatico" },
+        { value: "", label: wizardOffer ? wizardOffer.label+" · senza slot" : "Automatico" },
+        ...(wizardOffer?.pool ? [{value:"standard",label:"Slot di 3° · "+standard.get("3").current+"/"+standard.get("3").maximum}] : []),
         ...(pact ? [{ value: "pact", label: pact.label }] : []),
         ...(psionic || state.slotSource==="psionic" ? [{value:"psionic",label:psionic?.spent || "Stregoneria Psionica non disponibile"}] : []),
         ...(shadow || state.slotSource==="shadow" ? [{value:"shadow",label:shadow?"2 punti · Occhi dell’Oscuro":"Occhi dell’Oscuro non disponibile"}] : []),
@@ -862,6 +869,7 @@ export function bootSpellUnifiedPanel(
       ? planSpeciesSpellCost({ cast: speciesCast, sourceId: caster?.id, card: meta.initiativeCard,
         resources: meta.classFeatureState?.resources, phase: state.session.phase })
       : planSpellCastCost({
+        card:meta.initiativeCard,spellId:spell?.id,
         action: quickAction,
         sourceId: caster?.id,
         characterBuild: meta.initiativeCard?.characterBuild,
@@ -869,7 +877,7 @@ export function bootSpellUnifiedPanel(
         resources: meta.classFeatureState?.resources,
         spellLevel: spell?.level,
         slotLevel: state.session.slotLevel,
-        source: shadow || psionic ? "none" : state.slotSource,
+        source: shadow || psionic || state.session.castContext?.ritual ? "none" : state.slotSource,
         phase: state.session.phase,
       });
     if (speciesCast && (cost.exhausted ||
@@ -4645,7 +4653,7 @@ export function bootSpellUnifiedPanel(
       render();
     },
     onSlotSourceChange: (value) => {
-      state.slotSource = ["pact", "none", "shadow", "psionic"].includes(value) ? value : "";
+      state.slotSource = ["pact", "none", "shadow", "psionic", "standard"].includes(value) ? value : "";
       state.revision += 1;
       render();
     },

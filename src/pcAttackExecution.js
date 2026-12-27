@@ -122,7 +122,7 @@ export function pcAttackSpellSlotPlan(item,spell) {
   if(!spell?.firstOfCast || spell.fromActiveSpell || spell.readiedRelease) return null;
   const meta=item?.metadata?.[`${ID}/meta`] || {};
   const card=meta.initiativeCard || {};
-  return planSpellSlotSpend({characterBuild:card.characterBuild,resources:meta.classFeatureState?.resources || {},
+  return planSpellSlotSpend({card,spellId:spell.spellId,characterBuild:card.characterBuild,resources:meta.classFeatureState?.resources || {},
     spellLevel:spell.level,slotLevel:spell.slotLevel,source:spell.pact?"pact":""});
 }
 
@@ -152,16 +152,17 @@ function spendSpellCastSlot(item,plan,castWithoutSlot=false) {
   const slotPlan=pcAttackSpellSlotPlan(item,spell);
   if(!slotPlan) return;
   if(slotPlan.exhausted && !castWithoutSlot) throw new Error(`${spell.name}: ${slotPlan.message} Conferma l'attacco senza slot.`);
-  if(!slotPlan.spend) return;
+  const poolId=slotPlan.benefit?.pool?.id || slotPlan.spend?.poolId;
+  if(!poolId) return;
   const card=item?.metadata?.[`${ID}/meta`]?.initiativeCard || {};
   const statePatch=(plan.options?.metadataPatches || []).find(patch=>patch.id===item.id)?.fields?.[CLASS_FEATURE_STATE_FIELD];
-  const operation=spellSlotSpendOperation({sourceId:item.id,poolId:slotPlan.spend.poolId,characterBuild:card.characterBuild,
+  const operation=spellSlotSpendOperation({sourceId:item.id,poolId,characterBuild:card.characterBuild,
     abilityModifiers:card.abilityModifiers || null});
   if(statePatch) statePatch.value=planClassFeatureResourceAdjustment(statePatch.value,operation.pool,operation.characterBuild,
     operation.adjustment,operation.abilityModifiers).state;
   else plan.operations.push(operation);
-  spell.slotTracked=true;
-  spell.slotSpent=slotPlan.spend.pact?`slot del Patto (${slotPlan.spend.level}°)`:`slot di ${slotPlan.spend.level}° livello`;
+  spell.slotTracked=!!slotPlan.spend;
+  spell.slotSpent=slotPlan.benefit?.label || (slotPlan.spend.pact?`slot del Patto (${slotPlan.spend.level}°)`:`slot di ${slotPlan.spend.level}° livello`);
 }
 
 const newId =() => `pc-attack:${globalThis.crypto?.randomUUID?.() || Date.now().toString(36)+":"+Math.random().toString(36).slice(2)}`;

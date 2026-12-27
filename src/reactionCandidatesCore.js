@@ -187,7 +187,7 @@ export function reactionSpellAvailable(item, spellId, slotLevel = 1) {
   if (actions.some((action) => action.cost === "free")) return true;
   if (actions.some((action) => action.cost === "uses" && (quickActionUsesLeft(action, resources)?.current || 0) > 0)) return true;
   if (!spellSlotStatus(card.characterBuild, resources).length) return true;
-  return spellSlotChoices({ characterBuild: card.characterBuild, resources, spellLevel: slotLevel }).some((choice) => choice.current > 0);
+  return spellSlotChoices({ card,spellId,characterBuild: card.characterBuild, resources, spellLevel: slotLevel }).some((choice) => choice.benefit || choice.current > 0);
 }
 
 // The sheet's enabled feature among the entry's ids, with its resource left; null when it has none of them.

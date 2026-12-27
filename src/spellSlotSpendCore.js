@@ -1,13 +1,15 @@
 // Which spell slot a cast spends, and the class-feature operation that spends it in the spell's own command
 // (spellApplicationExecutor.js and spellAreaResolutionExecutor.js take it as extraOperations, so one Undo
 // gives the slot back with the spell). Pure: the callers read the caster's build and resources.
+import { wizardCastBenefit } from "./wizardSpellUse.js";
+import { signaturePools } from "./wizardOptions.js";
 import { SPELL_SLOT_RESOURCE_POOLS, spellSlotStatus } from "./spellSlotCore.js";
 import { quickActionRechargeState, quickActionUsesLeft, sanitizeQuickAction } from "./quickActionsCore.js";
 
 // "": the slot the rules pick; "pact": Pact Magic; "none": no slot (ritual, a free cast).
 export const SPELL_SLOT_SOURCES = Object.freeze(["", "pact", "none"]);
 
-const POOL_BY_ID = new Map(SPELL_SLOT_RESOURCE_POOLS.map((pool) => [pool.id, pool]));
+const POOL_BY_ID = new Map([...SPELL_SLOT_RESOURCE_POOLS,...signaturePools].map((pool) => [pool.id, pool]));
 
 function level(value) {
   const number = Math.floor(Number(value));
@@ -28,6 +30,7 @@ export function spellSlotLabel(row) {
  * without slots (monsters, NPCs without a class build).
  */
 export function planSpellSlotSpend({
+  card = null, spellId = "",
   characterBuild = [],
   resources = {},
   spellLevel = 0,
@@ -43,6 +46,8 @@ export function planSpellSlotSpend({
   if (castPhase !== "cast" && castPhase !== "prepare") return none("phase");
   if (baseLevel === 0) return none("cantrip");
   if (source === "none") return none("free");
+  const benefit=!source && requestedLevel===baseLevel && wizardCastBenefit(card,spellId,baseLevel,resources);
+  if (benefit) return {...none("wizard"),benefit};
   const rows = spellSlotStatus(characterBuild, resources);
   if (!rows.length) return none("no-slots");
   const standard = rows.find((row) => !row.pact && row.level === requestedLevel) || null;
@@ -75,9 +80,10 @@ export function planSpellSlotSpend({
 
 // The slot choices of the spell panel: every level the spell can be cast at, with what is left, then
 // Pact Magic. value is what the panel stores (the level, or "pact").
-export function spellSlotChoices({ characterBuild = [], resources = {}, spellLevel = 0 } = {}) {
+export function spellSlotChoices({ card=null,spellId="",characterBuild = [], resources = {}, spellLevel = 0 } = {}) {
   const baseLevel = level(spellLevel) ?? 0;
   if (baseLevel === 0) return [];
+  const benefit=wizardCastBenefit(card,spellId,baseLevel,resources);
   return spellSlotStatus(characterBuild, resources)
     .filter((row) => row.level >= baseLevel)
     .map((row) => ({
@@ -87,6 +93,8 @@ export function spellSlotChoices({ characterBuild = [], resources = {}, spellLev
       current: row.current,
       maximum: row.maximum,
       label: `${row.pact ? `Patto ${row.level}°` : `${row.level}°`} · ${row.current}/${row.maximum}`,
+      ...(benefit && !row.pact && row.level===baseLevel
+        ? {benefit, label:row.level+"° · "+benefit.label} : {}),
     }));
 }
 
@@ -113,6 +121,7 @@ export function nextSpellSlotUp({ characterBuild = [], resources = {}, spellLeve
  * spell's command; spent names what it spends, for the status line.
  */
 export function planSpellCastCost({
+  card = null, spellId = "",
   action = null,
   sourceId = "",
   characterBuild = [],
@@ -165,7 +174,9 @@ export function planSpellCastCost({
       spent: `uso di ${quickAction.label} (${uses.current - 1}/${uses.maximum})`,
     };
   }
-  const plan = planSpellSlotSpend({ characterBuild, resources, spellLevel, slotLevel, source, phase });
+  const plan = planSpellSlotSpend({ card,spellId,characterBuild, resources, spellLevel, slotLevel, source, phase });
+  if (plan.benefit) return {...nothing,spent:plan.benefit.label,
+    operation:plan.benefit.pool ? spellSlotSpendOperation({sourceId,poolId:plan.benefit.pool.id,characterBuild,abilityModifiers}) : null};
   return {
     operation: plan.spend
       ? spellSlotSpendOperation({ sourceId, poolId: plan.spend.poolId, characterBuild, abilityModifiers })
@@ -192,6 +203,7 @@ export function spellSlotSpendOperation({
     type: "class-feature:adjust-resource",
     operationId: operationId || `spell-slot:${pool.id}:${Date.now().toString(36)}`,
     sourceId: caster,
+    ...(signaturePools.includes(pool) ? {requireAvailable:true} : {}),
     pool,
     characterBuild,
     abilityModifiers,

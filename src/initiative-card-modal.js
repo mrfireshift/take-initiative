@@ -173,7 +173,7 @@ import { unearthlyRecovery, empoweredHealing } from "./sorcererDivine.js";
 import { CAVALCADE, cavalcadeOffer, TRANCE, tranceOffer, BASTION, bastionOptions, BALANCE, IMPLOSION, implosionOffer, REVELATION, revelationBenefits, TELEPATHIC_SPEECH, WIND_SOUL, STORM_HEART, stormHeartNote, TEMPEST_FLIGHT, UMBRAL_FORM, SHADOW_WALK, SHADOW_HOUND, GRAVE_STRENGTH, BEND_LUCK, EMPOWERED_HEALING, FAVORED, UNEARTHLY_RECOVERY, MAGICAL_GUIDANCE, DIVINE_WINGS, DRAGON_WINGS, DRAGON_PRESENCE, ANCESTOR, AFFINITY, ancestryTypes, draconicElement } from "./sorcererOptions.js";
 import { sorcerySlotOptions } from "./sorcererFont.js";
 import { sorcererSpellStatus, replaceDivineSpell } from "./sorcererSpells.js";
-import { wizardSpellStatus, wizardFormulas, changeWizardCantrip } from "./wizardSpells.js";
+import { wizardSpellStatus, wizardBookFields, wizardFormulas, changeWizardCantrip } from "./wizardSpells.js";
 import { druidSpellStatus } from "./druidSpells.js";
 import { clericSpellStatus } from "./clericSpells.js";
 import { bardSpellStatus } from "./bardSpells.js";
@@ -1756,7 +1756,7 @@ function buildSpellbookEntry(spell) {
   const entry = document.createElement("div");
   entry.className = "spellbook-entry";
   // Prepara mode: a tick per spell (cantrips and the subclass's spells are always ready), nothing to launch.
-  if (spellPreparationDraft && spell.level && !spell.granted && !spell.known) {
+  if (spellPreparationDraft && spell.level && !spell.granted && !spell.known && !spell.signature) {
     const row = document.createElement("label");
     row.className = "quick-action";
     row.dataset.preparing = "1";
@@ -1818,7 +1818,8 @@ function buildSpellbookEntry(spell) {
   }
   const summary = document.createElement("small");
   // "Aggiunto manualmente": only a label, the spell is prepared and counted like the others.
-  summary.textContent = pendingCantrip ? "Al posto di "+spellbookSpell(preparationCantrip.from).label : [spellbookSpellSummary(spell, cantripAttack), spell.manual ? "✎ Aggiunto manualmente" : ""]
+  summary.textContent = pendingCantrip ? "Al posto di "+spellbookSpell(preparationCantrip.from).label : [spell.signature ? "Personale · sempre preparato" : spell.mastery ? "Maestria" : "",
+    spellbookSpellSummary(spell, cantripAttack), spell.manual ? "✎ Aggiunto manualmente" : ""]
     .filter(Boolean).join(" · ");
   copy.append(label, summary);
   main.append(icon, copy);
@@ -5836,7 +5837,24 @@ function renderSpellbookSubclassHelp(draft) {
   for (const id of Object.keys(stored)) {
     if (!assignable.some(s=>s.id===id)) assignable.push(spellbookSpell(id));
   }
-  third.hidden=!rows.length && !assignable.length && !cleric?.choices.length && !druid?.choices.length && !sorcerer?.choices.length && !wizard?.choices.length;
+  const wizardFields=wizard && wizard.maximum===9 ? wizardBookFields(bookProfile) : [];
+  for (const {key,n,label,options,value} of wizardFields) {
+    const field=document.createElement("label"),select=document.createElement("select");
+    field.className="expertise-grid";
+    select.dataset.wizardChoice=key+n;
+    select.setAttribute("aria-label",label);
+    select.add(new Option("Scegli…",""));
+    for (const spell of options) select.add(new Option(spell.label,spell.id));
+    select.value=value;
+    select.onchange=()=>{
+      draftSpellbook=sanitizeSpellbook({...draftSpellbook,[key]:{...draftSpellbook[key],[n]:select.value}});
+      renderSpellbookEditor();
+      third.querySelector('[data-wizard-choice="'+key+n+'"]')?.focus({preventScroll:true});
+    };
+    field.append(label,select);
+    third.append(field);
+  }
+  third.hidden=!wizardFields.length && !rows.length && !assignable.length && !cleric?.choices.length && !druid?.choices.length && !sorcerer?.choices.length && !wizard?.choices.length;
   if (assignable.length) {
     const details=document.createElement("details"),summary=document.createElement("summary");
     summary.textContent=shared ? "Classe degli incantesimi · "+assignable.filter(s=>!s.bookClass && !stored[s.id]).length+" da assegnare" : "Segreti Magici";

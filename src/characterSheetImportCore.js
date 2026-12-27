@@ -712,9 +712,10 @@ export function mergeImportedSpellbook(current, imported, mode = "add") {
   const manualIds = [...(incoming.manualIds || []), ...(base.manualIds || [])];
   const classBySpell = { ...base.classBySpell, ...incoming.classBySpell };
   const bardSecrets = { ...base.bardSecrets, ...incoming.bardSecrets };
+  const wizard={mastery:{...base.mastery,...incoming.mastery},signature:{...base.signature,...incoming.signature}};
   if (mode === "replace") {
     return sanitizeSpellbook({
-      classBySpell, bardSecrets,
+      classBySpell, bardSecrets, ...wizard,
       spellIds: incoming.spellIds,
       pinnedIds: [...incoming.pinnedIds, ...base.pinnedIds],
       unpreparedIds: incoming.unpreparedIds || [],
@@ -723,7 +724,7 @@ export function mergeImportedSpellbook(current, imported, mode = "add") {
   }
   const importedIds = new Set(incoming.spellIds);
   return sanitizeSpellbook({
-    classBySpell, bardSecrets,
+    classBySpell, bardSecrets, ...wizard,
     spellIds: [...base.spellIds, ...incoming.spellIds],
     pinnedIds: [...base.pinnedIds, ...incoming.pinnedIds],
     unpreparedIds: [...(base.unpreparedIds || []).filter((id) => !importedIds.has(id)), ...(incoming.unpreparedIds || [])],

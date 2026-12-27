@@ -74,7 +74,9 @@ function renderSpellList() {
 
 function targetSlotRows(target) {
   const card = target?.metadata?.[META_KEY]?.initiativeCard || {};
-  return spellSlotChoices({ characterBuild: card.characterBuild, resources: target?.metadata?.[META_KEY]?.classFeatureState?.resources, spellLevel: 1 });
+  const spell=selectedSpell();
+  return spellSlotChoices({ card,spellId:spell?.id,characterBuild:card.characterBuild,
+    resources:target?.metadata?.[META_KEY]?.classFeatureState?.resources,spellLevel:spell?.level || 1 });
 }
 
 function render() {
@@ -109,7 +111,8 @@ function render() {
   const target = entry?.item;
   const slots = targetSlotRows(target);
   $("targetSlotRow").hidden = !target || !slots.length || !(level >= 1) || outcome === COUNTERSPELL_OUTCOMES.FAILED;
-  $("targetSlotText").textContent = `${target?.name || "Il lanciatore"} perde lo slot di ${level}° livello`;
+  const benefit=slots.find(s=>s.level===level)?.benefit;
+  $("targetSlotText").textContent = benefit ? `${target.name} · ${benefit.label} senza slot` : `${target?.name || "Il lanciatore"} perde lo slot di ${level}° livello`;
   if (targetFeatureId) {
     const cost = counteredFeatureCost(target,targetFeatureId,requestedSpellId,level);
     $("targetSlotRow").hidden = !target || outcome === COUNTERSPELL_OUTCOMES.FAILED;

@@ -9,6 +9,7 @@ import { PC_ATTACK_SPELLS, getPcAttackSpell } from "./pcAttackSpellCatalog.js";
 import { QUICK_ACTION_VERSION, sanitizeQuickAction } from "./quickActionsCore.js";
 import { sanitizeSpellbook, spellbookAttackActionId, spellbookQuickActionId } from "./spellbookCore.js";
 import { activeBardBook } from "./bardSpells.js";
+import { wizardBookChoice } from "./wizardSpellUse.js";
 import { spellbookCasters } from "./spellSlotCore.js";
 import { spellPreparationClasses, spellPreparationLimit } from "./spellPreparationCore.js";
 import { getEnabledClassFeatures } from "./classFeatureCatalog.js";
@@ -269,6 +270,17 @@ export function spellbookGroupsForProfile(profile) {
       spell.prepared=true;
     }
   }
+  if (profile?.spellbook?.mastery || profile?.spellbook?.signature) {
+    for (const spell of groups.flatMap(group=>group.spells)) {
+      if (spell.granted) continue;
+      const choice=wizardBookChoice(profile,spell.id,spell.level);
+      if (choice?.mastery) spell.mastery=true;
+      if (choice?.signature) {
+        spell.signature=choice.signature;
+        spell.prepared=true;
+      }
+    }
+  }
   return groups;
 }
 
@@ -325,7 +337,7 @@ export function spellbookPreparation(profile) {
   if (!classes.length) return { preparing: false, prepared: 0, limit: null, classes };
   const spells = spellbookGroupsForProfile(profile)
     .flatMap((group) => group.spells)
-    .filter((spell) => spell.level && spell.prepared && !spell.granted && !spell.known);
+    .filter((spell) => spell.level && spell.prepared && !spell.granted && !spell.known && !spell.signature);
   const shared = spellbookCasters(profile.characterBuild).length>1;
   const detail = {};
   if (shared) {

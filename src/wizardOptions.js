@@ -1,3 +1,11 @@
+export const MASTERY="mago-maestria-negli-incantesimi";
+export const SIGNATURE="mago-incantesimi-personali";
+export const signaturePools=[1,2].map(n=>({
+  id:"mago-incantesimo-personale-"+n+"-usi",name:"Incantesimo Personale "+n,
+  owner:{classId:"mago"},capacity:{type:"fixed",value:1},maximumByClassLevel:{"20":1},
+  refresh:["riposo_breve","riposo_lungo"].map(event=>({event,amount:"massimo"})),
+}));
+
 export const ARCANE_RECOVERY="mago-recupero-arcano";
 
 export const EXTRA_WIZARD="mago-incantesimi-aggiuntivi";
@@ -17,6 +25,8 @@ export const optionalWizardFeatures=[
 ];
 
 export function wizardFeature(feature) {
+  if (feature.id===MASTERY) return {...feature,description:"Scegli dal libro un incantesimo di 1° e uno di 2°. Finché li prepari puoi lanciarli al livello base senza slot. Puoi cambiarne uno o entrambi dopo 8 ore di studio."};
+  if (feature.id===SIGNATURE) return {...feature,description:"Scegli dal libro due incantesimi di 3°. Sono sempre preparati, senza contare nel limite. Puoi lanciare ciascuno al 3° senza slot una volta per riposo breve o lungo."};
   if (feature.id!==ARCANE_RECOVERY) return feature;
   return {...feature,description:"Una volta al giorno, al termine di un riposo breve, puoi recuperare slot spesi fino al 5° livello. La somma dei livelli recuperati non può superare metà del tuo livello da Mago, arrotondata per eccesso."};
 }

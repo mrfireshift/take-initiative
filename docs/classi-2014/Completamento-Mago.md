@@ -61,13 +61,23 @@ Le [due opzioni di Tasha](https://www.gmbinder.com/share/-MMBqdmAen3dxArbklgi) s
 
 Prove su Chrome nel VTT. Prima dell’aggiunta della lista, 16 controlli sul libro. Dopo, 25 verifiche tra cui la geometria dei menu, 32 px di altezza e raggio 8 px come nel Patto. Per le formule sono passate 15 verifiche iniziali e 27 con la sostituzione attiva. Il Mago 3 / Stregone 4 passa da Dardo di Fuoco a Mano Magica mantenendo il preferito e la preparazione. Il Mago 2 e il Chierico 10 non ricevono il comando. La suite mirata finale supera 768 controlli. Una prova richiede testi privati assenti.
 
+## MG2c · Maestria e Incantesimi Personali
+
+Le [regole del Mago 2014](https://www.dndbeyond.com/sources/dnd/basic-rules-2014/classes#SpellMastery) distinguono i due benefici. Dal 18° da Mago si sceglie nel libro una magia di 1° e una di 2°. Maestria vale al livello base finché la magia è preparata. Dal 20° due magie diverse di 3° restano sempre pronte e fuori dal limite di preparazione. Ciascuna ha un uso gratuito al 3° per riposo breve o lungo. Esaurito l’uso, o per lanciare a un livello superiore, tornano gli slot ordinari.
+
+Il libro propone le magie del Mago. In un libro condiviso serve l’origine esplicita. Le aggiunte manuali restano separate. La rimozione del primo Personale non sposta il secondo su un altro contatore. Il pannello di lancio permette di conservare l’uso personale spendendo uno slot. La console Attacchi conta solo il primo raggio e la preparazione paga prima del rilascio. Il tavolo verifica le otto ore di studio per cambiare Maestria.
+
+[Scelte e spese](../../test/wizardMastery.test.js) · [Attacchi e riposi](../../test/wizardMasteryRuntime.test.js) · [Controincantesimo e Annulla](../../test/counterspellIntegration.test.js)
+
+Prova nel VTT con Chrome. Il libro supera 16 verifiche prima della modifica e 20 dopo. I quattro menu del Mago 20 conservano le scelte dopo il salvataggio e seguono la geometria del libro, 32 px di altezza e raggio 8 px. Nessun campo aggiuntivo per Mago 2 / Warlock 18 e Ladro 11 / Stregone 9. La console Attacchi e il pannello incantesimi superano 6 verifiche prima e 10 dopo la modifica. Con tutti gli slot esauriti, Raggio Rovente resta selezionabile al 2° grazie a Maestria e Palla di Fuoco propone l’uso personale al 3°. Al 4° lo stesso incantesimo richiede uno slot. La suite mirata supera 1.373 controlli, con una prova saltata.
+
 ## Piano
 
 | Lotto | Consegna e criterio di verifica |
 | --- | --- |
 | MG0 | Inventario e confronto della scheda iniziale. Verificati 220 profili, con livelli restanti da Guerriero e nessuna tradizione disponibile prima del 2°. |
 | MG1 | Recupero Arcano verificato nella scheda e nel riposo di gruppo. Il contatore non si spende dalla console Attacchi. |
-| MG2 | Libro e rituali verificati in MG2a, Formule per Trucchetti in MG2b. Restano Maestria e Personali. Provare anche un multiclasse con lo stesso incantesimo in due liste. |
+| MG2 | Libro e rituali verificati in MG2a, Formule per Trucchetti in MG2b, Maestria e Incantesimi Personali in MG2c, compresi multiclasse, reazioni e riposi. |
 | MG3 | Divinazione. Provare due risultati uguali, sostituzione di un solo dado, ricarica e recupero di slot. |
 | MG4 | Abiurazione. Provare colpo assorbito, eccedenza, alleato, concentrazione e annullamento senza alterare la sincronizzazione dei PF. |
 | MG5 | Invocazione ed Evocazione. Verificare aree con alleati, danni ripetuti, spostamenti ed evocati. |

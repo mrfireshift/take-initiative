@@ -86,6 +86,7 @@ import { monsterStatblockTextRef } from "./monsterStatblockTextCore.js";
 import { createMonsterStatblockTextLoader } from "./monsterStatblockTextLoader.js";
 import { getPcAttackSpell, pcAttackSpellDice } from "./pcAttackSpellCatalog.js";
 import { spellTeleportDestinationPosition } from "./spellTeleportCore.js";
+import { wizardCastBenefit, wizardBookChoice } from "./wizardSpellUse.js";
 import { planSpellCastCost, spellLaunchSlotChoices, spellSlotChoices } from "./spellSlotSpendCore.js";
 import { pcAttackHasPotentCantrip } from "./pcAttackRiderCatalog.js";
 import { getPcAttackCantrip, pcAttackCantripBeams, PC_ATTACK_SAVE_LABELS } from "./pcAttackCantripCatalog.js";
@@ -633,14 +634,14 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     if(release){draft.spell.slotLevel=Math.max(spell.level,release.slotLevel || spell.level);draft.spell.pact=false;return;}
     if(spell && !spell.fromActiveSpell && !Number.isInteger(draft.spell.slotLevel)) {
       const choices=slotChoices();
-      const choice=choices.find(entry=>entry.current>0) || choices[0] || null;
+      const choice=choices.find(entry=>entry.benefit || entry.current>0) || choices[0] || null;
       draft.spell.slotLevel=choice?.level ?? spell.level;draft.spell.pact=!!choice?.pact;
     }
   }
   function slotChoices() {
     const spell=getPcAttackSpell(draft?.spellId);
     const meta=presentation?.item?.metadata?.[META_KEY] || {};
-    return spell?spellSlotChoices({characterBuild:meta.initiativeCard?.characterBuild,resources:meta.classFeatureState?.resources || {},spellLevel:spell.level}):[];
+    return spell?spellSlotChoices({card:meta.initiativeCard,spellId:draft.spellId,characterBuild:meta.initiativeCard?.characterBuild,resources:meta.classFeatureState?.resources || {},spellLevel:spell.level}):[];
   }
   function chosenSpellCast(currentDraft=draft) {
     if(!isSpellAction() || !currentDraft?.spellId) return null;
@@ -1203,7 +1204,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     if(spell && !spell.fromActiveSpell) {
       const choices=slotChoices();
       const slot=node("select","","inline-select");slot.setAttribute("aria-label","Slot");
-      const options=choices.length?choices.map(choice=>{const option=node("option",`Slot ${choice.label}`);option.value=choice.pact?"pact":String(choice.level);return option;})
+      const options=choices.length?choices.map(choice=>{const option=node("option",choice.benefit?choice.label:`Slot ${choice.label}`);option.value=choice.pact?"pact":String(choice.level);return option;})
         :[spell.level,...[1,2,3,4,5,6,7,8,9].filter(level=>level>spell.level)].map(level=>{const option=node("option",`Slot di ${level}°`);option.value=String(level);return option;});
       slot.replaceChildren(...options);
       slot.value=draft.spell.pact?"pact":String(draft.spell.slotLevel ?? spell.level);
@@ -1238,12 +1239,15 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     if(spellControls){spellControls.replaceChildren(...controls);spellControls.hidden=!controls.length;}
     const pills=spell && !spell.fromActiveSpell?pcAttackCantripPillLabels(spell.spellId):[];
     const slotLevel=draft.spell.slotLevel ?? spell?.level;
+    const book=slotLevel===spell?.level && !draft.spell.pact &&
+      wizardBookChoice(presentation?.item?.metadata?.[META_KEY]?.initiativeCard,draft.spellId,slotLevel);
+    const special=book?.mastery || book?.signature;
     // Lot DM1 of docs/STUDIO_GIOCO_ONLINE.md: a complete cast stays until «Nuovo lancio».
     const progress=open?`${open.leapPending?"Balzo del dardo":open.complete?`Lancio completo: ${open.index}/${open.total}`:open.index>=open.total?`Attacchi registrati: ${open.index}/${open.total}`
-      :`Lancio in corso: ${open.index}/${open.total} registrati`} · slot di ${open.slotLevel}° già speso. ${open.leapPending?"Scegli un'altra creatura entro 9 metri.":open.complete?"Per un altro lancio premi «Nuovo lancio».":""}`
+      :`Lancio in corso: ${open.index}/${open.total} registrati`} · ${special?"lancio già registrato":"slot di "+open.slotLevel+"° già speso"}. ${open.leapPending?"Scegli un'altra creatura entro 9 metri.":open.complete?"Per un altro lancio premi «Nuovo lancio».":""}`
       // A readied spell's release (lot T6d): no slot, the hold ends with this attack; its rays go on as a cast's.
-      :release?`Rilascio dell'incantesimo preparato: slot di ${slotLevel}° già speso alla preparazione; questo attacco chiude la presa.${spell.count?` ${spell.count.noun || (spell.spellId==="magic-missile"?"Dardi":"Raggi")}: ${spell.count.base+spell.count.perSlot*Math.max(0,(slotLevel || spell.level)-spell.level)}.`:""}`
-      :spell?.count?`${spell.count.noun || (spell.spellId==="magic-missile"?"Dardi":"Raggi")}: ${spell.count.base+spell.count.perSlot*Math.max(0,(slotLevel || spell.level)-spell.level)} con questo slot; il primo spende lo slot.`:"";
+      :release?`Rilascio dell'incantesimo preparato: ${special?"costo già risolto":"slot di "+slotLevel+"° già speso alla preparazione"}; questo attacco chiude la presa.${spell.count?` ${spell.count.noun || (spell.spellId==="magic-missile"?"Dardi":"Raggi")}: ${spell.count.base+spell.count.perSlot*Math.max(0,(slotLevel || spell.level)-spell.level)}.`:""}`
+      :spell?.count?`${spell.count.noun || (spell.spellId==="magic-missile"?"Dardi":"Raggi")}: ${spell.count.base+spell.count.perSlot*Math.max(0,(slotLevel || spell.level)-spell.level)} ${special?"a questo livello.":"con questo slot; il primo spende lo slot."}`:"";
     const notes=[...(progress?[progress.trim()]:[]),...(spell?.ruleNote?[spell.ruleNote]:[]),
       ...(pills.length?[`Al colpo: etichetta ${pills.map(label=>`«${label}»`).join(", ")}.`]:[]),
       ...(spell?.casterHealRatio?["Il caster recupera metà dei danni necrotici inflitti"+(lifeDomain(presentation.item?.metadata?.[META_KEY]?.initiativeCard)?.disciple?" più il bonus di Discepolo della Vita.":".")]:[])];
@@ -2218,7 +2222,8 @@ export function bootPcAttack(documentRef=document,overrides={}) {
         return !!first && !first.unlimited && first.current===0 && !featureActive(entry);
       }
       return entry.tab==="spells" && Number.isInteger(entry.level) && entry.level>0 && slots.length>0 && !inProgress(entry)
-        && !slots.some(row=>row.level>=entry.level && row.current>0);
+        && !slots.some(row=>row.level>=entry.level && row.current>0)
+        && !wizardCastBenefit(sourceMeta.initiativeCard,entry.spellId,entry.level,sourceMeta.classFeatureState?.resources);
     };
     // A row's marks: its cost first (the activation, or the casting time), coloured, then the spell's marks or the uses
     // left (the number, last: on the right; its name in the tooltip), each explained in its tooltip. A favourite spell,
@@ -3241,13 +3246,13 @@ export function bootPcAttack(documentRef=document,overrides={}) {
   function launchSlotChoices(entry) {
     if(entry?.mode!=="launch" || !entry.level || entry.recharge) return [];
     const meta=presentation?.item?.metadata?.[META_KEY] || {};
-    const choices=spellLaunchSlotChoices({characterBuild:meta.initiativeCard?.characterBuild,resources:meta.classFeatureState?.resources || {},spellLevel:entry.level});
+    const choices=spellLaunchSlotChoices({card:meta.initiativeCard,spellId:entry.spellId,characterBuild:meta.initiativeCard?.characterBuild,resources:meta.classFeatureState?.resources || {},spellLevel:entry.level});
     return choices.length>1?choices:[];
   }
   function launchSlotLevel(entry) {
     const choices=launchSlotChoices(entry),key=`${sourceId}:${entry?.key || ""}`;
     const chosen=launchSlot.key===key?choices.find(choice=>choice.level===launchSlot.level):null;
-    return (chosen || choices.find(choice=>choice.current>0) || choices[0])?.level ?? null;
+    return (chosen || choices.find(choice=>choice.benefit || choice.current>0) || choices[0])?.level ?? null;
   }
   function launchSlotRow(entry) {
     const row=node("div","","form-row"),select=node("select","","target-select");
@@ -3287,7 +3292,8 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     const rechargeAction=entry?.recharge?(Array.isArray(meta.initiativeCard?.quickActions)?meta.initiativeCard.quickActions:[]).find(action=>action?.id===entry.actionId):null;
     const recharge=rechargeAction?quickActionRechargeState(rechargeAction,meta.classFeatureState?.resources || {}):null;
     const rechargeLabel=recharge?`Ricarica ${recharge.recharge===6?"6":`${recharge.recharge}–6`}`:"";
-    const freeSlot=!!recharge || !level || !slotRows.length || slotRows.some(row=>row.level>=level && row.current>0);
+    const freeSlot=!!recharge || !level || !slotRows.length || slotRows.some(row=>row.level>=level && row.current>0)
+      || !!wizardCastBenefit(meta.initiativeCard,entry?.spellId,level,meta.classFeatureState?.resources);
     if(isFeature) refreshDamageReview(entry,meta);
     const feature=isFeature?featureCard(entry):null;
     const complexForm=isFeature && isComplexLaunchForm(entry,feature?.form);
@@ -3344,9 +3350,9 @@ export function bootPcAttack(documentRef=document,overrides={}) {
           total.append(node("span","Trucchetto","total-primary"));
           if(cost) total.append(node("span",capitalized(cost),"total-secondary"));
         } else if(slotInfo) {
-          const primary=node("span",slotInfo.pact?`Slot Patto ${slotInfo.level}°`:`Slot ${slotInfo.level}°`,"total-primary");
+          const primary=node("span",slotInfo.benefit?slotInfo.benefit.label:slotInfo.pact?`Slot Patto ${slotInfo.level}°`:`Slot ${slotInfo.level}°`,"total-primary");
           total.append(primary);
-          const secParts=[Number.isFinite(slotInfo.current)?`${slotInfo.current}/${slotInfo.maximum} disponibili`:"",cost?capitalized(cost):""].filter(Boolean);
+          const secParts=[slotInfo.benefit?"Senza slot":Number.isFinite(slotInfo.current)?`${slotInfo.current}/${slotInfo.maximum} disponibili`:"",cost?capitalized(cost):""].filter(Boolean);
           if(secParts.length) total.append(node("span",secParts.join(" · "),"total-secondary"));
         } else if(cost) {
           total.append(costTag(cost));
@@ -3613,16 +3619,16 @@ export function bootPcAttack(documentRef=document,overrides={}) {
   function readySlotChoices(row) {
     if(!row?.level) return [];
     const meta=presentation?.item?.metadata?.[META_KEY] || {};
-    const choices=spellSlotChoices({characterBuild:meta.initiativeCard?.characterBuild,resources:meta.classFeatureState?.resources || {},spellLevel:row.level});
+    const choices=spellSlotChoices({card:meta.initiativeCard,spellId:row.spellId,characterBuild:meta.initiativeCard?.characterBuild,resources:meta.classFeatureState?.resources || {},spellLevel:row.level});
     return choices.length
-      ?choices.map(choice=>({value:choice.pact?"pact":String(choice.level),label:`Slot ${choice.label}`,level:choice.level,pact:!!choice.pact,current:choice.current}))
+      ?choices.map(choice=>({value:choice.pact?"pact":String(choice.level),label:choice.benefit?choice.label:`Slot ${choice.label}`,benefit:choice.benefit,level:choice.level,pact:!!choice.pact,current:choice.current}))
       :[row.level,...[1,2,3,4,5,6,7,8,9].filter(level=>level>row.level)].map(level=>({value:String(level),label:`Slot di ${level}°`,level,pact:false,current:1}));
   }
   // The slot chosen, else the first with a slot left, else the first.
   function readySlotChoice(row) {
     const choices=readySlotChoices(row);
-    const chosen=choices.find(choice=>choice.value===turnActionDraft.readySlot) || choices.find(choice=>choice.current>0) || choices[0];
-    return chosen?{value:chosen.value,slotLevel:chosen.level,...(chosen.pact?{pact:true}:{})}:{};
+    const chosen=choices.find(choice=>choice.value===turnActionDraft.readySlot) || choices.find(choice=>choice.benefit || choice.current>0) || choices[0];
+    return chosen?{value:chosen.value,slotLevel:chosen.level,...(chosen.benefit?{benefit:chosen.benefit}:{}),...(chosen.pact?{pact:true}:{})}:{};
   }
   function turnActionRequest(entry) {
     const kind=entry.turnAction;
@@ -3670,7 +3676,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       launchButton.textContent=kind==="wildfire"?"Scegli destinazioni":readySpellMode?(committing?"Preparo…":"Prepara"):committing?"Registro…":"Registra";
       launchButton.disabled=busy || invalidated || launchBusy || !!blocker;
     }
-    const readyCost=readyChosen?(readyChosen.level?`slot di ${readySlotChoice(readyChosen).slotLevel ?? readyChosen.level}°${readySlotChoice(readyChosen).pact?" del Patto":""}`:"nessuno slot"):"";
+    const readyCost=readyChosen?(readyChosen.level?readySlotChoice(readyChosen).benefit?.label || `slot di ${readySlotChoice(readyChosen).slotLevel ?? readyChosen.level}°${readySlotChoice(readyChosen).pact?" del Patto":""}`:"nessuno slot"):"";
     total.replaceChildren();
     const isRuleBlocker=!!blocker && /turno|già usata|già registrat|nessun incantesimo/iu.test(blocker);
     total.dataset.kind=isRuleBlocker?"warning":"";
@@ -3774,7 +3780,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     }
     const slot=readySlotChoice(row);
     const meta=presentation?.item?.metadata?.[META_KEY] || {};
-    const cost=planSpellCastCost({sourceId,characterBuild:meta.initiativeCard?.characterBuild,abilityModifiers:meta.initiativeCard?.abilityModifiers || null,
+    const cost=planSpellCastCost({card:meta.initiativeCard,spellId:row.spellId,sourceId,characterBuild:meta.initiativeCard?.characterBuild,abilityModifiers:meta.initiativeCard?.abilityModifiers || null,
       resources:meta.classFeatureState?.resources || {},spellLevel:row.level,slotLevel:slot.slotLevel ?? null,source:slot.pact?"pact":"",phase:"prepare"});
     if(cost.exhausted && !await confirmSwitch({title:cost.message,subject:row.label,action:"Prepara senza slot"})) {
       setStatus("Preparazione annullata: nessuno slot disponibile.","warn");
@@ -5516,7 +5522,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     const exhausted=pcAttackSmiteSlotPlans(presentation.item,request.riders).filter(entry=>entry.plan.exhausted);
     // The first registration of a leveled spell spends its slot: the same question when none is left.
     const spellAttack=resolved()?.spell;
-    const spellSlot=spellAttack && view.spell ? pcAttackSpellSlotPlan(presentation.item,{...view.spell,level:spellAttack.level,...(draft.spell.pact?{pact:true}:{})}) : null;
+    const spellSlot=spellAttack && view.spell ? pcAttackSpellSlotPlan(presentation.item,{...view.spell,spellId:draft.spellId,level:spellAttack.level,...(draft.spell.pact?{pact:true}:{})}) : null;
     if(spellSlot?.exhausted) exhausted.push({name:spellAttack.name,plan:spellSlot});
     if(exhausted.length) {
       const message=exhausted.map(entry=>`${entry.name}: ${entry.plan.message}`).join("\n");

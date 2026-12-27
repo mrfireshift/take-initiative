@@ -140,6 +140,7 @@ export async function executeDirectQuickAction({
   // spent in the spell's own command, so one Undo gives both back. A Pact Magic slot casts at its own level.
   const sourceMeta = freshSource.metadata?.[META_KEY] || {};
   const cost = planSpellCastCost({
+    card:sourceMeta.initiativeCard,spellId:spell?.id,
     action: normalized,
     sourceId: freshSource.id,
     characterBuild: sourceMeta.initiativeCard?.characterBuild,

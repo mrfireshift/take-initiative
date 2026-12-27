@@ -125,6 +125,32 @@ test("Counterspell's 60 ft are a circle: the diagonal is measured in a straight 
   assert.equal((await sera()).inRange, false, "63,6 ft: 45 ft counted in squares");
 });
 
+
+test("MG2c · Controincantesimo e Palla di Fuoco personali, due usi indipendenti e un solo Annulla",async()=>{
+  for (const id of ["mira","sera"]) {
+    meta(id).initiativeCard={...wizard(20),spellbook:{spellIds:["counterspell","fireball"],signature:{1:"counterspell",2:"fireball"}}};
+  }
+  const option=counterspellSlotOptions(sceneItems[0])[0];
+  assert.match(option.label,/Personale/);
+  const result=await castCounterspell({casterId:"mira",slot:option,targetId:"sera",
+    spell:getSpellDefinition("fireball"),spellLevel:3,spendTargetSlot:true});
+  assert.equal(result.status,"cast",result.message);
+  const current=(id,index)=>meta(id).classFeatureState?.resources?.["mago-incantesimo-personale-"+index+"-usi"]?.current ?? 1;
+  for (const [id,n] of [["mira",1],["sera",2]]) {
+    assert.equal(current(id,n),0);
+    assert.equal(current(id,3-n),1);
+    assert.equal(slot(id,3),undefined);
+  }
+  assert.doesNotMatch(counterspellSlotOptions(sceneItems[0])[0].label,/Personale/);
+  assert.deepEqual(pills("mira"),["Reazione usata"]);
+  const entries=await history.getHistoryEntries();
+  assert.equal(entries.length,1);
+  await history.undoHistoryThrough(entries[0].id,{sceneEpoch:currentSceneEpoch()});
+  assert.equal(current("mira",1),1);
+  assert.equal(current("sera",2),1);
+  assert.deepEqual(pills("mira"),[]);
+});
+
 test("one command: Mira's slot and reaction, Sera's lost slot, the countered spell named; one Undo gives all back", async () => {
   const result = await castCounterspell({
     casterId: "mira",

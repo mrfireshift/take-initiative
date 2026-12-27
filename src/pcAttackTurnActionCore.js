@@ -381,7 +381,7 @@ export function buildPcReadiedSpellMutation({ sourceItem, spellId = "", slotLeve
   const card = meta.initiativeCard || {};
   const castingBlock=rageCastingBlock(meta) || theftCastingBlock(meta,spell.id) || wildCastBlock(meta,spell.id);
   if (castingBlock) throw new Error(castingBlock);
-  const cost = planSpellCastCost({ sourceId: sourceItem.id, characterBuild: card.characterBuild, abilityModifiers: card.abilityModifiers || null,
+  const cost = planSpellCastCost({ card,spellId:spell.id,sourceId: sourceItem.id, characterBuild: card.characterBuild, abilityModifiers: card.abilityModifiers || null,
     resources: meta.classFeatureState?.resources || {}, spellLevel: spell.level, slotLevel, source: pact ? "pact" : "", phase: "prepare" });
   if (cost.exhausted && !castWithoutSlot) throw new Error(`${cost.message} Conferma la preparazione senza slot.`);
   const level = Math.max(0, Math.floor(Number(spell.level) || 0));

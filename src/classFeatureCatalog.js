@@ -38,7 +38,7 @@ import { FEATS, FEATS_FIELD, FEAT_FEATURES, FEAT_RESOURCE_POOLS, FEAT_THEME, fea
 import { SPELL_SLOT_RESOURCE_POOLS } from "./spellSlotCore.js";
 import { LAND_CHOICE, LAND_CIRCLE, landSpellsByLevel } from "./landCircleSpells.js";
 import { cavalcadePool, trancePool, implosionPool, windSoulPool, ANCESTOR, ancestryTypes, draconicElement, optionalSorcererFeatures, sorcererFeature } from "./sorcererOptions.js";
-import { wizardFeature, optionalWizardFeatures } from "./wizardOptions.js";
+import { wizardFeature, optionalWizardFeatures, signaturePools } from "./wizardOptions.js";
 import { druidFeature, optionalDruidFeatures, starMapPool } from "./druidOptions.js";
 import { clericReplacement, optionalClericFeatures, clericHarnessPool, clericFeature, interventionPool, warPriestPool, wrathPool, graveEyesPool, sentinelPool, flarePool } from "./clericOptions.js";
 import { creationFeature, optionalBardFeatures } from "./bardOptions.js";
@@ -218,7 +218,7 @@ function featOptionFeaturesForProfile(profile) {
 // Spell slot pools resolve by id too, for the state operations and the resource reset; like the species
 // and feat pools they stay out of CLASS_FEATURE_RESOURCE_POOLS and its audits.
 export const CLASS_FEATURE_RESOURCE_POOL_BY_ID = new Map(
-  [...CLASS_FEATURE_RESOURCE_POOLS, ...SPECIES_RESOURCE_POOLS, ...FEAT_RESOURCE_POOLS, ...SPELL_SLOT_RESOURCE_POOLS].map((pool) => [pool.id, pool])
+  [...CLASS_FEATURE_RESOURCE_POOLS, ...SPECIES_RESOURCE_POOLS, ...FEAT_RESOURCE_POOLS, ...SPELL_SLOT_RESOURCE_POOLS, ...signaturePools].map((pool) => [pool.id, pool])
 );
 
 export function getClassFeatureDefinition(featureId) {

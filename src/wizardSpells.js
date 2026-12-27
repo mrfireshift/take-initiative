@@ -3,18 +3,12 @@ import { getEnabledClassFeatures } from "./classFeatureCatalog.js";
 import { spellPreparationClasses } from "./spellPreparationCore.js";
 import { spellbookCasters } from "./spellSlotCore.js";
 import { spellbookGroupsForProfile } from "./spellbookCatalog.js";
-import { wizardOptions } from "./thirdCaster.js";
+import { wizardOptions, extraWizardSpells } from "./wizardSpellList.js";
 import { sanitizeSpellbook } from "./spellbookCore.js";
+import { wizardBookChoice } from "./wizardSpellUse.js";
 import { EXTRA_WIZARD, WIZARD_FORMULAS } from "./wizardOptions.js";
 
-export const extraWizardSpells=Object.freeze([
-  "tasha-lama-roboante","tasha-lama-verdefiamma","tasha-lenza-elettrizzante","tasha-scheggia-della-mente",
-  "tasha-turbine-di-spade","tasha-miscela-caustica-di-tasha","augury","enhance-ability",
-  "legacy-tashas-mind-whip","tasha-fortezza-della-mente","speak-with-dead","tasha-sudario-spirituale",
-  "tasha-evoca-folletto","tasha-evoca-bestia-dombra","tasha-evoca-non-morto","divination",
-  "tasha-evoca-aberrazione","tasha-evoca-costrutto","tasha-evoca-elementale","tasha-evoca-immondo",
-  "tasha-abito-ultraterreno-di-tasha","tasha-sogno-del-velo-celeste","tasha-lama-del-disastro",
-]);
+export { extraWizardSpells };
 
 // The shared list for Eldritch Knights and Arcane Tricksters already includes
 // the optional entries through level four. Keep their choices unchanged.
@@ -81,6 +75,21 @@ export function wizardSpellStatus(profile) {
   if (outside.length) warnings.push("Fuori lista del Mago · "+names(outside)+".");
   if (tooHigh.length) warnings.push("Oltre il livello del Mago · "+names(tooHigh)+".");
   return {limit:wizard.limit,maximum,choices,cantrips,cantripLimit,tooHigh,outside,warnings,summary:warnings.join(" ")};
+}
+
+export function wizardBookFields(profile) {
+  const spells=spellbookGroupsForProfile(profile).flatMap(g=>g.spells)
+    .filter(s=>!s.granted && wizardBookChoice(profile,s.id,s.level));
+  const fields=[];
+  for (const key of ["mastery","signature"]) for (const n of [1,2]) {
+    const pair=profile.spellbook?.[key];
+    const level=key==="mastery"?n:3;
+    const options=spells.filter(s=>s.level===level && (level!==3 || s.id!==pair?.[3-n]));
+    if (!options.length) continue;
+    const label=level===3?"Personale "+n:"Maestria "+level+"°";
+    fields.push({key,n,label,options,value:options.some(s=>s.id===pair?.[n])?pair[n]:""});
+  }
+  return fields;
 }
 
 export function wizardFormulas(profile) {

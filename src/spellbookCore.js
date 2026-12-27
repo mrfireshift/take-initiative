@@ -83,6 +83,16 @@ export function sanitizeSpellbook(value) {
     const tier=source.bardSecrets?.[id];
     return classBySpell[id]==="bardo" && [6,10,14,18].includes(tier) ? [[id,tier]] : [];
   }));
+  // Numbered places keep the second signature spell on its own counter when the first is removed.
+  const choices={};
+  for (const key of ["mastery","signature"]) {
+    const pair={};
+    for (const n of [1,2]) {
+      const id=source[key]?.[n];
+      if (known.has(id) && pair[1]!==id) pair[n]=id;
+    }
+    if (Object.keys(pair).length) choices[key]=pair;
+  }
   const pact = sanitizePact(source.pact);
   const sorcererOrigin=Object.fromEntries(Object.entries(source.sorcererOrigin || {}).slice(0,21)
     .filter(([id,value])=>typeof value==="string" && id && value && id!==value &&
@@ -92,6 +102,7 @@ export function sanitizeSpellbook(value) {
   return {
     spellIds,
     pinnedIds,
+    ...choices,
     ...(pact ? { pact } : {}),
     ...(Object.keys(sorcererOrigin).length ? {sorcererOrigin} : {}),
     ...(affinity && spellId ? { divineMagic: { affinity, spellId } } : {}),

@@ -56,6 +56,7 @@ function quickActionOf(caster, quickActionId) {
 export function counterspellSlotOptions(caster) {
   const card = metaOf(caster).initiativeCard || {};
   const choices = spellSlotChoices({
+    card,spellId:COUNTERSPELL_SPELL_ID,
     characterBuild: card.characterBuild,
     resources: metaOf(caster).classFeatureState?.resources,
     spellLevel: COUNTERSPELL_BASE_LEVEL,
@@ -63,7 +64,7 @@ export function counterspellSlotOptions(caster) {
   if (choices.length) {
     return [
       ...choices.map((choice) => ({
-        value: choice.value, source: choice.pact ? "pact" : "", level: choice.level, label: choice.label, available: choice.current > 0,
+        value: choice.value, source: choice.pact ? "pact" : "", level: choice.level, label: choice.label, available: !!choice.benefit || choice.current > 0,
       })),
       { value: "none", source: "none", level: COUNTERSPELL_BASE_LEVEL, label: "Senza slot (3°)", available: true },
     ];
@@ -114,6 +115,7 @@ export async function castCounterspell(selection = {}, { confirm = () => false }
   if (block) return { status:"invalid", message:block };
   const slot = selection.slot || { source: "none", level: COUNTERSPELL_BASE_LEVEL };
   const cost = planSpellCastCost({
+    card,spellId:COUNTERSPELL_SPELL_ID,
     action: quickActionOf(caster, selection.quickActionId),
     sourceId: caster.id,
     characterBuild: card.characterBuild,
@@ -137,11 +139,12 @@ export async function castCounterspell(selection = {}, { confirm = () => false }
   if (grantCost?.exhausted) return {status:"invalid",message:grantCost.message};
   const targetCost = grantCost || (target && countered && selection.spendTargetSlot !== false && preview.context.spellLevel >= 1
     ? planSpellCastCost({
+      card:targetCard,spellId:selection.spell?.id,
       sourceId: target.id,
       characterBuild: targetCard.characterBuild,
       abilityModifiers: targetCard.abilityModifiers || null,
       resources: metaOf(target).classFeatureState?.resources,
-      spellLevel: preview.context.spellLevel,
+      spellLevel: selection.spell?.level || preview.context.spellLevel,
       slotLevel: preview.context.spellLevel,
       phase: "cast",
     })
