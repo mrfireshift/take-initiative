@@ -164,7 +164,8 @@ import { rangerSpellStatus, revisedSpellChange } from "./rangerSpells.js";
 import { forgeOptions } from "./clericForge.js";
 import { soulSpent } from "./clericStrikes.js";
 import { NIGHT_STEPS, BALM, ORDER_DEMAND, orderSave, GRAVE_SOUL, GRAVE_EYES, FORGE_BLESSING, FORGE_SAINT, CORONA, DAWN, WAR_PRIEST, MOVE_COPY, DUPLICITY, NATURE_MASTER, CHARM_NATURE, natureSave, READ_THOUGHTS, thoughtSave, VISIONS, visionFocus, PRESERVE_LIFE, CLERIC_HARNESS, INTERVENTION, automaticIntervention } from "./clericOptions.js";
-import { NATURAL_RECOVERY, THOUSAND_FORMS, wildForm } from "./druidOptions.js";
+import { currentInitiativeTurnKey } from "./turnBoundaryCore.js";
+import { DREAM_WALKER, dreamScrying, HIDDEN_PATHS, NATURAL_RECOVERY, SUMMER_BALM, THOUSAND_FORMS, wildForm } from "./druidOptions.js";
 import { druidSpellStatus } from "./druidSpells.js";
 import { clericSpellStatus } from "./clericSpells.js";
 import { bardSpellStatus } from "./bardSpells.js";
@@ -2789,6 +2790,14 @@ function buildRepeatedVisualControls(score, { over = false } = {}) {
   controls.className = "class-feature-special-controls";
   const note = document.createElement("small");
   const leap = score.place === "leap";
+  const pathOther=score.id===HIDDEN_PATHS+"-alleato";
+  const path=pathOther || score.id===HIDDEN_PATHS;
+  if (path) {
+    if (classFeatureResourceRemaining(CLASS_FEATURE_BY_ID.get(HIDDEN_PATHS))===0 || astralState(item).blocked) return null;
+    if (pathOther) {
+      try { classActionTurn(item,featureTurn,HIDDEN_PATHS); } catch { return null; }
+    } else if (monkBonusPlan(item,featureTurn,HIDDEN_PATHS)?.reason) return null;
+  }
   const flight=score.id===LEAP;
   const walk=flight && item?.metadata?.[META_KEY]?.initiativeCard?.speed==null ? document.createElement("input") : null;
   if (walk) {
@@ -2802,6 +2811,10 @@ function buildRepeatedVisualControls(score, { over = false } = {}) {
   const place = document.createElement("button");
   place.type = "button";
   place.textContent = leap ? "Teletrasporta" : score.placeLabel || (score.place === "wisp" ? "Evoca lo spirito" : "Sposta");
+  if (path) {
+    note.textContent=pathOther?"Seleziona la creatura consenziente a contatto.":"";
+    place.textContent=pathOther?"Altra creatura · azione":"Teletrasportati · bonus";
+  }
   let prone;
   if (score.id===PUSH_SWARM || score.id===STEP_SWARM) {
     const mighty=getEnabledClassFeatures(profile).some(f=>f.id===MIGHTY);
@@ -2838,6 +2851,7 @@ function buildRepeatedVisualControls(score, { over = false } = {}) {
   place.addEventListener("click", async () => {
     if (!item || classFeatureMutating) return;
     const sourceId = item.id;
+    const expectedTurn=path?currentInitiativeTurnKey(featureTurn):undefined;
     // Read before the point is chosen: a click on the map may change the selection.
     let targetIds;
     try { targetIds = await placeTargetIds(sourceId, score.id); } catch (error) {
@@ -2860,9 +2874,9 @@ function buildRepeatedVisualControls(score, { over = false } = {}) {
       return;
     }
     const position = await pickFeatureCell(score.place === "push" ? targetIds[0] : sourceId, speciesTeleportRuleId({ speciesTeleport: { rangeFeet } }), { cancelled: `${score.name}: annullato.` });
-    if (position) await runClassFeatureMutation(() => placeClassFeatureVisual({ sourceId, featureId: score.id, position, targetIds, manualSpeed, prone:knockDown, externalDispersal }), `${score.name}: fatto.`);
+    if (position) await runClassFeatureMutation(() => placeClassFeatureVisual({ sourceId, featureId: score.id, position, targetIds, manualSpeed, prone:knockDown, externalDispersal, expectedTurn }), `${score.name}: fatto.`);
   });
-  controls.append(note);
+  if (note.textContent) controls.append(note);
   if (walk) controls.append(walk);
   if (!over) controls.append(place);
   if (score.id===PUSH_SWARM) controls.append(classFeatureButton("TS superato","Registra l’uso in turno senza spostare il bersaglio.",async()=>{
@@ -3267,6 +3281,23 @@ function forgeControl(feature) {
 }
 
 function buildResourceOnlyControls(feature) {
+  if (feature.id===DREAM_WALKER) {
+    if (classFeatureResourceRemaining(feature)===0) return null;
+    const controls=document.createElement("div");
+    controls.className="class-feature-special-controls";
+    const scry=document.createElement("button");
+    scry.type="button";
+    scry.disabled=classFeatureMutating;
+    scry.textContent="Scrutare";
+    scry.addEventListener("click",async()=>{
+      if (!item || classFeatureMutating) return;
+      await openSpeciesSpell(dreamScrying(feature,"scrying"));
+      closeInitiativeCardPopover();
+    });
+    controls.append(scry,classFeatureButton("Sogno o Cerchio · usa","Conferma il lancio al tavolo dopo il riposo breve.",
+      ()=>activateClassFeature({sourceId:item.id,featureId:feature.id}),"Viandante dei Sogni confermato."));
+    return controls;
+  }
   if (feature.id===FORGE_BLESSING) return forgeControl(feature);
   if (feature.id===GLORIOUS) {
     if (!creatureCanReact(item) || !(classFeatureResourceRemaining(feature)>0)) return null;
@@ -4705,6 +4736,12 @@ function renderClassFeatures() {
           appendFeatureControl(classFeatureButton("Muovi e cura","Scegli le cure lungo il percorso in Attacchi.",
             ()=>openPcAttackConsoleOnEntry(item.id,"feature::"+feature.id),"Scegli i destinatari nella console.",
             classFeatureResourceRemaining(feature)===0));
+        } else if (feature.id===HIDDEN_PATHS) {
+          // Both commands need a map destination and share the same daily uses.
+        } else if (isGM && feature.id===SUMMER_BALM) {
+          appendFeatureControl(classFeatureButton("Cura","Scegli un alleato e indica i dadi in Attacchi.",
+            ()=>openPcAttackConsoleOnEntry(item.id,"feature::"+feature.id),"Scegli un alleato nella console.",
+            classFeatureResourceRemaining(feature)===0 || !!monkBonusPlan(item,featureTurn,SUMMER_BALM)?.reason));
         } else if (isGM && feature.id===PRESERVE_LIFE) {
           appendFeatureControl(classFeatureButton("Distribuisci PF","Scegli le cure in Attacchi.",
             ()=>openPcAttackConsoleOnEntry(item.id,"feature::"+feature.id),"Scegli i destinatari nella console.",
@@ -8450,11 +8487,13 @@ function subscribeToSceneStateChanges() {
       (dancingOrderPlan(item,featureTurn)?.next.turnKey!==dancingOrderPlan(item,next)?.next.turnKey ||
         inspirationBlocker(item,featureTurn)!==inspirationBlocker(item,next) ||
         countercharmBlocker(item,featureTurn)!==countercharmBlocker(item,next));
+    const pathChanged=item && profile?.characterBuild?.some(row=>row.subclassId==="druido-circolo-dei-sogni") &&
+      currentInitiativeTurnKey(featureTurn)!==currentInitiativeTurnKey(next);
     const readingChanged=item && getClassFeatureState(item).instances.some(i=>i.featureId===READ_THOUGHTS) &&
       canSuggest(item,featureTurn)!==canSuggest(item,next);
     const soulChanged=item && soulSpent(item.metadata?.[META_KEY],item.id,featureTurn)!==soulSpent(item.metadata?.[META_KEY],item.id,next);
     featureTurn=next;
-    if (nextRound === currentRoundValue && !soulChanged && !bonusChanged && !inspirationChanged && !readingChanged) {
+    if (nextRound === currentRoundValue && !soulChanged && !bonusChanged && !inspirationChanged && !readingChanged && !pathChanged) {
       for (const copy of $("classFeatureActive")?.querySelectorAll(".class-feature-active-copy") || [])
         void copy.refreshDance?.();
       return;

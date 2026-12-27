@@ -33,7 +33,9 @@ Il catalogo iniziale comprende 56 voci. Il PHB ne conta 27, otto di classe, quat
 | DR4b | Completato | Terra, Andatura sul Territorio. |
 | DR4c | Completato | Terra, Interdizione della Natura. |
 | DR4d | Completato | Terra, Rifugio della Natura. |
-| DR5 | Aperto | Sogni. |
+| DR5a | Completato | Sogni, Balsamo. |
+| DR5b | Completato | Sogni, Focolare e Sentieri Nascosti. |
+| DR5c | Completato | Sogni, Viandante dei Sogni. |
 | DR6 | Aperto | Pastore. |
 | DR7 | Aperto | Spore. |
 | DR8 | Aperto | Stelle. |
@@ -107,3 +109,21 @@ Dal 10° della Terra al veleno e ad Avvelenato si aggiungono le malattie identif
 Dal 14° della Terra le console del personaggio e del mostro segnalano il TS Saggezza prima dell’attacco di una bestia o di un vegetale. Usano la CD del Druido calcolata con Saggezza e la competenza del personaggio. Se manca il tipo della creatura si verifica al tavolo. Fallito imposta un mancato modificabile nella bozza, lasciando possibile il cambio del bersaglio. Negli attacchi multipli si registra il mancato direttamente sulla riga. Superato concede all’attaccante l’immunità contro quel solo Druido. Una volta trascorse 24 ore di gioco il GM la rimuove come per Presenza Intimidatoria.
 
 [Prove di Rifugio](../../test/druidSanctuary.test.js) con più Druidi, soglia di livello, Annulla, cambio di turno, tipo e CD. Nel VTT verificati entrambi gli esiti con una bestia nella console del personaggio e la riga del solo Druido fra i due bersagli di un vegetale nella console del mostro.
+
+## DR5a · Balsamo della Corte dell’Estate
+
+La scheda apre Cura in Attacchi. Si indica un alleato visibile entro 36 m, il numero di d6 e il totale fisico. Il limite per azione è metà dei livelli da Druido arrotondata per eccesso e comunque non più della riserva rimasta. Recupero dei PF, PF temporanei (uno per dado, conservando il valore maggiore), dadi e azione bonus si annullano insieme. Il riposo lungo ripristina la riserva.
+
+[Prove di Balsamo](../../test/druidSummerBalm.test.js) con Druido 5 / Mago 15, PF a zero e al massimo, cambio turno prima della conferma, portata, consumo, riposi e Annulla. Nel VTT verificati 2d6, totale 9, da 5 a 14 PF con 2 PF temporanei, 3 dadi residui e azione bonus spesa.
+
+## DR5b · Focolare e Sentieri Nascosti
+
+Il Focolare resta un riferimento per il riposo, la copertura, le fiamme e le prove fisiche. Dal 10° livello Sentieri Nascosti usa i due comandi della mappa già presenti. Con l’azione bonus il Druido si sposta entro 18 m. Con l’azione sposta una creatura consenziente a contatto entro 9 m dalla creatura. Il GM verifica consenso e visibilità scegliendo la casella. Sono controllati abilitazione, cecità, portata, occupazione, turno e usi condivisi (modificatore di Saggezza, minimo uno per riposo lungo). Annulla ricompone insieme spesa e posizione. La reazione a un teletrasporto considera la pedina che viaggia.
+
+[Prove di Sentieri](../../test/druidPaths.test.js) con le due modalità nello stesso turno, fuori portata, casella occupata, cambio turno, livello 9, riposi e Annulla. Nel VTT un Druido 10 / Mago 10 ha scelto una casella libera a due quadretti, speso un uso su tre e conservato l’azione per un’altra creatura.
+
+## DR5c · Viandante dei Sogni
+
+Dal 14° di Sogni, al termine di un riposo breve, Scrutare passa dalla scheda o dalla console al pannello incantesimi con Saggezza e senza consumare slot né materiali. Sogno e il Cerchio speciale condividono la registrazione di un uso al tavolo. Il Druido è il messaggero di Sogno. Il GM verifica il piano e l’ultimo riposo lungo prima di confermare il Cerchio. In mancanza di una destinazione valida non si conferma la spesa. Il riposo breve permette di usare la capacità, solo quello lungo la ricarica. Corretta la riserva alla fonte e rigenerato il catalogo.
+
+[Scelta e costo](../../test/druidWalker.test.js) e [consumo, riposi e Annulla](../../test/druidWalkerRest.test.js). Nel VTT verificati il Druido 14 / Warlock 6 e la soglia al 13° da Druido. Scrutare ha registrato la concentrazione per 100 round, senza slot e con l’unico uso consumato.

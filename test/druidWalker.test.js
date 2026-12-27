@@ -1,0 +1,37 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {getClassFeatureDefinition} from "../src/classFeatureCatalog.js";
+import {DREAM_WALKER as WALKER} from "../src/druidOptions.js";
+import {pcAttackFeatureSpellRequest} from "../src/pcAttackFeatureSpellCore.js";
+import {pcAttackFeatureForm} from "../src/pcAttackFeatureFormCore.js";
+import {planSpeciesSpellCost} from "../src/speciesInnateSpellCore.js";
+const dreams=level=>({characterBuild:[{classId:"druido",level,subclassId:"druido-circolo-dei-sogni"}],abilityModifiers:{wis:3}});
+const card=dreams(14);
+const ask=(card,spellId="scrying",resources={})=>pcAttackFeatureSpellRequest({featureId:WALKER,sourceId:"d",spellId,card,resources});
+test("DR5c · Scrutare al 14°, Saggezza e un solo uso condiviso senza slot",()=>{
+  assert.ok(ask(dreams(13)).error);
+  assert.ok(ask(card,"fireball").error);
+  const {request,cast}=ask(card);
+  assert.deepEqual(request.targetIds,["d"]);
+  assert.equal(request.slotSource,"none");
+  assert.equal(request.slotLevel,5);
+  assert.equal(cast.ability,"wis");
+  const plan=planSpeciesSpellCost({cast,sourceId:"d",card,resources:{}});
+  assert.equal(plan.operation.pool.id,WALKER+"-usi");
+  assert.equal(plan.operation.adjustment.delta,-1);
+  assert.equal(plan.operation.requireAvailable,true);
+  assert.equal(plan.castContext.sourceFeatureId,WALKER);
+  const resources={[WALKER+"-usi"]:{current:0,maximum:1}};
+  assert.ok(ask(card,"scrying",resources).error);
+  assert.ok(planSpeciesSpellCost({cast,sourceId:"d",card,resources}).exhausted);
+  assert.ok(planSpeciesSpellCost({cast,sourceId:"d",card:dreams(13),resources:{}}).exhausted);
+});
+test("DR5c · Sogno e il Cerchio fuori scena condividono la conferma al tavolo",()=>{
+  const feature=getClassFeatureDefinition(WALKER);
+  const form=grantSpell=>pcAttackFeatureForm(feature,{},{card,sourceId:"d",grantSpell});
+  assert.equal(form("effect").kind,"activate");
+  assert.equal(form("scrying").kind,"feature-spell");
+  assert.ok(!form("scrying").disabledReason);
+  assert.match(feature.description,/senza consumare/);
+  assert.match(feature.description,/messaggero/);
+});

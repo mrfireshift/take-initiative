@@ -14,7 +14,7 @@ import { oathCapstone, capstoneUse, legendReaction } from "./paladinCapstone.js"
 import { INSPIRING, ATHLETE, GLORIOUS } from "./paladinGlory.js";
 import { askGame } from "./gameQuestion.js";
 import { naturalRecoveryChoices } from "./druidRecovery.js";
-import { WILD_COMPANION, WILD_SHAPE, wildForm } from "./druidOptions.js";
+import { HIDDEN_PATHS, SUMMER_BALM, summerBalmError, WILD_COMPANION, WILD_SHAPE, wildForm } from "./druidOptions.js";
 import { rageCastingBlock } from "./barbarianRage.js";
 import { wildCastBlock } from "./druidCasting.js";
 import { theftCastingBlock } from "./spellTheft.js";
@@ -570,7 +570,7 @@ async function resolveTargetIds(sourceId, feature, requestedTargetIds, character
     throw classFeatureError("target-too-many", "", targeting.maxTargets);
   }
 
-  if((feature.id===VIGILANT_BLESSING || feature.id===NIGHT_EYES || feature.id===PEACE_BOND || feature.id===PRESERVE_LIFE || feature.id===SPEECH || feature.id===PERFORMANCE || feature.id===WATCHERS_WILL || feature.id===PSYCHIC_WHISPERS || ["turn-undead","turn-creatures"].includes(feature.runtimeSupport?.adapter))
+  if((feature.id===VIGILANT_BLESSING || feature.id===NIGHT_EYES || feature.id===PEACE_BOND || feature.id===SUMMER_BALM || feature.id===PRESERVE_LIFE || feature.id===SPEECH || feature.id===PERFORMANCE || feature.id===WATCHERS_WILL || feature.id===PSYCHIC_WHISPERS || ["turn-undead","turn-creatures"].includes(feature.runtimeSupport?.adapter))
     && resolvedIds.some(id=>!valid.includes(id))) throw new Error("Un bersaglio non è più disponibile. Ricontrolla la selezione.");
   if (targeting.rangeMeters) {
     const [dpiValue, scale, sourceBounds, targetBounds] = await Promise.all([
@@ -969,6 +969,47 @@ async function nearSpirit(point) {
   return rows.filter(Boolean);
 }
 
+async function hiddenPathPlacement(source,carried,point,other,expectedTurn,eventId) {
+  const meta=source.metadata[META_KEY],profile=getInitiativeCard(source);
+  const feature=getClassFeatureDefinition(HIDDEN_PATHS);
+  const enabledFeatureIds=getEnabledClassFeatures(profile).map(entry=>entry.id);
+  if (!enabledFeatureIds.includes(feature.id)) throw new Error("Sentieri Nascosti non disponibile.");
+  const [turn,dpi,scale,items,{measureItems},{hasEffectiveCondition}]=await Promise.all([
+    currentTurnState(),OBR.scene.grid.getDpi(),OBR.scene.grid.getScale(),OBR.scene.items.getItems(),
+    import("./distance3d.js"),import("./conditionRulesCore.js")]);
+  if (expectedTurn!==undefined && turn.turnKey!==expectedTurn) throw new Error("Turno cambiato. Scegli di nuovo la destinazione.");
+  if (astralState(source).blocked || hasEffectiveCondition(conditionInstancesForMeta(meta),"Accecato"))
+    throw new Error("Devi poter vedere la destinazione e agire.");
+  const range=meters=>spellAreaGridCells({value:meters,unit:"m"},scale.parsed);
+  if (!source.position || !carried.position || !classFeatureTargetWithinRange(carried,{position:point},range(other?9:18),dpi))
+    throw new Error(other?"Scegli uno spazio entro 9 m.":"Scegli uno spazio entro 18 m.");
+  if (other && (source.id===carried.id || carried.layer!=="CHARACTER" || carried.attachedTo ||
+      !carried.position || measureItems(source,carried,{dpi,multiplier:1}).spatial>range(1.5)))
+    throw new Error("Seleziona un’altra creatura consenziente a contatto.");
+  const destination={...carried,position:point};
+  if (items.some(i=>i.position && i.layer==="CHARACTER" && !i.attachedTo &&
+      measureItems(destination,i,{dpi,multiplier:1}).spatial<0.9))
+    throw new Error("La destinazione è occupata.");
+  const bonus=other?null:monkBonusPlan(source,turn.state,feature.id);
+  if (bonus?.reason) throw new Error(bonus.reason);
+  const next=other?classActionTurn(source,turn.state,feature.id):bonus?.next;
+  const activation=planClassFeatureActivation({state:meta[CLASS_FEATURE_STATE_FIELD],feature,
+    poolsById:CLASS_FEATURE_RESOURCE_POOL_BY_ID,characterBuild:profile.characterBuild,
+    abilityModifiers:profile.abilityModifiers,sourceId:source.id,targetIds:[source.id],
+    currentRound:turn.round,currentTurnKey:turn.turnKey,instanceId:eventId,enabledFeatureIds});
+  if (!activation.ok) throw classFeatureError(activation.reason || "invalid-activation",activation.poolId);
+  const expected=field=>metadataFieldExpectation(meta,field);
+  return {
+    sceneMetadataPreconditions:["round","current","order"].map(field=>({key:STATE_KEY,field,value:turn.state[field]})),
+    metadataPatches:[{id:source.id,fields:{
+      initiativeCard:{mode:"assert",expected:expected("initiativeCard")},
+      conditions:{mode:"assert",expected:expected("conditions")},
+      [CLASS_FEATURE_STATE_FIELD]:{mode:"set",value:activation.state,expected:expected(CLASS_FEATURE_STATE_FIELD)},
+      ...(next?{pcAttackState:{mode:"set",value:{...meta.pcAttackState,version:1,monkTurn:next},expected:expected("pcAttackState")}}:{})
+    }}]
+  };
+}
+
 async function wildPlacement(source,featureId,point,targetIds) {
   const leap=featureId===wildLeap;
   const meta=source.metadata[META_KEY];
@@ -1092,6 +1133,10 @@ export async function placeClassFeatureVisual({ sourceId, featureId, position, a
   const carried = !trackOnly && score.place === "push" ? otherItem : sourceItem;
   if (!carried) throw new Error(score.placeHint);
   const ally = score.place === "leap" ? otherItem : null;
+  const pathOther=featureId===HIDDEN_PATHS+"-alleato";
+  const path=pathOther || featureId===HIDDEN_PATHS;
+  if (path && targetIds.length!==(pathOther?1:0)) throw new Error("Verifica la selezione di Sentieri Nascosti.");
+  const travel=path?await hiddenPathPlacement(sourceItem,carried,point,pathOther,expectedTurn,eventId):null;
   const bounds = trackOnly ? null : await OBR.scene.items.getItemBounds([carried.id]).catch(() => null);
   let operations=[], swarmTurn=null,swarmState=null;
   if (featureId===DISPERSE) {
@@ -1155,8 +1200,8 @@ export async function placeClassFeatureVisual({ sourceId, featureId, position, a
   const show = () => emitMatchedClassFeatureVisual({ featureId, casterId: sourceId, targetIds: otherItem ? [otherItem.id] : [], eventId, lifecycleId: eventId, sceneEpoch, preview,
     ...(ally ? { facts: { from: ally.id } } : {}) });
   if (PLACED.has(score.place)) {
-    const nemesis=score.place==="leap" && !trackOnly
-      ? await (await import("./rangerNemesis.js")).teleportChallenge(OBR,sourceId,eventId,sceneEpoch) : null;
+    const nemesis=(score.place==="leap" || pathOther) && !trackOnly
+      ? await (await import("./rangerNemesis.js")).teleportChallenge(OBR,carried.id,eventId,sceneEpoch) : null;
     if (!isCurrentSceneEpoch(sceneEpoch)) throw new Error("Scena cambiata.");
     if (nemesis) operations.push(...nemesis.operations);
     // Before the command, as the spells' teleports do: the token is still there, and visible to everyone.
@@ -1170,8 +1215,9 @@ export async function placeClassFeatureVisual({ sourceId, featureId, position, a
       ...(ally ? [{ type: "token:teleport", targetId: ally.id, operationId: `${eventId}:ally`, pace: placePace(score.pace, since, later + score.pace.pairedGap),
         position: { x: ally.position.x + point.x - carried.position.x, y: ally.position.y + point.y - carried.position.y } }] : [])];
     const mutation = await runEffectsMutation(operations, { kind: "class-feature", label,
-      targetIds: [...new Set([...(operations.length?[sourceId]:[]),...(nemesis?.ids || []),...moves.map(move=>move.targetId)])], sceneEpoch,
+      targetIds: [...new Set([...(operations.length || path?[sourceId]:[]),...(nemesis?.ids || []),...moves.map(move=>move.targetId)])], sceneEpoch,
       sideEffects: trackOnly || nemesis?.blocked?[]:moves,
+      ...travel,
       ...(wild ? {sceneMetadataPreconditions:wild.sceneMetadataPreconditions,metadataPatches:[{id:sourceId,fields:wild.fields}]} : {}),
       ...(featureId===DISPERSE ? {metadataPatches:[{id:sourceId,fields:{
         conditions:{mode:"assert",expected:metadataFieldExpectation(sourceItem.metadata[META_KEY],"conditions")},
@@ -3690,6 +3736,7 @@ export async function activateClassFeature({
 } = {}) {
   const originEpoch = Number.isInteger(sceneEpoch) ? sceneEpoch : currentSceneEpoch();
   let feature = featureOverride || getClassFeatureDefinition(featureId);
+  if (feature?.id===HIDDEN_PATHS) throw new Error("Scegli la destinazione dalla scheda.");
   if (feature?.id===PRIMAL_BEAST) throw new Error("Scegli una forma nella scheda del Ranger.");
   if (!featureOverride && feature?.runtimeSupport?.adapter === "spell-thief") {
     const prepared = prepareSpellThiefFeatureActivation({
@@ -4683,6 +4730,31 @@ export async function activateClassFeature({
     activationOperations.push(...spellLifecycleOperations({casterId:sourceItem.id,targetIds:[sourceItem.id],
       spellId:feature.id,name:feature.name,concentration:true,turns:minutes*10,instanceId,appliedAt:bossConditionAppliedAt(turnState.state)}));
   }
+  if (feature.id===SUMMER_BALM) {
+    if (expectedTurn!==undefined && turnState.turnKey!==expectedTurn) throw new Error("Turno cambiato. Ricontrolla la cura.");
+    const dice=resourceValues[SUMMER_BALM+"-usi"];
+    const error=summerBalmError(profile,dice,value);
+    if (error) throw new Error(error);
+    const [{canSeeForDodge},{hasEffectiveCondition}]=await Promise.all([
+      import("./tokenSensesCore.js"),import("./conditionRulesCore.js")]);
+    const target=currentById.get(resolvedTargetIds[0]);
+    const meta=target?.metadata?.[META_KEY],source=sourceItem.metadata[META_KEY];
+    const side=graveSide(source.attitude);
+    if (!target || target.id===sourceId || !side || graveSide(meta?.attitude)!==side || !visibleTarget ||
+        !canSeeForDodge(sourceItem) || astralState(sourceItem).blocked)
+      throw new Error("Scegli un altro alleato visibile entro 36 m.");
+    if (!Number.isFinite(meta.hp) || !(meta.hpMax>0) || hasEffectiveCondition(conditionInstancesForMeta(meta),"Morto"))
+      throw new Error("Scegli un alleato vivo con PF tracciati.");
+    const heal=calculateQuickHPChange({mode:QUICK_HP_MODES.HEAL,value,hp:meta.hp,hpMax:meta.hpMax,tempHp:meta.tempHp});
+    const temp=calculateQuickHPChange({mode:QUICK_HP_MODES.TEMP,value:dice,hp:heal.afterHP,hpMax:heal.hpMax,tempHp:heal.afterTempHp});
+    const guards=(m,keys)=>Object.fromEntries(keys.map(field=>[field,{mode:"assert",expected:metadataFieldExpectation(m,field)}]));
+    Object.assign(metadataPatches[0].fields,guards(source,["attitude","conditions","initiativeCard"]));
+    metadataPatches.push({id:target.id,fields:guards(meta,["attitude","conditions","tempHp","sharedHpSourceId"])});
+    activationOperations.push({type:"hp:set",updates:[{itemId:target.id,hp:heal.afterHP,hpMax:heal.hpMax,tempHp:temp.afterTempHp,
+      expectedHP:metadataFieldExpectation(meta,"hp"),expectedHPMax:metadataFieldExpectation(meta,"hpMax"),
+      hpIntents:[{mode:QUICK_HP_MODES.HEAL,amount:value,eventId:instanceId},
+        {mode:QUICK_HP_MODES.TEMP,amount:dice,eventId:instanceId+":temp"}]}]});
+  }
   if (feature.id===PRESERVE_LIFE) {
     const {preserveAllocations}=await import("./clericLife.js");
     const recipients=resolvedTargetIds.map(id=>currentById.get(id));
@@ -4788,7 +4860,7 @@ export async function activateClassFeature({
       ...(endsCamouflage?{camouflageAction:{actor:sourceItem.id,pill:endsCamouflage.id}}:{}),
       ...(command?{sceneMetadataPreconditions:command.checks}:{}),
       ...(lastStand?{sceneMetadataPreconditions:lastStand.sceneMetadataPreconditions}:{}),
-      ...((usedDie && turnState.turnKey) || backlash || stone || reckless || presence || (captureShadow && turnState.turnKey) || actionPatch || (feature.id===TWIST && turnState.turnKey) || ([FORM,HUNT].includes(feature.id) && turnState.turnKey) || (feature.id===PROTECTORS && turnState.turnKey) || (feature.id===WOLF_TRIP && monk) || (autoActivateParentFeatureId && turnState.turnKey) || ([HARNESS,CLERIC_HARNESS,UNSETTLING,UNBREAKABLE,BARDIC_INSPIRATION_FEATURE_ID,"barbaro-ira",ZEALOUS,AIM,STUDY,ELEGANT,GHOST_WALK,PLANAR,ETHEREAL,PREY,TIDE].includes(feature.id) && monk) ? {sceneMetadataPreconditions:["round","current"].map(field=>({key:STATE_KEY,field,value:turnState.state[field]}))}:{}),
+      ...((usedDie && turnState.turnKey) || backlash || stone || reckless || presence || (captureShadow && turnState.turnKey) || actionPatch || (feature.id===TWIST && turnState.turnKey) || ([FORM,HUNT].includes(feature.id) && turnState.turnKey) || (feature.id===PROTECTORS && turnState.turnKey) || (feature.id===WOLF_TRIP && monk) || (autoActivateParentFeatureId && turnState.turnKey) || ([SUMMER_BALM,HARNESS,CLERIC_HARNESS,UNSETTLING,UNBREAKABLE,BARDIC_INSPIRATION_FEATURE_ID,"barbaro-ira",ZEALOUS,AIM,STUDY,ELEGANT,GHOST_WALK,PLANAR,ETHEREAL,PREY,TIDE].includes(feature.id) && monk) ? {sceneMetadataPreconditions:["round","current"].map(field=>({key:STATE_KEY,field,value:turnState.state[field]}))}:{}),
       targetIds: itemIds,
       metadataPatches,
       sceneEpoch: originEpoch,

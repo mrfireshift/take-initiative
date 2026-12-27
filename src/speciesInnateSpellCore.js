@@ -11,7 +11,7 @@ import { planSpellCastCost } from "./spellSlotSpendCore.js";
 import { getSpellDefinition } from "./spells-srd.js";
 // Class sources share the grant route with innate spells.
 import { TELEKINETIC_MASTER, DICE } from "./psiWarrior.js";
-import { THOUSAND_FORMS } from "./druidOptions.js";
+import { DREAM_WALKER, dreamScrying, THOUSAND_FORMS } from "./druidOptions.js";
 import { CONSULT, consultation } from "./ancestralGuardian.js";
 import { ARC, EMPTY_BODY, SHADOW_ARTS, monkSpellFeature } from "./monkOptions.js";
 import { ARCANUM, arcanumSpellFeature, isWarlockSpell } from "./warlockOptions.js";
@@ -40,7 +40,7 @@ export function speciesSpellFeatureId(actionId) {
 
 export function getSpeciesSpellFeature(featureId) {
   const feature = CLASS_FEATURE_BY_ID.get(String(featureId || ""));
-  return feature?.innateSpell || feature?.id === ARCANUM || feature?.id === EMPTY_BODY || feature?.id === SHADOW_ARTS || feature?.id===CONSULT ? feature : null;
+  return feature?.innateSpell || feature?.id === ARCANUM || feature?.id === EMPTY_BODY || feature?.id === SHADOW_ARTS || feature?.id===CONSULT || feature?.id===DREAM_WALKER ? feature : null;
 }
 
 // The casting ability: the trait's, or for "a scelta" the one stored on the card, else the highest of Intelligence,
@@ -100,14 +100,15 @@ export function speciesSpellCast({ actionId = "", card = {}, resources = {}, spe
   const arcanum = origin?.id === ARCANUM;
   const monk = origin?.id === EMPTY_BODY || origin?.id === SHADOW_ARTS || origin?.innateSpell?.elemental;
   const spirits=origin?.id===CONSULT;
-  const feature = spirits ? consultation(origin,spellId) : monk ? monkSpellFeature(origin, spellId, characterClassLevel(card.characterBuild,"monaco"), slotLevel) : arcanum ? arcanumSpellFeature(origin, spellId, getSpellDefinition(spellId)?.level, card, id => getSpellDefinition(id)?.level) : origin;
+  const feature = origin?.id===DREAM_WALKER ? dreamScrying(origin,spellId)
+    : spirits ? consultation(origin,spellId) : monk ? monkSpellFeature(origin, spellId, characterClassLevel(card.characterBuild,"monaco"), slotLevel) : arcanum ? arcanumSpellFeature(origin, spellId, getSpellDefinition(spellId)?.level, card, id => getSpellDefinition(id)?.level) : origin;
   if (!feature) return null;
   if (spellId && feature.innateSpell.spellId !== spellId) return null;
   const level = totalCharacterLevel(card?.characterBuild);
   const invocation = isWarlockSpell(feature);
   const psi=feature.id===TELEKINETIC_MASTER;
   const ranger=feature.innateSpell.rangerFreeCast;
-  const druid=feature.id===THOUSAND_FORMS;
+  const druid=feature.id===THOUSAND_FORMS || feature.id===DREAM_WALKER;
   const available = druid || ranger || invocation || monk || psi || spirits ? getEnabledClassFeatures(card)
     : feature.featId ? featFeaturesForProfile(card) : speciesFeaturesForProfile(card, level);
   if (!available.some((entry) => entry.id === feature.id)) return null;
@@ -157,12 +158,13 @@ export function planSpeciesSpellCost({ cast, sourceId = "", card = {}, resources
         abilityModifiers:card.abilityModifiers,
         pool:live.uses.pool,characterBuild:card.characterBuild,adjustment:{delta:-1},requireAvailable:true}};
   }
-  if (cast.feature.id===CONSULT) {
-    const live=speciesSpellCast({actionId:speciesSpellActionId(CONSULT),card,resources,spellId:cast.spellId});
+  if (cast.feature.id===CONSULT || cast.feature.id===DREAM_WALKER) {
+    const featureId=cast.feature.id;
+    const live=speciesSpellCast({actionId:speciesSpellActionId(featureId),card,resources,spellId:cast.spellId});
     if (!live?.uses?.current || !cast.uses?.current)
-      return {...nothing,exhausted:true,message:"Consultare gli Spiriti non disponibile. Verifica gli usi e il riposo."};
-    return {...nothing,slotLevel:live.slotLevel,spent:live.feature.name,castContext:{sourceFeatureId:CONSULT,spellcastingAbility:"wis"},
-      operation:{type:"class-feature:adjust-resource",sourceId,operationId:"consult:"+Date.now().toString(36),
+      return {...nothing,exhausted:true,message:cast.feature.name+" non disponibile. Verifica gli usi e il riposo."};
+    return {...nothing,slotLevel:live.slotLevel,spent:live.feature.name,castContext:{sourceFeatureId:featureId,spellcastingAbility:"wis"},
+      operation:{type:"class-feature:adjust-resource",sourceId,operationId:(featureId===CONSULT?"consult:":"dream:")+Date.now().toString(36),
         pool:live.uses.pool,characterBuild:card.characterBuild,adjustment:{delta:-1},requireAvailable:true}};
   }
   if (cast.feature.id===TELEKINETIC_MASTER) {

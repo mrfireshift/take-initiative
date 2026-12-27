@@ -1,3 +1,4 @@
+import { DREAM_WALKER } from "./druidOptions.js";
 import { CONSULT, spiritSpells } from "./ancestralGuardian.js";
 import { ARC, EMPTY_BODY, SHADOW_ARTS, shadowSpells } from "./monkOptions.js";
 import { ARCANUM, arcanumLevels, chosenArcanum } from "./warlockOptions.js";
@@ -34,9 +35,10 @@ function spellOptions(feature, card) {
     if (missing.length) choices.push({value:"configure",label:"Configura in scheda · "+missing.join(", ")});
     return choices;
   }
-  const ids = feature.id===CONSULT ? spiritSpells : feature.id===SHADOW_ARTS ? shadowSpells
+  const ids = feature.id===DREAM_WALKER ? ["scrying"] : feature.id===CONSULT ? spiritSpells : feature.id===SHADOW_ARTS ? shadowSpells
     : feature.id===EMPTY_BODY ? ["astral-projection"] : [];
   const options = ids.map(value=>({value,label:spellbookSpell(value).label}));
+  if (feature.id===DREAM_WALKER) options.unshift({value:"effect",label:"Sogno o Cerchio · al tavolo"});
   if (feature.id===EMPTY_BODY) options.unshift({value:"effect",label:"Corpo Vuoto · 4 ki"});
   return options;
 }
@@ -46,7 +48,7 @@ export function pcAttackFeatureSpellForm(feature, {sourceId, card, resources, gr
   const options = spellOptions(feature,card);
   const fields = options.length ? [{id:"grantSpell",type:"select",label:feature.id===ARCANUM?"Arcano":"Modalità",options}] : [];
   const spellId = feature.innateSpell?.spellId ?? grantSpell ?? options[0]?.value;
-  if (feature.id===EMPTY_BODY && spellId==="effect") return {kind:"effect",fields};
+  if ((feature.id===EMPTY_BODY || feature.id===DREAM_WALKER) && spellId==="effect") return {kind:"effect",fields};
   if (feature.id===ARCANUM && (!options.length || options[0].value==="configure" ||
       (spellId==="configure" && options.some(o=>o.value===spellId)))) {
     return {kind:"sheet",label:"Configura in scheda",configureFeatureId:feature.id,

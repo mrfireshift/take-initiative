@@ -356,9 +356,12 @@ test("in the game: the constellation, the arrow, the balm by hand, the slot in a
   assert.deepEqual(cast(events[0]).map((row) => row.slice(0, 2)), [["f-balm-A", "ally"]]);
   assert.ok(isManualFeatureVisual(HALO) && /fallisce/.test(featureVisualHint(HALO)));
   fresh("dreams");
-  await placeClassFeatureVisual({ sourceId: "dreams", featureId: PATHS, position: { x: 750, y: 0 } });
+  turnOf(["dreams","ogre"]);
+  await placeClassFeatureVisual({ sourceId: "dreams", featureId: PATHS, position: { x: 975, y: 75 } });
   assert.deepEqual(clips(events[0]), ["f-hidden-path-leaves-A", "f-hidden-path-lands-A"]);
-  await until(() => item("dreams").position.x === 750, "the token is there");
+  await until(() => item("dreams").position.x === 975, "the token is there");
+  assert.equal(meta("dreams").classFeatureState.resources[PATHS+"-usi"].current,4);
+  turnOf(["moon","ogre"]);
   fresh("moon");
   await activateClassFeature({ sourceId: "moon", featureId: SHAPE, transformationForm: form("Wolf", "medium") });
   await until(() => events.length === 1);

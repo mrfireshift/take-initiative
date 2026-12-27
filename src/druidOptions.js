@@ -42,7 +42,35 @@ export function natureWardResolution(resolution,sourceType,wardedIds) {
 }
 
 export const NATURE_SANCTUARY="druido-circolo-della-terra-rifugio-della-natura";
+export const DREAM_WALKER="druido-circolo-dei-sogni-viandante-dei-sogni";
+export function dreamScrying(feature,spellId) {
+  if (feature?.id!==DREAM_WALKER || spellId!=="scrying") return null;
+  return {...feature,innateSpell:{spellId,slotLevel:5,self:true,ability:"wis",note:"Al termine di un riposo breve, senza materiali."}};
+}
+export const HIDDEN_PATHS="druido-circolo-dei-sogni-sentieri-nascosti";
+export const SUMMER_BALM="druido-circolo-dei-sogni-balsamo-della-corte-dell-estate";
+export function summerDiceLimit(card) {
+  return Math.floor((card.characterBuild?.find(c=>c.classId==="druido")?.level || 0)/2);
+}
+export function summerBalmError(card,dice,total) {
+  if (!Number.isInteger(dice) || dice<1 || dice>summerDiceLimit(card)) return "Scegli un numero di dadi entro metà del livello da Druido.";
+  if (!Number.isInteger(total) || total<dice || total>dice*6) return "Inserisci il totale di "+dice+"d6.";
+  return "";
+}
+
 export function druidFeature(feature) {
+  if (feature.id==="druido-circolo-dei-sogni-focolare-della-luce-lunare-e-dellombra") return {...feature,
+    description:"All’inizio di un riposo breve o lungo puoi toccare il centro di una sfera invisibile di 9 m di raggio. Al suo interno tu e gli alleati avete +5 a Furtività e Percezione e la luce delle fiamme libere non si vede da fuori. La copertura totale blocca la sfera. Termina a fine riposo o quando ne esci."};
+  if (feature.id===DREAM_WALKER) return {...feature,
+    description:"A fine riposo breve puoi lanciare senza slot né materiali Scrutare, Sogno (sei il messaggero) o Cerchio di Teletrasporto verso il luogo dell’ultimo riposo lungo su questo piano. Se manca la destinazione il Cerchio fallisce senza consumare l’uso. Recuperi l’uso al riposo lungo."};
+  if (feature.id===HIDDEN_PATHS) return {...feature,quickActionEligible:false,missingForExecution:[],
+    description:"Scegli uno spazio libero che vedi. Puoi teletrasportarti di 18 m con un’azione bonus o spostare di 9 m una creatura consenziente che tocchi con un’azione. Recuperi gli usi al riposo lungo.",
+    runtimeSupport:{status:"implemented",adapter:"hidden-paths",reason:null}};
+  if (feature.id===SUMMER_BALM) return {...feature,quickActionEligible:false,missingForExecution:[],
+    description:"Come azione bonus spendi fino a metà del livello da Druido in d6. Un alleato visibile entro 36 m recupera il totale tirato e ottiene 1 PF temporaneo per dado. Recuperi tutti i dadi al riposo lungo.",
+    runtimeSupport:{status:"implemented",adapter:"summer-balm",reason:null},targetMode:"selection",
+    targeting:{mode:"single-target",maxTargets:1,rangeMeters:36,excludeSource:true},
+    resourceCosts:[{poolId:SUMMER_BALM+"-usi",variable:true}]};
   if (feature.id===NATURE_SANCTUARY) return {...feature,
     description:"Una bestia o un vegetale che ti attacca deve superare un TS Saggezza contro la tua CD degli incantesimi. Se fallisce cambia bersaglio o manca. Se riesce è immune a questo privilegio per 24 ore."};
   if (feature.id===NATURE_WARD) return {...feature,passiveMechanics:{...feature.passiveMechanics,diseaseImmunity:true},

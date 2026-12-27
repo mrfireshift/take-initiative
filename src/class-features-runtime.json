@@ -4914,10 +4914,6 @@
       },
       "refresh": [
         {
-          "event": "riposo_breve",
-          "amount": "massimo"
-        },
-        {
           "event": "riposo_lungo",
           "amount": "massimo"
         }

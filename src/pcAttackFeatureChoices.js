@@ -8,6 +8,7 @@ import { monkBonusPlan } from "./monkTurn.js";
 import { TIRELESS } from "./rangerOptions.js";
 import { TURN_UNDEAD,turningNote } from "./paladinTurning.js";
 import { getEnabledClassFeatures } from "./classFeatureCatalog.js";
+import { SUMMER_BALM, summerDiceLimit, summerBalmError } from "./druidOptions.js";
 import { preserveForm } from "./clericLife.js";
 import { NIGHT_EYES, ORDER_DEMAND, orderSave, CHARM_NATURE, natureSave, READ_THOUGHTS, thoughtSave, PRESERVE_LIFE, DESTROY_UNDEAD, INTERVENTION, automaticIntervention } from "./clericOptions.js";
 import { CONTAGIOUS, SPEECH, ANIMATE_ITEM, creationMinimum, CREATE_ITEM, creationSlots, creationPayment } from "./bardOptions.js";
@@ -17,6 +18,7 @@ import { HUNTER_SENSE } from "./rangerHunterSense.js";
 import { rangerTrainingView, terrains } from "./rangerTraining.js";
 import { totalField, choiceForm, endForm, invalid, oneTarget, reactionBlock, selectChoice, spentPool } from "./pcAttackChoiceFields.js";
 import { abilitySaveDC, classSpellDC } from "./abilityModifiersCore.js";
+import { currentInitiativeTurnKey } from "./turnBoundaryCore.js";
 import { initiativeTurnCreatureId } from "./reactionTrackerCore.js";
 import { TWIST, rangerSpellDC } from "./rangerHunterDefense.js";
 import { powerChoices } from "./pcAttackPowerChoices.js";
@@ -46,6 +48,22 @@ export function featureChoices(feature,state,context) {
   const remaining=spentPool(state,id);
   const dc=ability=>abilitySaveDC(card,ability) ?? "da verificare";
   const activate=(actor,params)=>({fn:"activateClassFeature",params:{sourceId:actor,featureId:id,...params}});
+  if(id===SUMMER_BALM) {
+    const limit=summerDiceLimit(card || {});
+    const max=Math.min(limit,state.resources?.[id]?.[0]?.current ?? limit);
+    const bonus=context.item && monkBonusPlan(context.item,turnState,id);
+    return choiceForm("Cura",[totalField("dice","Dadi d6",1,max),totalField("value","Totale tirato",1,max*6),
+      {id:"visibleTarget",type:"checkbox",required:true,label:"Alleato visibile"}],
+      "Un alleato entro 36 m. Ottiene anche 1 PF temporaneo per dado.",
+      (v,actor,ids)=>{
+        if (ids.length!==1) return invalid(oneTarget);
+        const dice=Number(v.dice),value=Number(v.value);
+        const error=summerBalmError(card,dice,value);
+        return error?invalid(error):activate(actor,{targetIds:ids,value,visibleTarget:v.visibleTarget,
+          expectedTurn:currentInitiativeTurnKey(turnState),resourceValues:{[SUMMER_BALM+"-usi"]:dice}});
+      },{selectionTargets:true,targetLabel:"Alleato",disabledReason:remaining || bonus?.reason || "",
+        resetOnTarget:["visibleTarget"],resetOnTurn:["dice","value","visibleTarget"]});
+  }
   if(id===PRESERVE_LIFE) return preserveForm(context,remaining);
   if(id===TIRELESS) return choiceForm("Ottieni PF temporanei",[totalField("value","Risultato di 1d8",1,8)],
     "Inserisci il dado. Il modificatore di Saggezza viene aggiunto automaticamente.",

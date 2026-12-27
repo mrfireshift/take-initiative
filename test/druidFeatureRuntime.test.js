@@ -150,13 +150,12 @@ test("Diffusione di Spore richiede Entità Simbiotica attiva", () => {
   assert.equal(spores.conditions[0].condition, "Diffusione di Spore");
 });
 
-test("le cure variabili e le capacità senza pool restano fuori", () => {
-  for (const id of [
-    "druido-circolo-dei-sogni-balsamo-della-corte-dell-estate",
-    "druido-circolo-dei-sogni-sentieri-nascosti",
-  ]) {
-    assert.equal(classFeatureRuntimeSupport(feature(id)).ready, false, id);
-  }
+test("DR5b · Balsamo e Sentieri hanno comandi dedicati, Alone resta da verificare", () => {
+  const balm=feature("druido-circolo-dei-sogni-balsamo-della-corte-dell-estate");
+  assert.equal(classFeatureRuntimeSupport(balm).ready,true);
+  assert.equal(balm.runtimeSupport.adapter,"summer-balm");
+  assert.equal(balm.resourceCosts[0].variable,true);
+  assert.ok(classFeatureRuntimeSupport(feature("druido-circolo-dei-sogni-sentieri-nascosti")).ready);
   for (const id of [
     "druido-circolo-delle-spore-alone-di-spore",
   ]) {
