@@ -575,6 +575,50 @@ test("E27–E33 — risultato 8 richiede due valori 1–7 e compone due consegue
   }
 });
 
+test("MG4b8 · i raggi condividono la riserva dopo il TS, anche se interviene una condizione",async()=>{
+  const pool="mago-interdizione-arcana-pf";
+  const damageDefenses={resistances:["cold"]};
+  const contract=buildSpellUnifiedPanelContract({spellId:SPELL_ID,castContext:{slotLevel:7}});
+  const outcomes={a:"passed",b:"failed",c:"failed",d:"failed"};
+  const targetContexts={
+    a:{ray:"8",rayA:"1",rayB:"5",damageA:11,damageB:15},
+    b:{ray:"8",rayA:"1",rayB:"6",damageA:11},
+    c:{ray:"5",damage:11},d:{ray:"7"},
+  };
+  const targetIds=Object.keys(outcomes);
+  const items=[{id:"caster",name:"Mago",position:{x:0,y:0},metadata:{[META_KEY]:{}}},...targetIds.map(id=>({
+    id,name:id,position:{x:100,y:0},metadata:{[META_KEY]:{hp:18,hpMax:20,
+      initiativeCard:{characterBuild:[{classId:"mago",subclassId:"mago-scuola-di-abiurazione",level:9}],abilityModifiers:{int:4},damageDefenses},
+      classFeatureState:{resources:{[pool]:{current:id==="b"?14:8,maximum:22}}}}}
+  }))];
+  const command=commandFor({targetIds,outcomes,targetContexts});
+  assert.equal(command.valid,true,JSON.stringify(command.errors));
+  const plan = await buildSpellAreaResolutionExecutionPlan(command, {
+    sceneEpoch: 3,
+    isCurrent: () => true,
+    readItems: async (ids) => items.filter((item) => ids.includes(item.id)),
+    readAllItems: async () => items,
+    readSceneMetadata: async () => ({}),
+    getInitiativeActorId: async () => "caster",
+    createSpellInstanceId: async () => "spray-instance",
+    validateSpatial: async () => ({ valid: true, errors: [] }),
+  });
+  assert.equal(plan.valid,true,JSON.stringify(plan.errors));
+  assert.deepEqual(plan.entries.map(e=>[e.item.id,e.change.requested]),[["a",2],["c",1]]);
+  assert.deepEqual(plan.effectOperations.filter(op=>op.type==="class-feature:adjust-resource").map(op=>[op.sourceId,op.adjustment.current]),[["a",0],["b",3],["c",0]]);
+  assert.ok(plan.effectOperations.some(op=>op.conditionName==="Trattenuto"));
+  const model=buildUnifiedPanelViewModel({contract,session:{casterId:"caster",slotLevel:7,outcomes,targetIds,targetContext:targetContexts},
+    targetCandidates:targetIds.map(key=>({key,label:key,hp:18,hpMax:20,wardHP:key==="b"?14:8,damageDefenses}))});
+  const [a,b,c,d]=model.targets.candidates;
+  assert.equal(a.hpPreview.afterHP,16);
+  assert.equal(a.hpPreview.wardAbsorbed,8);
+  assert.match(a.defenseChips[0].text,/4 → 2/);
+  assert.equal(b.hpPreview.afterHP,18);
+  assert.equal(b.hpPreview.wardAbsorbed,11);
+  assert.equal(c.hpPreview.afterHP,17);
+  assert.ok(!d.hpPreview?.wardAbsorbed);
+});
+
 test("F34–F36 — più raggi/target condividono una sola execution plan composita e HP canonici", async () => {
   const command = commandFor({
     targetIds: ["target-a", "target-b", "target-c"],

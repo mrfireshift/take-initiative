@@ -90,7 +90,7 @@ import {
   spellDamageAfterDefense,
   spellDamageDefenseApplied,
   spellDamageDefenseRows,
-  spellDamagePartAfterDefense,
+  spellSeriesAfterDefense,
   spellDamagePartsAfterDefense,
   spellDamagePartsDefenses,
   spellDamageTypes,
@@ -410,7 +410,7 @@ function casterHealingEntryFromAppliedDamage({ entries = [], caster = null, rati
   return change.changed ? { item: caster, change, outcome: "healing" } : null;
 }
 
-function prismaticSprayHPEntries(items, prismaticSprayPlan, ignoredDefenses = {}, bypass = [], source = null) {
+function prismaticSprayHPEntries(items, prismaticSprayPlan, wards, ignoredDefenses = {}, bypass = [], source = null) {
   const contributionsByTarget = new Map();
   for (const contribution of prismaticSprayPlan?.damageContributions || []) {
     const targetId = text(contribution?.targetId);
@@ -422,11 +422,11 @@ function prismaticSprayHPEntries(items, prismaticSprayPlan, ignoredDefenses = {}
   return (Array.isArray(items) ? items : [])
     .filter(trackedHP)
     .map((item) => {
-      // Each ray with its own type and save, after the creature's defense (spellDamageDefenseCore.js).
-      const contributions = (contributionsByTarget.get(text(item.id)) || [])
-        .map((contribution) => spellDamagePartAfterDefense(contribution, magicalDamageDefensesForItem(item, META_KEY, { source, bypass }),
-          ignoredDefenses?.[text(item.id)]));
-      if (!contributions.length) return null;
+      const rays=contributionsByTarget.get(text(item.id));
+      if (!rays?.length) return null;
+      const {contributions,absorbed}=spellSeriesAfterDefense(rays,
+        magicalDamageDefensesForItem(item,META_KEY,{source,bypass}),ignoredDefenses?.[text(item.id)],wardState(item)?.current);
+      spendSpellWard(wards,item,absorbed);
       const value = contributions.reduce(
         (total, contribution) => total + Math.max(0, Math.floor(Number(contribution.amount) || 0)),
         0,
@@ -540,7 +540,7 @@ function spellPrimaryHitDefenseRows(hp, primaryHit, item) {
 // The preliminary HP branch check uses its own balance. Only the final pass commits it.
 function hpEntries({ command, wards = new Map(), items, allItems = items, spell, prismaticSprayPlan = null, prevented = [] }) {
   if (spell?.id === PRISMATIC_SPRAY_SPELL_ID && prismaticSprayPlan) {
-    return prismaticSprayHPEntries(items, prismaticSprayPlan, command?.hp?.ignoredDefenses, command?.hp?.resistanceBypass, command?.hp?.damageSource);
+    return prismaticSprayHPEntries(items, prismaticSprayPlan, wards, command?.hp?.ignoredDefenses, command?.hp?.resistanceBypass, command?.hp?.damageSource);
   }
   if (spell?.id === MAGIC_MISSILE_SPELL_ID) return magicMissileHPEntries(command, items, allItems, wards);
   const hp = command?.hp || {};

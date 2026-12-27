@@ -23,6 +23,7 @@ import {
   spellDamageDefenseText,
   spellDamageDefenseTitle,
   spellDamagePartsAfterDefense,
+  spellSeriesAfterDefense,
   spellPanelDamageTypes,
 } from "./spellDamageDefenseCore.js";
 import { getSpellAttackResolution } from "./spellAttackResolutionCore.js";
@@ -746,19 +747,40 @@ function primaryHitDefenseChips(candidate, session, spellId) {
   });
 }
 
+function prismaticWardPreview(candidate,session) {
+  if (!candidate.selected || !(candidate.wardHP>0) || candidate.hp===null || candidate.hpMax===null) return null;
+  const outcome=candidate.outcome?.value;
+  if (outcome!=="failed" && outcome!=="passed") return null;
+  const context=session?.targetContext?.[candidate.key];
+  if (String(context?.ray)==="8" && (!context.rayA || !context.rayB)) return null;
+  const rays=prismaticSprayDamageRays(context);
+  if (!rays.length || rays.some(ray=>ray.roll===null)) return null;
+  const factor=outcome==="passed"?0.5:1;
+  const parts=rays.map(ray=>({...ray,factor,amount:Math.floor(ray.roll*factor)}));
+  const {absorbed,contributions}=spellSeriesAfterDefense(parts,candidate.damageDefenses,
+    session?.ignoredDefenses?.[candidate.key],candidate.wardHP);
+  if (!absorbed) return null;
+  const change=calculateQuickHPChange({mode:QUICK_HP_MODES.DAMAGE,factor:QUICK_HP_FACTORS.FULL,
+    hp:candidate.hp,hpMax:candidate.hpMax,tempHp:candidate.tempHp,value:contributions.reduce((sum,c)=>sum+c.amount,0)});
+  return {key:candidate.key,available:true,beforeHP:candidate.hp,afterHP:change.afterHP,delta:change.delta,
+    change,wardAbsorbed:absorbed,defenseCount:{rays:contributions.map((ray,i)=>({
+      before:parts[i].amount-(ray.wardAbsorbed || 0),after:ray.amount,
+    }))}};
+}
+
 // Prismatic Spray writes its damage ray by ray: a chip for each ray the creature resists, as soon as the ray is chosen.
-function prismaticSprayDefenseChips(candidate, session) {
+function prismaticSprayDefenseChips(candidate, session, count) {
   const outcome = asText(candidate.outcome?.value).toLocaleLowerCase("it");
   if (outcome === "immune") return [];
   const factor = outcome === "passed" ? QUICK_HP_FACTORS.HALF : QUICK_HP_FACTORS.FULL;
-  return prismaticSprayDamageRays(session?.targetContext?.[candidate.key]).flatMap((ray) => spellDamageDefenseRows({
+  return prismaticSprayDamageRays(session?.targetContext?.[candidate.key]).flatMap((ray,index) => spellDamageDefenseRows({
     types: spellActionDamageTypes({ damage: { type: ray.type } }),
     defenses: candidate.damageDefenses,
     ignoredTypes: session?.ignoredDefenses?.[candidate.key],
   }).map((row) => {
-    const numbers = ray.roll === null
+    const numbers = count?.rays?.[index] ?? (ray.roll === null
       ? { before: 0, after: 0 }
-      : { before: spellDamageBeforeDefense(ray.roll, factor), after: spellDamageAfterDefense(ray.roll, factor, row.ignored ? null : row.defense) };
+      : { before: spellDamageBeforeDefense(ray.roll, factor), after: spellDamageAfterDefense(ray.roll, factor, row.ignored ? null : row.defense) });
     return {
       ...row,
       text: spellDamageDefenseText(row, numbers),
@@ -771,7 +793,7 @@ function prismaticSprayDefenseChips(candidate, session) {
 // is. They are there as soon as the target is selected: who writes the damage already halved must see them before writing.
 function candidateDefenseChips({ candidate, presentation, session, spellId, damageInputVisible, count }) {
   if (!candidate?.selected) return [];
-  if (spellId === PRISMATIC_SPRAY_SPELL_ID) return prismaticSprayDefenseChips(candidate, session);
+  if (spellId === PRISMATIC_SPRAY_SPELL_ID) return prismaticSprayDefenseChips(candidate, session, count);
   if (presentation?.inputs?.damage?.visible !== true || !damageInputVisible) return [];
   // Two types in one damage: a chip for each part a defense meets, with what it did to that part.
   if (presentation?.inputs?.secondDamage?.visible === true) {
@@ -1476,7 +1498,8 @@ export function buildUnifiedPanelViewModel({
   const strikeSave = ["save","attack-and-save"].includes(outcomeMode) && phase.selected==="cast";
   const dexSave = outcomeMode === "save" && asText(saveDescriptor?.ability).toLowerCase() === "dex";
   const candidates = filteredCandidates.map((candidate) => {
-    const preview = hpPreviewByKey.get(candidate.key) || null;
+    const preview = (contract?.spell?.id===PRISMATIC_SPRAY_SPELL_ID && prismaticWardPreview(candidate,session))
+      || hpPreviewByKey.get(candidate.key) || null;
     const hint = ["save","attack-and-save"].includes(outcomeMode) && candidate.classSaveHints?.[saveDescriptor?.ability];
     const parts=candidate.inCorona && !session?.triggerRuntime?.damage
       ? spellCastDamageParts(contract?.spell?.id,{slotLevel:session?.slotLevel,choiceValue:session?.variant,transmutedType:session?.castContext?.transmutedType}) : [];

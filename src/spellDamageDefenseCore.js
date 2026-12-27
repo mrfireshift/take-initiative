@@ -166,6 +166,21 @@ export function spellDamagePartAfterDefense(part, defenses, ignoredTypes = []) {
   };
 }
 
+// Ordered rays or layers. Each contribution has already resolved its own save.
+// Keep the original dice and factor for History, even when the ward stops a ray.
+export function spellSeriesAfterDefense(parts,defenses,ignoredTypes,wardHP=0) {
+  let absorbed=0;
+  const contributions=parts.map(part=>{
+    const take=Math.min(part.amount,Math.max(0,wardHP-absorbed));
+    if (!take) return spellDamagePartAfterDefense(part,defenses,ignoredTypes);
+    absorbed+=take;
+    const rest=part.amount-take;
+    const resolved=spellDamagePartAfterDefense({...part,amount:rest,roll:rest,factor:1},defenses,ignoredTypes);
+    return {...resolved,roll:part.roll,factor:part.factor,wardAbsorbed:take};
+  });
+  return {contributions,absorbed};
+}
+
 // The defenses that counted in these parts, for the combat log, one for each type.
 export function spellDamagePartsDefenses(parts = []) {
   const seen = new Set();
