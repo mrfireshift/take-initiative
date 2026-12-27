@@ -35,13 +35,13 @@ import {
   normalizeReminderResolution,
   reminderRemovalChoices,
   reminderDamageDefenseRows,
+  reminderWardPreview,
   reminderRemovableConditions,
   reminderResolutionNeedsDamage,
   reminderResolutionOutcomeNeedsDamage,
   reminderTemporaryHpBonus,
 } from "./reminderResolutionCore.js";
 import {
-  spellActionDamageTypes,
   spellDamageAfterDefense,
   spellDamageDefenseText,
   spellDamageDefenseTitle,
@@ -924,7 +924,7 @@ function buildResolutionControls(line: HTMLElement, row: any) {
   // A defense at work on this damage, beside the number: the same chip as the panel's. Its tooltip says whose it is, and a
   // click ignores it for this reminder. Choosing an outcome applies it at once, so the sum shown is the damage in full.
   const defenseTargetId = String(row?.targets?.[0]?.id || "").trim();
-  if (damageInput && !manualHeal && defenseTargetId && spellActionDamageTypes(row.resolution).length) {
+  if (damageInput && !manualHeal && defenseTargetId) {
     const defenseBox = document.createElement("span");
     defenseBox.className = "zone-resolution-defenses";
     defenseBox.hidden = true;
@@ -937,8 +937,10 @@ function buildResolutionControls(line: HTMLElement, row: any) {
         : [];
       const roll = Math.max(0, Math.floor(Number(damageInput?.value) || 0) - (draft.slowFall ? reduction : 0));
       const halves = !manualDamage && row.resolution?.damage?.onPassed === "half";
+      const ward = reminderWardPreview(row.resolution, defenseTarget, roll);
+      const incoming = ward?.incoming ?? roll;
       defenseBox.replaceChildren(...rows.map((defenseRow: any) => {
-        const numbers = { before: roll, after: defenseRow.ignored ? roll : spellDamageAfterDefense(roll, "full", defenseRow.defense) };
+        const numbers = { before: incoming, after: defenseRow.ignored ? incoming : spellDamageAfterDefense(incoming, "full", defenseRow.defense) };
         const chip = document.createElement("button");
         chip.type = "button";
         chip.className = `zone-resolution-defense is-${defenseRow.defense}`;
@@ -960,7 +962,15 @@ function buildResolutionControls(line: HTMLElement, row: any) {
         });
         return chip;
       }));
-      defenseBox.hidden = rows.length === 0;
+      if (ward) {
+        const label=document.createElement("span");
+        label.className="zone-micropill zone-micropill--damage";
+        const both=halves && ward.passed!==ward.absorbed;
+        label.textContent="Interdizione −"+ward.absorbed+(both?(ward.passed?" (−"+ward.passed+" se superato)":" (0 se superato)"):"");
+        label.title=manualDamage ? "Interdizione Arcana prima delle difese" : "Interdizione Arcana in caso di fallimento, prima delle difese";
+        defenseBox.prepend(label);
+      }
+      defenseBox.hidden = rows.length === 0 && !ward;
     };
     damageInput.addEventListener("input", renderDefenseChips);
     void OBR.scene.items.getItems([defenseTargetId]).then((items) => {

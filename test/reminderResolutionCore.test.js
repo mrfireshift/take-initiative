@@ -9,6 +9,7 @@ import {
   REMINDER_OUTCOMES,
   reminderResolutionControls,
   reminderResolutionDamage,
+  reminderWardPreview,
   reminderResolutionOutcomeNeedsDamage,
 } from "../src/reminderResolutionCore.js";
 import { SPELL_STATIC_ZONE_META_KEY } from "../src/spellStaticZoneCore.js";
@@ -87,6 +88,24 @@ function planForZone({ outcome, legendReroll = false, indomitable = false, drunk
     now: 100,
   });
 }
+
+test("MG4b14 · Elusione precede l’Interdizione e l’assorbimento non cancella la caduta",()=>{
+  const targetMeta={hp:20,hpMax:20,tempHp:3,initiativeCard:{characterBuild:[
+    {classId:"mago",subclassId:"mago-scuola-di-abiurazione",level:9},{classId:"monaco",level:7}],
+    abilityModifiers:{int:4}},classFeatureState:{resources:{"mago-interdizione-arcana-pf":{current:5,maximum:22}}}};
+  const resolution=zoneResolution({damage:{dice:"2d6",type:"fuoco",onSave:"half"}});
+  const preview=reminderWardPreview(resolution,token("target",targetMeta),9);
+  assert.deepEqual(preview,{incoming:0,absorbed:4,passed:0});
+  const failed=planForZone({targetMeta,resolution,damageRoll:9,outcome:"failed"});
+  assert.equal(failed.damage.amount,0);
+  assert.equal(failed.hpChange,null);
+  assert.ok(failed.operations.some(op=>op.type==="class-feature:adjust-resource" && op.adjustment.current===1));
+  assert.ok(failed.operations.some(op=>op.type==="condition:add" && op.conditionName==="Prono"));
+  const passed=planForZone({targetMeta,resolution,damageRoll:9,outcome:"passed"});
+  assert.equal(passed.status,"ready");
+  assert.equal(passed.hpChange,null);
+  assert.ok(!passed.operations.some(o=>o.type==="class-feature:adjust-resource" || o.type==="condition:add"));
+});
 
 test("P9c · il promemoria risolve il secondo esito e spende la reazione nello stesso comando",()=>{
   const path="paladino-giuramento-di-gloria",featureId=path+"-leggenda-vivente";

@@ -203,6 +203,14 @@ Le [prove della console Boss](../../test/bossActionExecutionCore.test.js) includ
 
 Superati 3.175 controlli mirati, poi 86 dopo la correzione del singolare, ed entrambe le build. Nel VTT 11 verifiche prima e 12 dopo. Con 5 danni psichici, 2 di protezione e resistenza, l’attaccante scende da 20 a 19 PF. Un solo Annulla ripristina la riserva e i PF delle due creature.
 
+## MG4b14 · Danni nei promemoria di turno e di zona
+
+Il promemoria usa i punti ancora disponibili al momento della conferma. Il tiro salvezza e l’eventuale Elusione determinano il danno in arrivo. L’Interdizione lo assorbe prima delle difese personali e dei PF temporanei. In caso di assorbimento completo, una condizione imposta dal tiro salvezza fallito si applica comunque. L’anteprima mostra quanti punti verrebbero consumati, distinguendo gli esiti se il successo dimezza i danni. Annulla ripristina la riserva nella stessa operazione del danno.
+
+Le [prove sulle difese](../../test/spellDamageDefense.test.js) includono resistenza ignorata, tiro riuscito e immunità. La [prova del multiclasse Monaco](../../test/reminderResolutionCore.test.js) copre anche la caduta a terra con Elusione. Nel VTT una Punizione Incandescente trasmutata in freddo lascia 3 punti di Interdizione dopo il colpo. Dei 6 danni successivi ne passano 3 e il Mago scende da 18 a 15 PF. Annulla conserva il colpo iniziale e restituisce anche il punto stregoneria di Potenziato.
+
+Superate entrambe le build, 1.902 prove mirate e 79 controlli specifici. Due verifiche dei testi privati sono state saltate per l’assenza delle fonti. Nel VTT 23 controlli prima e 23 dopo, ripetuti dopo aver allineato il testo dell’assorbimento a quello dei danni.
+
 ## Piano
 
 | Lotto | Consegna e criterio di verifica |
@@ -211,7 +219,7 @@ Superati 3.175 controlli mirati, poi 86 dopo la correzione del singolare, ed ent
 | MG1 | Recupero Arcano verificato nella scheda e nel riposo di gruppo. Il contatore non si spende dalla console Attacchi. |
 | MG2 | Libro e rituali verificati in MG2a, Formule per Trucchetti in MG2b, Maestria e Incantesimi Personali in MG2c, compresi multiclasse, reazioni e riposi. |
 | MG3 | Portento, Portento Superiore e Terzo Occhio verificati in MG3a. Divinazione Esperta verificata in MG3b. |
-| MG4 | Abiurazione Migliorata verificata in MG4a. Creazione, ricarica e riposo verificati in MG4b. Assorbimento nella console Effetti verificato in MG4b2. Attacchi singoli e aree della console Attacchi verificati in MG4b3. Console Boss verificata in MG4b4. Dardo Incantato verificato in MG4b5. Danni ordinari del pannello verificati in MG4b6. Colpo ed esplosione verificati in MG4b7. Spruzzo Prismatico verificato in MG4b8. Muro Prismatico verificato in MG4b9. Attacchi ripetuti, azioni degli incantesimi attivi e punizioni verificati in MG4b10. Vincolo di Interdizione verificato in MG4b11. Reazioni di trasferimento verificate in MG4b12. Ritorsioni verificate in MG4b13. Restano i promemoria di turno, gli altri effetti successivi, Interdizione Proiettata e Resistenza agli Incantesimi. Provare assorbimento, eccedenza, alleato, concentrazione e annullamento senza alterare la sincronizzazione dei PF. |
+| MG4 | Abiurazione Migliorata verificata in MG4a. Creazione, ricarica e riposo verificati in MG4b. Assorbimento nella console Effetti verificato in MG4b2. Attacchi singoli e aree della console Attacchi verificati in MG4b3. Console Boss verificata in MG4b4. Dardo Incantato verificato in MG4b5. Danni ordinari del pannello verificati in MG4b6. Colpo ed esplosione verificati in MG4b7. Spruzzo Prismatico verificato in MG4b8. Muro Prismatico verificato in MG4b9. Attacchi ripetuti, azioni degli incantesimi attivi e punizioni verificati in MG4b10. Vincolo di Interdizione verificato in MG4b11. Reazioni di trasferimento verificate in MG4b12. Ritorsioni verificate in MG4b13. Promemoria di turno e di zona verificati in MG4b14. Restano le capacità con danno diretto, gli altri effetti successivi, Interdizione Proiettata e Resistenza agli Incantesimi. Provare assorbimento, eccedenza, alleato, concentrazione e annullamento senza alterare la sincronizzazione dei PF. |
 | MG5 | Invocazione ed Evocazione. Verificare aree con alleati, danni ripetuti, spostamenti ed evocati. |
 | MG6 | Ammaliamento e Illusione. Verificare bersagli, reazioni e conclusione degli stati. |
 | MG7 | Negromanzia e Trasmutazione. Verificare limiti per turno, creature e portatore della pietra. |

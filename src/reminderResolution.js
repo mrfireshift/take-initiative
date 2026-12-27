@@ -641,6 +641,10 @@ async function executeReminderResolution({
           targetId: plan.targetId,
           outcome: plan.outcome,
           damage: plan.damage?.amount ?? 0,
+          ...(plan.damage?.absorbed ? {damageReactions:[{
+            id:plan.targetId,reactorId:plan.targetId,reactionId:"arcane-ward",amount:plan.damage.absorbed,
+            text:"Interdizione Arcana · −"+plan.damage.absorbed+" PF",
+          }]} : {}),
           damageFactor: plan.damage?.factor || "zero",
           ...(plan.turbineChain ? { turbine: cloneValue(plan.turbineChain) } : {}),
           ...(plan.hpChange && typeof plan.hpChange === "object"

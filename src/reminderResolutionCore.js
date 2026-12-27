@@ -3,6 +3,7 @@ import { DRAGON_PRESENCE } from "./sorcererOptions.js";
 import { immuneToPresence, presenceActive, affectedByPresence } from "./draconicPresence.js";
 import { SANCTUARY } from "./clericOptions.js";
 import { lifeReminder } from "./clericHealing.js";
+import { wardAdjustment, wardState } from "./wizardWard.js";
 import { calculateQuickHPChange, QUICK_HP_MODES, quickHPTempHpPatchField } from "./quickHpCore.js";
 import {
   resolveDamageEndsConditionRemovals,
@@ -1120,15 +1121,30 @@ export function reminderResolutionOutcomeNeedsDamage(resolution, outcome, evasio
 }
 
 // defense: the target's, against this damage (spellDamageDefenseCore.js): after the save, as in the panel.
-export function reminderResolutionDamage(resolution, outcome, roll, defense = null, evasion = false) {
+export function reminderResolutionDamage(resolution, outcome, roll, defense = null, evasion = false, wardHP = 0) {
   const damage = resolution?.damage;
   if (!damage) return { roll: 0, factor: "zero", amount: 0 };
   const factor = reminderResolutionDamageFactor(resolution, outcome, evasion);
   const numericRoll = Math.max(0, Math.floor(Number(roll) || 0));
-  const amount = factor === "full" || factor === "half"
-    ? spellDamageAfterDefense(numericRoll, factor, defense)
+  const incoming = factor === "full" || factor === "half"
+    ? spellDamageAfterDefense(numericRoll, factor, null)
     : 0;
-  return { roll: numericRoll, factor, amount };
+  const absorbed = Math.min(incoming, Math.max(0, wardHP));
+  const amount = spellDamageAfterDefense(incoming - absorbed, "full", defense);
+  return { roll: numericRoll, factor, amount, ...(absorbed ? { absorbed } : {}) };
+}
+
+// The notice is shown before choosing the save result. Use the same two
+// resolutions as the command, leaving the ward untouched until confirmation.
+export function reminderWardPreview(resolution,target,roll) {
+  const available=wardState(target)?.current;
+  if (!(available>0) || !(roll>0)) return null;
+  const evasion=evasionForItem(target,META_KEY);
+  const resolve=outcome=>reminderResolutionDamage(resolution,outcome,roll,null,evasion,available);
+  const failed=resolve("failed");
+  if (!failed.absorbed) return null;
+  const passed=resolve("passed");
+  return {incoming:failed.amount,absorbed:failed.absorbed,passed:passed.absorbed || 0};
 }
 
 // The target's defenses against a reminder's damage: its type is on the damage ("taglienti"), and a type left to the caster
@@ -1966,12 +1982,14 @@ export function buildReminderResolutionPlan({
   const reduction = slowFall && manualDamage && activationKind === "deferred-effect" && normalizedOutcome === "confirmed"
     ? slowFallReduction(target, effectInstanceId) : 0;
   if (slowFall && !reduction) return { status: "unsupported", message: "Caduta Lenta o reazione non disponibile." };
+  const arcaneWard = resolution.damage && wardState(target);
   const damage = reminderResolutionDamage(
     resolution,
     normalizedOutcome,
     reduction ? Math.max(0, normalizedDamageRoll - reduction) : normalizedDamageRoll,
     spellDamageDefenseApplied(damageDefenses),
     evasion,
+    arcaneWard?.current || 0,
   );
   const life = lifeReminder(itemsById.get(sourceId)?.metadata?.[META_KEY]?.initiativeCard, resolution, meta.hp);
   const healingRoll = resolution.healing && normalizedOutcome === "apply"
@@ -2063,6 +2081,7 @@ export function buildReminderResolutionPlan({
     : null;
 
   const operations = [];
+  if (damage.absorbed) operations.push(wardAdjustment(target,arcaneWard,arcaneWard.current-damage.absorbed,"absorb"));
   if (drunkLuck) {
     const spend = resolution.save?.ability && !resolution.mode && ["passed","failed"].includes(normalizedOutcome)
       && monkHighLevelOperation(target,LUCK);

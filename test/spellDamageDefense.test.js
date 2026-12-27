@@ -448,7 +448,7 @@ test("un immune non subisce danni e un esito Immune non cerca difese", async () 
   assert.equal(plan.entries.some((entry) => entry.item.id === "sera"), false, "nessuna modifica ai PF");
 });
 
-function reminderPlan({ damage = { dice: "1d6", type: "fuoco", onSave: "half" }, resolutionKind = "manual-save", outcome = "failed", roll = 9, card = { damageDefenses: { resistances: ["fire"] } }, ignoredDefenses = [], casterCard = {} } = {}) {
+function reminderPlan({ ward, damage = { dice: "1d6", type: "fuoco", onSave: "half" }, resolutionKind = "manual-save", outcome = "failed", roll = 9, card = { damageDefenses: { resistances: ["fire"] } }, ignoredDefenses = [], casterCard = {} } = {}) {
   const resolution = buildZoneTriggerReminderResolution({
     activation: {
       id: "activation",
@@ -470,6 +470,8 @@ function reminderPlan({ damage = { dice: "1d6", type: "fuoco", onSave: "half" },
     creature("caster", casterCard),
     { id: "zone", name: "Zona", metadata: { [SPELL_STATIC_ZONE_META_KEY]: { triggerRuntime: { pending: [{ id: "activation", targetIds: ["target"] }] } } } },
   ];
+  if (ward!==undefined) items[0].metadata["com.thebigpicture.initiative/meta"].classFeatureState={
+    resources:{"mago-interdizione-arcana-pf":{current:ward,maximum:22}}};
   return {
     resolution,
     target: items[0],
@@ -484,6 +486,24 @@ function reminderPlan({ damage = { dice: "1d6", type: "fuoco", onSave: "half" },
     }),
   };
 }
+
+test("MG4b14 · zona, prima il TS poi Interdizione e resistenza",()=>{
+  const card={characterBuild:[{classId:"mago",subclassId:"mago-scuola-di-abiurazione",level:9}],
+    abilityModifiers:{int:4},damageDefenses:{resistances:["fire"]}};
+  for (const [outcome,ward,ignoredDefenses,loss,after] of [
+    ["failed",3,[],3,0],["passed",3,[],0,0],["passed",2,[],1,0],
+    ["failed",12,[],0,3],["failed",4,["fire"],5,0],["immune",4,[],0,null],["failed",0,[],4,null],
+  ]) {
+    const {plan}=reminderPlan({card,outcome,ward,ignoredDefenses});
+    assert.equal(plan.status,"ready");
+    assert.equal(plan.damage.amount,loss);
+    const spent=plan.operations.filter(op=>op.type==="class-feature:adjust-resource");
+    assert.deepEqual(spent.map(op=>[op.sourceId,op.expectedWard,op.adjustment.current]),after===null?[]:[["target",ward,after]]);
+    assert.equal(plan.metadataPatches[0].hpIntent?.amount ?? 0,loss);
+    assert.equal(plan.hpChange?.after ?? 40,40-loss);
+    if (!loss) assert.ok(!plan.hpChange && !plan.metadataPatches[0].hpIntent);
+  }
+});
 
 test("un promemoria di zona applica la difesa dopo il TS", () => {
   const failed = reminderPlan().plan;
