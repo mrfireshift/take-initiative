@@ -64,8 +64,10 @@ test("catalogs the Wild Magic Sorcerer progression and optional Metamagia", () =
     "stregone-metamagia-incantesimo-preciso",
     "stregone-metamagia-incantesimo-rapido",
     "stregone-metamagia-incantesimo-raddoppiato",
+    "stregone-metamagia-incantesimo-mirato",
+    "stregone-metamagia-incantesimo-trasmutato",
   ];
-  assert.equal(metamagia.length, 8);
+  assert.equal(metamagia.length, 10);
   for (const id of metamagia) {
     const entry = feature(id);
     assert.equal(entry.minimumLevel, 3);

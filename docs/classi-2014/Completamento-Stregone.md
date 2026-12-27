@@ -4,7 +4,7 @@
 
 Confrontati PHB 2014, Guida Omnicomprensiva di Xanathar e Calderone Omnicomprensivo di Tasha con il catalogo di Take Initiative. Escluse le versioni di prova e le regole 2024. Le fonti di confronto per [classe e Metamagia](https://dnd5e.wikidot.com/sorcerer), [lista base](https://dnd5e.wikidot.com/spells:sorcerer-core) e [opzioni di Tasha](https://www.nerdsandscoundrels.com/tashas-cauldron-of-everything-sorcerer/) distinguono i privilegi opzionali dalle aggiunte automatiche. Le due opzioni definitive di Metamagia sono Seeking Spell e Transmuted Spell. La variante UA omonima di Seeking Spell ha un effetto diverso ed è esclusa.
 
-I dati importati comprendono 24 voci PHB, 21 di Xanathar e 11 di Tasha. Le 56 voci includono 15 voci comuni e 41 delle origini, comprese le alternative di Magia Divina. 26 voci hanno una funzione di esecuzione esplicita, di cui 14 gestiscono il solo consumo. La presenza di questa funzione non misura da sola la copertura. Per esempio Furia della Tempesta passa dal catalogo delle reazioni.
+I dati importati comprendono 24 voci PHB, 21 di Xanathar e 11 di Tasha. Le 56 voci includono 14 voci comuni e 42 delle origini, comprese le alternative di Magia Divina. 26 voci hanno una funzione di esecuzione esplicita, di cui 14 gestiscono il solo consumo. La presenza di questa funzione non misura da sola la copertura. Per esempio Furia della Tempesta passa dal catalogo delle reazioni.
 
 L’audit iniziale con `node scripts/audit-class2014.mjs stregone` segnala 35 verifiche da fare. Si tratta di Antenato Draconico, Resilienza Draconica, Bombardamento Magico e tutte le 32 voci dei supplementi ancora da classificare. Il conteggio esclude le opzioni assenti dal catalogo. Non indica 35 capacità inutilizzabili.
 
@@ -13,7 +13,7 @@ L’audit iniziale con `node scripts/audit-class2014.mjs stregone` segnala 35 ve
 - **Incantesimi e Origine Stregonesca**. La progressione degli slot è quella dell’incantatore pieno. Mancano la verifica della lista personale, i limiti di incantesimi conosciuti e trucchetti e l’ampliamento facoltativo di Tasha. Per il confronto sono state individuate 184 voci PHB e Xanathar e 21 aggiunte facoltative nel catalogo incantesimi.
 - **Fonte di Magia e Ripristino Stregonesco**. Sono presenti creazione e conversione degli slot, punti e recupero manuale di quattro punti. Verificare che ogni conversione consumi una sola azione bonus, i limiti, la durata degli slot, il riposo breve automatico al 20° e Annulla.
 - **Metamagia**. Otto opzioni PHB e soglie di scelta 3°, 10° e 17°. Il consumo dei punti è separato dal lancio. Mancano le due aggiunte di Tasha. Verificare le combinazioni consentite, il costo di Raddoppiato, l’origine del lancio, i tiri fisici e il talento Adepto di Metamagia.
-- **Aumenti e privilegi opzionali**. Conservare le soglie. Versatilità Stregonesca e Guida Magica sono assenti. La prima riguarda le sostituzioni. La seconda può spendere un punto dopo una prova fallita al tavolo. Non occorre digitalizzare la prova.
+- **Aumenti e privilegi opzionali**. Conservare le soglie. Stregoneria Versatile e Guida Magica sono assenti. La prima riguarda le sostituzioni. La seconda può spendere un punto dopo una prova fallita al tavolo. Non occorre digitalizzare la prova.
 
 ### Origini
 
@@ -38,7 +38,9 @@ L’audit iniziale con `node scripts/audit-class2014.mjs stregone` segnala 35 ve
 | ST2c | Completato | Spesa e durata degli slot creati. |
 | ST2c2 | Completato | Scelta dello slot e limite dei punti recuperati. |
 | ST2d | Completato | Guida Magica facoltativa. |
-| ST3 | Aperto | Dieci opzioni di Metamagia, scelte, talento e applicazione al lancio. |
+| ST3a | Completato | Dieci opzioni di Metamagia, scelte di classe e talento. |
+| ST3b | Completato | Incantesimo Rapido e costo al lancio. |
+| ST3c e seguenti | Aperto | Altre opzioni, combinazioni, console e tiri al tavolo. |
 | ST4 | Aperto | Discendenza Draconica. |
 | ST5 | Aperto | Magia Selvaggia e tabella degli esiti. |
 | ST6 | Aperto | Anima Divina. |
@@ -51,7 +53,7 @@ L’audit iniziale con `node scripts/audit-class2014.mjs stregone` segnala 35 ve
 
 ## ST1 · Incantesimi conosciuti, trucchetti e Versatilità
 
-Il libro offre la [lista da Stregone](../../src/sorcererSpells.js) nei limiti del livello della classe. Alle 129 voci PHB e 55 di Xanathar si possono aggiungere 21 incantesimi con l’[opzione di Tasha](../../src/sorcererOptions.js). Versatilità Stregonesca è indipendente. La sostituzione di un trucchetto o di una scelta di Metamagia si effettua negli editor esistenti. Il DM verifica al tavolo il passaggio di livello.
+Il libro offre la [lista da Stregone](../../src/sorcererSpells.js) nei limiti del livello della classe. Alle 129 voci PHB e 55 di Xanathar si possono aggiungere 21 incantesimi con l’[opzione di Tasha](../../src/sorcererOptions.js). Stregoneria Versatile è indipendente. La sostituzione di un trucchetto o di una scelta di Metamagia si effettua negli editor esistenti. Il DM verifica al tavolo il passaggio di livello.
 
 L’editor tiene separati trucchetti e incantesimi conosciuti. Gli avvisi non cancellano scelte importate. Le concessioni di sottoclasse non occupano posti e un libro multiclasse conserva la classe di apprendimento. Le eccezioni delle singole origini sono previste nei lotti ST6–ST9.
 
@@ -88,3 +90,15 @@ La scheda e la console offrono le [stesse scelte](../../src/sorcererFont.js). La
 Opzione dal 5° livello da Stregone. Dopo aver fallito una prova di caratteristica al tavolo il giocatore può spendere un punto per ritirare il d20, tenendo il secondo risultato. La scheda non chiede né il risultato della prova né l’abilità. Il comando scompare a zero punti.
 
 [Prove di Guida Magica](../../test/sorcererGuidance.test.js) incluse nei 549 test mirati superati. Riuscite entrambe le build. VTT 13/13 prima e 18/18 dopo. Stregone 5 con Mago 15, spesa fuori turno, nessuna azione impegnata, Annulla di punto e comando. Verificata anche l’assenza del privilegio sullo Stregone 19 che non l’ha scelto e sulla scheda di un Ladro con livelli da Mago.
+
+## ST3a · Metamagia di Tasha
+
+Incantesimo Mirato e Incantesimo Trasmutato entrano nelle scelte dello Stregone e di Adepto di Metamagia. Mirato consente di ripetere un attacco con incantesimo mancato anche dopo un’altra Metamagia. Trasmutato cambia un tipo di danno elementale ammesso. In questo lotto il comando in scheda registra la spesa per una risoluzione al tavolo. Resta da integrare l’effetto nelle console.
+
+[Prove di Metamagia](../../test/sorcererMetamagic.test.js) incluse nei 914 test mirati superati. Riuscite entrambe le build. VTT 13/13 prima e 21/21 dopo con spesa di due punti dalla riserva corretta, Annulla, confronto delle schede di Stregone con Mago, Stregone con Warlock e controllo su Ladro con Mago. La scheda del talento mostrava ancora il comando di spesa dopo aver esaurito i punti. Corretto in ST3b.
+
+## ST3b · Incantesimo Rapido
+
+La finestra di lancio propone Rapido se il tempo è un’azione, anche per un trucchetto. Nell’iniziativa serve il proprio turno con azione bonus libera. Il lancio ricontrolla l’opzione e la riserva prima della spesa. Il comando usa la stessa Cronologia dello slot e registra la restrizione agli altri incantesimi del turno. Fuori iniziativa si spendono solo le risorse. La scheda conserva il consumo manuale per il gioco al tavolo e lo nasconde quando i punti non bastano.
+
+[Prove di Rapido](../../test/sorcererQuickened.test.js) incluse negli 856 test mirati superati. Riuscite entrambe le build. VTT 13/13 prima e 21/21 dopo con Eroismo su un alleato adiacente. Uno slot, due punti e l’azione bonus ripristinati insieme da Annulla. Confrontate le schede di Stregone 5 con Mago 15, Stregone 19 con Warlock 1 e Adepto a zero punti, Ladro 11 con Mago 9.

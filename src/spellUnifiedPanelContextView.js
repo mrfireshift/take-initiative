@@ -90,6 +90,14 @@ export function renderWorkflowContextBar(documentRef, model, callbacks = {}) {
     grid.append(createField(documentRef,{id:input.id,label:"1 minuto senza concentrazione",control:input,
       hint:"Rinforzi Fatati · nessun componente materiale anche usando uno slot."}));
   }
+  if (context.metamagic) {
+    const {value,options,disabled}=context.metamagic;
+    const input=createSelect(documentRef,{id:"spell-metamagic",value,disabled,
+      options:[{value:"",label:"Nessuna"},...options]});
+    input.addEventListener("change",()=>callbacks.onMetamagic?.(input.value));
+    grid.append(createField(documentRef,{id:input.id,label:"Metamagia",control:input,
+      hint:value?"Azione bonus · nello stesso turno, solo altri trucchetti da un’azione.":""}));
+  }
   if (context.elder) {
     const {offer,checked,disabled}=context.elder;
     const input=createNode(documentRef,"input",{id:"spell-elder-bonus",attributes:{type:"checkbox"}});

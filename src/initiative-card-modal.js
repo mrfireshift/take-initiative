@@ -5179,7 +5179,11 @@ function renderClassFeatures() {
               if (classFeatureResourceRemaining(feature,state)>0) appendFeatureControl(classFeatureButton(
                 "Spendi 1 punto","Ritira il d20 al tavolo dopo una prova fallita.",
                 ()=>activateClassFeature({sourceId:item.id,featureId:feature.id}),"Guida Magica applicata."));
-            } else if (![NATURAL_RECOVERY,CAUTERIZING_FLAMES].includes(feature.id)) appendFeatureControl(buildResourceOnlyControls(feature));
+            } else if (![NATURAL_RECOVERY,CAUTERIZING_FLAMES].includes(feature.id) &&
+                (!(feature.sourceFeatureId || feature.id).startsWith("stregone-metamagia-incantesimo-") ||
+                 classFeatureResourceRemaining(feature,state)>=(feature.resourceCosts?.[0]?.amount || 1))) {
+              appendFeatureControl(buildResourceOnlyControls(feature));
+            }
           } else if (transformationTemplateOf(feature) && runtimeSupport.ready) {
             appendFeatureControl(buildTransformationConsoleControl(feature));
           } else {

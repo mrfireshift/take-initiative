@@ -5238,6 +5238,7 @@ export async function activateClassFeature({
     if (resolvedTargetIds.length!==1 || resolvedTargetIds[0]!==deniedCast.casterId || deniedCast.casterId===sourceId)
       throw new Error("Lanciatore cambiato. Riprova.");
     activationOperations.push(...deniedCast.extraOperations);
+    if (deniedCast.metamagic) metadataPatches.push(deniedCast.metamagic.patch);
   }
   if (stone && runeSave==="failed") activationOperations.push({type:"condition:automate",subjectIds:[stoneTarget]});
   if (monk?.next.bonus === "flurry" && featureId === "monaco-ki-raffica-di-colpi") {
@@ -5303,6 +5304,7 @@ export async function activateClassFeature({
       ...(command?{sceneMetadataPreconditions:command.checks}:{}),
       ...(lastStand?{sceneMetadataPreconditions:lastStand.sceneMetadataPreconditions}:{}),
       ...(((usedDie || feature.id===INFEST) && turnState.turnKey) || backlash || stone || reckless || presence || (captureShadow && turnState.turnKey) || actionPatch || (feature.id===TWIST && turnState.turnKey) || ([FORM,HUNT].includes(feature.id) && turnState.turnKey) || (feature.id===PROTECTORS && turnState.turnKey) || (feature.id===WOLF_TRIP && monk) || (autoActivateParentFeatureId && turnState.turnKey) || ([SPREAD,SPIRIT_TOTEM,SUMMER_BALM,HARNESS,CLERIC_HARNESS,UNSETTLING,UNBREAKABLE,BARDIC_INSPIRATION_FEATURE_ID,"barbaro-ira",ZEALOUS,AIM,STUDY,ELEGANT,GHOST_WALK,PLANAR,ETHEREAL,PREY,TIDE].includes(feature.id) && monk) ? {sceneMetadataPreconditions:["round","current"].map(field=>({key:STATE_KEY,field,value:turnState.state[field]}))}:{}),
+      ...(feature.id===SPELL_THIEF && deniedCast?.metamagic ? {sceneMetadataPreconditions:deniedCast.metamagic.checks} : {}),
       targetIds: arrival ? [...new Set([...itemIds,...arrival.ids])] : itemIds,
       metadataPatches,
       sceneEpoch: originEpoch,

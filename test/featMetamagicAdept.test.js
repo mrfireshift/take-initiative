@@ -14,8 +14,8 @@ import { FEATS, featBorrowedPoolId } from "../src/featCatalog.js";
 const POINTS = "talento-adepto-di-metamagia-punti-usi";
 const option = (slug) => getClassFeatureDefinition(`talento-adepto-di-metamagia-${slug}`);
 
-test("two of the eight options, with 2 points of the feat, back with a long rest", () => {
-  assert.equal(featBorrowedCandidates("adepto-di-metamagia").length, 8);
+test("two of the ten options, with 2 points of the feat, back with a long rest", () => {
+  assert.equal(featBorrowedCandidates("adepto-di-metamagia").length, 10);
   assert.equal(featBorrowedPoolId("adepto-di-metamagia"), POINTS);
   const pool = getClassFeatureResourcePool(POINTS);
   assert.deepEqual([pool.capacity, pool.refresh.map((entry) => entry.event)], [{ type: "fixed", value: 2 }, ["riposo_lungo"]]);
