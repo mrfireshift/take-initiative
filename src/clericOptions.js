@@ -70,6 +70,7 @@ export const MOVE_COPY=DUPLICITY+"-move";
 export const IMPROVED_DUPLICITY="chierico-dominio-dell-inganno-duplicato-migliorato";
 export const TRICKSTER="chierico-dominio-dell-inganno-benedizione-dell-ingannatore";
 export const TRICKERY_CLOAK="chierico-dominio-dell-inganno-incanalare-divinita-manto-di-ombre";
+export const NIGHT_STEPS="chierico-dominio-del-crepuscolo-passi-nella-notte";
 export const VIGILANT_BLESSING="chierico-dominio-del-crepuscolo-benedizione-vigile";
 export const NIGHT_EYES="chierico-dominio-del-crepuscolo-occhi-della-notte";
 export const BALM="chierico-dominio-della-pace-incanalare-divinita-balsamo-della-pace";
@@ -175,6 +176,8 @@ export function clericFeature(feature) {
     description:"Quando lanci un incantesimo di almeno 1° livello che ripristina PF a un’altra creatura, recuperi 2 PF più il livello dell’incantesimo."};
   if (feature.id==="chierico-dominio-della-vita-guarigione-suprema") return {...feature,
     description:"Quando tiri dadi per ripristinare PF con un incantesimo, usa il valore massimo di ciascun dado."};
+  if (feature.id===NIGHT_STEPS) return {...feature,missingForExecution:[],
+    description:"In luce fioca o al buio puoi ottenere per 1 minuto una velocità di volo pari a quella sul terreno."};
   if (feature.id===VIGILANT_BLESSING) return {...feature,automationLevel:"assistita",missingForExecution:[],
     description:"Tocca una creatura, anche te stesso. Ha vantaggio al prossimo tiro di iniziativa. Termina dopo il tiro o se usi di nuovo questa benedizione.",
     runtimeSupport:{status:"implemented",adapter:"condition",reason:null},quickActionEligible:false,

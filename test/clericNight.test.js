@@ -20,6 +20,40 @@ const eyes=(targetIds,slotLevel,slotPact=false)=>activateClassFeature({sourceId:
 const undo=async()=>history.undoHistoryThrough((await history.getHistoryEntries()).at(-1).id,{sceneEpoch:currentSceneEpoch()});
 const senses=id=>effectSenses(items.find(i=>i.id===id)).darkvision;
 const uses=key=>meta("c").classFeatureState?.resources?.[key]?.current;
+test("CH9h · Passi nella Notte richiede un bonus libero, dura dieci round e si annulla con la spesa",async()=>{
+  const {NIGHT_STEPS}=await import("../src/clericOptions.js");
+  const steps=()=>activateClassFeature({sourceId:"c",featureId:NIGHT_STEPS});
+  const spent=()=>meta("c").pcAttackState?.monkTurn?.bonus;
+  const pool=NIGHT_STEPS+"-usi";
+  await setup();
+  meta("c").conditions={instances:[{id:"stun",condition:"Stordito",active:true}]};
+  await assert.rejects(steps(),/incapacitat/);
+  meta("c").conditions={instances:[]};
+  await sdk.scene.setMetadata({[ID+"/state"]:{order:["c","a","b"],round:1,current:1}});
+  await assert.rejects(steps(),/turno/);
+  await turn();
+  const {instance}=await steps();
+  assert.equal(instance.expiresRound,10);
+  assert.equal(spent(),"nightSteps");
+  assert.equal(uses(pool),5);
+  assert.equal(meta("c").conditions.instances.find(c=>c.effectId===NIGHT_STEPS).mechanics.movement.modes.fly.copyFrom,"walk");
+  await assert.rejects(steps(),/già attiva/);
+  assert.equal(uses(pool),5);
+  await undo();
+  assert.ok(!spent());
+  assert.equal(uses(pool)??6,6);
+  assert.ok(!meta("c").conditions?.instances?.some(c=>c.effectId===NIGHT_STEPS));
+  const {monkBonusPlan}=await import("../src/monkTurn.js");
+  const source=items.find(i=>i.id==="c");
+  const fresh=monkBonusPlan(source,{order:["c","a","b"],round:1,current:0},NIGHT_STEPS);
+  meta("c").pcAttackState={monkTurn:{...fresh.next,bonus:"other"}};
+  await assert.rejects(steps(),/bonus/);
+  assert.equal(uses(pool)??6,6);
+  await turn(2);
+  await steps();
+  assert.equal(uses(pool),5);
+});
+
 test("CH9g2 · Benedizione Vigile a contatto, una sola alla volta, nessun cambio all’iniziativa",async()=>{
   const {VIGILANT_BLESSING}=await import("../src/clericOptions.js");
   const bless=(...targetIds)=>activateClassFeature({sourceId:"c",featureId:VIGILANT_BLESSING,targetIds});

@@ -93,7 +93,10 @@ Suddividere i lotti in parti verificabili quando una meccanica coinvolge più fl
 | CH9f | Completato | Pace. Legame Protettivo e resistenza del Legame Espansivo. |
 | CH9g | Completato | Crepuscolo. Scurovisione personale e condivisa. |
 | CH9g2 | Completato | Crepuscolo. Benedizione Vigile e tiro di iniziativa. |
-| CH9h | Aperto | Crepuscolo. Santuario, variante del tavolo, volo e copertura. |
+| CH9h | Completato | Crepuscolo. Passi nella Notte. |
+| CH9h2 | Aperto | Santuario, variante del tavolo e fine per incapacità o morte. |
+| CH9h3 | Aperto | Sudario del Crepuscolo e mezza copertura. |
+| CH9h4 | Aperto | Fine di un singolo effetto nel Santuario ufficiale. |
 | CH9i | Aperto | Ordine. Controllo dei colpi alleati fuori dalla console PG. |
 | CH10 | Aperto | Audit trasversale dei domini, opzioni, importazione, riposi e dubbi residui. |
 
@@ -400,3 +403,9 @@ La scurovisione personale arriva a 90 m. Condividi concede la stessa portata per
 Un’azione per toccare una sola creatura entro 1,5 m, anche se stessi. La benedizione successiva sostituisce la precedente. Il giocatore tira l’iniziativa con vantaggio al tavolo e il GM conclude l’effetto dopo il tiro. Un ritocco del valore nel tracker non consuma il beneficio. Annulla ripristina il destinatario precedente.
 
 [Prove di Benedizione Vigile](../../test/clericNight.test.js), suite e build delle due versioni. Nel VTT verificati l’azione e il trasferimento del beneficio dalla scheda alla creatura selezionata.
+
+## CH9h · Passi nella Notte
+
+Il giocatore conferma luce fioca o oscurità attivando Passi nella Notte. Il volo usa la velocità sul terreno per dieci round. L’azione bonus è condivisa con le altre capacità, gli usi seguono la competenza totale e tornano al riposo lungo. Controllo del turno, impedimenti e Annulla sullo stesso comando.
+
+[Prove di Passi nella Notte](../../test/clericNight.test.js), suite e build delle due versioni. Nel VTT verificati il volo, il bonus e uno dei sei usi speso al 17°.
