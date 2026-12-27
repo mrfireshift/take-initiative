@@ -422,7 +422,7 @@ export function pcAttackTargetNotes({ distance = null, attack = null, targetItem
     if (bond) notes.push(bond);
     const prey=preySaveNote(targetItem,sourceItem?.id);
     if (prey) notes.push(prey);
-    const hint = classSaveNote(targetItem,save);
+    const hint = classSaveNote(targetItem,save,items);
     if (hint) notes.push(hint);
     if (save === "dex" && COVER_SAVE_NOTES[map?.cover]) notes.push(COVER_SAVE_NOTES[map.cover]+stronger);
     return notes;

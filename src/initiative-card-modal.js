@@ -165,7 +165,7 @@ import { forgeOptions } from "./clericForge.js";
 import { soulSpent } from "./clericStrikes.js";
 import { NIGHT_STEPS, BALM, ORDER_DEMAND, orderSave, GRAVE_SOUL, GRAVE_EYES, FORGE_BLESSING, FORGE_SAINT, CORONA, DAWN, WAR_PRIEST, MOVE_COPY, DUPLICITY, NATURE_MASTER, CHARM_NATURE, natureSave, READ_THOUGHTS, thoughtSave, VISIONS, visionFocus, PRESERVE_LIFE, CLERIC_HARNESS, INTERVENTION, automaticIntervention } from "./clericOptions.js";
 import { currentInitiativeTurnKey } from "./turnBoundaryCore.js";
-import { DREAM_WALKER, dreamScrying, HIDDEN_PATHS, NATURAL_RECOVERY, SUMMER_BALM, THOUSAND_FORMS, wildForm } from "./druidOptions.js";
+import { SPIRIT_TOTEM, DREAM_WALKER, dreamScrying, HIDDEN_PATHS, NATURAL_RECOVERY, SUMMER_BALM, THOUSAND_FORMS, wildForm } from "./druidOptions.js";
 import { druidSpellStatus } from "./druidSpells.js";
 import { clericSpellStatus } from "./clericSpells.js";
 import { bardSpellStatus } from "./bardSpells.js";
@@ -2747,9 +2747,9 @@ async function teleportWithSpeciesTrait(feature) {
 }
 
 // The card folds to its header while the GM picks a cell on the map; null, with the reason on the card, when none is picked.
-async function pickFeatureCell(sourceId, ruleId, { cancelled = "Teletrasporto annullato." } = {}) {
+async function pickFeatureCell(sourceId, ruleId, { cancelled = "Teletrasporto annullato.", spiritOrigin } = {}) {
   return spellTeleportDestinationPosition(await pickFeatureArea(sourceId, ruleId, { cancelled,
-    context: { pointSelection: true, directPointSelection: true, autoConfirmPoint: true } }));
+    context: { pointSelection: true, directPointSelection: true, autoConfirmPoint: true, ...(spiritOrigin?{spiritOrigin}:{}) } }));
 }
 // The area the GM draws, as the tool's preview (a cube: a feature swept across it).
 async function pickFeatureArea(sourceId, ruleId, { cancelled, context = {}, guide = "Scegli sulla mappa la casella di arrivo; Esc annulla." } = {}) {
@@ -2790,6 +2790,9 @@ function buildRepeatedVisualControls(score, { over = false } = {}) {
   controls.className = "class-feature-special-controls";
   const note = document.createElement("small");
   const leap = score.place === "leap";
+  const totem=score.id===SPIRIT_TOTEM;
+  const previous=totem && activeFeatureStays(item).find(s=>s.featureId===SPIRIT_TOTEM);
+  if (totem && (astralState(item).blocked || previous && monkBonusPlan(item,featureTurn,SPIRIT_TOTEM)?.reason)) return null;
   const pathOther=score.id===HIDDEN_PATHS+"-alleato";
   const path=pathOther || score.id===HIDDEN_PATHS;
   if (path) {
@@ -2814,6 +2817,10 @@ function buildRepeatedVisualControls(score, { over = false } = {}) {
   if (path) {
     note.textContent=pathOther?"Seleziona la creatura consenziente a contatto.":"";
     place.textContent=pathOther?"Altra creatura · azione":"Teletrasportati · bonus";
+  }
+  if (totem) {
+    note.textContent="";
+    place.textContent=previous?"Sposta spirito · bonus":"Posiziona spirito";
   }
   let prone;
   if (score.id===PUSH_SWARM || score.id===STEP_SWARM) {
@@ -2851,7 +2858,8 @@ function buildRepeatedVisualControls(score, { over = false } = {}) {
   place.addEventListener("click", async () => {
     if (!item || classFeatureMutating) return;
     const sourceId = item.id;
-    const expectedTurn=path?currentInitiativeTurnKey(featureTurn):undefined;
+    const expectedTurn=path || totem?currentInitiativeTurnKey(featureTurn):undefined;
+    const expectedSpirit=totem?previous?.instanceId || getClassFeatureState(item).instances.find(i=>i.featureId===SPIRIT_TOTEM)?.instanceId:undefined;
     // Read before the point is chosen: a click on the map may change the selection.
     let targetIds;
     try { targetIds = await placeTargetIds(sourceId, score.id); } catch (error) {
@@ -2873,8 +2881,8 @@ function buildRepeatedVisualControls(score, { over = false } = {}) {
       if (area) await runClassFeatureMutation(() => placeClassFeatureVisual({ sourceId, featureId: score.id, area, targetIds }), `${score.name}: fatto.`);
       return;
     }
-    const position = await pickFeatureCell(score.place === "push" ? targetIds[0] : sourceId, speciesTeleportRuleId({ speciesTeleport: { rangeFeet } }), { cancelled: `${score.name}: annullato.` });
-    if (position) await runClassFeatureMutation(() => placeClassFeatureVisual({ sourceId, featureId: score.id, position, targetIds, manualSpeed, prone:knockDown, externalDispersal, expectedTurn }), `${score.name}: fatto.`);
+    const position = await pickFeatureCell(score.place === "push" ? targetIds[0] : sourceId, speciesTeleportRuleId({ speciesTeleport: { rangeFeet } }), { cancelled: `${score.name}: annullato.`,spiritOrigin:previous?.point });
+    if (position) await runClassFeatureMutation(() => placeClassFeatureVisual({ sourceId, featureId: score.id, position, targetIds, manualSpeed, prone:knockDown, externalDispersal, expectedTurn, expectedSpirit }), `${score.name}: fatto.`);
   });
   if (note.textContent) controls.append(note);
   if (walk) controls.append(walk);
@@ -5291,6 +5299,16 @@ function renderClassFeatures() {
                 await deactivateClassFeature(item.id, activeInstance.instanceId,{voluntary:feature.id===CORONA});
                 return;
               }
+              if (feature.id===SPIRIT_TOTEM) {
+                const sourceId=item.id,expectedTurn=currentInitiativeTurnKey(featureTurn);
+                const choiceId=classFeatureChoiceSelection(choiceControl);
+                if (!choiceId) throw new Error("Scegli lo spirito.");
+                const targetIds=choiceId==="orso"?await OBR.player.getSelection():[];
+                const position=await pickFeatureCell(sourceId,speciesTeleportRuleId({speciesTeleport:{rangeFeet:60}}),
+                  {cancelled:"Evocazione annullata."});
+                if (!position || item?.id!==sourceId) throw new Error("Evocazione annullata.");
+                return activateClassFeature({sourceId,featureId:SPIRIT_TOTEM,choiceId,position,expectedTurn,targetIds});
+              }
               const unrolled = classFeatureUnrolledControl([choiceControl, ...autoChoiceControls.values()]);
               if (unrolled) throw new Error(`Indica l'esito tirato (${unrolled.title}).`);
               const dice=[choiceControl,...autoChoiceControls.values()].map(control=>diceForChoice.get(control)).find(Boolean);
@@ -5318,7 +5336,7 @@ function renderClassFeatures() {
           // Some reviewed actions are resolved only by another console.
           const canInspire=feature.id!==BARDIC_INSPIRATION_FEATURE_ID || !inspirationBlocker(item,featureTurn);
           const canPerform=feature.id!==COUNTERCHARM || alreadyActive || !countercharmBlocker(item,featureTurn);
-          const canAssume=![UNBREAKABLE,NIGHT_STEPS].includes(feature.id) || (!astralState(item).blocked && !monkBonusPlan(item,featureTurn,feature.id)?.reason);
+          const canAssume=![UNBREAKABLE,NIGHT_STEPS,SPIRIT_TOTEM].includes(feature.id) || (!astralState(item).blocked && !monkBonusPlan(item,featureTurn,feature.id)?.reason);
           if (canAssume && canPerform && canInspire && !automaticOath && !revisedNote && (runtimeSupport.ready || (!barbarianExpansionCoverage(feature) && !rangerExpansionCoverage(feature))))
             appendFeatureControl(activate);
           }
@@ -8487,7 +8505,7 @@ function subscribeToSceneStateChanges() {
       (dancingOrderPlan(item,featureTurn)?.next.turnKey!==dancingOrderPlan(item,next)?.next.turnKey ||
         inspirationBlocker(item,featureTurn)!==inspirationBlocker(item,next) ||
         countercharmBlocker(item,featureTurn)!==countercharmBlocker(item,next));
-    const pathChanged=item && profile?.characterBuild?.some(row=>row.subclassId==="druido-circolo-dei-sogni") &&
+    const pathChanged=item && profile?.characterBuild?.some(row=>["druido-circolo-dei-sogni","druido-circolo-del-pastore"].includes(row.subclassId)) &&
       currentInitiativeTurnKey(featureTurn)!==currentInitiativeTurnKey(next);
     const readingChanged=item && getClassFeatureState(item).instances.some(i=>i.featureId===READ_THOUGHTS) &&
       canSuggest(item,featureTurn)!==canSuggest(item,next);

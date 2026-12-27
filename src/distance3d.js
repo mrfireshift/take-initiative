@@ -10,7 +10,7 @@ import {
 } from "./distance3dCore.js";
 import { isSpellBoardTokenActor } from "./spellBoardTokenCore.js";
 import { floors, onFloorsChange } from "#platform";
-import { createFloorHeights } from "./floorHeightCore.js";
+import { bindSceneFloors, createFloorHeights } from "./floorHeightCore.js";
 
 export const DISTANCE_3D_POPOVER_ID = `${ID}/distance-3d-popover`;
 export const DISTANCE_3D_CHANNEL = `${ID}/distance-3d-events`;
@@ -31,6 +31,7 @@ export function readElevation(item) {
 // elevation window and the landings stay on the elevation, the height above the token's own floor. On Owlbear the base
 // is always 0.
 const floorHeights = createFloorHeights({ read: floors, listen: onFloorsChange });
+bindSceneFloors(floorHeights);
 
 export function readAbsoluteElevation(item) {
   return normalizeElevation(floorHeights.baseOf(item?.id) + readElevation(item));

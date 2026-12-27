@@ -309,7 +309,8 @@ test("a yuan-ti pureblood is never poisoned, whoever applies the condition", asy
 // CAP-TEMP, lotto T2a: a class feature's temporary hit points by its level, to the creatures selected on the map. The
 // spirit is chosen at each summoning (Xanathar's): the Bear's card on the sheet does not choose it.
 test("Spirit Totem, Bear: 5 + the druid's level in temporary hit points to the creatures selected, with the pill", async () => {
-  scene.items.push({ id: "dru", name: "Dru", layer: "CHARACTER", position: { x: 9000, y: 0 },
+  scene.metadata[STATE_KEY].order.unshift("dru");
+  scene.items.push({ id: "dru", name: "Dru", layer: "CHARACTER", position: { x: 1350, y: 0 },
     metadata: { [META_KEY]: { hp: 20, hpMax: 30, attitude: "pc", conditions: { version: 2, instances: [] },
       initiativeCard: { characterBuild: [{ classId: "druido", level: 4, subclassId: "druido-circolo-del-pastore" }],
         abilityModifiers: { str: 0, dex: 1, con: 1, int: 0, wis: 3, cha: 0 },
@@ -319,7 +320,7 @@ test("Spirit Totem, Bear: 5 + the druid's level in temporary hit points to the c
   await assert.rejects(classFeatureRuntime.activateClassFeature({ sourceId: "dru",
     featureId: "druido-circolo-del-pastore-totem-spirituale", targetIds: ["dru", "zar"] }), /Scegli una variante/);
   await classFeatureRuntime.activateClassFeature({ sourceId: "dru", featureId: "druido-circolo-del-pastore-totem-spirituale",
-    choiceId: "orso", targetIds: ["dru", "zar"] });
+    choiceId: "orso", position: { x: 750, y: 0 }, targetIds: ["dru", "zar"] });
   assert.deepEqual([metaOf("dru").hp, metaOf("dru").tempHp], [20, 9], "the wounded druid keeps its HP");
   assert.deepEqual([metaOf("zar").hp, metaOf("zar").tempHp], [30, 9]);
   assert.ok(conditionNames("dru").some((name) => /Totem Spirituale/u.test(name)), conditionNames("dru").join(","));

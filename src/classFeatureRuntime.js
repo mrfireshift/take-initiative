@@ -14,7 +14,9 @@ import { oathCapstone, capstoneUse, legendReaction } from "./paladinCapstone.js"
 import { INSPIRING, ATHLETE, GLORIOUS } from "./paladinGlory.js";
 import { askGame } from "./gameQuestion.js";
 import { naturalRecoveryChoices } from "./druidRecovery.js";
-import { HIDDEN_PATHS, SUMMER_BALM, summerBalmError, WILD_COMPANION, WILD_SHAPE, wildForm } from "./druidOptions.js";
+import { hawkSpirit, inSpiritAura } from "./druidSpiritAura.js";
+import { spiritCondition, spiritPoint, spiritGeometry } from "./druidTotem.js";
+import { HAWK_SPIRIT, SPIRIT_TOTEM, HIDDEN_PATHS, SUMMER_BALM, summerBalmError, WILD_COMPANION, WILD_SHAPE, wildForm } from "./druidOptions.js";
 import { rageCastingBlock } from "./barbarianRage.js";
 import { wildCastBlock } from "./druidCasting.js";
 import { theftCastingBlock } from "./spellTheft.js";
@@ -358,7 +360,7 @@ const reactionResult = (reaction) => (reaction.applies ? { reaction: { spent: !r
 // (applyTo "selection": the Bear spirit's creatures of the druid's choice in its aura), whatever the feature targets.
 // An aura centered on the character (Storm Aura's 3 m) gives its temporary hit points only to the creatures selected
 // inside it, as the manual has it (the Tundra's go to the creatures chosen in the aura). Spirit Totem's aura is centered
-// on its spirit, whose place the plugin does not know: its selection stays whole.
+// on the point picked at activation, so its targets are checked there before the spend.
 async function selectedTemporaryHpCreatureIds(feature, choiceId, requestedTargetIds, sourceId = "", characterBuild = []) {
   if (classFeatureEffectPlan(feature, choiceId)?.temporaryHp?.applyTo !== "selection") return [];
   const selected = Array.isArray(requestedTargetIds)
@@ -1082,7 +1084,7 @@ export const placeTargetIds = async (sourceId, featureId) => {
 // A feature used at a point chosen on the map (place). The leap moves the token there, the swarm carries a creature (push) or
 // the Ranger (step), in one command that Undo puts back; the spirit waits there until it bursts (burstPlacedFeature). mark and
 // cube only show their clips: at that point, or across the cube drawn there (area: the area tool's preview).
-export async function placeClassFeatureVisual({ sourceId, featureId, position, area = null, targetIds = [], manualSpeed, trackOnly=false, prone=false, externalDispersal=false, sceneEpoch:requestedEpoch, expectedDispersal, expectedTurn } = {}) {
+export async function placeClassFeatureVisual({ sourceId, featureId, position, area = null, targetIds = [], manualSpeed, trackOnly=false, prone=false, externalDispersal=false, sceneEpoch:requestedEpoch, expectedDispersal, expectedTurn, expectedSpirit } = {}) {
   if (requestedEpoch!==undefined && !isCurrentSceneEpoch(requestedEpoch)) throw new Error("Scena cambiata.");
   const score = directionFor(featureId);
   if (!score?.place) throw new Error("Questa capacità non ha un punto da scegliere.");
@@ -1094,6 +1096,7 @@ export async function placeClassFeatureVisual({ sourceId, featureId, position, a
   const sceneEpoch = currentSceneEpoch();
   const [sourceItem] = await OBR.scene.items.getItems([sourceId]);
   if (!sourceItem) throw classFeatureError("source-not-found");
+  if (featureId===SPIRIT_TOTEM) return moveSpirit(sourceItem,point,sceneEpoch,expectedTurn,expectedSpirit);
   const wild=[wildLeap,wildWisp].includes(featureId) ? await wildPlacement(sourceItem,featureId,point,targetIds) : null;
   if (!isCurrentSceneEpoch(sceneEpoch)) throw new Error("Scena cambiata.");
   let charge=null,distantTurn=null;
@@ -1254,6 +1257,48 @@ export async function placeClassFeatureVisual({ sourceId, featureId, position, a
 
 // What a feature's clips keep at points of the map (stay): the point chosen, over the ones already there; past the score's
 // number (stays, one when it does not say) the oldest goes, so a second point moves the spirit. Never in the History.
+async function displaySpirit(sourceId,stay,sceneEpoch) {
+  const {instanceId,element,point}=stay;
+  return emitMatchedClassFeatureVisual({featureId:SPIRIT_TOTEM,casterId:sourceId,targetIds:[],
+    eventId:instanceId,lifecycleId:instanceId,sceneEpoch,facts:{element},
+    preview:{start:point,destination:point,type:"circle"}});
+}
+
+async function moveSpirit(source,position,sceneEpoch,expectedTurn,expectedSpirit) {
+  const meta=source.metadata[META_KEY],sourceId=source.id;
+  const pill=spiritCondition(meta);
+  const use=getClassFeatureState(source).instances.find(i=>i.featureId===SPIRIT_TOTEM && i.instanceId===pill?.parentEffectId);
+  if (!pill || !use || !getEnabledClassFeatures(getInitiativeCard(source)).some(f=>f.id===SPIRIT_TOTEM))
+    throw new Error("Per muovere lo spirito prima attiva il Totem Spirituale.");
+  const previous=activeFeatureStays(source).find(s=>s.featureId===SPIRIT_TOTEM && s.parentId===use.instanceId);
+  if (expectedSpirit!==undefined && expectedSpirit!==(previous?.instanceId || use.instanceId))
+    throw new Error("Totem cambiato. Scegli di nuovo il punto.");
+  const [turn,dpi,scale]=await Promise.all([currentTurnState(),OBR.scene.grid.getDpi(),OBR.scene.grid.getScale()]);
+  if (!isCurrentSceneEpoch(sceneEpoch) || expectedTurn!==undefined && turn.turnKey!==expectedTurn)
+    throw new Error("Turno cambiato. Ricontrolla il Totem.");
+  if (astralState(source).blocked) throw new Error("Non puoi spostare lo spirito mentre sei incapacitato.");
+  const bonus=previous?monkBonusPlan(source,turn.state,SPIRIT_TOTEM):null;
+  if (bonus?.reason) throw new Error(bonus.reason);
+  const point=spiritPoint(source,conditionInstancesForMeta(meta),position,previous,dpi,scale);
+  const stay={point,geometry:spiritGeometry(source,dpi,scale,previous),instanceId:classFeatureStateOperationId("spirit"),featureId:SPIRIT_TOTEM,parentId:use.instanceId,element:use.choiceId};
+  const conditions=(meta.conditions.instances ?? meta.conditions).map(c=>c.id!==pill.id?c:
+    {...c,mechanics:{...c.mechanics,spirit:stay}});
+  const fields={};
+  for (const field of ["conditions","initiativeCard",CLASS_FEATURE_STATE_FIELD])
+    fields[field]={mode:"assert",expected:metadataFieldExpectation(meta,field)};
+  if (bonus) fields.pcAttackState={mode:"set",expected:metadataFieldExpectation(meta,"pcAttackState"),
+    value:{...meta.pcAttackState,version:1,monkTurn:bonus.next}};
+  const label="Sposta Totem Spirituale";
+  requireAppliedEffectsMutation(await runEffectsMutation([
+    {type:"condition:set-instances",instancesByTarget:{[sourceId]:conditions}},
+  ],{kind:"class-feature",sceneEpoch,targetIds:[sourceId],label,metadataPatches:[{id:sourceId,fields}],
+    sceneMetadataPreconditions:["round","current","order"].map(field=>({key:STATE_KEY,field,value:turn.state[field]})),
+    history:{kind:"class-feature",label,payload:{}}}));
+  if (!isCurrentSceneEpoch(sceneEpoch)) return;
+  if (previous) await endStay(sourceId,previous,sceneEpoch);
+  return displaySpirit(sourceId,stay,sceneEpoch);
+}
+
 async function keepAtPoint({ score, sourceItem, point, sceneEpoch }) {
   const use = score.during ? getClassFeatureState(sourceItem).instances.find((entry) => entry.featureId === score.id) : null;
   let at = point;
@@ -3831,6 +3876,8 @@ export async function activateClassFeature({
     throw new Error("Concentrazione Fanatica richiede Ira attiva.");
   if (feature.id===FLOURISH && conditionInstancesForMeta(sourceItem.metadata?.[META_KEY])
     .some(c=>c.effectId===FLOURISH && c.active!==false)) throw new Error("Velocità del Virtuosismo già applicata.");
+  if (feature.id===SPIRIT_TOTEM && astralState(sourceItem).blocked)
+    throw new Error("Non puoi evocare lo spirito mentre sei incapacitato.");
   if (feature.id===UNBREAKABLE && astralState(sourceItem).blocked) throw new Error("Non puoi attivare Maestà Inviolabile mentre sei incapacitato.");
   if ([NIGHT_STEPS,TIDE].includes(feature.id) && astralState(sourceItem).blocked) throw new Error("Non puoi volare mentre sei incapacitato.");
   if (feature.id===ZEALOUS && astralState(sourceItem).blocked) throw new Error("Non puoi gridare mentre sei incapacitato.");
@@ -4172,6 +4219,8 @@ export async function activateClassFeature({
   }
   const turnState = await currentTurnState();
   const round = turnState.round;
+  if (feature.id===SPIRIT_TOTEM && expectedTurn!==undefined && turnState.turnKey!==expectedTurn)
+    throw new Error("Turno cambiato. Ricontrolla il Totem.");
   if (renewInstanceId && (presence || feature.id===GAZE) && !activeClassFeatureInstances(getClassFeatureState(sourceItem),round)
     .some(i=>i.featureId===feature.id && i.instanceId===renewInstanceId)) throw new Error("Effetto già terminato.");
   if (backlash) {
@@ -4450,6 +4499,26 @@ export async function activateClassFeature({
   }
   const currentItems = await OBR.scene.items.getItems(itemIds);
   const currentById = new Map(currentItems.map((item) => [item.id, item]));
+  let spirit=null;
+  if (feature.id===SPIRIT_TOTEM) {
+    const [dpi,scale]=await Promise.all([OBR.scene.grid.getDpi(),OBR.scene.grid.getScale()]);
+    const point=spiritPoint(sourceItem,conditionInstancesForMeta(sourceItem.metadata[META_KEY]),position,null,dpi,scale);
+    const pill=additions.find(c=>c.effectId===SPIRIT_TOTEM && c.targetId===sourceId);
+    if (!pill || !pill.parentEffectId) throw new Error("Totem non disponibile.");
+    spirit={point,geometry:spiritGeometry(sourceItem,dpi,scale),instanceId:classFeatureStateOperationId("spirit"),featureId:SPIRIT_TOTEM,
+      parentId:pill.parentEffectId,element:plannedChoiceId};
+    pill.mechanics={...pill.mechanics,spirit};
+    if (plannedChoiceId==="orso") {
+      const explicit=Array.isArray(targetIds) && targetIds.length>0;
+      if (explicit && targetIds.some(id=>!temporaryHpApplications.some(t=>t.targetId===id)))
+        throw new Error("Scegli soltanto creature per lo Spirito dell’Orso.");
+      if (temporaryHpApplications.some(t=>!inSpiritAura(spirit,currentById.get(t.targetId)))) {
+        if (explicit || temporaryHpApplications.some(t=>t.targetId!==sourceId))
+          throw new Error("Scegli le creature entro 9 m dallo spirito.");
+        temporaryHpApplications.length=0;
+      }
+    }
+  }
   if (feature.id===ANIMATE_ITEM) {
     const object=currentById.get(resolvedTargetIds[0]);
     const data=object?.metadata?.[META_KEY];
@@ -4730,6 +4799,10 @@ export async function activateClassFeature({
     activationOperations.push(...spellLifecycleOperations({casterId:sourceItem.id,targetIds:[sourceItem.id],
       spellId:feature.id,name:feature.name,concentration:true,turns:minutes*10,instanceId,appliedAt:bossConditionAppliedAt(turnState.state)}));
   }
+  if (feature.id===SPIRIT_TOTEM) {
+    for (const field of ["conditions","initiativeCard"])
+      metadataPatches[0].fields[field]={mode:"assert",expected:metadataFieldExpectation(sourceItem.metadata[META_KEY],field)};
+  }
   if (feature.id===SUMMER_BALM) {
     if (expectedTurn!==undefined && turnState.turnKey!==expectedTurn) throw new Error("Turno cambiato. Ricontrolla la cura.");
     const dice=resourceValues[SUMMER_BALM+"-usi"];
@@ -4860,7 +4933,7 @@ export async function activateClassFeature({
       ...(endsCamouflage?{camouflageAction:{actor:sourceItem.id,pill:endsCamouflage.id}}:{}),
       ...(command?{sceneMetadataPreconditions:command.checks}:{}),
       ...(lastStand?{sceneMetadataPreconditions:lastStand.sceneMetadataPreconditions}:{}),
-      ...((usedDie && turnState.turnKey) || backlash || stone || reckless || presence || (captureShadow && turnState.turnKey) || actionPatch || (feature.id===TWIST && turnState.turnKey) || ([FORM,HUNT].includes(feature.id) && turnState.turnKey) || (feature.id===PROTECTORS && turnState.turnKey) || (feature.id===WOLF_TRIP && monk) || (autoActivateParentFeatureId && turnState.turnKey) || ([SUMMER_BALM,HARNESS,CLERIC_HARNESS,UNSETTLING,UNBREAKABLE,BARDIC_INSPIRATION_FEATURE_ID,"barbaro-ira",ZEALOUS,AIM,STUDY,ELEGANT,GHOST_WALK,PLANAR,ETHEREAL,PREY,TIDE].includes(feature.id) && monk) ? {sceneMetadataPreconditions:["round","current"].map(field=>({key:STATE_KEY,field,value:turnState.state[field]}))}:{}),
+      ...((usedDie && turnState.turnKey) || backlash || stone || reckless || presence || (captureShadow && turnState.turnKey) || actionPatch || (feature.id===TWIST && turnState.turnKey) || ([FORM,HUNT].includes(feature.id) && turnState.turnKey) || (feature.id===PROTECTORS && turnState.turnKey) || (feature.id===WOLF_TRIP && monk) || (autoActivateParentFeatureId && turnState.turnKey) || ([SPIRIT_TOTEM,SUMMER_BALM,HARNESS,CLERIC_HARNESS,UNSETTLING,UNBREAKABLE,BARDIC_INSPIRATION_FEATURE_ID,"barbaro-ira",ZEALOUS,AIM,STUDY,ELEGANT,GHOST_WALK,PLANAR,ETHEREAL,PREY,TIDE].includes(feature.id) && monk) ? {sceneMetadataPreconditions:["round","current"].map(field=>({key:STATE_KEY,field,value:turnState.state[field]}))}:{}),
       targetIds: itemIds,
       metadataPatches,
       sceneEpoch: originEpoch,
@@ -4884,6 +4957,8 @@ export async function activateClassFeature({
     featureId:DESTROY_UNDEAD,casterId:sourceId,targetIds:destroyed,eventId:instanceId+"-destroy",
     lifecycleId:instanceId+"-destroy",sceneEpoch:originEpoch,
   }).catch(error=>console.warn("[chierico] distruzione",error));
+  if (spirit && !classFeatureMutation.duplicate && isCurrentSceneEpoch(originEpoch))
+    void displaySpirit(sourceId,spirit,originEpoch).catch(error=>console.warn("[druido] totem",error));
   const showRogue = (!destroyed.length || resolvedTargetIds.length) && (feature.id!==INTERVENTION || mode==="success") && !panacheFailed && !studyFailed && (feature.id !== SPELL_THIEF || feature.trackingMode === "active");
   if (!classFeatureMutation.duplicate && showRogue && !resistedTwist && !escapedVines && !immuneAbjuration && !([CONQUERING,PERFORMANCE,TERROR,SHADOW_LORE,CHARM_NATURE,ORDER_DEMAND].includes(feature.id) && choiceId==="no-targets") && isMatchedClassFeatureVisual(feature.id) && !isSilentFeatureChoice(feature.id, activation.instance?.choiceId || choiceId)) {
     void emitActivationVisual({
@@ -5399,6 +5474,17 @@ export async function useClassFeatureReaction({ sourceId, featureId, visualTarge
   const reaction = classFeatureReactionSpend(feature, sourceItem, state);
   if (!reaction.applies) throw new Error("Fuori dal combattimento: nessuna reazione da segnare.");
   if (reaction.alreadyUsed) throw new Error(reaction.message);
+  if (featureId===HAWK_SPIRIT) {
+    const spirit=hawkSpirit(sourceItem);
+    const {creatureCanReact}=await import("./reactionCandidatesCore.js");
+    if (!spirit || !creatureCanReact(sourceItem)) throw new Error("Serve lo Spirito Falco e una reazione disponibile.");
+    if (protectedId) {
+      const attackerId=visualTargetIds?.[0];
+      const actors=await OBR.scene.items.getItems([protectedId,attackerId]);
+      if (!actors.some(i=>i.id===attackerId) || !inSpiritAura(spirit,actors.find(i=>i.id===protectedId)))
+        throw new Error("Ricontrolla l’attaccante e il bersaglio nell’aura del Falco.");
+    }
+  }
   if (featureId===WARDING_FLARE && protectedId) {
     if (protectedId!==sourceId && !getEnabledClassFeatures(getInitiativeCard(sourceItem)).some(f=>f.id===IMPROVED_FLARE))
       throw new Error("Serve Lampo Migliorato.");

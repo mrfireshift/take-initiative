@@ -56,6 +56,7 @@ import {
 } from "./spellDamageDefenseCore.js";
 import { spellWrath } from "./clericWrath.js";
 import { graveHit, evasionForItem, featResistanceBypassForItem } from "./damageDefensesCore.js";
+import { applyUnicorn, askUnicorn } from "./druidUnicorn.js";
 import { lifeRepeat, drainBonus, lifeCast, lifeDomain, applyLifeCast, healed } from "./clericHealing.js";
 import { spellCastHealingDice, spellCastTemporaryHpAmount, spellCastTemporaryHpRule } from "./spellTemporaryHpRules.js";
 import {
@@ -631,7 +632,7 @@ async function preparedInstanceIsCurrent(casterId, activeConcentration, spellId)
 // CAP-REPEAT-HEAL: the healing of the cast of a tracked spell (Regenerate), in the command of its pill. The HP write
 // is an hp:set: the coordinator empties the death saves of a PC back above 0 HP and ends its automatic Privo di sensi
 // (a metadata patch left Privo di sensi on).
-async function buildCastHealingMutation({ spell, casterId, slotLevel, phase = "", targetIds = [], value = undefined } = {}) {
+async function buildCastHealingMutation({ spell, casterId, extraOperations, slotLevel, phase = "", targetIds = [], value = undefined } = {}) {
   if (!spellCastHealingDice(spell?.id) || phase === "prepare") return { operations: [] };
   const amount = Math.floor(Number(value));
   if (value === undefined || value === "" || !Number.isFinite(amount) || amount < 0) throw new Error("spell-healing-required");
@@ -648,8 +649,10 @@ async function buildCastHealingMutation({ spell, casterId, slotLevel, phase = ""
     entries.push({ item, change: healed(meta, amount) });
   }
   applyLifeCast(entries, caster, metaOf, cast);
+  await applyUnicorn({caster,entries,operations:extraOperations,readItems:()=>OBR.scene.items.getItems(),
+    ask:request=>askUnicorn(OBR,request)});
   const updates = [];
-  for (const {item, change} of entries) {
+  for (const {item, change, unicorn} of entries) {
     const meta = metaOf(item);
     if (!change.changed) continue;
     updates.push({
@@ -657,7 +660,10 @@ async function buildCastHealingMutation({ spell, casterId, slotLevel, phase = ""
       hp: change.afterHP,
       hpMax: change.hpMax,
       tempHp: change.afterTempHp,
-      hpIntent: { mode: QUICK_HP_MODES.HEAL, amount: change.requested, eventId: `cast-healing:${spell.id}:${item.id}` },
+      ...(unicorn ? {hpIntents:[
+        ...(unicorn.before ? [{mode:QUICK_HP_MODES.HEAL,amount:unicorn.before.requested,eventId:"cast-healing:"+spell.id+":"+item.id}] : []),
+        {mode:QUICK_HP_MODES.HEAL,amount:unicorn.amount,eventId:"cast-healing:"+spell.id+":unicorn"},
+      ]} : {hpIntent: { mode: QUICK_HP_MODES.HEAL, amount: change.requested, eventId: `cast-healing:${spell.id}:${item.id}` }}),
       expectedHP: metadataSnapshot(meta, "hp"),
       expectedHPMax: metadataSnapshot(meta, "hpMax"),
     });
@@ -2980,6 +2986,7 @@ export async function executeSpellApplication({
     choiceValue: selectedChoice,
   });
   const castHealing = await buildCastHealingMutation({
+    extraOperations,
     spell, casterId, slotLevel: intent.persistedCastContext?.slotLevel ?? castContext?.slotLevel,
     phase: applicationPlan.phasePlan?.phase,
     targetIds: intent.subjects,

@@ -154,6 +154,7 @@ import {
 } from "./spellBoardTokenCore.js";
 import { getEnabledClassFeatures } from "./classFeatureCatalog.js";
 import { circleOfMortality } from "./clericGrave.js";
+import { applyUnicorn, askUnicorn } from "./druidUnicorn.js";
 import { graveHealing, applyGraveHealing, applyLifeCast, drainBonus, lifeCast, lifeDomain } from "./clericHealing.js";
 import { MISTY_WANDERER } from "./rangerFeyMagic.js";
 import { feyStepArrival } from "./rangerFeyStep.js";
@@ -2739,6 +2740,12 @@ async function buildPlan(command, runtime) {
   if (casterHealingEntry && !entries.some((entry) => entry.item?.id === casterHealingEntry.item?.id)) {
     entries.push(casterHealingEntry);
   }
+  try {
+    await applyUnicorn({caster,entries,operations:runtime.extraOperations,readItems:()=>allItems,
+      ask:runtime.askUnicorn || (request=>askUnicorn(OBR,request))});
+  } catch (error) {
+    return {valid:false,errors:[{code:"unicorn-healing",message:error.message}]};
+  }
   const sharedHpPreview = buildSharedHpPreview(allItems, entries, command.sharedHp || {});
   if (sharedHpPreview.conflicts.length) return { valid: false, errors: sharedHpPreview.conflicts.map(conflict => ({
     code: conflict.reason, message: conflict.reason === "shared-hp-selection-required"
@@ -2811,7 +2818,7 @@ async function buildPlan(command, runtime) {
     ))
     .map((entry) => entry.item.id));
   const damageEndsRemovals = entries
-    .filter((entry) => entry.change?.delta < 0 || entry.change?.blessedHealer > 0 || entry.change?.transformationReverted === true)
+    .filter((entry) => entry.change?.delta < 0 || entry.unicorn?.before?.delta < 0 || entry.change?.blessedHealer > 0 || entry.change?.transformationReverted === true)
     .flatMap((entry) => {
       const meta = itemMeta(entry.item);
       const instances = getConditionInstances(meta.conditions || {});

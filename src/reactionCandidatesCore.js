@@ -13,6 +13,7 @@
 //   to the protected ally or to the caster (an unknown distance keeps a reaction on the reactor itself, and drops one
 //   on somebody else), the pill a reaction asks (Rage, Bladesong).
 // The options then drop the triggers and the creatures switched off and the reactions muted ("Non chiedere più").
+import { hawkSpirit, inSpiritAura } from "./druidSpiritAura.js";
 import { cuttingBlocker } from "./bardLore.js";
 import { canSeeForDodge } from "./tokenSensesCore.js";
 import { beastChoice, TAIL } from "./beastForm.js";
@@ -226,6 +227,10 @@ function hasEnabledFeature(item, featureIds) {
 
 // The creatures of an attack the reactor protects with this entry (one candidate each).
 function protectedTargets(entry, reactor, attacker, targets, distance) {
+  if (entry.id==="hawk-spirit") {
+    const spirit=hawkSpirit(reactor);
+    return attacker && spirit ? targets.filter(t=>inSpiritAura(spirit,t)) : [];
+  }
   if (entry.id==="warding-flare") {
     if (!attacker || !hostile(reactor,attacker) || !canSeeForDodge(reactor) ||
         within(distance,reactor,attacker,entry.attackerRangeMeters)!==true) return [];
@@ -366,15 +371,16 @@ export function reactionCandidates(event, { items = [], state = null, options = 
   // Movement (lot R5): its own switch already says so, and the usual case is a monster's Opportunity Attack on a
   // character: the other creatures react even with their switch off.
   const movement = value.trigger.startsWith("move") || value.trigger === "turn-end-near";
-  const reactors = [...byId.values()].filter((item) => order.has(baseId(item.id)) && (baseId(item.id) !== origin || value.trigger==="hit" || event.confirmedDamage?.length)
+  const reactors = [...byId.values()].filter((item) => order.has(baseId(item.id)) && (baseId(item.id) !== origin || value.trigger==="targeted" || value.trigger==="hit" || event.confirmedDamage?.length)
     && (isPlayerCharacter(item) ? opts.actors.pcs : opts.actors.npcs || movement) && (creatureCanReact(item) || movement && vigilantAvailable(item,state) || event.confirmedDamage?.length));
 
   for (const entry of reactionTriggerEntriesFor(value.trigger)) {
+    if (event.groupAttack && entry.id!=="hawk-spirit") continue;
     if (entry.id === "counterspell" && value.spellLevel === 0 && !opts.counterspellCantrips) continue;
     if (["targeted", "hit", "damage", "miss"].includes(value.trigger) && !filtersMatch(entry, value)) continue;
     for (const reactor of reactors) {
       const isFury=entry.id==="raging-storm";
-      if (baseId(reactor.id)===origin && !isFury && entry.flow!=="trinket") continue;
+      if (baseId(reactor.id)===origin && !isFury && entry.id!=="hawk-spirit" && entry.flow!=="trinket") continue;
       if (!entry.opportunityAttack && entry.link!=="protected" && !creatureCanReact(reactor)) continue;
       if (entry.flow==="pact" && !event.attackInstanceId) continue;
       const actorKey = reactionActorKey(reactor);

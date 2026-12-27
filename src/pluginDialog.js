@@ -31,7 +31,16 @@ export function askValue({ title, subject = "", action, danger = false, field = 
     add(dialog, "p", subject).id = "ti-question-subject";
     dialog.setAttribute("aria-describedby", "ti-question-subject");
   }
-  const input = field && add(add(dialog, "label", field.label), field.options ? "select" : "input");
+  const checks = field?.checks?.map(option => {
+    const label=add(dialog,"label");
+    label.className="ti-choice";
+    const box=add(label,"input");
+    box.type="checkbox";
+    box.value=option.value;
+    add(label,"span",option.label);
+    return box;
+  });
+  const input = field && !checks ? add(add(dialog, "label", field.label), field.options ? "select" : "input") : null;
   if (input) {
     for (const option of field.options || []) add(input, "option", option.label).value = option.value;
     input.autocomplete = "off";
@@ -52,12 +61,13 @@ export function askValue({ title, subject = "", action, danger = false, field = 
   accept.type = "button";
   accept.className = danger ? "danger" : "primary";
   const validate = () => {
-    accept.disabled = !!input && ((!field.optional && !input.value.trim()) ||
+    accept.disabled = checks ? !checks.some(box=>box.checked) : !!input && ((!field.optional && !input.value.trim()) ||
       !input.validity.valid || (field.integer && input.value.trim() && (
         !/^[0-9]+$/.test(input.value) || !Number.isSafeInteger(Number(input.value)) ||
         Number(input.value) < field.min || Number(input.value) > field.max)));
   };
-  input?.addEventListener("input", validate);
+  for (const box of checks || []) box.addEventListener("change",validate);
+  if (input) input.addEventListener("input", validate);
   validate();
 
   return new Promise(resolve => {
@@ -73,7 +83,7 @@ export function askValue({ title, subject = "", action, danger = false, field = 
     };
     const submit = () => {
       validate();
-      if (!accept.disabled) finish(input ? input.value.trim() : true);
+      if (!accept.disabled) finish(checks ? checks.filter(box=>box.checked).map(box=>box.value) : input ? input.value.trim() : true);
     };
     if (cancel) cancel.onclick = () => finish(null);
     if (other) other.onclick = () => finish(false);

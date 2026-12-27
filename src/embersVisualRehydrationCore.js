@@ -1,6 +1,7 @@
 // Rehydration of persistent Embers loops (Bless, Moonbeam…). The loops are OBR local items, so they
 // vanish when the room closes or the scene changes; the spells stay active in the token metadata.
 // Pure planning: which active lifecycles have a loop, and with which anchors and area geometry.
+import { spiritStay } from "./druidOptions.js";
 import { ID } from "./constants.js";
 import { visualChoice } from "./partySecondary.js";
 import { isSecretFeature } from "./secretFeatureCore.js";
@@ -48,7 +49,10 @@ export function activeFeatureStays(item) {
   const meta = item?.metadata?.[META_KEY] || {};
   const uses = new Set([...(meta[CLASS_FEATURE_STATE_FIELD]?.instances || []).map((entry) => text(entry?.instanceId)),
     ...(meta.conditions?.instances || []).filter((entry) => entry?.active !== false).map((entry) => text(entry?.parentEffectId))]);
-  return featureStays(item).filter((stay) => !stay.parentId || uses.has(text(stay.parentId)));
+  const live=featureStays(item).filter((stay) => !stay.parentId || uses.has(text(stay.parentId)));
+  // A moved totem follows the condition, including on Undo and on another player's screen.
+  const spirit=spiritStay(meta.conditions);
+  return spirit?[...live.filter(stay=>stay.parentId!==spirit.parentId),spirit]:live;
 }
 
 // Only the geometry the visual core reads (see normalizedPreview), never target lists.

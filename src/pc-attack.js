@@ -2952,7 +2952,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     }
     if(form.kind==="wild-magic"){openWildMagicSurge();setStatus(`${entry.label}: scrivi il d100 nel popup.`);return;}
     if(card.blocked) return;
-    if(form.kind==="choice") return runChoice(entry,definition,form);
+    if(form.kind==="choice" || form.totem) return runChoice(entry,definition,form);
     const values={...(featureValues.get(entry.featureId) || {})};
     let targetIds;
     if(form.call==="purifyClassFeatureSpell") {
@@ -4228,7 +4228,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
         }
         setStatus("Deviazione · spesi 1 ki e reazione. Registra il colpo sul nuovo bersaglio.","ok");return;
       }
-      if (candidate.reactionId==="warding-flare" && (!draft || draft.targetId!==candidate.protectedId || draft.outcome || sourceId!==candidate.targetIds[0]))
+      if (["warding-flare","hawk-spirit"].includes(candidate.reactionId) && (!draft || draft.targetId!==candidate.protectedId || draft.outcome || sourceId!==candidate.targetIds[0]))
         throw new Error("Bersaglio cambiato o esito già noto.");
       if (candidate.reactionId==="shadowy-dodge" && (!draft || draft.targetId!==candidate.reactorId || draft.outcome))
         throw new Error("Bersaglio cambiato o esito già noto.");
@@ -4912,7 +4912,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       const hint=[pcAttackSave(attack) && bondHint(item,[presentation.item,...presentation.targets],reactionDistance),
         pcAttackSave(attack) && elderMagicNote(item,presentation.item,attack.spell?.spellId || attack.cantrip?.spellId),
         pcAttackSave(attack) && (attack.cantrip || attack.spell) && coronaNote(inCorona(item?.metadata?.[META_KEY]),attack.components.map(c=>c.type)),
-        (attack.cantrip || attack.spell) && nimbusSaveNote(item,presentation.item),pcAttackSave(attack) && greaterSaveNote(item,presentation.item),pcAttackSave(attack) && preySaveNote(item,sourceId),classSaveNote(item,pcAttackSave(attack)),fearHint(item,attack.monster?.onFail)].filter(Boolean).join(" · ");
+        (attack.cantrip || attack.spell) && nimbusSaveNote(item,presentation.item),pcAttackSave(attack) && greaterSaveNote(item,presentation.item),pcAttackSave(attack) && preySaveNote(item,sourceId),classSaveNote(item,pcAttackSave(attack),[presentation.item,...presentation.targets]),fearHint(item,attack.monster?.onFail)].filter(Boolean).join(" · ");
       const notes=[...(hint?[hint]:[]),...(dodgeSaveAdvantage(item,pcAttackSave(attack))?[DODGE_SAVE_NOTE]:[]),
         ...((attack.cantrip || attack.spell) && ambushSources(item).includes(presentation.item.id)?[AMBUSH_NOTE]:[]),
         ...((attack.cantrip || attack.spell) && majestySources(item).includes(presentation.item.id)?[MAJESTY_NOTE]:[]),
@@ -4991,7 +4991,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       const save=onHit.save;
       if(save) {
         const bonus=pcAttackTargetSaveBonus(target,save.ability);
-        const hint=[greaterSaveNote(target,presentation.item),preySaveNote(target,sourceId),classSaveNote(target,save.ability),fearHint(target,save.onFail)].filter(Boolean).join(" · ");
+        const hint=[greaterSaveNote(target,presentation.item),preySaveNote(target,sourceId),classSaveNote(target,save.ability,[presentation.item,...presentation.targets]),fearHint(target,save.onFail)].filter(Boolean).join(" · ");
         if(hint) children.push(node("p",hint,"launch-details"));
         children.push(node("p",`${hitSaveLabel({save:save.ability,saveDC:save.dc})}${bonus!==null?` · ${target?.name || "bersaglio"} TS ${bonus>=0?"+":""}${bonus}`:""}`,"launch-details"));
         const outcomes=node("div","","segmented mini");outcomes.setAttribute("role","group");outcomes.setAttribute("aria-label","Tiro salvezza al colpo");

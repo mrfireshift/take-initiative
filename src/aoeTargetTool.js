@@ -728,8 +728,8 @@ async function beginSpellPlacement(data) {
         ? data.context
         : null,
       parentArea,
-      casterOrigin: caster?.center || null,
-      casterBounds: caster?.bounds || null,
+      casterOrigin: point(placementContext?.spiritOrigin) || caster?.center || null,
+      casterBounds: point(placementContext?.spiritOrigin) ? null : caster?.bounds || null,
       anchorOrigin: anchorBounds?.center || null,
       rangePreview: null,
       batch: normalizedBatchObjects(data?.context).length

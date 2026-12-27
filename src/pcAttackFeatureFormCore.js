@@ -14,6 +14,8 @@ import { CUTTING, PEERLESS } from "./bardLore.js";
 import { monkBonusPlan } from "./monkTurn.js";
 import { astralState } from "./monkAstral.js";
 import { WHISPER_BLADES, whisperBladeBlock } from "./bardWhispers.js";
+import { hawkSpirit } from "./druidSpiritAura.js";
+import { HAWK_SPIRIT, SPIRIT_TOTEM } from "./druidOptions.js";
 import { COUNTERCHARM, UNBREAKABLE } from "./bardSongs.js";
 import { UNSETTLING } from "./bardOptions.js";
 import { INSPIRATION, unsettlingBlocker, inspirationBlocker, countercharmBlocker } from "./bardInspiration.js";
@@ -284,6 +286,8 @@ export function pcAttackFeatureForm(feature, state = {}, options = {}) {
   const choice=feature && (sheetFeature(feature,options) || companionChoices(feature.id,state,options) || activeChoices(feature,state,options) || eventChoices(feature,state,options) || hpChoices(feature,state,options) || featureChoices(feature,state,options));
   if(choice) return choice;
   const spell = pcAttackFeatureSpellForm(feature, options);
+  if (feature?.id===HAWK_SPIRIT && options.item && !hawkSpirit(options.item))
+    return {...reactionForm(feature,options.reaction),disabledReason:"Serve lo Spirito Falco attivo."};
   if (feature?.id===UNSETTLING && options.item) {
     const form=baseFeatureForm(feature,state,options);
     return {...form,disabledReason:unsettlingBlocker(options.item,options.turnState) || form.disabledReason || ""};
@@ -300,10 +304,10 @@ export function pcAttackFeatureForm(feature, state = {}, options = {}) {
   }
   if (feature?.id===BALM && options.item) return balmForm(baseFeatureForm(feature,state,options),options);
   if (feature?.id===MANTLE && options.item) return mantleForm(baseFeatureForm(feature,state,options),options);
-  if (feature?.id===UNBREAKABLE && options.item && !state.active?.[feature.id]?.length) {
+  if ([UNBREAKABLE,SPIRIT_TOTEM].includes(feature?.id) && options.item && !state.active?.[feature.id]?.length) {
     const form=baseFeatureForm(feature,state,options);
     return {...form,disabledReason:astralState(options.item).blocked ? "Sei incapacitato." :
-      monkBonusPlan(options.item,options.turnState,UNBREAKABLE)?.reason || form.disabledReason || ""};
+      monkBonusPlan(options.item,options.turnState,feature.id)?.reason || form.disabledReason || ""};
   }
   if (feature?.id===COUNTERCHARM && options.item && !state.active?.[feature.id]?.length) {
     const form=baseFeatureForm(feature,state,options);
@@ -559,6 +563,7 @@ function baseFeatureForm(feature, state, { canCamouflage=false, characterBuild =
     kind: aura ? "toggle" : "activate",
     label: aura ? "Attiva" : feature.trackingMode === "instant" ? "Usa" : "Attiva",
     call: "activateClassFeature", fields, selectionTargets,
+    ...(feature.id===SPIRIT_TOTEM?{totem:true,selectionTargets:true,includeSource:true}:{}),
     ...(aura ? { auraMeters: targeting.rangeMeters ?? null } : {}),
     ...(feature.id===WATCHERS_WILL ? {note:willSelection}
       : activationVisualHint(feature, enabledIds) ? { note: activationVisualHint(feature, enabledIds) } : {}),
@@ -690,6 +695,11 @@ export function pcAttackFeatureRequest(feature, form, values = {}, { sourceId = 
   }
   if ((form.kind === "toggle" && form.instanceId) || form.kind === "end") {
     return { fn: "deactivateClassFeature", args: [sourceId, form.instanceId, ...(feature.id==="barbaro-ira" || wildForm(feature.id) ? [{voluntary:true}] : [])] };
+  }
+  if (feature.id===SPIRIT_TOTEM) {
+    if (!["orso","falco","unicorno"].includes(values.choice)) return {error:"Scegli lo spirito."};
+    return {fn:"activateClassFeature",cell:{ruleId:"boss-action-area:teleport:60ft",meters:18,prompt:"Scegli il punto visibile dello spirito entro 18 m."},
+      params:{sourceId,featureId:feature.id,choiceId:values.choice,targetIds:values.choice==="orso"?targetIds || []:[]}};
   }
   const targets = form.selectionTargets && Array.isArray(targetIds) && (targetIds.length || feature.id===WATCHERS_WILL) ? { targetIds } : {};
   if (form.call === "applyLayOnHands") {

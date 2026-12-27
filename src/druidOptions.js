@@ -42,6 +42,16 @@ export function natureWardResolution(resolution,sourceType,wardedIds) {
 }
 
 export const NATURE_SANCTUARY="druido-circolo-della-terra-rifugio-della-natura";
+export const SPIRIT_TOTEM="druido-circolo-del-pastore-totem-spirituale";
+export const UNICORN_SPIRIT=SPIRIT_TOTEM+"-spirito-unicorno";
+export const HAWK_SPIRIT=SPIRIT_TOTEM+"-spirito-falco";
+export function spiritStay(conditions) {
+  const pills=Array.isArray(conditions)?conditions:conditions?.instances;
+  const pill=Array.isArray(pills) && pills.find(c=>c?.effectId===SPIRIT_TOTEM && c.active!==false);
+  const stay=pill?.mechanics?.spirit;
+  return stay?.featureId===SPIRIT_TOTEM && stay.parentId===pill.parentEffectId && stay.instanceId &&
+    [stay.point?.x,stay.point?.y].every(Number.isFinite) ? stay : null;
+}
 export const DREAM_WALKER="druido-circolo-dei-sogni-viandante-dei-sogni";
 export function dreamScrying(feature,spellId) {
   if (feature?.id!==DREAM_WALKER || spellId!=="scrying") return null;
@@ -61,6 +71,16 @@ export function summerBalmError(card,dice,total) {
 export function druidFeature(feature) {
   if (feature.id==="druido-circolo-dei-sogni-focolare-della-luce-lunare-e-dellombra") return {...feature,
     description:"All’inizio di un riposo breve o lungo puoi toccare il centro di una sfera invisibile di 9 m di raggio. Al suo interno tu e gli alleati avete +5 a Furtività e Percezione e la luce delle fiamme libere non si vede da fuori. La copertura totale blocca la sfera. Termina a fine riposo o quando ne esci."};
+  if (feature.id==="druido-circolo-del-pastore-lingua-dei-boschi") return {...feature,
+    description:"Conosci il Silvano. Le bestie capiscono le tue parole e puoi interpretarne i suoni e i gesti. Restano limitate dalla loro intelligenza e non diventano automaticamente amichevoli."};
+  if (feature.id===UNICORN_SPIRIT) return {...feature,
+    description:"Al lancio di un incantesimo con slot che ripristina PF, le creature a tua scelta nell’aura recuperano PF pari al tuo livello da Druido. Tu e gli alleati avete vantaggio alle prove per individuare creature nell’aura."};
+  if (feature.id===HAWK_SPIRIT) return {...feature,
+    description:"Quando una creatura attacca un bersaglio nell’aura puoi darle vantaggio al tiro per colpire con la tua reazione. Tu e gli alleati nell’aura avete vantaggio alle prove di Saggezza (Percezione)."};
+  if (feature.id===SPIRIT_TOTEM+"-spirito-orso") return {...feature,
+    description:"All’apparizione le creature scelte nell’aura ottengono 5 PF temporanei più il tuo livello da Druido. Tu e gli alleati nell’aura avete vantaggio alle prove e ai TS su Forza."};
+  if (feature.id===SPIRIT_TOTEM) return {...feature,
+    description:"Evoca uno spirito in un punto visibile entro 18 m. L’aura di 9 m dura un minuto o finché non sei incapacitato. Puoi spostare lo spirito di 18 m con un’azione bonus. Recuperi l’uso al riposo breve o lungo."};
   if (feature.id===DREAM_WALKER) return {...feature,
     description:"A fine riposo breve puoi lanciare senza slot né materiali Scrutare, Sogno (sei il messaggero) o Cerchio di Teletrasporto verso il luogo dell’ultimo riposo lungo su questo piano. Se manca la destinazione il Cerchio fallisce senza consumare l’uso. Recuperi l’uso al riposo lungo."};
   if (feature.id===HIDDEN_PATHS) return {...feature,quickActionEligible:false,missingForExecution:[],

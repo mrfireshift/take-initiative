@@ -253,7 +253,7 @@ sdkStub.broadcast.onMessage("com.thebigpicture.initiative/concentration-warning"
 
 const SPELL_ID = "xanathar-trasferimento-di-vita";
 
-async function transfer(targetIds, amount, { slotLevel = 3, status = "applied" } = {}) {
+async function transfer(targetIds, amount, { slotLevel = 3, status = "applied",extraOperations=[],askUnicorn } = {}) {
   const contract = buildSpellUnifiedPanelContract({ spellId: SPELL_ID, phase: "cast", castContext: { slotLevel } });
   const command = buildSpellAreaResolutionCommand({
     contract, spellId: SPELL_ID, phase: "cast", casterId: CASTER, slotLevel, targetIds,
@@ -263,6 +263,7 @@ async function transfer(targetIds, amount, { slotLevel = 3, status = "applied" }
   assert.equal(command.valid, true, JSON.stringify(command.errors));
   concentrationWarnings.length = 0;
   const result = await executeSpellAreaResolution(command, {
+    extraOperations,askUnicorn,
     getItems: sdkStub.scene.items.getItems,
     updateItems: sdkStub.scene.items.updateItems,
     deleteItems: sdkStub.scene.items.deleteItems,
@@ -280,6 +281,29 @@ async function transfer(targetIds, amount, { slotLevel = 3, status = "applied" }
 }
 
 const lifePriest = { initiativeCard: {characterBuild:[{classId:"chierico",level:9,subclassId:"chierico-dominio-della-vita"}]} };
+
+test("DR6e · Trasferimento di Vita, doppia cura e Unicorno con un solo Annulla",async()=>{
+  const {SPIRIT_TOTEM}=await import("../src/druidOptions.js");
+  const {spellSlotSpendOperation}=await import("../src/spellSlotSpendCore.js");
+  const {spellSlotPoolId}=await import("../src/spellSlotCore.js");
+  const characterBuild=[{classId:"druido",level:5,subclassId:"druido-circolo-del-pastore"},
+    {classId:"chierico",level:6,subclassId:"chierico-dominio-della-vita"}];
+  const spirit={point:{x:0,y:0},parentId:"parent",featureId:SPIRIT_TOTEM,element:"unicorno",instanceId:"placed",
+    geometry:{dpi:100,multiplier:5,radius:30,elevation:0}};
+  const totem=pill("totem","Totem Spirituale",CASTER,{effectId:SPIRIT_TOTEM,sourceId:CASTER,
+    parentEffectId:"parent",choiceId:"unicorno",mechanics:{spirit}});
+  await resetScene([token(CASTER,28,30,{initiativeCard:{characterBuild},...conditions([totem]),tempHp:1}),
+    token("patient",3,80),token("other",7,24)]);
+  const poolId=spellSlotPoolId(3);
+  const slot=spellSlotSpendOperation({sourceId:CASTER,poolId,characterBuild});
+  const snapshot=()=>[meta(CASTER).hp,meta(CASTER).tempHp || 0,meta("patient").hp,meta("other").hp,
+    meta(CASTER).classFeatureState?.resources?.[poolId]?.current ?? 3];
+  const before=snapshot();
+  await transfer(["patient"],12,{extraOperations:[slot],askUnicorn:async()=>[CASTER,"patient","other"]});
+  assert.deepEqual(snapshot(),[27,0,37,12,2]);
+  await undoLast();
+  assert.deepEqual(snapshot(),before);
+});
 
 test("CH5f · Trasferimento di Vita cura dopo i danni e conserva i PF temporanei spesi in Annulla", async () => {
   await resetScene([token(CASTER, 30, 40, {...lifePriest,tempHp:8}),token("dars",10,70)]);

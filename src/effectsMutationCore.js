@@ -2,7 +2,7 @@ import { wardBlocks } from "./paladinWard.js";
 import { ANIMATE_ITEM, DANCING_DODGE } from "./bardOptions.js";
 import { UNBREAKABLE } from "./bardSongs.js";
 import { STORM } from "./runeKnight.js";
-import { natureWardBlocks, wildForm } from "./druidOptions.js";
+import { natureWardBlocks, SPIRIT_TOTEM, wildForm } from "./druidOptions.js";
 import { astralForm } from "./monkOptions.js";
 import {
   conditionKey,
@@ -2231,9 +2231,9 @@ export function buildEffectsMutationPlan(items = [], operations = [], options = 
       && (hasEffectiveCondition(state.conditions,"Privo di sensi") || hasEffectiveCondition(state.conditions,"Morto"))) {
       state.conditions=state.conditions.filter(c=>!wildForm(c.effectId) || c.active===false);
     }
-    if (state.conditions.some(c=>astralForm(c.effectId) || c.effectId===STORM || c.effectId===UNBREAKABLE) && !sameValue(before.conditions,state.conditions)
+    if (state.conditions.some(c=>astralForm(c.effectId) || c.effectId===STORM || c.effectId===UNBREAKABLE || c.effectId===SPIRIT_TOTEM) && !sameValue(before.conditions,state.conditions)
       && (hasEffectiveCondition(state.conditions,"Incapacitato") || hasEffectiveCondition(state.conditions,"Morto"))) {
-      state.conditions = state.conditions.filter(c=>!astralForm(c.effectId) && c.effectId!==STORM && c.effectId!==UNBREAKABLE);
+      state.conditions = state.conditions.filter(c=>!astralForm(c.effectId) && c.effectId!==STORM && c.effectId!==UNBREAKABLE && c.effectId!==SPIRIT_TOTEM);
     }
     const fields = {
       spells: !sameValue(before.spells, state.spells),

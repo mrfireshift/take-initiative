@@ -6,6 +6,7 @@ import { hearsCountercharm } from "./bardSongs.js";
 import { steelWill, beguiling } from "./rangerHunterDefense.js";
 import { warriorOfGods } from "./zealot.js";
 import { inCorona } from "./clericOptions.js";
+import { bearAdvantage } from "./druidSpiritAura.js";
 import { classSaveHints } from "./barbarianCore.js";
 import { gridGeometryFromBounds, gridRangeDistance } from "./distance3dCore.js";
 import { areaHitsBounds, buildArea, buildCircleArea } from "./aoeGeometryCore.js";
@@ -56,7 +57,7 @@ import { hasEmissary, emissaryProtects } from "./redemptionEmissary.js";
 import { evasionForItem, featResistanceBypassForItem } from "./damageDefensesCore.js";
 import { DECEIT } from "./rogueOptions.js";
 import { getEnabledClassFeatures } from "./classFeatureCatalog.js";
-import { hasNatureWard } from "./druidOptions.js";
+import { spiritStay, hasNatureWard } from "./druidOptions.js";
 import { isLandStride } from "./classFeatureCore.js";
 import { ambushSources } from "./arcaneTrickster.js";
 import { circleOfMortality } from "./clericGrave.js";
@@ -259,7 +260,7 @@ export async function getActiveConcentration(obr, casterId, spell) {
   return findActiveSpellConcentration(concentrations, spell);
 }
 
-function targetCandidate(item, dpi = 150) {
+function targetCandidate(item, dpi = 150, spirits=[]) {
   const meta = item?.metadata?.[META_KEY] || {};
   const boardToken = spellBoardTokenView(item);
   const faction = factionKey(meta.attitude);
@@ -320,7 +321,7 @@ function targetCandidate(item, dpi = 150) {
     dodging: isDodging(item),
     ...(warriorOfGods(meta.initiativeCard)?{warriorOfGods:true}:{}),
     ...(inCorona(meta)?{inCorona:true}:{}),
-    classSaveHints: classSaveHints(meta),
+    classSaveHints: classSaveHints(meta,bearAdvantage(item,spirits)),
     // Shield Master (lot F8-1 of docs/STUDIO_TALENTI.md): its reminder on a Dexterity save.
     shieldMaster: shieldMasterDexSave(item, "dex"),
     // Trasformazioni (G35): in a form, its own HP, for the preview's return at 0 HP of the form.
@@ -398,8 +399,9 @@ async function getAllSpellTargetCandidates(obr, spellId = "") {
   const rangers=candidates.filter(item=>item.metadata?.[META_KEY]?.initiativeCard?.characterBuild?.some(c=>c.classId==="ranger-revised"));
   const state=rangers.length && obr.scene?.getMetadata ? (await obr.scene.getMetadata().catch(()=>null))?.[STATE_KEY] : null;
   const actor=rangers.find(r=>r.id===getTrackerBaseItemId(currentInitiativeActorId(state)));
+  const spirits=candidates.filter(item=>spiritStay(item.metadata?.[META_KEY]?.conditions)?.element==="orso");
   return candidates.map(item=>{
-    const row=targetCandidate(item,dpi);
+    const row=targetCandidate(item,dpi,spirits);
     const conditions=item.metadata?.[META_KEY]?.conditions;
     if (row && (Array.isArray(conditions)?conditions:conditions?.instances)?.some(c=>c.effectId===GRAVE_PATH && c.active!==false))
       row.graveSources=candidates.filter(c=>graveAttack(c,item,META_KEY)).map(c=>c.id);

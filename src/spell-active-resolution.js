@@ -1457,7 +1457,7 @@ function renderSave() {
       : dodging ? `${displayName(item)}: vantaggio al TS su Destrezza, è in Schivata` : displayName(item)}${shield ? `. ${SHIELD_MASTER_SAVE_TITLE}` : ""}`;
     const ability=saveAbility || child?.save?.ability || payload?.action?.save?.ability;
     const saveSource=sceneItems.find(t=>t.id===payload?.casterId);
-    const hint=[classSaveNote(item,ability),ability && elderMagicNote(item,saveSource,payload?.spellId),
+    const hint=[classSaveNote(item,ability,sceneItems),ability && elderMagicNote(item,saveSource,payload?.spellId),
       ability && greaterSaveNote(item,saveSource),ability && nimbusSaveNote(item,saveSource),
       ability && coronaNote(inCorona(item?.metadata?.[META_KEY]),popupDamageTypes()),ability && preySaveNote(item,payload?.casterId)].filter(Boolean).join(" · ");
     if(hint) {

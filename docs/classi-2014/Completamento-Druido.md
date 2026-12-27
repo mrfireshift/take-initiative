@@ -36,7 +36,13 @@ Il catalogo iniziale comprende 56 voci. Il PHB ne conta 27, otto di classe, quat
 | DR5a | Completato | Sogni, Balsamo. |
 | DR5b | Completato | Sogni, Focolare e Sentieri Nascosti. |
 | DR5c | Completato | Sogni, Viandante dei Sogni. |
-| DR6 | Aperto | Pastore. |
+| DR6a | Completato | Pastore, Lingua dei Boschi, azione e durata del Totem. |
+| DR6b | Completato | Punto del Totem, spostamento e PF temporanei dell’Orso. |
+| DR6c | Completato | Orso, vantaggio ai TS su Forza nell’aura. |
+| DR6d | Completato | Falco, reazione sugli attacchi contro un bersaglio nell’aura. |
+| DR6d2 | Completato | Falco, attacchi di gruppo dei boss. |
+| DR6e | Completato | Unicorno, cure da incantesimi con slot. |
+| DR6f | Aperto | Evocatore Possente, Spirito Guardiano ed Evocazioni Fedeli. |
 | DR7 | Aperto | Spore. |
 | DR8 | Aperto | Stelle. |
 | DR9 | Aperto | Fiamma. |
@@ -127,3 +133,41 @@ Il Focolare resta un riferimento per il riposo, la copertura, le fiamme e le pro
 Dal 14° di Sogni, al termine di un riposo breve, Scrutare passa dalla scheda o dalla console al pannello incantesimi con Saggezza e senza consumare slot né materiali. Sogno e il Cerchio speciale condividono la registrazione di un uso al tavolo. Il Druido è il messaggero di Sogno. Il GM verifica il piano e l’ultimo riposo lungo prima di confermare il Cerchio. In mancanza di una destinazione valida non si conferma la spesa. Il riposo breve permette di usare la capacità, solo quello lungo la ricarica. Corretta la riserva alla fonte e rigenerato il catalogo.
 
 [Scelta e costo](../../test/druidWalker.test.js) e [consumo, riposi e Annulla](../../test/druidWalkerRest.test.js). Nel VTT verificati il Druido 14 / Warlock 6 e la soglia al 13° da Druido. Scrutare ha registrato la concentrazione per 100 round, senza slot e con l’unico uso consumato.
+
+## DR6a · Lingua dei Boschi e Totem Spirituale
+
+La lingua e la conversazione con le bestie rimangono sulla scheda. L’evocazione del Totem usa una sola azione bonus del Druido e una carica per riposo breve o lungo. L’aura dura dieci round e si interrompe anche se il Druido diventa incapacitato. I PF temporanei concessi all’apparizione dello spirito restano ai beneficiari. Riferimento per la fine anticipata, Xanathar p. 23, confrontato con la [scheda del Pastore](https://www.gmbinder.com/share/-NdGiNNDay7WGoNe1uB4).
+
+[Prove di Totem](../../test/druidTotem.test.js) con turno altrui, cambio turno, incapacità, morte, riposo e Annulla. Nel VTT un Druido 10 / Mago 10 ha evocato l’Orso. Privo di sensi ha chiuso il Totem lasciando i 15 PF temporanei.
+
+## DR6b · Punto dello spirito e PF temporanei dell’Orso
+
+All’attivazione dalla scheda o dalla console si indica un punto entro 18 m. Lo spirito vi rimane fino al termine dell’effetto. Spostarlo costa un’azione bonus, con portata di 18 m dal punto precedente e senza rinnovare la durata. All’apparizione dell’Orso le creature scelte nell’aura di 9 m ottengono 5 PF temporanei più il livello da Druido, conservando il valore maggiore. Senza selezione si considera solo il Druido se si trova nell’aura. La verifica della distanza include la quota. Il tavolo verifica la visibilità del punto.
+
+[Prove di Totem](../../test/druidTotem.test.js). 683 prove mirate e le due build superate. Nel VTT 20 controlli prima e 25 dopo, compresi il movimento nel turno successivo e i 15 PF temporanei del Druido 10/Mago 10 conservati dopo la perdita di sensi. Verificate anche le schede della Terra e del Ladro.
+
+## DR6c · Orso e tiri salvezza su Forza
+
+La nota del tiro usa il punto attuale del Totem, le dimensioni della pedina e la quota complessiva con la base del piano. Si applica al Pastore e agli alleati nell’aura anche senza PF temporanei. Più Orsi e Ira producono un unico vantaggio. Le prove di caratteristica restano al tavolo. Nessun nuovo stato sulle pedine.
+
+[Prove dell’Orso](../../test/druidBear.test.js). 848 prove mirate e le due build superate. Il primo giro nel VTT ha evidenziato un ciclo fra i moduli dell’archivio e dei privilegi. I tiri ora riusano le quote già lette dalla mappa. Ripetuto il confronto nel VTT con 18 controlli superati prima e dopo, inclusa la nota in Intralciare. Schede della Terra e del Ladro invariate.
+
+## DR6d · Reazione del Falco
+
+Le console di attacco singolo offrono il vantaggio prima dell’esito se il bersaglio si trova nell’aura. Conta la posizione del bersaglio, chiunque effettui il tiro, anche il Druido. Alla conferma si ricontrollano attacco, bersaglio, aura e disponibilità della reazione. Il tiro e la Percezione restano al tavolo. Per i tiri gestiti al tavolo resta disponibile il comando di reazione della capacità soltanto con il Falco attivo.
+
+[Prove del Falco](../../test/druidHawk.test.js). 1.292 prove mirate e le due build superate. Verificati 11 controlli prima e 15 dopo nel VTT, compreso l’attacco di Bruno contro Clara con reazione del Pastore. La reazione viene spesa una volta sola. Verificati Annulla e cambio di spirito nelle prove automatiche.
+
+## DR6d2 · Falco e attacchi di gruppo
+
+In un attacco di gruppo del boss la console propone una riga per ciascun bersaglio dell’aura che attende ancora il tiro. Il nome distingue i tiri e l’uso della reazione rimuove le altre offerte dello stesso Pastore. I tiri salvezza di gruppo restano esclusi.
+
+[Prove del Falco](../../test/druidHawk.test.js). 395 prove mirate e le due build superate. Nel VTT verificati 14 controlli prima e 17 dopo, con un attacco di gruppo su Alessia e Clara, una reazione e le schede multiclasse invariate.
+
+## DR6e · Unicorno
+
+Il Pastore sceglie i beneficiari nell’aura quando un incantesimo restituisce PF al lancio spendendo uno slot, anche del Patto. Il paziente iniziale può essere fuori dall’aura oppure ricevere anche la cura aggiuntiva. La domanda mostra i PF dopo la cura ordinaria. Si può applicare il solo incantesimo o annullare l’intera operazione. Si usa il livello da Druido e si rispettano i massimi. La cronologia conserva insieme l’incantesimo, i PF e lo slot. Le prove per individuare creature si risolvono al tavolo.
+
+Nessun nuovo innesco dai turni di Rigenerazione, dalle bacche o dalle cure ripetute. Per Trasferimento di Vita il danno resta intero e il caso del lanciatore ridotto a zero rimane al tavolo come in CH5f.
+
+[Prove di selezione e slot](../../test/druidUnicorn.test.js) e [Trasferimento di Vita con Annulla](../../test/capRelationIntegration.test.js). Superate 685 prove mirate, le 9 sul trasferimento e le due build. VTT con 16 controlli prima e 17 dopo. Parola Guaritrice di 2° ha portato Clara da 5 a 16 e l’Unicorno del Druido 10/Mago 10 da 16 a 26. Alessia è passata da 5 a 15 e Bruno è rimasto a 5. Un solo Annulla ha ripristinato i PF e lo slot.

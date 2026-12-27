@@ -1,6 +1,7 @@
 // VFX-D3 (a): pure reconciliation plan for matched spell/feature visuals after Undo.
 // Extracts what Undo removed (cast undone -> clean removal, no end/outro clip) and what Undo
 // restored (end/removal/concentration break undone -> unlock and rehydrate persistent loops).
+import { spiritStay } from "./druidOptions.js";
 import { ID } from "./constants.js";
 import { CLASS_FEATURE_STATE_FIELD } from "./classFeatureCore.js";
 import { heldSpells } from "./elementScores.js";
@@ -288,6 +289,11 @@ export function extractUndoVisualReconciliation(mutation, {
       }
     }
 
+    const fromSpirit=spiritStay(change?.before?.conditions),toSpirit=spiritStay(change?.after?.conditions);
+    if (fromSpirit?.instanceId!==toSpirit?.instanceId) {
+      if (fromSpirit) addEntry(removed,{lifecycleId:fromSpirit.instanceId,casterId:itemId,partial:false});
+      if (toSpirit) addEntry(restored,{lifecycleId:toSpirit.instanceId,casterId:itemId,partial:false});
+    }
     const beforeShapes = wildShapePills(change?.before?.conditions);
     const afterShapes = wildShapePills(change?.after?.conditions);
     const beforeShapeIds = new Set(beforeShapes.map((p) => text(p.parentEffectId || p.id)).filter(Boolean));

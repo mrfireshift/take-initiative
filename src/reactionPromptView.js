@@ -112,6 +112,7 @@ export function reactionPromptEffectText(candidate, items = []) {
     }
     return `${short}${onAlly}: tira il dado, se il tiro non arriva alla CA${Number.isInteger(ac) && ac > 0 ? ` ${ac}` : ""} più il dado segna Mancato`;
   }
+  if (candidate.reactionId==="hawk-spirit") return short+" contro "+candidate.protectedName;
   if (effect.kind === "downgrade-critical") return `${short}${onAlly}: Usa segna Colpito al posto di Critico`;
   if (effect.kind === "reroll") return `${short}${onAlly}: segna l'esito del nuovo tiro`;
   if (candidate?.reactionId === "armor-of-hexes") return "Tira un d6: con 4 o più l'attacco manca, segna Mancato";

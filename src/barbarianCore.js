@@ -1,3 +1,4 @@
+import { bearAdvantage } from "./druidSpiritAura.js";
 import { WATCHERS_WILL, mentalSaves } from "./paladinWatchers.js";
 import { barbarianScoreView, sanitizeBarbarianScores } from "./characterDerivedStatsCore.js";
 import { maxHpBonusOf } from "./maxHpModifierCore.js";
@@ -16,13 +17,13 @@ import { GIANT, runeActive } from "./runeKnight.js";
 // The players roll. A hazard can be seen even when its caster is hidden, or vice versa.
 import { beastHas, BEAST_DEFENSE, abilities as beastAbilities } from "./revisedBond.js";
 import { unsettlingPenalty } from "./bardOptions.js";
-export function classSaveHints(meta) {
+export function classSaveHints(meta,bear=false) {
   const hints = {};
   const card = meta?.initiativeCard;
   const level = card?.characterBuild?.find(c=>c.classId==="barbaro")?.level;
   const rage = runeActive(meta,"barbaro-ira") && card?.barbarianEquipment!=="heavy";
   const giant = runeActive(meta,GIANT);
-  if (rage || giant) hints.str = "vant. ("+[rage && "Ira", giant && "Potenza del Gigante"].filter(Boolean).join(", ")+")";
+  if (rage || giant || bear) hints.str = "vant. ("+[rage && "Ira", giant && "Potenza del Gigante",bear && "Spirito Orso"].filter(Boolean).join(", ")+")";
   if (level>=2 && (!card.classFeaturesConfigured || card.enabledClassFeatureIds?.includes("barbaro-percezione-del-pericolo"))) {
     const pills = meta.conditions?.instances ?? meta.conditions;
     if (!["Accecato","Assordato","Incapacitato","Morto"].some(c=>hasEffectiveCondition(pills,c)))
@@ -49,8 +50,8 @@ export function classSaveHints(meta) {
   return hints;
 }
 
-export function classSaveNote(item,ability) {
-  return classSaveHints(item?.metadata?.[ID+"/meta"])[ability] || "";
+export function classSaveNote(item,ability,items) {
+  return classSaveHints(item?.metadata?.[ID+"/meta"],ability==="str" && bearAdvantage(item,items))[ability] || "";
 }
 
 // The baseline entered on the sheet excludes bonuses from spells. Match it before changing the token.

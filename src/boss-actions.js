@@ -933,6 +933,12 @@ export function bootBossActions(documentRef=document, overrides={}) {
   let reactionsBusy=false;
   // Avvisi di reazione (lot R1): the draft's events as the reactions under the target read them; a hit is also a damage.
   function bossReactionPromptEvent() {
+    // A group of separate attack rolls. Offer the Hawk only for the rolls still to make.
+    if (view==="resolve" && attackGroup()) {
+      const targetIds=draft.targetIds.filter(id=>!draft.outcomes[id]);
+      return targetIds.length ? [{trigger:"targeted",attackerId:presentation?.item?.id || sourceId,
+        attackRoll:true,targetIds,groupAttack:true}] : null;
+    }
     // Lot R3b-4: a group save with damage, on the creatures with a save outcome.
     if(draft && view==="resolve" && groupSaveDamage()) {
       const targetIds=groupDamagedIds();
@@ -1050,7 +1056,9 @@ export function bootBossActions(documentRef=document, overrides={}) {
         }
         setStatus("Deviazione · spesi 1 ki e reazione. Registra il colpo sul nuovo bersaglio.","ok");return;
       }
-      if (candidate.reactionId==="warding-flare" && (!draft || draft.targetId!==candidate.protectedId || outcomeChoice() || sourceId!==candidate.targetIds[0]))
+      if (["warding-flare","hawk-spirit"].includes(candidate.reactionId) && (!draft || sourceId!==candidate.targetIds[0] ||
+          (attackGroup() ? candidate.reactionId!=="hawk-spirit" || !draft.targetIds.includes(candidate.protectedId) || draft.outcomes[candidate.protectedId]
+            : draft.targetId!==candidate.protectedId || outcomeChoice())))
         throw new Error("Bersaglio cambiato o esito già noto.");
       if (candidate.reactionId==="shadowy-dodge" && (!draft || draft.targetId!==candidate.reactorId || outcomeChoice()))
         throw new Error("Bersaglio cambiato o esito già noto.");
@@ -1939,7 +1947,7 @@ export function bootBossActions(documentRef=document, overrides={}) {
       // In Dodge, a Dexterity save has advantage (lot T5 of docs/STUDIO_AZIONI_DI_TURNO.md): a reminder, the dice stay the table's.
       const plane=etherealNote(presentation?.item,item);
       const hint=attackGroup()?[plane,hunterDefenseNote(presentation?.item,item),recklessTargetNote(item),...totemAttackNotes(presentation?.item,item,
-        draft.mode || draft.action.execution?.attack?.modes?.[0],targets)].filter(Boolean).join(" · "):[plane,greaterSaveNote(item,presentation?.item),preySaveNote(item,presentation?.item?.id),classSaveNote(item,draft.action.execution.save?.ability),
+        draft.mode || draft.action.execution?.attack?.modes?.[0],targets)].filter(Boolean).join(" · "):[plane,greaterSaveNote(item,presentation?.item),preySaveNote(item,presentation?.item?.id),classSaveNote(item,draft.action.execution.save?.ability,[presentation?.item,...targets]),
           fearHint(item,draft.action.execution.onFailed?.conditions)].filter(Boolean).join(" · ");
       if(hint) {
         if(!chips){chips=node("span","","defense-chips");chips.dataset.defensesFor=id;}

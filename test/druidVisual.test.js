@@ -101,7 +101,7 @@ mock.module("@owlbear-rodeo/sdk", { exports: {
 } });
 
 const { buildMatchedVisualEvent } = await import("../src/embersMatchedVisualCore.js");
-const { activeMatchedVisualLifecycles, FEATURE_STAYS_META_KEY } = await import("../src/embersVisualRehydrationCore.js");
+const { activeMatchedVisualLifecycles, activeFeatureStays, FEATURE_STAYS_META_KEY } = await import("../src/embersVisualRehydrationCore.js");
 const { featureDirections } = await import("../src/spellDirection.js");
 const { featureVisualHint, isManualFeatureVisual, placedFeatureVisuals, repeatedFeatureVisual } = await import("../src/featureScores.js");
 const effects = await import("../src/effectsMutations.js");
@@ -140,7 +140,7 @@ const side = (layer) => [layer.effect.variants[0].width, layer.effect.variants[0
 const size = (event) => event.layers.map((layer) => [name(layer), Math.round(layer.effect.variants[0].width / layer.effect.variants[0].distance * layer.radius * 2 / 150 * 100) / 100]);
 const lasting = (items, featureId) => activeMatchedVisualLifecycles(items, { isFeatureVisual: (id) => id === featureId });
 const spot = (x, y = 75, origin = undefined) => ({ start: { x, y }, ...(origin ? { origin } : {}), destination: { x, y }, type: "circle" });
-const stays = (tokenId) => item(tokenId).metadata[FEATURE_STAYS_META_KEY] || [];
+const stays = (tokenId) => tokenId==="shepherd" ? activeFeatureStays(item(tokenId)) : item(tokenId).metadata[FEATURE_STAYS_META_KEY] || [];
 const form = (formName, formSize, type = "beast") => ({ name: formName, type, cr: "1", size: formSize, armorClass: 11, hitPoints: { average: 20 }, speeds: { walk: 12 },
   abilities: { str: 10, dex: 10, con: 10, int: 2, wis: 10, cha: 5 }, actions: [], source: "manual" });
 const mounted = async () => { assert.equal(await historyOwner.mountHistoryOwner(), true); assert.equal(await effects.mountEffectsMutationCoordinatorService(), true); };
@@ -274,16 +274,18 @@ test("in the game: a new form over the old one opens alone", async () => {
 
 test("in the game: the spirit waits at its point and leaves with the totem", async () => {
   fresh("shepherd", ["ally", "shepherd"]);
+  turnOf(["shepherd","ogre"]);
   await assert.rejects(placeClassFeatureVisual({ sourceId: "shepherd", featureId: TOTEM, position: { x: 900, y: 300 } }), /prima attiva/);
-  await activateClassFeature({ sourceId: "shepherd", featureId: TOTEM, choiceId: "orso" });
-  await until(() => events.length === 1, "the strength");
-  assert.deepEqual(cast(events[0]).map((row) => row.slice(0, 2)).sort(), [["f-bear-vigor-A", "ally"], ["f-bear-vigor-A", "shepherd"]]);
-  events.length = 0;
-  await placeClassFeatureVisual({ sourceId: "shepherd", featureId: TOTEM, position: { x: 900, y: 300 } });
-  assert.deepEqual([clips(events[0]), stays("shepherd").length], [["f-spirit-bear-A", "f-spirit-bear-held-A"], 1]);
+  await activateClassFeature({ sourceId: "shepherd", featureId: TOTEM, choiceId: "orso", position:{x:750,y:300} });
+  await until(() => events.length === 2, "the strength and spirit");
+  const strength=events.find(event=>clips(event).includes("f-bear-vigor-A"));
+  assert.deepEqual(cast(strength).map((row) => row.slice(0, 2)).sort(), [["f-bear-vigor-A", "ally"], ["f-bear-vigor-A", "shepherd"]]);
+  assert.deepEqual([clips(events.find(event=>event!==strength)), stays("shepherd").length], [["f-spirit-bear-A", "f-spirit-bear-held-A"], 1]);
+  events.length=0;
+  turnOf(["shepherd","ogre"],2);
   const first = stays("shepherd")[0].instanceId;
   await placeClassFeatureVisual({ sourceId: "shepherd", featureId: TOTEM, position: { x: 600, y: 300 } });
-  assert.deepEqual([stays("shepherd").length, events.slice(1).map((event) => [event.mode, event.lifecycleId === first])], [1, [["end", true], ["start", false]]], "it moves");
+  assert.deepEqual([stays("shepherd").length, events.map((event) => [event.mode, event.lifecycleId === first])], [1, [["end", true], ["start", false]]], "it moves");
   const again = lasting(scene.items, TOTEM).filter((row) => row.preview);
   assert.deepEqual([again.length, again[0].facts, again[0].preview.start], [1, { element: "orso" }, { x: 600, y: 300 }], "drawn again after a reload");
   const others = scene.items.map((entry) => { const copy = clone(entry); if (entry.id === "shepherd") delete copy.metadata[META_KEY].classFeatureState; return copy; });
@@ -293,6 +295,7 @@ test("in the game: the spirit waits at its point and leaves with the totem", asy
   await deactivateClassFeature("shepherd", instances("shepherd")[0].instanceId);
   await until(() => events.some((event) => event.lifecycleId === instanceId), "the spirit leaves");
   assert.equal(lasting(scene.items, TOTEM).filter((row) => row.preview).length, 0);
+  turnOf(["moon","ogre"]);
 });
 
 test("in the game: the flames wait, more than one, and the nearest one is used", async () => {

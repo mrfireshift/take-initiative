@@ -22,6 +22,12 @@ export function currentFloorBase(snapshot) {
   return Number.isFinite(base) ? base : 0;
 }
 
+// Save hints can run before a map is mounted. Reuse the map's floor cache when present.
+// Importing the host here would pull the actor archive into class feature initialisation.
+let sceneFloors;
+export function bindSceneFloors(heights) { sceneFloors=heights; }
+export function sceneFloorBase(itemId) { return sceneFloors?.baseOf(itemId) ?? 0; }
+
 // The floors kept up to date: read once the host answers, then refreshed by its changes. Before a host answers (or on
 // Owlbear) each call asks again. read: () => snapshot | null; listen: (listener) => unsubscribe.
 export function createFloorHeights({ read, listen }) {

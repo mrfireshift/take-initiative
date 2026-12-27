@@ -33,6 +33,7 @@ import {
 import { SPELL_STATIC_ZONE_META_KEY } from "./spellStaticZoneCore.js";
 import { runtimeOptionsService, startRuntimeOptions } from "./options/optionsRuntime.js";
 import { selectEmbersAnimationsEnabled } from "./options/optionsSelectors.js";
+import { spiritStay } from "./druidOptions.js";
 import { wildShapeFacts, wildShapePills, wildShapeShift, wornCells } from "./wildShapeVisual.js";
 import { hostAnimation, hostClock } from "#platform";
 import { layerSchedule, remainingLife, timingMetadata } from "./animationClockCore.js";
@@ -1555,6 +1556,7 @@ export async function emitMatchedVisualEndsFromMutation(
   }
   if (!changes.length) return { sent: 0 };
   const ends = new Map();
+  const dismissedSpirits=new Map();
   for (const change of changes) {
     const itemId = String(change?.id || "").trim();
     const beforeSpells = listValue(change?.before?.spells);
@@ -1620,6 +1622,11 @@ export async function emitMatchedVisualEndsFromMutation(
 
     // Wild Shape ends with its pill, which carries the form: at 0 hit points the use itself goes in a later command. A new
     // form over the old one shows its own clips alone.
+    const spirit=spiritStay(change?.before?.conditions);
+    if (spirit && !spiritStay(change?.after?.conditions)) {
+      dismissedSpirits.set(spirit.parentId,spirit);
+      addLifecycleEnd(ends,{lifecycleId:spirit.parentId,featureId:spirit.featureId,casterId:itemId,targetIds:[itemId],partial:false});
+    }
     const shapesAfter = wildShapePills(change?.after?.conditions);
     for (const pill of change?.before?.conditions && !shapesAfter.length ? wildShapePills(change.before.conditions) : []) {
       const lifecycleId = String(pill.parentEffectId || pill.id);
@@ -1673,7 +1680,8 @@ export async function emitMatchedVisualEndsFromMutation(
     const [holder] = entry.featureId && (entry.form !== undefined || directionFor(entry.featureId)?.during)
       ? await OBR.scene.items.getItems([entry.casterId]).catch(() => []) : [];
     // What the feature kept at a point of the map goes with it.
-    for (const stay of featureStays(holder).filter((stay) => stay.parentId === entry.lifecycleId)) {
+    const spirit=dismissedSpirits.get(entry.lifecycleId);
+    for (const stay of spirit?[spirit]:featureStays(holder).filter((stay) => stay.parentId === entry.lifecycleId)) {
       void emitMatchedClassFeatureVisualEnd({ featureId: stay.featureId, casterId: entry.casterId, targetIds: [], eventId: `${eventId}:${stay.instanceId}`,
         lifecycleId: stay.instanceId, sceneEpoch, preview: { start: stay.point, destination: stay.point, type: "circle" } }).catch(() => {});
     }

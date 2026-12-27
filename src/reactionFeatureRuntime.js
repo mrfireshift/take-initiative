@@ -7,6 +7,7 @@
 // - planReactionFeatureSpend (R3b, decision E3): the same reaction and resource as operations for the attack's own
 //   command, read again at the commit, so that one Undo gives back the damage, the reaction and the resource.
 import { sharedBond } from "./clericPeace.js";
+import { HAWK_SPIRIT } from "./druidOptions.js";
 import { GRAVE_SENTINEL, WARDING_FLARE, TEMPEST_WRATH } from "./clericOptions.js";
 import { classFeatureResourceStatus, getClassFeatureDefinition, getClassFeatureResourcePool, getEnabledClassFeatures } from "./classFeatureCatalog.js";
 import { GLORIOUS } from "./paladinGlory.js";
@@ -63,6 +64,11 @@ export async function useReactionFeature({ sourceId = "", featureId = "", stormC
   const api = runtime || await import("./classFeatureRuntime.js");
   const cost = (Array.isArray(feature.resourceCosts) ? feature.resourceCosts : []).find((entry) => text(entry?.poolId));
   try {
+    if (feature.id===HAWK_SPIRIT) {
+      if (!protectedId || !visualTargetIds?.[0]) throw new Error("Verifica attaccante e bersaglio.");
+      await api.useClassFeatureReaction({sourceId,featureId,visualTargetIds,protectedId});
+      return {ok:true,feature,message:"Spirito Falco · vantaggio al tiro per colpire."};
+    }
     if (feature.id===TEMPEST_WRATH && wrath)
       return {ok:true,feature,message:await api.tempestWrath(sourceId,visualTargetIds?.[0],wrath)};
     if ([GRAVE_SENTINEL,WARDING_FLARE,TEMPEST_WRATH].includes(feature.id)) {
