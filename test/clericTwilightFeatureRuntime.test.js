@@ -398,6 +398,36 @@ function sanctuaryFixture() {
   return { aura, build, candidates, items, result, value, area };
 }
 
+test("CH9h3 · Sudario del Crepuscolo nella stessa area, dal 17°, senza cumulo di mezze coperture",async()=>{
+  const {coverSave,halfCoverSource,BULWARK}=await import("../src/psiWarrior.js");
+  const {targetArmorClassEffects}=await import("../src/pcAttackTargetFactsCore.js");
+  const {SHROUD_NAME}=await import("../src/clericOptions.js");
+  const {aura,items}=sanctuaryFixture();
+  const project=(level)=>collectActiveClassFeatureAuras(items,{metaKey:META_KEY,
+    featureById:new Map(CLASS_FEATURE_CATALOG.features.map(f=>[f.id,f])),
+    currentRound:1,characterBuildBySourceId:new Map([["cleric",clericBuild(level)]])})[0];
+  const effect=(a,targetId)=>({active:true,targetId,sourceId:"cleric",effectId:a.targetEffect.id,mechanics:a.targetEffect.mechanics});
+  const ally={attitude:"ally",conditions:[effect(aura,"ally")]};
+  assert.equal(halfCoverSource(ally),SHROUD_NAME);
+  assert.equal(coverSave(ally,"dex",1),3);
+  assert.equal(coverSave(ally,"wis",1),1);
+  assert.deepEqual(targetArmorClassEffects(ally),[{name:SHROUD_NAME,label:"CA +2",bonus:2}]);
+  assert.deepEqual(targetArmorClassEffects(ally,true),[]);
+  assert.equal(halfCoverSource({...ally,attitude:"neutral"}),"");
+  assert.equal(halfCoverSource({...ally,attitude:"enemy"}),"");
+  assert.equal(halfCoverSource({conditions:[effect(aura,"cleric")]}),SHROUD_NAME);
+  const local={...effect(aura,"ally"),effectId:SANCTUARY_HOMEBREW+":area"};
+  assert.equal(halfCoverSource({...ally,conditions:[local]}),SHROUD_NAME);
+  const bulwark={effectId:BULWARK,mechanics:{armorClass:{bonus:2}}};
+  assert.equal(targetArmorClassEffects({...ally,conditions:[...ally.conditions,bulwark]}).length,1);
+  assert.equal(coverSave({...ally,conditions:[...ally.conditions,bulwark]},"dex",1),3);
+  assert.equal(halfCoverSource({...ally,conditions:[effect(project(16),"ally")]}),"");
+  items[0].metadata[META_KEY].initiativeCard={classFeaturesConfigured:true,enabledClassFeatureIds:[SANCTUARY]};
+  assert.equal(halfCoverSource({...ally,conditions:[effect(project(17),"ally")]}),"");
+  ally.conditions[0].active=false;
+  assert.equal(halfCoverSource(ally),"");
+});
+
 test("Santuario conserva costo, durata e aura, con pill diretta solo sulla Card", () => {
   const fixture = sanctuaryFixture();
   const { aura, area, candidates, items, result, value } = fixture;

@@ -70,9 +70,18 @@ export const MOVE_COPY=DUPLICITY+"-move";
 export const IMPROVED_DUPLICITY="chierico-dominio-dell-inganno-duplicato-migliorato";
 export const TRICKSTER="chierico-dominio-dell-inganno-benedizione-dell-ingannatore";
 export const TRICKERY_CLOAK="chierico-dominio-dell-inganno-incanalare-divinita-manto-di-ombre";
+export const SHROUD="chierico-dominio-del-crepuscolo-sudario-del-crepuscolo";
+export const SHROUD_NAME="Sudario del Crepuscolo";
 export const SANCTUARY="chierico-dominio-del-crepuscolo-incanalare-divinita-santuario-del-crepuscolo";
 export const TABLE_SANCTUARY="chierico-dominio-del-crepuscolo-incanalare-divinita-santuario-homebrew";
 export const twilightSanctuary=id=>id===SANCTUARY || id===TABLE_SANCTUARY;
+export function twilightCover(meta) {
+  const effects=meta?.conditions?.instances ?? meta?.conditions;
+  return Array.isArray(effects) && effects.some(c=>c?.active!==false &&
+    (c?.effectId===SANCTUARY+":area" || c?.effectId===TABLE_SANCTUARY+":area") &&
+    c.mechanics?.twilightSide && ((c.sourceId && c.targetId===c.sourceId) ||
+      c.mechanics.twilightSide===graveSide(meta?.attitude)));
+}
 export const NIGHT_STEPS="chierico-dominio-del-crepuscolo-passi-nella-notte";
 export const VIGILANT_BLESSING="chierico-dominio-del-crepuscolo-benedizione-vigile";
 export const NIGHT_EYES="chierico-dominio-del-crepuscolo-occhi-della-notte";
@@ -179,6 +188,7 @@ export function clericFeature(feature) {
     description:"Quando lanci un incantesimo di almeno 1° livello che ripristina PF a un’altra creatura, recuperi 2 PF più il livello dell’incantesimo."};
   if (feature.id==="chierico-dominio-della-vita-guarigione-suprema") return {...feature,
     description:"Quando tiri dadi per ripristinare PF con un incantesimo, usa il valore massimo di ciascun dado."};
+  if (feature.id===SHROUD) return {...feature,description:"Tu e i tuoi alleati avete mezza copertura nel Santuario del Crepuscolo."};
   if (twilightSanctuary(feature.id)) return {...feature,missingForExecution:[],
     ...(feature.id===SANCTUARY ? {description:"Sfera di luce fioca di 9 m per 1 minuto. A fine turno puoi dare a una creatura nella sfera 1d6 + livello da Chierico PF temporanei o terminare un effetto che la rende affascinata o spaventata. La sfera termina se sei incapacitato o muori."} : {})};
   if (feature.id===NIGHT_STEPS) return {...feature,missingForExecution:[],

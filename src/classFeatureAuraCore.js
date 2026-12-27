@@ -1,4 +1,4 @@
-import { twilightSanctuary } from "./clericOptions.js";
+import { SHROUD, graveSide, twilightSanctuary } from "./clericOptions.js";
 import { WATCHERS_AURA } from "./paladinWatchers.js";
 import { ALACRITY } from "./paladinGlory.js";
 import { CONQUEST, conquestTrigger } from "./paladinConquest.js";
@@ -126,6 +126,14 @@ export function collectActiveClassFeatureAuras(
       }
       const cha=charismaBySourceId.get(activation.sourceId || item.id) ?? item?.metadata?.[metaKey]?.initiativeCard?.abilityModifiers?.cha;
       const benefit=paladinAuraEffect(activation.featureId,cha);
+      if (twilightSanctuary(activation.featureId)) {
+        const meta=item?.metadata?.[metaKey];
+        const card=meta?.initiativeCard;
+        const enabled=characterClassLevel(characterBuild ?? card?.characterBuild,"chierico")>=17 &&
+          (!card?.classFeaturesConfigured || card.enabledClassFeatureIds?.includes(SHROUD));
+        // Explicitly clear the previous benefit when the cleric loses the feature.
+        benefit.mechanics={twilightSide:enabled ? graveSide(meta?.attitude) || "self" : ""};
+      }
       result.push({
         instanceId: activation.instanceId,
         featureId: activation.featureId,

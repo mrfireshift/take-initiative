@@ -1,3 +1,4 @@
+import { SHROUD_NAME, twilightCover } from "./clericOptions.js";
 import { STEP_SWARM } from "./rangerSwarm.js";
 export const PSI="guerriero-guerriero-psionico";
 export const POWER=PSI+"-potere-psionico", DICE=POWER+"-usi", RECOVER=POWER+"-recupero",
@@ -13,7 +14,7 @@ export const grantsHalfCover=id=>id===BULWARK || id===STEP_SWARM;
 export function halfCoverSource(meta) {
   if (hasBulwark(meta)) return "Baluardo della Forza";
   const pills=meta?.conditions?.instances??meta?.conditions;
-  return Array.isArray(pills) && pills.some(c=>c?.active!==false && c?.effectId===STEP_SWARM)?"Sciame Possente":"";
+  return Array.isArray(pills) && pills.some(c=>c?.active!==false && c?.effectId===STEP_SWARM)?"Sciame Possente":twilightCover(meta)?SHROUD_NAME:"";
 }
 export const coverSave=(meta,ability,value)=>ability==="dex" && Number.isFinite(value) && halfCoverSource(meta)?value+2:value;
 export const ADEPT=PSI+"-adepto-telecinetico";

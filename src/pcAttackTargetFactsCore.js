@@ -4,6 +4,7 @@
 // target that change its AC (Shield of Faith, Haste, Mage Armor…) are named beside it, never added: the number stays the
 // sheet's (decision of 29/11).
 import { hunterDefenseAgainst } from "./rangerHunterDefense.js";
+import { SHROUD_NAME } from "./clericOptions.js";
 import { grantsHalfCover, halfCoverSource } from "./psiWarrior.js";
 import { ID } from "./constants.js";
 import { activeTransformation, transformationArmorClassView } from "./transformationFormsCore.js";
@@ -41,6 +42,8 @@ function armorClassChange(instance, label) {
 // 16») or a mechanics bonus. [{ name, label, bonus?, floor? }], one per effect name.
 export function targetArmorClassEffects(meta,ignoreCover=false,attackerId="") {
   const effects = new Map();
+  if (!ignoreCover && halfCoverSource(meta)===SHROUD_NAME)
+    effects.set(SHROUD_NAME,{name:SHROUD_NAME,label:"CA +2",bonus:2});
   if (hunterDefenseAgainst(meta,attackerId)) effects.set("Difesa dal Multiattacco",{name:"Difesa dal Multiattacco",label:"CA +4",bonus:4});
   const spells = Array.isArray(meta?.[`${ID}/spells`]) ? meta[`${ID}/spells`] : [];
   for (const instance of activeInstances(meta)) {
