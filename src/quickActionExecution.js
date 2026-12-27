@@ -26,6 +26,7 @@ import {
   validateSpellCasterRange,
 } from "./spellUnifiedPanelSceneProvider.js";
 import { getSpellDefinition } from "./spells-srd.js";
+import { resolveWard } from "./wizardWard.js";
 import { resolveDivination } from "./wizardDivination.js";
 import { nextSpellSlotUp, planSpellCastCost } from "./spellSlotSpendCore.js";
 import { planSpellReactionSpend } from "./spellReactionCore.js";
@@ -204,7 +205,12 @@ export async function executeDirectQuickAction({
     return askGame(OBR,{...context,...question,subject:context.spell,current:()=>isCurrentSceneEpoch(sceneEpoch)});
   });
   if (!paid) return {...decision,mode:"cancelled",reason:"spell-slot-cancelled"};
-  const extraOperations = [paid.operation,paid.recovery,...reaction.operations].filter(Boolean);
+  const ward=await resolveWard(freshSource,spell,paid.slotLevel ?? decision.session?.slotLevel,async question=>{
+    const {askGame}=await import("./gameQuestion.js");
+    return askGame(OBR,{...context,...question,subject:context.spell,current:()=>isCurrentSceneEpoch(sceneEpoch)});
+  });
+  if (!ward) return {...decision,mode:"cancelled",reason:"spell-slot-cancelled"};
+  const extraOperations = [paid.operation,paid.recovery,ward.operation,...reaction.operations].filter(Boolean);
   const spellCost = paid.spent;
   const session = cost.slotLevel !== null && cost.slotLevel !== decision.session?.slotLevel
     ? {

@@ -1,5 +1,5 @@
 import { spellSlotStatus } from "./spellSlotCore.js";
-import { THIRD_EYE } from "./wizardOptions.js";
+import { THIRD_EYE, WARD_HP, abjurerLevel } from "./wizardOptions.js";
 import { PREY } from "./rangerHorizon.js";
 import {
   CLASS_FEATURE_STATE_FIELD,
@@ -232,6 +232,14 @@ export function planClassFeatureStateMutations(
         changed: false,
       };
       stateBySource.set(sourceId, entry);
+    }
+    if (operation.pool?.id===WARD_HP && Object.hasOwn(operation,"expectedWard")) {
+      const current=entry.state.resources[WARD_HP]?.current ?? null;
+      const card=item.metadata?.[metadataKey]?.initiativeCard;
+      if (current!==operation.expectedWard || abjurerLevel(card)<2 ||
+          abjurerLevel(card)!==operation.wardLevel || (card.abilityModifiers?.int ?? null)!==operation.wardInt) {
+        return {status:"conflict",conflicts:[operationConflict(operation,"ward-changed")],patches:[],results:[]};
+      }
     }
     const planned = planOperation(entry.state, operation);
     if (!planned.ok) {

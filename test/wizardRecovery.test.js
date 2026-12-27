@@ -17,6 +17,24 @@ const current=id=>state().resources[id]?.current;
 const first="spell-slot-1",second="spell-slot-2";
 const keys=(profile,resources=slots)=>arcaneRecoveryChoices(profile,{resources}).map(c=>c.value).sort();
 
+test("MG4b · solo il riposo lungo fa svanire l’Interdizione, anche a zero. Il gruppo conserva un solo Annulla",async()=>{
+  const id="mago-interdizione-arcana-pf";
+  const initiativeCard={characterBuild:[{classId:"mago",level:5,subclassId:"mago-scuola-di-abiurazione"}],abilityModifiers:{int:4}};
+  for (const hp of [0,9]) {
+    await reset([token("m",{attitude:"pc",hp:13,hpMax:22,initiativeCard,classFeatureState:{resources:{[id]:{current:hp,maximum:14}}}})]);
+    await shortRestClassFeatureResources("m");
+    assert.equal(current(id),hp);
+    await takeGroupRest({sourceIds:["m"],longRest:true});
+    assert.equal(current(id),undefined);
+    assert.equal(meta("m").hp,22);
+    await history.undoHistoryThrough((await history.getHistoryEntries()).at(-1).id,{sceneEpoch:currentSceneEpoch()});
+    assert.equal(current(id),hp);
+    assert.equal(meta("m").hp,13);
+    await resetClassFeatureResources("m",{longRest:true});
+    assert.equal(current(id),undefined);
+  }
+});
+
 test("MG1 · contano solo i livelli da Mago e gli slot ordinari spesi fino al quinto",()=>{
   assert.deepEqual(keys(card(1)),["1"]);
   assert.deepEqual(keys(card(4)),["1","1+1","2"]);

@@ -80,6 +80,14 @@ test("the hold's pill names «Incantesimo preparato», which agrees whatever the
   assert.doesNotMatch(pill.detail, /Palla di fuoco preparato/u, "«Palla di fuoco» is feminine");
 });
 
+test("MG4b · l’Interdizione nasce quando si prepara l’abiurazione dalla console",()=>{
+  const actor=wizard({initiativeCard:{characterBuild:[{classId:"mago",subclassId:"mago-scuola-di-abiurazione",level:6}],abilityModifiers:{int:3}}});
+  const ready=wardChoice=>hold(actor,{spellId:"dispel-magic",slotLevel:3,wardChoice});
+  assert.throws(()=>ready(),/Interdizione/);
+  assert.equal(ready(false).operations.filter(op=>op.pool).length,1);
+  assert.equal(ready(15).operations.find(op=>op.pool?.id==="mago-interdizione-arcana-pf").adjustment.current,15);
+});
+
 test("MG3b · la preparazione paga e recupera prima del rilascio, senza scegliere al posto del Mago",()=>{
   const actor=wizard({initiativeCard:{characterBuild:[{classId:"mago",subclassId:"mago-scuola-di-divinazione",level:6}]},
     classFeatureState:{resources:{"spell-slot-1":{current:0},"spell-slot-2":{current:1}}}});

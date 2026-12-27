@@ -4,6 +4,7 @@ import test, { mock } from "node:test";
 const META_KEY = "com.thebigpicture.initiative/meta";
 const sceneItems = new Map();
 const areaCalls = [];
+const applicationCalls = [];
 
 const clone = (value) => value === undefined ? undefined : structuredClone(value);
 
@@ -33,7 +34,7 @@ mock.module("../src/conditionApplicationExecutor.js", {
 
 mock.module("../src/spellApplicationExecutor.js", {
   exports: {
-    executeSpellApplication: async () => ({ status: "applied", changedIds: [] }),
+    executeSpellApplication: async request => { applicationCalls.push(request); return { status: "applied", changedIds: [] }; },
     getCurrentSpellAppliedAt: async () => ({
       round: 1,
       actorId: "caster",
@@ -75,6 +76,7 @@ const { spellbookQuickAction } = await import("../src/spellbookCatalog.js");
 function resetScene() {
   sceneItems.clear();
   areaCalls.length = 0;
+  applicationCalls.length = 0;
   sceneItems.set("caster", {
     id: "caster",
     name: "Mago",
@@ -217,6 +219,17 @@ test("with no slot left the GM confirms the cast without a slot, or cancels it",
   assert.equal(confirmed.mode, "executed");
   assert.equal(confirmed.spellCost, "");
   assert.deepEqual(areaCalls[0].runtime.extraOperations, []);
+});
+
+test("MG4b · l’azione rapida ricarica una protezione esaurita",async()=>{
+  resetScene();
+  const id="mago-interdizione-arcana-pf";
+  withBuild([{classId:"mago",subclassId:"mago-scuola-di-abiurazione",level:6}],{[id]:{current:0,maximum:16}});
+  const result=await executeDirectQuickAction({
+    action:spellbookQuickAction("protection-from-evil-and-good"),sourceItem:sceneItems.get("caster"),selectedTargetIds:["target-a"],
+  });
+  assert.equal(result.mode,"executed",result.reason);
+  assert.equal(applicationCalls[0].extraOperations.find(o=>o.pool?.id===id).adjustment.current,2);
 });
 
 test("MG3b · il lancio diretto del Marchio del Cacciatore con slot superiore recupera uno slot inferiore",async()=>{

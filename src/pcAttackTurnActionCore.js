@@ -57,6 +57,7 @@ import { getSpellDefinition } from "./spells-srd.js";
 import { spellCanBeReadied } from "./spellCastPhaseCore.js";
 import { buildSpellApplicationIntent, buildSpellApplicationPlan } from "./spellApplicationPlanCore.js";
 import { turnedActionBlock } from "./paladinTurning.js";
+import { arcaneWard } from "./wizardWard.js";
 import { divinationCost } from "./wizardDivination.js";
 import { planSpellCastCost } from "./spellSlotSpendCore.js";
 import { buildSpellCausality } from "./combatLogCausalityCore.js";
@@ -371,7 +372,7 @@ export function buildPcTurnActionMutation({ commanderId = "", kind = "", sourceI
 // one Undo: the pill «Azione preparata · Palla di fuoco (3°)», the spell record and its concentration, the other
 // concentrations ended (the console asks first), the slot spent (P3: none for a cantrip; castWithoutSlot when the GM
 // prepares it anyway); a creature not on the players' side keeps its hold to the GM (P10). instanceId: the hold's.
-export function buildPcReadiedSpellMutation({ sourceItem, recoverSlot = "", spellId = "", slotLevel = null, pact = false, castWithoutSlot = false,
+export function buildPcReadiedSpellMutation({ sourceItem, wardChoice, recoverSlot = "", spellId = "", slotLevel = null, pact = false, castWithoutSlot = false,
   turnState = null, instanceId = "", attackInstanceId = "" } = {}) {
   if (!attackInstanceId || !instanceId) throw new Error("Identità della preparazione mancante.");
   const blocker = pcTurnActionBlocker({ kind: "ready", sourceItem, turnState });
@@ -390,6 +391,8 @@ export function buildPcReadiedSpellMutation({ sourceItem, recoverSlot = "", spel
   const level = Math.max(0, Math.floor(Number(spell.level) || 0));
   const requested = Math.floor(Number(slotLevel));
   const heldLevel = level > 0 ? (cost.slotLevel || (Number.isInteger(requested) ? Math.max(level, Math.min(9, requested)) : level)) : null;
+  const ward=arcaneWard(sourceItem,spell,heldLevel,wardChoice);
+  if (ward.question) throw new Error("Conferma se creare Interdizione Arcana.");
   const gmOnly = !["pc", "ally"].includes(String(meta.attitude || "").trim().toLowerCase());
   const castContext = { readied: true, phase: "prepare", ...(heldLevel ? { slotLevel: heldLevel } : {}), ...(gmOnly ? { readiedGmOnly: true } : {}) };
   const sourceName = sourceItem.name || sourceItem.id;
@@ -403,7 +406,7 @@ export function buildPcReadiedSpellMutation({ sourceItem, recoverSlot = "", spel
   return {
     hold: { instanceId, spellId: spell.id, name: spell.displayName || spell.name, ...(heldLevel ? { slotLevel: heldLevel } : {}) },
     spent: cost.spent, labelTargetIds: [sourceItem.id],
-    operations: [...plan.operations, cost.operation, cost.recovery].filter(Boolean),
+    operations: [...plan.operations, cost.operation, cost.recovery, ward.operation].filter(Boolean),
     options: {
       commandId: attackInstanceId, correlationId: attackInstanceId, sourceId: sourceItem.id, targetIds: [sourceItem.id],
       kind: "spell", label, history: { kind: "spell", label, payload: { causality } },

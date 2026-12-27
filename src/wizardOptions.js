@@ -1,9 +1,19 @@
 import { proficiencyBonusForLevel, totalCharacterLevel } from "./abilityModifiersCore.js";
 
+export const ARCANE_WARD="mago-scuola-di-abiurazione-interdizione-arcana";
+export const WARD_HP="mago-interdizione-arcana-pf";
+export function wardPool(pool) {
+  return pool.id===WARD_HP ? {...pool,name:"Interdizione Arcana",forgetOnReset:true,
+    refresh:[{event:"riposo_lungo",amount:"fine"}]} : pool;
+}
+export function abjurerLevel(card,feature=ARCANE_WARD) {
+  if (card?.classFeaturesConfigured===true && !card.enabledClassFeatureIds?.includes(feature)) return 0;
+  return Number(card?.characterBuild?.find(c=>c.classId==="mago" && c.subclassId==="mago-scuola-di-abiurazione")?.level) || 0;
+}
+
 export const IMPROVED_ABJURATION="mago-scuola-di-abiurazione-abiurazione-migliorata";
 export function improvedAbjuration(card) {
-  if (!card?.characterBuild?.some(c=>c.classId==="mago" && c.subclassId==="mago-scuola-di-abiurazione" && c.level>=10) ||
-      (card.classFeaturesConfigured===true && !card.enabledClassFeatureIds?.includes(IMPROVED_ABJURATION))) return 0;
+  if (abjurerLevel(card,IMPROVED_ABJURATION)<10) return 0;
   return proficiencyBonusForLevel(totalCharacterLevel(card.characterBuild));
 }
 
@@ -41,6 +51,8 @@ export const optionalWizardFeatures=[
 ];
 
 export function wizardFeature(feature) {
+  if (feature.id===ARCANE_WARD) return {...feature,trackedResourcePoolIds:[WARD_HP],
+    description:"Quando lanci un’abiurazione di almeno 1° livello puoi creare una protezione con PF pari al doppio del livello da Mago più il modificatore di Intelligenza. Assorbe i danni prima di te. Ogni successiva abiurazione di almeno 1° le restituisce il doppio del livello dell’incantesimo in PF. Anche a zero resta fino al riposo lungo."};
   if (feature.id===IMPROVED_ABJURATION) return {...feature,description:"Quando un incantesimo di abiurazione richiede una tua prova di caratteristica, aggiungi il bonus di competenza al tiro. Vale anche per Controincantesimo e Dissolvi Magie."};
   if (feature.id===EXPERT_DIVINATION) return {...feature,description:"Quando lanci una divinazione con uno slot di 2° o superiore, recuperi uno slot speso di livello inferiore, al massimo di 5°."};
   if (feature.id===PORTENT) return {...feature,description:"Al termine del riposo lungo tira e annota due d20, tre dal 14° livello. Prima di un tiro per colpire, di una prova o di un tiro salvezza tuo o di una creatura che vedi, puoi sostituire il d20 con uno dei risultati. Ogni risultato vale una volta, al massimo uno per turno."};

@@ -99,6 +99,16 @@ Per [Dissolvi Magie](https://www.dndbeyond.com/sources/dnd/basic-rules-2014/spel
 
 Verifiche mirate superate in 1.685 casi. Entrambe le build riuscite. Nel VTT si passa da 7 controlli a 10. Un Abiuratore 10 / Guerriero 4 vede il bonus di +5. Sullo stesso bersaglio, con slot di 3°, 4° e 5° si passa da due prove a una e poi a nessuna. Controincantesimo con CD 15 fallisce con 14 e riesce con 15.
 
+## MG4b · Interdizione Arcana al lancio e al riposo
+
+Dal 2° livello della [Scuola di Abiurazione](https://dnd5e.wikidot.com/wizard:abjuration) il primo lancio idoneo offre di creare l’Interdizione. Il giocatore può anche lanciare senza crearla, oppure annullare tutto. La riserva compare sulla scheda dopo la creazione, con il doppio del livello da Mago più il modificatore di Intelligenza. Se il modificatore manca, la domanda chiede i PF massimi. La riserva rimane distinta dai PF e dai PF temporanei del personaggio.
+
+Le [precisazioni del 2014](https://www.dndbeyond.com/sources/dnd/sac/sage-advice-compendium) includono rituali e protezioni ancora parzialmente cariche. Ogni abiurazione successiva di almeno 1° recupera il doppio del livello effettivo, fino al massimo. La protezione a zero si ricarica. Il riposo breve la conserva e quello lungo la termina. La console Attacchi conta la preparazione, il rilascio non ripete la spesa. Controincantesimo considera distintamente le due creature, anche se la magia contrastata era gratuita.
+
+[Creazione, ricarica e conflitti](../../test/wizardWard.test.js) · [Riposo e Annulla](../../test/wizardRecovery.test.js) · [Preparazione](../../test/pcAttackReadiedSpellPrepare.test.js) · [Azione rapida](../../test/quickActionExecution.test.js) · [Controincantesimo](../../test/counterspellIntegration.test.js)
+
+Superati 1.746 controlli mirati, un test privato escluso. Entrambe le build riuscite. Nel VTT si passa da 9 a 15 controlli. Abiuratore 10 / Guerriero 4 con Int +4 crea 24 PF e conserva 18/20. Con riserva a zero, Dissolvi Magie al 3° la porta a 6. Annulla restituisce la riserva precedente e lo slot insieme. L’assorbimento dei danni viene verificato nei lotti successivi.
+
 ## Piano
 
 | Lotto | Consegna e criterio di verifica |
@@ -107,7 +117,7 @@ Verifiche mirate superate in 1.685 casi. Entrambe le build riuscite. Nel VTT si 
 | MG1 | Recupero Arcano verificato nella scheda e nel riposo di gruppo. Il contatore non si spende dalla console Attacchi. |
 | MG2 | Libro e rituali verificati in MG2a, Formule per Trucchetti in MG2b, Maestria e Incantesimi Personali in MG2c, compresi multiclasse, reazioni e riposi. |
 | MG3 | Portento, Portento Superiore e Terzo Occhio verificati in MG3a. Divinazione Esperta verificata in MG3b. |
-| MG4 | Abiurazione Migliorata verificata in MG4a. Restano Interdizione Arcana e Proiettata, poi Resistenza agli Incantesimi. Provare assorbimento, eccedenza, alleato, concentrazione e annullamento senza alterare la sincronizzazione dei PF. |
+| MG4 | Abiurazione Migliorata verificata in MG4a. Creazione, ricarica e riposo verificati in MG4b. Restano assorbimento, Interdizione Proiettata e Resistenza agli Incantesimi. Provare assorbimento, eccedenza, alleato, concentrazione e annullamento senza alterare la sincronizzazione dei PF. |
 | MG5 | Invocazione ed Evocazione. Verificare aree con alleati, danni ripetuti, spostamenti ed evocati. |
 | MG6 | Ammaliamento e Illusione. Verificare bersagli, reazioni e conclusione degli stati. |
 | MG7 | Negromanzia e Trasmutazione. Verificare limiti per turno, creature e portatore della pietra. |

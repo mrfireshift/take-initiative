@@ -86,6 +86,7 @@ import { monsterStatblockTextRef } from "./monsterStatblockTextCore.js";
 import { createMonsterStatblockTextLoader } from "./monsterStatblockTextLoader.js";
 import { getPcAttackSpell, pcAttackSpellDice } from "./pcAttackSpellCatalog.js";
 import { spellTeleportDestinationPosition } from "./spellTeleportCore.js";
+import { resolveWard } from "./wizardWard.js";
 import { resolveDivination } from "./wizardDivination.js";
 import { PORTENT, portentSpent } from "./wizardOptions.js";
 import { wizardCastBenefit, wizardBookChoice } from "./wizardSpellUse.js";
@@ -3792,10 +3793,14 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     }
     const paid=await resolveDivination(meta,getSpellDefinition(row.spellId),cost,question=>confirmSwitch({...question,subject:row.label}));
     if (!paid) return;
+    const ward=await resolveWard(presentation.item,getSpellDefinition(row.spellId),paid.slotLevel ?? slot.slotLevel,
+      question=>confirmSwitch({...question,subject:row.label}));
+    if (!ward) return;
     return perform(async operation=>{
       try {
         const result=await runtime.executePcReadiedSpell({sourceId,spellId:row.spellId,slotLevel:slot.slotLevel ?? null,pact:slot.pact===true,
           ...(paid.recovery?{recoverSlot:paid.recovery.pool.id}:{}),
+          ...(ward.choice!==undefined?{wardChoice:ward.choice}:{}),
           castWithoutSlot:cost.exhausted===true,attackInstanceId:turnActionId,sceneIdentity:presentation.sceneIdentity});
         if(!lifecycle.isCurrent(operation)) return;
         showUndo(result);

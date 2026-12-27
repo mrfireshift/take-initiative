@@ -126,6 +126,25 @@ test("Counterspell's 60 ft are a circle: the diagonal is measured in a straight 
 });
 
 
+test("MG4b · Controincantesimo crea l’Interdizione e ricarica quella del lanciatore contrastato",async()=>{
+  const card={characterBuild:[{classId:"mago",level:8,subclassId:"mago-scuola-di-abiurazione"}],abilityModifiers:{int:4}};
+  const id="mago-interdizione-arcana-pf";
+  meta("mira").initiativeCard=card;
+  meta("sera").initiativeCard=structuredClone(card);
+  meta("sera").classFeatureState={resources:{[id]:{current:0,maximum:20}}};
+  const action={casterId:"mira",slot:counterspellSlotOptions(sceneItems[0])[0],targetId:"sera",
+    spell:getSpellDefinition("dispel-magic"),spellLevel:3,spendTargetSlot:true};
+  const result=await castCounterspell(action,{confirm:q=>{assert.equal(q.actorId,"mira");return true}});
+  assert.equal(result.status,"cast",result.message);
+  assert.equal(meta("mira").classFeatureState.resources[id].current,20);
+  assert.equal(meta("sera").classFeatureState.resources[id].current,6);
+  const [entry]=await history.getHistoryEntries();
+  await history.undoHistoryThrough(entry.id,{sceneEpoch:currentSceneEpoch()});
+  assert.equal(meta("mira").classFeatureState?.resources?.[id],undefined);
+  assert.equal(meta("sera").classFeatureState.resources[id].current,0);
+  assert.equal(slot("mira",3),undefined);
+});
+
 test("MG3b · la divinazione contrastata spende lo slot e recupera quello inferiore, con un solo Annulla",async()=>{
   meta("sera").initiativeCard={characterBuild:[{classId:"mago",level:8,subclassId:"mago-scuola-di-divinazione"}]};
   meta("sera").classFeatureState={resources:{"spell-slot-1":{current:0},"spell-slot-2":{current:0}}};

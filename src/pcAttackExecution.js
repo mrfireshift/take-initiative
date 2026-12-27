@@ -1138,14 +1138,14 @@ export function createPcAttackRuntime({
     try {
       const scope=await session(sourceId);
       const attackInstanceId=request.attackInstanceId || newId();
-      const decisionKey=JSON.stringify({kind:"readied-spell",sourceId,recoverSlot:request.recoverSlot || "",spellId:request.spellId || "",slotLevel:request.slotLevel ?? null,
+      const decisionKey=JSON.stringify({kind:"readied-spell",sourceId,wardChoice:request.wardChoice,recoverSlot:request.recoverSlot || "",spellId:request.spellId || "",slotLevel:request.slotLevel ?? null,
         pact:request.pact===true,castWithoutSlot:request.castWithoutSlot===true});
       let draft=drafts.get(attackInstanceId);
       if(draft && (draft.decisionKey!==decisionKey || draft.options.sceneIdentity!==scope.scene.sceneIdentity))
         throw new Error("Le decisioni o la scena sono cambiate: riapri la preparazione.");
       if(draft?.result) return {...structuredClone(draft.result),duplicate:true};
       if(!draft) {
-        const plan=buildPcReadiedSpellMutation({sourceItem:scope.item,recoverSlot:request.recoverSlot,spellId:request.spellId,slotLevel:request.slotLevel ?? null,
+        const plan=buildPcReadiedSpellMutation({sourceItem:scope.item,wardChoice:request.wardChoice,recoverSlot:request.recoverSlot,spellId:request.spellId,slotLevel:request.slotLevel ?? null,
           pact:request.pact===true,castWithoutSlot:request.castWithoutSlot===true,turnState:scope.turnState,
           instanceId:`spell:${newId()}`,attackInstanceId});
         if(!scope.isCurrent()) throw new Error("Scena cambiata: riapri la preparazione.");

@@ -3,7 +3,7 @@ import { SPREAD } from "./druidOptions.js";
 import { ALACRITY, alacritySpeed } from "./paladinGlory.js";
 import { CREATE_ITEM, CRESCENDO } from "./bardOptions.js";
 import { SHADOW_HOUND } from "./sorcererOptions.js";
-import { PORTENT_DICE } from "./wizardOptions.js";
+import { PORTENT_DICE, WARD_HP } from "./wizardOptions.js";
 import { BULWARK } from "./psiWarrior.js";
 import { BRAMBLES } from "./classProgression.js";
 import { gridRangeDistance } from "./distance3dCore.js";
@@ -674,6 +674,7 @@ export function classFeatureResourceEntries(
   const shared=poolIds.includes(CLERIC_CHANNEL) && poolIds.includes(PALADIN_CHANNEL) &&
     sharedChannelMaximum(CLERIC_CHANNEL,characterBuild);
   return poolIds.filter(id=>!shared || id!==PALADIN_CHANNEL).map((poolId) => {
+    if (poolId===WARD_HP && !state.resources[poolId]) return null;
     const pool = poolsById.get(poolId);
     if (!pool) return null;
     const die = resolveClassFeatureResourceDie(pool, characterBuild);
