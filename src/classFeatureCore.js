@@ -1,4 +1,4 @@
-import { REVELATION, revelationPlan, TELEPATHIC_SPEECH, WIND_SOUL, AFFINITY, draconicElement } from "./sorcererOptions.js";
+import { TRANCE, tranceOffer, trancePool, REVELATION, revelationPlan, TELEPATHIC_SPEECH, WIND_SOUL, AFFINITY, draconicElement } from "./sorcererOptions.js";
 import { SPREAD } from "./druidOptions.js";
 import { ALACRITY, alacritySpeed } from "./paladinGlory.js";
 import { CREATE_ITEM, CRESCENDO } from "./bardOptions.js";
@@ -1339,7 +1339,14 @@ export function planClassFeatureActivation({
     }
   }
 
-  for (const cost of Array.isArray(feature.resourceCosts) ? feature.resourceCosts : []) {
+  let costs=Array.isArray(feature.resourceCosts) ? feature.resourceCosts : [];
+  if (feature.id===TRANCE) {
+    const {points}=tranceOffer({classFeatureState:state});
+    if (resourceValues?.expectedPoints!==undefined && resourceValues.expectedPoints!==points)
+      return {ok:false,reason:"invalid-activation"};
+    costs=[points ? {poolId:"stregone-punti-stregoneria",amount:points} : {poolId:trancePool.id,amount:1}];
+  }
+  for (const cost of costs) {
     if (classFeatureResourceCostUsesActiveParent(feature, cost, state, currentRound)) {
       continue;
     }

@@ -33,7 +33,7 @@ import { PANACHE_NOTE, panacheAgainst } from "./roguePanache.js";
 import { HAND, distracted, ambushSources, AMBUSH_NOTE } from "./arcaneTrickster.js";
 import { DETAILS } from "./rogueOptions.js";
 import { HANDS } from "./rogueThief.js";
-import { elusive, ELUSIVE_NOTE } from "./rogueDefenses.js";
+import { attackAdvantageBlock, inTrance, TRANCE_ROLL_NOTE } from "./attackAdvantageBlock.js";
 import { ID } from "./constants.js";
 import { currentInitiativeTurnKey } from "./turnBoundaryCore.js";
 import { hasEffectiveCondition } from "./conditionRulesCore.js";
@@ -453,8 +453,9 @@ export function pcAttackTargetNotes({ distance = null, attack = null, targetItem
   const bond=bondHint(sourceItem,items,distance);
   if (bond) notes.push(bond);
   if (plane) notes.push(plane);
-  const blocked = elusive(targetItem);
-  if (blocked) notes.push(ELUSIVE_NOTE);
+  if (inTrance(sourceItem)) notes.push(TRANCE_ROLL_NOTE);
+  const blocked = attackAdvantageBlock(targetItem);
+  if (blocked) notes.push(blocked);
   if (ghostWalking(targetItem.metadata?.[META_KEY])) notes.push(GHOST_NOTE);
   if (panacheAgainst(sourceItem,targetItem)) notes.push(PANACHE_NOTE);
   if (!blocked && hasActiveCondition(targetItem,"Maestro di Imboscate"))
@@ -514,7 +515,7 @@ const COVER_SAVE_NOTES = Object.freeze({
 // attacks; Savage Attacker and Piercer reroll dice once per turn, at the table.
 function featAttackNotes({ attack, targetItem, sourceItem }) {
   const notes = [];
-  if (!elusive(targetItem) && hasActiveCondition(targetItem, CRUSHER_CRITICAL_CONDITION)) notes.push("Martello Vivente: vantaggio all'attacco.");
+  if (!attackAdvantageBlock(targetItem) && hasActiveCondition(targetItem, CRUSHER_CRITICAL_CONDITION)) notes.push("Martello Vivente: vantaggio all'attacco.");
   if (sourceItem && hasActiveCondition(sourceItem, SLASHER_CRITICAL_CONDITION)) notes.push("Bisturi da Battaglia: svantaggio all'attacco.");
   const feats = new Set(sanitizeFeats(sourceItem?.metadata?.[META_KEY]?.initiativeCard?.[FEATS_FIELD]).map((entry) => entry.id));
   const weapon = !attack.cantrip && !attack.spell;

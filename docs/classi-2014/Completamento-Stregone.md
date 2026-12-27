@@ -129,7 +129,8 @@ L’audit iniziale con `node scripts/audit-class2014.mjs stregone` segnala 35 ve
 | ST9g | Completato | Ripristino dell’Equilibrio e Magia Meccanica. |
 | ST9h | Completato | Bastione della Legge, assegnazione e durata dei dadi. |
 | ST9h2 | Completato | Dadi del Bastione nella risoluzione dei danni. |
-| ST9i e seguenti | Aperto | Trance dell’Ordine e Cavalleria Meccanica. |
+| ST9i | Completato | Trance dell’Ordine, azione bonus, costo e tiri. |
+| ST9j | Aperto | Cavalleria Meccanica. |
 | ST10 | Aperto | Copertura di tutte le voci, importazione, multiclasse e registro finale. |
 
 [Prove di progressione](../../test/sorcererProgression.test.js) su 140 profili, con livelli da Mago fino al 20° complessivo. Verificate le soglie 1, 6, 14 e 18 e i singoli incantesimi concessi ai livelli 1, 3, 5, 7 e 9. Superati 124 test mirati e le due build. VTT 14/14 prima e dopo, con confronto di Mente Aberrante 20, Ombre 14 con Warlock 6 e Ladro 11 con Mago 9.
@@ -759,3 +760,11 @@ Dal 6° livello in Anima Meccanica, «Proteggi» assegna da uno a cinque d8 alla
 Nelle console Attacchi e Boss e nel pannello degli incantesimi con anteprima dei danni, la riga del Bastione appare solo per chi ha dadi. «Assorbi» permette di scegliere quanti d8 spendere e inserire il totale fisico. La riduzione segue i dimezzamenti e precede le resistenze. Il comando finale ricontrolla la protezione e aggiorna insieme PF e dadi senza usare la reazione. All’esaurimento rimuove la protezione. Restano al tavolo i danni fuori dalle risoluzioni assistite, comprese le modifiche dirette dei PF.
 
 [Prove di integrazione](../../test/damageReactionIntegration.test.js). 1.608 test mirati, entrambe le build e VTT 5/5 prima e 14/14 dopo. Con 18 PF e tre dadi, un colpo da 12 e un tiro di 9 su due d8 lasciano 15 PF e un dado. Annulla ripristina la situazione iniziale. Provati anche Schivata Prodigiosa, l’area di Palla di Fuoco, il danno misto di un mostro, il cambio di riserva fra anteprima e scrittura e la leggibilità del menu nella console compatta.
+
+## ST9i · Trance dell’Ordine
+
+Dal 14° livello da Stregone, «Entra in trance» usa l’azione bonus e dura dieci round. La scheda e Attacchi mostrano il costo corrente prima della conferma. Il primo uso si recupera con un riposo lungo, i successivi costano 5 punti stregoneria. Se nel frattempo cambia il costo, il comando si ferma senza consumare risorse.
+
+Gli attacchi contro lo Stregone ignorano le fonti di vantaggio riconosciute dalla console. Lo svantaggio resta applicabile. Ai suoi attacchi e tiri salvezza la console ricorda che può trattare un d20 di 9 o meno come 10. Il giocatore decide sul dado fisico, anche durante una prova di caratteristica.
+
+[Prove di integrazione](../../test/sorcererTrance.test.js). 1.985 controlli mirati, entrambe le build e VTT 12/12 prima, 15/15 al primo uso e 19/19 nel confronto fra i due costi. Stregone 14 / Mago 6 con 14 punti invariati oppure da 8 a 3. Provati anche livello insufficiente, turno altrui, incapacità, scadenza, ripristino, Annulla e assenza di comandi estranei sulle altre schede.

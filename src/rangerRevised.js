@@ -1,5 +1,5 @@
 import { animalStats } from "./revisedBond.js";
-import { elusive } from "./rogueDefenses.js";
+import { attackAdvantageBlock } from "./attackAdvantageBlock.js";
 import { targetNotActedYet } from "./rogueAssassin.js";
 import { ID } from "./constants.js";
 import { getEnabledClassFeatures } from "./classFeatureCatalog.js";
@@ -16,7 +16,7 @@ export function explorerAdvantage(source,target,state) {
   const card=meta(source)?.initiativeCard;
   if (!source?.id || !target?.id || source.id===target.id || !state?.order?.length ||
       !card?.characterBuild?.some(c=>c.classId==="ranger-revised") ||
-      !targetNotActedYet(state,target.id) || elusive(target)) return false;
+      !targetNotActedYet(state,target.id) || attackAdvantageBlock(target)) return false;
   const first=state.order.findIndex(id=>String(id).replace(/::p\d+$/u,"")===source.id);
   return first>=0 && first===Number(state.current) && getEnabledClassFeatures(card).some(f=>f.id===UA_EXPLORER);
 }

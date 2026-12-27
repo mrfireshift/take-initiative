@@ -39,7 +39,7 @@ import { ENHANCED_BOND, enhancedBondParent, STAR_ARROW, wildfireSource, fungalZo
 import { revisedCreatureType, revisedWeaponBonus } from "./rangerRevised.js";
 import { slayerPlan } from "./rangerSlayer.js";
 import { duelistError, spendDuelist, strokeError, spendStroke } from "./rogueLuck.js";
-import { elusive, ELUSIVE_NOTE } from "./rogueDefenses.js";
+import { attackAdvantageBlock } from "./attackAdvantageBlock.js";
 import { ID } from "./constants.js";
 import { endSurgeVeil } from "./wildMagicInvisibility.js";
 import { calculateQuickHPChange, QUICK_HP_MODES } from "./quickHpCore.js";
@@ -435,8 +435,8 @@ export function totemAttackNotes(source,target,range,items=[],{includeElusive=tr
   const notes=[];
   const ward=wardNote(target,source);
   if (ward) notes.push(ward);
-  const blocked=elusive(target);
-  if (blocked && includeElusive) notes.push(ELUSIVE_NOTE);
+  const blocked=attackAdvantageBlock(target);
+  if (blocked && includeElusive) notes.push(blocked);
   if (!blocked && conditionInstancesOf(target).some(c=>c?.active!==false && c.effectId===ANGEL+":fear")
     && hasEffectiveCondition(conditionInstancesOf(target),"Spaventato")) notes.push("Vantaggio · Angelo Vendicatore");
   if (!blocked && conditionInstancesOf(source).some(c=>c.active!==false && c.effectId===MORTAL_BULWARK)
@@ -459,7 +459,7 @@ export function totemAttackNotes(source,target,range,items=[],{includeElusive=tr
 
 export function houndPackAdvantage(source,target,items,distance) {
   const link=source?.metadata?.[META_KEY]?.shadowHound;
-  if (!link || link.targetId!==target?.id || !target || !distance || elusive(target)) return false;
+  if (!link || link.targetId!==target?.id || !target || !distance || attackAdvantageBlock(target)) return false;
   return pcAttackAllyCandidates({sourceItem:source,targetItem:target,items}).some(ally=>{
     const data=ally.metadata?.[META_KEY];
     if (!data || data.hp===0 || hasEffectiveCondition(conditionInstancesOf(ally),"Incapacitato")) return false;

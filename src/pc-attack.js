@@ -25,7 +25,7 @@ import { HAND, AMBUSH_NOTE, ambushSources } from "./arcaneTrickster.js";
 import { HANDS, sneakNote, steadyEyeNote } from "./rogueThief.js";
 import { assassinView } from "./rogueAssassin.js";
 import { duelistAvailable, strokeAvailable } from "./rogueLuck.js";
-import { elusive } from "./rogueDefenses.js";
+import { attackAdvantageBlock } from "./attackAdvantageBlock.js";
 import { ID } from "./constants.js";
 import { firstFormAttackId } from "./spellGrantedActionsCore.js";
 import { STAR_ARROW, fungalZombie } from "./druidOptions.js";
@@ -3976,9 +3976,9 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     const hideWeaponBonusTag=isSingleWeaponStrip || pickerNamesBonus;
     // What the roll needs, right above the damage it leads to (omitting range/bonus already shown in the weapon strip or selector).
     if(attackFacts) attackFacts.textContent=line([...(area.length?area:[saveLabel || (attack?.spell?.delivery==="auto"?"Senza tiro per colpire":(pickerNamesRange || isSingleWeaponStrip)?"":RANGE_LABELS[attack?.range]) || ""]),
-      ...(attack && pcAttackOutcomesFor(attack).includes("miss") && !elusive(targetById(draft?.targetId)) && aimReady(presentation?.item,currentInitiativeTurnKey(presentation?.turnState))
+      ...(attack && pcAttackOutcomesFor(attack).includes("miss") && !attackAdvantageBlock(targetById(draft?.targetId)) && aimReady(presentation?.item,currentInitiativeTurnKey(presentation?.turnState))
         ? ["Vantaggio · Mira Stabile"] : []),
-      ...(attack?.range==="melee" && !saveLabel && !attack?.area && !elusive(targetById(draft?.targetId)) &&
+      ...(attack?.range==="melee" && !saveLabel && !attack?.area && !attackAdvantageBlock(targetById(draft?.targetId)) &&
         presentation?.item?.metadata?.[META_KEY]?.conditions?.instances?.some(c=>c.active!==false && c.effectId===SHADOW_STEP)
           ? ["Vantaggio · Passo dell’Ombra"] : []),
       ...(hideWeaponBonusTag?[]:pcAttackSpellBonusTags(attack,presentation?.item?.metadata?.[META_KEY]?.initiativeCard)),
@@ -4497,7 +4497,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     if(!ability && pcAttackOutcomesFor(attack).includes("miss"))
       for(const note of totemAttackNotes(presentation.item,targetById(draft.targetId),attack.range,presentation.targets,{includeElusive:false}))
         targetFacts.append(node("span",note,"target-facts-line target-fact influence"));
-    const spirit=!elusive(targetById(draft.targetId)) && spiritAdvantage(presentation.item,attack,draft.monkMode);
+    const spirit=!attackAdvantageBlock(targetById(draft.targetId)) && spiritAdvantage(presentation.item,attack,draft.monkMode);
     if(spirit)targetFacts.append(node("span",spirit,"target-facts-line target-fact influence"));
     if(presentation.packAdvantage && attack.id==="shadow-hound-bite")
       targetFacts.append(node("span","Vantaggio · Tattiche di Branco","target-facts-line target-fact influence"));

@@ -3,7 +3,7 @@ import { AUDACITY } from "./rogueOptions.js";
 import { distracted } from "./arcaneTrickster.js";
 import { explorerAdvantage } from "./rangerRevised.js";
 import { assassinView } from "./rogueAssassin.js";
-import { elusive } from "./rogueDefenses.js";
+import { attackAdvantageBlock } from "./attackAdvantageBlock.js";
 import { studied } from "./rogueInquisitive.js";
 import { ID } from "./constants.js";
 import { hasEffectiveCondition } from "./conditionRulesCore.js";
@@ -36,7 +36,7 @@ export function sneakHint(attack,source,target,items=[],distance,turnState=null)
     advantages.push("Maestro di Imboscate");
   if (explorerAdvantage(source,target,turnState)) advantages.push("Esploratore Nato");
   if (assassinView(source,target,turnState)) advantages.push("Assassinare");
-  const blocked=elusive(target);
+  const blocked=attackAdvantageBlock(target);
   if (!blocked && advantages.length) notes.push("Vantaggio da verificare · "+advantages.join(", ")+".");
   const near=side(target) && typeof distance==="function" && items.find(item=>{
     if (!item?.id || item.id===source.id || item.id===target.id || side(item)!==-side(target)) return false;
@@ -58,6 +58,6 @@ export function sneakHint(attack,source,target,items=[],distance,turnState=null)
   if (Number.isFinite(duel) && duel>=0 && duel<=1.5)
     notes.push("Audacia del Fanfarone · solo il bersaglio entro 1,5 m da te. Furtivo se non hai svantaggio.");
   else if (studied(source,target,turnState?.round)) notes.push("Combattimento Intuitivo · Furtivo anche senza vantaggio se non hai svantaggio.");
-  else notes.push(near?"Conferma l’assenza di svantaggio.":blocked?"Inafferrabile · serve un altro nemico entro 1,5 m senza svantaggio al tiro.":"Serve vantaggio o un altro nemico non incapacitato entro 1,5 m dal bersaglio senza svantaggio al tiro.");
+  else notes.push(near?"Conferma l’assenza di svantaggio.":blocked?"Per il Furtivo serve un altro nemico entro 1,5 m senza svantaggio al tiro.":"Serve vantaggio o un altro nemico non incapacitato entro 1,5 m dal bersaglio senza svantaggio al tiro.");
   return notes.join(" ");
 }

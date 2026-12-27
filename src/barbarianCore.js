@@ -6,7 +6,8 @@ import { activeTransformation } from "./transformationFormsCore.js";
 import { initiativeTurnCreatureId } from "./reactionTrackerCore.js";
 import { samuraiExtraTurn } from "./samuraiTurn.js";
 import { carryingTrinket } from "./phantom.js";
-import { elusive } from "./rogueDefenses.js";
+import { TRANCE } from "./sorcererOptions.js";
+import { attackAdvantageBlock, TRANCE_ROLL_NOTE } from "./attackAdvantageBlock.js";
 import { ID } from "./constants.js";
 import { hasEffectiveCondition } from "./conditionRulesCore.js";
 import { hasRagingSurge, UNSTABLE } from "./barbarianWild.js";
@@ -44,6 +45,8 @@ export function classSaveHints(meta,bear=false) {
   }
   if (beastHas(meta,BEAST_DEFENSE) && !hasEffectiveCondition(meta?.conditions?.instances ?? meta?.conditions,"Accecato"))
     for (const ability of beastAbilities) hints[ability]=[hints[ability],"Difesa della Bestia · vantaggio se vedi il Ranger"].filter(Boolean).join(" · ");
+  if (runeActive(meta,TRANCE)) for (const ability of ["str","dex","con","int","wis","cha"])
+    hints[ability]=[hints[ability],TRANCE_ROLL_NOTE].filter(Boolean).join(" · ");
   const penalty=unsettlingPenalty(meta);
   if (penalty) for (const ability of ["str","dex","con","int","wis","cha"])
     hints[ability]=[hints[ability],"−"+penalty+" al prossimo TS (Parole Inquietanti)"].filter(Boolean).join(" · ");
@@ -81,7 +84,7 @@ export function checkReckless(item,turn) {
 }
 
 export function recklessTargetNote(item) {
-  return !elusive(item) && runeActive(metaOf(item),RECKLESS) ? "Attacco Irruento del bersaglio · vantaggio al tiro per colpire." : "";
+  return !attackAdvantageBlock(item) && runeActive(metaOf(item),RECKLESS) ? "Attacco Irruento del bersaglio · vantaggio al tiro per colpire." : "";
 }
 
 function meleeWeapon(attack) {
@@ -90,7 +93,7 @@ function meleeWeapon(attack) {
 
 export function recklessNotes(source,target,attack,state) {
   const notes=[recklessTargetNote(target)].filter(Boolean);
-  if (!elusive(target) && meleeWeapon(attack) && (!attack.weaponAbility || attack.weaponAbility==="str") &&
+  if (!attackAdvantageBlock(target) && meleeWeapon(attack) && (!attack.weaponAbility || attack.weaponAbility==="str") &&
       runeActive(metaOf(source),RECKLESS) && ownTurn(source,state))
     notes.push("Attacco Irruento · vantaggio"+(attack.weaponAbility ? "." : " se usi Forza."));
   return notes;
