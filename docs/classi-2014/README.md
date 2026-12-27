@@ -15,6 +15,10 @@ Le istruzioni di interfaccia nei resoconti precedenti descrivono le prove di que
 
 [Prove di regressione della scheda](../../test/classSheetChoices.test.js)
 
+## Stregone · ST0 completato
+
+[Audit e piano ST0–ST10](Completamento-Stregone.md). Verificati 140 profili, le sette origini e le 21 concessioni di Mente Aberrante e Anima Meccanica.
+
 ## Risultato dopo il Druido · DR10
 
 | Perimetro PHB 2014 | Voci | Meccanica | Ausilio | Scelta | Solo scheda |
