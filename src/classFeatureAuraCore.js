@@ -1,3 +1,4 @@
+import { twilightSanctuary } from "./clericOptions.js";
 import { WATCHERS_AURA } from "./paladinWatchers.js";
 import { ALACRITY } from "./paladinGlory.js";
 import { CONQUEST, conquestTrigger } from "./paladinConquest.js";
@@ -41,6 +42,7 @@ export function classFeatureAuraEndsOnSourceCondition(
   aura = null,
   conditionInstances = [],
 ) {
+  if (twilightSanctuary(aura?.featureId) && hasEffectiveCondition(conditionInstances,"Morto")) return true;
   if (aura?.featureId===COUNTERCHARM && silenced(conditionInstances)) return true;
   const endConditions = Array.isArray(aura?.feature?.duration?.endConditions)
     ? aura.feature.duration.endConditions

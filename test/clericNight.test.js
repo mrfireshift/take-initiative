@@ -20,6 +20,31 @@ const eyes=(targetIds,slotLevel,slotPact=false)=>activateClassFeature({sourceId:
 const undo=async()=>history.undoHistoryThrough((await history.getHistoryEntries()).at(-1).id,{sceneEpoch:currentSceneEpoch()});
 const senses=id=>effectSenses(items.find(i=>i.id===id)).darkvision;
 const uses=key=>meta("c").classFeatureState?.resources?.[key]?.current;
+test("CH9h2 · Santuario ufficiale e variante impegnano azione e Incanalare, cessano con incapacità o morte",async()=>{
+  const {SANCTUARY,TABLE_SANCTUARY}=await import("../src/clericOptions.js");
+  const {classFeatureAuraEndsOnSourceCondition}=await import("../src/classFeatureAuraCore.js");
+  const {getClassFeatureDefinition}=await import("../src/classFeatureCatalog.js");
+  for (const id of [SANCTUARY,TABLE_SANCTUARY]) {
+    await setup();
+    meta("c").initiativeCard={...card,classFeaturesConfigured:true,enabledClassFeatureIds:[id]};
+    const use=()=>activateClassFeature({sourceId:"c",featureId:id});
+    await sdk.scene.setMetadata({[ID+"/state"]:{order:["c","a","b"],round:1,current:1}});
+    await assert.rejects(use(),/turno/);
+    await turn();
+    const {instance}=await use();
+    assert.equal(instance.expiresRound,10);
+    assert.equal(meta("c").pcAttackState.monkTurn.actionFeature,id);
+    assert.equal(uses("chierico-incanalare-divinita-usi"),1);
+    const feature=getClassFeatureDefinition(id);
+    const ends=condition=>classFeatureAuraEndsOnSourceCondition({featureId:id,feature},[{condition,active:true}]);
+    assert.ok(ends("Morto") && ends("Stordito") && !ends("Accecato"));
+    assert.equal(!!feature.effectPlan.triggerPolicy.triggers[0].resolutionData.spendsSourceReaction,id===TABLE_SANCTUARY);
+    await undo();
+    assert.ok(!meta("c").pcAttackState?.monkTurn?.actionFeature);
+    assert.equal(uses("chierico-incanalare-divinita-usi")??2,2);
+  }
+});
+
 test("CH9h · Passi nella Notte richiede un bonus libero, dura dieci round e si annulla con la spesa",async()=>{
   const {NIGHT_STEPS}=await import("../src/clericOptions.js");
   const steps=()=>activateClassFeature({sourceId:"c",featureId:NIGHT_STEPS});

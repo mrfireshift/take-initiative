@@ -94,7 +94,7 @@ Suddividere i lotti in parti verificabili quando una meccanica coinvolge più fl
 | CH9g | Completato | Crepuscolo. Scurovisione personale e condivisa. |
 | CH9g2 | Completato | Crepuscolo. Benedizione Vigile e tiro di iniziativa. |
 | CH9h | Completato | Crepuscolo. Passi nella Notte. |
-| CH9h2 | Aperto | Santuario, variante del tavolo e fine per incapacità o morte. |
+| CH9h2 | Completato | Santuario, variante del tavolo e fine per incapacità o morte. |
 | CH9h3 | Aperto | Sudario del Crepuscolo e mezza copertura. |
 | CH9h4 | Aperto | Fine di un singolo effetto nel Santuario ufficiale. |
 | CH9i | Aperto | Ordine. Controllo dei colpi alleati fuori dalla console PG. |
@@ -409,3 +409,9 @@ Un’azione per toccare una sola creatura entro 1,5 m, anche se stessi. La bened
 Il giocatore conferma luce fioca o oscurità attivando Passi nella Notte. Il volo usa la velocità sul terreno per dieci round. L’azione bonus è condivisa con le altre capacità, gli usi seguono la competenza totale e tornano al riposo lungo. Controllo del turno, impedimenti e Annulla sullo stesso comando.
 
 [Prove di Passi nella Notte](../../test/clericNight.test.js), suite e build delle due versioni. Nel VTT verificati il volo, il bonus e uno dei sei usi speso al 17°.
+
+## CH9h2 · Santuario del Crepuscolo e variante del tavolo
+
+Entrambi richiedono un’azione e un uso di Incanalare Divinità. Il centro segue il Chierico per dieci round e il Santuario termina per incapacità o morte. Il promemoria di fine turno mantiene distinti i due regolamenti. Il Santuario ufficiale consente il beneficio anche alle creature ostili, senza addebitare la reazione. La variante privata esclude le creature ostili e spende la reazione del Chierico. Restano alternativi i PF temporanei e la rimozione della condizione.
+
+[Prove di attivazione](../../test/clericNight.test.js), [confronto dei regolamenti](../../test/twilightSanctuaryHomebrew.test.js), suite e build delle due versioni. Nel VTT verificati l’azione, la durata e il passaggio da due a un uso al 17°.

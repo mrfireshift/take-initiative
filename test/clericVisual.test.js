@@ -54,7 +54,7 @@ const cleric = (tokenId, x, domain, enabledClassFeatureIds) => token(tokenId, x,
   classFeatureState: { version: 1, resources: { [POOL]: { current: 3, maximum: 3, unlimited: false } }, instances: [] },
 });
 // One square is 150 px: the ogre stands two squares from every Cleric.
-const scene = { metadata: { [`${ID}/state`]: { order: ["light", "ogre", "grave", "order", "nature", "trick", "peace"], current: 0, round: 1 } }, items: [
+const scene = { metadata: { [`${ID}/state`]: { order: ["light", "ogre", "grave", "order", "nature", "trick", "peace", "dusk"], current: 0, round: 1 } }, items: [
   cleric("light", 0, "della-luce", [TURN, DESTROY, MIRACLE, DAWN, WARD, CORONA]),
   cleric("trick", 0, "dell-inganno", [DUPLICATE, CLOAK]),
   cleric("order", 0, "dell-ordine", [DEMAND, WRATH, smite("dell-ordine")]),
@@ -248,7 +248,7 @@ test("from the sheet: each feature starts and ends with its clips; the two sente
     const state=scene.metadata[ID+"/state"];
     const previous=state.current;
     if (featureId===CORONA) state.round++;
-    if (featureId===BOND || featureId===DOOM || featureId===DEMAND || featureId===CHARM || featureId===CLOAK) state.current=state.order.indexOf(sourceId);
+    if (featureId===SANCTUARY || featureId===BOND || featureId===DOOM || featureId===DEMAND || featureId===CHARM || featureId===CLOAK) state.current=state.order.indexOf(sourceId);
     await activateClassFeature({ sourceId, featureId, targetIds, ...([TURN,CHARM,DEMAND].includes(featureId) ? { mode: "failed-targets" } : {}) });
     scene.metadata[ID+"/state"].current=previous;
     await until(() => events.length === 1, featureId);
@@ -280,9 +280,9 @@ test("a player who reloads finds the loops of somebody else's Cleric, whose feat
   for (const [sourceId, featureId, targetIds, mode] of [["light", TURN, ["ogre", "wolf"], "failed-targets"], ["dusk", SANCTUARY, ["dusk"]], ["order", WRATH, ["ogre"]], ["trick", DUPLICATE, ["trick"]]]) {
     rested(sourceId); selection = featureId === DUPLICATE ? ["copy1"] : [];
     events.length = 0;
-    if (featureId===DUPLICATE) scene.metadata[ID+"/state"].current=scene.metadata[ID+"/state"].order.indexOf("trick");
+    if (featureId===DUPLICATE || featureId===SANCTUARY) scene.metadata[ID+"/state"].current=scene.metadata[ID+"/state"].order.indexOf(sourceId);
     await activateClassFeature({ sourceId, featureId, targetIds, mode });
-    if (featureId===DUPLICATE) scene.metadata[ID+"/state"].current=0;
+    if (featureId===DUPLICATE || featureId===SANCTUARY) scene.metadata[ID+"/state"].current=0;
     await until(() => events.length === 1, featureId);
     const [instance] = instances(sourceId);
     const others = structuredClone(scene.items);
