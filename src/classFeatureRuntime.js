@@ -62,7 +62,7 @@ import { KI_POOL } from "./monkCore.js";
 import { PANACHE, panacheContest, panacheChoice } from "./roguePanache.js";
 import { SOUL_POWER, SOUL_DICE, SOUL_RECOVER, KNACK, psiBoost, PSYCHIC_WHISPERS, VEIL, soulPowerUse, PSI_TELEPORT, psychicDestination } from "./soulknife.js";
 import { unearthlyRecovery, empoweredHealing } from "./sorcererDivine.js";
-import { TRANCE, BASTION, BALANCE, IMPLOSION, REVELATION, TELEPATHIC_SPEECH, WIND_SOUL, TEMPEST_FURY, STORM_HEART, stormHeartDamage, TEMPEST_FLIGHT, UMBRAL_FORM, SHADOW_WALK, SHADOW_HOUND, BEND_LUCK, EMPOWERED_HEALING, UNEARTHLY_RECOVERY, DIVINE_WINGS, DRAGON_WINGS, DRAGON_PRESENCE } from "./sorcererOptions.js";
+import { CAVALCADE, cavalcadeOffer, cavalcadePool, TRANCE, BASTION, BALANCE, IMPLOSION, REVELATION, TELEPATHIC_SPEECH, WIND_SOUL, TEMPEST_FURY, STORM_HEART, stormHeartDamage, TEMPEST_FLIGHT, UMBRAL_FORM, SHADOW_WALK, SHADOW_HOUND, BEND_LUCK, EMPOWERED_HEALING, UNEARTHLY_RECOVERY, DIVINE_WINGS, DRAGON_WINGS, DRAGON_PRESENCE } from "./sorcererOptions.js";
 import { GHOST_WALK, ghostPayment, COMPANION, TRINKETS, soulTrinkets, updateTrinkets } from "./phantom.js";
 import { ELEGANT, EYE } from "./rogueOptions.js";
 import { STUDY, studyContest, replaceStudy } from "./rogueInquisitive.js";
@@ -4030,6 +4030,7 @@ export async function activateClassFeature({
   askPresence,
   askReplacement,
   healing = null,
+  cavalcade = null,
   undead = null,
   majesty = null,
   meditation = null,
@@ -4603,6 +4604,16 @@ export async function activateClassFeature({
   let activation = null;
   if (undead && turnState.turnKey!==undead.preview.turnKey) throw new Error("Turno cambiato. Ripeti la verifica.");
   const itemIds = Array.from(new Set([sourceItem.id, ...resolvedTargetIds,...destroyed]));
+  let cavalry=null;
+  if (feature.id===CAVALCADE) {
+    const offer=cavalcadeOffer(sourceItem.metadata[META_KEY]);
+    if (!cavalcade?.area || !Array.isArray(cavalcade.rows) || !Array.isArray(cavalcade.choices) ||
+        cavalcade.turn!==turnState.turnKey || offer.points!==cavalcade.points || !offer.available)
+      throw new Error("Verifica il turno, la riserva e il cubo della Cavalleria Meccanica.");
+    feature={...feature,resourceCosts:[offer.points ? {poolId:"stregone-punti-stregoneria",amount:offer.points}
+      : {poolId:cavalcadePool.id,amount:1}]};
+    for (const id of cavalcade.area.targetIds) if (!itemIds.includes(id)) itemIds.push(id);
+  }
   let usedDie=null;
   if (feature.id===CONTAGIOUS) {
     usedDie=activeClassFeatureInstances(getClassFeatureState(sourceItem),round)
@@ -4676,7 +4687,7 @@ export async function activateClassFeature({
   const moonBonus=wild && getEnabledClassFeatures(profile).some(f=>f.id===feature.id && f.activation?.primary==="azione_bonus");
   if (moonBonus && astralState(sourceItem).blocked) throw new Error("Non puoi agire mentre sei incapacitato.");
   if (feature.id===WIND_SOUL && astralState(sourceItem).blocked) throw new Error("Sei incapacitato.");
-  if ((wild && !moonBonus) || feature.id===BASTION || feature.id===WIND_SOUL || presence || feature.id===DRAGON_PRESENCE || feature.id===FIRE_SPIRIT || feature.id===SYMBIOSIS || feature.id===WILD_COMPANION || twilightSanctuary(feature.id) || feature.id===VIGILANT_BLESSING || feature.id===NIGHT_EYES || feature.id===PEACE_BOND || feature.id===CORONA || feature.id===DAWN || feature.id===DUPLICITY || feature.id===TRICKSTER || feature.id===TRICKERY_CLOAK || feature.id===ORDER_DEMAND || feature.id===CHARM_NATURE || feature.id===READ_THOUGHTS || feature.id===PRESERVE_LIFE || feature.id===INTERVENTION || feature.id===SPEECH || feature.id===CREATE_ITEM || feature.id===ANIMATE_ITEM || (feature.id===WHISPER_MANTLE && !captureShadow) || feature.id===SHADOW_LORE || feature.id===COUNTERCHARM || (feature.id===GAZE && renewInstanceId) || feature.id===CONQUERING || feature.id===CONQUEROR || feature.id===ANGEL || feature.id===ABJURE || feature.id===ELDER || feature.id===VINES || feature.id===NIMBUS || turnsCreatures(feature.id) || feature.id===WATCHERS_WILL || feature.id===SACRED_WEAPON || feature.id===GRAVE_PATH || feature.id===GRAVE_EYES || feature.id===DIVINE_SENSE || feature.id===TIRELESS || feature.id===HUNTER_SENSE || feature.id===PORTAL || feature.id===PRIMEVAL || feature.id===AWARENESS || feature.id===BOLSTER || feature.id===EYE || feature.id===PANACHE || feature.id===PSYCHIC_WHISPERS || feature.id===VEIL) {
+  if ((wild && !moonBonus) || feature.id===CAVALCADE || feature.id===BASTION || feature.id===WIND_SOUL || presence || feature.id===DRAGON_PRESENCE || feature.id===FIRE_SPIRIT || feature.id===SYMBIOSIS || feature.id===WILD_COMPANION || twilightSanctuary(feature.id) || feature.id===VIGILANT_BLESSING || feature.id===NIGHT_EYES || feature.id===PEACE_BOND || feature.id===CORONA || feature.id===DAWN || feature.id===DUPLICITY || feature.id===TRICKSTER || feature.id===TRICKERY_CLOAK || feature.id===ORDER_DEMAND || feature.id===CHARM_NATURE || feature.id===READ_THOUGHTS || feature.id===PRESERVE_LIFE || feature.id===INTERVENTION || feature.id===SPEECH || feature.id===CREATE_ITEM || feature.id===ANIMATE_ITEM || (feature.id===WHISPER_MANTLE && !captureShadow) || feature.id===SHADOW_LORE || feature.id===COUNTERCHARM || (feature.id===GAZE && renewInstanceId) || feature.id===CONQUERING || feature.id===CONQUEROR || feature.id===ANGEL || feature.id===ABJURE || feature.id===ELDER || feature.id===VINES || feature.id===NIMBUS || turnsCreatures(feature.id) || feature.id===WATCHERS_WILL || feature.id===SACRED_WEAPON || feature.id===GRAVE_PATH || feature.id===GRAVE_EYES || feature.id===DIVINE_SENSE || feature.id===TIRELESS || feature.id===HUNTER_SENSE || feature.id===PORTAL || feature.id===PRIMEVAL || feature.id===AWARENESS || feature.id===BOLSTER || feature.id===EYE || feature.id===PANACHE || feature.id===PSYCHIC_WHISPERS || feature.id===VEIL) {
     if (astralState(sourceItem).blocked && !presence) throw new Error("Non puoi agire mentre sei incapacitato.");
     const next=classActionTurn(sourceItem,turnState.state,feature.id);
     if (next) {
@@ -5316,6 +5327,13 @@ export async function activateClassFeature({
       hpIntents:[{mode:QUICK_HP_MODES.HEAL,amount:value,eventId:instanceId},
         {mode:QUICK_HP_MODES.TEMP,amount:dice,eventId:instanceId+":temp"}]}]});
   }
+  if (feature.id===CAVALCADE) {
+    const {planCavalcade}=await import("./clockworkCavalcade.js");
+    cavalry=await planCavalcade(OBR.scene,sourceId,currentItems,cavalcade,instanceId,metadataFieldExpectation);
+    metadataPatches[0].fields.initiativeCard={mode:"assert",expected:metadataFieldExpectation(sourceItem.metadata[META_KEY],"initiativeCard")};
+    metadataPatches.push(...cavalry.patches);
+    activationOperations.push(...cavalry.operations);
+  }
   if (feature.id===PRESERVE_LIFE) {
     const {preserveAllocations}=await import("./clericLife.js");
     const recipients=resolvedTargetIds.map(id=>currentById.get(id));
@@ -5434,7 +5452,9 @@ export async function activateClassFeature({
       targetIds: arrival ? [...new Set([...itemIds,...arrival.ids])] : itemIds,
       metadataPatches,
       sceneEpoch: originEpoch,
-      sideEffects: summonedSpirit ? [summonedSpirit] : classFeatureBreaksConcentration(feature)
+      sideEffects: cavalry && cavalry.operations.some(op=>op.type==="spell:remove-requested")
+        ? [{type:"static-zone:remove-ended",selectors:[{all:true}]}]
+        : summonedSpirit ? [summonedSpirit] : classFeatureBreaksConcentration(feature)
         ? [{
           type: "static-zone:remove-ended",
           selectors: [{ casterId: sourceItem.id }],
@@ -5475,7 +5495,11 @@ export async function activateClassFeature({
   if (spirit && !classFeatureMutation.duplicate && isCurrentSceneEpoch(originEpoch))
     void displaySpirit(sourceId,spirit,originEpoch).catch(error=>console.warn("[druido] totem",error));
   const showRogue = (!destroyed.length || resolvedTargetIds.length) && (feature.id!==INTERVENTION || mode==="success") && !panacheFailed && !studyFailed && (feature.id !== SPELL_THIEF || feature.trackingMode === "active");
-  if (!arrival && !classFeatureMutation.duplicate && showRogue && !resistedTwist && !escapedVines && !immuneAbjuration && !([CONQUERING,PERFORMANCE,TERROR,SHADOW_LORE,CHARM_NATURE,ORDER_DEMAND].includes(feature.id) && choiceId==="no-targets") && isMatchedClassFeatureVisual(feature.id) && !isSilentFeatureChoice(feature.id, activation.instance?.choiceId || choiceId)) {
+  if (cavalry && !classFeatureMutation.duplicate && isCurrentSceneEpoch(originEpoch))
+    void emitMatchedClassFeatureVisual({featureId:CAVALCADE,casterId:sourceId,targetIds:cavalry.healed,
+      eventId:instanceId,lifecycleId:instanceId,sceneEpoch:originEpoch,preview:cubePreview(cavalcade.area)})
+      .catch(error=>console.warn("[stregone] cavalleria",error));
+  if (!cavalry && !arrival && !classFeatureMutation.duplicate && showRogue && !resistedTwist && !escapedVines && !immuneAbjuration && !([CONQUERING,PERFORMANCE,TERROR,SHADOW_LORE,CHARM_NATURE,ORDER_DEMAND].includes(feature.id) && choiceId==="no-targets") && isMatchedClassFeatureVisual(feature.id) && !isSilentFeatureChoice(feature.id, activation.instance?.choiceId || choiceId)) {
     void emitActivationVisual({
       featureId: feature.id,
       sourceId: sourceItem.id,

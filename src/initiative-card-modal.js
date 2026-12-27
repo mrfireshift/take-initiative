@@ -169,7 +169,7 @@ import { currentInitiativeTurnKey } from "./turnBoundaryCore.js";
 import { faithfulTrigger } from "./druidFaithful.js";
 import { BLAZING_REVIVAL, revivalParent, CAUTERIZING_FLAMES, FIRE_SPIRIT, FULL_OF_STARS, COSMIC_OMEN, STARRY, INFEST, SPREAD, FAITHFUL_SUMMONS, GUARDIAN_SPIRIT, UNICORN_SPIRIT, MIGHTY_SUMMONER, SPIRIT_TOTEM, DREAM_WALKER, dreamScrying, HIDDEN_PATHS, NATURAL_RECOVERY, SUMMER_BALM, STAR_MAP, THOUSAND_FORMS, wildForm } from "./druidOptions.js";
 import { unearthlyRecovery, empoweredHealing } from "./sorcererDivine.js";
-import { TRANCE, tranceOffer, BASTION, bastionOptions, BALANCE, IMPLOSION, implosionOffer, REVELATION, revelationBenefits, TELEPATHIC_SPEECH, WIND_SOUL, STORM_HEART, stormHeartNote, TEMPEST_FLIGHT, UMBRAL_FORM, SHADOW_WALK, SHADOW_HOUND, GRAVE_STRENGTH, BEND_LUCK, EMPOWERED_HEALING, FAVORED, UNEARTHLY_RECOVERY, MAGICAL_GUIDANCE, DIVINE_WINGS, DRAGON_WINGS, DRAGON_PRESENCE, ANCESTOR, AFFINITY, ancestryTypes, draconicElement } from "./sorcererOptions.js";
+import { CAVALCADE, cavalcadeOffer, TRANCE, tranceOffer, BASTION, bastionOptions, BALANCE, IMPLOSION, implosionOffer, REVELATION, revelationBenefits, TELEPATHIC_SPEECH, WIND_SOUL, STORM_HEART, stormHeartNote, TEMPEST_FLIGHT, UMBRAL_FORM, SHADOW_WALK, SHADOW_HOUND, GRAVE_STRENGTH, BEND_LUCK, EMPOWERED_HEALING, FAVORED, UNEARTHLY_RECOVERY, MAGICAL_GUIDANCE, DIVINE_WINGS, DRAGON_WINGS, DRAGON_PRESENCE, ANCESTOR, AFFINITY, ancestryTypes, draconicElement } from "./sorcererOptions.js";
 import { sorcerySlotOptions } from "./sorcererFont.js";
 import { sorcererSpellStatus, replaceDivineSpell } from "./sorcererSpells.js";
 import { druidSpellStatus } from "./druidSpells.js";
@@ -4780,6 +4780,13 @@ function renderClassFeatures() {
           appendFeatureControl(classFeatureButton("Muovi e cura","Scegli le cure lungo il percorso in Attacchi.",
             ()=>openPcAttackConsoleOnEntry(item.id,"feature::"+feature.id),"Scegli i destinatari nella console.",
             classFeatureResourceRemaining(feature)===0));
+        } else if (feature.id===CAVALCADE) {
+          const offer=cavalcadeOffer(item.metadata[META_KEY]);
+          meta.textContent+=" ·\u00a0"+offer.label.replaceAll(" ","\u00a0");
+          let ready=isGM && offer.available && !astralState(item).blocked;
+          try { if (ready) classActionTurn(item,featureTurn,CAVALCADE); } catch { ready=false; }
+          if (ready) appendFeatureControl(classFeatureButton("Scegli il cubo","Apri la Cavalleria in Attacchi.",
+            ()=>openPcAttackConsoleOnEntry(item.id,"feature::"+feature.id),"Scegli il cubo in Attacchi."));
         } else if (feature.id===TRANCE) {
           const offer=tranceOffer(item.metadata[META_KEY]);
           if (!active.some(i=>i.featureId===TRANCE)) {
@@ -5544,11 +5551,11 @@ function renderClassFeatures() {
         const result = active.find((entry) => entry.featureId === feature.id)?.choiceId;
         // A spirit still on the map can be made to burst even when Rage has ended.
         const waiting = String(item?.metadata?.[FEATURE_PLACE_META_KEY]?.featureId || "").split(`${feature.id}-risultato-`)[1];
-        const repeated = isGM ? repeatedFeatureVisual(feature.id, result || waiting,
+        const repeated = isGM && feature.id!==CAVALCADE ? repeatedFeatureVisual(feature.id, result || waiting,
           (Array.isArray(enabled) ? enabled : []).map((entry) => entry.id)) : null;
         if (repeated && feature.id!==FIRE_SPIRIT && !(feature.id===WILD_SURGE && result==="8")) appendFeatureControl(buildRepeatedVisualControls(repeated, { over: !result && Boolean(waiting) }));
         // Telekinetic Adept: a leap and a push, each with its own point to choose.
-        if (isGM && feature.id!==FIRE_SPIRIT && feature.id!==SHADOW_HOUND) for (const score of placedFeatureVisuals(feature.id, result)) appendFeatureControl(buildRepeatedVisualControls(score));
+        if (isGM && feature.id!==CAVALCADE && feature.id!==FIRE_SPIRIT && feature.id!==SHADOW_HOUND) for (const score of placedFeatureVisuals(feature.id, result)) appendFeatureControl(buildRepeatedVisualControls(score));
         // A species' natural weapon, passive or not: added to the attacks from here.
         if (isGM && feature.naturalWeapon) appendFeatureControl(buildNaturalWeaponControl(feature));
         card.appendChild(head);

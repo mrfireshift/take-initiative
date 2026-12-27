@@ -35,11 +35,21 @@ export function bastionOptions(points) {
 }
 export const BALANCE="stregone-anima-meccanica-ripristino-dell-equilibrio";
 export const IMPLOSION="stregone-mente-aberrante-implosione-distorcente";
+export const CAVALCADE="stregone-anima-meccanica-cavalleria-meccanica";
+export const cavalcadePool={id:CAVALCADE+"-usi",name:"Cavalleria Meccanica",capacity:{type:"fixed",value:1,class_id:"stregone"},
+  maximumByClassLevel:{"18":1},refresh:[{event:"riposo_lungo",amount:"massimo"}]};
+export const cavalcadeOffer=meta=>originOffer(meta,CAVALCADE,7);
 export const TRANCE="stregone-anima-meccanica-trance-dell-ordine";
 export const trancePool={id:TRANCE+"-usi",name:"Trance dell’Ordine",capacity:{type:"fixed",value:1,class_id:"stregone"},
   maximumByClassLevel:{"14":1},refresh:[{event:"riposo_lungo",amount:"massimo"}]};
 export const tranceOffer=meta=>originOffer(meta,TRANCE,5);
 export const implosionOffer=meta=>originOffer(meta,IMPLOSION,5);
+export function originReuseOffer(id,meta) {
+  if (id===TRANCE) return tranceOffer(meta);
+  if (id===CAVALCADE) return cavalcadeOffer(meta);
+  if (id===IMPLOSION) return implosionOffer(meta);
+  return null;
+}
 function originOffer(meta,id,price) {
   const pools=meta?.classFeatureState?.resources;
   const points=pools?.[id+"-usi"]?.current===0 ? price : 0;
@@ -135,6 +145,10 @@ export function sorcererFeature(feature) {
     description:"Resisti ai danni psichici e hai vantaggio ai tiri salvezza contro Affascinato e Spaventato."};
   if (feature.id==="stregone-anima-meccanica-magia-meccanica") return {...feature,
     description:"Quando sali di livello da Stregone puoi sostituire nel libro un incantesimo dell’origine con uno dello stesso livello di Abiurazione o Trasmutazione dalle liste di Mago, Stregone o Warlock."};
+  if (feature.id===CAVALCADE) return {...feature,quickActionEligible:false,missingForExecution:[],
+    trackingMode:"instant",runtimeSupport:{status:"implemented",adapter:"resource-only"},
+    trackedResourcePoolIds:[cavalcadePool.id,"stregone-punti-stregoneria"],resourceCosts:[],
+    description:"In un cubo di 9 m che parte da te, distribuisci fino a 100 PF e termina tutti gli incantesimi fino al 6° livello su creature e oggetti a tua scelta. Gli oggetti interamente nel cubo vengono riparati."};
   if (feature.id===TRANCE) return {...feature,quickActionEligible:false,
     trackedResourcePoolIds:[trancePool.id,"stregone-punti-stregoneria"],
     description:"Per 1 minuto gli attacchi contro di te non possono beneficiare di vantaggio. Per i tuoi attacchi, prove di caratteristica e tiri salvezza puoi trattare un risultato di 9 o meno sul d20 come 10."};

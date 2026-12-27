@@ -528,7 +528,7 @@ export function resolveClassFeatureResourceMaximum(pool, characterBuild, ability
     ? pool.maximumByClassLevel
     : null;
   const raw = byLevel && level
-    ? byLevel[String(level)]
+    ? (capacity.type==="fixed" ? classLevelValue(byLevel,level) : byLevel[String(level)])
     : capacity.type === "fixed"
       ? capacity.value
       : formulaValue;

@@ -130,7 +130,7 @@ L’audit iniziale con `node scripts/audit-class2014.mjs stregone` segnala 35 ve
 | ST9h | Completato | Bastione della Legge, assegnazione e durata dei dadi. |
 | ST9h2 | Completato | Dadi del Bastione nella risoluzione dei danni. |
 | ST9i | Completato | Trance dell’Ordine, azione bonus, costo e tiri. |
-| ST9j | Aperto | Cavalleria Meccanica. |
+| ST9j | Completato | Cavalleria Meccanica e recupero degli usi singoli. |
 | ST10 | Aperto | Copertura di tutte le voci, importazione, multiclasse e registro finale. |
 
 [Prove di progressione](../../test/sorcererProgression.test.js) su 140 profili, con livelli da Mago fino al 20° complessivo. Verificate le soglie 1, 6, 14 e 18 e i singoli incantesimi concessi ai livelli 1, 3, 5, 7 e 9. Superati 124 test mirati e le due build. VTT 14/14 prima e dopo, con confronto di Mente Aberrante 20, Ombre 14 con Warlock 6 e Ladro 11 con Mago 9.
@@ -768,3 +768,13 @@ Dal 14° livello da Stregone, «Entra in trance» usa l’azione bonus e dura di
 Gli attacchi contro lo Stregone ignorano le fonti di vantaggio riconosciute dalla console. Lo svantaggio resta applicabile. Ai suoi attacchi e tiri salvezza la console ricorda che può trattare un d20 di 9 o meno come 10. Il giocatore decide sul dado fisico, anche durante una prova di caratteristica.
 
 [Prove di integrazione](../../test/sorcererTrance.test.js). 1.985 controlli mirati, entrambe le build e VTT 12/12 prima, 15/15 al primo uso e 19/19 nel confronto fra i due costi. Stregone 14 / Mago 6 con 14 punti invariati oppure da 8 a 3. Provati anche livello insufficiente, turno altrui, incapacità, scadenza, ripristino, Annulla e assenza di comandi estranei sulle altre schede.
+
+## ST9j · Cavalleria Meccanica
+
+Dal 18° livello di Anima Meccanica, «Scegli il cubo» apre la capacità nella console Attacchi. Lo strumento per le aree parte da una casella adiacente allo Stregone. Nel cubo di 9 m si possono distribuire fino a 100 PF fra le creature ferite, includendo a scelta lo Stregone all’origine. La scelta di terminare tutti gli incantesimi fino al 6° livello è indipendente per ciascun destinatario. Il DM gestisce gli oggetti, le riparazioni e gli effetti privi di un livello riconoscibile. Per le sole riparazioni si può confermare senza scegliere creature.
+
+[Regole e risoluzione](../../src/clockworkCavalcade.js). Il comando «Evoca» impegna l’azione, usa la riserva giornaliera o 7 punti e applica tutto in una sola registrazione. Il cambio di turno, di costo, di posizione o di stato rilevante richiede una nuova verifica. Annulla ripristina PF, magie, riserva e azione. Gli incantesimi ripristinati possono tornare in fondo all’elenco.
+
+[Prove di integrazione](../../test/sorcererCavalcade.test.js). 1.855 test mirati superati e 5 relativi ai testi privati saltati. Dopo aver rimosso il vecchio comando doppio, 169 verifiche mirate superate. Entrambe le build e VTT 12/12 prima, 21/21 dopo con la scheda, il disegno sulla mappa, il passaggio da 12 e 5 PF a 16 e 15 e il terzo personaggio fuori area a 12 PF invariati.
+
+[Prove sulle riserve](../../test/classFeatureFixedRecovery.test.js). Per i massimi fissi definiti a una soglia si conserva il valore ai livelli successivi. La verifica arriva al 20° per Trance dell’Ordine, Cavalleria Meccanica, Anima del Vento, Implosione Distorcente, Maestà Inviolabile e Manto di Sussurri. Nella console esaurire il primo uso di Trance, Cavalleria o Implosione lascia visibile la riserva di punti utilizzabile.

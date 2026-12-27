@@ -25,6 +25,7 @@ import { HAND, AMBUSH_NOTE, ambushSources } from "./arcaneTrickster.js";
 import { HANDS, sneakNote, steadyEyeNote } from "./rogueThief.js";
 import { assassinView } from "./rogueAssassin.js";
 import { duelistAvailable, strokeAvailable } from "./rogueLuck.js";
+import { originReuseOffer } from "./sorcererOptions.js";
 import { attackAdvantageBlock } from "./attackAdvantageBlock.js";
 import { ID } from "./constants.js";
 import { firstFormAttackId } from "./spellGrantedActionsCore.js";
@@ -2201,7 +2202,9 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       // Multi-pool features (e.g. Arcanum Mistico 0/3 · 1/1 · 1/1 · 1/1): keep the row compact with its first/aggregate pool,
       // putting the full per-level breakdown in the tooltip (the launch card lists every pool in full).
       const breakdown=pools.map(row=>`${row.name}: ${row.current}/${row.maximum}`).join(" · ");
-      return [{...pools[0],name:breakdown}];
+      const reuse=originReuseOffer(entry.featureId,presentation.item?.metadata?.[META_KEY]);
+      const shown=reuse?.points ? pools.find(row=>row.poolId==="stregone-punti-stregoneria") : null;
+      return [{...(shown || pools[0]),name:breakdown}];
     };
     const featureActive=entry=>!!featureState.active?.[entry.featureId]?.length;
     // The slots by level (the spells tab's level headers), and what a row can no longer be used with.
@@ -2209,6 +2212,8 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     const slots=current.tab==="spells"?spellSlotStatus(sourceMeta.initiativeCard?.characterBuild,sourceMeta.classFeatureState?.resources).filter(row=>row.maximum>0):[];
     const exhausted=entry=>{
       if(entry.featureId) {
+        const reuse=originReuseOffer(entry.featureId,sourceMeta);
+        if (reuse) return !reuse.available && !featureActive(entry);
         const first=(featureState.resources?.[entry.featureId] || [])[0];
         return !!first && !first.unlimited && first.current===0 && !featureActive(entry);
       }
@@ -2825,9 +2830,9 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     try {
       if(!current() || drawing!==requestId) return null;
       const picked=await placeArea({ruleId:cell.ruleId,casterId:actor,requestId,
-        context:{phase:"pc-attack",pointSelection:true,autoConfirmPoint:true,directPointSelection:true}});
+        context:cell.area?{phase:"pc-attack"}:{phase:"pc-attack",pointSelection:true,autoConfirmPoint:true,directPointSelection:true}});
       if(!current() || drawing!==requestId) return null;
-      const point=picked?.status==="confirmed"?spellTeleportDestinationPosition(picked.preview):null;
+      const point=picked?.status==="confirmed"?(cell.area?picked.preview:spellTeleportDestinationPosition(picked.preview)):null;
       if(!point) setStatus(picked?.error || "Scelta annullata.","warn");
       return point;
     } finally {
@@ -2872,6 +2877,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
           featureValues.set(entry.featureId,{follow:values.follow,effectPreview:{...preview,id:preview.id || form.activeId}});return;
         }
       }
+      if(request.params?.cavalcade) request.params.sceneEpoch=operation.epoch;
       if(request.fn==="changeTrinket") Object.assign(request.args[1],{expectedTurn:turn,sceneEpoch:operation.epoch});
       if(request.fn==="resolvePactIntervention") Object.assign(request.params,{expectedTurn:turn,sceneEpoch:operation.epoch});
       if(request.cell) {
@@ -2883,6 +2889,13 @@ export function bootPcAttack(documentRef=document,overrides={}) {
         if(!latest || JSON.stringify(latest.metadata?.[META_KEY]?.initiativeCard)!==JSON.stringify(card)
           || JSON.stringify(latest.position)!==JSON.stringify(item.position))
           throw new Error("Personaggio cambiato. Scegli di nuovo la destinazione.");
+        if (request.prepare) {
+          const targets=await api.scene.items.getItems([actor,...position.targetIds]);
+          if (!current() || turn!==currentInitiativeTurnKey(presentation.turnState)) return;
+          featureValues.set(entry.featureId,request.prepare(position,targets));
+          setStatus("");
+          return;
+        }
         Object.assign(request.params,{position,sceneEpoch:operation.epoch,expectedTurn:turn});
       }
       if(request.whispers) {

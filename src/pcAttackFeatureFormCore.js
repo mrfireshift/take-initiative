@@ -20,7 +20,8 @@ import { faithfulTrigger } from "./druidFaithful.js";
 import { unearthlyRecovery, empoweredHealing } from "./sorcererDivine.js";
 import { ID } from "./constants.js";
 import { currentInitiativeTurnKey } from "./turnBoundaryCore.js";
-import { TRANCE, tranceOffer, BASTION, bastionOptions, BALANCE, IMPLOSION, implosionOffer, REVELATION, revelationBenefits, TELEPATHIC_SPEECH, WIND_SOUL, STORM_HEART, stormHeartNote, TEMPEST_FLIGHT, UMBRAL_FORM, BEND_LUCK, EMPOWERED_HEALING, FAVORED, UNEARTHLY_RECOVERY, DRAGON_WINGS, DIVINE_WINGS } from "./sorcererOptions.js";
+import { cavalcadeForm } from "./clockworkCavalcade.js";
+import { CAVALCADE, TRANCE, tranceOffer, BASTION, bastionOptions, BALANCE, IMPLOSION, implosionOffer, REVELATION, revelationBenefits, TELEPATHIC_SPEECH, WIND_SOUL, STORM_HEART, stormHeartNote, TEMPEST_FLIGHT, UMBRAL_FORM, BEND_LUCK, EMPOWERED_HEALING, FAVORED, UNEARTHLY_RECOVERY, DRAGON_WINGS, DIVINE_WINGS } from "./sorcererOptions.js";
 import { bendLuckBlocker } from "./reactionCandidatesCore.js";
 import { INFEST, FAITHFUL_SUMMONS, HAWK_SPIRIT, SPIRIT_TOTEM, SPREAD } from "./druidOptions.js";
 import { COUNTERCHARM, UNBREAKABLE } from "./bardSongs.js";
@@ -288,6 +289,15 @@ function sheetFeature(feature,options) {
 }
 
 export function pcAttackFeatureForm(feature, state = {}, options = {}) {
+  if (feature?.id===CAVALCADE) {
+    let blocked="";
+    if (options.item) {
+      try { classActionTurn(options.item,options.turnState,CAVALCADE); }
+      catch (error) { blocked=error.message; }
+      if (astralState(options.item).blocked) blocked="Sei incapacitato.";
+    }
+    return cavalcadeForm(options,blocked);
+  }
   if (feature?.id===TRANCE) {
     const form=baseFeatureForm(feature,state,options);
     if (form.instanceId) return form;
