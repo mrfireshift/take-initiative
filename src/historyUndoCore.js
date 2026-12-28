@@ -1,4 +1,5 @@
 import { normalizeElevation } from "./distance3dCore.js";
+import { wizardVisualChanges } from "./wizardVisualState.js";
 
 const clone = (value) => {
   if (value === undefined) return undefined;
@@ -1997,7 +1998,11 @@ export function buildHistoryUndoPlan({
       change.beforeCommands = clone(beforeItem.commands);
       change.afterCommands = clone(afterItem.commands);
     }
-    const external = [];
+    const external = wizardVisualChanges(beforeItem, change, `undo:${change.entryIds.join(":")}`);
+    for (const patch of external) {
+      if (patch.after.present) afterItem.metadata[patch.metadataKey] = clone(patch.after.value);
+      else delete afterItem.metadata[patch.metadataKey];
+    }
     for (const metadataKeyName of touch.externalMetadata) {
       external.push({
         metadataKey: metadataKeyName,

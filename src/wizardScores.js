@@ -62,8 +62,8 @@ export const wizardScores = [
     glow("globo", "t", 16, 10, 8, { wizard: "shroud" }),
     glow("impatto", "t", 22, 1, 20, { stagger: 2, aim: true }),
   ]),
-  cast("mind", "Mente Manifesta", 6, { ...point, place: "stay", placeLabel: "Mostra la Mente",
-    placeHint: "Dopo la conferma scegli il punto visibile del libro. Una nuova scelta sostituisce la precedente.",
+  cast("mind", "Mente Manifesta", 6, { ...point, during: true, place: "stay", placeLabel: "Mostra la Mente",
+    placeHint: "Scegli un punto visibile entro 18 m. Per spostare il libro scegli un punto entro 9 m dalla sua posizione.",
     uses: [{ cue: "", label: "Congeda la Mente", ends: true }] }, [
     sign(), glow("scrittura", "dest", 43, 18, 4, { fixed: true }),
     glow("libro-apre", "dest", 46, 16, 16, { fixed: true }),
@@ -77,7 +77,7 @@ export const wizardScores = [
   ]),
   cast("ward", "Interdizione Arcana", 2, { visualOnly: true, count: 2, endsUnder: true,
     kept: { self: true, raise: "Alza il sigillo", hit: "Assorbe", recharge: "Ricarica", end: "Si esaurisce", dismiss: "Spegni",
-      hint: "Solo animazione. Alza il sigillo o ricaricalo quando recupera PF.",
+      hint: "Il sigillo segue i PF registrati. Usa i comandi visivi solo per una barriera gestita al tavolo.",
       after: "Seleziona chi colpisce per orientare l’assorbimento. A zero PF usa solo «Si esaurisce»." } }, [
     glow("sigillo-apre", "c", 42, 16, 0, { wizard: "raise" }), loop("sigillo-ciclo", "c", 35, 5),
     glow("sigillo-assorbe", "t", 30, 6, 0, { when: "hit", fallen: true, wizard: "absorb" }),
@@ -85,7 +85,7 @@ export const wizardScores = [
     glow("sigillo-cede", "c", 41, 10, 0, { phase: "end", wizard: "break" }),
   ]),
   cast("project", "Interdizione Proiettata", 6, { ...picked, optionalTargetMeters: 9,
-    hint: "Dopo la reazione seleziona l’alleato protetto entro 9 m. A zero PF esaurisci anche il sigillo del Mago." }, [
+    hint: "Le reazioni registrate mostrano già la proiezione. Per un esito esterno seleziona l’alleato protetto entro 9 m." }, [
     glow("volta", "c", 30, 13), glow("volta", "t", 30, 13, 6, { use: "-ally" }),
     glow("sigillo-apre", "t", 42, 16, 6, { fadeOut: 9 }),
     glow("sigillo-assorbe", "t", 30, 6, 24, { wizard: "outside" }),

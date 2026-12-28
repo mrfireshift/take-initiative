@@ -39,8 +39,11 @@ export function applyProjectedWards(operations,items,reactions,records,spends=op
     const left=own ? own.adjustment.current : ward.current;
     if (take>left || (own && own.expectedWard!==ward.expectedWard))
       return "Interdizione insufficiente per entrambi. Rimuovi la proiezione e verifica i danni al Mago.";
-    if (own) own.adjustment.current=left-take;
-    else operations.push(wardAdjustment(item,ward,left-take,"project"));
+    const adjustment = own || wardAdjustment(item,ward,left-take,"project");
+    adjustment.adjustment.current = left-take;
+    // The same adjustment can include self damage and a confirmed reduction for an ally.
+    adjustment.projectedWard = { targetId, amount: take };
+    if (!own) operations.push(adjustment);
   }
   return "";
 }

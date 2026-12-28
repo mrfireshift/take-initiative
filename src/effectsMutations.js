@@ -31,6 +31,7 @@ import {
   reconcileExhaustionCondition,
 } from "./conditions.js";
 import { CLASS_FEATURE_STATE_FIELD } from "./classFeatureCore.js";
+import { wizardVisualChanges } from "./wizardVisualState.js";
 import { creatureConditionImmunities, diseaseImmune } from "./damageDefensesCore.js";
 import { incapacitationRemovals } from "./conditionAutomationCore.js";
 import {
@@ -2600,6 +2601,16 @@ export async function prepareEffectsMutation(operations = [], {
   if (plan.changes.some(c=>c.fields?.conditions && c.before?.conditions?.some(p=>p.mechanics?.houndId))) {
     plan.houndSnapshots=sceneItems.filter(i=>i.metadata?.[META_KEY]?.shadowHound);
   }
+  for (const change of plan.changes) {
+    if (!change.metadataFields?.[CLASS_FEATURE_STATE_FIELD]) continue;
+    const item = sceneItems.find(i => i.id === change.id);
+    const visuals = wizardVisualChanges(item, change, mutationId);
+    if (visuals.length) change.externalMetadata = visuals;
+    if (change.wizardWard) {
+      const projection = classFeatureStateOperations.find(op => op.sourceId === change.id && op.projectedWard);
+      if (projection) change.wizardWard.projection = projection.projectedWard;
+    }
+  }
   mutationStats.plans += 1;
   mutationStats.commands += preparedOperations.length;
   mutationStats.changedItems += plan.changedIds.length;
@@ -2680,6 +2691,10 @@ async function commitEffectsMutationPlan(plan, { isCurrent = null } = {}) {
             conflicts.push({ itemId: item.id, field });
           }
         }
+        for (const patch of change.externalMetadata || []) {
+          if (!metadataSnapshotMatches(metadataFieldSnapshot(snapshot.metadata, patch.metadataKey), patch.before))
+            conflicts.push({ itemId: item.id, field: patch.metadataKey });
+        }
       }
       if (conflicts.length) {
         const error = new Error("stale-effects-plan");
@@ -2714,6 +2729,10 @@ async function commitEffectsMutationPlan(plan, { isCurrent = null } = {}) {
           else delete meta[field];
         }
         item.metadata = { ...(item.metadata || {}), [META_KEY]: meta };
+        for (const patch of change.externalMetadata || []) {
+          if (patch.after.present) item.metadata[patch.metadataKey] = clone(patch.after.value);
+          else delete item.metadata[patch.metadataKey];
+        }
       }
     });
     if (!writeAuthorized) {

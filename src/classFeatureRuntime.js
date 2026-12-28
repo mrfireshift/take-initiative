@@ -147,6 +147,7 @@ import { isMatchedClassFeatureVisual } from "./embersMatchedVisualCore.js";
 import { emitMatchedClassFeatureVisual, emitMatchedClassFeatureVisualEnd } from "./embersMatchedVisualRenderer.js";
 import { WIZARD_WARD_META_KEY, FEATURE_COPY_META_KEY, FEATURE_KEPT_META_KEY, FEATURE_PLACE_META_KEY, FEATURE_STAYS_META_KEY, activeFeatureStays } from "./embersVisualRehydrationCore.js";
 import { wizard } from "./wizardScores.js";
+import { WARD_HP } from "./wizardOptions.js";
 import { formCells, wildShapeFacts, wildShapeShift } from "./wildShapeVisual.js";
 import { directionFor } from "./spellDirection.js";
 import { featureLook, isSilentFeatureChoice, joinWait, keptFeatureVisual, orderedFacts } from "./featureScores.js";
@@ -717,8 +718,8 @@ async function emitActivationVisual({ featureId, sourceId, targetIds, instanceId
   }
   if (featureId===BASTION) return emitMatchedClassFeatureVisual({featureId,casterId:sourceId,targetIds,
     eventId:instanceId,lifecycleId:instanceId,sceneEpoch});
-  // Only a confirmed use of the feature can sacrifice the currently projected book.
-  if (featureId === wizard.text) return closeWizardMind(sourceId, instanceId, sceneEpoch);
+  // The committed removal closes the book. Its last confirmed point supplies the returning page.
+  if (featureId === wizard.text) return;
   // No point, target or confirmed outcome is implicit in a wizard resource counter.
   if (score.visualOnly || (score.muted && enabledIds.includes(score.muted))) return;
   const { targetIds: selected, facts: guarded } = await guardedVisual(score, sourceId, score.optionalTargetMeters && featureId!==PRESERVE_LIFE ? await visualSelectionIds(sourceId, featureId) : targetIds);
@@ -1039,6 +1040,8 @@ export async function keepClassFeatureVisual({ sourceId, featureId, moment = "ra
   if (!sourceItem) throw classFeatureError("source-not-found");
   const key = score.kept.self ? WIZARD_WARD_META_KEY : FEATURE_KEPT_META_KEY;
   const kept = sourceItem.metadata?.[key];
+  if (score.kept.self && sourceItem.metadata?.[META_KEY]?.classFeatureState?.resources?.[WARD_HP])
+    throw new Error("Il sigillo segue già i PF di Interdizione Arcana.");
   const allowed = score.kept.self ? ["raise", "hit", "recharge", "end", "dismiss"] : ["raise", "hit", "end"];
   if (!allowed.includes(moment)) throw new Error("Momento non previsto.");
   const raising = moment === "raise" || moment === "recharge";
@@ -1284,6 +1287,14 @@ export async function placeClassFeatureVisual({ sourceId, featureId, position, a
       throw new Error("Carica Arcana arriva fino a 9 m.");
   }
   if (score.during && !getClassFeatureState(sourceItem).instances.some((entry) => entry.featureId === featureId)) throw new Error(`${score.name}: prima attiva la capacità.`);
+  if (featureId === wizard.mind) {
+    const previous = activeFeatureStays(sourceItem).find(stay => stay.featureId === featureId);
+    const [dpi, scale] = await Promise.all([OBR.scene.grid.getDpi(), OBR.scene.grid.getScale()]);
+    const meters = previous ? 9 : 18;
+    const cells = spellAreaGridCells({ value: meters, unit: "m" }, scale.parsed);
+    if (!classFeatureTargetWithinRange({ position: previous?.point || sourceItem.position, size: 1 },
+        { position: point, size: 1 }, cells, dpi)) throw new Error(`La Mente può raggiungere un punto entro ${meters} m.`);
+  }
   if (score.place === "stay") return keepAtPoint({ score, sourceItem, point, sceneEpoch });
   const name = score.name;
   const eventId = classFeatureStateOperationId(score.place);
@@ -1537,6 +1548,10 @@ async function closeWizardMind(sourceId, eventId, sceneEpoch, manual = false) {
   if (!isCurrentSceneEpoch(sceneEpoch)) return null;
   await writeStays(sourceId, live.filter(s => s.instanceId !== mind.instanceId));
   await endStay(sourceId, mind, sceneEpoch);
+  return showWizardPage(sourceId, mind, eventId, sceneEpoch);
+}
+
+function showWizardPage(sourceId, mind, eventId, sceneEpoch) {
   return emitMatchedClassFeatureVisual({ featureId: wizard.text, casterId: sourceId, targetIds: [],
     eventId, lifecycleId: eventId, sceneEpoch, preview: { start: mind.point, destination: mind.point, type: "circle" } });
 }
@@ -5815,6 +5830,10 @@ export async function activateClassFeature({
     },
   );
   requireAppliedEffectsMutation(classFeatureMutation);
+  if (feature.id === wizard.text && !classFeatureMutation.duplicate) {
+    const mind = activeFeatureStays(sourceItem).find(s => s.featureId === wizard.mind);
+    if (mind) void showWizardPage(sourceId, mind, instanceId, originEpoch);
+  }
   if (usedDie && !classFeatureMutation.duplicate) showSpentDie(usedDie,sourceId,renewInstanceId,originEpoch);
   if (lastStand && Number(damage)>0 && isCurrentSceneEpoch(originEpoch)) {
     const {broadcastConcentrationSaveWarnings}=await import("./concentrationSaveReminder.js");

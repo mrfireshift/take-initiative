@@ -4,9 +4,11 @@ import {reset,cleanup,token,meta,history,sdk,items} from "../test-support/shared
 import {currentSceneEpoch} from "../src/sceneEpoch.js";
 import {ID} from "../src/constants.js";
 import {AWAKENED_BOOK,MANIFEST_MIND,ONE_WORD,SCRIVENER,mindPool,liveMind} from "../src/wizardScribe.js";
-const {activateClassFeature,deactivateClassFeature,shortRestClassFeatureResources,takeGroupRest,resetClassFeatureResources}=await import("../src/classFeatureRuntime.js");
+const {activateClassFeature,deactivateClassFeature,shortRestClassFeatureResources,takeGroupRest,resetClassFeatureResources,placeClassFeatureVisual}=await import("../src/classFeatureRuntime.js");
 const {getClassFeatureDefinition,getEnabledClassFeatures}=await import("../src/classFeatureCatalog.js");
 const {pcAttackFeatureForm,pcAttackFeatureRequest}=await import("../src/pcAttackFeatureFormCore.js");
+const {activeMatchedVisualLifecycles}=await import("../src/embersVisualRehydrationCore.js");
+const {itemMetadata}=await import("../src/platform/vtt/recipientFilters.js");
 test.after(cleanup);
 const turn=(current=0,round=1)=>sdk.scene.setMetadata({[ID+"/state"]:{order:["m","a"],round,current}});
 const setup=async(level=14)=>{
@@ -84,6 +86,42 @@ test("MG9a · Comunione richiede la Mente, la congeda e non modifica i PF già r
   await undo();
   assert.ok(liveMind(state()));
   assert.equal(remaining(ONE_WORD+"-usi")??1,1);
+});
+
+test("Mente · congedo e sacrificio chiudono il punto, Annulla ripristina solo la collocazione",async()=>{
+  for (const sacrifice of [false,true]) {
+    await setup();
+    sdk.scene.grid={getDpi:async()=>150,getScale:async()=>({parsed:{multiplier:1.5,unit:"m"}})};
+    const seen=[];
+    const stop=sdk.broadcast.onMessage(ID+"/embers-matched-visual",({data})=>seen.push(data));
+    try {
+      await manifest();
+      const place=x=>placeClassFeatureVisual({sourceId:"m",featureId:MANIFEST_MIND,position:{x,y:0}});
+      await place(1200);
+      await assert.rejects(place(2250),/9 m/);
+      await place(1800);
+      const loops=()=>activeMatchedVisualLifecycles(items,{isFeatureVisual:id=>id===MANIFEST_MIND});
+      const viewer=()=>activeMatchedVisualLifecycles(items.map(t=>({...t,metadata:itemMetadata(t.metadata,{uid:"other"})})),{isFeatureVisual:id=>id===MANIFEST_MIND});
+      assert.equal(loops().length,1);
+      assert.equal(viewer().length,1);
+      assert.equal(loops()[0].preview.destination.x,1800);
+      const last=loops()[0].lifecycleId;
+      await turn(sacrifice?1:0,2);
+      seen.length=0;
+      if (sacrifice) await use(ONE_WORD);
+      else await deactivateClassFeature("m",liveMind(state()).instanceId,{voluntary:true});
+      await new Promise(resolve=>setTimeout(resolve,30));
+      assert.equal(loops().length,0);
+      assert.equal(viewer().length,0);
+      assert.deepEqual(seen.filter(e=>e.spellId===MANIFEST_MIND).map(e=>[e.lifecycleId,e.mode]),[[last,"end"]]);
+      assert.equal(seen.filter(e=>e.spellId===ONE_WORD).length,sacrifice?1:0);
+      await undo();
+      assert.equal(loops().length,1);
+      assert.equal(viewer().length,1);
+      assert.equal(loops()[0].preview.destination.x,1800);
+      assert.equal(seen.filter(e=>e.spellId).length,sacrifice?2:1);
+    } finally { stop(); }
+  }
 });
 
 test("MG9a · la progressione dipende dai livelli nella tradizione",()=>{

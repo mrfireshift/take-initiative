@@ -227,11 +227,14 @@ test("The ward survives reconnection and recharge, and ends without leaving a se
 
 test("Confirmed points are used for creation, teleport and the page that returns from the book", async () => {
   const sourceId = "scribe", position = { x: 225, y: 75 };
+  await assert.rejects(placeClassFeatureVisual({ sourceId, featureId: W.mind, position }), /prima attiva/);
+  meta(sourceId).classFeatureState.instances.push({ featureId: W.mind, instanceId: "manifestation" });
   for (const featureId of [W.create, W.jump, W.mind]) {
     await placeClassFeatureVisual({ sourceId, featureId, position });
     assert.deepEqual(events.at(-1).layers.at(-1).center, position);
   }
   assert.deepEqual(names(events.at(-1)), ["innesco","scrittura","libro-apre","libro-ciclo"]);
+  assert.equal(item(sourceId).metadata[FEATURE_STAYS_META_KEY][0].parentId, "manifestation");
   await showClassFeatureVisual({ sourceId, featureId: W.text, element: "book" });
   assert.deepEqual(names(events.at(-2)), ["libro-fine"]);
   assert.deepEqual(names(events.at(-1)), ["pagina", "comunione"]);

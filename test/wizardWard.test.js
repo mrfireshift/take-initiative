@@ -1,6 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {cleanup} from "../test-support/sharedHpHarness.js";
+import {cleanup, reset, apply, items, history, sdk} from "../test-support/sharedHpHarness.js";
+import {currentSceneEpoch} from "../src/sceneEpoch.js";
+import {activeMatchedVisualLifecycles} from "../src/embersVisualRehydrationCore.js";
+import {itemMetadata} from "../src/platform/vtt/recipientFilters.js";
+import {wizard} from "../src/wizardScores.js";
+import {absorbWard} from "../src/wizardWardDamage.js";
 const {getSpellDefinition:spell}=await import("../src/spells-srd.js");
 const {getClassFeatureResourcePool,getEnabledClassFeatures,CLASS_FEATURE_RESOURCE_POOL_BY_ID:pools}=await import("../src/classFeatureCatalog.js");
 const {planClassFeatureStateMutations}=await import("../src/classFeatureStateMutationCore.js");
@@ -14,6 +19,42 @@ function hero(current,level=6,int=4){
   return {id:"hero",metadata:{[key]:{initiativeCard:{characterBuild,abilityModifiers:{int}},classFeatureState:{resources}}}};
 }
 const run=(item,...ops)=>planClassFeatureStateMutations([item],ops,{metadataKey:key});
+
+test("Interdizione · il saldo governa un solo ciclo, anche per chi non legge le risorse",async()=>{
+  await reset([{...hero(),name:"Mago",position:{x:0,y:0},visible:true,layer:"CHARACTER",type:"IMAGE"}]);
+  sdk.scene.grid={getDpi:async()=>150,getScale:async()=>({parsed:{multiplier:1.5,unit:"m"}})};
+  const seen=[];
+  const stop=sdk.broadcast.onMessage("com.thebigpicture.initiative/embers-matched-visual",({data})=>seen.push(data));
+  const actor=()=>items[0];
+  const loops=()=>activeMatchedVisualLifecycles([{...actor(),metadata:itemMetadata(actor().metadata,{uid:"other"})}],{isFeatureVisual:k=>k===wizard.ward});
+  const use=async (op,commandId)=>{
+    const result=await apply([op],{commandId,kind:"class-feature",label:commandId,history:{kind:"class-feature",label:commandId,payload:{}}});
+    assert.equal(result.status,"applied");
+    await new Promise(resolve=>setTimeout(resolve,25));
+  };
+  try {
+    const open=arcaneWard(actor(),spell("shield"),1,16).operation;
+    await use(open,"raise");
+    assert.equal(loops().length,1);
+    const first=loops()[0].lifecycleId;
+    assert.deepEqual(seen.at(-1).layers.map(l=>l.persistent),[false,true]);
+    await use(absorbWard(actor(),4).operation,"hit");
+    await use(arcaneWard(actor(),spell("shield"),1).operation,"recharge");
+    assert.equal(loops()[0].lifecycleId,first);
+    assert.deepEqual(seen.at(-1).layers.map(l=>l.persistent),[false]);
+    await use(absorbWard(actor(),14).operation,"break");
+    assert.equal(loops().length,0);
+    assert.equal(seen.at(-1).mode,"end");
+    await use(arcaneWard(actor(),spell("shield"),1).operation,"restart");
+    assert.equal(loops().length,1);
+    assert.notEqual(loops()[0].lifecycleId,first);
+    assert.deepEqual(seen.at(-1).layers.map(l=>l.persistent),[true,false]);
+    const entries=await history.getHistoryEntries();
+    await history.undoHistoryThrough(entries.at(-1).id,{sceneEpoch:currentSceneEpoch()});
+    assert.equal(loops().length,0);
+    assert.equal(seen.filter(e=>e.spellId===wizard.ward).length,5);
+  } finally { stop(); }
+});
 const rows=item=>{
   const {classFeatureState,initiativeCard:card}=item.metadata[key];
   return classFeatureResourceEntries(classFeatureState,getEnabledClassFeatures(card),pools,card.characterBuild,card.abilityModifiers).filter(e=>e.pool.id===id);

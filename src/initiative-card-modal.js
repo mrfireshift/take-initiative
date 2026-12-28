@@ -233,7 +233,7 @@ import { turningNote, paladinSpellDC } from "./paladinTurning.js";
 import { TABLE_WEAPON, sacredWeaponOptions } from "./sacredWeapon.js";
 import { scribeLabel, scribeAction, MANIFEST_MIND, mindPool } from "./wizardScribe.js";
 import { isOffTurn } from "./reactionTrackerCore.js";
-import { bladesongBonus } from "./wizardOptions.js";
+import { bladesongBonus, WARD_HP } from "./wizardOptions.js";
 import { defensiveSave, durableMagic, powerSurgeOffer } from "./wizardWarMagic.js";
 import { COLOSSUS, STORM, STONE, GIANT, FIRE, runeActive, frostBonus } from "./runeKnight.js";
 import { canDelay, samuraiMarker } from "./samuraiTurn.js";
@@ -2829,7 +2829,7 @@ function buildRepeatedVisualControls(score, { over = false } = {}) {
   const note = document.createElement("small");
   const leap = score.place === "leap";
   const totem=score.id===SPIRIT_TOTEM;
-  const previous=totem && activeFeatureStays(item).find(s=>s.featureId===SPIRIT_TOTEM);
+  const previous=(totem || score.id===MANIFEST_MIND) && activeFeatureStays(item).find(s=>s.featureId===score.id);
   if (totem && (astralState(item).blocked || previous && monkBonusPlan(item,featureTurn,SPIRIT_TOTEM)?.reason)) return null;
   const implosion=score.id===IMPLOSION ? implosionOffer(item.metadata[META_KEY]) : null;
   if (implosion) {
@@ -2931,7 +2931,7 @@ function buildRepeatedVisualControls(score, { over = false } = {}) {
     }
     const manualSpeed=walk?.value;
     const knockDown=!!prone?.checked;
-    const rangeFeet=score.id===WILD_SURGE+"-risultato-3" ? 35 : flight ? Math.ceil(leapRange(item.metadata[META_KEY].initiativeCard,manualSpeed)/0.3) : placeRangeFeet(score);
+    const rangeFeet=score.id===MANIFEST_MIND && !previous ? 60 : score.id===WILD_SURGE+"-risultato-3" ? 35 : flight ? Math.ceil(leapRange(item.metadata[META_KEY].initiativeCard,manualSpeed)/0.3) : placeRangeFeet(score);
     if (flight && !rangeFeet) {
       $("classFeatureRunStatus").textContent="Indica la velocità di camminare.";
       walk?.focus();
@@ -3516,6 +3516,10 @@ function buildManualVisualControls(feature) {
 function buildKeptVisualControls(score) {
   const controls = document.createElement("div");
   controls.className = "class-feature-special-controls";
+  if (score.kept.self && item?.metadata?.[META_KEY]?.classFeatureState?.resources?.[WARD_HP]) {
+    controls.textContent = "Il sigillo segue automaticamente i PF di Interdizione Arcana.";
+    return controls;
+  }
   const active = item?.metadata?.[score.kept.self ? WIZARD_WARD_META_KEY : FEATURE_KEPT_META_KEY]?.featureId === score.id;
   const actions = score.kept.self
     ? active ? ["hit", "recharge", "end", "dismiss"] : ["raise", "recharge"]

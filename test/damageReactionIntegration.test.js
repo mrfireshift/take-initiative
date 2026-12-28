@@ -689,6 +689,29 @@ test("MG4b19 · Interdizione Proiettata assorbe solo i danni effettivi e Annulla
   }
 });
 
+test("Interdizione · un solo segnale per danno confermato, incluse proiezione e rottura",async()=>{
+  const seen=[];
+  const stop=sdkStub.broadcast.onMessage("com.thebigpicture.initiative/embers-matched-visual",({data})=>seen.push(data));
+  try {
+    for (const projected of [false,true]) {
+      for (const amount of [4,7,15]) {
+        await resetScene([token("goblin",30,30,{attitude:"enemy",initiativeCard:goblinCard}),token("vex",30,30,{attitude:"pc"}),projector(7)]);
+        seen.length=0;
+        await attack(projected?"vex":"dars",amount,projected?[projection(7)]:[]);
+        await new Promise(resolve=>setTimeout(resolve,30));
+        const clips=()=>seen.flatMap(e=>e.layers?.map(l=>l.effect.asset.split("/").pop())||[]);
+        const expected=projected?["volta","volta","sigillo-apre","sigillo-assorbe"]:amount<7?["sigillo-assorbe"]:[];
+        if (amount>=7) expected.push("sigillo-cede");
+        assert.deepEqual(clips().sort(),expected.map(s=>"f-wizard-"+s+"-A.webm").sort());
+        if (projected) assert.deepEqual(seen.find(e=>e.spellId===projection(7).featureId).targetIds,["vex"]);
+        await undoLast();
+        assert.equal(leftWard(),7);
+        assert.equal(clips().length,expected.length);
+      }
+    }
+  } finally {stop();}
+});
+
 test("MG4b19 · rilegge vista, distanza, riserva e bersaglio prima di applicare il colpo",async()=>{
   await resetScene([token("goblin",30,30,{attitude:"enemy",initiativeCard:goblinCard}),token("vex",30,30,{attitude:"pc"}),projector(7)]);
   await assert.rejects(attack("vex",12,[projection(6)]),/Interdizione/);

@@ -7,6 +7,8 @@ import { reactionVisuals } from "./partyResults.js";
 import { showDamageReactions } from "./damageReactionVisuals.js";
 import { directionFor } from "./spellDirection.js";
 import { sendWizardVisual, showWizardPortrait } from "./wizardView.js";
+import { wizard } from "./wizardScores.js";
+import { FEATURE_STAYS_META_KEY } from "./wizardVisualState.js";
 import { flightPose, flightPath } from "./flight.js";
 import OBR, { buildImage } from "@owlbear-rodeo/sdk";
 import { currentSceneEpoch, isCurrentSceneEpoch, subscribeSceneEpoch } from "./sceneEpoch.js";
@@ -639,15 +641,19 @@ async function renderEvent(event) {
       layers = layers.filter((layer) => burning.some((entry) => (layer.ember == null || entry.ember === layer.ember)
         && (layer.targetId ? entry.targetId === layer.targetId : entry.anchor === layer.anchor)));
     }
-    const clear = (defaultFadeMs = 0) => clearLifecycleVisuals(
-      lifecycleId,
-      event.targetIds,
-      event.partial === true,
-      event.casterId,
-      event.sceneEpoch,
-      null,
-      defaultFadeMs,
-    );
+    const clear = (defaultFadeMs = 0) => {
+      // An Undo can restore the book before the end clip's crossfade timer fires.
+      if (event.spellId === wizard.mind && !endedLifecycles.has(lifecycleId)) return;
+      return clearLifecycleVisuals(
+        lifecycleId,
+        event.targetIds,
+        event.partial === true,
+        event.casterId,
+        event.sceneEpoch,
+        null,
+        defaultFadeMs,
+      );
+    };
     if (layers.length > 0) {
       // Keep the outgoing loop and the catalog outro on screen together for
       // the crossfade window. Terminal cleanup is deliberately NOT registered
@@ -664,6 +670,11 @@ async function renderEvent(event) {
       await clear(DEFAULT_END_FADE_MS);
     }
   } else {
+    if (event.spellId === wizard.ward && layers.some(layer => layer.persistent)) {
+      // Rehydration may have already drawn the sigil by the time the opening arrives.
+      if (activeLifecycleVisuals.get(lifecycleId)?.some(entry => entry.loop))
+        layers = layers.filter(layer => !layer.persistent);
+    }
     if (
       event.spellId === "gust-of-wind"
       && lifecycleId
@@ -1057,9 +1068,15 @@ async function applyUndoVisualReconciliation(event) {
     );
   }
   for (const entry of restored) {
-    unlockRestoredLifecycle(entry?.lifecycleId, entry?.targetIds, entry?.partial === true);
     const id = String(entry?.lifecycleId || "").trim();
     if (id) {
+      // A still-playing outro must neither cover the restored loop nor count as its presence.
+      const outros = await OBR.scene.local.getItems(item => {
+        const data = item.metadata?.[LOCAL_META];
+        return data?.spellId === wizard.mind && data.lifecycleId === id && data.mode === "end";
+      }).catch(() => []);
+      for (const item of outros) await deleteLocalItem(item.id, event.sceneEpoch);
+      unlockRestoredLifecycle(id, entry.targetIds, entry.partial === true);
       pendingUndoRehydrations.set(id, Date.now() + PENDING_UNDO_REHYDRATION_TTL_MS);
       // If Undo happened while the previous loop was still fading out, drop the dying item
       // immediately so the restored loop rehydrates cleanly without overlap.
@@ -1534,6 +1551,30 @@ async function heldByAnother({ featureId, lifecycleId, targetIds }) {
     .some((other) => other.lifecycleId !== lifecycleId && other.targetIds.some((id) => targetIds.has(id)));
 }
 
+function showWizardWard(change, commandId, attackerId, sceneEpoch) {
+  const { balance, next, previous, instanceId, projection } = change.wizardWard;
+  const casterId = change.id;
+  const eventId = `${commandId}:ward:${casterId}`;
+  const args = { casterId, sceneEpoch, targetIds: [casterId] };
+  if (projection && next < balance) {
+    void emitMatchedClassFeatureVisual({ ...args, featureId: wizard.project, targetIds: [projection.targetId],
+      eventId: eventId + ":project", lifecycleId: eventId + ":project" });
+  }
+  if (!instanceId) {
+    if (!previous) return;
+    return emitMatchedClassFeatureVisualEnd({ ...args, featureId: wizard.ward, eventId, lifecycleId: previous,
+      facts: { element: next === 0 ? "break" : "dismiss" } });
+  }
+  if (next > balance) {
+    return emitMatchedClassFeatureVisual({ ...args, featureId: wizard.ward, eventId, lifecycleId: instanceId,
+      persistent: !(balance > 0), facts: { element: balance === null ? "raise" : "recharge" } });
+  }
+  if (next >= balance || (projection && projection.amount === balance - next)) return;
+  return emitMatchedClassFeatureVisual({ ...args, featureId: wizard.ward, eventId, lifecycleId: eventId,
+    targetIds: attackerId && attackerId !== casterId ? [casterId, attackerId] : [casterId],
+    facts: { cue: "hit", fallen: casterId } });
+}
+
 export async function emitMatchedVisualEndsFromMutation(
   mutation,
   { sceneEpoch = null, history = null, undo = false } = {},
@@ -1556,6 +1597,11 @@ export async function emitMatchedVisualEndsFromMutation(
     // The attack and the monster consoles write it in their History; an area spell emits its own (spellAreaResolutionExecutor.js).
     const roller = history?.causality?.actor;
     showDamageReactions(emitMatchedClassFeatureVisual, history?.damageReactions, roller?.tokenId || roller?.id, mutation.commandId, sceneEpoch);
+    for (const change of changes) {
+      if (change.wizardWard) {
+        await showWizardWard(change, mutation.commandId, roller?.tokenId || roller?.id, sceneEpoch);
+      }
+    }
   }
   if (!changes.length) return { sent: 0 };
   const ends = new Map();
@@ -1670,6 +1716,18 @@ export async function emitMatchedVisualEndsFromMutation(
       const featureId = String(feature?.featureId || "").trim();
       if (!lifecycleId || !featureId || directionFor(featureId)?.shapes) continue;
       const afterFeature = afterFeatures.find((entry) => sameInstance(feature, entry));
+      if (featureId === wizard.mind) {
+        if (afterFeature || mutation.duplicate) continue;
+        const patch = change.externalMetadata?.find(p => p.metadataKey === FEATURE_STAYS_META_KEY);
+        const stay = patch?.before?.value?.find(s => s.featureId === wizard.mind && !s.closed &&
+          (!s.parentId || s.parentId === lifecycleId));
+        if (stay) {
+          await emitMatchedClassFeatureVisualEnd({ featureId, casterId: itemId, targetIds: [],
+            eventId: `${mutation.commandId}:book-end:${stay.instanceId}`, lifecycleId: stay.instanceId, sceneEpoch,
+            preview: { start: stay.point, destination: stay.point, type: "circle" } });
+        }
+        continue;
+      }
       if (afterFeature) {
         const targets = removedTargetIds(feature?.targetIds, afterFeature?.targetIds);
         if (!targets.length) continue;
@@ -1800,6 +1858,7 @@ export async function rehydratePersistentVisuals() {
     if (!isCurrentSceneEpoch(sceneEpoch)) return { rendered: 0, reason: "stale-scene-epoch" };
     const liveLocalItems = localItems.filter((item) => !fadingOutLocalIds.has(item?.id));
     const shownLifecycles = new Set(liveLocalItems
+      .filter(item => item.metadata[LOCAL_META]?.mode !== "end")
       .map((item) => String(item?.metadata?.[LOCAL_META]?.lifecycleId || "").trim())
       .filter(Boolean));
     const lifecycles = activeMatchedVisualLifecycles(items, {

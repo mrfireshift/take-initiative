@@ -194,8 +194,8 @@ export function extractUndoVisualReconciliation(mutation, {
         addEntry(restored, { lifecycleId: afterId, casterId: id, partial: false });
       }
     } else if (key === FEATURE_STAYS_META_KEY) {
-      const beforeStays = listValue(beforeVal);
-      const afterStays = listValue(afterVal);
+      const beforeStays = listValue(beforeVal).filter(s => !s.closed);
+      const afterStays = listValue(afterVal).filter(s => !s.closed);
       const beforeIds = new Set(beforeStays.map((s) => text(s?.instanceId)).filter(Boolean));
       const afterIds = new Set(afterStays.map((s) => text(s?.instanceId)).filter(Boolean));
       for (const stay of beforeStays) {

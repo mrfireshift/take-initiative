@@ -9,6 +9,9 @@ import { isSecretFeature } from "./secretFeatureCore.js";
 import { featureLoopFacts, isSilentFeatureChoice, lapsedFeatureVisual } from "./featureScores.js";
 import { heldSpells } from "./elementScores.js";
 import { CLASS_FEATURE_STATE_FIELD, classFeatureRemainingRounds } from "./classFeatureCore.js";
+import { wizard } from "./wizardScores.js";
+import { FEATURE_STAYS_META_KEY, WIZARD_WARD_META_KEY, visibleWard } from "./wizardVisualState.js";
+export { FEATURE_STAYS_META_KEY, WIZARD_WARD_META_KEY };
 
 const META_KEY = `${ID}/meta`;
 const SPELLS_KEY = `${ID}/spells`;
@@ -24,11 +27,9 @@ export const FEATURE_PLACE_META_KEY = `${ID}/featurePlace`;
 // On the character: a ward its clips keep on a creature, with nothing in the game behind it (Bastion of Law): { instanceId,
 // featureId, targetId }.
 // A multiclass wizard may have both a Bastion of Law and an Arcane Ward.
-export const WIZARD_WARD_META_KEY = `${ID}/wizardWardVisual`;
 export const FEATURE_KEPT_META_KEY = `${ID}/featureKept`;
 // On the character: what its clips keep at points of the map (Spirit Totem, the Cauterizing Flames): [{ instanceId, featureId,
 // point, element, parentId }]. With a parentId it means nothing once that use of the feature has ended.
-export const FEATURE_STAYS_META_KEY = `${ID}/featureStays`;
 // On the character: the use whose blow has landed (Planar Warrior). Its loops are gone; the game ends it with the turn.
 export const FEATURE_SPENT_META_KEY = `${ID}/featureSpent`;
 export const featureCopyIds = (items, instanceId) => (Array.isArray(items) ? items : [])
@@ -50,7 +51,16 @@ export function activeFeatureStays(item) {
   const meta = item?.metadata?.[META_KEY] || {};
   const uses = new Set([...(meta[CLASS_FEATURE_STATE_FIELD]?.instances || []).map((entry) => text(entry?.instanceId)),
     ...(meta.conditions?.instances || []).filter((entry) => entry?.active !== false).map((entry) => text(entry?.parentEffectId))]);
-  const live=featureStays(item).filter((stay) => !stay.parentId || uses.has(text(stay.parentId)));
+  const live=featureStays(item).filter((stay) => {
+    if (stay.featureId === wizard.mind) {
+      if (stay.closed) return false;
+      // The public placement is sufficient on a VTT client without the character's sheet.
+      if (!meta[CLASS_FEATURE_STATE_FIELD]) return !!stay.parentId;
+      return meta[CLASS_FEATURE_STATE_FIELD].instances?.some(i => i.featureId === wizard.mind &&
+        (!stay.parentId || stay.parentId === i.instanceId));
+    }
+    return !stay.parentId || uses.has(text(stay.parentId));
+  });
   if (Array.isArray(meta.wildfireFlames)) live.push(...meta.wildfireFlames.filter(s=>
     s?.remaining>0 && text(s.instanceId) && finitePoint(s.point)));
   // A moved totem follows the condition, including on Undo and on another player's screen.
@@ -212,7 +222,7 @@ export function activeMatchedVisualLifecycles(items = [], {
     for (const instance of features) {
       const lifecycleId = text(instance?.instanceId);
       const featureId = text(instance?.featureId);
-      if (!lifecycleId || !isFeatureVisual(featureId) || isSilentFeatureChoice(featureId, instance.choiceId)) continue;
+      if (!lifecycleId || featureId === wizard.mind || !isFeatureVisual(featureId) || isSilentFeatureChoice(featureId, instance.choiceId)) continue;
       if (item.metadata?.[FEATURE_SPENT_META_KEY] === lifecycleId) continue;
       // endsWith: gone with its temporary hit points.
       if (lapsedFeatureVisual(featureId, meta)) continue;
@@ -233,7 +243,7 @@ export function activeMatchedVisualLifecycles(items = [], {
       map.get(text(stay.instanceId)).preview = { start, destination: start, type: "circle" };
     }
     for (const key of [FEATURE_KEPT_META_KEY, WIZARD_WARD_META_KEY]) {
-      const kept = item.metadata?.[key];
+      const kept = key === WIZARD_WARD_META_KEY ? visibleWard(item) : item.metadata?.[key];
       if (text(kept?.instanceId) && text(kept.targetId) && isFeatureVisual(text(kept.featureId))) {
         lifecycleEntry(map, text(kept.instanceId), { featureId: text(kept.featureId), casterId: itemId, targetIds: [text(kept.targetId)] });
       }
