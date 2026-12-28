@@ -32,8 +32,9 @@ test("contract 1.55: the darkness and the clouds that spread say from where, in 
   assert.deepEqual(at("incendiary-cloud", { x: 100, y: 0 }), [{ kind: "obscure", grade: "heavy", animated: true, spread: [300, 300] }]);
 });
 
-test("contract 1.56: only Incendiary Cloud, of the clouds, is shown by its animation", () => {
-  assert.deepEqual(Object.keys(ZONE_EFFECTS_BY_SPELL).filter((spellId) => ZONE_EFFECTS_BY_SPELL[spellId].some((effect) => effect.animated)), ["incendiary-cloud"]);
+test("contract 1.56: incendiary cloud and the sand wall retain obscuration under their animation", () => {
+  assert.deepEqual(zoneEffectsOf(zone("sand", "xanathar-muro-di-sabbia")), [{ kind: "obscure", grade: "heavy", animated: true }]);
+  assert.deepEqual(Object.keys(ZONE_EFFECTS_BY_SPELL).filter((spellId) => ZONE_EFFECTS_BY_SPELL[spellId].some((effect) => effect.animated)), ["incendiary-cloud","xanathar-muro-di-sabbia"]);
   assert.deepEqual(["incendiary-cloud", "fog-cloud", "darkness", "nope"].map(shownByAnimation), [true, false, false, false]);
 });
 

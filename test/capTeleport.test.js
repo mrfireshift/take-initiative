@@ -49,7 +49,10 @@ mock.module("../src/effectsMutations.js", {
   exports: {
     runEffectsMutation: async (operations, options) => {
       mutationCalls.push({ operations, options });
-      return { status: "applied", committed: true, changedIds: ["caster"], historyEntryId: "history-1", undoAvailable: true };
+      return { status: "applied",
+        sideEffectChanges: (options.sideEffects || []).filter(effect => effect.type === "token:teleport").map(effect => ({
+          type: effect.type, id: effect.targetId, beforePosition: items.get(effect.targetId).position, afterPosition: effect.position,
+        })), committed: true, changedIds: ["caster"], historyEntryId: "history-1", undoAvailable: true };
     },
     requireAppliedEffectsMutation: (result) => result,
     tickRoundEffects: async () => ({ status: "applied", changedIds: [] }),
@@ -59,7 +62,11 @@ mock.module("../src/effectsMutations.js", {
 
 mock.module("../src/embersMatchedVisualRenderer.js", {
   exports: {
-    emitMatchedSpellVisual: async (context) => { visualCalls.push(context); },
+    emitMatchedSpellVisual: async (context) => {
+      // A turn prompt can close as soon as the executor resolves.
+      await new Promise(resolve => setImmediate(resolve));
+      visualCalls.push(context);
+    },
     emitMatchedSpellVisualEnd: async () => {},
     emitMatchedClassFeatureVisual: async () => {},
     emitMatchedVisualEndsFromMutation: async () => {},
@@ -181,6 +188,7 @@ test("One History entry with the move only: the token vanishes in the mist and a
     spellId: FAR_STEP,
     targetId: "caster",
     position: { x: 900, y: 300 },
+    pace: { move: 550 },
     operationId: "far-step-cmd",
   }], "animated on the command's clock, like the cast");
   assert.equal(options.history.label, "Passo Remoto · teletrasporto");
@@ -188,6 +196,8 @@ test("One History entry with the move only: the token vanishes in the mist and a
   assert.deepEqual(options.history.payload.causality.action, { id: "far-step-teleport", label: "Teletrasportati di nuovo" });
   assert.equal(visualCalls.length, 1);
   assert.equal(visualCalls[0].spellId, FAR_STEP);
+  assert.equal(visualCalls[0].facts.moved, true);
+  assert.equal(visualCalls[0].persistent, false);
   assert.deepEqual(visualCalls[0].preview.origin, { x: 100, y: 100 }, "the mist leaves from where the caster stands");
   assert.deepEqual(visualCalls[0].preview.destination, { x: 900, y: 300 });
 });

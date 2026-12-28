@@ -132,3 +132,31 @@ test("DR6e · una scelta scaduta o estranea all’aura ferma tutto prima della s
     assert.equal(result.errors[0].code,"unicorn-healing");
   }
 });
+
+test("DR6e · gli accenti del Calice e dell’Unicorno seguono la cura effettiva",async()=>{
+  const {sendClassHealing}=await import("../src/classHealingVisuals.js");
+  const {UNICORN_SPIRIT,STARRY}=await import("../src/druidOptions.js");
+  const {directionFor}=await import("../src/spellDirection.js");
+  const {buildMatchedVisualEvent}=await import("../src/embersMatchedVisualCore.js");
+  const at=(id,x)=>({id,center:{x,y:75},diameter:150});
+  for (const [spell,primary] of [["healing-word",22],["cure-wounds",20],["mass-cure-wounds",21],["mass-healing-word",22]]) {
+    for (const [featureId,gap,ids] of [[STARRY+"-calice",16,["ally"]],[UNICORN_SPIRIT,18,["ally","second"]]]) {
+      for (const startAt of [22222,undefined]) {
+        const events=[];
+        let start;
+        const pending=new Promise(resolve=>{start=resolve;});
+        const cue={featureId,casterId:"caster",targetIds:ids,eventId:"heal",persistent:false};
+        sendClassHealing(async e=>events.push(e),[cue],pending,directionFor(spell));
+        assert.equal(events.length,0);
+        start({sent:true,startAt});await pending;
+        assert.equal(events.length,1);
+        assert.equal(events[0].facts.healingStart,startAt);
+        const {layers}=buildMatchedVisualEvent({spellId:featureId,casterId:"caster",caster:at("caster",75),
+          targets:ids.map((id,i)=>at(id,225+i*150)),targetIds:ids,eventId:"heal",lifecycleId:"heal",
+          sceneDpi:150,gridScale:{multiplier:1.5,unit:"m"},facts:events[0].facts});
+        assert.deepEqual(layers.map(l=>[l.targetId,Math.round(l.delay*.03)+16]),
+          ids.map((id,i)=>[id,primary+gap+6*i]));
+      }
+    }
+  }
+});

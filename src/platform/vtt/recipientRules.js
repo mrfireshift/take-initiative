@@ -42,6 +42,8 @@ const TOKEN_META_REDUCED = Object.freeze({
   // The tracker, the order and the map need these for every visible creature.
   keep: Object.freeze([
     "inInitiative", "initiative", "initTouched", "attitude", "epic", "assignedPlayer", "elevation", "climbing",
+    // Visual residue, scoped to an otherwise visible source, with no combat data.
+    "vfxGround",
     "tableSide", "sharedHpSourceId", "sharedHpTrackerVisibility", "sharedHpExcludeFromInitiative",
   ]),
   // Kept, cut down by a room option, as optionsProjection.js does in the browser.
@@ -93,6 +95,9 @@ export const ITEM_KEYS = Object.freeze({
   [`${ID}/customAura`]: Object.freeze({ read: "all", write: "gm" }),
   [`${ID}/spellBoardToken`]: Object.freeze({ read: "all", write: "gm" }),
   [`${ID}/embersZoneVisual`]: Object.freeze({ read: "all", write: "gm" }),
+  [`${ID}/dancingLightsVisual`]: Object.freeze({ read: "all", write: "gm" }),
+  [`${ID}/lightVisual`]: Object.freeze({ read: "all", write: "gm" }),
+  [`${ID}/arcaneGateVisual`]: Object.freeze({ read: "all", write: "gm" }),
   // The boss's marks, once drawn on the map.
   [`${ID}/bossSeam`]: Object.freeze({ read: "all", write: "gm" }),
   [`${ID}/bossCollapse`]: Object.freeze({ read: "all", write: "gm" }),

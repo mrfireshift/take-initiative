@@ -26,7 +26,7 @@ test("the colour comes from the clip's name; darkness, fog, webs and blades cast
 
 test("every clip of the matched visuals: a light of a known colour, or none on purpose", () => {
   const lit = matchedVisualAssetUrls().filter((url) => clipLightColour(url));
-  assert.equal(lit.length, 35); // Remote clips left after the local families, the elements, fire and Eldritch Blast among them.
+  assert.equal(lit.length, 0); // No remaining remote blueprints.
   for (const url of lit) assert.match(clipLightColour(url), /^#[0-9a-f]{6}$/);
 });
 

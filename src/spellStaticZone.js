@@ -71,6 +71,7 @@ import { planCarriageFollow } from "./zoneCarriageCore.js";
 import { runStaticSpellZoneRemovalTransaction } from "./staticSpellZoneRemovalCore.js";
 import { subscribeSceneItemChanges } from "./sceneItemEvents.js";
 import { currentSceneEpoch, isCurrentSceneEpoch } from "./sceneEpoch.js";
+import { waveQueue } from "./cataloguePartialEvents.js";
 import { currentInitiativeTurnKey } from "./turnBoundaryCore.js";
 import { itemHasEffectiveMovementMode } from "./movementProfileItemCore.js";
 import {
@@ -136,6 +137,7 @@ function spellZoneLifecycleEffectIds() {
     .filter(Boolean))];
 }
 
+const newFloodTurns = waveQueue();
 let mounted = false;
 let running = false;
 let requested = false;
@@ -2257,6 +2259,12 @@ async function reconcileStaticSpellZones(
     );
   }
   if (!isCurrentSceneEpoch(sceneEpoch)) return;
+  // Only fresh source-turn activations after the runtime write. Informational
+  // notices do not pass through the normal saving-throw reminder executor.
+  const waves = newFloodTurns(newTriggerActivations,sceneEpoch);
+  if (waves.length) void import("./embersMatchedVisualRenderer.js")
+    .then(({ emitMatchedSpellVisual }) => Promise.all(waves.map(event => emitMatchedSpellVisual({ ...event, sceneEpoch }))))
+    .catch(error => console.warn("[spell-static-zone] flood", error));
   const rearmedActivationIdsForDelivery = [...new Set(
     rearmedTriggerNotices.map((notice) => String(notice?.activationId || "").trim())
       .filter(Boolean),

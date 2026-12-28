@@ -66,7 +66,7 @@ export async function useRedirect(candidate,api) {
   const target=targets.find(i=>i.id===redirectId);
   if (tide && (!available || !target)) return {ok:false,message:"Controlla ostilità, reazione e portata dell’attaccante."};
   if (!available || !target) return {ok:false,message:misdirect?"Verifica copertura, distanza entro 1,5 m e reazione.":cloud?"Controlla le due distanze di 9 m, reazione e usi della runa.":"Controlla distanza, reazione e ki disponibili."};
-  return useReactionFeature({sourceId:reactorId,featureId,visualTargetIds:cloud?[attackerId,from,redirectId]:[redirectId]});
+  return useReactionFeature({sourceId:reactorId,featureId,visualTargetIds:cloud?[attackerId,from,redirectId]:candidate.reactionId==="redirect-attack"?[attackerId,redirectId]:[redirectId]});
 }
 
 export async function useReactionFeature({ sourceId = "", featureId = "", expectedTurn, stormChoice = "", stormSave = "", wrath, protectedId, violentSave, violentDamage, tailRoll, tailTotal, glory, runtime = null, monster = false, label = "", visualTargetIds = null } = {}) {

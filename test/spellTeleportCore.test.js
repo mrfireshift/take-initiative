@@ -471,13 +471,14 @@ test("calcola il centro esatto della casella di destinazione anziché lo spigolo
   assert.deepEqual(destination, { x: 75, y: 75 });
 });
 
-test("il layer plan di Passo Velato posiziona mistyStepOut sull'origine e mistyStepIn sulla destinazione", async () => {
+test("Passo Velato colloca le due nebbie locali sul salto confermato", async () => {
   const { buildMatchedVisualEvent } = await import("../src/embersMatchedVisualCore.js");
   const event = buildMatchedVisualEvent({
     spellId: "misty-step",
     eventId: "evt-1",
     casterId: "caster-1",
     caster: { center: { x: 75, y: 75 }, diameter: 150 },
+    facts: { moved: true },
     preview: {
       destination: { x: 375, y: 375 },
       origin: { x: 75, y: 75 },
@@ -491,15 +492,15 @@ test("il layer plan di Passo Velato posiziona mistyStepOut sull'origine e mistyS
   assert.ok(event);
   assert.equal(event.layers.length, 2);
 
-  const outLayer = event.layers.find((l) => l.effectId === "mistyStepOut");
+  const outLayer = event.layers.find((l) => l.effect.asset === "/vfx/s-spatial-veil-B.webm");
   assert.ok(outLayer);
   assert.deepEqual(outLayer.center, { x: 75, y: 75 });
-  assert.equal(outLayer.delay, 0);
+  assert.equal(outLayer.delay, 1000 / 30);
   assert.equal(outLayer.oneShot, true);
 
-  const inLayer = event.layers.find((l) => l.effectId === "mistyStepIn");
+  const inLayer = event.layers.find((l) => l.effect.asset === "/vfx/s-spatial-coalesce-B.webm");
   assert.ok(inLayer);
   assert.deepEqual(inLayer.center, { x: 375, y: 375 });
-  assert.equal(inLayer.delay, 1500);
+  assert.equal(inLayer.delay, 400);
   assert.equal(inLayer.oneShot, true);
 });

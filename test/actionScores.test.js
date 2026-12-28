@@ -63,6 +63,7 @@ test("terrain survives saves, restraint and charm follow failed saves only", () 
   const facts = { outcomes: { one: "passed", two: "failed" } };
   const layers = cast("entangle", facts);
   assert.deepEqual(layers.map(l => l.targetId), [undefined,undefined,"two","two"]);
+  assert.deepEqual(layers.slice(0,2).map(l=>l.layer),["DRAWING","DRAWING"]);
   assert.equal(layers[1].delay,1400);
   assert.equal(layers[3].delay,37000/30);
   assert.deepEqual(cast("charm-person",facts).map(l => l.targetId),["two"]);

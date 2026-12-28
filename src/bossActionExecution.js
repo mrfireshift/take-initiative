@@ -1,5 +1,6 @@
 import { announceImpacts } from "./consoleImpacts.js";
 import { struckTargets } from "./consoleImpactCore.js";
+import { invulnerableHit } from "./catalogueGesturesFacts.js";
 import { agathysVisual, fireShieldVisual, retributionVisual } from "./partySecondary.js";
 import OBR, { buildImage } from "@owlbear-rodeo/sdk";
 import { committedHpFor, sharedHpCommittedUpdates } from "./sharedHpViewCore.js";
@@ -472,7 +473,8 @@ export function createBossActionRuntime({
             .catch(error=>console.warn("[boss] feature visual:",error?.message || error));
           const recoil=agathysVisual(scope.item.id,struck,plan.causality.attack.mode,row.outcome,actionInstanceId);
           const lash=fireShieldVisual(scope.item.id,struck,plan.causality.attack.mode,row.outcome,actionInstanceId);
-          for(const answer of [recoil,lash].filter(Boolean)) void Promise.resolve().then(()=>emitSpell({...answer,sceneEpoch:scope.epoch}))
+          const absorbed=invulnerableHit(scope.item.id,struck,row,actionInstanceId);
+          for(const answer of [recoil,lash,absorbed].filter(Boolean)) void Promise.resolve().then(()=>emitSpell({...answer,sceneEpoch:scope.epoch}))
             .catch(error=>console.warn("[boss] spell visual:",error?.message || error));
         }
         for(const row of damaged) {

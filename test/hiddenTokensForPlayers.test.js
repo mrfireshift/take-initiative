@@ -141,7 +141,7 @@ test("L16 (OP-02): le animazioni con un caster o un bersaglio nascosto restano s
   assert.match(read("../src/embersMatchedVisualRenderer.js"),
     /broadcastDestinationForTokens\(\[casterId, .*visualAnchors\(event\)\], publicToken\);\s+await OBR\.broadcast\.sendMessage\(\s+EMBERS_MATCHED_VISUAL_CHANNEL,\s+event,\s+\{ destination \},/);
   assert.match(read("../src/fireballVisualRenderer.js"),
-    /broadcastDestinationForTokens\(casterId\);\n\s+await OBR\.broadcast\.sendMessage\(\n\s+FIREBALL_VISUAL_CHANNEL,\n\s+visualEvent,\n\s+\{ destination \},/);
+    /broadcastDestinationForTokens\(\[casterId, .*visualEvent\.targetIds.*\], publicToken\);[\s\S]+?await OBR\.broadcast\.sendMessage\(\n\s+FIREBALL_VISUAL_CHANNEL,\n\s+visualEvent,\n\s+\{ destination \},/);
 });
 
 test("L16 (OP-02): la vista di un giocatore non segue un token nascosto", () => {

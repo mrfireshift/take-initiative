@@ -1,4 +1,4 @@
-// Stunning Strike's own clips: the Monk's fist, the wave it raises, the wave held while stunned, and its end.
+// Stunning Strike's own clips: the Monk's open palm, the wave it raises, the wave held while stunned, and its end.
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import test, { mock } from "node:test";
@@ -9,13 +9,15 @@ import { ID } from "../src/constants.js";
 const META_KEY = `${ID}/meta`;
 const FEATURE = "monaco-colpo-stordente";
 const LOCAL = `${ID}/embersMatchedVisual`;
-const LOOP = "f-held-B";
+const LOOP = "f-monk-vertigine-A";
 const CHANNEL = `${ID}/embers-matched-visual`;
 const clone = (value) => (value === undefined ? undefined : structuredClone(value));
 
 globalThis.indexedDB = createVersionedIndexedDB();
 globalThis.IDBKeyRange = versionedKeyRange;
 globalThis.location = { pathname: "/background.html" };
+// In Owlbear il filmato del palmo avanza sul clock locale anche senza orologio VTT.
+globalThis.requestAnimationFrame = callback => setTimeout(() => callback(performance.now()), 16);
 
 const fists = { id: "fists", label: "Colpo senz'armi", kind: "attack", range: "melee", components: [{ type: "bludgeoning", formula: "1d6+3" }] };
 const monk = () => ({
@@ -100,6 +102,7 @@ const { activateClassFeature, deactivateClassFeature } = await import("../src/cl
 const { createPcAttackRuntime } = await import("../src/pcAttackExecution.js");
 test.after(async () => {
   await renderer.unmountEmbersMatchedVisualRenderer();
+  delete globalThis.requestAnimationFrame;
   effects.unmountEffectsMutationCoordinatorService(); historyOwner.unmountHistoryOwner();
 });
 
@@ -113,17 +116,18 @@ const until = async (ready, label = "") => { for (let i = 0; i < 400 && !ready()
 const meta = (id) => scene.items.find((item) => item.id === id).metadata[META_KEY];
 const shown = (effectId) => local.items.map((item) => item.metadata[LOCAL]).filter((data) => data.effectId === effectId);
 
-test("the fist lands as the wave bursts, then the wave is held, on the approved timing", () => {
+test("the open palm lands as the wave bursts, then the wave is held, on the approved timing", () => {
   const { layers } = build(at("monk", 75), at("ogre", 225));
-  assert.deepEqual(ids({ layers }), ["f-fist-B", "f-wave-B", LOOP]);
+  assert.deepEqual(ids({ layers }), ["f-monk-palmo-dolore-A-stun", "f-monk-capogiro-A", LOOP]);
   const [fist, wave, held] = layers;
   assert.equal(Math.round(fist.delay + fist.effect.accentMs), Math.round(wave.delay + wave.effect.accentMs), "one impact");
-  assert.equal(Math.round(wave.delay + wave.effect.accentMs), 433);
-  assert.equal(Math.round(held.delay), 967);
+  assert.equal(Math.round(wave.delay + wave.effect.accentMs), 600);
+  assert.equal(Math.round(held.delay), 1133);
   assert.equal(Math.round(held.effect.fadeInMs), 333);
   assert.deepEqual(layers.map((layer) => layer.persistent), [false, false, true]);
-  assert.ok(layers.every((layer) => layer.attachedTo === "target" && layer.targetId === "ogre"));
-  assert.ok(fist.z > 0, "the fist stays over the wave");
+  assert.equal(fist.flight.monk, "palm");
+  assert.ok(layers.slice(1).every((layer) => layer.attachedTo === "target" && layer.targetId === "ogre"));
+  assert.ok(fist.z > 0, "the open palm stays over the wave");
   for (const layer of [...layers, ...build(at("monk", 75), at("ogre", 225), "end").layers]) {
     const { url } = matchedVisualLayerPlan(layer, 150);
     assert.ok(url.startsWith("/vfx/f-") && existsSync(new URL(`../public${url}`, import.meta.url)), url);
@@ -132,7 +136,7 @@ test("the fist lands as the wave bursts, then the wave is held, on the approved 
   assert.equal(isMatchedSpellVisualSpell(FEATURE), false, "a class feature is not a spell");
 });
 
-test("the fist comes from the Monk in every direction and is never upside down; the wave never turns", () => {
+test("the open palm comes from the Monk in every direction and is never upside down; the wave never turns", () => {
   for (const [dx, dy] of [[150, 0], [150, 150], [0, 150], [-150, 150], [-150, 0], [-150, -150], [0, -150], [150, -150]]) {
     const [fist, wave] = build(at("monk", 0, 0), at("ogre", dx, dy)).layers;
     const turn = fist.rotation * Math.PI / 180, side = fist.mirror ? -1 : 1;
@@ -140,7 +144,7 @@ test("the fist comes from the Monk in every direction and is never upside down; 
     assert.ok(Math.hypot(side * Math.cos(turn) - dx / Math.hypot(dx, dy), side * Math.sin(turn) - dy / Math.hypot(dx, dy)) < 1e-9, `${dx},${dy}`);
     assert.ok(Math.cos(turn) > -1e-9, "thumb up");
     assert.equal(wave.rotation || 0, 0);
-    assert.ok(!wave.mirror);
+    assert.equal(wave.mirror, dx < 0);
   }
 });
 
@@ -172,7 +176,7 @@ test("the console shows the stun only after a failed save; its end plays the las
   await strike("monk", "failed");
   await until(() => events.length === 1);
   const [instance] = meta("monk").classFeatureState.instances;
-  assert.deepEqual([events[0].mode, ids(events[0]), events[0].targetIds], ["start", ["f-fist-B", "f-wave-B", LOOP], ["ogre"]]);
+  assert.deepEqual([events[0].mode, ids(events[0]), events[0].targetIds], ["start", ["f-monk-palmo-dolore-A-stun", "f-monk-capogiro-A", LOOP], ["ogre"]]);
   assert.equal(events[0].lifecycleId, instance.instanceId, "the loop lasts with the active stun");
   await until(() => shown(LOOP).length === 1, "held wave");
 

@@ -1,11 +1,13 @@
 // Placement for the approved party catalog. The caller supplies committed outcomes,
 // not a simulation of saves, damage or spell duration. Coordinates are scene pixels.
+import { monkLayer } from "./monkMotion.js";
 import { missileLayers } from "./flight.js";
 import { movingClip, contactPose } from "./rogueFlight.js";
 import { encounterLayers } from "./encounterLayers.js";
 import { wizardLayers } from "./wizardMotion.js";
 import { whirlDelay } from "./featureScores.js";
 import { elementLayers } from "./elementLayers.js";
+import { catalogueLayers } from "./catalogueLayers.js";
 import { giftEntry } from "./classCatalogueFacts.js";
 import { frenzy, vigilant } from "./classCatalogueScores.js";
 export const secondaryCues = new Set(["parry", "kindle", "eat", "spend", "reveal", "pulse", "miss", "move", "flare", "roll", "avert", "clean", "deaf", "stifle", "thorn", "truce", "dispel", "fire", "shock", "ice", "acid", "peal", "stored", "hit", "darkHit", "turn", "damage", "restrain", "release", "consumed", "gift", "mend", "burn", "spores"]);
@@ -67,6 +69,7 @@ function accepts(when, facts, id, choice) {
 
 export function partyLayers({ score, effects, mode, source, diameter, casterId, targets, dpi, gridScale,
   preview, placement, choice, facts, zoneId }) {
+  if (score.catalogue) return catalogueLayers({ score, effects, mode, source, diameter, casterId, targets, dpi, gridScale, preview, placement, choice, facts, zoneId });
   if (score.encounter) return encounterLayers({ score, effects, mode, source, diameter, casterId, targets, dpi, gridScale, placement, choice, facts, zoneId });
   if (score.elemental) return elementLayers({ score, effects, mode, source, diameter, casterId, targets, dpi, gridScale, preview, placement, choice, facts, zoneId });
   if (score.appliedFlight && !facts.flight) return [];
@@ -148,7 +151,7 @@ export function partyLayers({ score, effects, mode, source, diameter, casterId, 
     if (facts.returnAt) {
       if (anchor !== "dest" || !valid(facts.returnAt)) continue;
       layers.push({ effectId: p.id, effect, delay: 0, persistent: false, layer: "ATTACHMENT", scale: 1,
-        kind: "circle", center: facts.returnAt, radius: diameter / 2, anchor: "area", attachedTo: "" });
+        kind: "circle", center: facts.returnAt, radius: diameter / 2, anchor: "area", attachedTo: "", confirmedReturn:true });
       continue;
     }
     if (facts.strike && (anchor === "dest" || (anchor === "origin" && !facts.first))) continue;
@@ -158,6 +161,7 @@ export function partyLayers({ score, effects, mode, source, diameter, casterId, 
     const contact = mode === "start" ? score.postContact || 0 : 0;
     const delay = facts.renewed ? 0 : Math.max(0, opens + contact + (facts.wait || 0) - (facts.strike && !facts.first ? 21 : 0)) * 1000 / 30;
     const common = { effectId: p.id, effect, delay, persistent, layer: p.layer || "ATTACHMENT", scale: 1,
+      ...(p.sync && persistent ? { offsetMs:p.sync*1000/30 } : {}),
       ...(p.follows && persistent ? { offsetMs: p.frames * 1000 / 30 } : {}),
       ...(p.fadeOut ? { fadeOutMs: p.fadeOut * 1000 / 30 } : {}),
       ...(p.z ? { z: p.z } : {}),
@@ -175,6 +179,18 @@ export function partyLayers({ score, effects, mode, source, diameter, casterId, 
       layers.push({ ...common, kind: "circle", center: pos, radius,
         anchor: attach === "caster" ? "caster" : attach === "target" ? "target" : "area",
         attachedTo: attach, ...(id ? { targetId: id } : {}), ...extra });
+    }
+    // Steel Wind Strike is resolved one attack at a time. Drive the finite
+    // steel_stay portrait separately from the shorter flourish. The player
+    // can decide to teleport later, in a distinct command.
+    if (p.clip === "p-flourish-A" && facts.opening && facts.strike && facts.first
+      && targets.some(t => ["hit","critical","miss"].includes(facts.outcomes?.[t.id]))) {
+      circle(origin, diameter / 2, "", "", { portraitOnly:true, portraitFrames:49, oneShot:true });
+    }
+    if (p.monk) {
+      if (accepts(p.when, facts, targets[0]?.id, choice))
+        monkLayer(p, circle, strikePose, { source, targets, diameter, casterId, preview, facts });
+      continue;
     }
     if (p.wizard) {
       if (["raise", "recharge", "save", "break", "heal", "youth"].includes(p.wizard)) {
@@ -239,6 +255,9 @@ export function partyLayers({ score, effects, mode, source, diameter, casterId, 
           delay: score.id === vigilant && persistent && !gift ? 0
             : delay + (index * (p.stagger || 0) + reached + shotTo(p, token) + (p.sweep && valid(source) && valid(token.center) ? whirlDelay(polar(source, token.center)) : 0)) * 1000 / 30,
           ...(anchor === "double" ? { privateCaster: true } : {}),
+          ...(facts.manualPush === token.id && (p.clip === "f-repelling-A"
+            || p.clip === "f-pushing-A" && facts.outcomes?.[token.id] === "failed")
+            ? { manualPush:true } : {}),
           ...(p.aim && valid(start) && valid(end) ? posed(p.aim, start, end) : {}),
           ...(p.mirror === "alternate" && index % 2 ? { mirror: true } : {}),
           ...carried(token.id, token.center),
@@ -287,7 +306,9 @@ export function partyLayers({ score, effects, mode, source, diameter, casterId, 
       if (p.ground && (!facts.fullRemoval || !valid(source) || !(scale > 0))) continue;
       circle(source, radius, p.ground ? "" : "caster", "", { radiusCells: cells * 2 });
     } else if (/^z\d/.test(anchor)) {
-      if (["entangle", "grease", "fog-cloud"].includes(score.id) && !valid(placement)) continue;
+      // A static area cannot jump to the first actor when a command omits its placement.
+      if (!valid(placement) && (score.pointOnly || persistent || mode === "end"
+          || ["entangle", "grease", "fog-cloud"].includes(score.id))) continue;
       const cells = Number(anchor.slice(1));
       const square = ["square", "rectangle"].includes(preview?.type) && preview?.start;
       const half = square && preview.end ? Math.max(Math.abs(preview.end.x - preview.start.x), Math.abs(preview.end.y - preview.start.y)) / 2 : preview?.radius;
@@ -296,6 +317,31 @@ export function partyLayers({ score, effects, mode, source, diameter, casterId, 
     } else if (anchor === "cube") {
       if (valid(origin) && valid(aim)) circle(aim, cell / 2, "", "", strikePose(origin, aim));
     } else if (anchor === "origin" || anchor === "dest") {
+      if (score.id === "dimension-door" && (facts.blocked || facts.travellers)) {
+        // spatial-family/017, door and door_block. One shared threshold centred
+        // between the travellers. A blocked door has no arrival and one recoil
+        // per actual traveller. A rejection never moves a portrait.
+        const pair = (a,b) => ({ x:(a.x+b.x)/2, y:(a.y+b.y)/2 });
+        if (facts.blocked) {
+          if (!valid(origin)) continue;
+          const guest = targets.find(t => t.id === facts.passengerId && t.id !== casterId);
+          const two = valid(guest?.center);
+          if (p.when === "blocked") {
+            for (const actor of [origin, ...(two ? [guest.center] : [])])
+              circle(actor, diameter * .86 / 2, "", "", { delay:14*1000/30 });
+          } else circle(two ? pair(origin,guest.center) : origin, diameter * (two ? 1.27 : 1) / 2,
+            "", "", { delay:3*1000/30, duration:21*1000/30, cut:true, fadeOutMs:5*1000/30 });
+          continue;
+        }
+        const trip = facts.travellers.filter(t => (t.id === casterId || targets.some(a => a.id === t.id))
+          && valid(t.origin) && valid(t.destination));
+        if (trip[0]?.id !== casterId) continue;
+        const field = anchor === "origin" ? "origin" : "destination";
+        const at = trip.length === 2 ? pair(trip[0][field],trip[1][field]) : trip[0][field];
+        circle(at, diameter * (trip.length === 2 ? 1.34 : 1) / 2, "", "",
+          anchor === "origin" ? { travellers:trip } : {});
+        continue;
+      }
       const arrival = score.id === "xanathar-colpo-del-vento-dacciaio" ? preview?.destination || source : aim;
       if (p.who === "from") {
         // Whoever goes along keeps its place beside the caster.
@@ -307,6 +353,7 @@ export function partyLayers({ score, effects, mode, source, diameter, casterId, 
       // fixed: as wide as the rule says, not as the token.
       circle(anchor === "origin" ? origin : arrival, p.fixed ? cell / 2 : (diameter / 2) * (score.id === "dimension-door" && targets.length > 1 ? 1.34 : 1), "", "",
         { delay: p.clip === "p-return-A" ? Math.max(32, 26 + targets.length * 11) * 1000 / 30 : delay,
+          ...(p.clip === "f-wildfire-rises-A" && facts.spiritId ? {targetId:facts.spiritId} : {}),
           ...(p.aim && valid(origin) && valid(aim) ? strikePose(origin, aim) : {}) });
     } else if (anchor === "cone") {
       if (origin && aim) circle(point(origin, direction, 3 * cell), cell / 2, "", "", { rotation: direction * 180 / Math.PI });

@@ -991,7 +991,16 @@ test("Hex moves to a new creature with its ability, and one Undo moves it back",
   const { executeSpellActiveAction } = await import("../src/spellApplicationExecutor.js?slot-real-application");
   const group = spellOverviewGroups(sceneState.items).find((entry) => entry.spellId === "phb2014-sortilegio");
   assert.ok(group, "Hex is on the field");
-  await executeSpellActiveAction({ spell: hex, actionId: "hex-move", group, selectedTargetIds: [SECOND_ID], casterName: "Maga" });
+  const events = [];
+  const { EMBERS_MATCHED_VISUAL_CHANNEL } = await import("../src/embersMatchedVisualCore.js");
+  const stop = sdkStub.broadcast.onMessage(EMBERS_MATCHED_VISUAL_CHANNEL, ({data}) => events.push(data));
+  try {
+    await executeSpellActiveAction({ spell: hex, actionId: "hex-move", group, selectedTargetIds: [SECOND_ID], casterName: "Maga" });
+  } finally { stop(); }
+  const moved = events.filter(e => e.mode === "start" && e.targetIds.includes(SECOND_ID));
+  assert.equal(moved.length, 1);
+  assert.equal(moved[0].lifecycleId, group.instanceId);
+  assert.deepEqual(moved[0].layers.map(l => [l.targetId, l.effect.asset]), [[SECOND_ID, "/vfx/s-necrotic-curse-A.webm"]]);
   await convergeDeferredEffectsHistory();
   const meta = (id) => sceneState.items.find((item) => item.id === id).metadata[META_KEY];
   const pills = (id) => (Array.isArray(meta(id).conditions) ? meta(id).conditions : meta(id).conditions?.instances || []).map((entry) => entry.effectId);

@@ -59,8 +59,12 @@ test("M6 · Oscurità del Monaco e del Mago addebitano solo la rispettiva fonte,
   assert.deepEqual(meta("m").initiativeCard.spellbook.spellIds,["darkness"]);
 });
 
-test("M6 · Passo dell’Ombra muove il token, blocca una seconda azione bonus e si consuma al primo tiro in mischia",async()=>{
+test("M6 · Passo dell’Ombra muove il token, blocca una seconda azione bonus e si consuma al primo tiro in mischia",async t=>{
   await scene(6);
+  const films=[];
+  t.after(sdk.broadcast.onMessage("com.thebigpicture.initiative/embers-matched-visual",({data})=>{
+    if (data.spellId===step && data.mode==="start") films.push(data.layers.map(l=>[l.effectId,l.center.x]));
+  }));
   assert.equal(speciesTeleportRuleId(getClassFeatureDefinition(step)),"boss-action-area:teleport:60ft");
   items[0].position={x:0,y:0};
   sdk.scene.grid={getDpi:async()=>100,getScale:async()=>({parsed:{multiplier:5,unit:"ft"}})};
@@ -69,6 +73,8 @@ test("M6 · Passo dell’Ombra muove il token, blocca una seconda azione bonus e
   await move(700);
   for (let i=0; i<80 && items[0].position.x!==700; i++) await new Promise(resolve=>setTimeout(resolve,50));
   assert.equal(items[0].position.x,700);
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.deepEqual(films,[[["f-monk-parte-A",0],["f-monk-arriva-A",700]]]);
   await assert.rejects(move(800),/bonus/);
   assert.equal(meta("m").pcAttackState.monkTurn.bonus,"shadow");
   const advantage=()=>meta("m").conditions?.instances.some(c=>c.effectId===step);

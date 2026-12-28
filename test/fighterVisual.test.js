@@ -141,7 +141,7 @@ const turnOf = (order, round = 1) => { scene.metadata = { ...scene.metadata, [`$
 test("every Fighter feature has its approved clips in the catalog", async () => {
   const { CLASS_FEATURE_BY_ID, getClassFeatureDefinition } = await import("../src/classFeatureCatalog.js");
   const scores = featureDirections.filter((score) => /^(?:guerriero|talento-adepto-marziale)-/.test(score.id));
-  assert.equal(scores.length, 46);
+  assert.equal(scores.length, 48);
   const used = new Set();
   for (const score of scores) {
     assert.ok(CLASS_FEATURE_BY_ID.has(score.on || score.id) || getClassFeatureDefinition(score.id), score.id);
@@ -410,7 +410,11 @@ test("R01 · Tecnica Superiore usa il dado proprio e conserva bersagli ed esiti 
       const [[featureId,targets,facts]]=await strike("master","sword","hit",[move]);
       assert.equal(featureId,id(slug));
       assert.deepEqual(targets,sweeping?["ogre","goblin"]:["ogre"]);
-      assert.deepEqual(facts,sweeping?{from:"ogre"}:{outcomes:{ogre:"failed"}});
+      // With “Sposta a mano” the player has requested no move on the map.
+      // Only a failed Pushing Attack can ask the VTT to animate the portrait.
+      assert.deepEqual(facts,sweeping?{from:"ogre"}:{
+        outcomes:{ogre:"failed"},...(slug==="attacco-con-spinta"?{manualPush:"ogre"}:{})
+      });
       const state=item("master").metadata[META_KEY].classFeatureState;
       assert.equal(state.resources["tecnica-superiore-dado-usi"].current,0);
       assert.equal(state.resources["talento-adepto-marziale-dado-usi"],undefined);

@@ -75,6 +75,7 @@ export function normalizeDamageReactions(reactions) {
     list.push({
       reactionId: entry.id, reactorId, reactorName: text(value?.reactorName, 80) || "Creatura", featureId: text(value?.featureId, 220),
       kind, label: entry.label, types,
+      ...(entry.id==="deflect-missiles" && value.catchMissile===true ? { catchMissile:true } : {}),
       ...(entry===bastionReduction ? {wardSource:text(value.wardSource,220),wardParent:text(value.wardParent,220)} : {}),
       ...(kind === "reduce" || kind === "reduce-roll" ? { amount: damageReactionAmount(value) } : {}),
       ...(Number.isInteger(entry.effect.perSlotLevel) ? { slotLevel: Math.floor(Number(value?.slotLevel)) || null } : {}),
@@ -158,7 +159,7 @@ export function adjustForDamageReactions({ components = [], inputs = {}, factor 
       ...(reaction.wardSource && reaction.wardParent ? {wardSource:reaction.wardSource,wardParent:reaction.wardParent} : {}),
       ...(reaction.reactionId === "spirit-shield" ? { vengeance: false } : {}),
       ...(reaction.reactionId === "deflect-missiles" && taken > 0 && rows.every(c => !Number(adjusted[c.id]))
-        ? { caughtType: rows[0].type } : {}),
+        ? { caughtType: rows[0].type, ...(reaction.catchMissile ? { caught:true } : {}) } : {}),
       text: `${reaction.label} di ${reaction.reactorName}: −${taken}` });
   }
   for (const reaction of list.filter(r=>r.kind==="transfer")) {

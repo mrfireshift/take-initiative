@@ -24,6 +24,7 @@ export const lethargy = "warlock-suppliche-occulte-lancia-della-letargia";
 const maneuvers = [
   ["guerriero-maestro-di-battaglia-manovre-", "master"],
   ["tecnica-superiore-", "technique"],
+  ["talento-adepto-marziale-", "adept"],
 ].flatMap(([prefix, use]) => ["attacco-adescante","colpo-distraente"].map(slug => {
   const taunt = slug === "attacco-adescante";
   const on = { anchor: "t", ...(!taunt ? { aim: "flip" } : {}) };

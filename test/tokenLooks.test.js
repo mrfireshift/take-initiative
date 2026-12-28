@@ -55,7 +55,7 @@ test("VFX-D1: detects invisible look from all invisibility spells, ethereal plan
       id: `feat-${featureId}`, layer: "CHARACTER", metadata: { [META]: {
         classFeatureState: { instances: [{ instanceId: "f1", featureId }] },
       } },
-    }), "invisible", `feature ${featureId} triggers invisible look`);
+    }), featureId.startsWith("monaco-") ? "absent" : "invisible", featureId);
   }
   // One with Shadows reveal cue maps to end transition
   const revealCue = visualTransitionCueFromEvent({

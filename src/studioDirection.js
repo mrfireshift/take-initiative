@@ -4,6 +4,11 @@ import { buildMatchedVisualEvent, matchedVisualLayerPlan } from "./embersMatched
 import { flightPath } from "./flight.js";
 import { spellDirections, directionFor } from "./spellDirection.js";
 import { secondaryCues } from "./partyLayers.js";
+import { gestureSample } from "./catalogueGestures.js";
+import { terrainOptions, terrainRehearsal } from "./catalogueTerrainStudio.js";
+import { barrierExample, barrierOptions } from "./catalogueBarrierStudio.js";
+import { formExample, formOptions } from "./catalogueFormsStudio.js";
+import { outsideOptions, outsideSample } from "./catalogueAmbientStudio.js";
 
 const label = {
   parry: "Parata confermata",
@@ -18,6 +23,28 @@ const label = {
   hold: "Fiamma nella mano", missed: "Attacchi mancati", noHeal: "Nessun PF recuperato",
 };
 function options(s) {
+  if (s.outside) return outsideOptions(s.id);
+  if (s.ambient) return [{ value:"",label:"Luci sugli oggetti selezionati" }, { value:"figure",label:"Forma umanoide" }];
+  if (s.partial) return [{ value:"",label:s.id === "control-water" ? "Inondazione" : "Roccia in fango" },
+    ...(s.id === "control-water" ? [] : [{ value:"mud-to-rock",label:"Fango in roccia" }])];
+  if (s.id === "chill-touch") return [{value:"",label:"Presa"},{value:"missed",label:"Mancato"}];
+  if (s.bell) return s.id === "guiding-bolt"
+    ? [{value:"",label:"Colpo e segno"},{value:"missed",label:"Mancato"}]
+    : [{value:"",label:"TS fallito · campana e teschio"},{value:"saved",label:"TS superato · campana"}];
+  if (s.terrain) return terrainOptions(s.id);
+  const barrier = barrierOptions(s.id);
+  if (barrier) return barrier;
+  if (s.form) return formOptions(s);
+  if (s.summon) {
+    const labels = { whisper: "Sussurri", step: "Passo fatato", touch: "Tocco curativo", contact: "Corpo arroventato", attack: "Colpo a segno" };
+    const actions = [...new Set(s.phases.map(p => p.cue).filter(cue => labels[cue]))];
+    return [
+      ...s.forms.map((f, index) => ({ value: index ? f.id : "", label: f.name })),
+      ...actions.map(value => ({ value, label: labels[value] })),
+      { value: "end", label: "Congedo" },
+      ...(s.forms.some(f => f.id === "demon") ? [{ value: "throes", label: "Spasmi mortali" }] : []),
+    ];
+  }
   const has = flag => s.phases.some(p => p.when === flag);
   const variants = [...new Set(s.phases.map(p => p.when).filter(x => secondaryCues.has(x)))];
   if (has("failed") || has("reduced")) variants.push("saved");
@@ -50,17 +77,50 @@ export function limit(id, slot) {
 export function rehearsal({ id, slot, actors, selected, dpi, mode = "start", option = "" }) {
   const score = directionFor(id);
   if (!actors.length || !score) return null;
+  if (score.terrain) return terrainRehearsal({id,actors,selected,dpi,mode,option});
   const [caster, first] = actors;
+  if (score.partial) {
+    if (!first) return null;
+    return buildMatchedVisualEvent({
+      spellId:id, sceneDpi:dpi, casterId:caster.id, caster, targetIds:[], targets:[], mode, lifecycleId:"studio",
+      zoneId:"studio-zone", placementChoice: id === "control-water" ? "flood" : option || "rock-to-mud",
+      preview:{ type:"square", start: first.center, end: first.center, origin:caster.center, dpi },
+    });
+  }
+  if (barrierOptions(id)) {
+    const subject = score.pointOnly ? first : actors.find(a => selected?.includes(a.id)) || first;
+    return buildMatchedVisualEvent(barrierExample(id, caster, subject, dpi, mode, option));
+  }
+  if (score.summon) {
+    const ids = new Set(selected);
+    const token = actors.find(a => ids.has(a.id) && a.id !== caster.id) || first;
+    if (!token) return null;
+    const departure = mode === "end" || option === "end" || option === "throes";
+    const action = score.phases.find(p => p.cue === option && !["arrival", "departure"].includes(option));
+    const cue = departure ? "departure" : action?.cue || "arrival";
+    const form = option === "throes" ? "demon" : option === "end" ? score.forms.find(f => f.id !== "demon").id
+      : action?.form || score.forms.find(f => f.id === option)?.id || score.forms[0].id;
+    const self = ["step", "whisper"].includes(cue);
+    const idOfSpirit = action && !self ? caster.id : token.id;
+    return buildMatchedVisualEvent({
+      spellId: id, sceneDpi: dpi, casterId: self ? token.id : caster.id, caster: self ? token : caster,
+      targetIds: [token.id], targets: [token], mode: departure ? "end" : "start", lifecycleId: "studio",
+      preview: { start: caster.center, origin: caster.center, end: token.center, type: "circle" },
+      facts: { summon: { id: idOfSpirit, form }, cue, contact: true, moved: true,
+        healed: [token.id], outcomes: { [token.id]: "hit" } },
+    });
+  }
   const extra = secondaryCues.has(option);
   const targetIds = extra && score.selfOnly && first ? [first.id] : [...new Set(selected)].slice(0, limit(id, slot));
   const targets = actors.filter(a => targetIds.includes(a.id));
   const origin = caster.center;
   const aim = (score.selfOnly || score.pointOnly ? first : targets[0])?.center || origin;
-  const start = score.phases.some(p => ["beam","cone"].includes(p.anchor)) ? origin : aim;
+  const start = score.phases.some(p => ["beam","cone","line","link"].includes(p.anchor)) ? origin : aim;
   const outcomes = Object.fromEntries(targetIds.map(t => [t, option === "saved" ? "passed" :
     option === "missed" ? "miss" : score.phases.some(p => p.when === "struck") ? "hit" : "failed"]));
   const facts = {
     ...(score.confirmSpell ? { applied: option === "saved" || option === "missed" ? [] : targetIds } : {}),
+    ...(score.catalogue ? { active: true, moved: true, damaged: option === "saved" ? [] : targetIds, cleared: targetIds } : {}),
     ...(id === "magic-missile" ? { darts: Object.fromEntries(targetIds.map((id, i) =>
       [id, { count: 1 + (i ? 0 : limit("magic-missile", slot) - targetIds.length) }])) } : {}),
     ...(score.encounter ? { hit: true, weaponHit: true, revived: targetIds, cleansed: score.encounter === "lesser" ? targetIds : [],
@@ -69,13 +129,23 @@ export function rehearsal({ id, slot, actors, selected, dpi, mode = "start", opt
     affected: option === "saved" ? [] : targetIds, reduced: option === "saved" ? [] : targetIds,
     outcomes: option === "hold" ? {} : outcomes, blocked: option === "blocked",
     others: actors.filter(a => !targetIds.includes(a.id)).slice(0,3), double: first,
+    ...(["guiding-bolt","chill-touch","phb2014-frusta-di-spine"].includes(id) && option !== "missed" ? {
+      outcomes:Object.fromEntries(targetIds.map(t=>[t,"hit"])),
+      beacons:Object.fromEntries(targetIds.map(t=>[t,"studio"]))
+    } : {}),
+    ...(score.ambient ? { lights:{ shape:option === "figure" ? "figure" : "wisp",
+      slots:targetIds.slice(0,option === "figure" ? 1 : 4).map((id,i)=>({id,i})) } } : {}),
+    ...(score.gesture ? gestureSample(id, targetIds[0] || first?.id) : {}),
+    ...(score.form ? formExample(id, caster.id, targetIds, option) : {}),
+    ...(score.outside ? outsideSample(id,targetIds,option) : {}),
   };
   return buildMatchedVisualEvent({
     spellId: id, sceneDpi: dpi, casterId: caster.id, caster, targetIds, targets, facts,
-    placementChoice: option, mode: option === "end" ? "end" : mode,
-    preview: { start, origin, end: aim, dpi, type: "circle",
+    placementChoice: option, mode: option === "end" || option === "reduce-end" ? "end" : mode,
+    ...(score.catalogue && score.pointOnly ? { zoneId: "studio-zone" } : {}),
+    preview: { start, origin, end: aim, dpi, type: id === "color-spray" ? "cone" : ["xanathar-onda-di-marea","xanathar-muro-di-sabbia","wind-wall","wall-of-force"].includes(id) ? "line" : "circle",
       ...(id === "fog-cloud" ? { radius: 4 * dpi * Math.max(1, slot || 1) } : {}),
-      ...(id === "dimension-door" ? { destination: aim } : {}) },
+      ...(id === "dimension-door" || score.teleport ? { destination: aim } : {}) },
     lifecycleId: "studio",
   });
 }

@@ -1,10 +1,23 @@
 // Rehydration of persistent Embers loops (Bless, Moonbeam…). The loops are OBR local items, so they
 // vanish when the room closes or the scene changes; the spells stay active in the token metadata.
 // Pure planning: which active lifecycles have a loop, and with which anchors and area geometry.
+import { rayPoisoned, sickness } from "./catalogueRay.js";
+import { guiding, chill, restoredBeacons } from "./catalogueBellFacts.js";
+import { heldFrost } from "./catalogueFrostFacts.js";
+import { monkLoops, skipMonkInstance, tranquilityLoops } from "./monkVisualState.js";
+import { permanentGestures, restoredGesture } from "./catalogueGesturesFacts.js";
 import { BASTION } from "./sorcererOptions.js";
 import { cubeStay, spiritStay } from "./druidOptions.js";
 import { ID } from "./constants.js";
+import { DANCING, dancingState } from "./catalogueLights.js";
+import { groundRemains } from "./catalogueGround.js";
+import { restoredBarriers } from "./catalogueBarrierFacts.js";
+import { formChoice } from "./catalogueFormsFacts.js";
+import { terrainLifecycles } from "./catalogueTerrainFacts.js";
+import { silkLifecycles } from "./catalogueSilkFacts.js";
+import { marshLifecycles } from "./catalogueMarshFacts.js";
 import { countercharmEchoes } from "./classCatalogueFacts.js";
+import { directionFor } from "./spellDirection.js";
 import { visualChoice } from "./partySecondary.js";
 import { isSecretFeature } from "./secretFeatureCore.js";
 import { featureLoopFacts, isSilentFeatureChoice, lapsedFeatureVisual } from "./featureScores.js";
@@ -120,7 +133,9 @@ function lifecycleEntry(map, lifecycleId, values) {
   if (values.facts) {
     const prior = entry.facts;
     entry.facts = { ...prior, ...values.facts };
-    for (const key of ["applied","reduced","affected"]) {
+    if (values.facts.beacons) entry.facts.beacons = { ...prior?.beacons, ...values.facts.beacons };
+    if (values.facts.origins) entry.facts.origins = { ...prior?.origins, ...values.facts.origins };
+    for (const key of ["applied","reduced","affected","bound","statue"]) {
       if (prior?.[key] && values.facts[key]) entry.facts[key] = [...new Set([...prior[key],...values.facts[key]])];
     }
   }
@@ -133,13 +148,40 @@ function lifecycleEntry(map, lifecycleId, values) {
   map.set(lifecycleId, entry);
 }
 
+// An ended area can have neither a live root nor a preview on the caster's
+// pill. Use only its own committed removal, including a moved root's offset.
+export function removedZonePreview(entry, mutation, zoneMetaKey) {
+  if (!entry?.lifecycleId || mutation?.status !== "applied" || mutation.committed === false || mutation.duplicate ||
+      !directionFor(entry.spellId)?.phases.some(p => p.phase === "end" && /^z\d/.test(p.anchor))) return null;
+  const removed = (mutation.sideEffectChanges || mutation.commitResult?.sideEffectChanges || [])
+    .filter(c => c.after === null && c.before?.id && c.before.id === c.id).map(c => c.before)
+    .filter(item => {
+      const field = item.metadata?.[zoneMetaKey];
+      return field?.spellId === entry.spellId && field.instanceId === entry.lifecycleId
+        && field.casterId === entry.casterId && (field.role || "root") === "root" && item.visible !== false;
+    });
+  if (removed.length !== 1) return null;
+  return zoneRootVisual(removed, entry.lifecycleId, zoneMetaKey)?.preview || null;
+}
+
+// The direction action changes the live rectangle in place. The cast
+// preview records its first heading only. Read the current root, including
+// after an undo, without writing or broadcasting a second copy of this area.
+function livePreview(item, zone) {
+  const visual = item?.metadata?.[EMBERS_ZONE_VISUAL_KEY];
+  if (zone?.spellId !== "gust-of-wind") return visual;
+  const area = item?.metadata?.[ID + "/aoeArea"];
+  if (area?.type !== "rectangle" || !finitePoint(area.start) || !finitePoint(area.end)) return visual;
+  return zoneVisualMetadata({ preview: area, zonePosition: area.basePosition });
+}
+
 // The root of a spell's zone, with the placement its visual was drawn from as it stands now: { id, preview }, or null.
 export function zoneRootVisual(items, instanceId, zoneMetaKey) {
   const root = (Array.isArray(items) ? items : []).find((item) => {
     const zone = item?.metadata?.[zoneMetaKey];
     return zone && text(zone.role || "root") === "root" && text(zone.instanceId) === text(instanceId);
   });
-  const visual = root?.metadata?.[EMBERS_ZONE_VISUAL_KEY];
+  const visual = livePreview(root, root?.metadata?.[zoneMetaKey]);
   const origin = finitePoint(visual?.zonePosition) || { x: 0, y: 0 }, current = finitePoint(root?.position) || origin;
   return visual?.preview ? { id: root.id, preview: translatedVisualPreview(visual.preview, { x: current.x - origin.x, y: current.y - origin.y }) } : null;
 }
@@ -169,10 +211,22 @@ export function activeHarm(item) {
     c?.id && c.active !== false && c.effectId === "harm-reduction" && c.spellId === "harm");
 }
 
+// Tempesta di vendetta cambia fase a inizio turno del lanciatore.
+// Al rientro nel round di confine, chi lo precede vede ancora la fase prima.
+function stormAge(entry,owner,currentRound,turn) {
+  if (entry.spellId !== "storm-of-vengeance") return 0;
+  const cast=Number(entry.appliedAt?.round) || parseInt(entry.appliedAt?.turnKey,10);
+  const index=Array.isArray(turn?.order) ? turn.order.indexOf(owner) : -1;
+  const before=turn?.round===currentRound && Number.isInteger(turn?.current)
+    && turn.current>=0 && turn.current<index;
+  return Number(currentRound)-cast-(before ? 1 : 0);
+}
+
 export function activeMatchedVisualLifecycles(items = [], {
   isSpellVisual = () => false,
   isFeatureVisual = () => false,
   currentRound = null,
+  turn = null,
   zoneMetaKey = "",
 } = {}) {
   const map = new Map();
@@ -185,6 +239,17 @@ export function activeMatchedVisualLifecycles(items = [], {
       const start = finitePoint(item.position);
       lifecycleEntry(map, piece.instanceId, { spellId: piece.spellId, casterId: piece.casterId, zoneId: itemId,
         preview: { start, end: start, type: "circle" } });
+    }
+    for (const patch of groundRemains(item,currentRound))
+      if (isSpellVisual(patch.spellId)) map.set(patch.lifecycleId,{ ...patch,featureId:"",zoneId:"",targetIds:new Set() });
+    for (const stone of permanentGestures(meta, itemId))
+      if (isSpellVisual(stone.spellId)) lifecycleEntry(map, stone.lifecycleId, stone);
+    for (const spellId of [guiding,chill]) {
+      if (!isSpellVisual(spellId)) continue;
+      for (const mark of restoredBeacons(meta,itemId,spellId)) {
+        lifecycleEntry(map,mark.lifecycleId,mark);
+        if (mark.film) map.get(mark.lifecycleId).film = true;
+      }
     }
     const reduction = activeHarm(item);
     if (reduction && isSpellVisual("harm")) {
@@ -201,11 +266,29 @@ export function activeMatchedVisualLifecycles(items = [], {
       const lifecycleId = text(spell?.instanceId);
       const spellId = text(spell?.spellId);
       if (!lifecycleId || !isSpellVisual(spellId)) continue;
+      if (spellId === "freezing-sphere") {
+        const kept = heldFrost(spell,itemId);
+        if (kept) lifecycleEntry(map,kept.lifecycleId,kept);
+        continue;
+      }
       const ctx = spell.castContext;
       if (spellId === "entangle" && ctx?.staticZoneOwner) continue;
       if (spellId === "produce-flame" && item.metadata[ID + "/flameThrown"] === lifecycleId) continue;
+      const score = directionFor(spellId);
+      if (score?.confirmSpell && spell.active === false) continue;
+      if (spellId === guiding || spellId === chill) continue; // The live condition owns the persistent mark.
+      if (spellId === sickness && !rayPoisoned(meta.conditions, lifecycleId)) continue;
+      if (score?.form && ctx?.phase === "prepare") continue;
       lifecycleEntry(map, lifecycleId, { spellId, casterId: text(spell.casterId) || itemId, targetIds: [itemId],
-        ...(spellId === "phb2014-raggio-di-infermita" ? { facts: { applied: [itemId] } } : {}),
+        ...(score?.confirmSpell || score?.catalogue ? { facts: {
+          applied: [itemId],
+          ...(spellId === "xanathar-prigione-mentale" && finitePoint(ctx?.prisonOrigin)
+            ? { origins: { [itemId]:finitePoint(ctx.prisonOrigin) } } : {}),
+          ...(score.catalogue ? { restoring: true, ...(itemId === spell.casterId ? { active: true } : {}) } : {}),
+          ...(score.gesture ? restoredGesture(spell, meta, itemId) : {}),
+        } } : {}),
+        ...(score?.catalogue && ctx?.choiceValue ? { placementChoice: text(ctx.choiceValue) } : {}),
+        ...(score?.form ? { placementChoice: formChoice(spell, meta.conditions) } : {}),
         ...(["spirit-guardians","tasha-sudario-spirituale","blindness-deafness","bestow-curse","calm-emotions","fire-shield"].includes(spellId) ? { placementChoice: text(visualChoice(item, spell)) } : {}),
         ...(["branding-smite","phb2014-punizione-collerica","phb2014-punizione-incandescente"].includes(spellId)
           && itemId !== spell.casterId && ctx?.phase !== "prepare" ? { facts: { cue: "hit", fear: true } } : {}),
@@ -221,16 +304,23 @@ export function activeMatchedVisualLifecycles(items = [], {
       const lifecycleId = text(entry?.instanceId);
       const spellId = text(entry?.spellId);
       if (!lifecycleId || !isSpellVisual(spellId)) continue;
+      if (spellId === "freezing-sphere") continue;
       // Storm of Vengeance: its wind and snow, from the fifth round of the spell to the tenth.
-      const storm = spellId === "storm-of-vengeance" ? Number(currentRound) - Number(entry.appliedAt?.round) : 0;
+      const storm = stormAge(entry,itemId,currentRound,turn);
       lifecycleEntry(map, lifecycleId, { spellId, casterId: itemId, targetIds: Array.isArray(entry.targets) ? entry.targets : [],
+        ...(directionFor(spellId)?.catalogue ? { facts: { active: true, restoring: true } } : {}),
         ...(storm >= 4 && storm < 10 ? { facts: { cue: "gale" } } : {}) });
+    }
+    if (isSpellVisual("sanctuary")) for (const ward of tranquilityLoops(meta.conditions,itemId))
+      lifecycleEntry(map,ward.lifecycleId,ward);
+    if (item.layer==="CHARACTER") for (const entry of monkLoops(item,currentRound)) {
+      if (isFeatureVisual(entry.featureId)) lifecycleEntry(map,entry.lifecycleId,entry);
     }
     const features = Array.isArray(meta[CLASS_FEATURE_STATE_FIELD]?.instances) ? meta[CLASS_FEATURE_STATE_FIELD].instances : [];
     for (const instance of features) {
       const featureId = text(instance?.featureId);
       const lifecycleId = wizardVisualLifecycle(featureId, text(instance?.instanceId), itemId, instance?.targetIds);
-      if (!lifecycleId || featureId === wizard.mind || !isFeatureVisual(featureId) || isSilentFeatureChoice(featureId, instance.choiceId)) continue;
+      if (!lifecycleId || skipMonkInstance(featureId) || featureId === wizard.mind || !isFeatureVisual(featureId) || isSilentFeatureChoice(featureId, instance.choiceId)) continue;
       if (item.metadata?.[FEATURE_SPENT_META_KEY] === lifecycleId) continue;
       // endsWith: gone with its temporary hit points.
       if (lapsedFeatureVisual(featureId, meta)) continue;
@@ -259,7 +349,7 @@ export function activeMatchedVisualLifecycles(items = [], {
     const zone = zoneMetaKey ? item.metadata?.[zoneMetaKey] : null;
     if (zone && text(zone.role || "root") === "root" && text(zone.instanceId) && isSpellVisual(text(zone.spellId))) {
       if (item.metadata?.[ID + "/spellSource"]?.covered) continue;
-      const visual = item.metadata?.[EMBERS_ZONE_VISUAL_KEY];
+      const visual = livePreview(item, zone);
       const stored = visual?.preview || null;
       const origin = finitePoint(visual?.zonePosition) || { x: 0, y: 0 };
       const current = finitePoint(item.position) || origin;
@@ -284,7 +374,7 @@ export function activeMatchedVisualLifecycles(items = [], {
     for (const condition of Array.isArray(conditions) ? conditions : []) {
       const featureId = text(condition?.effectId), casterId = text(condition?.sourceId);
       const lifecycleId = wizardVisualLifecycle(featureId, text(condition?.parentEffectId), casterId, [itemId]);
-      if (condition?.type !== "class-feature" || condition.active === false || !lifecycleId || !isFeatureVisual(featureId) || isSecretFeature(featureId)
+      if (condition?.type !== "class-feature" || condition.active === false || !lifecycleId || !isFeatureVisual(featureId) || isSecretFeature(featureId) || skipMonkInstance(featureId)
         || isSilentFeatureChoice(featureId, condition.choiceId)) continue;
       const caster = tokens.get(casterId);
       if (lapsedFeatureVisual(featureId, item.metadata?.[META_KEY])) continue;
@@ -292,9 +382,15 @@ export function activeMatchedVisualLifecycles(items = [], {
       lifecycleEntry(map, lifecycleId, { featureId, casterId, targetIds: [itemId, ...featureCopyIds(items, lifecycleId)], ...featureLoopFacts(featureId, condition.choiceId) });
     }
   }
-  return [...map.values()].flatMap(entry => {
+  const entries = [...map.values()].flatMap(entry => {
+    const barriers = restoredBarriers(entry, items);
+    if (barriers) return barriers;
     if (entry.spellId === "guidance" && items.some(t =>
       entry.targetIds.has(t.id) && t.metadata?.[ID + "/guidanceSpent"] === entry.lifecycleId)) return [];
+    if (entry.spellId === DANCING) {
+      const lights = dancingState(items, entry.casterId,entry.lifecycleId);
+      return lights ? [{ ...entry, targetIds:lights.slots.map(({id})=>id), facts:{ lights, restoring:true } }] : [];
+    }
     if (entry.spellId === "light") {
       const source = items.find(t => t.id === entry.casterId)?.metadata?.[ID + "/lightVisual"];
       if (!source?.targetId || source.instanceId !== entry.lifecycleId || source.covered
@@ -303,6 +399,9 @@ export function activeMatchedVisualLifecycles(items = [], {
     }
     return [{ ...entry, targetIds: [...entry.targetIds] }];
   });
+  const terrain = terrainLifecycles(entries,items,zoneMetaKey,isSpellVisual);
+  const fields = marshLifecycles(terrain,items,zoneMetaKey,isSpellVisual);
+  return silkLifecycles(fields,items,zoneMetaKey,isSpellVisual);
 }
 
 // Only the loops come back: no intro, no one-shot, no delay. A layer drawn at the placed area
@@ -315,8 +414,12 @@ export function rehydrationLayers(layers = [], { hasPreview = false, shown = [] 
     .filter((layer) => {
       const attachedToToken = layer.attachedTo === "caster" || layer.attachedTo === "target"
         || layer.anchor === "caster" || layer.anchor === "target";
-      return attachedToToken || layer.tether === true || layer.privateCaster === true || hasPreview;
+      return attachedToToken || layer.fixedPoint === true || layer.tether === true || layer.privateCaster === true || hasPreview;
     })
-    .map((layer) => ({ ...layer, delay: 0, ...(layer.offsetMs && layer.effect
-      ? { effect: { ...layer.effect, fadeInMs: 8 * 1000 / 30 } } : {}) }));
+    // The hand is discovered after the scene commits both the piece and its
+    // restraint. Only a new restraint plays the entry. Reloads and Undo set
+    // restored on the source layer and go directly to the last frame.
+    .map(layer => layer.terrainHand && layer.hold && !layer.restored ? layer :
+      { ...layer, delay:0, ...(layer.hold ? { restored:true } : {}),
+        ...(layer.offsetMs && layer.effect ? { effect:{ ...layer.effect,fadeInMs:8 * 1000 / 30 } } : {}) });
 }

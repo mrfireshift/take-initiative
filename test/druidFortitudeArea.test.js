@@ -32,7 +32,7 @@ const {buildSpellAreaResolutionCommand}=await import("../src/spellAreaResolution
 const {executeSpellAreaResolution}=await import("../src/spellAreaResolutionExecutor.js");
 const {transformationStashForMeta,transformationPreviewReturn}=await import("../src/transformationHpCore.js");
 
-async function cast(askFortitude,targets=["a","b"]) {
+async function cast(askFortitude,targets=["a","b"],overrides={}) {
   const spellId="fireball",slotLevel=3;
   const contract=buildSpellUnifiedPanelContract({spellId,phase:"cast",castContext:{slotLevel}});
   const command=buildSpellAreaResolutionCommand({contract,spellId,phase:"cast",casterId:"d",slotLevel,
@@ -44,7 +44,7 @@ async function cast(askFortitude,targets=["a","b"]) {
     getItems:sdk.scene.items.getItems,updateItems:sdk.scene.items.updateItems,deleteItems:sdk.scene.items.deleteItems,
     getSceneMetadata:sdk.scene.getMetadata,setSceneMetadata:sdk.scene.setMetadata,currentSceneEpoch,
     isCurrent:()=>true,syncHPVisuals:async()=>{},emitFireballVisual:async()=>{},emitMatchedSpellVisual:async()=>{},
-    withItemMetaHistory:history.withItemMetaHistory,askFortitude,
+    withItemMetaHistory:history.withItemMetaHistory,askFortitude,...overrides,
   });
 }
 async function prepare() {
@@ -52,6 +52,21 @@ async function prepare() {
   Object.assign(meta("b"),{hp:12,conditions:{instances:[]}});
   await use();
 }
+test("Palla di Fuoco · nessun invio al rigetto, il raggio parte dopo l'esito reale e una sola volta",async()=>{
+  await prepare();
+  const shown=[];
+  const emitFireballVisual=async event=>{shown.push([event.casterId,meta("a").hp,meta("b").hp,event.targetIds]);};
+  const rejected=await cast(async()=>true,["a","b"],{emitFireballVisual,updateItems:async()=>{throw new Error("aggiornamento rifiutato");}});
+  assert.equal(rejected.status,"failed",JSON.stringify(rejected));
+  assert.deepEqual(shown,[]);
+  const accepted=await cast(async()=>true,["a","b"],{emitFireballVisual});
+  assert.equal(accepted.status,"applied",JSON.stringify(accepted.errors));
+  assert.deepEqual(shown,[["d",1,5,[]]]);
+  assert.ok(accepted.visualEvents.some(v=>v.type==="fireball"&&v.phase==="post-commit"));
+  await undo();
+  assert.equal(shown.length,1);
+});
+
 test("DR7i6 · il ritorno al cadavere è condizionato alla morte",async()=>{
   await prepare();
   const view=transformationPreviewReturn({stash:transformationStashForMeta(meta("a")),

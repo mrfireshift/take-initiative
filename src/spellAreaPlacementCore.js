@@ -192,6 +192,22 @@ export function centeredSquarePlacementBounds(center, dpi = 1, sizeCells = 1) {
   };
 }
 
+// A point is the centre of an already snapped destination. Its fill and
+// outline share these vertices. A zone, by contrast, starts on a corner.
+export function pointPlacementPreview(rule, snapped, dpi) {
+  if (rule?.placement?.mode !== "point" || rule.geometry?.shape !== "square") return null;
+  const { position, widthCells = 1, heightCells = 1 } = snapped;
+  const horizontal = centeredSquarePlacementBounds(position, dpi, widthCells);
+  if (!horizontal) return null;
+  const vertical = widthCells === heightCells ? horizontal : centeredSquarePlacementBounds(position, dpi, heightCells);
+  const start = { x: horizontal.start.x, y: vertical.start.y };
+  const end = { x: horizontal.end.x, y: vertical.end.y };
+  return {
+    type: "square", position, origin: start, start, end, squares: widthCells,
+    points: [start, { x: end.x, y: start.y }, end, { x: start.x, y: end.y }],
+  };
+}
+
 export function spellAreaOriginAdjacentToCaster({
   origin = null,
   casterBounds = null,

@@ -5958,6 +5958,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     drawing="";renderMinimized();
     if(draft!==active){void cancelArea(requestId).catch(()=>{});renderArea();return;}
     if(result?.status==="confirmed" && result.preview) {
+      if (attack.breath?.featureId===BURST) draft.area.sunCenter=result.preview.start;
       const ids=new Set((Array.isArray(result.preview.targetIds)?result.preview.targetIds:[]).map(id=>String(id || "")).filter(id=>id && id!==sourceId));
       for(const item of presentation.targets) {
         const member=draft.area.members[item.id] ||= {on:false,outcome:""};
@@ -5993,6 +5994,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       const areaPromptContext=reactionPromptContext();
       reactionPrompt.dismiss();
       const result=await runtime.executePcAttackArea({sourceId,actionId,monkMode:draft.monkMode,expectedAction:presentation.action,
+        ...(attack.breath?.featureId===BURST && draft.area.sunCenter ? {areaCenter:draft.area.sunCenter} : {}),
         ...(areaReactions.length?{damageReactions:areaReactions.map(damageReactionRequest)}:{}),
         ...(draft.spellId?{spellId:draft.spellId}:{}),...(draft.attackMode?{attackMode:draft.attackMode,modeAmount:Number(draft.modeAmount)}:{}),
         members:areaMembers().map(member=>({targetId:member.item.id,outcome:member.outcome,...(member.sculpted?{sculpted:true}:{})})),

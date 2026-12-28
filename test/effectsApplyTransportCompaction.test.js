@@ -63,6 +63,31 @@ test("a Boss action's answer keeps what its console reads and drops the copies",
   assert.deepEqual(client.changedIds, ["dars", "mira"]);
 });
 
+test("a compact PC attack retains a real drain and cure but never sends the original totals or spells", async () => {
+  const { touchFacts, catalogueFacts } = await import("../src/catalogueFacts.js");
+  const full = appliedResult({kind:"pc-attack"});
+  full.plan.changes[1].afterMetadata.hp.value = 45;
+  full.plan.changes[0].after.spells = [{spellId:"tasha-scheggia-della-mente",instanceId:"sliver",privateText:"secret"}];
+  const compact = compactBackgroundApplyTransportResult(full);
+  const client = {...compact.plan,...compact,changes:compact.changes || compact.plan.changes};
+  assert.ok(bytes(client) < 15 * 1024);
+  const touch = touchFacts(client,"mira","dars","hit");
+  assert.deepEqual(touch.damaged,["dars"]);
+  assert.deepEqual(touch.healed,["mira"]);
+  assert.deepEqual(touchFacts({...client,committed:false},"mira","dars","hit").damaged,[]);
+  assert.deepEqual(touchFacts({...client,duplicate:true},"mira","dars","hit").healed,[]);
+  const sliver = id => catalogueFacts({spellId:"tasha-scheggia-della-mente",instanceId:id,
+    casterId:"mira",targetIds:["dars"],outcomes:{dars:"failed"}},client);
+  assert.deepEqual(sliver("sliver").applied,["dars"]);
+  assert.deepEqual(sliver("other").applied,[]);
+  assert.ok(compact.plan.changes.every(r=>!r.beforeMetadata && !r.after && !r.before));
+  assert.ok(!JSON.stringify(compact.plan.changes).includes("secret"));
+  const capped = appliedResult({kind:"pc-attack"});
+  capped.plan.changes[1].afterMetadata.hp.value=40;
+  const response = compactBackgroundApplyTransportResult(capped);
+  assert.deepEqual(touchFacts({...response,changes:response.plan.changes},"mira","dars","critical").healed,[]);
+});
+
 test("other commands keep their full changes; a pending History keeps its full entry", () => {
   const spell = compactBackgroundApplyTransportResult(appliedResult({ kind: "spell" }));
   assert.equal(spell.plan.changes[0].after.conditions.length, 26, "a spell's callers read the conditions after");

@@ -126,7 +126,7 @@ export const partyScores = [
     {"id": "ti-stoneskin-0", "clip": "p-skin-A", "phase": "impact", "anchor": "t", "side": 768, "dpi": 384, "frames": 46, "accent": 28},
     {"id": "ti-stoneskin-1", "clip": "pose-skin-A", "phase": "loop", "anchor": "t", "side": 768, "dpi": 384, "frames": 30, "at": 45},
   ] },
-  {"id": "dimension-door", "name": "Porta dimensionale", "level": 4, "count": 1, "variant": "A", "party": true, phases: [
+  {"id": "dimension-door", "name": "Porta dimensionale", "level": 4, "count": 2, "teleport": 27, "variant": "A", "party": true, phases: [
     {"id": "ti-dimension-door-0", "clip": "p-cleft-A", "phase": "impact", "anchor": "origin", "side": 1064, "dpi": 304, "frames": 45, "accent": 19, "at": 5},
     {"id": "ti-dimension-door-1", "clip": "p-unfold-A", "phase": "impact", "anchor": "dest", "side": 1064, "dpi": 304, "frames": 48, "accent": 13, "at": 17, "fade": 0, "when": "arrived"},
     {"id": "ti-dimension-door-2", "clip": "p-reject-A", "phase": "impact", "anchor": "origin", "side": 832, "dpi": 256, "frames": 37, "accent": 8, "at": 17, "fade": 0, "when": "blocked"},

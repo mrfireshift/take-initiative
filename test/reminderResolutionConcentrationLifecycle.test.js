@@ -50,6 +50,7 @@ mock.module("@owlbear-rodeo/sdk", {
 
 mock.module("../src/reminderResolutionCore.js", {
   exports: {
+    ...await import("../src/reminderResolutionCore.js"),
     buildReminderResolutionPlan: ({ notice }) => ({
       ...plannedResolution,
       activationId: plannedResolution.activationId || notice?.activationId,

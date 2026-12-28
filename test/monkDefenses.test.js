@@ -128,6 +128,21 @@ test("M4 · Deviare Proiettili esclude gli incantesimi e controlla il dado e la 
     sceneMetadata:{"com.thebigpicture.initiative/state":turn}}).status,"ready");
 });
 
+test("Regia · freccia fermata, presa esplicita e rilancio sul bersaglio scelto",async t=>{
+  await scene();
+  const api=runtime(), clips=[];
+  items[0].position={x:0,y:0};
+  items[1].position={x:300,y:0};
+  t.after(sdk.broadcast.onMessage("com.thebigpicture.initiative/embers-matched-visual",({data})=>{
+    if(data.spellId===missile) clips.push(...data.layers.map(l=>l.effectId));
+  }));
+  await fire(api);
+  const action=(await api.getPcAttackPresentation("m","")).picker.find(e=>e.actionId.startsWith("missile:"));
+  await api.executePcAttack({sourceId:"m",actionId:action.actionId,targetId:"t",outcome:"hit",componentAmounts:{c1:3},attackInstanceId:"return-hit"});
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.deepEqual(clips,["f-monk-presa-A","f-monk-rilancio-A"]);
+});
+
 test("M4 · la console ricontrolla tipo, attore, tiro e turno prima di concedere il rilancio",async()=>{
   for (const invalid of [{spellAttack:true},{range:"melee"}]) {
     await scene(5,{...bow,...invalid});

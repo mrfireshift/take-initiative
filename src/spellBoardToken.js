@@ -1,5 +1,8 @@
 import OBR, { buildImage } from "@owlbear-rodeo/sdk";
 import { ID } from "./constants.js";
+import { hostAnimation } from "#platform";
+import { runtimeOptionsService } from "./options/optionsRuntime.js";
+import { selectEmbersAnimationsEnabled } from "./options/optionsSelectors.js";
 import {
   SPELL_BOARD_TOKEN_META_KEY,
   getSpellBoardTokenRule,
@@ -47,6 +50,12 @@ export function buildSpellBoardTokenItem({
     objectSize,
     number,
   });
+  // The host can paint the actual weapon with its local loop. Placement
+  // previews and hosts without picture substitution keep the native prop.
+  if (spellId === "spiritual-weapon" && !boardTokenMetadata.instanceId.startsWith("preview:")
+      && hostAnimation() && runtimeOptionsService.get(selectEmbersAnimationsEnabled) !== false) {
+    boardTokenMetadata.awaitPose = true;
+  }
   const canonicalMetadata = spellBoardTokenCanonicalMetadata({
     spellId,
     casterHpMax,

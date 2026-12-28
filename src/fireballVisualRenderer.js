@@ -1,6 +1,7 @@
 import OBR, { buildImage, buildPath, Command } from "@owlbear-rodeo/sdk";
 import { ID } from "./constants.js";
 import { getCasterCenter } from "./embersBridge.js";
+import { publicToken } from "./visualAudience.js";
 import { broadcastDestinationForTokens } from "./hiddenTokenBroadcast.js";
 import { isEmbersFireballItem } from "./embersFireballCore.js";
 import { currentSceneEpoch, isCurrentSceneEpoch, subscribeSceneEpoch } from "./sceneEpoch.js";
@@ -253,7 +254,7 @@ function buildLocalVideoItem(event, spec, layer, playAt = null) {
         version: 2,
         eventId: String(event.eventId || ""),
         layer,
-        renderer: "jb2a-webm",
+        renderer: "local-webm",
       },
       // AN-1: when the clip plays on the host's clock (nothing on Owlbear); AN-2: the explosion lights the room, the
       // ball in flight does not.
@@ -574,7 +575,8 @@ export async function emitFireballVisual({
       }
     }
     // A hidden caster: only the GM sees the ray (lot L16).
-    const destination = await broadcastDestinationForTokens(casterId);
+    const destination = await broadcastDestinationForTokens([casterId, ...(visualEvent.targetIds || [])], publicToken);
+    if (!isCurrentSceneEpoch(originEpoch)) return { sent: false, reason: "stale-scene-epoch" };
     await OBR.broadcast.sendMessage(
       FIREBALL_VISUAL_CHANNEL,
       visualEvent,

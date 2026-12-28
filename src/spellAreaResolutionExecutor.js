@@ -213,10 +213,16 @@ import { createBossActionProfileStore } from "./bossActionProfileStore.js";
 import { syncHPBatchToMemory } from "./hpMemory.js";
 import { syncHPBarNow, syncHPTextBatchNow } from "./hpbar-items.js";
 import { announceImpacts } from "./consoleImpacts.js";
-import { areaVisualFacts, areaVisualTargets, reactionVisuals } from "./partyResults.js";
+import { areaVisualFacts, areaVisualTargets, confirmedDoor, reactionVisuals } from "./partyResults.js";
+import { GROUND, groundPatch } from "./catalogueGround.js";
+import { frostDeposit, launchedFrost } from "./catalogueFrostFacts.js";
+import { dustPush } from "./catalogueTerrainFacts.js";
+import { marshPanel } from "./catalogueMarshFacts.js";
+import { silkPanel } from "./catalogueSilkFacts.js";
 import { showDamageReactions } from "./damageReactionVisuals.js";
-import { classHealingVisuals } from "./classHealingVisuals.js";
+import { classHealingVisuals, sendClassHealing } from "./classHealingVisuals.js";
 import { directionFor } from "./spellDirection.js";
+import { stepPace, stepStart, visualHpWrite, withPrisonOrigin } from "./catalogueFacts.js";
 import { elementTint } from "./elementScores.js";
 import { hostClock } from "#platform";
 import { areaImpacts } from "./consoleImpactCore.js";
@@ -2118,6 +2124,7 @@ async function buildPlan(command, runtime) {
         }) || { slotLevel: command?.spell?.slotLevel },
       ),
     });
+    if (spell.id === "xanathar-prigione-mentale") effectOperations = withPrisonOrigin(effectOperations, liveById);
     // CAP-ORIGIN, lotto O4: a prepared spell whose resolution leaves nothing behind (Freezing Sphere's kept globe, an
     // instant explosion) ends with it: its pill on the caster goes in the same command, and one Undo puts it back.
     // Symbol's glyph becomes its zone instead, with the same instance.
@@ -2289,8 +2296,7 @@ async function buildPlan(command, runtime) {
       targetId,
       position: targetId === casterId ? teleportDestination : passengerDestination,
       ...(spell.id === "xanathar-passo-del-tuono" ? { pace: thunderStepPace() } : {}),
-      // Animated like Embers (hidden at 1 s, moved at 1.5 s, shown at 3 s): the matched visual sent before the
-      // commit runs on that clock. An instant move put the token on the destination before the mist.
+      ...(directionFor(spell.id)?.teleport ? { pace: stepPace(directionFor(spell.id).teleport, hostClock()) } : {}),
       ...(teleportOperationId ? { operationId: teleportOperationId } : {}),
     }))
     : [];
@@ -2319,7 +2325,8 @@ async function buildPlan(command, runtime) {
     : spell.id === "grease" ? resolved.failedIds || []
     : spell.id === "fog-cloud" || spell.id === "shatter" ? [] // Only the chosen point is public, never the occupants.
     : areaVisualTargets(spell.id, resolved, chainLightningVisualTargetIds, cleanse);
-  const matchedVisualPlacementChoice = text(
+  // These branches follow the exact choice that created (or skipped) the static zone.
+  const matchedVisualPlacementChoice = directionFor(spell.id)?.partial ? placementRuleChoice : text(
     command?.spell?.choiceValue || placement?.ruleChoice,
   );
   if (movingRule && teleportDestination) {
@@ -2352,7 +2359,7 @@ async function buildPlan(command, runtime) {
   } else if (
     !placement?.preview
     && isMatchedSpellVisualSpell(spell.id)
-    && visualTargets.length
+    && (visualTargets.length || (directionFor(spell.id)?.catalogue && directionFor(spell.id).selfOnly && casterId))
   ) {
     matchedVisualContext = {
       spellId: spell.id,
@@ -2385,6 +2392,7 @@ async function buildPlan(command, runtime) {
   }
 
   // A zone's later saves are no new cast of it: the pearl that bursts and the fire that burns have a moment of their own.
+  if (directionFor(spell.id)?.catalogue && (trigger || terminalResolutionRequest)) matchedVisualContext = null;
   if (directionFor(spell.id)?.elemental && (trigger || terminalResolutionRequest)) {
     const cue = terminalResolutionRequest ? "blast" : "burn";
     const eventId = terminalResolutionRequest ? `${spellInstanceId}:blast` : trigger?.activationId || command.commandId;
@@ -2393,6 +2401,14 @@ async function buildPlan(command, runtime) {
       ? { spellId: spell.id, casterId, targetIds: visualTargets, eventId, lifecycleId: eventId, facts: { cue }, persistent: false,
         ...(preview ? { preview: clone(preview) } : {}), sceneEpoch: visualSceneEpoch }
       : null;
+  }
+  if (["xanathar-diavoletto-di-polvere","gust-of-wind"].includes(spell.id) && trigger) {
+    matchedVisualContext = dustPush({ spellId:spell.id,casterId,instanceId:spellInstanceId,
+      activationId:trigger.activationId || command.commandId,
+      triggerId:rawTrigger?.triggerId || rawTrigger?.activation?.triggerId || trigger.triggerId,
+      targetIds:chainLightningVisualTargetIds,
+      outcomes:Object.fromEntries((resolved.failedIds || []).map(id => [id,"failed"])),
+      sceneEpoch:visualSceneEpoch }) || null;
   }
   if (spell.id === "grease" && trigger) {
     // A repeat save never creates or restarts the terrain.
@@ -2650,7 +2666,12 @@ async function buildPlan(command, runtime) {
       item?.metadata?.[SPELL_STATIC_ZONE_META_KEY]?.role === "root"
     ));
     if (zoneRoot?.id) matchedVisualContext.zoneId = zoneRoot.id;
-    if (spell.id === "wall-of-ice") matchedVisualContext.facts = icePanels(nextStaticZoneItems, spellInstanceId, SPELL_STATIC_ZONE_META_KEY);
+    if (spell.id === "wall-of-ice") {
+      matchedVisualContext.facts = icePanels(nextStaticZoneItems, spellInstanceId, SPELL_STATIC_ZONE_META_KEY);
+      if (matchedVisualContext.preview?.type === "circle") {
+        matchedVisualContext.placementChoice = runtime.iceWallForm === "globe" ? "globe" : "dome";
+      }
+    }
     // The placement the loop is drawn from, so a reopened room can draw it again (embersVisualRehydrationCore).
     const zoneVisual = zoneRoot?.id ? zoneVisualMetadata({
       preview: matchedVisualContext.preview,
@@ -3061,11 +3082,15 @@ async function buildPlan(command, runtime) {
     ...(bossActionUse ? [casterId] : []),
     ...(requestedZoneTrigger ? targetIds : []),
   ]);
+  // Keep the last frame in the same commit and history as the real cast.
+  // Restoring an old cast cannot start the eruption or apply its damage again.
+  const ice = frostDeposit(command,matchedVisualContext,runtime.frostWater,stateMetadata?.[ID+"/state"]);
+  const deposit = groundPatch(caster,ice || matchedVisualContext,ice ? "water" : matchedVisualPlacementChoice);
   const historyIds = uniqueIds([
     ...ids,
     ...sharedHpScopeIds(allItems, ids),
     ...effectSubjectIds,
-    ...(bossActionUse || warPatch || exclusions ? [casterId] : []),
+    ...(bossActionUse || warPatch || deposit || exclusions ? [casterId] : []),
     // The spell slot spent with the cast: the caster's entry keeps the History even when the area is empty.
     ...(Array.isArray(runtime.extraOperations) && runtime.extraOperations.length && casterId ? [casterId] : []),
     // Lot R3b-5: the creatures that reacted to the damage (their reaction and resource), for the Undo.
@@ -3123,8 +3148,10 @@ async function buildPlan(command, runtime) {
     ...(foe?{favoredFoe:foe.record,foeChecks:foe.turnChecks}:{}),
     ...(hitRetaliations.length?{hitRetaliations}:{}),
     ...(exclusions?{redemptionExclusions:true}:{}),
+    ...(deposit ? { groundVisual:true } : {}),
     coordinatedMetadataPatches: [
       ...pushes,
+      ...(deposit ? [deposit] : []),
       ...(exclusions?[exclusions]:[]),
       ...(foe?.guards || []),
       ...(warPatch ? [warPatch] : []),
@@ -3340,7 +3367,7 @@ export function spellAreaCausality(plan) {
   }, plan?.bossActionUse?.context || command.monsterActionContext);
 }
 
-async function updateHP(runtime, entries) {
+async function updateHP(runtime, entries, visualWrites) {
   if (!entries.length) return;
   const updates = new Map(entries.map((entry) => [entry.item.id, entry.change]));
   await runtime.updateItems(entries.map((entry) => entry.item.id), (drafts) => {
@@ -3361,6 +3388,7 @@ async function updateHP(runtime, entries) {
       // The death saves tally (planAreaDeathSaves), with the HP it follows.
       if (update.deathSaves?.mode === "delete") delete next[DEATH_SAVES_FIELD];
       else if (update.deathSaves?.value) next[DEATH_SAVES_FIELD] = clone(update.deathSaves.value);
+      if (visualWrites) visualWrites.push(visualHpWrite(item.id, previous, next));
       item.metadata = {
         ...(item.metadata || {}),
         [META_KEY]: next,
@@ -3569,6 +3597,7 @@ export async function executeSpellAreaResolution(
   let canonicalCommitted = false;
   let suppressMatchedVisual = false;
   let teleportVisualSent = false;
+  const visualWrites = directionFor(plan.spell.id)?.catalogue ? [] : undefined;
   let thunderStep = null;
   let teleportHistoryPending = false;
   const sceneEpoch = plan.operationSceneEpoch;
@@ -3580,14 +3609,6 @@ export async function executeSpellAreaResolution(
         () => runtime.isCurrent(sceneEpoch),
       ),
       onPreviewError: (error) => warnings.push(normalizedError(error, "hp-visual-preview")),
-    });
-  }
-  let explosion, fireball;
-  if (plan.fireballVisualContext) {
-    visualEvents.push({ type: "fireball", phase: "pre-commit", spellId: plan.spell.id });
-    fireball = runtime.emitFireballVisual({ ...plan.fireballVisualContext, targetIds: [],
-      onExplosion: (url, playAt, accentMs) => { explosion = { url, playAt, accentMs }; } }).catch((error) => {
-      warnings.push(normalizedError(error, "fireball-visual"));
     });
   }
   const pendingZoneInstanceIds = uniqueIds(plan.nextStaticZoneItems.map((item) => (
@@ -3626,9 +3647,9 @@ export async function executeSpellAreaResolution(
         ...extraOperations,
       ];
       const coordinatedSideEffects = spellBoardTokenSideEffects;
-      // The teleport side effect starts its token timers (hide 1 s, move 1.5 s, show 3 s) inside the mutation: the
-      // matched visual starts now, like Fireball's, so the mist and the token run on the same clock.
-      if (plan.matchedVisualContext) {
+      // Only legacy jumps use a pre-commit mist. For the new score require a
+      // confirmed displacement, including when a command is replayed.
+      if (plan.matchedVisualContext && !directionFor(plan.spell.id)?.teleport) {
         teleportVisualSent = true;
         visualEvents.push({ type: "matched-spell", phase: "pre-commit", spellId: plan.spell.id });
         void runtime.emitMatchedSpellVisual(plan.matchedVisualContext).catch((error) => {
@@ -3698,6 +3719,7 @@ export async function executeSpellAreaResolution(
       sceneItemIds: plan.staticZoneSceneItemIds,
       fields: ["hp", "hpMax", "tempHp", "tempHpSource", DEATH_SAVES_FIELD, "conditions", SPELLS_KEY, CONCENTRATION_KEY,
         ...(plan.coordinatedMetadataPatches?.some(patch => patch.fields?.[PUSH_FIELD]) ? [PUSH_FIELD] : []),
+        ...(plan.groundVisual ? [GROUND] : []),
         ...(plan.redemptionExclusions ? ["redemptionExcluded"] : []),
         ...(plan.warPatch ? ["pcAttackState"] : []),
         ...(plan.favoredFoe?.marking ? ["classFeatureState"] : []),
@@ -3766,7 +3788,7 @@ export async function executeSpellAreaResolution(
         }
         // The ward and any damage that gets through must pass the same preconditions.
         const coordinatedHP = plan.sharedHpPreview.groups.length > 0 || plan.wardDamage || plan.overchannel;
-        if (!coordinatedHP) await updateHP(runtime, entries);
+        if (!coordinatedHP) await updateHP(runtime, entries, visualWrites);
         if (entries.length && !coordinatedHP) {
           canonicalCommitted = true;
           if (!runtime.isCurrent(sceneEpoch)) throw new Error("scene-epoch-stale-after-hp-commit");
@@ -3822,7 +3844,7 @@ export async function executeSpellAreaResolution(
             targetIds: uniqueIds([
               ...plan.ids,
               ...plan.effectSubjectIds,
-              ...(plan.bossActionUse || plan.warPatch || plan.redemptionExclusions ? [plan.caster.id] : []),
+              ...(plan.bossActionUse || plan.warPatch || plan.groundVisual || plan.redemptionExclusions ? [plan.caster.id] : []),
               ...(isTeleport
                 ? [plan.caster?.id, plan.command?.teleport?.passengerId]
                 : []),
@@ -3936,15 +3958,25 @@ export async function executeSpellAreaResolution(
     });
   }
 
+  // The damage write, any saves, and the scene check must succeed before the ray
+  // is public. Replays and rejected transactions have no second explosion.
+  let explosion, fireball;
+  if (plan.fireballVisualContext && !suppressMatchedVisual && !coordinatedMutation?.duplicate) {
+    visualEvents.push({ type: "fireball", phase: "post-commit", spellId: plan.spell.id });
+    fireball = runtime.emitFireballVisual({ ...plan.fireballVisualContext, targetIds: [],
+      onExplosion: (url, playAt, accentMs) => { explosion = { url, playAt, accentMs }; } }).catch((error) => {
+      warnings.push(normalizedError(error, "fireball-visual"));
+    });
+  }
+  let healing, healingStart;
   if (!suppressMatchedVisual && !coordinatedMutation?.duplicate) {
     if (runtime.emitMatchedClassFeatureVisual) {
-      const healing = classHealingVisuals({
+      healing = classHealingVisuals({
         casterId: plan.caster?.id, entries: plan.entries, healer: plan.healer,
         primaryIds: plan.matchedVisualContext?.targetIds || [],
         mutation: coordinatedMutation?.operations?.some(op=>op.type==="hp:set") ? coordinatedMutation : null,
         eventId: command.commandId || plan.spellInstanceId, sceneEpoch: runtime.visualSceneEpoch ?? sceneEpoch,
       });
-      for (const event of healing) void runtime.emitMatchedClassFeatureVisual(event).catch(() => {});
     }
     for (const reaction of reactionVisuals(plan.reactionRecords)) {
       void runtime.emitMatchedSpellVisual({ ...reaction, sceneEpoch: runtime.visualSceneEpoch ?? sceneEpoch }).catch(() => {});
@@ -3953,15 +3985,39 @@ export async function executeSpellAreaResolution(
       plan.spellInstanceId || command.commandId, runtime.visualSceneEpoch ?? sceneEpoch);
   }
   const impactIds = suppressMatchedVisual || coordinatedMutation?.duplicate ? [] : areaImpacts(plan);
-  if (plan.matchedVisualContext && !suppressMatchedVisual && !coordinatedMutation?.duplicate && !teleportVisualSent && !plan.fireballVisualContext) {
-    visualEvents.push({ type: "matched-spell", phase: "post-commit", spellId: plan.spell.id });
+  const grips = suppressMatchedVisual ? [] : [...marshPanel(plan,coordinatedMutation,visualWrites),
+    ...silkPanel(plan,coordinatedMutation,visualWrites)];
+  if (grips.length) {
+    for (const event of grips) {
+      visualEvents.push({ type:"matched-spell", phase:"post-commit", spellId:event.spellId });
+      void runtime.emitMatchedSpellVisual({ ...event, impactIds:event.facts.damaged,
+        sceneEpoch:runtime.visualSceneEpoch ?? sceneEpoch }).catch(error => {
+        warnings.push(normalizedError(error,"matched-spell-visual"));
+      });
+    }
+  } else if (plan.matchedVisualContext && !suppressMatchedVisual && !coordinatedMutation?.duplicate && !teleportVisualSent && !plan.fireballVisualContext) {
     const directed = directionFor(plan.spell.id)?.party;
-    const context = directed ? {
-      ...plan.matchedVisualContext, facts: { ...areaVisualFacts(plan, coordinatedMutation), ...plan.visualConfirmed, ...plan.matchedVisualContext.facts },
+    const cue = directed ? {
+      ...plan.matchedVisualContext, facts: { ...areaVisualFacts(plan, coordinatedMutation, visualWrites), ...plan.visualConfirmed, ...plan.matchedVisualContext.facts },
     } : plan.matchedVisualContext;
-    void runtime.emitMatchedSpellVisual({ ...context, impactIds }).catch((error) => {
-      warnings.push(normalizedError(error, "matched-spell-visual"));
-    });
+    const context = plan.spell.id === "freezing-sphere"
+      ? launchedFrost(cue,command,coordinatedMutation,plan.groundVisual)
+      : plan.spell.id === "dimension-door"
+      ? confirmedDoor(cue, coordinatedMutation, plan.command?.teleport?.passengerId) : cue;
+    if (context) {
+      visualEvents.push({ type: "matched-spell", phase: "post-commit", spellId: plan.spell.id });
+      const frame = directionFor(plan.spell.id)?.teleport;
+      const pending = runtime.emitMatchedSpellVisual({
+        ...context, impactIds, ...stepStart(coordinatedMutation,context.casterId,frame),
+      }).catch((error) => {
+        warnings.push(normalizedError(error, "matched-spell-visual"));
+      });
+      if (healing?.length) healingStart = pending;
+      // The resolution popup can be disposed as soon as the command returns.
+      // Let the new field reach the clients first. This waits for dispatch
+      // only, never for the opening movie or the persistent loop.
+      if (frame || directionFor(plan.spell.id)?.silk) await pending;
+    }
   } else if (thunderStep) {
     // The thunder strikes with its boom, where the caster was: not at the commit, which comes earlier.
     const { at, accent } = directionFor(plan.spell.id)?.phases?.find((phase) => phase.how === "left") || {};
@@ -3972,6 +4028,7 @@ export async function executeSpellAreaResolution(
     void Promise.resolve(fireball).then(() => announceImpacts(impactIds, runtime.visualSceneEpoch ?? sceneEpoch,
       explosion ? hitReactions({ ...explosion, targetIds: impactIds, area: true }) : []));
   }
+  if (healing?.length) sendClassHealing(runtime.emitMatchedClassFeatureVisual, healing, healingStart, directionFor(plan.spell.id));
   const hpChanges = hpResultChanges(entries);
   const committedHpUpdates = sharedHpCommittedUpdates(coordinatedMutation, entries);
   if (plan.sharedHpPreview.groups.length) await runtime.syncHPVisuals(committedHpUpdates, () => runtime.isCurrent(sceneEpoch));

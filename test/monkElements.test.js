@@ -25,9 +25,15 @@ async function scene(x=400) {
 const use=(featureId,extra={})=>applyMonkDiscipline({featureId,sourceId:"m",outcome:"failed",roll:19,ki:3,...extra});
 const balance=()=>meta("m").classFeatureState?.resources?.["monaco-punti-ki"]?.current;
 const prone=()=>!!meta("t").conditions?.instances?.some(c=>c.condition==="Prono");
-test("M7 · Frusta tira o sbilancia, Annulla ripristina posizione, PF e ki",async()=>{
+test("M7 · Frusta tira o sbilancia, Annulla ripristina posizione, PF e ki",async t=>{
   await scene();
+  const films=[];
+  t.after(sdk.broadcast.onMessage("com.thebigpicture.initiative/embers-matched-visual",({data})=>{
+    if(data.spellId===whip) films.push(data.layers.map(l=>[l.effectId,l.flight.end.x]));
+  }));
   await use(whip,{meters:3});
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.deepEqual(films,[[["f-monk-frusta-A",400]]]);
   assert.deepEqual([balance(),items[1].position.x,meta("t").hp,prone()],[8,200,23,false]);
   const channel="com.thebigpicture.initiative/history-control";
   const off=sdk.broadcast.onMessage(channel,({data})=>data.requestId

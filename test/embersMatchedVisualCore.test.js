@@ -1,5 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { handLayers } from "../src/catalogueHand.js";
+import { catalogueScores } from "../src/catalogueScores.js";
+import { terrain, terrainSample } from "../src/catalogueTerrain.js";
+import { gestureSample } from "../src/catalogueGestures.js";
+import { outsideSample } from "../src/catalogueAmbientStudio.js";
+import { formExample } from "../src/catalogueFormsStudio.js";
 import {
   EMBERS_MATCHED_CLASS_FEATURE_IDS,
   EMBERS_MATCHED_SPELL_IDS,
@@ -26,8 +32,8 @@ const sampleGeometry = {
 };
 
 test("il mapping delle regie e dei trucchetti rimane univoco", () => {
-  // The ice, lightning, acid and thunder spells add fourteen that had no animation, the fire spells sixteen.
-  assert.equal(EMBERS_MATCHED_SPELL_IDS.length, 176);
+  // Replacing a legacy mapping must not double-count the spell.
+  assert.equal(EMBERS_MATCHED_SPELL_IDS.length, 176 + catalogueScores.length - 25);
   assert.equal(new Set(EMBERS_MATCHED_SPELL_IDS).size, EMBERS_MATCHED_SPELL_IDS.length);
   for (const spellId of EMBERS_MATCHED_SPELL_IDS) {
     assert.ok(getMatchedSpellVisualDefinition(spellId), spellId);
@@ -43,10 +49,10 @@ test("il contratto visuale mantiene il renderer Fireball dedicato", () => {
   }), null);
 });
 
-test("Guscio Anti-vita mantiene il VFX Embers dopo l'avvio senza duplicare eventi", () => {
+test("Guscio anti-vita mantiene un solo ciclo locale finché è attivo", () => {
   const definition = getMatchedSpellVisualDefinition("antilife-shell");
   assert.equal(definition.visuals.length, 1);
-  assert.equal(definition.visuals[0].effectId, "antilifeShell");
+  assert.match(definition.visuals[0].effectId, /^s-protection-shell-A/);
   assert.equal(definition.visuals[0].attachedTo, "caster");
   assert.equal(definition.visuals[0].persistent, true);
 
@@ -54,6 +60,7 @@ test("Guscio Anti-vita mantiene il VFX Embers dopo l'avvio senza duplicare event
     spellId: "antilife-shell",
     eventId: "antilife-shell-cast",
     lifecycleId: "antilife-shell-instance",
+    facts: { active: true },
     casterId: "caster-1",
     caster: { x: 100, y: 100, diameter: 150 },
     targetIds: ["caster-1"],
@@ -63,28 +70,53 @@ test("Guscio Anti-vita mantiene il VFX Embers dopo l'avvio senza duplicare event
   assert.equal(event.layers.length, 1);
   assert.equal(event.layers[0].persistent, true);
   assert.deepEqual(event.layers[0].center, { x: 100, y: 100 });
-  assert.equal(matchedVisualLayerPlan(event.layers[0], event.dpi).duration, 4000);
+  assert.equal(matchedVisualLayerPlan(event.layers[0], event.dpi).duration, 3600);
 });
 
 test("tutte le entry non-Fireball producono almeno un layer WebM con geometria valida", () => {
   for (const spellId of EMBERS_MATCHED_SPELL_IDS.filter((id) => id !== "fireball")) {
+    const score = catalogueScores.find(s => s.id === spellId);
+    if (score?.hand) {
+      const layers = handLayers({ cue:"invoca", handId:"root", center:{x:200,y:200}, dpi:150 });
+      assert.deepEqual(layers.map(l=>matchedVisualLayerPlan(l,150).url),["/vfx/s-hand-invoca-A.webm","/vfx/s-hand-vigile-A.webm"]);
+      continue;
+    }
     const event = buildMatchedVisualEvent({
       spellId,
       eventId: `${spellId}-event`,
       casterId: "caster-1",
       ...sampleGeometry,
-      ...(spellId === "xanathar-passo-del-tuono" ? { preview: { ...sampleGeometry.preview, origin: { x: 100, y: 100 }, destination: { x: 700, y: 100 } } } : {}),
+      ...(["xanathar-passo-del-tuono", "misty-step", "xanathar-passo-remoto"].includes(spellId) ? { preview: { ...sampleGeometry.preview, origin: { x: 100, y: 100 }, destination: { x: 700, y: 100 } } } : {}),
+      ...(catalogueScores.some(s => s.id === spellId) ? { zoneId: "root" } : {}),
+      ...(score?.partial ? { placementChoice:spellId==="control-water"?"flood":"rock-to-mud",
+        preview:{ ...sampleGeometry.preview,type:"square" } } : {}),
+      ...(spellId === terrain.jet ? { preview:{ ...sampleGeometry.preview,type:"rectangle" } } : {}),
+      ...(spellId === terrain.hand ? { preview:{ ...sampleGeometry.preview,start:{x:550,y:100} } } : {}),
+      ...(["wind-wall","xanathar-onda-di-marea","xanathar-muro-di-sabbia","color-spray"].includes(spellId)
+        ? { preview: { ...sampleGeometry.preview, type: spellId === "color-spray" ? "cone" : "line" } } : {}),
       facts: {
+        "phb2014-frusta-di-spine": { outcomes: { "target-1": "hit" } },
+        "xanathar-infestazione": { outcomes: { "target-1": "failed" } },
+        "chill-touch": { outcomes: { "target-1": "hit" },beacons: { "target-1": "clasp" } },
+        "guiding-bolt": { outcomes: { "target-1": "hit" },beacons: { "target-1": "beacon" } },
+        "xanathar-rintocco-dei-morti": { outcomes: { "target-1": "passed" } },
         "phb2014-raggio-di-infermita": { outcomes: { "target-1": "passed" } },
+        "ray-of-frost": { outcomes: { "target-1": "hit" } },
         "magic-missile": { darts: { "target-1": { count: 3 } } },
         light: { cue: "kindle" },
+        "dancing-lights": { lights: { shape:"wisp", slots:[{id:"target-1",i:0}] } },
         "cure-wounds": { healed: ["target-1"] },
         "death-ward": { cue: "consumed" }, "glyph-of-warding": { cue: "fire" },
         "inflict-wounds": { outcomes: { "target-1": "hit" } }, "revivify": { revived: ["target-1"] },
         "lesser-restoration": { cleansed: ["target-1"] }, "xanathar-colpo-dello-zefiro": { cue: "move" },
         "wall-of-ice": { panels: [{ id: "panel-1", index: 1, start: { x: 0, y: 0 }, end: { x: 300, y: 0 } }] }, "storm-of-vengeance": { cue: "hail" },
         "xanathar-controllare-fiamme": { cue: "swell" },
-      }[spellId] || { outcomes: { "target-1": "failed" }, affected: ["target-1"] },
+      }[spellId] || terrainSample(spellId, "target-1") || gestureSample(spellId, "target-1")
+        || (score?.summon && { summon: { id: "target-1", form:score.forms[0].id }, cue:"arrival" })
+        || outsideSample(spellId, "target-1") || formExample(spellId, "caster-1", ["target-1"]) || (catalogueScores.some(s => s.id === spellId)
+        ? { active: true, moved: true, applied: ["target-1"], damaged: ["target-1"], healed: ["target-1"],
+          cleared: ["target-1"], outcomes: { "target-1": "failed" } }
+        : { outcomes: { "target-1": "failed" }, affected: ["target-1"] }),
     });
     assert.ok(event, spellId);
     assert.equal(event.type, "embers-matched");
@@ -97,28 +129,29 @@ test("tutte le entry non-Fireball producono almeno un layer WebM con geometria v
   }
 });
 
-test("l'area usa il raggio scena e il target mantiene la rotazione", () => {
+test("l'area usa il raggio scena e la presa si apre direttamente sul bersaglio", () => {
   const event = buildMatchedVisualEvent({
     spellId: "phb2014-nube-di-pugnali",
-    eventId: "cloud-event",
+    eventId: "cloud-event", casterId:"caster-1", zoneId:"root",
     ...sampleGeometry,
   });
   const plan = matchedVisualLayerPlan(event.layers[0], event.dpi);
-  assert.equal(event.layers[0].radius, 600);
+  assert.equal(event.layers[0].radius, 75);
   assert.equal(plan.rotation, 0);
-  assert.match(plan.url, /CloudOfDaggers_01_Light_Blue_400x400\.webm$/);
+  assert.equal(plan.url, "/vfx/s-daggers-nube-A.webm");
+  assert.equal(plan.scale*plan.width/160,2);
 
   const projectile = buildMatchedVisualEvent({
     spellId: "chill-touch",
-    eventId: "bolt-event",
+    casterId: "caster-1", eventId: "bolt-event",facts:{ outcomes:{"target-1":"hit"} },
     ...sampleGeometry,
   });
   const projectilePlan = matchedVisualLayerPlan(projectile.layers[0], projectile.dpi);
   assert.equal(projectilePlan.rotation, 0);
-  assert.deepEqual(projectilePlan.position, { x: 100, y: 100 });
+  assert.deepEqual(projectilePlan.position, { x: 700, y: 100 });
 });
 
-test("Braccia di Hadar replica il blueprint Embers su caster e bersagli", () => {
+test("Braccia di Hadar emette un unico gesto dal lanciatore sotto le pedine", () => {
   const event = buildMatchedVisualEvent({
     spellId: "phb2014-braccia-di-hadar",
     eventId: "arms-of-hadar-event",
@@ -130,44 +163,18 @@ test("Braccia di Hadar replica il blueprint Embers su caster e bersagli", () => 
     sceneDpi: 150,
   });
 
-  assert.equal(event.layers.length, 2);
-  const [casterLayer, targetLayer] = event.layers;
-  assert.deepEqual(event.layers.map((layer) => ({
-    effectId: layer.effectId,
-    anchor: layer.anchor,
-    attachedTo: layer.attachedTo,
-    layer: layer.layer,
-    persistent: layer.persistent,
-    targetId: layer.targetId,
-    radius: layer.radius,
-  })), [
-    {
-      effectId: "armsOfHadar",
-      anchor: "target",
-      attachedTo: "target",
-      layer: "ATTACHMENT",
-      persistent: false,
-      targetId: "caster-1",
-      // Embers: size = radius (4 cells) + caster.size (1 cell) => 5 cells.
-      radius: 375,
-    },
-    {
-      effectId: "armsOfHadar",
-      anchor: "target",
-      attachedTo: "target",
-      layer: "ATTACHMENT",
-      persistent: false,
-      targetId: "target-1",
-      // Embers: size = radius (4 cells) + target.size (1 cell) => 5 cells.
-      radius: 375,
-    },
-  ]);
-  assert.deepEqual(casterLayer.center, { x: 700, y: 700 });
-  assert.deepEqual(targetLayer.center, { x: 1000, y: 700 });
-
-  const plan = matchedVisualLayerPlan(casterLayer, event.dpi);
-  assert.match(plan.url, /ArmsOfHadar_01_Dark_Purple_75OPA_500x500\.webm$/);
-  assert.equal(plan.duration, 5000);
+  assert.equal(event.layers.length, 1);
+  const [casterLayer] = event.layers;
+  assert.equal(casterLayer.anchor,"caster");
+  assert.equal(casterLayer.attachedTo,"caster");
+  assert.equal(casterLayer.layer,"DRAWING");
+  assert.equal(casterLayer.persistent,false);
+  assert.deepEqual(casterLayer.center,{x:700,y:700});
+  const plan=matchedVisualLayerPlan(casterLayer,event.dpi);
+  assert.equal(plan.url,"/vfx/s-echo-hadar-R.webm");
+  assert.equal(plan.width,800);
+  assert.equal(plan.scale,1);
+  assert.equal(plan.duration,80*1000/30);
 });
 
 test("i cast self e target costruiscono il lifecycle persistente", () => {
@@ -236,11 +243,11 @@ test("un cast self senza targetIds aggancia comunque il loop al caster", () => {
   assert.equal(loop.attachedTo, "target");
 });
 
-test("Folata di vento usa una sola animazione persistente con scala Embers e nessun outro dedicato", () => {
+test("Folata di vento usa una sola animazione persistente con il supporto 14 × 4 e nessun outro dedicato", () => {
   const start = buildMatchedVisualEvent({
     spellId: "gust-of-wind",
     eventId: "gust-of-wind-start",
-    lifecycleId: "gust-of-wind-instance",
+    lifecycleId: "gust-of-wind-instance", zoneId: "flow",
     casterId: "caster-1",
     caster: { id: "caster-1", center: { x: 100, y: 100 }, diameter: 150 },
     preview: {
@@ -255,14 +262,15 @@ test("Folata di vento usa una sola animazione persistente con scala Embers e nes
 
   assert.equal(start.layers.length, 1);
   const [layer] = start.layers;
-  assert.equal(layer.effectId, "gustOfWind");
+  assert.equal(layer.effectId, "s-wind-jet-A--gust-of-wind-0");
   assert.equal(layer.persistent, true);
-  assert.equal(layer.attachedTo, "caster");
-  assert.equal(layer.layer, "ATTACHMENT");
+  assert.equal(layer.attachedTo, "zone");
+  assert.equal(layer.layer, "DRAWING");
   const plan = matchedVisualLayerPlan(layer, start.dpi);
-  assert.match(plan.url, /GustOfWind_01_White_1200x200\.webm$/);
-  assert.equal(plan.duration, 4030);
-  assert.equal(plan.scale, 2);
+  assert.equal(plan.url, "/vfx/s-wind-jet-A.webm");
+  assert.equal(plan.duration, 2800);
+  assert.equal(plan.scale, 1);
+  assert.deepEqual(plan.offset,{x:.25,y:.5});
   assert.deepEqual(plan.position, { x: 100, y: 100 });
   assert.equal(plan.rotation, 0);
 
@@ -391,7 +399,7 @@ test("Ragnatela usa il lato della preview quadrata, non la diagonale", () => {
   const event = buildMatchedVisualEvent({
     spellId: "web",
     eventId: "web-square-area",
-    lifecycleId: "web-instance",
+    lifecycleId: "web-instance", zoneId:"root",
     casterId: "caster-1",
     caster: { x: 100, y: 100, diameter: 100 },
     preview: {
@@ -402,7 +410,8 @@ test("Ragnatela usa il lato della preview quadrata, non la diagonale", () => {
     },
     sceneDpi: 100,
   });
-  assert.equal(event.layers[0].radius, 200);
+  assert.equal(event.layers[0].radius, 50);
+  assert.equal(matchedVisualLayerPlan(event.layers[0],100).width,800);
   assert.equal(event.layers[0].layer, "DRAWING");
   assert.equal(matchedVisualLayerPlan(event.layers[0], event.dpi).scale, 1);
 });
@@ -453,7 +462,7 @@ test("Bagliore Lunare aggancia il loop al root della zona mobile", () => {
   assert.equal(loop.anchor, "area");
 });
 
-test("Turbine mette l'Embers sotto i token e lo aggancia al root della zona", () => {
+test("Turbine mette il ciclone sotto i token e lo aggancia al root della zona", () => {
   const event = buildMatchedVisualEvent({
     spellId: "xanathar-turbine",
     eventId: "xanathar-turbine-zone",
@@ -471,7 +480,7 @@ test("Turbine mette l'Embers sotto i token e lo aggancia al root della zona", ()
     sceneDpi: 100,
   });
 
-  const whirlwind = event.layers.find((layer) => layer.effectId === "whirlwind");
+  const whirlwind = event.layers.find((layer) => layer.effect.asset === "/vfx/s-wind-funnel-A.webm");
   assert.ok(whirlwind);
   assert.equal(whirlwind.persistent, true);
   assert.equal(whirlwind.attachedTo, "zone");
@@ -526,22 +535,21 @@ test("Muro di Fuoco seleziona una sola geometria e brucia dal lato scelto", () =
   assert.equal(ring.placementChoice, "ring-hot-inside");
 });
 
-test("Sortilegio separa intro one-shot PROP e loop agganciato al bersaglio", () => {
+test("Sortilegio mostra solo il marchio all'applicazione, senza anticipare il colpo", () => {
   const event = buildMatchedVisualEvent({
     spellId: "phb2014-sortilegio",
     eventId: "hex-lifecycle",
     lifecycleId: "hex-instance",
+    facts: { applied: ["target-1"] },
     casterId: "caster-1",
     caster: { x: 100, y: 100, diameter: 200 },
     targets: [{ id: "target-1", center: { x: 700, y: 100 }, diameter: 150 }],
     targetIds: ["target-1"],
     sceneDpi: 100,
   });
-  const intro = event.layers.find((layer) => layer.effectId === "genericMarkerPurple");
-  const loop = event.layers.find((layer) => layer.effectId === "markerHorror");
-  assert.equal(intro.persistent, false);
-  assert.equal(intro.layer, "PROP");
-  assert.equal(intro.attachedTo, "");
+  assert.equal(event.layers.length, 1);
+  const [loop] = event.layers;
+  assert.equal(loop.effect.asset, "/vfx/s-necrotic-curse-A.webm");
   assert.equal(loop.persistent, true);
   assert.equal(loop.attachedTo, "target");
   assert.equal(loop.targetId, "target-1");
@@ -650,9 +658,8 @@ test("Scudo della Fede rimuove il loop senza inventare un outro", () => {
 test("Ispirazione Bardica Ã¨ registrata come capacitÃ , non come spell", () => {
   // The Cleric's are in clericVisual.test.js, the Paladin's in paladinVisual.test.js, the Barbarian's in barbarianVisual.test.js,
   // the Ranger's in rangerVisual.test.js, the Warlock's in warlockVisual.test.js, the Fighter's in fighterVisual.test.js,
-  // the Sorcerer's in sorcererVisual.test.js.
-  assert.deepEqual(EMBERS_MATCHED_CLASS_FEATURE_IDS.filter((id) => !/^(?:chierico|paladino|barbaro|ranger|warlock|guerriero|stregone|druido|ladro|mago|talento-adepto-marziale)-/.test(id)), ["bardo-ispirazione-bardica",
-    "monaco-quickened-healing", "monaco-via-della-mano-aperta-integrita-del-corpo", "monaco-via-della-misericordia-mano-guaritrice", "monaco-colpo-stordente",
+  // the Sorcerer's in sorcererVisual.test.js and the Monk's in monkVisuals.test.js.
+  assert.deepEqual(EMBERS_MATCHED_CLASS_FEATURE_IDS.filter((id) => !/^(?:chierico|paladino|barbaro|ranger|warlock|guerriero|stregone|druido|ladro|mago|monaco|talento-adepto-marziale)-/.test(id)), ["bardo-ispirazione-bardica",
     "bardo-collegio-dell-eloquenza-ispirazione-contagiosa", "bardo-collegio-dell-eloquenza-parole-inquietanti",
     "bardo-collegio-dell-incanto-esibizione-estasiante", "bardo-collegio-dell-incanto-manto-di-maesta",
     "bardo-collegio-dell-incanto-maesta-inviolabile", "bardo-collegio-della-creazione-creazione-animata",
@@ -669,24 +676,26 @@ test("Ispirazione Bardica Ã¨ registrata come capacitÃ , non come spell", () 
 });
 
 
-test("Passo Velato conserva le durate Embers dei due one-shot", () => {
+test("Passo Velato rispetta le due nebbie e le loro durate a 30 fps", () => {
   const event = buildMatchedVisualEvent({
     spellId: "misty-step",
     eventId: "misty-step-vfx",
     lifecycleId: "misty-step-instance",
     casterId: "caster-1",
     caster: { x: 100, y: 100, diameter: 150 },
-    preview: { end: { x: 700, y: 100 }, dpi: 100 },
+    facts: { moved: true },
+    preview: { start: { x: 700, y: 100 }, origin: { x: 100, y: 100 }, destination: { x: 700, y: 100 }, dpi: 100 },
     sceneDpi: 100,
   });
-  const out = event.layers.find((layer) => layer.effectId === "mistyStepOut");
-  const incoming = event.layers.find((layer) => layer.effectId === "mistyStepIn");
-  assert.equal(out.delay, 0);
-  assert.equal(incoming.delay, 1500);
+  const [out, incoming] = event.layers;
+  assert.equal(out.delay, 1000 / 30);
+  assert.equal(incoming.delay, 400);
+  assert.deepEqual(out.center, {x: 100, y: 100});
+  assert.deepEqual(incoming.center, {x: 700, y: 100});
   assert.equal(out.oneShot, true);
   assert.equal(incoming.oneShot, true);
-  assert.equal(matchedVisualLayerPlan(out, event.dpi).duration, 3000);
-  assert.equal(matchedVisualLayerPlan(incoming, event.dpi).duration, 4870);
+  assert.equal(matchedVisualLayerPlan(out, event.dpi).duration, 46000 / 30);
+  assert.equal(matchedVisualLayerPlan(incoming, event.dpi).duration, 47000 / 30);
 });
 
 const cantripGeometry = {
@@ -699,27 +708,27 @@ const cantripGeometry = {
   sceneDpi: 150,
 };
 const cantripEvent = (spellId, targetIds = ["target-1"]) => buildMatchedVisualEvent({ spellId, eventId: `${spellId}-cast`,
-  facts: spellId === "xanathar-parola-radiosa" ? { outcomes: Object.fromEntries(targetIds.map(id => [id, "failed"])) } : {},
+  facts: spellId==="chill-touch" ? { outcomes:{"target-1":"hit"},beacons:{"target-1":"clasp"} } : spellId==="phb2014-frusta-di-spine" ? {outcomes:{"target-1":"hit"}} : ["xanathar-parola-radiosa", "tasha-scheggia-della-mente","xanathar-infestazione"].includes(spellId) ? { applied: targetIds, outcomes: Object.fromEntries(targetIds.map(id => [id, "failed"])) } : {},
   lifecycleId: `${spellId}-cast:spell`, ...cantripGeometry, targets: cantripGeometry.targets.filter((entry) => targetIds.includes(entry.id)), targetIds });
 
-test("i trucchetti della console usano il catalogo locale o JB2A con la variante per la distanza", () => {
+test("i trucchetti della console usano le edizioni locali approvate", () => {
   const urls = (spellId, targetIds) => cantripEvent(spellId, targetIds).layers.map((layer) => matchedVisualLayerPlan(layer, 150).url.split("/").pop());
-  assert.deepEqual(urls("chill-touch"), ["RangedProjectile04_01_Regular_Green_15ft_1000x400.webm", "NecromancyRuneLoop_01_Regular_Green_400x400.webm"]);
+  assert.deepEqual(urls("chill-touch"), ["s-echo-reach-R.webm", "s-echo-clasp-R.webm"]);
   assert.deepEqual(urls("produce-flame"), ["fire-mano-accensione-A.webm", "fire-mano-ciclo-A.webm"]);
-  assert.deepEqual(urls("poison-spray"), ["BreathWeapon_Poison01_Regular_Green_30ft_Cone_Burst_600x600.webm"]);
+  assert.deepEqual(urls("poison-spray"), ["s-thorn-spray-A.webm"]);
   for (const spellId of ["shocking-grasp", "phb2014-frusta-di-spine", "vicious-mockery", "xanathar-infestazione",
     "tasha-scheggia-della-mente", "xanathar-parola-radiosa", "tasha-turbine-di-spade"]) {
-    const prefix = spellId === "shocking-grasp" ? "/vfx/u-" : spellId === "vicious-mockery" ? "/vfx/b-" : spellId === "xanathar-parola-radiosa" ? "/vfx/p-" : "https://jb2a-free.";
+    const prefix = spellId === "shocking-grasp" ? "/vfx/u-" : spellId === "vicious-mockery" ? "/vfx/b-" : spellId === "xanathar-parola-radiosa" ? "/vfx/p-" : spellId === "tasha-scheggia-della-mente" ? "/vfx/s-" : "/vfx/s-thorn-";
     assert.ok(cantripEvent(spellId).layers.every((layer) => matchedVisualLayerPlan(layer, 150)?.url.startsWith(prefix)), spellId);
   }
 });
 
 test("i loop dei trucchetti con pill restano attaccati al bersaglio; gli altri sono one-shot", () => {
   const loops = (spellId) => cantripEvent(spellId).layers.filter((layer) => layer.persistent).map((layer) => [layer.effectId, layer.attachedTo]);
-  assert.deepEqual(loops("chill-touch"), [["necromancyRuneLoop", "target"]]);
+  assert.deepEqual(loops("chill-touch"), [["s-echo-clasp-R--chill-touch-1", "target"]]);
   assert.deepEqual(loops("shocking-grasp"), []);
   assert.deepEqual(loops("vicious-mockery"), []);
-  assert.deepEqual(loops("tasha-scheggia-della-mente"), [["enchantmentRuneLoop", "target"]]);
+  assert.deepEqual(loops("tasha-scheggia-della-mente"), [["s-psychic-fault-B--tasha-scheggia-della-mente-1", "target"]]);
   assert.deepEqual(loops("produce-flame"), [["e-produce-flame-1", "caster"]]);
   for (const spellId of ["phb2014-frusta-di-spine", "poison-spray",
     "xanathar-infestazione", "xanathar-parola-radiosa", "tasha-turbine-di-spade"]) {
@@ -743,7 +752,13 @@ test("le emanazioni di 1,5 m coprono il quadrato dell'incantatore e gli otto int
   for (const spellId of ["tasha-turbine-di-spade", "xanathar-parola-radiosa"]) {
     const caster = cantripEvent(spellId).layers.find((layer) => layer.anchor === "caster");
     assert.deepEqual(caster.center, { x: 150, y: 150 }, spellId);
-    assert.equal(caster.radius, 225, `${spellId}: 3 cells across`);
+    if (spellId==="tasha-turbine-di-spade") {
+      // R1 has a quarter-square of margin on each side of the three-square field.
+      // Its source is already sized in scene units. A 3x scale would triple it.
+      const plan=matchedVisualLayerPlan(caster,150);
+      assert.equal(plan.url,"/vfx/s-thorn-blades-B.webm");
+      assert.equal(plan.scale*plan.width/caster.effect.dpi-.5,3);
+    } else assert.equal(caster.radius,225);
   }
   assert.deepEqual(cantripEvent("xanathar-parola-radiosa", ["target-1", "target-2"]).layers.filter((layer) => layer.anchor === "target")
     .map((layer) => [layer.targetId, layer.delay]), [["target-1", 7 * 1000 / 30], ["target-2", 7 * 1000 / 30]], "the radiance on every creature chosen");

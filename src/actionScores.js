@@ -21,8 +21,8 @@ export const actionScores = [
     phase("parry-A", "impact", "c", 480, 160, 33, { accent: 5, when: "parry" }),
   ], { selfOnly: true }),
   score("entangle", "Intralciare", 1, "R", [
-    phase("sprout-R", "cast", "z2", 600, 100, 42, { layer: "MAP", accent: 16 }),
-    phase("briar-R", "loop", "z2", 600, 100, 72, { layer: "MAP", at: 42, fadeOut: 19 }),
+    phase("sprout-R", "cast", "z2", 600, 100, 42, { layer: "DRAWING", accent: 16 }),
+    phase("briar-R", "loop", "z2", 600, 100, 72, { layer: "DRAWING", at: 42, fadeOut: 19 }),
     phase("snare-R", "cast", "t", 400, 160, 28, { at: 9, accent: 11, when: "failed" }),
     phase("thorn-R", "loop", "t", 400, 160, 72, { at: 37, when: "failed", fadeOut: 13 }),
   ], { areaTargets: true, count: 16, concentration: true }),

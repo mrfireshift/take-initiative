@@ -3,6 +3,12 @@ import { ID } from "./constants.js";
 import { emitMatchedSpellVisual, emitMatchedSpellVisualEnd } from "./embersMatchedVisualRenderer.js";
 import { getInitiativeCard } from "./initiativeCards.js";
 import { spellbookGroupsForProfile } from "./spellbookCatalog.js";
+import { appendDancingControls } from "./catalogueLights.js";
+import { appendOutsideControls } from "./catalogueAmbientControls.js";
+import { appendGroundControls } from "./catalogueGroundControls.js";
+import { appendSilkControls } from "./catalogueSilkControls.js";
+import { appendBarrierControls } from "./catalogueBarrierControls.js";
+import { appendFormControls } from "./catalogueFormsManual.js";
 
 const field = ID + "/lightVisual";
 const effects = token => token?.metadata?.[ID + "/meta"]?.[ID + "/spells"] || [];
@@ -49,7 +55,16 @@ function appendFlameControls(list, token, current) {
 
 // These controls confirm at-table facts only. Never change a spell, HP, light radius or vision.
 export function appendUtilityControls(list, token, current) {
+  appendDancingControls(list, token, current, OBR);
+  appendOutsideControls(list, token, current, { api:OBR, send:emitMatchedSpellVisual });
+  appendGroundControls(list, token, current, OBR);
+  appendSilkControls(list, token, current, { api: OBR, send: emitMatchedSpellVisual });
   appendFlameControls(list, token, current);
+  appendBarrierControls(list, token, current, { api: OBR, send: emitMatchedSpellVisual });
+  appendFormControls(list, token, current, {
+    api: OBR, send: emitMatchedSpellVisual,
+    known: item => new Set(spellbookGroupsForProfile(getInitiativeCard(item)).flatMap(group => group.spells.map(spell => spell.id))),
+  });
   for (const effect of effects(token)) {
     const { spellId, instanceId, casterId } = effect;
     if (!instanceId || !casterId || !["light","guidance","detect-magic","shield"].includes(spellId)) continue;

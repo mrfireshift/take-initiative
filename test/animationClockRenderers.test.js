@@ -455,7 +455,7 @@ test("what overlaps is drawn at the same heights at every cast, the later phase 
     return localState.items.map((item) => [clipOf(item), item.zIndex]).sort(([, a], [, b]) => a - b);
   };
   const first = await drawn("stun-1"), second = await drawn("stun-2");
-  assert.deepEqual(first.map(([clip]) => clip), ["f-held-B.webm", "f-wave-B.webm", "f-fist-B.webm"]);
+  assert.deepEqual(first.map(([clip]) => clip), ["f-monk-vertigine-A.webm", "f-monk-capogiro-A.webm", "f-monk-palmo-dolore-A.webm"]);
   assert.equal(new Set(first.map(([, z]) => z)).size, 3);
   assert.deepEqual(first, second);
 }));

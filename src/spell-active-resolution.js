@@ -1,3 +1,6 @@
+import { hostAnimation } from "#platform";
+import { windControls, readWind } from "./catalogueWindEscapePanel.js";
+import { turbineSizeFromToken } from "./xanatharTurbineCore.js";
 import { wardedSpellHit } from "./wizardWardDamage.js";
 import { wardState } from "./wizardWard.js";
 import { rollMetamagicControl } from "./metamagicControl.js";
@@ -56,7 +59,9 @@ import {
   executeSpellActiveResolution,
   executeSpellApplication,
 } from "./spellApplicationExecutor.js";
-import { getEffectsMutationSceneContext } from "./effectsMutations.js";
+import { getEffectsMutationSceneContext, runEffectsMutation, requireAppliedEffectsMutation } from "./effectsMutations.js";
+import { handAction, handPill } from "./catalogueHandRuntime.js";
+import { refreshConditionLabels } from "./conditions.js";
 import { spellExecutionHistoryDetails } from "./spellExecutionHistoryCore.js";
 import { ID } from "./constants.js";
 import { activeDamageRoll, activeRollOffers, EMPOWERED, SEEKING, mayUseMetamagic } from "./metamagicCast.js";
@@ -119,6 +124,7 @@ let sharedHpSelection = { policy: "once", chosenTargetIds: {} };
 // The damage defenses the GM ignores in this action: targetId → the types.
 const ignoredDefenses = new Map();
 let outcomes = new Map();
+const gustPushes = new Map();
 let selectedAttackTarget = "";
 let selectedSaveTarget = "";
 let selectedHealTarget = "";
@@ -1521,6 +1527,23 @@ function renderSave() {
       outcomeGroup.appendChild(button);
     }
     row.appendChild(outcomeGroup);
+    // The gust may push a creature, but a failed save does not decide the
+    // distance. The GM's selection is used by the local portrait only.
+    if (payload?.actionId === "wind-investiture-gust" && hostAnimation()?.portraitMotion) {
+      if (outcomes.get(item.id) === "failed" && turbineSizeFromToken({ item,dpi:placement?.dpi }) === "large-or-smaller") {
+        const push = document.createElement("select");
+        push.dataset.gustPush = item.id;
+        push.setAttribute("aria-label","Spinta di " + displayName(item) + " · solo ritratto");
+        push.title = "Solo VFX · conferma la spinta dal centro del cubo. La pedina resta nella sua casella.";
+        push.style.gridColumn = "1 / -1";
+        for (const [i,label] of ["Nessuna spinta","Spinta di 1,5 m","Spinta di 3 m"].entries())
+          push.add(new Option(label,String(i)));
+        push.value = String(gustPushes.get(item.id) || 0);
+        push.disabled = busy || !sceneLifecycle.isReady();
+        push.addEventListener("change", () => gustPushes.set(item.id,Number(push.value)));
+        row.appendChild(push);
+      } else gustPushes.delete(item.id);
+    }
     targetWrap.appendChild(row);
   }
   $("place").textContent = child && childPlacements.length >= childCount
@@ -1786,6 +1809,68 @@ function renderActiveRolls(parent,rows=[],area=null,prepared=null) {
     return rollMetamagicControl(document,button,option);
   }));
 }
+// A negative contest is a GM declaration with no mechanical effect. Escape
+// instead reuses the tracker's manual removal of a single, identified pill.
+async function handAlternative(operation,canResolve) {
+  const action = payload?.actionId;
+  const escape = action === "arcane-hand-crush";
+  if (payload?.spellId !== "arcane-hand" || !(escape || action === "arcane-hand-grasping" || action === "arcane-hand-forceful")) return;
+  const id = escape ? "hand-escape" : "hand-resisted";
+  if (await OBR.player.getRole() !== "GM" || !sceneLifecycle.isCurrent(operation)) return;
+  let button = $(id);
+  if (!button) {
+    button = document.createElement("button");
+    button.id = id;
+    button.type = "button";
+    button.className = "apply";
+    button.textContent = escape ? "Fuga riuscita" : action === "arcane-hand-grasping" ? "Presa fallita" : "Spinta respinta";
+    $("apply").after(button);
+    button.addEventListener("click", async () => {
+      if (busy || button.disabled || !sceneLifecycle.isReady() || !selectedSaveTarget) return;
+      const request = sceneLifecycle.capture({operationId:sceneOperationId("hand-result")});
+      const targetId = selectedSaveTarget;
+      busy = true;
+      button.disabled = true;
+      $("apply").disabled = true;
+      try {
+        if (await OBR.player.getRole() !== "GM" || !sceneLifecycle.isCurrent(request)) return;
+        const valid = await singleSaveTargetData();
+        if (!sceneLifecycle.isCurrent(request)) return;
+        const target = valid.find(item=>item.id===targetId);
+        if (!target) throw Error("Bersaglio non disponibile");
+        let result;
+        if (escape) {
+          const owner = await getEffectsMutationSceneContext({commandId:request.operationId});
+          const [current] = await OBR.scene.items.getItems([targetId]);
+          if (!sceneLifecycle.isCurrent(request)) return;
+          const pill = handPill(current,payload.instanceId,payload.casterId,"presa");
+          if (!pill) throw Error("Presa non più attiva");
+          result = await runEffectsMutation([{type:"condition:remove-instances",
+            removals:[{itemId:targetId,instanceId:pill.id}]}],{
+            kind:"condition",label:"Mano arcana · Fuga riuscita",targetIds:[targetId],
+            commandId:owner?.commandId || request.operationId,sceneIdentity:owner?.sceneIdentity,
+          });
+          requireAppliedEffectsMutation(result);
+          if (!sceneLifecycle.isCurrent(request)) return;
+          await refreshConditionLabels([targetId]).catch(error=>console.warn("[mano arcana] etichette",error));
+        }
+        if (!sceneLifecycle.isCurrent(request)) return;
+        await handAction(OBR,escape ? {...payload,actionId:"escape"} : payload,targetId,"passed",request.operationId,result)
+          .catch(error=>console.warn("[mano arcana] esito",error));
+        if (!sceneLifecycle.isCurrent(request)) return;
+        await notifyParent(SPELL_UNIFIED_PANEL_POPUP_STATUSES.COMPLETED,"",result);
+        await closePopup();
+      } catch (error) {
+        if (sceneLifecycle.isCurrent(request)) setStatus(resolutionErrorText(error),false,"error");
+      } finally {
+        busy = false;
+        if (sceneLifecycle.isReady()) render();
+      }
+    });
+  }
+  button.disabled = escape ? busy || !selectedSaveTarget : !canResolve;
+}
+
 async function renderSingleSave() {
   const operation = sceneLifecycle.capture({ operationId: sceneOperationId("single-save-render") });
   if (!sceneLifecycle.isCurrent(operation)) return;
@@ -1869,6 +1954,8 @@ async function renderSingleSave() {
   } else {
     renderTargetLine("", TARGET_ON_THE_MAP);
   }
+  if (isTurbineEscape() && hostAnimation()?.escapeView)
+    windControls($("singleSaveSection"), saveOutcome === "passed" ? selectedSaveTarget : "");
   $("saveTargetHint").textContent = singleSaveHintText;
   $("saveTargetHint").hidden = automaticRequiredTarget || !singleSaveHintText;
   const damageRequired = !!payload?.action?.damage;
@@ -1884,6 +1971,7 @@ async function renderSingleSave() {
   }
   $("apply").disabled = !canResolve;
   $("apply").textContent = manualSave ? (payload?.action?.buttonLabel || "Applica") : "Applica";
+  await handAlternative(operation,canResolve);
   const saveOutcomeRequiredNotice = "Seleziona l'esito del TS";
   // CAP-ORIGIN, lotto O1: what the GM does by hand after a failed save (the vine's pull), beside the button.
   const failureNotice = saveOutcome === "failed" ? String(payload?.action?.failureNotice || "").trim() : "";
@@ -3189,6 +3277,7 @@ async function placeArea(anchorTargetOverride = "") {
         outcomes = new Map([...outcomes].filter(([id]) => allowedIds.has(id)));
       } else {
         outcomes = new Map();
+        gustPushes.clear();
       }
     }
     // The step's own line says what has been drawn and whom it hits (renderSave); an anchored area has no such line.
@@ -3407,6 +3496,10 @@ async function apply() {
           : payload.action.resolutionKind === "single-heal"
             ? [selectedHealTarget]
           : currentTargetItems().map((item) => item.id),
+      ...(isTurbineEscape() && saveOutcome === "passed" && hostAnimation()?.escapeView
+        ? { windBearing: readWind($("singleSaveSection"),selectedSaveTarget) } : {}),
+      ...(payload.actionId === "wind-investiture-gust" && hostAnimation()?.portraitMotion
+        ? { gustPushes:Object.fromEntries(gustPushes) } : {}),
       outcomes: isPrismaticWallAction()
         ? {}
         : isTelekinesisContest()
@@ -3713,6 +3806,7 @@ if (!payload) {
         childActivationId = "";
         sceneItems = [];
         outcomes.clear();
+        gustPushes.clear();
         selectedSaveTarget = "";
         selectedHealTarget = "";
         saveOutcome = "";
@@ -3726,6 +3820,7 @@ if (!payload) {
         childPlacements = [];
         childActivationId = "";
         outcomes.clear();
+        gustPushes.clear();
         selectedAttackTarget = "";
         selectedSaveTarget = "";
         selectedHealTarget = "";

@@ -25,6 +25,27 @@ export function classHealingVisuals({ casterId, entries, primaryIds, healer, mut
   }));
 }
 
+// Druido 003, scena.py. The main and secondary healing accents are
+// separated by 16 frames (Chalice) or 18 (Unicorn). The shared balm's
+// accent is at F16. Keep the two events separate for their own audiences.
+export function sendClassHealing(emit, events, primary, score) {
+  const cue = score?.phases?.find(p => p.when === "healed" && Number.isFinite(p.accent));
+  for (const event of events) {
+    const gap = event.featureId === UNICORN_SPIRIT ? 18 : event.featureId === STARRY + "-calice" ? 16 : 0;
+    if (!cue || !gap || !primary) {
+      void emit(event).catch(() => {});
+      continue;
+    }
+    void primary.then(sent => {
+      if (!sent?.sent) return emit(event);
+      const wait = (cue.at || 0) + cue.accent + gap - 16;
+      // Owlbear uses the same relative wait without a shared host clock.
+      return emit({ ...event, facts: { wait,
+        ...(Number.isFinite(sent.startAt) ? { healingStart:sent.startAt } : {}) } });
+    }).catch(() => {});
+  }
+}
+
 export async function showGuardianHealing(api, emit, mutation, sceneEpoch) {
   const tick = mutation.operations?.find(op => op.type === "effects:tick-boundaries");
   if (!tick?.boundaries?.some(b => b.phase === "end")) return;

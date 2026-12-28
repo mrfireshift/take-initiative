@@ -47,7 +47,7 @@ test("R03 · la sola purificazione resta silenziosa e la cura raggiunge il benef
   assert.equal(meta("a").hp,36);
   await undo();
   await new Promise(resolve=>setImmediate(resolve));
-  assert.deepEqual(visuals,[[["/vfx/f-balm-A.webm","a"]]]);
+  assert.deepEqual(visuals,[[["/vfx/f-monk-carezza-A.webm","a"],["/vfx/f-monk-cura-A.webm","a"]]]);
 });
 
 test("M9e · azione di cura, una condizione dal 6°, Annulla e Attacco alimentato dal ki",async()=>{
@@ -128,13 +128,13 @@ test("M9e · Misericordia Suprema, solo morti entro 24 ore, risorse congiunte e 
   await assert.rejects(heal({}),/mort/);
   const films=[];
   const stop=sdk.broadcast.onMessage("com.thebigpicture.initiative/embers-matched-visual",({data})=>{
-    if (data.spellId==="revivify") films.push(data.layers.map(l=>[l.effectId,l.targetId]));
+    if (data.spellId===ULTIMATE) films.push(data.layers.map(l=>[l.effectId,l.targetId]));
   });
   try {
     sdk.scene.items.getItemBounds=async ([key])=>({center:items.find(t=>t.id===key).position,width:100,height:100});
     await revive();
     for (let i=0;i<50 && !films.length;i++) await new Promise(resolve=>setTimeout(resolve,5));
-    assert.deepEqual(films,[[["v-revivify-homecoming-R","a"]]]);
+    assert.deepEqual(films,[[["f-monk-ritorno-A","a"],["f-monk-rianima-A","a"],["f-monk-cura-A-return","a"]]]);
   } finally { stop(); }
   assert.equal(balance(),12);
   assert.equal(meta("m").classFeatureState.resources[ULTIMATE+"-usi"].current,0);

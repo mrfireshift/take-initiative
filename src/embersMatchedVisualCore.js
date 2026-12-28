@@ -4,7 +4,6 @@ import { ID } from "./constants.js";
 import { spellAreaGridCells } from "./spellAreaPlacementCore.js";
 import { getSpellAreaRules } from "./spellAreaRules.js";
 
-export const EMBERS_ASSET_BASE_URL = "https://jb2a-free.s3.eu-west-3.amazonaws.com";
 export const EMBERS_MATCHED_VISUAL_CHANNEL = `${ID}/embers-matched-visual`;
 export const EMBERS_MATCHED_VISUAL_EVENT_TYPE = "embers-matched";
 export const EMBERS_MATCHED_VISUAL_VERSION = 1;
@@ -21,257 +20,29 @@ export function ownMatchedVisual(event) {
   }
 }
 
-const STANDARD_TARGET_VARIANTS = Object.freeze([
-  { distance: 200, width: 600, height: 400, suffix: "05ft_600x400" },
-  { distance: 600, width: 1000, height: 400, suffix: "15ft_1000x400" },
-  { distance: 1200, width: 1600, height: 400, suffix: "30ft_1600x400" },
-  { distance: 2400, width: 2800, height: 400, suffix: "60ft_2800x400" },
-  { distance: 3600, width: 4000, height: 400, suffix: "90ft_4000x400" },
-]);
-
-// Projectiles whose JB2A clips start at 15 ft (no 5 ft variant).
-const LONG_TARGET_VARIANTS = Object.freeze(STANDARD_TARGET_VARIANTS.slice(1));
-
 function freeze(value) {
   return Object.freeze(value);
 }
 
-function circleEffect(basename, dpi, distance, suffix, duration, variants = null) {
-  const definitions = Array.isArray(variants) && variants.length
-    ? variants
-    : [{ distance, width: distance, height: distance, suffix }];
-  return freeze({
-    type: "CIRCLE",
-    basename,
-    dpi,
-    variants: freeze(definitions.map((variant) => freeze({
-      ...variant,
-      width: variant.width ?? variant.distance,
-      height: variant.height ?? variant.distance,
-      suffixes: Array.isArray(variant.suffixes)
-        ? variant.suffixes
-        : Array.isArray(variant.suffix)
-          ? variant.suffix
-          : [variant.suffix],
-      duration: variant.duration ?? duration,
-    }))),
-  });
-}
-
-function coneEffect(basename, dpi, distance, width, height, suffix, duration) {
-  return freeze({
-    type: "CONE",
-    basename,
-    dpi,
-    variants: freeze([freeze({
-      distance,
-      width,
-      height,
-      suffix,
-      duration,
-    })]),
-  });
-}
-
-function targetEffect(
-  basename,
-  dpi,
-  durations,
-  variants = STANDARD_TARGET_VARIANTS,
-) {
-  return freeze({
-    type: "TARGET",
-    basename,
-    dpi,
-    variants: freeze(variants.map((variant, index) => freeze({
-      ...variant,
-      duration: Array.isArray(durations) ? durations[index] || durations[0] : durations,
-      suffixes: Array.isArray(variant.suffix) ? variant.suffix : [variant.suffix],
-    }))),
-  });
-}
-
-function wallEffect(basename, dpi, variants, duration) {
-  return freeze({
-    type: "WALL",
-    basename,
-    dpi,
-    variants: freeze(variants.map((variant) => freeze({
-      ...variant,
-      suffixes: [variant.suffix],
-      duration,
-    }))),
-  });
-}
-
-const MAGIC_MISSILE_VARIANTS = Object.freeze([
-  { distance: 200, width: 600, height: 400, suffix: [
-    "05ft_01_600x400", "05ft_02_600x400", "05ft_03_600x400", "05ft_04_600x400",
-  ] },
-  { distance: 600, width: 1000, height: 400, suffix: [
-    "15ft_01_1000x400", "15ft_02_1000x400", "15ft_03_1000x400", "15ft_04_1000x400",
-  ] },
-  { distance: 1200, width: 1600, height: 400, suffix: [
-    "30ft_01_1600x400", "30ft_02_1600x400", "30ft_03_1600x400", "30ft_04_1600x400",
-    "30ft_05_1600x400", "30ft_06_1600x400", "30ft_07_1600x400", "30ft_08_1600x400",
-    "30ft_09_1600x400",
-  ] },
-  { distance: 2400, width: 2800, height: 400, suffix: [
-    "60ft_01_2800x400", "60ft_02_2800x400", "60ft_03_2800x400", "60ft_04_2800x400",
-    "60ft_05_2800x400", "60ft_06_2800x400", "60ft_07_2800x400", "60ft_08_2800x400",
-    "60ft_09_2800x400",
-  ] },
-  { distance: 3600, width: 4000, height: 400, suffix: [
-    "90ft_01_4000x400", "90ft_02_4000x400", "90ft_03_4000x400", "90ft_04_4000x400",
-  ] },
-]);
-
-const EFFECTS = freeze({
-  dancingLights: circleEffect(
-    "Cantrip/Dancing_Lights/DancingLights_01_BlueTeal", 200, 200, "200x200", 4000,
-  ),
-  tollTheDead: circleEffect(
-    "Cantrip/Toll_The_Dead/TollTheDead_01_Regular_Green", 400, 400, "400x400", 3530,
-  ),
-  armsOfHadar: circleEffect(
-    "1st_Level/Arms_Of_Hadar/ArmsOfHadar_01_Dark_Purple_75OPA", 500, 500, "500x500", 5000,
-  ),
-  ...directed.effects,
-  guidingBolt: targetEffect(
-    "1st_Level/Guiding_Bolt/GuidingBolt_01_Regular_BlueYellow", 200,
-    [5670, 5730, 5900, 6030, 6230],
-  ),
-  glintMany: circleEffect(
-    "Generic/Item/GlintMany01", 100, 200, "01_Regular_Yellow_200x200", 4625,
-    [{
-      distance: 200,
-      width: 200,
-      height: 200,
-      suffix: [
-        "01_Regular_Yellow_200x200",
-        "02_Regular_Yellow_200x200",
-        "03_Regular_Yellow_200x200",
-        "04_Regular_Yellow_200x200",
-      ],
-    }],
-  ),
-  cloudOfDaggers: circleEffect(
-    "2nd_Level/Cloud_Of_Daggers/CloudOfDaggers_01_Light_Blue", 100, 400, "400x400", 5000,
-  ),
-  cloudkill: circleEffect(
-    "2nd_Level/Darkness/Opacities/Darkness_01_Green_75OPA", 200, 600, "600x600", 5000,
-  ),
-  mistyStepOut: circleEffect(
-    "2nd_Level/Misty_Step/MistyStep_01_Regular_Blue", 100, 400, "400x400", 3000,
-  ),
-  mistyStepIn: circleEffect(
-    "2nd_Level/Misty_Step/MistyStep_02_Regular_Blue", 100, 400, "400x400", 4870,
-  ),
-  gustOfWind: coneEffect(
-    "2nd_Level/Gust_Of_Wind/GustOfWind_01_White", 200, 1200, 1200, 200, "1200x200", 4030,
-  ),
-  web: circleEffect(
-    "2nd_Level/Web/Opacities/Web_01_White_01_75OPA", 100, 400, "400x400", 5040,
-  ),
-  windWall: wallEffect(
-    "3rd_Level/Wind_Wall/WindWall_01_75OPA", 100,
-    [
-      { distance: 100, width: 100, height: 100, suffix: "100x100" },
-      { distance: 200, width: 200, height: 100, suffix: "200x100" },
-      { distance: 300, width: 300, height: 100, suffix: "300x100" },
-      { distance: 500, width: 500, height: 100, suffix: "500x100" },
-    ], 4000,
-  ),
-  rangedSpell: targetEffect(
-    "Generic/RangedSpell/02/RangedInstant02_01_Regular_Yellow", 200, [1500, 1733, 1833, 1833, 1933],
-  ),
-  blackTentacles: circleEffect(
-    "4th_Level/Black_Tentacles/BlackTentacles_01_Dark_Purple", 200, 600, "600x600", 5000,
-  ),
-  antilifeShell: circleEffect(
-    "5th_Level/Antilife_Shell/AntilifeShell_01_Blue_Circle", 100, 400, "400x400", 4000,
-  ),
-  arcaneHand: circleEffect(
-    "5th_Level/Arcane_Hand/ArcaneHand_Human_01_Idle_Blue", 100, 400, "400x400", 4096,
-  ),
-  wallOfForce: wallEffect(
-    "5th_Level/Wall_Of_Force/WallOfForce_01_Grey_V", 100,
-    [{ distance: 200, width: 200, height: 25, suffix: "200x25" }], 4040,
-  ),
-  disintegrate: targetEffect(
-    "6th_Level/Disintegrate/Disintegrate_01_Regular_Green01", 200,
-    [3030, 2930, 2970, 3030, 3030, 3030],
-    [
-      { distance: 200, width: 600, height: 400, suffix: "05ft_600x400" },
-      { distance: 600, width: 1000, height: 400, suffix: "15ft_1000x400" },
-      { distance: 1200, width: 1600, height: 400, suffix: "30ft_1600x400" },
-      { distance: 1800, width: 2200, height: 400, suffix: "45ft_2200x400" },
-      { distance: 2400, width: 2800, height: 400, suffix: "60ft_2800x400" },
-      { distance: 3600, width: 4000, height: 400, suffix: "90ft_4000x400" },
-    ],
-  ),
-  genericHealingPurple: circleEffect(
-    "Generic/Healing/HealingAbility_01_Purple", 100, 400, "400x400", 1700,
-    [
-      { distance: 200, width: 200, height: 200, suffix: "200x200" },
-      { distance: 400, width: 400, height: 400, suffix: "400x400" },
-    ],
-  ),
-  genericMarkerPurple: circleEffect(
-    "Generic/Marker/Simple/MarkerSimpleComplete001_001_Purple", 200, 600, "600x600", 5000,
-  ),
-  markerHorror: circleEffect(
-    "Generic/Marker/MarkerHorror_02_Regular_Purple", 100, 400, "400x400", 6040,
-  ),
-  whirlwind: circleEffect(
-    "7th_Level/Whirlwind/Whirlwind_01_BlueGrey_01", 100, 400, "400x400", 8040,
-  ),
-  // Attack console cantrips (JB2A free library; durations measured on the clips).
-  greenProjectile: targetEffect(
-    "Generic/RangedSpell/04/RangedProjectile04_01_Regular_Green", 200, [1433, 1567, 1867, 2167], LONG_TARGET_VARIANTS,
-  ),
-  necromancyRuneLoop: circleEffect(
-    "Generic/Magic_Signs/Runes/NecromancyRuneLoop_01_Regular_Green", 100, 400, "400x400", 5042,
-  ),
-  thornRing: circleEffect(
-    "Generic/Nature/PlantGrowthRingPulse02_01_Regular_GreenRed", 100, 500, "500x500", 2958,
-  ),
-  poisonSpray: coneEffect(
-    "Generic/Template/Cone/Breath_Weapon/BreathWeapon_Poison01_Regular_Green_30ft_Cone_Burst", 600, 600, 600, 600, "600x600", 9266,
-  ),
-  bats: circleEffect(
-    "Generic/Creature/BatsComplete01_01_Regular_Red", 100, 600, "600x600", 8833,
-  ),
-  enchantmentRuneLoop: circleEffect(
-    "Generic/Magic_Signs/Runes/EnchantmentRuneLoop_01_Regular_Pink", 100, 400, "400x400", 5042,
-  ),
-  swordBurst: circleEffect(
-    "Generic/Weapon_Attacks/Melee/GenericWhirlwind01_01_Regular_Orange", 100, 600, "800x600", 2800,
-    [{ distance: 600, width: 800, height: 600, suffix: "800x600" }],
-  ),
-});
+const EFFECTS = freeze({ ...directed.effects });
 
 const canonicalSpellIds = [
   "dancing-lights", "eldritch-blast", "fire-bolt", "ray-of-frost", "sacred-flame",
   "burning-hands", "cure-wounds", "detect-magic", "entangle", "fog-cloud",
   "grease", "guiding-bolt", "hunters-mark", "shield", "sleep",
-  "darkness", "flaming-sphere", "misty-step", "gust-of-wind", "hold-person", "hold-monster", "moonbeam",
+  "darkness", "flaming-sphere", "gust-of-wind", "hold-person", "hold-monster", "moonbeam",
   "scorching-ray", "shatter", "silence", "spiritual-weapon", "web", "call-lightning",
   "fireball", "lightning-bolt", "wind-wall", "sleet-storm", "spirit-guardians", "banishment",
-  "black-tentacles", "dimension-door", "wall-of-fire", "antilife-shell", "arcane-hand",
-  "cone-of-cold", "wall-of-force", "chain-lightning", "disintegrate", "cloudkill",
+  "black-tentacles", "dimension-door", "wall-of-fire", "arcane-hand",
+  "cone-of-cold", "chain-lightning", "cloudkill",
 ];
 
 const sourceAwareSpellIds = [
-  "xanathar-aculeo-mentale",
   "xanathar-rintocco-dei-morti",
   "phb2014-braccia-di-hadar",
-  "phb2014-sortilegio",
   "xanathar-coltello-di-ghiaccio",
   "phb2014-nube-di-pugnali",
   "xanathar-passo-del-tuono",
-  "xanathar-passo-remoto",
-  "xanathar-turbine",
   // Attack console cantrips (and Create Bonfire, cast from the spell panel).
   "chill-touch",
   "shocking-grasp",
@@ -283,7 +54,6 @@ const sourceAwareSpellIds = [
   "acid-splash",
   "xanathar-infestazione",
   "xanathar-morsa-del-gelo",
-  "tasha-scheggia-della-mente",
   "tasha-lenza-elettrizzante",
   "tasha-lama-roboante",
   "tasha-lama-verdefiamma",
@@ -300,151 +70,7 @@ export const EMBERS_MATCHED_SPELL_IDS = freeze([
 ]);
 export const EMBERS_MATCHED_CLASS_FEATURE_IDS = freeze(featureDirections.map(score => score.id));
 
-function visualDuration(options = {}) {
-  const duration = Number(options.duration);
-  return Number.isFinite(duration) ? duration : undefined;
-}
-
-const target = (effectId, options = {}) => ({
-  kind: "target",
-  effectId,
-  delay: Number(options.delay) || 0,
-  persistent: options.persistent === true,
-  attachedTo: options.attachedTo || "",
-  duration: visualDuration(options),
-});
-const chain = (primaryEffectId, secondaryEffectId, options = {}) => ({
-  kind: "chain",
-  effectId: primaryEffectId,
-  secondaryEffectId,
-  delay: Number(options.delay) || 0,
-  persistent: options.persistent === true,
-  attachedTo: options.attachedTo || "",
-  layer: options.layer || "ATTACHMENT",
-  ...(options.skipPrimary === true ? { skipPrimary: true } : {}),
-  duration: visualDuration(options),
-});
-const circle = (effectId, anchor = "area", options = {}) => ({
-  kind: "circle",
-  effectId,
-  anchor,
-  scale: Number(options.scale) > 0 ? Number(options.scale) : 1,
-  ...(Number(options.radiusCells) > 0
-    ? { radiusCells: Number(options.radiusCells) }
-    : {}),
-  ...(String(options.replicate || "").trim()
-    ? { replicate: String(options.replicate).trim() }
-    : {}),
-  ...(options.firstTargetIsCaster === true ? { firstTargetIsCaster: true } : {}),
-  // Only the first target (the one the attack hit), or every target but it (the creatures the effect leaps to).
-  ...(["first", "others"].includes(options.targets) ? { targets: options.targets } : {}),
-  delay: Number(options.delay) || 0,
-  persistent: options.persistent === true,
-  oneShot: options.oneShot === true,
-  attachedTo: options.attachedTo || "",
-  layer: options.layer || "",
-  duration: visualDuration(options),
-});
-const cone = (effectId, options = {}) => ({
-  kind: "cone",
-  effectId,
-  delay: Number(options.delay) || 0,
-  persistent: options.persistent === true,
-  attachedTo: options.attachedTo || "",
-  layer: options.layer || "",
-  duration: visualDuration(options),
-});
-const wall = (effectId, options = {}) => ({
-  kind: "wall",
-  effectId,
-  delay: Number(options.delay) || 0,
-  persistent: options.persistent === true,
-  attachedTo: options.attachedTo || "",
-  layer: options.layer || "",
-  ...(options.fitToArea === true ? { fitToArea: true } : {}),
-  ...(Number(options.widthCells) > 0
-    ? { widthCells: Number(options.widthCells) }
-    : {}),
-  ...(String(options.widthAnchor || "").trim()
-    ? { widthAnchor: String(options.widthAnchor).trim() }
-    : {}),
-  duration: visualDuration(options),
-});
-
-const persistent = (options = {}) => ({ ...options, persistent: true });
-
-const VISUALS = freeze({
-  "dancing-lights": [circle("dancingLights", "target", persistent({ attachedTo: "target" }))],
-  ...directed.starts,
-  "guiding-bolt": [
-    target("guidingBolt"),
-    circle("glintMany", "target", persistent({ delay: 3900, attachedTo: "target" })),
-  ],
-  "misty-step": [
-    circle("mistyStepOut", "caster", { oneShot: true }),
-    circle("mistyStepIn", "area", { delay: 1500, oneShot: true }),
-  ],
-  // Far Step (CAP-TELEPORT): the mist of Misty Step, at the cast and at each teleport of the next turns.
-  "xanathar-passo-remoto": [
-    circle("mistyStepOut", "caster", { oneShot: true }),
-    circle("mistyStepIn", "area", { delay: 1500, oneShot: true }),
-  ],
-  "gust-of-wind": [cone("gustOfWind", persistent({
-    attachedTo: "caster",
-    layer: "ATTACHMENT",
-  }))],
-  web: [circle("web", "area", persistent({ layer: "DRAWING" }))],
-  fireball: [],
-  "wind-wall": [wall("windWall", persistent())],
-  "black-tentacles": [circle("blackTentacles", "area", persistent())],
-  // The shared mobile aura owns the mechanical boundary. Keep one Embers
-  // VideoItem attached to the caster so the VFX remains visible after its
-  // startup frames; the renderer removes this intentional playback loop when
-  // the spell lifecycle ends and markEvent prevents duplicate starts.
-  "antilife-shell": [circle("antilifeShell", "area", persistent({ attachedTo: "caster" }))],
-  "arcane-hand": [circle("arcaneHand", "area", persistent())],
-  "wall-of-force": [wall("wallOfForce", persistent())],
-  disintegrate: [target("disintegrate")],
-  cloudkill: [circle("cloudkill", "area", persistent())],
-  "xanathar-aculeo-mentale": [circle("genericHealingPurple", "target")],
-  "xanathar-rintocco-dei-morti": [circle("tollTheDead", "target")],
-  // Embers resolves this as one-shot circles replicated to every selected
-  // target, with the caster inserted as the first target. Each blueprint's
-  // size is `radius + target.size` (4 cells by default), not the placed area
-  // preview and not a concentration loop.
-  "phb2014-braccia-di-hadar": [circle("armsOfHadar", "target", {
-    radiusCells: 4,
-    replicate: "all",
-    firstTargetIsCaster: true,
-    attachedTo: "target",
-    layer: "ATTACHMENT",
-  })],
-  "phb2014-sortilegio": [
-    circle("genericMarkerPurple", "target", { scale: 2, layer: "PROP" }),
-    circle("markerHorror", "target", persistent({ delay: 2000, attachedTo: "target" })),
-  ],
-  "phb2014-nube-di-pugnali": [circle("cloudOfDaggers", "area", persistent())],
-  "xanathar-turbine": [circle("whirlwind", "area", persistent({
-    attachedTo: "zone",
-    layer: "DRAWING",
-  }))],
-  // Attack console cantrips. A loop (persistent, attached to the target) lasts as long as the cantrip's pill: its
-  // lifecycle is the spell instance on the target, so it ends and rehydrates with it. A miss leaves no pill and
-  // sends no loop.
-  "chill-touch": [
-    target("greenProjectile"),
-    circle("necromancyRuneLoop", "target", persistent({ delay: 900, scale: 1.8, attachedTo: "target" })),
-  ],
-  "phb2014-frusta-di-spine": [circle("thornRing", "target", { scale: 1.5 })],
-  "poison-spray": [cone("poisonSpray", { attachedTo: "caster" })],
-  "xanathar-infestazione": [circle("bats", "target", { scale: 1.7 })],
-  "tasha-scheggia-della-mente": [
-    circle("genericHealingPurple", "target", { scale: 1.4 }),
-    circle("enchantmentRuneLoop", "target", persistent({ delay: 1100, scale: 1.6, attachedTo: "target" })),
-  ],
-  // An emanation of 1.5 m around the caster: the clip covers the caster's square and the eight around it.
-  "tasha-turbine-di-spade": [circle("swordBurst", "caster", { radiusCells: 2 })],
-});
+const VISUALS = freeze({ fireball: [], ...directed.starts });
 
 const END_VISUALS = freeze({
   ...directed.ends,
@@ -797,7 +423,7 @@ export function buildMatchedVisualEvent({
   const burned = mode === "end" && score?.encounter === "smite";
   const allowed = score && [...new Set(fieldIds)].filter(id => id && !(score.excludeSelf && id === normalizedCasterId));
   const targetPoints = score
-    ? (allowed.length ? orderedTargetPoints(normalizedTargets, allowed.slice(0, score.perSlot || score.areaTargets || burned ? undefined : score.count)) : [])
+    ? (allowed.length ? orderedTargetPoints(normalizedTargets, allowed.slice(0, score.perSlot || score.areaTargets || burned || (score.elemental && Array.isArray(facts?.recordedShots)) ? undefined : score.count)) : [])
     : resolvedTargets.filter((targetValue) => targetValue.center);
   const normalizedZoneId = String(zoneId || "").trim();
   const casterTarget = normalizedTargets.find((targetValue) => (
@@ -992,25 +618,15 @@ export function buildMatchedVisualEvent({
   };
 }
 
-export function effectAssetUrl(effect, variant) {
-  if (effect?.asset) return effect.asset;
-  if (!effect?.basename || !variant?.suffixes?.length) return "";
-  const suffix = variant.suffixes[0];
-  return `${EMBERS_ASSET_BASE_URL}/${effect.basename}_${suffix}.webm`;
+export function effectAssetUrl(effect) {
+  // A stale event carrying just a legacy basename cannot start a download.
+  return effect?.asset || "";
 }
 
-// Every clip address the matched visuals can ask for, each variant and suffix once. The VTT's host keeps them ahead of
-// play (F3-D9 of take-initiative-vtt: JB2A's server lets only Owlbear's pages read them).
+// The host cache only accepts external URLs. The approved catalogue ships
+// with the extension, so it requires no separate host download.
 export function matchedVisualAssetUrls() {
-  const urls = new Set();
-  for (const effect of Object.values(EFFECTS)) {
-    for (const variant of effect.variants ?? []) {
-      for (const suffix of variant.suffixes ?? [variant.suffix]) {
-        if (effect.basename && suffix) urls.add(`${EMBERS_ASSET_BASE_URL}/${effect.basename}_${suffix}.webm`);
-      }
-    }
-  }
-  return [...urls];
+  return [...new Set(Object.values(EFFECTS).map(effectAssetUrl).filter(url => /^https?:/.test(url)))];
 }
 
 // Where a clip lies among the others. Equal heights would fall to the random id of the items, at each cast and in each window:
@@ -1023,7 +639,8 @@ export function layerHeight(layer, mode = "start", place = 0) {
 
 export function matchedVisualLayerPlan(layer, sceneDpi = 1) {
   const effect = layer?.effect;
-  if (!effect) return null;
+  const url = effectAssetUrl(effect);
+  if (!url) return null;
   const safeSceneDpi = positiveNumber(sceneDpi, 1);
   const effectDpi = positiveNumber(effect.dpi, safeSceneDpi);
   if (layer.kind === "circle") {
@@ -1038,7 +655,7 @@ export function matchedVisualLayerPlan(layer, sceneDpi = 1) {
     if (!variant) return null;
     return {
       ...variant,
-      url: effectAssetUrl(effect, variant),
+      url,
       scale: desiredDiameter / (variant.distance / effectDpi),
       position: layer.center,
       rotation: layer.rotation || 0,
@@ -1066,12 +683,10 @@ export function matchedVisualLayerPlan(layer, sceneDpi = 1) {
       : closest
   , null);
   if (!variant) return null;
-  const suffixes = variant.suffixes || [variant.suffix];
-  const suffix = suffixes[Math.abs(Number(layer.variantIndex) || 0) % suffixes.length];
   const scale = distanceInGridUnits / (variant.distance / effectDpi);
   return {
     ...variant,
-    url: effect.asset || `${EMBERS_ASSET_BASE_URL}/${effect.basename}_${suffix}.webm`,
+    url,
     scale,
     ...(layer?.fitToArea === true
       // Keep the original Embers aspect treatment. The area-aware geometry

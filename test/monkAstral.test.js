@@ -38,6 +38,17 @@ const ready=()=>reactionCandidates({trigger:"damage",attackerId:"t",targetIds:["
 const reaction=extra=>planReactionFeatureSpend({reactorItem:items[0],initiativeState:turn,
   reaction:{reactorId:"m",reactionId:"deflect-energy",featureId:BODY,amount:8,die:4,...extra}});
 
+test("Regia · evocazione congiunta, nessun Volto aggiuntivo sopra il Corpo",async t=>{
+  await scene(11);
+  const films=[];
+  t.after(sdk.broadcast.onMessage("com.thebigpicture.initiative/embers-matched-visual",({data})=>{
+    if([ARMS,VISAGE,BODY].includes(data.spellId)) films.push(data.spellId);
+  }));
+  await summon(ARMS,{withVisage:true});
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.deepEqual(films.sort(),[ARMS,BODY].sort());
+});
+
 test("M9f · Braccia o Volto isolati, costo congiunto, prerequisiti del Corpo e riduzione",async()=>{
   for (const id of [ARMS,VISAGE]) {
     await scene();

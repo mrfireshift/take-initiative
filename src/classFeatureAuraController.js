@@ -26,7 +26,6 @@ import {
 } from "./classFeatureAuraReminderCore.js";
 import { CONQUEST } from "./paladinConquest.js";
 import { NIMBUS } from "./paladinAura.js";
-import { nimbusVisuals } from "./partySecondary.js";
 import { subscribeSceneItemChanges } from "./sceneItemEvents.js";
 import { reconcileOwnedSceneItems } from "./sceneItemReconcileCore.js";
 import { currentSceneEpoch, isCurrentSceneEpoch } from "./sceneEpoch.js";
@@ -536,10 +535,6 @@ async function reconcileClassFeatureAuras({ reason = "event", force = false } = 
     ).catch((error) => {
       console.warn("[class-feature-aura] trigger notice:", error?.message || error);
     });
-    for (const strike of nimbusVisuals(newTriggerNotices)) {
-      void import("./embersMatchedVisualRenderer.js").then(({ emitMatchedClassFeatureVisual }) =>
-        emitMatchedClassFeatureVisual({ ...strike, sceneEpoch })).catch((error) => console.warn("[class-feature-aura] visual:", error?.message || error));
-    }
   }
   if (isCurrentSceneEpoch(sceneEpoch) && spatialSceneSnapshot.isCurrent(snapshot)) {
     completedSnapshotKey = processingKey;

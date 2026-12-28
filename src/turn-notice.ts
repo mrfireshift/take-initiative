@@ -1,4 +1,8 @@
 import { rollMetamagicControl } from "./metamagicControl.js";
+import { hostAnimation } from "#platform";
+import { windControls, readWind } from "./catalogueWindEscapePanel.js";
+import { offerRise } from "./catalogueNecroticEvents.js";
+import { escapeReminder } from "./catalogueWindEscape.js";
 import { reminderCastingId, mayUseMetamagic } from "./metamagicEligibility.js";
 import { lifeReminder, lifeReminderSpell } from "./clericHealing.js";
 import { INDOMITABLE } from "./classProgression.js";
@@ -818,6 +822,8 @@ function buildResolutionControls(line: HTMLElement, row: any) {
   const controls = document.createElement("div");
   controls.dataset.resolutionControls = "1";
   controls.className = "zone-resolution";
+  const windTarget = escapeReminder(row) && hostAnimation()?.escapeView ? row.resolution.effect.targetId : "";
+  if (windTarget) windControls(controls,windTarget);
 
   let damageInput: HTMLInputElement | null = null;
   if (reminderResolutionNeedsDamage(row.resolution) || manualHeal) {
@@ -1138,6 +1144,7 @@ function buildResolutionControls(line: HTMLElement, row: any) {
           resolution: row.resolution,
         },
         outcome: draft.outcome,
+        ...(windTarget && draft.outcome === "passed" ? { windBearing:readWind(controls,windTarget) } : {}),
         damageRoll: draft.damageRoll,
         ...(draft.empoweredChoice ? {empoweredChoice:draft.empoweredChoice} : {}),
         ...(draft.slowFall ? { slowFall: true } : {}),
@@ -1604,6 +1611,11 @@ function renderSaveReminderBatch(batch: any) {
     }
     // I controlli di risoluzione risiedono sulla stessa fascia (action shelf) dei micropill
     buildResolutionControls(line, row);
+    if (noticeRole === "GM" && row.resolution?.mode === "consume") {
+      const stage = noticeSceneEpoch;
+      void offerRise(OBR,line,row,() => noticeSceneReady && stage === noticeSceneEpoch,
+        () => announceNoticeLayout({ force:true })).catch(error => console.warn("[dito] avviso",error));
+    }
 
     const instruction = document.createElement("span");
     instruction.className = "zone-instruction";

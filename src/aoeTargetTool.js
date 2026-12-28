@@ -24,7 +24,7 @@ import {
   SPELL_AREA_PLACEMENT_CHANNEL,
   completeSpellAreaPlacement as completePlacementSession,
   constrainedSpellAreaEnd,
-  centeredSquarePlacementBounds,
+  pointPlacementPreview,
   createSpellAreaPlacementSession,
   nearestGridCellCenter,
   nearestGridCellSideCenter,
@@ -1227,24 +1227,10 @@ function renderDrag(state) {
         state.start = endpoints.start;
         state.end = endpoints.end;
       }
-    } else if (isCenteredPointPlacement(state)) {
-      const snapped = nearestGridFootprintCenter(
-        state.rawEnd || state.rawStart,
-        state.gridOrigin,
-        state.dpi,
-        { widthCells: 1, heightCells: 1 },
-      );
-      const position = snapped?.position || pointPlacementPosition(state);
-      const bounds = centeredSquarePlacementBounds(
-        position,
-        state.dpi,
-        state.sizeCells,
-      );
-      if (bounds) {
-        state.pointPosition = bounds.position;
-        state.start = bounds.start;
-        state.end = bounds.end;
-      }
+    } else if (state.pointPreview) {
+      // Use the same centre as range validation and the committed destination.
+      state.start = state.pointPreview.start;
+      state.end = state.pointPreview.end;
     } else if (state.presetLine) {
       state.start = state.presetLine.start;
       state.end = state.presetLine.end;
@@ -1259,7 +1245,7 @@ function renderDrag(state) {
       });
     }
   }
-  let area = buildArea(
+  let area = state.pointPreview || buildArea(
     state.type,
     state.start,
     state.end,
@@ -1288,7 +1274,7 @@ function renderDrag(state) {
   const innerArea = state.spellPlacementRequestId && spellPlacementSession?.areaBatch?.innerRadiusFeet > 0 ? areaBatchInnerArea(state) : null;
   const [update] = state.interaction;
   update((items) => {
-    if (items[0]) items[0].commands = boundaryCommands(area.cells);
+    if (items[0]) items[0].commands = state.pointPreview ? geometryCommands(area) : boundaryCommands(area.cells);
     if (items[1]) items[1].commands = geometryCommands(area);
     if (items[3] && innerArea) items[3].commands = boundaryCommands(innerArea.cells);
     if (items[2]) {
@@ -1316,9 +1302,21 @@ function boardTokenPlacementSnap(pointer, gridOrigin, dpi, rule) {
     objectSize?.spaceCells || rule?.boardToken?.spaceCells,
   ) || 1);
   const snapToVertex = spaceCells === 0.5 || spaceCells > 1;
+  // nearestGridCellCenter searches only around its anchor. A hover or drag can span many cells.
+  if (!snapToVertex) gridOrigin = boardTokenGridVertex(pointer, gridOrigin, dpi);
   return snapToVertex
     ? boardTokenGridVertex(pointer, gridOrigin, dpi)
     : nearestGridCellCenter(pointer, gridOrigin, dpi)?.position || null;
+}
+
+function boardTokenFootprint({ x, y }, halfSide) {
+  return [
+    [Command.MOVE, x - halfSide, y - halfSide],
+    [Command.LINE, x + halfSide, y - halfSide],
+    [Command.LINE, x + halfSide, y + halfSide],
+    [Command.LINE, x - halfSide, y + halfSide],
+    [Command.CLOSE],
+  ];
 }
 
 function renderBoardTokenPlacement(state) {
@@ -1332,10 +1330,12 @@ function renderBoardTokenPlacement(state) {
   if (!position) return null;
   state.start = position;
   state.end = position;
+  if (state.boardTokenPosition?.x === position.x && state.boardTokenPosition.y === position.y) return position;
   state.boardTokenPosition = position;
   const [update] = state.interaction;
   update((items) => {
     if (items[0]) items[0].position = { ...position };
+    if (items[1]) items[1].commands = boardTokenFootprint(position, state.boardTokenHalfSide);
   });
   return position;
 }
@@ -1487,17 +1487,8 @@ async function prepareDrag(state) {
         multiplier: state.multiplier,
         unit: state.unit,
       });
-      if (centeredPointPlacement) {
-        const bounds = centeredSquarePlacementBounds(
-          state.pointPosition,
-          state.dpi,
-          state.sizeCells,
-        );
-        if (bounds) {
-          state.pointPosition = bounds.position;
-          state.start = bounds.start;
-          state.end = bounds.end;
-        }
+      if (pointPlacement && !isDirectPointSelection(state)) {
+        state.pointPreview = pointPlacementPreview(state.rule, snapped, state.dpi);
       }
       // A line up to its size shows the length actually drawn.
       state.measureLabel = state.rule.geometry.lengthUpTo === true ? "" : `${formatMeasure(state.rule.geometry.size.value)} m`;
@@ -1518,7 +1509,8 @@ async function prepareDrag(state) {
         return;
       }
       updateConeOrigin(state);
-      const inRange = spellCastPointsInRange({
+      // The board token follows the pointer. Only its chosen destination (finishDrag) counts as a range attempt.
+      const inRange = boardTokenPlacement || spellCastPointsInRange({
         ...castPoints(spellPlacementSession),
         origin: pointPlacementPosition(state),
         casterOrigin: state.casterOrigin,
@@ -1550,6 +1542,8 @@ async function prepareDrag(state) {
       : { ...currentStyle };
     if (boardTokenPlacement) {
       const { buildSpellBoardTokenItem } = await import("./spellBoardToken.js");
+      if (activeDrag !== state || state.cancelled) return;
+      const position = boardTokenPlacementSnap(state.rawEnd, state.gridOrigin, state.dpi, state.rule) || state.start;
       const previewToken = buildSpellBoardTokenItem({
         spellId: state.rule.spellId,
         instanceId: `preview:${state.spellPlacementRequestId}`,
@@ -1557,7 +1551,7 @@ async function prepareDrag(state) {
         casterName: spellPlacementSession?.casterName || "",
         casterHpMax: 1,
         objectSize: state.context?.objectSize || "",
-        position: state.start,
+        position,
       });
       previewToken.locked = true;
       previewToken.disableHit = true;
@@ -1566,7 +1560,15 @@ async function prepareDrag(state) {
       previewToken.name = batch
         ? `Anteprima: ${currentObject?.label || state.rule.boardToken?.label || state.rule.spellId} (${batch.positions.length + 1}/${batch.objects.length})`
         : `Anteprima: ${state.rule.boardToken?.label || state.rule.spellId}`;
-      state.interaction = await OBR.interaction.startItemInteraction([previewToken]);
+      // Use the ordinary area preview layer so that the footprint is shared even while the portrait loads.
+      const footprint = previewPath(
+        "Ingombro pedina", Math.min(0.12, state.style.fillOpacity), 1,
+        Math.max(3, state.dpi * 0.035 * state.style.strokeWidth), state.style.fillColor, state.style.strokeColor,
+      );
+      state.boardTokenHalfSide = state.dpi * previewToken.scale.x / 2;
+      state.boardTokenPosition = position;
+      footprint.commands = boardTokenFootprint(position, state.boardTokenHalfSide);
+      state.interaction = await OBR.interaction.startItemInteraction([previewToken, footprint]);
       if (activeDrag !== state || state.cancelled) {
         state.interaction[1]();
         return;
@@ -1981,6 +1983,7 @@ async function finishDrag(state) {
         targetIds: [],
       },
     );
+    state.boardTokenReviewed = true;
     return;
   }
   if (
@@ -2148,6 +2151,14 @@ function cancelDrag() {
 }
 
 function startDrag(type, event) {
+  if (!spellMovementSession && isBoardTokenPlacement()) {
+    if (spellPlacementSession.batch && !currentBatchObject(spellPlacementSession)) return;
+    if (activeDrag?.boardTokenHover) {
+      activeDrag.boardTokenHover = false;
+      moveDrag(event);
+      return;
+    }
+  }
   const areaBatch = spellMovementSession ? null : spellPlacementSession?.areaBatch;
   let batchOrdinal = 0;
   if (areaBatch) {
@@ -2272,9 +2283,19 @@ function moveDrag(event) {
   else renderDrag(activeDrag);
 }
 
+function hoverBoardToken(type, event) {
+  if (spellMovementSession || !isBoardTokenPlacement()) return;
+  if (!activeDrag) {
+    startDrag(type, event);
+    if (activeDrag) activeDrag.boardTokenHover = true;
+  } else if (activeDrag.boardTokenHover) {
+    moveDrag(event);
+  }
+}
+
 function endDrag(event) {
   const state = activeDrag;
-  if (!state) return;
+  if (!state || state.boardTokenHover) return;
   const pointer = state.presetLine ? null : point(event?.pointerPosition);
   state.rawEnd = pointer || state.rawEnd;
   state.end = pointer || state.end;
@@ -2312,6 +2333,7 @@ async function confirmSpellPlacement() {
     if (
       !state?.ended
       || !state?.boardTokenPosition
+      || !state.boardTokenReviewed
       || state.spellPlacementRequestId !== runtime.session.requestId
       || !runtime.session.preview
     ) {
@@ -2452,14 +2474,15 @@ function modeDefinition(type, label, icon) {
     id: MODE_IDS[type],
     icons: [{ icon, label, filter: { activeTools: [TOOL_ID], roles: ["GM"] } }],
     cursors: [{ cursor: "crosshair", filter: { activeTools: [TOOL_ID], activeModes: [MODE_IDS[type]] } }],
+    onToolMove: (_context, event) => hoverBoardToken(type, event),
     onToolDragStart: (_context, event) => startDrag(type, event),
     onToolDragMove: (_context, event) => moveDrag(event),
     onToolDragEnd: (_context, event) => endDrag(event),
     onToolDragCancel: () => cancelDrag(),
-    // A point placement (e.g. a teleport destination) also takes a plain click: the gesture of a drag that does not move.
+    // Choose a point or a board token's destination with a plain click, like a drag that does not move.
     onToolClick: (_context, event) => {
       const runtime = spellPlacementSession;
-      if (!runtime || spellMovementSession || !isPointPlacement(runtime.rule) || isBoardTokenPlacement(runtime.rule)) {
+      if (!runtime || spellMovementSession || !isPointPlacement(runtime.rule) && !isBoardTokenPlacement(runtime.rule)) {
         // Several areas of one cast: a click on a placed shape's number takes it off the map, like a drag from it.
         return removeMultiAreaShapeAt(point(event?.pointerPosition)) ? false : undefined;
       }

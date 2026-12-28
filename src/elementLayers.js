@@ -1,7 +1,10 @@
 // Where the ice, lightning, acid, thunder and fire clips go (elementScores.js, fireScores.js). Committed facts only: no damage, movement or
 // effect is decided here. Areas keep their true scale in squares; what sits on a creature follows its token.
+import { frostId, frostLayers } from "./catalogueFrost.js";
 import { elementTint } from "./elementScores.js";
+import { stormRays } from "./catalogueStormFollow.js";
 import { fireHow } from "./fireLayers.js";
+import { recordedLayers } from "./catalogueRecordedAttacks.js";
 
 const finite = (p) => Number.isFinite(p?.x) && Number.isFinite(p?.y);
 const degrees = (a, b) => Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI;
@@ -18,18 +21,29 @@ const FIRST_BOLT_MS = 1083;
 // The panels of a wall: staggered, turned and mirrored so that they do not repeat.
 const PANELS = [[0, 0, true], [1, 180, false], [2, 0, false], [0, 180, true], [1, 0, false]];
 
-export function elementLayers({ score, effects, mode, source, diameter, casterId, targets, dpi, gridScale,
+export function elementLayers(input) {
+  if (input.score.splitRay) return stormRays(input, elementPart);
+  if (Array.isArray(input.facts?.recordedShots)) return recordedLayers(input,elementPart);
+  return elementPart(input);
+}
+
+function elementPart({ score, effects, mode, source, diameter, casterId, targets, dpi, gridScale,
   preview, placement, choice: placed = "", facts: committed, zoneId }) {
-  // Witch Bolt's attack is recorded as a save (areaSaveSpellRules.js, «Colpito» and «Mancato»).
-  const facts = score.id === "phb2014-dardo-stregato" && committed.outcomes ? { ...committed, outcomes: Object.fromEntries(
-    Object.entries(committed.outcomes).map(([id, outcome]) => [id, { failed: "hit", passed: "miss" }[outcome] || outcome])) } : committed;
+  if (score.id === frostId) return frostLayers({ score,effects,mode,source,diameter,casterId,targets,dpi,gridScale,preview,placement,facts:committed });
+  const facts = committed;
   const scale = Number(gridScale?.multiplier);
   const cell = scale > 0 ? dpi * (/^m/i.test(gridScale.unit) ? 1.5 : 5) / scale : dpi;
   const first = targets[0];
   if (score.confirmSpell && !finite(source)) return [];
   const cue = facts.cue || "";
   const missed = facts.outcomes?.[first?.id] === "miss";
-  const struckIds = targets.map(({ id }) => id).filter((id) => id && !["miss", "immune"].includes(facts.outcomes?.[id]));
+  const acidPair = score.id === "acid-splash";
+  const struckIds = targets.map(({ id }) => id).filter((id) => id && (acidPair
+    ? facts.outcomes?.[id] === "failed" : !["miss", "immune"].includes(facts.outcomes?.[id])));
+  // Half damage from the wave is still a hit. It is not a failed save.
+  const lure = score.id === "tasha-lenza-elettrizzante";
+  const shiftIds = lure || score.id === "thunderwave"
+    ? targets.map(t => t.id).filter(id => id && id !== casterId && facts.outcomes?.[id] === "failed") : [];
   // An area is drawn only where it was placed; what is thrown at a creature may have no template of its own.
   const spot = placement || (score.near ? first?.center : null);
   const tint = elementTint(score.id);
@@ -39,6 +53,9 @@ export function elementLayers({ score, effects, mode, source, diameter, casterId
 
   const accepts = (when, id) => {
     const outcome = facts.outcomes?.[id];
+    // The failed save and the short discharge on arrival are separate confirmations.
+    if ((lure || acidPair) && when === "failed") return outcome === "failed";
+    if (lure && when === "damaged") return outcome === "failed" && facts.damaged?.includes(id);
     switch (when) {
       case "saveHit": return ["passed", "failed"].includes(outcome);
       case "applied": return facts.applied?.includes(id) && (!outcome || outcome === "failed");
@@ -54,12 +71,13 @@ export function elementLayers({ score, effects, mode, source, diameter, casterId
     // after: the last clip of a zone, which plays as its loop goes (renderer), not at the end of the spell.
     if ((mode === "end") !== (p.phase === "end") || p.after || (p.choice && !choice.startsWith(p.choice))) continue;
     if (mode !== "end" && !["veil", "bolt"].includes(p.how) && (p.cue || "") !== cue) continue;
+    if (p.clip === "e-boom-hit-A" && facts.bladeHit !== true) continue;
     const ms = (frames) => frames * 1000 / (p.fps || 30);
     const persistent = p.phase === "loop";
     const last = persistent && score.phases.find((entry) => entry.after === p.clip);
     const common = {
       effectId: p.id, effect: effects[p.id], delay: ms(p.at || 0), persistent, layer: p.layer || "ATTACHMENT", scale: 1,
-      ...(p.fadeOut ? { fadeOutMs: ms(p.fadeOut), ...(persistent ? {} : { duration: ms(p.frames) }) } : {}),
+      ...(p.fadeOut ? { fadeOutMs: ms(p.clip === "e-boom-shell-A" && facts.bladeHit !== true ? 7 : p.fadeOut), ...(persistent ? {} : { duration: ms(p.frames) }) } : {}),
       // From its own first frame, where the clip that grew it stops. A loop without an offset follows the host's clock.
       ...(p.follows ? { offsetMs: ms(p.frames) } : {}),
       ...(p.opacity ? { opacity: p.opacity } : {}), ...(p.z ? { z: p.z } : {}), ...(p.held ? { held: p.held } : {}),
@@ -94,7 +112,10 @@ export function elementLayers({ score, effects, mode, source, diameter, casterId
       const from = cue === "squall" ? placement : source;
       const centre = p.aim === "spot" && targets.length > 1 && !placement ? middle(targets[0].center, targets[1].center) : p.aim === "spot" ? spot : first?.center;
       if (!finite(from) || !finite(centre) || (first && p.aim !== "spot" && !accepts(p.when, first.id))) continue;
-      ray(from, missed ? aside(from, centre, .465 * cell) : centre, { targetId: first?.id || "", ...(p.hit && common.struck ? { struck: struckIds.filter((id) => id === first?.id) } : {}) });
+      ray(from, missed ? aside(from, centre, .465 * cell) : centre, { targetId: first?.id || "",
+        ...(cue === "squall" && missed ? { quiet: true } : {}),
+        ...(lure && shiftIds.length ? { shiftIds } : {}),
+        ...(p.hit && common.struck ? { struck: struckIds.filter((id) => id === first?.id) } : {}) });
     } else if (p.how === "tether") {
       // followBond carries its ends along: from the creature held to the caster.
       if (first && finite(source) && accepts(p.when, first.id)) ray(source, first.center, { targetId: first.id, tether: true, forward: true });
@@ -113,6 +134,7 @@ export function elementLayers({ score, effects, mode, source, diameter, casterId
         const turned = p.turn === "each" ? 59 * index : p.turn && finite(source) ? degrees(source, token.center) : p.pair && index % 2 ? 186 : 0;
         const wide = missed && p.clip === "e-acid-splinter-A" && finite(source);
         const extra = { ...(turned ? { rotation: turned } : {}), ...(p.hit && common.struck ? { struck: [token.id] } : {}),
+          ...(lure && shiftIds.includes(token.id) ? { followPortrait: token.id } : {}),
           ...(distance ? { delay: ms(p.at + Math.round(Math.max(0, Math.min(6, (distance - 1.5) * 1.5)))) } : {}),
           ...(p.stagger ? { delay: ms((p.at || 0) + p.stagger[index % p.stagger.length]) } : {}) };
         if (wide) place(aside(source, token.center, .376 * cell), { size: .816, opacity: .81, rotation: 71, anchor: "projectile", struck: [] });
@@ -141,7 +163,7 @@ export function elementLayers({ score, effects, mode, source, diameter, casterId
       // The wave leaves the caster's side of the cube; a cube lies on the grid.
       if (!finite(spot)) continue;
       const turn = finite(source) && Math.hypot(spot.x - source.x, spot.y - source.y) > 1 ? Math.round(degrees(source, spot) / 90) * 90 : 0;
-      place(spot, turn ? { rotation: turn } : {});
+      place(spot, { ...(turn ? { rotation: turn } : {}), ...(shiftIds.length ? { shiftIds } : {}) });
     } else if (p.how === "sky") {
       // A cloud hangs over the walls: they do not cut it.
       place(facts.cloud || placement, { anchor: "sky", attachedTo: zoneId ? "zone" : "" });
@@ -149,6 +171,10 @@ export function elementLayers({ score, effects, mode, source, diameter, casterId
       const cloud = facts.cloud || placement || facts.strike;
       if (!finite(facts.strike) || !finite(cloud) || mode === "end") continue;
       place(facts.strike, { anchor: "sky", rotation: degrees(cloud, facts.strike) + BOLT_TURN, ...(cue ? {} : { delay: FIRST_BOLT_MS }) });
+    } else if (p.how === "iceDome" || p.how === "iceGlobe") {
+      if (preview?.type === "circle" && p.how === (choice === "globe" ? "iceGlobe" : "iceDome")) {
+        place(spot, { anchor: "wall", attachedTo: zoneId ? "zone" : "" });
+      }
     } else if (p.how === "panel" || p.how === "breach") {
       (facts.panels || []).forEach((panel) => {
         if (!finite(panel.start) || !finite(panel.end)) return;

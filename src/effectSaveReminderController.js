@@ -1,5 +1,6 @@
 import OBR from "@owlbear-rodeo/sdk";
 import { endsInside } from "./ghostTerrain.js";
+import { onFloodTurn } from "./catalogueNecroticEvents.js";
 import { inUmbralForm } from "./sorcererOptions.js";
 import { ghostWalking } from "./phantom.js";
 import {
@@ -242,6 +243,13 @@ async function reconcileEffectSaveReminders(
       ? { rearmActivationIds: [...pendingRearmActivationIds] }
       : {}),
   };
+  // A real first turn of the caster, even with reminder popups disabled.
+  // Never the initial load, history replay or rearming of an earlier notice.
+  if (previousState && currentMark && reachedPastMark) {
+    onFloodTurn(OBR,notices.filter(n => !pendingHistoryReplays.has(n.activationId)
+      && !pendingRearmActivationIds.has(n.activationId)),sceneEpoch,
+    () => isCurrentReconcile(sceneEpoch,reconcileRevision));
+  }
   let delivery;
   try {
     delivery = await sendProjectedReminderPayload(

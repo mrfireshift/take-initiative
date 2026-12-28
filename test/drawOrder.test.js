@@ -52,7 +52,7 @@ test("a new score needs no order of its own: the compiler gives it one", () => {
 
 test("the approved orders: the classes", () => {
   rises("f-voice-B", "f-gift-B", "f-die-B", "f-spent-B");
-  rises("f-held-B", "f-wave-B", "f-fist-B");
+  rises("f-monk-vertigine-A", "f-monk-capogiro-A", "f-monk-palmo-dolore-A-stun");
   rises("f-dawn-A", "f-undark-A", "f-sunstruck-A");
   rises("f-dusk-A", "f-twilight-A", "f-solace-A");
   rises("f-gauntlet-A", "f-cow-A", "f-cowed-A");

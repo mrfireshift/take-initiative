@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { catalogueScores } from "../src/catalogueScores.js";
 import { readFileSync } from "node:fs";
 import { compileDirections, spellDirections } from "../src/spellDirection.js";
 import { catalog, limit, preview } from "../src/studioDirection.js";
@@ -22,7 +23,7 @@ test("A cast cannot redirect a missing target to the caster, a bystander or a se
   assert.equal(cast("protection-from-evil-and-good", ["m", "a"]).layers.length, 1);
 });
 test("Preview and live event share the exact WebM, scale, timing, attachment and restoration", () => {
-  assert.equal(catalog.length, 150);
+  assert.equal(catalog.length, 150 + catalogueScores.length);
   for (const score of catalog.slice(47,54)) {
     const event = cast(score.id, ["a"]);
     const clips = preview({ id: score.id, actors, selected: ["a"], dpi: 150, slot: score.level });

@@ -1,4 +1,6 @@
 import OBR from "@owlbear-rodeo/sdk";
+import { attackVisualResult } from "./catalogueAttack.js";
+import { hostAnimation, hostClock } from "#platform";
 import { companionOf } from "./rangerCompanionLink.js";
 import { placementFloor } from "./classPlacementFloor.js";
 import { etherealReturns } from "./rangerHorizon.js";
@@ -165,6 +167,9 @@ const HISTORY_CONTROL_ACK_CHANNEL = `${ID}/history-control-ack`;
 const HISTORY_UNDO_SUPPRESSION_ACK_MS = 1500;
 const HISTORY_UNDO_SUPPRESSION_MS = 5000;
 const activeTeleportAnimations = new Map();
+// The local scheduler knows the exact time of a carried move. Report it
+// with this commit only. Never persist timestamps in the map or in Undo.
+const scheduledMoveTimes = new WeakMap();
 const TELEPORT_PACE = Object.freeze({ hide: 1000, move: 1500, show: 3000 });
 // since: when the clips set out (this browser's clock), so that the time the command took does not push the token behind them.
 const teleportPace = (pace) => {
@@ -486,14 +491,15 @@ export function compactBackgroundApplyTransportResult(result) {
     && jsonUtf8Bytes(result.historyEntry || null) > CLIENT_HISTORY_RETRY_MAX_BYTES;
   const historyKept = historyPendingHere && !historyBackgroundOnly;
   if (historyBackgroundOnly) compact.historyBackgroundOnly = true;
-  // The Boss and attack consoles read only each change's id and HP after the hit (sharedHpCommittedUpdates): once
-  // the History is written their changes go back as that, whatever the targets' effects weigh.
+  // HP bars use the final totals. A PC attack also needs the direction of
+  // the committed change for its film, without sharing the original snapshot.
   if (!historyKept && COMPACT_CHANGES_TRANSPORT_KINDS.has(String(result.kind || "")) && Array.isArray(plan.changes)) {
     compact.plan.changes = plan.changes.map((change) => ({
       id: change?.id,
       ...(change?.name ? { name: change.name } : {}),
       fields: Object.fromEntries(Object.entries(change?.fields || {}).filter(([, touched]) => touched)),
       metadataFields: Object.fromEntries(Object.entries(change?.metadataFields || {}).filter(([, touched]) => touched)),
+      ...(result.kind === "pc-attack" ? attackVisualResult(change) : {}),
       afterMetadata: Object.fromEntries(["hp", "hpMax", "tempHp"]
         .filter((field) => change?.afterMetadata?.[field])
         .map((field) => [field, clone(change.afterMetadata[field])])),
@@ -3708,6 +3714,7 @@ async function prepareZoneEjections(plan, command, descriptors = []) {
       preserveVisibility: true,
     });
   }
+  if (prepared.length) hostAnimation()?.escapeView?.remember(plan, command, descriptors, items, prepared);
   return { prepared, notices };
 }
 
@@ -4812,6 +4819,8 @@ async function applyPreparedSideEffect(sideEffect, isCurrent) {
     if (!skipAnimation) {
       const pace = remainingPace(teleportPace(sideEffect.pace) || TELEPORT_PACE);
       const carried = pace.hide === undefined;
+      const now = carried ? hostClock()?.() : null;
+      if (Number.isFinite(now)) scheduledMoveTimes.set(sideEffect, now + pace.move);
       const animation = { operationId, timers: [], ...(carried ? { carried } : {}) };
       activeTeleportAnimations.set(targetId, animation);
       if (!carried) animation.timers.push(setTimeout(async () => {
@@ -5632,6 +5641,8 @@ async function commitCoordinatedEffectsPlan(plan, { isCurrent, command = {} }) {
   }
   if (plan?.bossLinkNotices?.length) void showBossLinkNotices(plan.bossLinkNotices);
   if (plan?.zoneEjectionNotices?.length) void showZoneEjectionNotices(plan.zoneEjectionNotices);
+  if (isCurrent() && command?.sideEffects?.some(s => s.type === "token:eject-from-zone"))
+    hostAnimation()?.escapeView?.arm(OBR,plan,hostClock()?.());
   if (plan?.reincarnations?.length) {
     const message = plan.reincarnations.join(", ") + " · Impulso 91–92. Risolvi subito Reincarnazione.";
     void OBR.notification.show(message, "INFO").catch(() => {});
@@ -5656,7 +5667,13 @@ async function commitCoordinatedEffectsPlan(plan, { isCurrent, command = {} }) {
       .map((value) => ({ kind: "apply", value })),
   ];
   const sideEffectResult = await runPostCommitSideEffects(sideEffects, isCurrent);
+  const visualMoves = sideEffects.flatMap(({kind,value}) => {
+    const at = kind === "apply" && scheduledMoveTimes.get(value);
+    return Number.isFinite(at) && sideEffectResult.changes.some(c => c.type === "token:teleport" && c.id === value.id)
+      ? [{ id:value.id, at }] : [];
+  });
   return {
+    ...(visualMoves.length ? { visualMoves } : {}),
     changedIds: effectsCommit.changedIds,
     committed: effectsCommit.committed || sideEffectResult.changes.length > 0,
     postCommitErrors: [...(effectsCommit.postCommitErrors || []), ...sideEffectResult.errors],

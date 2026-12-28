@@ -84,6 +84,24 @@ export function distractionExpired(operations, pill, targetId) {
         (b.phase === "start" || b.mode === "turn-start") && b.actorId?.replace(/::p\d+$/u,"") === pill.sourceId));
 }
 
+// Require the same attack, recipient and condition id. A missed roll by
+// another attacker spends the advantage too. Unknown exits fade quietly.
+export function distractionSpent(mutation, history, pill, targetId) {
+  const turn = history?.causality;
+  const attacker = turn?.actor?.tokenId || turn?.actor?.id;
+  return mutation?.status === "applied" && !mutation.duplicate
+    && !!attacker && !!pill?.sourceId && attacker !== pill.sourceId
+    && !!pill.id && !!pill.condition && !!targetId
+    && turn.cause?.kind === "pc-attack" && !!mutation.commandId
+    && turn.cause.attackInstanceId === mutation.commandId
+    && ["hit","critical","miss"].includes(turn.action?.attackOutcome)
+    && turn.targets?.[0]?.id === targetId
+    && list(turn.linkEnds).some(link => link.itemId === targetId && link.condition === pill.condition)
+    && list(mutation.operations || mutation.plan?.operations).some(op =>
+      op.type === "condition:remove-instances" &&
+      list(op.removals).some(r => r.itemId === targetId && r.instanceId === pill.id));
+}
+
 export function frenzyJoined(meta, instanceId) {
   const active = list(meta?.classFeatureState);
   const attached = active.find(i => i.featureId === frenzy && i.instanceId === instanceId);

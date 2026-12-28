@@ -1,4 +1,5 @@
 import { BALM } from "./clericOptions.js";
+import { tenserStrike } from "./catalogueFormsFacts.js";
 import { POWER_SURGE } from "./wizardOptions.js";
 import { MANTLE } from "./bardSongs.js";
 import { companionSceneItems } from "./rangerCompanion.js";
@@ -26,10 +27,13 @@ import { starArrow } from "./druidStars.js";
 import { sunBolt, psychicBlades } from "./monkTurn.js";
 import { astralFist } from "./monkAstral.js";
 import { unarmedStyleAttacks } from "./fightingStyle.js";
-import { ARMS, BOLT, OPEN_HAND } from "./monkOptions.js";
+import { ARMS, BOLT, OPEN_HAND, BURST, PALM, HARM, FANGS } from "./monkOptions.js";
+import { monkStrikes } from "./monkVisuals.js";
 import { pushingAttack } from "./battleMaster.js";
 import { getPcAttackActivation } from "./pcAttackActivationCatalog.js";
 import { REPELLING, repellingMove, pushAway } from "./warlockCombat.js";
+import { hostClock } from "#platform";
+import { PREPARE_AHEAD_MS } from "./animationClockCore.js";
 import { announceImpacts } from "./consoleImpacts.js";
 import { struckTargets } from "./consoleImpactCore.js";
 import OBR from "@owlbear-rodeo/sdk";
@@ -37,10 +41,12 @@ import { ID } from "./constants.js";
 import { TACTICS } from "./rogueOptions.js";
 import { theftProfile } from "./spellTheft.js";
 import { mockeryFacts } from "./mockeryFacts.js";
+import { thunderBlade, bladeContact } from "./catalogueCantripBranches.js";
 import { featureScores, strikesOnCue } from "./featureScores.js";
 import { blessedRecipient, confirmedStrike } from "./classCatalogueFacts.js";
 import { blessed, lethargy } from "./classCatalogueScores.js";
 import { directionFor } from "./spellDirection.js";
+import { catalogueFacts, committedStep, touchFacts } from "./catalogueFacts.js";
 import { appendVengeance, appendHitRetaliations, hitRetaliationVisuals, appendGuardianDamage } from "./ancestralVengeance.js";
 import { houndPackAdvantage, pcAttackBreathAction, pcAttackResolvedAction, pcAttackOutcomesFor } from "./pcAttackCore.js";
 import { PC_ATTACK_BREATH_PREFIX } from "./pcAttackBreathId.js";
@@ -49,7 +55,7 @@ import { findQuickAction } from "./quickActionsCore.js";
 import { bossMetadataSnapshot, isBossActionCreature } from "./bossActionExecutionCore.js";
 import { bossActionTargets } from "./bossActionsViewCore.js";
 import { postBossDamage, quietReads } from "./bossActionExecution.js";
-import { buildPcAttackAreaMutation, buildPcAttackMutation, buildPcAttackQuiveringPalmMutation, pcAttackAction, pcAttackMagicToggleable, pcAttackNearbyIds,
+import { fireSnakeStrike, buildPcAttackAreaMutation, buildPcAttackMutation, buildPcAttackQuiveringPalmMutation, pcAttackAction, pcAttackMagicToggleable, pcAttackNearbyIds,
   PC_ATTACK_STATE_FIELD, pcAttackSpellTeleportPlan } from "./pcAttackCore.js";
 import { buildSpellCausality } from "./combatLogCausalityCore.js";
 import { pcAttackPickerDefault, pcAttackPickerEntries } from "./pcAttackPickerCore.js";
@@ -66,7 +72,8 @@ import { getEffectsMutationSceneContext, runEffectsMutation, requireAppliedEffec
 import { currentSceneEpoch, isCurrentSceneEpoch } from "./sceneEpoch.js";
 import { withBossLinkDefenses } from "./bossLinkResistanceCore.js";
 import { PLANAR } from "./rangerHorizon.js";
-import { agathysVisual, auraVisual, fireShieldVisual, planarVisual, retributionVisual } from "./partySecondary.js";
+import { invulnerableHit } from "./catalogueGesturesFacts.js";
+import { agathysVisual, auraVisual, fireShieldVisual, planarVisual, retributionVisual, thunderMiss } from "./partySecondary.js";
 import { BEGUILE, CURVE } from "./classProgression.js";
 import { FEATURE_SPENT_META_KEY } from "./embersVisualRehydrationCore.js";
 import { getPcAttackRider } from "./pcAttackRiderCatalog.js";
@@ -179,7 +186,13 @@ const refreshPillLabels = async ids => {const {refreshConditionLabels}=await imp
 // Nothing on a miss or on a save that left the creature as it was (29/11).
 async function emitCantripVisual({facts,spellId,casterId,targetIds,placementChoice="",eventId,lifecycleId=eventId,persistent=false,sceneEpoch}) {
   const {emitMatchedSpellVisual}=await import("./embersMatchedVisualRenderer.js");
-  return emitMatchedSpellVisual({facts,spellId,casterId,targetIds,...(placementChoice?{placementChoice}:{}),impactIds:facts?.outcomes?.[targetIds[0]]==="miss" || (spellId==="vicious-mockery" && facts?.outcomes?.[targetIds[0]]!=="failed") || facts?.cue || (facts?.strike && !["hit","critical"].includes(facts.outcomes[targetIds[0]])) ? [] : targetIds,eventId,lifecycleId,persistent,sceneEpoch});
+  const first = targetIds[0], outcome = facts?.outcomes?.[first];
+  const saved = ["vicious-mockery","xanathar-rintocco-dei-morti"].includes(spellId) && outcome !== "failed";
+  const avoidedSpray = spellId === "poison-spray" && outcome !== "failed" && !facts?.damaged?.includes(first);
+  const noContact = outcome === "miss" || saved || avoidedSpray || facts?.cue ||
+    (facts?.strike && !["hit","critical"].includes(outcome));
+  return emitMatchedSpellVisual({facts,spellId,casterId,targetIds,...(placementChoice?{placementChoice}:{}),
+    impactIds:noContact?[]:targetIds,eventId,lifecycleId,persistent,sceneEpoch});
 }
 // The clips of an activation with its own (Stunning Strike after a failed save); the loop lasts with its active instance.
 async function emitActivationVisual(event) {
@@ -211,8 +224,8 @@ export function createPcAttackRuntime({
   getEpoch=currentSceneEpoch,isCurrentEpoch=isCurrentSceneEpoch,emitVisual=emitCantripVisual,emitFeature=emitActivationVisual,
 }={}) {
   const busy=new Set();
-  // After the commit, once (never on a retry): the cantrip's animation from the caster to its targets, but never on a
-  // miss («Mancato»: nothing reached the target). Never awaited: the animation never delays or fails the command.
+  // After the commit, once. Some scores include a separate miss, without a contact or lasting mark.
+  // The animation never delays or fails the command.
   const animateCantrip=({facts,spellId,casterId,targetIds,eventId,lifecycleId=eventId,persistent=false,placementChoice="",scope,timedIds=[]})=>{
     if(!scope.isCurrent()) return;
     if(!spellId) return announceImpacts(targetIds.filter(id=>!timedIds.includes(id)),scope.epoch);
@@ -641,6 +654,12 @@ export function createPcAttackRuntime({
       }
       // The cantrip of the attack, or the one woven into a weapon attack (Booming Blade; Green-Flame Blade leaps to
       // its second creature). The pill's spell instance is the loop's lifecycle.
+      const tenser = !result.duplicate && tenserStrike(scope.item, targetItem.id, plan.causality.attack, attackInstanceId, action);
+      if (tenser) animateCantrip({ ...tenser, scope });
+      if (result.duplicate !== true && result.status === "applied" && result.committed !== false && plan.causality.attack?.outcome === "miss") {
+        const evade = thunderMiss(scope.item, targetItem.id, plan.causality.attack, attackInstanceId, action);
+        if (evade) animateCantrip({ ...evade, scope });
+      }
       const woven=plan.causality.weaponCantrip;
       const withPill=plan.operations.some(operation=>operation.type==="spell:upsert");
       // Only on a creature the cantrip reached (29/11): never on a miss, nor on a save that left it as it was (a passed
@@ -655,6 +674,8 @@ export function createPcAttackRuntime({
         if(recoil) animateCantrip({...recoil,scope});
         const lash=fireShieldVisual(scope.item.id,targetItem,plan.causality.attack?.range,request.outcome,attackInstanceId);
         if(lash) animateCantrip({...lash,scope});
+        const absorbed=invulnerableHit(scope.item.id,targetItem,plan.causality.targets?.find(row=>row.id===targetItem.id),attackInstanceId);
+        if(absorbed) animateCantrip({...absorbed,scope});
         if (scope.isCurrent()) for (const visual of hitRetaliationVisuals(plan,attackInstanceId))
           void Promise.resolve().then(()=>emitFeature({...visual,sceneEpoch:scope.epoch}))
             .catch(error=>console.warn("[pc-attack] feature visual:",error?.message || error));
@@ -665,6 +686,11 @@ export function createPcAttackRuntime({
           const spellId=getPcAttackRider(rider.featureId || rider.id)?.spellId;
           // One sacred blow on a hit: Divine Smite's.
           if(spellId==="divine-favor" && loneBlow) continue;
+          if (spellId === "phb2014-sortilegio") {
+            animateCantrip({ spellId, casterId: scope.item.id, targetIds: [targetItem.id], eventId: attackInstanceId + ":" + spellId,
+              facts: { cue: "hit", outcomes: { [targetItem.id]: request.outcome } }, scope });
+            continue;
+          }
           if(spellId==="hunters-mark") {
             animateCantrip({spellId,casterId:scope.item.id,targetIds:[targetItem.id],eventId:attackInstanceId+":"+spellId,
               facts:{cue:"hit",weaponHit:true},scope});
@@ -742,8 +768,17 @@ export function createPcAttackRuntime({
         if (hit?.at(-1)===targetItem.id && directionFor(featureId))
           struckBy.push({featureId,onId:targetItem.id,visualFacts:{damaged:[targetItem.id]}});
       }
+      if (result.duplicate!==true && scope.isCurrent() && ["hit","critical"].includes(request.outcome)) {
+        const hits=plan.options.metadataPatches?.find(p=>p.id===sourceId)?.fields?.pcAttackState?.value?.monkTurn?.flurryHits;
+        struckBy.push(...monkStrikes({actionId,outcome:request.outcome,mode:request.monkMode,hits,
+          activations:plan.causality.activations,onId:targetItem.id,returning:isMissileReturn(actionId),
+          fiery:fireSnakeStrike(action,scope.item,scope.turnState?.round)!==action}));
+      }
       const shownFeatures=result.duplicate===true?[]:[...struckBy,...rogueStrikes(plan.causality,targetItem.id),...(plan.causality.activations || []).flatMap(({featureId,effect,secondary,save,burst})=>{
+        if (featureId===PALM || featureId===HARM || featureId===FANGS) return [];
         if (featureId===rogue.opening || featureId===rogue.rend || featureId===rogue.wails) return [];
+        if (featureId==="chierico-dominio-della-tempesta-colpo-del-tuono-e-del-fulmine" &&
+          !plan.causality.targets?.find(row=>row.id===targetItem.id)?.damageComponents?.some(c=>c.type==="lightning" && c.amount>0)) return [];
         const confirmed=confirmedStrike(directionFor(featureId),{effect,save},request.outcome,plan.causality.cantrip?.spellId);
         if(confirmed) return [{featureId,onId:targetItem.id,visualFacts:confirmed,accentOnly:featureId===lethargy}];
         const score=featureScores.find(entry=>entry.id===featureId);
@@ -754,13 +789,25 @@ export function createPcAttackRuntime({
         // save's outcome only for the clips that tell it apart.
         const nextId=score.onward && secondary?.targetId!==onId?secondary?.targetId:"";
         const alsoIds=[nextId,...(burst || []).map(row=>row.targetId)].filter(id=>id && id!==onId);
+        const manualPush = ((pushingAttack(featureId) && save?.outcome === "failed")
+          || (featureId === REPELLING && plan.causality.cantrip?.spellId === "eldritch-blast"
+            && request.activations?.some(a => a.id === REPELLING && !a.pushMeters)))
+          && effect?.applied === true
+          && ["hit","critical"].includes(request.outcome) && result.status === "applied"
+          && !plan.options.sideEffects?.some(op => op.type === "token:teleport" && op.targetId === onId);
         return onId?[{featureId,onId,self:effect?.self===true,...(score.strike && struckBy.some(row=>!row.accentOnly && row.onId===onId)?{wait:16}:{}),
+          ...(manualPush ? {visualFacts:{manualPush:onId}} : {}),
           ...(nextId?{nextId}:{}),...(alsoIds.length?{alsoIds}:{}),
           ...(save?.outcome && score.phases.some(phase=>phase.when==="failed")?{saved:save.outcome}:{})}]:[];
       })];
       const timedByFeature=new Set();
       const spellShown=plan.causality.cantrip?.spellId || plan.causality.spell?.spellId || woven?.spellId;
+      // The confirmed invocations accent the same ray. Geometry and audience lookups can finish in any order.
+      const invocation = id => id === lethargy || id === REPELLING;
+      const firedAt = spellShown === "eldritch-blast" && shownFeatures.some(row=>invocation(row.featureId)) ? hostClock()?.() : null;
+      const blast = Number.isFinite(firedAt) ? {blastStart:firedAt + PREPARE_AHEAD_MS} : null;
       for(const {featureId,onId,self,element,slotLevel,wait,cue,spends,nextId,alsoIds=[],saved,visualFacts,accentOnly} of scope.isCurrent()?shownFeatures:[]) {
+        const linked = invocation(featureId) ? blast : null;
         // Only a primary blow claims the contact. An accent may still reach a second victim.
         const impactIds=[];
         for (const id of [...(self || accentOnly ? [] : [onId]), ...alsoIds]) {
@@ -770,7 +817,7 @@ export function createPcAttackRuntime({
         }
         void Promise.resolve().then(()=>emitFeature({featureId,casterId:scope.item.id,targetIds:[onId,...(nextId?[nextId]:[])],
           eventId:`${attackInstanceId}:${featureId}`,lifecycleId:`${attackInstanceId}:${featureId}`,sceneEpoch:scope.epoch,
-          ...(visualFacts||element||wait||cue||nextId||saved?{facts:{...visualFacts,...(element?{element}:{}),...(slotLevel?{slotLevel}:{}),...(wait?{wait}:{}),...(cue?{cue}:{}),...(spends?{spends}:{}),
+          ...(linked||visualFacts||element||wait||cue||nextId||saved?{facts:{...linked,...visualFacts,...(element?{element}:{}),...(slotLevel?{slotLevel}:{}),...(wait?{wait}:{}),...(cue?{cue}:{}),...(spends?{spends}:{}),
             ...(nextId?{from:onId}:{}),...(saved?{outcomes:{[onId]:saved}}:{})}}:{}),
           ...(impactIds.length?{impactIds}:{})}))
           .catch(error=>console.warn("[pc-attack] feature visual:",error?.message || error));
@@ -784,12 +831,21 @@ export function createPcAttackRuntime({
           lifecycleId:`${attackInstanceId}:${featureId}`,sceneEpoch:scope.epoch,facts:{wait}}))
           .catch(error=>console.warn("[pc-attack] feature visual:",error?.message || error));
       }
-      if(result.duplicate!==true && (reached || steel || mockery || (attempt && request.outcome==="miss") || (elemental && request.outcome==="passed"))) animateCantrip({
+      if(result.duplicate!==true && (reached || (spellShown === "vampiric-touch" && request.outcome === "miss") || steel || mockery || (attempt && request.outcome==="miss") || (elemental && request.outcome==="passed"))) animateCantrip({
         timedIds:[...timedByFeature],
-        ...(attempt ? {facts:{outcomes:{[targetItem.id]:request.outcome},...(elemental ? {damaged:plan.change?.changed ? [targetItem.id] : []} : {}),...(ray!==null ? {ray} : {})}} : {}),
+        ...(attempt ? {facts:{...blast,outcomes:{[targetItem.id]:request.outcome},...(elemental ? {damaged:plan.change?.changed ? [targetItem.id] : []} : {}),...(ray!==null ? {ray} : {})}} : {}),
         ...(mockery ? {facts:mockeryFacts(targetItem, request.outcome)} : {}),
-        ...(steel ? {facts:{strike:true,first:plan.causality.spell.firstOfCast,outcomes:{[targetItem.id]:request.outcome}}} : {}),
+        ...(woven?.spellId===thunderBlade ? {facts:{bladeHit:bladeContact(woven)}} : {}),
+        ...(spellShown==="acid-splash" ? {facts:{outcomes:{[targetItem.id]:request.outcome}}} : {}),
+        ...(steel ? {facts:{strike:true,first:plan.causality.spell.firstOfCast,
+          opening:result.status==="applied" && result.committed!==false && plan.causality.spell.firstOfCast===true,
+          outcomes:{[targetItem.id]:request.outcome}}} : {}),
         ...(plan.causality.spell?.spellId==="inflict-wounds" ? {facts:{outcomes:{[targetItem.id]:request.outcome}}} : {}),
+        ...(spellShown === "vampiric-touch" ? { facts: touchFacts(result, scope.item.id, targetItem.id, request.outcome) }
+          : directionFor(spellShown)?.catalogue ? { facts: catalogueFacts({
+            spellId: spellShown, instanceId: attackInstanceId + ":spell", casterId: scope.item.id,
+            targetIds: [targetItem.id], outcomes: { [targetItem.id]: request.outcome },
+          }, result) } : {}),
         spellId:spellShown,casterId:scope.item.id,
         targetIds:[targetItem.id,...(woven?.secondaryTargetId?[woven.secondaryTargetId]:[])],eventId:attackInstanceId,
         lifecycleId:withPill?`${attackInstanceId}:spell`:attackInstanceId,persistent:withPill,scope});
@@ -888,7 +944,7 @@ export function createPcAttackRuntime({
         sceneIdentity:sceneIdentity || scope.scene.sceneIdentity,sceneEpoch:scope.epoch,
       });
       requireApplied(result);
-      if(!result.duplicate && plan.spell.spellId==="xanathar-colpo-del-vento-dacciaio"){
+      if(plan.spell.spellId==="xanathar-colpo-del-vento-dacciaio" && result.committed!==false && committedStep(result,scope.item.id)){
         animateCantrip({spellId:plan.spell.spellId,casterId:scope.item.id,targetIds:[],eventId:commandId,
           facts:{returnAt:plan.position},scope});
       }
@@ -979,7 +1035,14 @@ export function createPcAttackRuntime({
       }
       // Piercing Arrow: one arrow through all of them, each taking its colour as it passes.
       const lane=featureScores.find(entry=>entry.id===plan.causality.mode?.id)?.id;
-      if(result.duplicate!==true && plan.causality.breath?.featureId===DAWN) {
+      if(result.duplicate!==true && plan.causality.breath?.featureId===BURST) {
+        const failed=plan.rows.filter(r=>r.outcome==="failed").map(r=>r.item.id);
+        const point=request.areaCenter;
+        if(scope.isCurrent()) void Promise.resolve().then(()=>emitFeature({featureId:BURST,casterId:sourceId,targetIds:failed,
+          eventId:attackInstanceId,lifecycleId:attackInstanceId,sceneEpoch:scope.epoch,impactIds:failed,
+          ...(point ? {preview:{type:"circle",start:point,destination:point}} : {})}))
+          .catch(error=>console.warn("[pc-attack] Esplosione Solare:",error?.message || error));
+      } else if(result.duplicate!==true && plan.causality.breath?.featureId===DAWN) {
         void import("./classFeatureRuntime.js").then(async({darknessInReach})=>{
           if(!scope.isCurrent()) return;
           const darkness=await darknessInReach(sourceId,9);
@@ -989,7 +1052,8 @@ export function createPcAttackRuntime({
       } else if(result.duplicate!==true && reachedIds.length && lane) {
         if(scope.isCurrent()) void Promise.resolve().then(()=>emitFeature({featureId:lane,casterId:scope.item.id,targetIds:reachedIds,eventId:`${attackInstanceId}:${lane}`,
           lifecycleId:`${attackInstanceId}:${lane}`,sceneEpoch:scope.epoch,impactIds:reachedIds})).catch(error=>console.warn("[pc-attack] feature visual:",error?.message || error));
-      } else if(result.duplicate!==true && reachedIds.length) animateCantrip({spellId:plan.causality.cantrip?.spellId,casterId:scope.item.id,
+      } else if(result.duplicate!==true && (reachedIds.length || plan.causality.cantrip?.spellId==="tasha-turbine-di-spade"))
+        animateCantrip({spellId:plan.causality.cantrip?.spellId,casterId:scope.item.id,
         targetIds:reachedIds,eventId:attackInstanceId,scope,
         ...(directionFor(plan.causality.cantrip?.spellId)?.elemental ? {facts:{outcomes:Object.fromEntries(plan.rows.map(row=>[row.item.id,row.outcome]))}} : {})});
       const warnings=[];
@@ -1047,7 +1111,11 @@ export function createPcAttackRuntime({
       }
       const warnings=[];
       if(result.duplicate!==true && scope.isCurrent()) {
-        announceImpacts(struckTargets(plan.causality.targets),scope.epoch);
+        if (request.outcome!=="none") {
+          void Promise.resolve().then(()=>emitFeature({featureId:PALM,casterId:targetItem.id,targetIds:[targetItem.id],
+            eventId:attackInstanceId,lifecycleId:attackInstanceId,sceneEpoch:scope.epoch,impactIds:struckTargets(plan.causality.targets)}))
+            .catch(error=>console.warn("[pc-attack] Palmo Tremante:",error?.message || error));
+        }
         if(plan.change?.changed) {
           try {warnings.push(...(await postDamage({item:targetItem,change:plan.change,result,sceneEpoch:scope.epoch,
             sceneIdentity:scope.scene.sceneIdentity,isCurrent:scope.isCurrent,sourceId:scope.item.id}) || []));}

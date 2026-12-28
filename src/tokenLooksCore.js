@@ -89,7 +89,52 @@ export function isInvisibleLookItem(item) {
   return false;
 }
 
+// The VTT offers the appearance to its local renderer. On Owlbear the
+// offer is unavailable and this projection is never mounted. A completed
+// off-plane effect has no lifetime of its own outside the real condition.
+const BANISHING_ARROW = "guerriero-arciere-arcano-tiro-arcano-freccia-esiliante";
+const offPlane = new Set(["monaco-corpo-vuoto","monaco-via-dell-ombra-manto-di-ombre"]);
+function absentPortrait(item) {
+  if (item?.attachedTo || item?.layer !== "CHARACTER") return false;
+  const meta = item.metadata?.[META_KEY];
+  const spells = meta?.[SPELLS_FIELD];
+  if (Array.isArray(spells) && spells.some(s => s?.instanceId && s.active !== false
+    && (["maze","banishment"].includes(s.spellId)
+      || (s.spellId === "blink" && s.castContext?.blink?.plane === "ethereal")))) return true;
+  const instances = meta?.[CLASS_FEATURE_STATE_FIELD]?.instances;
+  if (Array.isArray(instances) && instances.some(x => x?.active !== false && offPlane.has(x?.featureId))) return true;
+  const pills = meta?.conditions?.instances || meta?.conditions;
+  return Array.isArray(pills) && pills.some(x => x?.active !== false && x?.type === "class-feature"
+    && (x.effectId === BANISHING_ARROW && x.condition === "Esiliato" || offPlane.has(x.effectId)));
+}
+
+// [trigger, frames to fade, re-entry]. The two masking films supply their
+// own moving edge. Change the held appearance under the completely closed mask.
+const passages = new Map([
+  ["s-spatial-labyrinth-A", [24,5]], ["s-spatial-egress-A", [17,4,true]],
+  ["s-spatial-phase-B", [6,5]], ["s-spatial-resume-B", [8,4,true]],
+  ["ti-banishment-0", [12,11]], ["ti-banishment-1", [23,11,true]],
+  ["f-arrow-banish-A",[22,3]], ["f-arrow-banish-back-A",[10,4,true]],
+  ["f-monk-svuota-A",[32,.25]], ["f-monk-inspira-A",[9,.25,true]],
+  ["f-monk-scompare-A",[26,.25]], ["f-monk-riappare-A",[4,.25,true]],
+]);
+function passageCue(event, now) {
+  const film = layer => String(layer?.effectId || "").split("--")[0];
+  const layers = Array.isArray(event.layers) ? event.layers : [];
+  const first = layers.find(layer => passages.has(film(layer)));
+  if (!first) return null;
+  const [offset,length,back] = passages.get(film(first));
+  const targetIds = [...new Set(layers.filter(l => film(l) === film(first))
+    .map(l => text(l.targetId || event.casterId)).filter(Boolean))];
+  if (!targetIds.length) return null;
+  const at = (Number.isFinite(event.startAt) ? event.startAt : now) + (first.delay || 0) + offset*1000/30;
+  const durationMs = length*1000/30;
+  return { type:"cue", kind:"absent", mode:back ? "end" : "start", targetIds, at, durationMs,
+    expiresAt:at + durationMs + TOKEN_LOOK_CUE_TTL_MS };
+}
+
 export function tokenLookKindForItem(item) {
+  if (absentPortrait(item)) return "absent";
   if (isInvisibleLookItem(item)) return "invisible";
   return null;
 }
@@ -100,6 +145,8 @@ export function visualTransitionCueFromEvent(event, now = Date.now()) {
     return { type: "undo" };
   }
   if (event.type !== EMBERS_MATCHED_VISUAL_EVENT_TYPE) return null;
+  const passage = passageCue(event, now);
+  if (passage) return passage;
   const spellId = text(event.spellId);
   const isInvisibleSpell = INVISIBLE_SPELL_IDS.has(spellId);
   const isInvisibleFeature = INVISIBLE_FEATURE_IDS.has(spellId);

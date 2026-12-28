@@ -2,6 +2,7 @@
 // the VFX studio). Frame zero is the cast; the frames are the studio's, each phase in its own fps (30, lightning 60).
 // `w` and `h` are the clip's squares at `ppc` pixels each; `how` places it (elementLayers.js); `cue` marks what answers
 // a later moment of the spell. side, width and dpi feed compileDirections, as for every other score.
+import { frostPhases } from "./catalogueFrost.js";
 const phase = (how, clip, w, h, ppc, frames, more = {}) => {
   const { to, apex, ...rest } = more;
   const width = Math.round(w * ppc / 2) * 2, side = Math.round(h * ppc / 2) * 2;
@@ -34,7 +35,7 @@ export const elementScores = [
   spell("ray-of-frost", "Raggio di gelo", 0, [
     phase("ray", "frost-ray", 8, 2, 120, 21, { to: 6, accent: 7, hit: true }),
     phase("target", "frost-etch", 2, 2, 160, 32, { at: 7, when: "struck" }),
-  ], { attempt: true }),
+  ], { attempt: true, splitRay: true, visibleOnly: true, count: 2 }),
   spell("cone-of-cold", "Cono di freddo", 5, [
     phase("apex", "cold-cone", 16, 16, 64, 54, { apex: [2, 8], accent: 18, hit: true }),
   ], { areaTargets: true }),
@@ -47,10 +48,7 @@ export const elementScores = [
     ...grown("spot", "blackice", 22, 22, 40, 25, 60, 1, 12, { fade: 7, layer: "DRAWING" }),
     phase("spot", "sleet", 22, 22, 40, 72, { ...LOOP, at: 2, fade: 14, fadeOut: 14, layer: "DRAWING", z: 1 }),
   ], { areaTargets: true }),
-  spell("freezing-sphere", "Sfera congelante", 6, [
-    phase("fly", "pearl", 1, 1, 160, 16, { fade: 3, fadeOut: 4, flight: 12, aim: "spot" }),
-    phase("spot", "pressure", 32, 32, 32, 60, { at: 12, accent: 10, hit: true }),
-  ], { areaTargets: true }),
+  spell("freezing-sphere", "Sfera congelante", 6, frostPhases(phase,grown), { areaTargets:true }),
   spell("ice-storm", "Tempesta di ghiaccio", 4, [
     phase("spot", "hail-drift", 12, 12, 72, 57, { at: 37, fade: 14, fadeOut: 12 }),
     phase("spot", "hail", 12, 12, 80, 57, { accent: 23, hit: true, z: 1 }),
@@ -59,6 +57,8 @@ export const elementScores = [
     ...grown("panel", "ice-panel", 3, 1.5, 160, 15, 45, 3, 6, { fade: 3 }),
     phase("veil", "ice-veil", 3, 2, 160, 60, { ...LOOP, at: 2, fade: 11, fadeOut: 12 }),
     phase("breach", "ice-fracture", 4, 3, 160, 37, { cue: "breach", accent: 8 }),
+    ...grown("iceDome", "ice-dome", 6, 6, 104, 26, 60, 2, 12, { fade: 4, layer: "DRAWING" }),
+    ...grown("iceGlobe", "ice-globe", 6, 6, 104, 26, 60, 2, 12, { fade: 4, layer: "DRAWING" }),
   ], { areaTargets: true }),
   spell("xanathar-investitura-del-ghiaccio", "Investitura del Ghiaccio", 6, [
     ...grown("around", "ice-aura", 6, 6, 100, 21, 60, 1, 11, { fade: 6, layer: "DRAWING" }),
@@ -95,7 +95,7 @@ export const elementScores = [
     phase("tether", "witch-tether", 8, 2, 120, 96, { fps: 60, to: 6, at: 18, fade: 6, fadeOut: 6, ...LOOP, when: "struck" }),
     phase("ray", "witch-pulse", 8, 2, 120, 41, { fps: 60, to: 6, accent: 15, cue: "pulse", hit: true }),
     phase("ray", "witch-sever", 8, 2, 120, 27, { fps: 60, to: 6, phase: "end" }),
-  ], { attempt: true, concentration: true }),
+  ], { attempt: true, splitRay: true, visibleOnly: true, count: 2, confirmSpell: true, concentration: true }),
   spell("phb2014-freccia-folgorante", "Freccia folgorante", 3, [
     phase("caster", "arrow-prime", 2, 2, 160, 36, { fps: 60, accent: 13 }),
     phase("ray", "arrow-comet", 12, 2, 100, 35, { fps: 60, to: 10, cue: "arrow", accent: 22 }),

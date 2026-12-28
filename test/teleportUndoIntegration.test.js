@@ -789,7 +789,7 @@ test("Dimension Door stale non applica il comando alla scena successiva", async 
   assert.equal((await history.getHistoryEntries()).length, 0);
 });
 
-test("Dimension Door: il VFX parte prima del commit, sullo stesso orologio dei timer del token, e una sola volta", async () => {
+test("Dimension Door: il VFX parte una sola volta per il viaggio confermato dopo il commit", async () => {
   const origin = { x: 0, y: 0 };
   const destination = { x: 600, y: 300 };
   resetScene(dimensionDoorToken("dimension-caster", origin));
@@ -806,14 +806,14 @@ test("Dimension Door: il VFX parte prima del commit, sullo stesso orologio dei t
     syncHPBatchToMemory: async () => {},
     emitFireballVisual: async () => {},
     emitMatchedSpellVisual: async (context) => {
-      emitted.push({ spellId: context.spellId, historyEntries: (await history.getHistoryEntries()).length });
+      emitted.push({ spellId: context.spellId, historyEntries: (await history.getHistoryEntries()).length, travellers: context.facts.travellers });
     },
     onConcentrationWarnings: async () => {},
     onEffectSaveWarnings: async () => {},
   });
   assert.equal(result.status, "applied", JSON.stringify(result));
-  assert.deepEqual(emitted, [{ spellId: "dimension-door", historyEntries: 0 }], "sent once, before the mutation committed");
-  assert.deepEqual(result.visualEvents.filter((event) => event.type === "matched-spell").map((event) => event.phase), ["pre-commit"]);
+  assert.deepEqual(emitted, [{ spellId: "dimension-door", historyEntries: 1, travellers: [{ id: "dimension-caster", origin, destination }] }]);
+  assert.deepEqual(result.visualEvents.filter((event) => event.type === "matched-spell").map((event) => event.phase), ["post-commit"]);
   assert.equal((await history.getHistoryEntries()).length, 1);
 });
 

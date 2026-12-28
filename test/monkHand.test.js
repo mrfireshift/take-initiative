@@ -52,7 +52,7 @@ test("M5 · Integrità del Corpo usa il livello di classe, mantiene i temporanei
   await use(heal);
   assert.equal(meta("m").hp,26);
   await new Promise(resolve=>setImmediate(resolve));
-  assert.deepEqual(visuals,Array(3).fill(["/vfx/f-balm-A.webm"]));
+  assert.deepEqual(visuals,Array(3).fill(["/vfx/f-monk-cura-A.webm"]));
 });
 
 test("M5 · Tranquillità dal riposo lungo, CD Sag e termine su attacco mancato",async()=>{
@@ -68,6 +68,19 @@ test("M5 · Tranquillità dal riposo lungo, CD Sag e termine su attacco mancato"
   assert.equal(check(),null);
   await undo();
   assert.ok(check());
+});
+
+test("Regia · ogni colpo della Raffica segue la propria conferma e vittima",async t=>{
+  const api=await scene(6);
+  const films=[];
+  t.after(sdk.broadcast.onMessage("com.thebigpicture.initiative/embers-matched-visual",({data})=>{
+    if(data.spellId==="monaco-ki-raffica-di-colpi") films.push(data.layers.map(l=>[l.effectId,l.targetId]));
+  }));
+  await hit(api,"attack");
+  await hit(api,"flurry");
+  await hit(api,"flurry",null,{targetId:"u"});
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.deepEqual(films,[[["f-monk-raffica-diretto-A","t"]],[["f-monk-raffica-incrocio-A","u"]]]);
 });
 
 test("M5 · Tecnica solo sui due colpi della Raffica guidata, impedisce reazioni e consuma un solo ki",async()=>{
@@ -101,15 +114,23 @@ test("M5 · spinta fino a tre quadretti solo su TS fallito e Annulla riporta il 
   assert.equal(items[1].position.x,100);
 });
 
-test("M5 · Palmo Tremante richiede il pugno, sostituisce le vibrazioni e separa la spesa dalla risoluzione",async()=>{
+test("M5 · Palmo Tremante richiede il pugno, sostituisce le vibrazioni e separa la spesa dalla risoluzione",async t=>{
   const api=await scene(17);
+  const films=[];
+  t.after(sdk.broadcast.onMessage("com.thebigpicture.initiative/embers-matched-visual",({data})=>{
+    if(data.spellId===palm) films.push([data.casterId,data.targetIds,data.layers.map(l=>l.effectId)]);
+  }));
   await assert.rejects(hit(api,"attack",{id:palm},{actionId:"y"}),/senz/);
   await hit(api,"attack",{id:palm});
   await hit(api,"attack",{id:palm},{targetId:"u"});
   assert.equal(marked("t").length,0);
   assert.equal(marked("u").length,1);
   assert.equal(ki(),11);
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.deepEqual(films,[]);
   await api.endQuiveringPalm({sourceId:"m",targetId:"u",outcome:"failed",attackInstanceId:"end",samePlane:true});
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.deepEqual(films,[["u",["u"],["f-monk-tremore-A"]]]);
   assert.equal(meta("u").hp,0);
   await undo();
   assert.equal(marked("u").length,1);

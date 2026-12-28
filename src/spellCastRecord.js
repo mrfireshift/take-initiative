@@ -18,6 +18,11 @@ import {
   spellCastRecordLabel,
 } from "./spellCastRecordCore.js";
 import { mockeryFacts } from "./mockeryFacts.js";
+import { recordedGust } from "./catalogueTerrainFacts.js";
+import { recordedCantrip } from "./catalogueCantripBranches.js";
+import { recordedThorn } from "./catalogueThornFacts.js";
+import { recordedAttacks } from "./catalogueRecordedAttacks.js";
+import { ID } from "./constants.js";
 import { counterspellLabel } from "./counterspellCore.js";
 
 const uniqueIds = (values = []) => Array.from(new Set(
@@ -44,6 +49,8 @@ export async function executeSpellCastRecord({
   casterId = "",
   casterName = "",
   targetIds = [],
+  saveOutcomes,
+  attackOutcome,
   castContext = {},
   sceneEpoch = null,
   visualSceneEpoch = null,
@@ -58,6 +65,8 @@ export async function executeSpellCastRecord({
   const stale = () => typeof isCurrent === "function" && sceneEpoch != null && !isCurrent(sceneEpoch);
   const caster = String(casterId || "").trim();
   const targets = uniqueIds(targetIds);
+  const cantrip = recordedCantrip(spell?.id,caster,targets,castContext?.cantripVisual,saveOutcomes);
+  const gust = recordedGust(spell?.id,caster,targets,castContext?.gustVisual);
   const spellName = String(spell?.displayName || spell?.name || enteredName || spell?.id || "").trim();
   const items = await OBR.scene.items.getItems(uniqueIds([caster, ...targets])).catch(() => []);
   if (stale()) throw new Error("scene-epoch-stale-before-spell-record");
@@ -78,7 +87,7 @@ export async function executeSpellCastRecord({
     cost: castCost,
   });
   const operations = (Array.isArray(extraOperations) ? extraOperations : []).filter(Boolean);
-  let result;
+  let result, confirmed = true;
   if (operations.length || elderCast) {
     const mutation = await runEffectsMutation(operations, {
       ...(elderCast?{metadataPatches:[elderCast.patch],sceneMetadataPreconditions:elderCast.checks}:{}),
@@ -90,30 +99,47 @@ export async function executeSpellCastRecord({
       ...(commandId ? { commandId } : {}),
     });
     requireAppliedEffectsMutation(mutation);
+    if (mutation.duplicate) confirmed = false;
     result = attachSpellExecutionHistory([...mutation.changedIds], mutation);
   } else {
     await recordInCombatLog(buildSpellCastRecordLogEntry({ label, causality, extraPayload }), sceneEpoch ?? currentSceneEpoch())
       .catch((error) => {
+        confirmed = false;
         console.warn("[spell] cast record log:", error?.message || error);
       });
     result = attachSpellExecutionHistory([], { undoAvailable: false });
   }
   // The lifecycle adapter reports a scene that changed after the commit; no animation on the next scene.
+  if (stale() || !confirmed) return result;
+  const choice=castContext?.thornVisual;
+  const after=choice?.origins && Object.keys(choice.origins).length
+    ? await OBR.scene.items.getItems(uniqueIds([caster,...targets])).catch(()=>[]) : null;
   if (stale()) return result;
+  const thorn=recordedThorn({spellId:spell?.id,casterId:caster,ids:targets,items,after,choice,
+    native:saveOutcomes,attack:attackOutcome});
+  const attack=recordedAttacks({spellId:spell?.id,casterId:caster,ids:targets,slotLevel:castContext?.slotLevel,
+    card:items.find(t=>t.id===caster)?.metadata?.[ID+"/meta"]?.initiativeCard,
+    choice:castContext?.attackVisual,outcomes:saveOutcomes,attackOutcome});
+  if (attack && !attack.shots.length) return result;
   // Only the one-shot layers of its animation: a recorded cast leaves no pill for a loop to last with.
   const eventId = createSpellInstanceId();
   void emitMatchedSpellVisual({
     spellId: spell?.id,
     casterId: caster,
-    targetIds: blocked ? [caster] : targets,
+    targetIds: blocked ? uniqueIds([caster, ...targets]) : attack?.targetIds || targets,
     eventId,
     lifecycleId: eventId,
     sceneEpoch: Number.isInteger(visualSceneEpoch) ? visualSceneEpoch : currentSceneEpoch(),
-    ...(blocked ? { facts: { blocked } } : {}),
+    ...(blocked ? { facts: { blocked, passengerId:targets.find(t => t !== caster) } } : {}),
+    ...(gust ? { facts:gust } : {}),
+    ...(cantrip ? { facts:cantrip } : {}),
+    ...(thorn ? { facts:thorn } : {}),
+    // Scatter records the selection. Only a later, confirmed movement can
+    // authorize departure and arrival on the map.
+    ...(spell?.id === "xanathar-disperdere" ? { facts:{ selected:targets } } : {}),
     ...(spell?.id === "vicious-mockery" && targets.length === 1 && targets[0] === castContext?.mockeryTarget
       ? { facts: mockeryFacts(items.find(t => t.id === targets[0]), "failed") } : {}),
-    // One ray for each target, and one more for each slot above the second.
-    ...(spell?.id === "scorching-ray" ? { facts: { slotLevel: castContext?.slotLevel } } : {}),
+    ...(attack ? { facts:{ recordedShots:attack.shots } } : {}),
     // The attack console alone confirms individual strikes and the optional teleport.
     ...(spell?.id === "xanathar-colpo-del-vento-dacciaio" ? { facts: { recordOnly: true } } : {}),
     persistent: false,

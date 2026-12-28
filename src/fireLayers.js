@@ -142,14 +142,18 @@ export const fireHow = {
     // The swarm's damage is one: it is felt as the first crater opens.
     if (center) place(center, { delay: ms(FALLS[p.nth - 1] + FALL_FRAMES), struck: p.nth === 1 ? struck : [] });
   },
-  embers({ p, facts, spot, onCaster, ms }) {
+  embers({ p, facts, spot, source, onCaster, ms }) {
     if (facts.cue) return;
     // Those that stay, and before them the one the cast itself throws.
     const left = Number.isInteger(facts.embers) ? facts.embers : emberCount(facts.slotLevel) - 1;
     const thrown = p.phase === "impact" && finite(spot) ? 1 : 0;
     for (let i = 0; i < left + thrown; i++) {
       const index = thrown ? (i ? i - 1 : left) : i;
-      onCaster({ rotation: emberTurn(index), ember: index, delay: ms(p.phase === "end" ? 0 : (p.at || 0) + 4 * (p.phase === "loop" ? index + 1 : i)),
+      const stagger = p.phase === "loop" ? index+1 : i;
+      // The loop moves 3 degrees per frame. Recover the 4-frame stagger of each ignition.
+      const rotation = thrown && !i && finite(source) ? radians(source,spot)*DEGREES
+        : emberTurn(index) + (p.phase !== "end" && !Number.isInteger(facts.embers) ? 12*stagger : 0);
+      onCaster({ rotation, ember:index, delay:ms(p.phase === "end" ? 0 : (p.at || 0) + 4*stagger),
         ...(thrown && !i ? { duration: ms(30), fadeOutMs: ms(4) } : {}) });
     }
   },
@@ -157,10 +161,13 @@ export const fireHow = {
   meteor({ p, source, diameter, facts, spot, cell, ms, place, struck }) {
     if (!finite(source) || !finite(spot)) return;
     const begin = p.cue ? 0 : 30, angle = radians(source, spot);
-    if (p.lands) return place(spot, { delay: ms(begin + 8) });
-    const from = toward(source, angle, Math.min(EMBER_REACH * diameter, Math.hypot(spot.x - source.x, spot.y - source.y) / 2));
-    if (Math.hypot(spot.x - from.x, spot.y - from.y) < 1) return;
+    const reach = Math.min(EMBER_REACH * diameter, Math.hypot(spot.x - source.x, spot.y - source.y) / 2);
+    const from = toward(source,angle,reach);
+    const stationary = Math.hypot(spot.x - from.x,spot.y - from.y) < 1;
+    const shot = { release:angle*DEGREES, of:facts.of || "", ...(Number.isInteger(facts.embers) ? { embers:facts.embers } : {}) };
+    if (p.lands) return place(spot, { delay:ms(begin+8), ...(stationary && p.cue ? shot : {}) });
+    if (stationary) return;
     place(from, { anchor: "projectile", delay: ms(begin), rotation: angle * DEGREES, struck: [], unit: cell,
-      flight: { from, to: spot, ms: ms(p.flight), lift: 0, drag: 0 }, ...(p.release ? { release: angle * DEGREES, of: facts.of || "" } : {}) });
+      flight: { from, to: spot, ms: ms(p.flight), lift: 0, drag: 0 }, ...(p.release ? { ...shot,hearth:source,reach } : {}) });
   },
 };

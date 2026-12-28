@@ -2,6 +2,15 @@ import { fungalCriticalGuard, FUNGAL_HIT } from "./druidFungalBody.js";
 import OBR from "@owlbear-rodeo/sdk";
 import { canResumeCast, castResumeLabel, reactionTurn } from "./spellReactionResume.js";
 import { glyphControls } from "./glyphVisual.js";
+import { createSummonControls } from "./catalogueSummonsPanel.js";
+import { iceWallPanel } from "./catalogueIcePanel.js";
+import { gustPanel } from "./catalogueTerrainPanel.js";
+import { cantripPanel } from "./catalogueCantripBranches.js";
+import { platformName } from "#platform";
+import { thornPanel } from "./catalogueThornPanel.js";
+import { recordedAttackPanel } from "./catalogueRecordedAttacksPanel.js";
+import { frostPanel } from "./catalogueFrostPanel.js";
+import { offerPlant } from "./catalogueNecroticEvents.js";
 import { askGame } from "./gameQuestion.js";
 import { ID } from "./constants.js";
 import { theftMode, theftEndsCast } from "./spellTheft.js";
@@ -492,6 +501,8 @@ export function bootSpellUnifiedPanel(
     operationId: sceneOperationId(prefix),
   });
 
+  const summons = createSummonControls({ obr: OBR, documentRef, root, captureSceneOperation,
+    isCurrent: op => !destroyed && sceneLifecycle.isCurrent(op) });
   const eligibleCasters = () => grantId ? state.casters.filter(item => item.id === grantOwner) : state.casters;
   const validCasterIds = () => eligibleCasters().map((item) => item.id);
 
@@ -1182,6 +1193,12 @@ export function bootSpellUnifiedPanel(
 
   let glyphMode = "";
   // This checkbox only supplies the visual outcome of a table-resolved cast.
+  const gust = gustPanel(documentRef,root);
+  const cantrips = cantripPanel(documentRef,root);
+  const thorns = thornPanel(documentRef,root,platformName==="vtt");
+  const attackVisuals = recordedAttackPanel(documentRef,root);
+  const iceWall = iceWallPanel(documentRef,root);
+  const frost = frostPanel(documentRef,root);
   let mockeryConfirmed = "";
   const mockeryKey = () => state.contract?.spell?.id === "vicious-mockery"
     && state.contract.execution?.recordOnly && state.session.targetIds?.length === 1
@@ -1369,6 +1386,16 @@ export function bootSpellUnifiedPanel(
     }
     state.model = model;
     renderSpellUnifiedPanel(documentRef, root, model, callbacks);
+    gust.render(state);
+    cantrips.render(state);
+    thorns.render(state);
+    attackVisuals.render(state);
+    frost.render(state);
+    if (state.contract?.spell?.id === "blight") {
+      void offerPlant(OBR,root,state,captureSceneOperation,op=>!destroyed && sceneLifecycle.isCurrent(op))
+        .catch(error=>console.warn("[inaridire] oggetto",error));
+    }
+    iceWall.render(state);
     const key = mockeryKey();
     if (key !== mockeryConfirmed) mockeryConfirmed = "";
     if (key) {
@@ -1382,6 +1409,7 @@ export function bootSpellUnifiedPanel(
       field.append(check, " Ha sentito e fallito il TS · solo effetto visivo");
       root.querySelector(".unified-target-filters")?.after(field);
     }
+    void summons.render(state).catch(error => console.warn("[evocazioni] pannello", error));
     if (state.contract?.spell?.id !== "glyph-of-warding") glyphMode = "";
     else glyphControls(documentRef, root, glyphMode, value => { glyphMode = value; render(); }, async () => {
       const op = captureSceneOperation("glyph-release");
@@ -2849,6 +2877,8 @@ export function bootSpellUnifiedPanel(
     state.committing = true;
     const runtime = {
       ...areaRuntime(operation, ownerSceneContext),
+      frostWater: frost.consume(state),
+      iceWallForm: iceWall.consume(state),
       askFoe: question=>askCast(operation,question),
       askOrderWrath: question=>askCast(operation,question),
       elderCast:slotSpend.elderCast,companionId:slotSpend.companionId,
@@ -3757,6 +3787,12 @@ export function bootSpellUnifiedPanel(
   };
 
   const resetSceneBaseline = (message, { ready: nextReady = false } = {}) => {
+    gust.reset();
+    cantrips.reset();
+    thorns.reset();
+    attackVisuals.reset();
+    frost.reset();
+    iceWall.reset();
     ++targetingSelectionSequence;
     activePopupOperation = null;
     void closeActiveResolutionPopover();
@@ -4500,6 +4536,10 @@ export function bootSpellUnifiedPanel(
     state.committing = true;
     // A spell the plugin does not automate: the cast is recorded with what it spends (spellCastRecord.js).
     const recordOnly = state.contract?.execution?.recordOnly === true;
+    const gustVisual = gust.consume(state);
+    const cantripVisual = cantrips.consume(state);
+    const thornVisual = thorns.consume(state);
+    const attackVisual = attackVisuals.consume(state);
     const mockeryTarget = mockeryConfirmed && mockeryConfirmed === mockeryKey() ? state.session.targetIds[0] : "";
     mockeryConfirmed = "";
     state.session = updateSpellPanelSession(state.session, {
@@ -4515,7 +4555,7 @@ export function bootSpellUnifiedPanel(
       && !["pc", "ally"].includes(String(caster?.metadata?.[`${ID}/meta`]?.attitude || "").trim().toLowerCase());
     const result = await executeSpellUnifiedLifecycle({
       contract: targetsForCast(sessionAtSpentSlot(slotSpend),slotSpend.elderCast?.twinned),
-      session: sessionAtSpentSlot(slotSpend),
+      session: summons.withSummon(sessionAtSpentSlot(slotSpend)),
         runtime: {
           sceneEpoch: operation.epoch,
           visualSceneEpoch: currentSceneEpoch(),
@@ -4523,9 +4563,13 @@ export function bootSpellUnifiedPanel(
           isCurrent: () => sceneLifecycle.isCurrent(operation),
           spell: getSpellDefinition(state.contract?.spell?.id),
           casterName: caster?.name || "",
-          ...(spellSaveDC === null && !readiedGmOnly && !mockeryTarget && !slotSpend.castContext ? {} : { castContext: {
+          ...(spellSaveDC === null && !readiedGmOnly && !mockeryTarget && !gustVisual && !cantripVisual && !attackVisual && !thornVisual && !slotSpend.castContext ? {} : { castContext: {
             ...slotSpend.castContext,
             ...(mockeryTarget ? { mockeryTarget } : {}),
+            ...(gustVisual ? { gustVisual } : {}),
+            ...(cantripVisual ? { cantripVisual } : {}),
+            ...(attackVisual ? { attackVisual } : {}),
+            ...(thornVisual ? { thornVisual } : {}),
             ...(spellSaveDC === null ? {} : { spellSaveDC }), ...(readiedGmOnly ? { readiedGmOnly: true } : {}) } }),
           getAppliedAt: () => provider.getAppliedAt?.(),
           resolveActiveConcentration: ({ casterId, spell }) =>

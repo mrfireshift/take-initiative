@@ -188,7 +188,7 @@ test("Raggio di Infermità separates a panel miss, a saved hit and an applied po
   const selected = areaVisualTargets(ray, { immuneIds: ["b"], spellTargetIds: ["a"] }, ["a","b"]);
   assert.deepEqual(selected, ["a","b"]);
   const facts = areaVisualFacts({ spell: { id: ray }, spellInstanceId: "cast", visualOutcomes: { a: "failed", b: "immune" } },
-    { changes: [{ id: "a", after: { spells: [{ spellId: ray, instanceId: "cast" }] } }] });
+    { changes: [{ id: "a", after: { spells: [{ spellId: ray, instanceId: "cast" }], conditions: [{ condition: "Avvelenato", parentEffectId: "cast" }] } }] });
   const result = layers(ray, facts, [a,b]);
   assert.deepEqual(names(result), ["e-acid-sick-A","e-acid-sick-A","e-acid-sepsis-A","e-acid-fever-A"]);
   assert.deepEqual(result.map(l => l.targetId), ["a","b","a","a"]);
@@ -208,6 +208,7 @@ test("Raggio di Infermità separates a panel miss, a saved hit and an applied po
 test("a restored Ray shows only the loop of its own spell entry", () => {
   const items = [a,b].map(t => ({ id: t.id, metadata: { [ID+"/meta"]: {
     [ID+"/spells"]: [{ spellId: ray, casterId: "source", instanceId: "cast" }],
+    conditions: [{ condition: "Avvelenato", parentEffectId: "cast" }],
   } } }));
   const [entry] = activeMatchedVisualLifecycles(items, { isSpellVisual: id => id === ray });
   const loops = rehydrationLayers(layers(ray, entry.facts, [a,b]));

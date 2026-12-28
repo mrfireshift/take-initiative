@@ -31,7 +31,7 @@ export const ZONE_EFFECTS_BY_SPELL = Object.freeze({
   cloudkill: Object.freeze([heavy]),
   "incendiary-cloud": Object.freeze([Object.freeze({ ...heavy, animated: true })]),
   "sleet-storm": Object.freeze([heavy, difficult]),
-  "xanathar-muro-di-sabbia": Object.freeze([heavy]),
+  "xanathar-muro-di-sabbia": Object.freeze([Object.freeze({ ...heavy, animated: true })]),
   // Lightly obscured.
   "insect-plague": Object.freeze([lightly, difficult]),
   web: Object.freeze([lightly, difficult]),

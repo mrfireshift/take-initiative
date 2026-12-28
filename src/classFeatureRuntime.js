@@ -55,8 +55,9 @@ import { COLOSSUS, GIANT, STONE, STORM, runeActive, CLOUD, RUNIC_SHIELD } from "
 import { startSamuraiTurn, closeSamuraiTurn } from "./samuraiTurn.js";
 import { LAST_STAND, SPIRIT, CHARGE, BOND, bondedWeapons, SECOND_WIND, secondWindAmount, UNARMED_STYLE } from "./classProgression.js";
 import { mercyPlan } from "./monkMercy.js";
+import { monkLoops } from "./monkVisualState.js";
 import { astralState } from "./monkAstral.js";
-import { ARMS, VISAGE, AWAKENED, astralForm, ULTIMATE, SHIELD, LIGHT_OFF, SHARPEN, SWAY, QUICK_HEAL, WHOLENESS, TRANQUILITY, HEALING } from "./monkOptions.js";
+import { ARMS, VISAGE, AWAKENED, astralForm, ULTIMATE, SHIELD, LIGHT_OFF, SHARPEN, SWAY, QUICK_HEAL, WHOLENESS, TRANQUILITY, HEALING, SHADOW_STEP, STILLNESS, MERCY_FLURRY } from "./monkOptions.js";
 import { wholenessAmount, tranquilityRest, replacePalm } from "./monkHandCore.js";
 import { HUNTER_SENSE, inspectDefenses } from "./rangerHunterSense.js";
 import { PLANAR, ETHEREAL, PREY, PORTAL, DISTANT, RETURN as ETHEREAL_RETURN } from "./rangerHorizon.js";
@@ -729,6 +730,12 @@ async function emitActivationVisual({ featureId, sourceId, targetIds, instanceId
     eventId:instanceId,lifecycleId:instanceId,sceneEpoch});
   // The committed removal closes the book. Its last confirmed point supplies the returning page.
   if (featureId === wizard.text) return;
+  if (astralForm(featureId)) {
+    const [item] = await OBR.scene.items.getItems([sourceId]);
+    if (!isCurrentSceneEpoch(sceneEpoch)) return;
+    const layers = monkLoops(item,turn?.round).filter(entry=>entry.parents.some(id=>id===instanceId || id===instanceId+"-visage"));
+    return Promise.all(layers.map(entry=>emitMatchedClassFeatureVisual({...entry,eventId:entry.lifecycleId,sceneEpoch})));
+  }
   // No point, target or confirmed outcome is implicit in a wizard resource counter.
   if (score.visualOnly || (score.muted && enabledIds.includes(score.muted))) return;
   const rally = featureId === TECHNIQUE_PREFIX+"incoraggiamento";
@@ -846,12 +853,13 @@ export async function darknessInReach(sourceId, meters) {
 // the character plays without them too (Preserve Life). visualTargetIds: the creature a reaction prompt answers, instead of
 // the selection.
 async function emitSpentFeatureVisual(sourceId, featureId, eventId, visualTargetIds) {
+  if (featureId === SWAY && visualTargetIds?.length !== 2) return;
   if (featureId === wizard.text) return closeWizardMind(sourceId, eventId, currentSceneEpoch());
   const named = !!visualTargetIds?.length, score = directionFor(featureId);
   const picked = featureId === wizard.double ? [] : named ? visualTargetIds : await visualSelectionIds(sourceId, featureId);
   const { targetIds, facts } = await guardedVisual(score, sourceId, picked, named);
   if (!targetIds.length && !score.signAlone) return;
-  const details=score.ordered ? {...facts,...orderedFacts(score,sourceId,targetIds)} : facts;
+  const details=featureId===SWAY ? {from:targetIds[0]} : score.ordered ? {...facts,...orderedFacts(score,sourceId,targetIds)} : facts;
   await emitMatchedClassFeatureVisual({ featureId, casterId: sourceId, targetIds, eventId, lifecycleId: eventId, ...(Object.keys(details).length ? { facts:details } : {}) });
 }
 
@@ -2253,7 +2261,11 @@ async function applySpeciesTeleportResolved({ feature, sourceItem, profile, targ
       },
     }],
     sideEffects: nemesis.blocked?[]:[{ type: "token:teleport", targetId: plan.subjectId, position: { x: Number(position.x), y: Number(position.y) }, operationId: instanceId,
-      ...(feature.id === PSI_TELEPORT ? { pace: placePace(directionFor(PSI_TELEPORT).pace, undefined) } : {}) }],
+      // Shadow Step: the portrait fades on frames 23–26 and returns on 39–42.
+      // Move only once between the two veils. A shared visibility toggle would
+      // cancel the players' films and could reveal a genuinely hidden monk.
+      ...(feature.id === PSI_TELEPORT ? { pace: placePace(directionFor(PSI_TELEPORT).pace, undefined) }
+        : feature.id === SHADOW_STEP ? { pace: placePace({ move: 32 }, undefined) } : {}) }],
     history: {
       kind: "class-feature",
       label,
@@ -2263,12 +2275,12 @@ async function applySpeciesTeleportResolved({ feature, sourceItem, profile, targ
   });
   requireAppliedEffectsMutation(mutation);
   // The committed teleport already owns the token's movement. Only the clip travels here.
-  if (feature.id === PSI_TELEPORT && !nemesis.blocked && !mutation.duplicate && isCurrentSceneEpoch(originEpoch)) {
+  if ((feature.id === PSI_TELEPORT || feature.id === SHADOW_STEP) && !nemesis.blocked && !mutation.duplicate && isCurrentSceneEpoch(originEpoch)) {
     const destination = { x: Number(position.x), y: Number(position.y) };
-    void emitMatchedClassFeatureVisual({ featureId: PSI_TELEPORT, casterId: plan.subjectId, targetIds: [], eventId: instanceId,
+    void emitMatchedClassFeatureVisual({ featureId: feature.id, casterId: plan.subjectId, targetIds: [], eventId: instanceId,
       lifecycleId: instanceId, sceneEpoch: originEpoch, preview: { start: destination, destination,
         origin: { x: currentSource.position.x, y: currentSource.position.y }, type: "circle" } })
-      .catch(error => console.warn("[ladro] teletrasporto:", error?.message || error));
+      .catch(error => console.warn("[class-feature] teletrasporto:", error?.message || error));
   }
   await refreshConditionLabels(itemIds);
   if (nemesis.blocked) return {feature,state:activation.state,subjectId:plan.subjectId,season:plan.season,
@@ -3859,6 +3871,8 @@ export async function resolveMonkPrivilege(sourceId,featureId,instanceId,expecte
     kind:"class-feature",label:getClassFeatureDefinition(featureId).name,targetIds:[sourceId],sceneEpoch,
   });
   requireAppliedEffectsMutation(mutation);
+  if (featureId===STILLNESS && !mutation.duplicate && isCurrentSceneEpoch(sceneEpoch))
+    showResolvedFeature(featureId,sourceId,[sourceId],classFeatureStateOperationId("stillness"),sceneEpoch);
   await refreshConditionLabels([sourceId]);
 }
 
@@ -3880,6 +3894,13 @@ export async function applyMonkDiscipline({sourceId,featureId,targetId,ki,roll,o
     adjustment:{delta:-ki},kiAction:true,requireAvailable:true});
   const mutation = await runEffectsMutation(plan.operations,{...plan.options,sceneEpoch});
   requireAppliedEffectsMutation(mutation);
+  if (!mutation.duplicate && isCurrentSceneEpoch(sceneEpoch)) {
+    const point = target.position;
+    void emitMatchedClassFeatureVisual({featureId,casterId:sourceId,targetIds:[target.id],eventId,lifecycleId:eventId,sceneEpoch,
+      ...(point ? {preview:{type:"circle",start:point,destination:point}} : {}),
+      facts:{outcomes:{[target.id]:outcome==="failed" && meters>0?"failed":"passed"}},impactIds:[target.id]})
+      .catch(error=>console.warn("[monaco] disciplina:",error?.message || error));
+  }
   await refreshConditionLabels([sourceId,target.id]);
 }
 
@@ -3935,8 +3956,9 @@ export async function useMercy(request) {
       void emitMatchedSpellVisual({spellId:"revivify",casterId:sourceId,targetIds:[targetId],
         eventId,lifecycleId:eventId,sceneEpoch,persistent:false,facts:{revived:[targetId]}})
         .catch(error=>console.warn("[monaco] Misericordia Suprema:",error?.message || error));
-    } else if (featureId===HEALING) {
-      showResolvedFeature(featureId,sourceId,[targetId],eventId,sceneEpoch);
+    } else if (featureId===HEALING || (featureId===ULTIMATE && meta.hp===0)) {
+      const flurry = request.flurry && getEnabledClassFeatures(card).some(entry=>entry.id===MERCY_FLURRY);
+      showResolvedFeature(flurry?MERCY_FLURRY:featureId,sourceId,[targetId],eventId,sceneEpoch);
     }
   }
   await refreshConditionLabels(ids);
@@ -4151,7 +4173,15 @@ export async function sunShieldReaction(sourceId,targetId) {
       hpIntent:{mode:"damage",amount,eventId:classFeatureStateOperationId("sun")},
       expectedHP:metadataFieldExpectation(meta,"hp"),expectedHPMax:metadataFieldExpectation(meta,"hpMax")}]});
   }
-  if (operations.length) requireAppliedEffectsMutation(await runEffectsMutation(operations,{...options,label:options.label+wardAbsorptionText(ward)}));
+  if (operations.length) {
+    const result = requireAppliedEffectsMutation(await runEffectsMutation(operations,{...options,label:options.label+wardAbsorptionText(ward)}));
+    if (amount && !result.duplicate && isCurrentSceneEpoch(options.sceneEpoch)) {
+      const eventId = classFeatureStateOperationId("radiance");
+      void emitMatchedClassFeatureVisual({featureId:SHIELD,casterId:sourceId,targetIds:[targetId],eventId,lifecycleId:eventId,
+        sceneEpoch:options.sceneEpoch,facts:{cue:"hit"},impactIds:[targetId]})
+        .catch(error=>console.warn("[monaco] scudo:",error?.message || error));
+    }
+  }
   await refreshConditionLabels(options.targetIds);
   return amount;
 }
@@ -5898,7 +5928,7 @@ export async function activateClassFeature({
       if (isCurrentSceneEpoch(originEpoch)) await broadcastConcentrationSaveWarnings(
         arrival.warnings,{sceneEpoch:originEpoch,eventId:instanceId}).catch(error=>console.warn("[druido] concentrazione",error));
     }
-    void emitMatchedClassFeatureVisual({featureId:FIRE_SPIRIT,casterId:sourceId,targetIds:arrival.ids,eventId:instanceId,
+    await emitMatchedClassFeatureVisual({featureId:FIRE_SPIRIT,casterId:sourceId,targetIds:arrival.ids,eventId:instanceId,facts:{spiritId:summonedSpirit.item.id},
       lifecycleId:instanceId,sceneEpoch:originEpoch,preview:{start:position,destination:position,type:"circle"}})
       .catch(error=>console.warn("[druido] spirito",error));
   }
@@ -6800,7 +6830,7 @@ export async function adjustClassFeatureResource(
     } : {}),
   });
   const result = requireClassFeatureStateMutation(mutation, operationId);
-  if (Number(adjustment?.delta) < 0 && (directionFor(featureId)?.bySpend || featureId===CLOUD)) {
+  if ((featureId!==SWAY || !mutation.duplicate) && Number(adjustment?.delta) < 0 && (directionFor(featureId)?.bySpend || featureId===CLOUD)) {
     void emitSpentFeatureVisual(sourceId, featureId, operationId, visualTargetIds).catch((error) => {
       console.warn("[class-feature] spent visual:", error?.message || error);
     });

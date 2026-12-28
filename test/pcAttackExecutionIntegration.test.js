@@ -162,6 +162,24 @@ test("presentation without an action opens on the last attack, else the first we
   assert.equal(asked.actionId, "holy-sword", "an action asked for wins over the last attack");
 });
 
+test("Hex shows its sting once for the attack with the confirmed rider, not for a miss", async () => {
+  const spellId = "phb2014-sortilegio", instanceId = "curse";
+  Object.assign(meta("ghoul"), {
+    "com.thebigpicture.initiative/spells": [{ spellId, casterId: "aria", instanceId }],
+    conditions: [{ id: "hex-pill", condition: "Sortilegio", sourceId: "aria", parentEffectId: instanceId,
+      active: true, mechanics: { damageBonus: {dice:"1d6", type:"necrotici", sourceOnly:true} } }],
+  });
+  await attack({attackInstanceId:"hex-miss",outcome:"miss",componentAmounts:{}});
+  await tick();
+  assert.deepEqual(visuals, []);
+  await attack({attackInstanceId:"hex-hit",riders:[{id:"incantesimo-sortilegio",type:"necrotic",amount:4}]});
+  await tick();
+  assert.equal(visuals.length, 1);
+  assert.equal(visuals[0].spellId, spellId);
+  assert.deepEqual(visuals[0].facts, {cue:"hit",outcomes:{ghoul:"hit"}});
+  assert.equal(visuals[0].persistent, false);
+});
+
 test("a hit is one History entry with attack provenance in the Combat Log, and Undo restores everything", async () => {
   const result = await attack();
   assert.equal(meta("ghoul").hp, 13);
@@ -371,8 +389,25 @@ test("a cantrip attack: one History entry, an Attack event in the Combat Log nam
     outcome: "hit", componentAmounts: { c1: 1 } }), /Trucchetto non disponibile/);
 });
 
-// Found at the table: a missed cantrip still played its Embers animation on the target.
-test("a missed cantrip attack plays no animation, but the ray of frost, which goes wide", async () => {
+test("Scheggia della Mente lega il residuo solo alla penalità applicata dalla console", async () => {
+  const spellId = "tasha-scheggia-della-mente";
+  Object.assign(meta("aria").initiativeCard, { characterBuild: [{ classId: "mago", level: 11 }], spellSaveDC: 15,
+    quickActions: [sword, { id: "cantrip", label: "Trucchetto", kind: "attack", source: { kind: "cantrip" } }] });
+  for (const outcome of ["passed", "failed"]) {
+    const presentation = await runtime.getPcAttackPresentation("aria", "cantrip");
+    await runtime.executePcAttack({ sourceId: "aria", actionId: "cantrip", spellId, targetId: "ghoul",
+      sceneIdentity: presentation.sceneIdentity, expectedAction: presentation.action, expectedDefenses: {}, outcome,
+      componentAmounts: { c1: 9 }, attackInstanceId: "sliver-" + outcome });
+    await tick();
+    assert.equal(visuals.length, outcome === "failed" ? 1 : 0);
+  }
+  assert.equal(visuals[0].lifecycleId, "sliver-failed:spell");
+  assert.deepEqual(visuals[0].facts?.applied, ["ghoul"]);
+  assert.deepEqual(visuals[0].facts?.outcomes, { ghoul: "failed" });
+});
+
+// The approved R2 miss cuts before contact and has no persistent clasp.
+test("a missed attack records a miss for both Ray of Frost and Chill Touch", async () => {
   Object.assign(meta("aria").initiativeCard, { characterBuild: [{ classId: "mago", level: 11 }],
     quickActions: [sword, { id: "cantrip", label: "Trucchetto", kind: "attack", source: { kind: "cantrip" } }] });
   const presentation = await runtime.getPcAttackPresentation("aria", "cantrip");
@@ -386,7 +421,8 @@ test("a missed cantrip attack plays no animation, but the ray of frost, which go
     sceneIdentity: presentation.sceneIdentity, expectedAction: presentation.action, expectedDefenses: {}, outcome: "miss", componentAmounts: {},
     attackInstanceId: "touch-miss" });
   await tick();
-  assert.deepEqual(visuals, []);
+  assert.deepEqual(visuals.map(({spellId,persistent,facts})=>[spellId,persistent,facts.outcomes,facts.applied]),
+    [["chill-touch",false,{ghoul:"miss"},[]]]);
 });
 
 // Found at the table (29/11): a save-or-suck cantrip played its animation on a creature that saved.
@@ -988,7 +1024,7 @@ test("a spell without a slot left is refused, unless the GM confirms the cast wi
 
 test("Vampiric Touch heals the caster in the touch's command; one Undo restores both creatures", async () => {
   const healed = [];
-  runtime = createPcAttackRuntime({ api: sdk, emitVisual: async () => ({ sent: false }), postDamage: async () => [],
+  runtime = createPcAttackRuntime({ api: sdk, emitVisual: async (event) => visuals.push(event), postDamage: async () => [],
     postTempHp: async ({ rows }) => { healed.push(...rows.map((row) => [row.item.id, row.change.afterHP])); } });
   wizardWithSpells({ hp: 20, "com.thebigpicture.initiative/concentration": {
     "tocco del vampiro": { spellId: "vampiric-touch", instanceId: "vt", targets: [], castContext: { slotLevel: 3 } } } });
@@ -996,6 +1032,11 @@ test("Vampiric Touch heals the caster in the touch's command; one Undo restores 
   assert.deepEqual([meta("ghoul").hp, meta("aria").hp], [19, 25]);
   assert.deepEqual(result.spell.casterHeal, { amount: 5, before: 20, after: 25 });
   assert.deepEqual(healed, [["aria", 25]], "the caster's HP bar, text and memory follow");
+  assert.equal(visuals.length, 1);
+  assert.equal(visuals[0].facts?.cue, "touch");
+  assert.deepEqual(visuals[0].facts?.damaged, ["ghoul"]);
+  assert.deepEqual(visuals[0].facts?.healed, ["aria"]);
+  assert.equal(visuals[0].persistent, false);
   assert.equal(slots()["spell-slot-3"], undefined, "no slot spent by the touch");
   await history.undoHistoryThrough((await attackEntry()).id, { sceneEpoch: currentSceneEpoch() });
   assert.deepEqual([meta("ghoul").hp, meta("aria").hp], [30, 20]);

@@ -3,7 +3,10 @@
 // restored (end/removal/concentration break undone -> unlock and rehydrate persistent loops).
 import { cubeStay, spiritStay } from "./druidOptions.js";
 import { changedEchoes } from "./classCatalogueFacts.js";
+import { refundedCrown } from "./catalogueGesturesFacts.js";
+import { refundedMeteor } from "./catalogueMeteors.js";
 import { ID } from "./constants.js";
+import { GROUND, groundRemains } from "./catalogueGround.js";
 import { CLASS_FEATURE_STATE_FIELD } from "./classFeatureCore.js";
 import { heldSpells } from "./elementScores.js";
 import {
@@ -251,7 +254,9 @@ export function extractUndoVisualReconciliation(mutation, {
     for (const spell of afterSpells) {
       const lifecycleId = text(spell?.instanceId);
       const spellId = text(spell?.spellId);
-      if (!lifecycleId || beforeSpellIds.has(lifecycleId) || !isSpellVisual(spellId)) continue;
+      if (!lifecycleId || !isSpellVisual(spellId)) continue;
+      if (beforeSpellIds.has(lifecycleId) && !refundedCrown(beforeSpells, spell, itemId)
+        && !refundedMeteor(beforeSpells,spell,itemId)) continue;
       addEntry(restored, { lifecycleId, casterId: spell?.casterId || itemId, targetIds: [itemId], partial: true });
       if (spell?.casterId) tokenIds.add(text(spell.casterId));
     }
@@ -393,6 +398,19 @@ export function extractUndoVisualReconciliation(mutation, {
       }
     }
 
+    if (change?.metadataFields?.[GROUND]) {
+      const remains = fields => groundRemains({ id:itemId, metadata:{
+        [ID + "/meta"]:{ [GROUND]:metadataValue(fields?.[GROUND]) },
+      } });
+      const before = remains(change.beforeMetadata), after = remains(change.afterMetadata);
+      for (const row of before) if (!after.some(next => next.lifecycleId === row.lifecycleId))
+        addEntry(removed, { lifecycleId:row.lifecycleId, casterId:itemId, partial:false });
+      for (const row of after) {
+        const old = before.find(prev => prev.lifecycleId === row.lifecycleId);
+        if (!old || old.facts.clearedCells.join(",") !== row.facts.clearedCells.join(","))
+          addEntry(restored,{ lifecycleId:row.lifecycleId, casterId:itemId, partial:false });
+      }
+    }
     if (change?.metadataFields?.wildfireFlames) {
       processExternalMetadataDiff(itemId,FEATURE_STAYS_META_KEY,
         metadataValue(change.beforeMetadata?.wildfireFlames),metadataValue(change.afterMetadata?.wildfireFlames));

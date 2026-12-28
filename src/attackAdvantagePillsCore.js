@@ -48,7 +48,11 @@ export function nextAttackAdvantagePills(item) {
   const spells = Array.isArray(metaOf(item)[SPELLS_FIELD]) ? metaOf(item)[SPELLS_FIELD] : [];
   const spellOfInstance = new Map(spells.map((spell) => [String(spell?.instanceId || ""), String(spell?.spellId || "")]));
   return activeInstances(item).flatMap((instance) => {
-    const entry = RULE_BY_CONDITION[instance.condition] || RULE_BY_SPELL[spellOfInstance.get(String(instance.parentEffectId || ""))];
+    // The spell panel stores this advantage as a stand-alone effect.
+    // The attack console stores it as a child of the spell instead.
+    const spellId = !instance.parentEffectId && instance.spellId === "guiding-bolt" && instance.effectId === "next-attack-advantage"
+      ? instance.spellId : spellOfInstance.get(String(instance.parentEffectId || ""));
+    const entry = RULE_BY_CONDITION[instance.condition] || RULE_BY_SPELL[spellId];
     return entry ? [{ instance, rule: entry.rule, name: entry.name, label: String(instance.displayLabel || instance.condition || entry.name) }] : [];
   });
 }

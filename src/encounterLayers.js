@@ -77,6 +77,8 @@ export function encounterLayers({ score, effects, mode, source, diameter, caster
       ...(p.fadeOut ? { fadeOutMs: ms(p.fadeOut) } : {}),
       ...(weapon ? { pose: board ? "replace" : "overlay" } : {}),
       ...(module === "pattern" ? { opacity: .78 } : {}),
+      ...(p.id === "v-thunder-thunder-hit-A" && facts.manualPush === id && outcome === "failed"
+        ? { manualPush: true, pushPixels: 2 * cell } : {}),
       ...(p.z ? { z: p.z } : {}),
     });
   }

@@ -1,4 +1,6 @@
-import { reminderVisual, sanctuaryVisual } from "./partySecondary.js";
+import { committedNimbus, reminderVisual, sanctuaryVisual } from "./partySecondary.js";
+import { hostAnimation } from "#platform";
+import { windEscape } from "./catalogueWindEscape.js";
 import { announceImpacts } from "./consoleImpacts.js";
 import OBR from "@owlbear-rodeo/sdk";
 import { ID } from "./constants.js";
@@ -513,6 +515,7 @@ async function completeReminderResolution({
 }
 
 async function executeReminderResolution({
+  windBearing,
   notice = null,
   outcome = "",
   damageRoll = 0,
@@ -733,14 +736,24 @@ async function executeReminderResolution({
     };
   }
 
-  const event = !mutation?.duplicate && reminderVisual(notice, plan, items);
-  // An acid, thunder or fire clip colours its creature at its own contact; every other damage does now.
-  const contact = event && ["etch", "boom", "burn", "flare"].includes(event.facts?.cue);
+  const event = !mutation?.duplicate && (
+    windBearing && hostAnimation()?.escapeView && windEscape({input:windBearing,notice,
+      targetId:plan.targetId,items,mutation,outcome:plan.outcome})
+    || reminderVisual(notice, plan, items, mutation)
+  );
+  const nimbus = committedNimbus(notice, plan, mutation);
+  // A confirmed strike colours the creature at its own contact.
+  const contact = nimbus || (event && ["etch", "boom", "burn", "flare"].includes(event.facts?.cue))
+    || (event?.spellId === "black-tentacles" && event.facts.damaged?.includes(plan.targetId));
   if (!mutation?.duplicate && plan.damage?.amount > 0 && !contact) announceImpacts([plan.targetId], sceneEpoch);
   if (event && resolutionIsCurrent(sceneEpoch, generation)) {
     // Awaited: the window of the last reminder closes as soon as this returns.
     await import("./embersMatchedVisualRenderer.js").then(({ emitMatchedSpellVisual }) =>
       emitMatchedSpellVisual({ ...event, ...(contact ? { impactIds: [plan.targetId] } : {}), sceneEpoch })).catch(error => console.warn("[reminder] visual", error));
+  }
+  if (nimbus && resolutionIsCurrent(sceneEpoch, generation)) {
+    await import("./embersMatchedVisualRenderer.js").then(({ emitMatchedClassFeatureVisual }) =>
+      emitMatchedClassFeatureVisual({ ...nimbus, sceneEpoch })).catch(error => console.warn("[reminder] Nube Sacra", error));
   }
   const gift = !mutation?.duplicate && sanctuaryVisual(notice, plan);
   if (gift && resolutionIsCurrent(sceneEpoch, generation)) {

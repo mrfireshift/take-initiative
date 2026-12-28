@@ -14,9 +14,9 @@ import { animationClipArea } from "../src/areaWallsCore.js";
 const META = `${ID}/meta`, ZONE = `${ID}/testZone`;
 const at = (id, x, y = 75) => ({ id, center: { x, y }, diameter: 150 });
 const caster = at("caster", 75), ogre = at("ogre", 975), wolf = at("wolf", 975, 375);
-const build = (spellId, { targets = [ogre], facts = {}, preview = null, mode = "start", zoneId = "" } = {}) => buildMatchedVisualEvent({
+const build = (spellId, { targets = [ogre], facts = {}, preview = null, mode = "start", zoneId = "", placementChoice = "" } = {}) => buildMatchedVisualEvent({
   spellId, casterId: "caster", caster, targets, targetIds: targets.map((t) => t.id), eventId: "cast", lifecycleId: "cast",
-  sceneDpi: 150, gridScale: { multiplier: 1.5, unit: "m" }, facts, preview, mode, zoneId });
+  sceneDpi: 150, gridScale: { multiplier: 1.5, unit: "m" }, facts, preview, mode, zoneId, placementChoice });
 const name = (layer) => layer.effect.asset.slice(5, -7);
 const clips = (event) => event.layers.map(name);
 const find = (event, clip) => event.layers.find((layer) => name(layer) === clip);
@@ -98,6 +98,21 @@ test("a wall of ice stands on its panels; one that breaks leaves its frigid air"
   assert.deepEqual(drawn(wall.layers[0]), [3, 1.5]);
   const breach = build("wall-of-ice", { targets: [], facts: { cue: "breach", panels: [facts.panels[0]], veils: [facts.veils[0]] }, zoneId: "zone" });
   assert.deepEqual(clips(breach), ["e-ice-veil", "e-ice-fracture"]);
+});
+
+test("the two ice wall shells share the same area, grow for 26 frames and leave one loop", () => {
+  for (const placementChoice of ["dome", "globe"]) {
+    const event = build("wall-of-ice", { targets: [], preview: circle(825,375,300), zoneId: "zone", placementChoice });
+    const stem = "e-ice-" + placementChoice;
+    assert.deepEqual(clips(event), [stem + "-grows", stem]);
+    assert.deepEqual(event.layers.map(frameOf => frame(frameOf)), [2,28]);
+    for (const layer of event.layers) {
+      assert.deepEqual(drawn(layer), [6,6]);
+      assert.deepEqual(layer.center, { x:825,y:375 });
+      assert.equal(layer.attachedTo,"zone");
+    }
+    assert.deepEqual(event.layers.filter(l => l.persistent).map(name), [stem]);
+  }
 });
 
 test("Thunder Step leaves from where the caster was, arrives where it goes, its passenger too", () => {

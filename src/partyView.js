@@ -1,7 +1,8 @@
 import OBR from "@owlbear-rodeo/sdk";
 import { hasCapability, sendTo } from "#platform";
-import { publicAnchors, visualAnchors, receiverViews } from "./visualAudience.js";
+import { personalTarget, publicAnchors, visualAnchors, receiverViews } from "./visualAudience.js";
 import { ID } from "./constants.js";
+import { visibleOutside } from "./catalogueAmbientView.js";
 const META_KEY = ID + "/meta";
 import { directionFor } from "./spellDirection.js";
 
@@ -9,19 +10,36 @@ import { directionFor } from "./spellDirection.js";
 // delivery still plays local cues and can restore an authorised persistent state.
 export async function sendReservedVisual(channel, event) {
   const items = await OBR.scene.items.getItems(visualAnchors(event)).catch(() => []);
-  const views = receiverViews(directionFor(event.spellId), event, items);
+  const score = directionFor(event.spellId);
+  const views = receiverViews(score, event, items);
   await OBR.broadcast.sendMessage(channel, event, { destination: "LOCAL" });
   const gm = await OBR.player.getRole().catch(() => "") === "GM";
+  // A player's two endpoints are different. A GM sees a single assembled cue.
+  const split = event.spellId === "message";
+  // The host's GM group includes the projector. A player-originated
+  // private action can only send a random reference to this group. The
+  // GM resolves it locally from the committed spell, never from a payload.
+  const addressed = hasCapability("addressedMessages");
+  const source = addressed && !gm && split ? await OBR.player.getId().catch(()=>"") : "";
+  if (score?.outside && !gm && addressed && ["start","end"].includes(event.mode)
+      && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(event.lifecycleId || "")) {
+    await sendTo({gm:true},channel,{personalCue:true,gmOnly:true,lifecycleId:event.lifecycleId,mode:event.mode,
+      ...(Number.isFinite(event.startAt)?{startAt:event.startAt}:{})});
+  }
   for (const { players, remote, personal } of views) {
     if (remote) await OBR.broadcast.sendMessage(channel, remote, { destination: "REMOTE" });
     if (!personal) continue;
-    if (hasCapability("addressedMessages")) {
-      await sendTo({ players, gm: !gm }, channel, personal);
+    if (addressed) {
+      // The sending window already heard its local event. Its own endpoint
+      // uses that ID so that another window of that player can still see it.
+      const copy = source && players.includes(source) ? {...personal,eventId:event.eventId} : personal;
+      await sendTo({players,gm:!gm && !score?.outside},channel,copy);
     } else if (personal.lifecycleId) {
       // Owlbear: an opaque notification, never the film, the target or its position.
       // The receiver reads only the confirmed state already available to that player.
       for (const player of players) await OBR.broadcast.sendMessage(channel, {
         personalCue: true, player, lifecycleId: personal.lifecycleId, mode: personal.mode,
+        ...(split && event.layers.some(l=>l.reverse && l.targetId === event.casterId) ? { mode:"secondary" } : {}),
       }, { destination: "REMOTE" });
     }
   }
@@ -32,7 +50,7 @@ export async function sendReservedVisual(channel, event) {
 export async function sendVisualUndo(channel, event, scores, destination) {
   const secret = entry => {
     const score = scores.get(entry.lifecycleId);
-    return score?.private || score?.casterOnly || score?.gmOnly;
+    return personalTarget(score) || score?.casterOnly || score?.gmOnly;
   };
   if (destination === "LOCAL" || ![...event.removed,...event.restored].some(secret)) {
     return OBR.broadcast.sendMessage(channel, event, { destination });
@@ -52,7 +70,11 @@ export async function sendVisualUndo(channel, event, scores, destination) {
       if (!personal) continue;
       const notice = { ...event, eventId: event.eventId + ":p" + ++suffix, removed: [], restored: [] };
       if (hasCapability("addressedMessages")) {
-        notice[key] = [{ ...entry, targetIds: personal.targetIds }];
+        // Message has exactly one recipient. Undo closes or unlocks its whole
+        // cue. Neither participant needs the identity of the other endpoint.
+        notice[key] = score?.outside && score.id === "message"
+          ? [{ lifecycleId:entry.lifecycleId, partial:false, targetIds:[] }]
+          : [{ ...entry, targetIds: personal.targetIds }];
         await sendTo({ players }, channel, notice);
       } else {
         notice[key] = [{ lifecycleId: entry.lifecycleId, partial: false, targetIds: [] }];
@@ -66,6 +88,7 @@ export async function sendVisualUndo(channel, event, scores, destination) {
 // and the assigned viewer see subjective cues. Other clients still process cleanup.
 export async function visiblePartyLayers(event, layers) {
   const score = directionFor(event.spellId);
+  if (score?.outside) return visibleOutside(OBR,event,layers,publicAnchors,visualAnchors);
   const role = await OBR.player.getRole().catch(() => "");
   if (role === "GM") return layers;
   if (score?.gmOnly) return [];
@@ -73,11 +96,12 @@ export async function visiblePartyLayers(event, layers) {
   if (score?.encounter === "spirit" && event.zoneId) ids.push(event.zoneId);
   const tokens = await OBR.scene.items.getItems(ids).catch(() => []);
   if (!publicAnchors(tokens, ids)) return [];
-  if (!score?.private && !score?.casterOnly && !layers.some(l => l.privateCaster)) return layers;
+  if (!score?.private && !score?.casterOnly && !layers.some(l => l.privateCaster || l.privateTarget || l.gmOnly)) return layers;
   const player = await OBR.player.getId().catch(() => "");
   const allowed = id => player && tokens.some(t => t.id === id && (t.metadata?.[META_KEY]?.assignedPlayer?.id || t.createdUserId) === player);
   return layers.filter(l => {
-    if (score?.private) return allowed(l.targetId || event.targetIds?.[0]);
+    if (l.gmOnly) return false;
+    if (score?.private || l.privateTarget) return allowed(l.targetId || event.targetIds?.[0]);
     return (!score?.casterOnly && !l.privateCaster) || allowed(event.casterId);
   });
 }

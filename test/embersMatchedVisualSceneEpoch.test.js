@@ -242,6 +242,11 @@ function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+async function firstVideoEnqueued() {
+  for (let attempt = 0; attempt < 100 && !localCalls.addItems.length; attempt++) await sleep(10);
+  assert.ok(localCalls.addItems.length, "the first video reached the item queue in the original scene");
+}
+
 test("TEST 1 â€” delayed matched layer: aborts cleanly when scene switches before timer fires", async () => {
   resetLocal();
   await unmountEmbersMatchedVisualRenderer();
@@ -292,13 +297,15 @@ test("TEST 2 â€” scene switch during addItems: post-await check prevents fu
 
   const emitPromise = emitMatchedSpellVisual({
     spellId: "misty-step",
+    facts: { moved: true },
+    preview: { start:{x:400,y:100}, origin:{x:100,y:100}, destination:{x:400,y:100} },
     casterId: "caster-1",
     targetIds: ["caster-1"],
     sceneEpoch: startEpoch,
   });
 
-  // Give loop a tick to enter addItems
-  await sleep(30);
+  // Wait for the departure mist to enter addItems before changing the scene.
+  await firstVideoEnqueued();
 
   // Switch scene while addItems is pending
   invalidateSceneEpoch("scene-change-during-addItems");
@@ -327,12 +334,14 @@ test("TEST 3 â€” transient cleanup after scene switch: deleteItems is NOT c
   // Single-target transient spell
   await emitMatchedSpellVisual({
     spellId: "misty-step",
+    facts: { moved: true },
+    preview: { start:{x:400,y:100}, origin:{x:100,y:100}, destination:{x:400,y:100} },
     casterId: "caster-1",
     targetIds: ["caster-1"],
     sceneEpoch: startEpoch,
   });
 
-  await sleep(50);
+  await firstVideoEnqueued();
   assert.equal(localCalls.addItems.length, 1, "Transient item created in Scene A");
 
   // Switch to Scene B before transient cleanup timer expires
@@ -362,12 +371,14 @@ test("TEST 4 â€” recovery sweeper stale transient: discards old scene recor
 
   await emitMatchedSpellVisual({
     spellId: "misty-step",
+    facts: { moved: true },
+    preview: { start:{x:400,y:100}, origin:{x:100,y:100}, destination:{x:400,y:100} },
     casterId: "caster-1",
     targetIds: ["caster-1"],
     sceneEpoch: startEpoch,
   });
 
-  await sleep(50);
+  await firstVideoEnqueued();
   assert.equal(localCalls.addItems.length, 1);
 
   // Switch scene
@@ -402,7 +413,7 @@ test("TEST 5 â€” persistent visual stale end: end event from old epoch does
     sceneEpoch: epochA,
   });
 
-  await sleep(50);
+  await firstVideoEnqueued();
   assert.equal(localCalls.addItems.length, 1, "Bless loop added to Scene A");
 
   // Switch to Scene B
@@ -443,7 +454,8 @@ for (const [removed, remaining] of [["target-1", "caster-1"], ["caster-1", "targ
       assert.deepEqual(meta.map(m => [m.effectId, m.attachmentId]),
         [["blessIntro", remaining], ["blessLoop", remaining]]);
       await emitMatchedSpellVisualEnd(cast);
-      await sleep(480);
+      // A faded loop is deleted on a separate timer after the last update.
+      for (let tries = 0; tries < 75 && localState.items.length; tries++) await sleep(20);
       assert.equal(localState.items.length, 0);
     } finally {
       await unmountEmbersMatchedVisualRenderer();

@@ -1,12 +1,18 @@
+import { monkPose } from "./monkMotion.js";
 import { roguePose } from "./rogueFlight.js";
 
 // The same parametric trajectory drives both local SDK overlays and the studio.
 import { wizardPose } from "./wizardMotion.js";
 export function flightPose(flight, age) {
+  if (flight.monk) return monkPose(flight, age);
   if (flight.kind) return roguePose(flight, age);
   if (flight.wizard) return wizardPose(flight, age);
   const { from, to, ms, lift, drag } = flight;
   const t = Math.max(0, Math.min(1, age / ms));
+  if (flight.frost) {
+    const s = t*t*(3-2*t);
+    return { x:from.x + (to.x-from.x)*s, y:from.y + (to.y-from.y)*s, rotation:0 };
+  }
   const progress = drag ? -Math.expm1(-drag * t) / -Math.expm1(-drag) : t;
   const speed = drag ? drag * Math.exp(-drag * t) / -Math.expm1(-drag) : 1;
   const dx = to.x - from.x, dy = to.y - from.y;
@@ -20,7 +26,7 @@ export function flightPose(flight, age) {
 // Even samples, expressed in unrotated item coordinates for the host renderer.
 export function flightPath(flight, scale = 1) {
   // The host accepts at most 64 points. Its container is already mirrored on the x axis.
-  const count = flight.kind ? Math.min(63, flight.frames) : flight.wizard ? Math.min(63, flight.wizard.frames) : Math.ceil(flight.ms * .06);
+  const count = flight.kind || flight.monk ? Math.min(63, flight.frames) : flight.wizard ? Math.min(63, flight.wizard.frames) : Math.ceil(flight.ms * .06);
   const sign = flight.mirror ? -1 : 1;
   return { travelMs: flight.ms, path: Array.from({ length: count + 1 }, (_, i) => {
     const { x, y, rotation } = flightPose(flight, flight.ms * i / count);

@@ -1,6 +1,7 @@
 import { wardedSpellHit, wardOperations, wardRecords } from "./wizardWardDamage.js";
 import { wardState, wardAdjustment } from "./wizardWard.js";
 import { emissaryReturn } from "./emissaryDamage.js";
+import { handAction } from "./catalogueHandRuntime.js";
 import OBR from "@owlbear-rodeo/sdk";
 import { ID } from "./constants.js";
 import { endSurgeVeil } from "./wildMagicInvisibility.js";
@@ -73,9 +74,15 @@ import { currentInitiativeTurnKey } from "./turnBoundaryCore.js";
 import { announceImpacts } from "./consoleImpacts.js";
 import { struckTargets } from "./consoleImpactCore.js";
 import { directionFor } from "./spellDirection.js";
+import { hostClock, hostAnimation } from "#platform";
+import { windEscape } from "./catalogueWindEscape.js";
+import { showGateAction } from "./catalogueBarrierFacts.js";
+import { catalogueFacts, committedStep, prisonBreach, stepPace, stepStart } from "./catalogueFacts.js";
 import { emitMatchedSpellVisual, emitMatchedSpellVisualEnd, emitMatchedClassFeatureVisual } from "./embersMatchedVisualRenderer.js";
-import { classHealingVisuals } from "./classHealingVisuals.js";
+import { classHealingVisuals, sendClassHealing } from "./classHealingVisuals.js";
 import { elementAction } from "./partySecondary.js";
+import { remainingMeteors } from "./catalogueMeteors.js";
+import { terrainClamp } from "./catalogueTerrainFacts.js";
 import { currentSceneEpoch } from "./sceneEpoch.js";
 import {
   requestSpellAreaPlacement,
@@ -483,10 +490,13 @@ export async function executeSpellActiveAction({
       postCommitPending: true,
     });
   }
-  if (actionId === "hunters-mark-move" && spell?.id === "hunters-mark" && !mutation.duplicate
+  const hexMove = actionId === "hex-move" && spell?.id === "phb2014-sortilegio";
+  if ((hexMove || (actionId === "hunters-mark-move" && spell?.id === "hunters-mark")) && !mutation.duplicate
       && group?.casterId && group.instanceId && selectedTargetIds.length === 1) {
     // The existing bonus action is the table's confirmation of a later turn and 0 HP.
     await emitMatchedSpellVisual({ spellId: spell.id, casterId: group.casterId, targetIds: selectedTargetIds,
+      ...(hexMove ? { facts: catalogueFacts({ spellId: spell.id, instanceId: group.instanceId,
+        casterId: group.casterId, targetIds: selectedTargetIds }, mutation) } : {}),
       eventId: commandId || mutation.commandId, lifecycleId: group.instanceId, sceneEpoch: currentSceneEpoch(),
     }).catch(error => console.warn("[spell] transfer visual", error));
   }
@@ -1044,8 +1054,10 @@ async function executeTeleportResolution({
     : `${spellName} · ${String(item.name || "creatura").trim()} attraversa`;
   const animated = payload?.action?.teleport?.animated === true;
   const operationId = String(commandId || "").trim() || createSpellInstanceId();
-  if (animated) {
-    void emitMatchedSpellVisual({
+  const jump = animated && directionFor(payload.spellId)?.teleport;
+  const showStep = result => {
+    return emitMatchedSpellVisual({
+      ...(jump ? { facts: { moved: true }, persistent: false, ...stepStart(result,subjectId,jump) } : {}),
       spellId: payload.spellId,
       casterId: subjectId,
       targetIds: [subjectId],
@@ -1063,6 +1075,7 @@ async function executeTeleportResolution({
       console.warn("[spell] teleport visual:", error?.message || error);
     });
   }
+  if (animated && !jump) void showStep();
   const mutation = await runEffectsMutation([], {
     kind: "spell",
     label,
@@ -1072,6 +1085,7 @@ async function executeTeleportResolution({
       spellId: payload.spellId,
       targetId: subjectId,
       position,
+      ...(jump ? { pace: stepPace(jump, hostClock()) } : {}),
       ...(animated ? { operationId } : { skipAnimation: true }),
     }],
     history: {
@@ -1102,6 +1116,15 @@ async function executeTeleportResolution({
       stale: true,
       postCommitPending: true,
     });
+  }
+  // The action popup closes immediately on return. Wait for the broadcast,
+  // not for playback. The existing concentration owns the only trace.
+  if (jump && committedStep(mutation, subjectId)) await showStep(mutation);
+  if (payload?.action?.id === "arcane-gate-traverse") {
+    await showGateAction(OBR, emitMatchedSpellVisual, payload, mutation, [subjectId], operationId,
+      Number.isInteger(sceneEpoch) ? sceneEpoch : currentSceneEpoch(),
+      () => typeof isCurrent !== "function" || sceneEpoch == null || isCurrent(sceneEpoch))
+      .catch(error => console.warn("[spell] transito", error));
   }
   return attachSpellExecutionHistory(changedIds, mutation);
 }
@@ -1487,6 +1510,8 @@ async function executeTelekinesisContestResolution({
 }
 
 export async function executeSpellActiveResolution({
+  windBearing,
+  gustPushes,
   empoweredChoice = "",
   seekingChoice = null,
   askFoe = null,
@@ -2556,6 +2581,36 @@ export async function executeSpellActiveResolution({
     },
   });
   requireAppliedEffectsMutation(mutation);
+  if (payload?.spellId === "arcane-hand" && !mutation.duplicate && ids.length === 1
+      && (typeof isCurrent !== "function" || sceneEpoch == null || isCurrent(sceneEpoch))) {
+    const outcome = attackEntries[0]?.attackOutcome || activeResolutionOutcome(normalizedPayload,ids[0],attackOutcome);
+    await handAction(OBR,payload,ids[0],outcome,commandId || mutation.commandId,mutation)
+      .catch(error=>console.warn("[mano arcana] esito",error));
+  }
+  if (action?.id === "xanathar-turbine-escape" && windBearing && ids.length === 1 && hostAnimation()?.escapeView
+    && (typeof isCurrent !== "function" || sceneEpoch == null || isCurrent(sceneEpoch))) {
+    const event = windEscape({ input:windBearing, payload, mutation, targetId:ids[0], items:sharedHpSceneItems,
+      outcome:activeResolutionOutcome(normalizedPayload,ids[0],attackOutcome) });
+    if (event) await emitMatchedSpellVisual({ ...event, sceneEpoch:currentSceneEpoch() })
+      .catch(error => console.warn("[turbine] espulsione",error));
+  }
+  if (action?.id === "arcane-gate-far-portal") {
+    await showGateAction(OBR, emitMatchedSpellVisual, payload, mutation, ids, commandId, currentSceneEpoch(),
+      () => typeof isCurrent !== "function" || sceneEpoch == null || isCurrent(sceneEpoch))
+      .catch(error => console.warn("[spell] secondo portale", error));
+  }
+  if (action?.id === "mental-prison-break" && (typeof isCurrent !== "function" || sceneEpoch == null || isCurrent(sceneEpoch))) {
+    const breach = prisonBreach(payload, mutation, ids);
+    if (breach) await emitMatchedSpellVisual({ ...breach, spellId: payload.spellId, casterId: payload.casterId,
+      eventId: payload.instanceId + ":breach", persistent: false, sceneEpoch: currentSceneEpoch(),
+    }).catch(error => console.warn("[spell] mental prison", error));
+  }
+  if (!mutation.duplicate && action?.id === "maximilian-earth-grasp-crush" && ids.length === 1
+      && (typeof isCurrent !== "function" || sceneEpoch == null || isCurrent(sceneEpoch))) {
+    await terrainClamp(OBR,{ payload,mutation,targetId:ids[0],outcome:resolutionDamageByTarget.get(ids[0])?.outcome,
+      commandId,sceneEpoch:currentSceneEpoch() }).then(event => event && emitMatchedSpellVisual(event))
+      .catch(error => console.warn("[spell] earth clamp",error));
+  }
   if (!mutation.duplicate && action?.id === "spiritual-weapon-attack" && payload.zoneItemId
       && (typeof isCurrent !== "function" || sceneEpoch == null || isCurrent(sceneEpoch))) {
     const target = attackEntries[0]?.targetId || ids[0];
@@ -2571,6 +2626,16 @@ export async function executeSpellActiveResolution({
   const again = mutation.duplicate || (typeof isCurrent === "function" && sceneEpoch != null && !isCurrent(sceneEpoch)) ? null
     : elementAction({ actionId: action?.id, instanceId: payload.instanceId, placement, targetIds: ids, attacks: attackEntries,
       attackOutcome, directHit: directHitEntry, outcomes: normalizedPayload.outcomes?.byTarget || normalizedPayload.outcomes });
+  if (again && action.id === "melf-meteor") {
+    const left = remainingMeteors(mutation,payload);
+    if (left !== null) again.facts.embers = left;
+  }
+  if (again && action.id === "wind-investiture-gust" && gustPushes) {
+    const { turbineSizeFromToken } = await import("./xanatharTurbineCore.js");
+    const pushes = ids.filter(id => again.facts.outcomes[id] === "failed" && [1,2].includes(gustPushes[id])
+      && turbineSizeFromToken({ item:sharedHpSceneItems.find(t => t.id === id), dpi:placement?.dpi }) === "large-or-smaller");
+    if (pushes.length) again.facts.pushes = Object.fromEntries(pushes.map(id=>[id,gustPushes[id]]));
+  }
   const struckIds = struckTargets([...causalTargets, ...attackEntries.map(entry => ({ id: entry.targetId, outcome: entry.attackOutcome }))]);
   // Awaited: the action's own window closes as soon as this returns.
   // Lightning Arrow ends here, and may take the window away sooner: the coordinator shows it (committedStrike).
@@ -2842,6 +2907,8 @@ export async function executeSpellApplication({
   if (recordOnly === true) {
     return executeSpellCastRecord({
       spell,
+      attackOutcome,
+      saveOutcomes,
       enteredName,
       casterId,
       casterName,
@@ -3187,32 +3254,36 @@ export async function executeSpellApplication({
   const visualTargetIds = intent.attackOutcome === "miss" ? [] : (targetIds || []).filter((targetId) => (
     intent.saveOutcomes?.[targetId] !== "passed" || changedTargetIds.has(targetId)
   ));
-  for (const event of classHealingVisuals({
+  let healingStart;
+  const healing = classHealingVisuals({
     casterId, entries: castHealing.entries, healer: castHealing.healer, primaryIds: visualTargetIds,
     mutation, eventId: instanceId, sceneEpoch,
-  })) void emitMatchedClassFeatureVisual(event).catch(() => {});
+  });
   const ensnaring = spell?.id === "phb2014-colpo-intrappolante";
   const resolvingSnare = ensnaring && applicationPlan.phasePlan?.phase === "resolve";
   const element = directionFor(spell?.id)?.elemental === true;
   // A ray, an arrow or a lash shows where it goes, also when it misses or the save holds.
-  const attempt = element && directionFor(spell.id).attempt === true;
+  const catalogue = directionFor(spell?.id)?.catalogue === true;
+  const attempt = (element && directionFor(spell.id).attempt === true) || (catalogue && directionFor(spell.id).attempts);
+  const outcomes = { ...(attempt && intent.attackOutcome ? Object.fromEntries((targetIds || []).map(id => [id, intent.attackOutcome])) : {}), ...intent.saveOutcomes };
   const smite = ["smite","wrath","thunder","brand"].includes(directionFor(spell?.id)?.encounter);
   const strike = smite && applicationPlan.phasePlan?.phase === "resolve";
-  if (!strike && !mutation.duplicate && !resolvingSnare && (applicationPlan.phasePlan?.phase !== "prepare" || ensnaring || smite || element) && !boardTokenRule
+  if (!strike && !mutation.duplicate && !resolvingSnare && (applicationPlan.phasePlan?.phase !== "prepare" || ensnaring || smite || element || catalogue) && !boardTokenRule
     && (attempt || ((visualTargetIds.length || !(targetIds || []).length || smite) && intent.attackOutcome !== "miss"))) {
-    void emitMatchedSpellVisual({
+    healingStart = emitMatchedSpellVisual({
       spellId: spell?.id,
       casterId,
       targetIds: attempt ? targetIds || [] : visualTargetIds,
       ...(directionFor(spell?.id)?.party ? {
         facts: {
-          outcomes: { ...(attempt && intent.attackOutcome ? Object.fromEntries((targetIds || []).map(id => [id, intent.attackOutcome])) : {}), ...intent.saveOutcomes },
+          outcomes,
           affected: visualTargetIds, ...(attempt ? { damaged: struckTargets(initialDamageMutation.targets) } : {}),
           ...(spell.id === "protection-from-poison" ? {
             cleansed: castCleanseOperations.flatMap(op => (op.removals || []).map(r => r.itemId)),
           } : {}),
           ...(spell.id === "mislead" ? { doubleOrigin: intent.persistedCastContext?.doubleOrigin } : {}),
           healed: castHealing.operations.flatMap(op => op.updates.map(u => u.itemId)),
+          ...(catalogue ? catalogueFacts({ spellId: spell.id, instanceId, casterId, targetIds, outcomes }, mutation) : {}),
         },
         placementChoice: intent.persistedCastContext?.choiceValue || intent.persistedCastContext?.choice || castContext?.choiceValue || "",
       } : {}),
@@ -3225,6 +3296,7 @@ export async function executeSpellApplication({
       console.warn("[spell] matched visual:", error?.message || error);
     });
   }
+  if (healing.length) sendClassHealing(emitMatchedClassFeatureVisual, healing, healingStart, directionFor(spell?.id));
   await refreshConditionLabels(changedIds);
   if (typeof isCurrent === "function" && sceneEpoch != null && !isCurrent(sceneEpoch)) {
     return attachSpellExecutionHistory([...changedIds], {

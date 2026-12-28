@@ -1,5 +1,10 @@
+import { linkedPulse, stormBolt } from "./catalogueStormFollow.js";
 import { ID } from "./constants.js";
 import { struckTargets } from "./consoleImpactCore.js";
+import { catalogueFacts } from "./catalogueFacts.js";
+import { terrainReminder } from "./catalogueTerrainFacts.js";
+import { marshReminder } from "./catalogueMarshFacts.js";
+import { silkReminder } from "./catalogueSilkFacts.js";
 
 const metadata = item => item?.metadata?.[ID + "/meta"] || {};
 // Area resolutions can keep the choice only on the linked condition, not on the spell.
@@ -36,21 +41,51 @@ function committedArrow({ casterId, spellId, instanceId, targetIds, outcomes, di
     : undefined;
 }
 
+// Martial 008-r1, thunder_miss. The weapon missed before any smite
+// resolution. Both the preparation and its concentration remain untouched.
+export function thunderMiss(item, targetId, attack, attackId, action) {
+  if (!item?.id || !targetId || targetId === item.id || !attackId ||
+    attack?.outcome !== "miss" || attack.source !== "weapon" || attack.range !== "melee" ||
+    !action?.id || action.source || action.spellAttack || action.spell || action.cantrip || action.breath ||
+    action.save || action.area || action.monkWeapon === "unarmed" || /^unarmed-style-/.test(action.id)) return;
+  const spellId = "phb2014-punizione-tonante";
+  const meta = metadata(item);
+  const preparation = active(item, spellId);
+  if (!preparation || preparation.casterId !== item.id || preparation.active === false ||
+    preparation.castContext?.phase !== "prepare") return;
+  const current = Object.values(meta[ID + "/concentration"] || {}).some(entry =>
+    entry?.spellId === spellId && entry.instanceId === preparation.instanceId &&
+    entry.active !== false && entry.targets?.includes(item.id));
+  if (!current) return;
+  return { spellId, casterId: item.id, targetIds: [targetId], lifecycleId: preparation.instanceId,
+    eventId: attackId + ":thunder-miss", persistent: false,
+    facts: { cue: "miss", range: "melee", outcomes: { [targetId]: "miss" } } };
+}
+
 // The resolving popover can disappear as soon as the caster loses the preparation.
 // Only its coordinator has both the confirmed hit and the persistent victim state.
-export function committedStrike(history, changes = []) {
+export function committedStrike(history, changes = [], mutation = {}) {
   if (history?.actionId === ARROW) return committedArrow(history);
   const c = history?.causality;
   const spellId = c?.cause?.spellId;
   if (c?.phase !== "resolve" || !["phb2014-punizione-incandescente","phb2014-punizione-collerica",
     "phb2014-punizione-tonante","branding-smite"].includes(spellId) || !["hit","critical"].includes(c.action?.attackOutcome)) return;
   const casterId = c.actor?.id, lifecycleId = c.cause.instanceId;
-  const id = c.targets?.find(t => t.id && t.id !== casterId)?.id;
+  const victim = c.targets?.find(t => t.id && t.id !== casterId);
+  const id = victim?.id;
   if (!casterId || !id || !lifecycleId) return;
   const active = changes.some(ch => ch.id === id && ch.after?.spells?.some?.(s => s.instanceId === lifecycleId && s.spellId === spellId));
+  // The committed target keeps the Strength save independently of the weapon hit.
+  const thunder = spellId === "phb2014-punizione-tonante";
+  const save = thunder ? victim.outcome : history.fearSave;
+  const manualPush = thunder && save === "failed" && ![
+    mutation.commitResult?.sideEffectChanges, mutation.sideEffectsPending, mutation.sideEffects,
+  ].some(list => Array.isArray(list) && list.some(move =>
+    ["token:teleport", "token-position"].includes(move?.type) && (move.targetId || move.id) === id));
   return { spellId, casterId, targetIds: [id], eventId: lifecycleId + ":strike", lifecycleId, persistent: active,
     facts: { cue: "hit", range: spellId === "branding-smite" ? history.weaponRange || "ranged" : "melee",
-      outcomes: { [id]: history.fearSave }, fear: active && history.fearSave === "failed" } };
+      outcomes: { [id]: save }, fear: active && history.fearSave === "failed",
+      ...(manualPush ? { manualPush: id } : {}) } };
 }
 
 // Read the state after the tick. A prepared strike is not a restrained creature.
@@ -77,11 +112,14 @@ export function turnVisuals(boundaries, items) {
   return [...events.values()];
 }
 
-export function reminderVisual(notice, plan, items) {
+export function reminderVisual(notice, plan, items, mutation) {
   const activation = notice?.resolution?.activation;
   const linked = notice?.resolution?.effect;
   const spellId = notice?.spellId || activation?.spellId || linked?.spellId;
   if (!plan?.activationId || !plan.targetId) return;
+  if (spellId === "black-tentacles") return marshReminder(notice,plan,items,mutation);
+  if (spellId === "web" || spellId === "phb2014-nube-di-pugnali") return silkReminder(notice,plan,items,mutation);
+  if (spellId === "xanathar-diavoletto-di-polvere" || spellId === "gust-of-wind") return terrainReminder(notice,plan,mutation);
   if (spellId === "moonbeam" && activation?.instanceId && activation.casterId
     && ["moonbeam-save-on-entry","moonbeam-save-on-turn-start"].includes(activation.triggerId)
     && ["failed","passed"].includes(plan.outcome)) return cue({ ...activation, spellId }, plan.targetId, "pulse", plan.activationId);
@@ -89,6 +127,15 @@ export function reminderVisual(notice, plan, items) {
   // The reminder of a pill names the pill alone: its spell is on the creature.
   const pills = metadata(items.find(t => t.id === plan.targetId)).conditions;
   const burning = spellId || (Array.isArray(pills?.instances) ? pills.instances : []).find(c => c.id && c.id === linked?.instanceId)?.spellId;
+  if (burning === "weird") {
+    const current = active(items.find(t => t.id === plan.targetId), burning);
+    if (!current || (linked?.parentEffectId && linked.parentEffectId !== current.instanceId)
+      || plan.outcome !== "failed" || !(plan.damage?.amount > 0) || notice.timing !== "turn-end") return;
+    const facts = catalogueFacts({ ...current, targetIds:[plan.targetId], outcomes:{[plan.targetId]:"failed"} }, mutation);
+    if (facts.damaged.includes(plan.targetId)) return { ...cue(current, plan.targetId, "fear", plan.activationId),
+      facts: { ...facts, cue: "fear" } };
+    return;
+  }
   const again = burning === "tasha-lama-roboante" ? "boom" : "etch";
   if (plan.damage?.amount > 0 && ["acid-arrow","xanathar-sfera-al-vetriolo","tasha-miscela-caustica-di-tasha","tasha-lama-roboante"].includes(burning))
     return cue({ spellId: burning, casterId: String(plan.sourceId || activation?.casterId || "") || plan.targetId, instanceId: plan.activationId }, plan.targetId, again, plan.targetId);
@@ -147,6 +194,26 @@ export function nimbusVisuals(notices, damageByActivation = {}) {
   });
 }
 
+// The popup projects only a subset of the original notice. The persisted
+// start-of-turn trigger, confirmed plan and committed HP delta must agree.
+export function committedNimbus(notice, plan, mutation) {
+  const turn = notice?.resolution?.activation;
+  if (turn?.triggerId !== "nube-sacra-danni-inizio-turno" || !turn.instanceId
+      || turn.activationId !== plan?.activationId || turn.activationId !== notice.activationId
+      || turn.casterId !== plan.sourceId || (notice.casterId && notice.casterId !== turn.casterId)
+      || (notice.spellId && notice.spellId !== turn.spellId)
+      || plan.outcome !== "confirmed" || !plan.targetId || !(plan.damage?.amount > 0)
+      || mutation?.committed === false || !Array.isArray(notice.targets)) return;
+  const { spellId, casterId, instanceId } = turn;
+  const { damaged } = catalogueFacts({ spellId, casterId, instanceId, targetIds:[plan.targetId] }, mutation);
+  const [strike] = nimbusVisuals([{ ...notice, spellId, casterId, timing: notice.timing || "turn-start" }],
+    { [turn.activationId]:damaged });
+  if (!strike) return;
+  // A new confirmation after Undo is a new committed command, not a duplicate.
+  const eventId = mutation.commandId ? mutation.commandId + ":turn" : strike.eventId;
+  return { ...strike, eventId, lifecycleId:eventId, impactIds:strike.targetIds };
+}
+
 export function auraVisual(source, target, attack, attackId) {
   if (!source?.id || !attackId || attack?.range !== "melee" || !["hit","critical"].includes(attack.outcome)) return;
   const aura = active(target, "holy-aura");
@@ -160,14 +227,16 @@ export function elementAction({ actionId, instanceId, placement, targetIds = [],
   const facts = (cue, more = {}) => ({ facts: { cue, outcomes: outcomes || {}, ...more } });
   if (actionId === "call-lightning-strike" && placement?.start) return { targetIds, ...facts("strike", { strike: placement.start, cloudOf: instanceId }) };
   if (actionId === "ice-investiture-cone" && placement?.end) return { targetIds, preview: placement, ...facts("cone") };
+  if (actionId === "wind-investiture-gust" && placement?.start) return { targetIds, preview: placement, ...facts("gust") };
+  if (actionId === "stone-investiture-quake") return { targetIds, ...facts("quake") };
   if (actionId === "flame-investiture-line" && placement?.end) return { targetIds, preview: placement, ...facts("line") };
   // One of Melf's meteors leaves its place around the caster: the instance says which are still there.
   if (actionId === "melf-meteor" && placement?.start) return { targetIds, preview: placement, ...facts("meteor", { of: instanceId }) };
   if (actionId === "heat-metal-repeat") return targetIds.length ? { targetIds: targetIds.slice(0, 1), ...facts("pulse", { outcomes: {} }) } : null;
-  if (actionId === "witch-bolt-repeat") return { targetIds: targetIds.slice(0, 1), ...facts("pulse", { outcomes: {} }) };
+  if (actionId === "witch-bolt-repeat") return linkedPulse(targetIds);
   if (actionId === "storm-sphere-lightning") {
     const id = attacks[0]?.targetId || targetIds[0], outcome = attacks[0]?.attackOutcome || attackOutcome;
-    return id ? { targetIds: [id], ...facts("squall", { outcomes: { [id]: outcome }, zoneOf: instanceId }) } : null;
+    return stormBolt(instanceId, id, outcome);
   }
   // The arrow's own target first: the burst opens on it, hit or missed.
   if (actionId === ARROW && directHit?.targetId) return { targetIds: [directHit.targetId, ...targetIds.filter((id) => id !== directHit.targetId)],
