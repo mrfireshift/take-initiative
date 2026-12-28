@@ -1026,8 +1026,8 @@ export const featureScores = [
   { ...fighter, id: `${RUNES}delle-colline`, name: "Runa delle Colline", level: 7, excludeSelf: false, phases: [rune("f-rune-hill-A")] },
   { ...fighter, id: `${RUNES}della-pietra`, name: "Runa della Pietra", level: 3, phases: [
     rune("f-rune-stone-A"),
-    answer("f-stone-dream-A", 48, 14, 16, 0, { side: 720 }),
-    stays("f-stone-dream-held-A", 640, 50),
+    answer("f-stone-dream-A", 48, 14, 16, 0, { side: 720, when: "affected" }),
+    stays("f-stone-dream-held-A", 640, 50, { when: "affected" }),
   ] },
   // Cloud Rune: the blow enters a cloud on the one it was meant for, and comes out of another on somebody else.
   { ...fighter, id: `${RUNES}delle-nuvole`, name: "Runa delle Nuvole", level: 3, count: 3, excludeSelf: false, manual: true, byReaction: true, signAlone: true, ordered: 3, optionalTargetMeters: ANYWHERE,

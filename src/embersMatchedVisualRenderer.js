@@ -8,6 +8,7 @@ import { showDamageReactions } from "./damageReactionVisuals.js";
 import { directionFor } from "./spellDirection.js";
 import { sendWizardVisual, showWizardPortrait } from "./wizardView.js";
 import { wizard } from "./wizardScores.js";
+import { STARRY } from "./druidOptions.js";
 import { FEATURE_STAYS_META_KEY } from "./wizardVisualState.js";
 import { flightPose, flightPath } from "./flight.js";
 import OBR, { buildImage } from "@owlbear-rodeo/sdk";
@@ -404,6 +405,13 @@ function matchesLifecycleStartItem(
       && targetFilter.has(String(metadata?.casterId || casterId || "").trim()));
 }
 
+function starryLoop(item, lifecycleId) {
+  const meta = item?.metadata?.[ID + "/meta"];
+  const instance = meta?.[CLASS_FEATURE_STATE_FIELD]?.instances?.find(i => i.instanceId === lifecycleId && i.featureId === STARRY);
+  const choice = instance?.choiceId;
+  return directionFor(STARRY)?.phases.find(p => p.phase === "loop" && p.element === choice)?.id;
+}
+
 async function hasValidSceneAnchors(event, layer = null) {
   const candidateIds = normalizeIdList([
     layer?.attachedTo === "caster" ? event?.casterId : "",
@@ -416,6 +424,13 @@ async function hasValidSceneAnchors(event, layer = null) {
   ]);
   if (!candidateIds.length) return true;
   const items = await OBR.scene.items.getItems(candidateIds).catch(() => []);
+  if (event.spellId === STARRY && layer?.persistent) {
+    const expected = starryLoop(items.find(item => item.id === event.casterId), event.lifecycleId);
+    if (expected && expected !== layer.effectId) {
+      scheduleRehydration(0);
+      return false;
+    }
+  }
   if (event.spellId?.startsWith("ladro-") && !knownToViewer(items, candidateIds)
       && await OBR.player.getRole().catch(() => "") !== "GM") return false;
   const layerAnchor = layerAttachmentId(event, layer) || String(layer?.targetId || "").trim();
@@ -568,6 +583,7 @@ async function renderLayer(event, layer, playAt = null) {
         ...(isPersistentStart && event.spellId === "harm" ? { reductionId: layer.targetId } : {}),
         ...(directionFor(event.spellId)?.elemental ? { elemental: true } : {}),
         ...(isPersistentStart ? { loop: true, playAt } : {}),
+        ...(isPersistentStart && event.spellId === STARRY ? { star: layer.effectId } : {}),
         ...(layer.ember != null ? { ember: layer.ember, turn: layer.rotation || 0 } : {}),
         ...(isPersistentStart && layer.outro ? { outro: { event, layer } } : {}),
         ...(isPersistentStart && layer.held ? { heldId: layer.targetId, held: layer.held } : {}),
@@ -1885,6 +1901,7 @@ export async function rehydratePersistentVisuals() {
       if (lifecycle.spellId === "fireball") continue;
       const single = singleKey(lifecycle.featureId, lifecycle.targetIds[0]);
       if (single && shownSingles.has(single)) continue;
+      const repeatable = single || lifecycle.featureId === STARRY || directionFor(lifecycle.featureId || lifecycle.spellId)?.yields;
       const built = await buildSceneVisualEvent({
         spellId: lifecycle.featureId || lifecycle.spellId,
         casterId: lifecycle.casterId,
@@ -1892,9 +1909,9 @@ export async function rehydratePersistentVisuals() {
         zoneId: lifecycle.zoneId,
         placementChoice: lifecycle.placementChoice,
         preview: lifecycle.preview,
-        facts: lifecycle.facts,
+        facts: lifecycle.featureId === STARRY ? { ...lifecycle.facts, renewed: true } : lifecycle.facts,
         // A single loop, or one that gives way to another clip (yields), may come back more than once.
-        resolvedEventId: `rehydrate:${lifecycleId}:${sceneEpoch}${undoRehydrationSeq ? `:u${undoRehydrationSeq}` : ""}${single || directionFor(lifecycle.featureId || lifecycle.spellId)?.yields ? `:${Date.now()}` : ""}`,
+        resolvedEventId: `rehydrate:${lifecycleId}:${sceneEpoch}${undoRehydrationSeq ? `:u${undoRehydrationSeq}` : ""}${repeatable ? `:${Date.now()}` : ""}`,
         resolvedLifecycleId: lifecycleId,
         mode: "start",
         originEpoch: sceneEpoch,
@@ -1929,8 +1946,16 @@ export async function rehydratePersistentVisuals() {
 // Only watch anchors that live outside the normal spell/concentration lifecycle.
 function pruneDetachedLayers(items) {
   if (!Array.isArray(items)) return;
-  for (const entries of activeLifecycleVisuals.values()) {
+  for (const [lifecycleId, entries] of activeLifecycleVisuals) {
     for (const entry of entries) {
+      // Changing constellation keeps the same instance, including on Undo.
+      if (entry.star && !entry.leaving) {
+        const expected = starryLoop(items.find(item => item.id === entry.attachmentId), lifecycleId);
+        if (expected && expected !== entry.star) {
+          leave(entry);
+          scheduleRehydration(0);
+        }
+      }
       if (entry.rogueAnchors && !knownToViewer(items, entry.rogueAnchors)) {
         void deleteLocalItem(entry.itemId, entry.sceneEpoch);
         continue;

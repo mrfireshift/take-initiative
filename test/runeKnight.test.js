@@ -80,7 +80,11 @@ function grid() {
   items[0].position={x:0,y:0};
   items[1].position={x:150,y:0};
 }
-test("G9c · Pietra al termine del turno, fascino e incapacità insieme, costo anche a TS superato",async()=>{
+test("G9c · Pietra al termine del turno, fascino e incapacità insieme, costo anche a TS superato",async t=>{
+  const visuals=[];
+  t.after(sdk.broadcast.onMessage("com.thebigpicture.initiative/embers-matched-visual",({data})=>{
+    if (data.spellId===stone) visuals.push(data.layers.map(layer=>layer.effectId));
+  }));
   const {hasEffectiveCondition}=await import("../src/conditionRulesCore.js");
   const {creatureCanReact}=await import("../src/reactionCandidatesCore.js");
   await scene(15);
@@ -103,6 +107,8 @@ test("G9c · Pietra al termine del turno, fascino e incapacità insieme, costo a
   assert.ok(hasEffectiveCondition(pills("t"),"Incapacitato"));
   assert.ok(!hasEffectiveCondition([{id:"a",condition:"Affascinato"}],"Incapacitato"));
   assert.equal(creatureCanReact(items[1]),false);
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.deepEqual(visuals,[["f-rune-stone-A"],["f-rune-stone-A","f-stone-dream-A","f-stone-dream-held-A"]]);
   assert.equal(status(stone).current,1);
   await undo();
   assert.ok(!hasEffectiveCondition(pills("t"),"Incapacitato"));

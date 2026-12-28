@@ -384,6 +384,36 @@ test("Rage with Storm Aura and no environment on the sheet: Rage starts, the aur
 });
 
 const pathOfStorm="barbaro-cammino-dell-araldo-della-tempesta",stormAura=pathOfStorm+"-aura-tempestosa";
+function stormVisuals(t,featureId) {
+  const events=[];
+  t.after(sdkStub.broadcast.onMessage(ID+"/embers-matched-visual",({data})=>{
+    if (data.spellId===featureId) events.push(data.layers.map(layer=>[layer.effectId,layer.targetId]));
+  }));
+  return events;
+}
+
+for (const [choice,area,answer] of [["deserto","desert","scorched"],["mare","sea","sea-bolt"],["tundra","tundra","rimed"]]) {
+  test("T01 · "+choice+" · impulso successivo con risposta solo su chi riceve l’effetto",async t=>{
+    const entry=await stormEntry(choice,15);
+    await new Promise(resolve=>setImmediate(resolve));
+    const events=stormVisuals(t,stormAura);
+    scene.metadata[STATE_KEY].round++;
+    const request={...entry,targetIds:["near"],roll:12,save:"passed"};
+    await classFeatureRuntime.resolveStormPulse(request);
+    scene.metadata[STATE_KEY].round++;
+    await sdkStub.scene.items.updateItems(["near"],([item])=>{
+      const near=item.metadata[META_KEY];
+      if (choice==="tundra") near.tempHp=20;
+      else near.initiativeCard.damageDefenses={immunities:[choice==="mare"?"lightning":"fire"]};
+    });
+    await classFeatureRuntime.resolveStormPulse(request);
+    await new Promise(resolve=>setImmediate(resolve));
+    assert.deepEqual(events,[
+      [["f-tempest-"+area+"-A",undefined],["f-"+answer+"-A","near"]],
+      [["f-tempest-"+area+"-A",undefined]],
+    ]);
+  });
+}
 async function stormEntry(choice,level=5) {
   scene.metadata[STATE_KEY].order.unshift("herald");
   const actor=barbarian("herald",pathOfStorm,["barbaro-ira",stormAura,stormAura+"-"+choice]);
@@ -551,6 +581,16 @@ test("BA7b3 · Deserto spende una reazione, dimezza per resistenza al fuoco e An
   assert.equal(metaOf("near").hp,20);
   assert.ok(conditionNames("herald").includes("Reazione usata"));
 });
+test("T02 · Tempesta Furibonda mostra soltanto il fallimento con effetto applicato",async t=>{
+  await furious("mare");
+  const events=stormVisuals(t,furyId);
+  await classFeatureRuntime.resolveStormFury("herald","near","mare","passed");
+  await history.undoHistoryThrough((await waitForHistoryCount(3)).at(-1).id,{sceneEpoch:currentSceneEpoch()});
+  await classFeatureRuntime.resolveStormFury("herald","near","mare","failed");
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.deepEqual(events,[[["f-sea-fells-A","near"]]]);
+});
+
 test("BA7b3 · Mare richiede il TS, distingue l’ambiente e rende prono anche nel proprio turno",async()=>{
   await furious("mare");
   await assert.rejects(()=>classFeatureRuntime.resolveStormFury("herald","near","deserto","failed"),/ambiente/);

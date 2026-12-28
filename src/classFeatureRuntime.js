@@ -709,7 +709,7 @@ async function guardedVisual(score, sourceId, picked, named = false) {
 // instance they belong to, so that they are found again after a reload and when it ends; the light's event names the magical
 // darkness it reaches.
 // choiceId: the variant chosen, for the clips that tell them apart; gainedIds: who took temporary hit points with it.
-async function emitActivationVisual({ featureId, sourceId, targetIds, instanceId, sceneEpoch, choiceId = "", gainedIds = [], enabledIds = [], turn = null, passedById = "", form = null, deflectionAttack = null }) {
+async function emitActivationVisual({ featureId, sourceId, targetIds, instanceId, sceneEpoch, choiceId = "", gainedIds = [], enabledIds = [], turn = null, passedById = "", form = null, deflectionAttack = null, affected = null }) {
   const score = directionFor(featureId);
   if (featureId===ARCANE_DEFLECTION) {
     const attackerId=deflectionAttack?.attackerId;
@@ -753,6 +753,7 @@ async function emitActivationVisual({ featureId, sourceId, targetIds, instanceId
   const opened = score.joins ? await openings.get(`${score.joins.id}:${sourceId}`) : null;
   const wait = opened ? joinWait(score, (visualNow() - opened) * 30 / 1000, enabledIds) : 0;
   const facts = { ...(darkness.length ? { darkness } : {}), ...(score.byChoice && choiceId ? { element: choiceId } : {}),
+    ...(affected ? { affected } : {}),
     ...shape, ...(gained.length ? { gained } : {}), ...(from ? { from } : {}), ...(wait ? { wait } : {}), ...guarded, ...orderedFacts(score, sourceId, shown), ...(grown === null ? {} : { grown }), ...(renewedVisual(score, sourceId, shown, turn) ? { renewed: true } : {}) };
   const sending = emitMatchedClassFeatureVisual({ featureId, casterId: sourceId, targetIds: shown, eventId: instanceId, lifecycleId: instanceId, sceneEpoch,
     ...(Object.keys(facts).length ? { facts } : {}) });
@@ -3471,6 +3472,7 @@ export async function resolveStormFury(sourceId,targetId,choice,save,instanceId)
   }
   const eventId=classFeatureStateOperationId("fury");
   let effect="TS superato";
+  let affected=false;
   if (save==="failed" && choice==="deserto") {
     const hp=target.metadata?.[META_KEY];
     if (!Number.isFinite(hp?.hp) || !(hp.hpMax>0)) throw classFeatureError("hp-invalid");
@@ -3481,6 +3483,7 @@ export async function resolveStormFury(sourceId,targetId,choice,save,instanceId)
     const value=componentDamageAfterDefense(ward?.remaining ?? incoming,"full",damageDefenseFor(damageDefensesForItem(target,META_KEY),"fire"));
     const change=calculateQuickHPChange({value,hp:hp.hp,hpMax:hp.hpMax,tempHp:hp.tempHp,deathSaveDamage:takesDeathSaveDamage(hp)});
     effect=value+(value===1?" danno da fuoco":" danni da fuoco")+wardAbsorptionText(ward);
+    affected=change.changed;
     if (change.changed) operations.push({type:"hp:set",updates:[{itemId:targetId,hp:change.afterHP,hpMax:change.hpMax,
       tempHp:change.afterTempHp,hpIntent:{mode:"damage",amount:value,eventId},
       expectedHP:metadataFieldExpectation(hp,"hp"),expectedHPMax:metadataFieldExpectation(hp,"hpMax")}]});
@@ -3492,12 +3495,16 @@ export async function resolveStormFury(sourceId,targetId,choice,save,instanceId)
           mechanics:{movement:{setMeters:0}},effectDetail:"Fino all’inizio del prossimo turno dell’Araldo."}:{})}});
   }
   const label="Tempesta Furibonda · "+effect;
-  requireAppliedEffectsMutation(await runEffectsMutation(operations,{sceneEpoch,kind:"class-feature",label,sourceId,
+  const result=requireAppliedEffectsMutation(await runEffectsMutation(operations,{sceneEpoch,kind:"class-feature",label,sourceId,
     targetIds:[...new Set([sourceId,targetId])],metadataPatches,
     sceneMetadataPreconditions:["round","current"].map(field=>({key:STATE_KEY,field,value:state[field]}))}));
-  if (isCurrentSceneEpoch(sceneEpoch)) {
+  if (isCurrentSceneEpoch(sceneEpoch) && !result?.duplicate) {
     await refreshConditionLabels([sourceId,targetId]);
-    void emitMatchedClassFeatureVisual({featureId:STORM_FURY,casterId:sourceId,targetIds:[targetId],facts:{element:choice},eventId,sceneEpoch});
+    if (save==="failed" && choice!=="deserto") {
+      const targetChange=result.changes?.find(change=>change.id===targetId);
+      affected=targetChange?.after?.conditions?.some(condition=>condition.id===eventId && condition.active!==false);
+    }
+    if (affected) void emitMatchedClassFeatureVisual({featureId:STORM_FURY,casterId:sourceId,targetIds:[targetId],facts:{element:choice},eventId,sceneEpoch});
   }
   return label;
 }
@@ -3742,11 +3749,14 @@ export async function resolveStormPulse(request) {
       ...(stats.choice==="mare"?{roll:request.roll,save:request.save,dc:stats.dc}:{amount:stats.amount})}}};
   const operations=rows.flatMap(row=>row.ward?[row.ward.operation]:[]);
   if (updates.length) operations.push({type:"hp:set",updates});
-  requireAppliedEffectsMutation(await runEffectsMutation(operations,options));
-  if (isCurrentSceneEpoch(sceneEpoch)) {
+  const result=requireAppliedEffectsMutation(await runEffectsMutation(operations,options));
+  if (isCurrentSceneEpoch(sceneEpoch) && !result?.duplicate) {
     await refreshConditionLabels(options.targetIds);
-    if (!initial) void emitMatchedClassFeatureVisual({featureId:STORM_AURA,casterId:sourceId,targetIds:ids,
-      choiceId:stats.choice,sceneEpoch,eventId});
+    if (!initial) {
+      const recipients=updates.map(update=>update.itemId);
+      void emitMatchedClassFeatureVisual({featureId:STORM_AURA,casterId:sourceId,targetIds:recipients,
+        facts:{element:stats.choice,gained:recipients},sceneEpoch,eventId});
+    }
   }
 }
 
@@ -5873,6 +5883,8 @@ export async function activateClassFeature({
   if (spirit && !classFeatureMutation.duplicate && isCurrentSceneEpoch(originEpoch))
     void displaySpirit(sourceId,spirit,originEpoch).catch(error=>console.warn("[druido] totem",error));
   const showRogue = (!destroyed.length || resolvedTargetIds.length) && (feature.id!==INTERVENTION || mode==="success") && !panacheFailed && !studyFailed && (feature.id !== SPELL_THIEF || feature.trackingMode === "active");
+  const stoneApplied = stone && runeSave==="failed" && classFeatureMutation.changes?.find(change=>change.id===stoneTarget)
+    ?.after?.conditions?.some(condition=>condition.effectId===STONE && condition.parentEffectId===activation.instance?.instanceId && condition.active!==false);
   if (cavalry && !classFeatureMutation.duplicate && isCurrentSceneEpoch(originEpoch))
     void emitMatchedClassFeatureVisual({featureId:CAVALCADE,casterId:sourceId,targetIds:cavalry.healed,
       eventId:instanceId,lifecycleId:instanceId,sceneEpoch:originEpoch,preview:cubePreview(cavalcade.area)})
@@ -5890,6 +5902,7 @@ export async function activateClassFeature({
       turn: turnState,
       passedById,
       deflectionAttack,
+      affected: stone ? (stoneApplied ? [stoneTarget] : []) : null,
       form: feature.effectPlan?.mechanics?.transformation?.form || null,
     }).catch((error) => {
       console.warn("[class-feature] matched visual:", error?.message || error);

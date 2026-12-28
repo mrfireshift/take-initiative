@@ -423,6 +423,29 @@ async function withRenderer(t, run) {
   return run();
 }
 
+test("T03 · la stessa istanza cambia solo ciclo e Annulla ripristina la costellazione", async t => {
+  const featureId = "druido-circolo-delle-stelle-forma-siderale";
+  const instance = { featureId, instanceId: "stars", choiceId: "drago", targetIds: ["caster-1"] };
+  const caster = sceneItemsState[0];
+  const original = caster.metadata;
+  let notify;
+  sdkStub.scene.items.onChange = listener => { notify = listener; return () => {}; };
+  caster.metadata = { "com.thebigpicture.initiative/meta": { classFeatureState: { instances: [instance] } } };
+  t.after(() => { caster.metadata = original; delete sdkStub.scene.items.onChange; });
+  await withRenderer(t, async () => {
+    await emitMatchedClassFeatureVisual({ featureId, casterId: caster.id, targetIds: [caster.id],
+      eventId: "stars", lifecycleId: instance.instanceId, facts: { element: "drago", renewed: true }, sceneEpoch: currentSceneEpoch() });
+    await sleep(180);
+    assert.deepEqual(shown(), ["f-starry-dragon-held-A.webm"]);
+    for (const [choice, clip] of [["arciere", "archer"], ["calice", "chalice"], ["arciere", "archer"], ["drago", "dragon"]]) {
+      instance.choiceId = choice;
+      notify(clone(sceneItemsState));
+      await sleep(420);
+      assert.deepEqual(shown(), [`f-starry-${clip}-held-A.webm`]);
+    }
+  });
+});
+
 test("what overlaps is drawn at the same heights at every cast, the later phase above", (t) => withRenderer(t, async () => {
   const drawn = async (eventId) => {
     resetLocal();
