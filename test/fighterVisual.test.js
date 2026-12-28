@@ -162,7 +162,7 @@ test("what the Fighter does to itself: one clip on it, whatever is selected", ()
 test("the maneuvers: one gesture towards the creature, then what the save says", () => {
   const gesture = ["f-maneuver-A", "caster", 0, false];
   const swung = (id, targets, facts) => cast(build(id, targets, facts));
-  for (const prefix of [MASTER, ADEPT]) {
+  for (const prefix of [MASTER, ADEPT, "tecnica-superiore"]) {
     assert.deepEqual(swung(`${prefix}-attacco-minaccioso`, undefined, saved("failed")), [gesture, ["f-blade-menace-A", "s2", 1, false], ["f-blade-menace-held-A", "s2", 35, true]]);
     assert.deepEqual(swung(`${prefix}-attacco-con-spinta`, undefined, saved("failed")), [gesture, ["f-pushing-A", "s2", 2, false]]);
     assert.deepEqual(swung(`${prefix}-attacco-disarmante`, undefined, saved("failed")), [gesture, ["f-disarming-A", "s2", 1, false]]);
@@ -386,6 +386,45 @@ const attackWith = () => {
   };
   return { attacks, shown, strike };
 };
+
+test("R01 · Tecnica Superiore usa il dado proprio e conserva bersagli ed esiti della manovra", async () => {
+  await historyOwner.mountHistoryOwner();
+  await effects.mountEffectsMutationCoordinatorService();
+  const {strike,shown}=attackWith();
+  const id=slug=>"tecnica-superiore-"+slug;
+  const choose=slug=>edit("master",meta=>{
+    meta.initiativeCard.characterBuild=[{classId:"guerriero",level:5}];
+    meta.initiativeCard.enabledClassFeatureIds=["guerriero-stile-di-combattimento-superior-technique",id(slug)];
+    meta.initiativeCard.abilityModifiers.cha=2;
+  });
+  const original=structuredClone(item("master").metadata[META_KEY]);
+  try {
+    for (const slug of SWUNG.slice(0,4)) {
+      choose(slug);
+      const sweeping=slug==="attacco-con-spazzata";
+      const move={id:id(slug),amount:5,type:"slashing",...(sweeping?{secondaryTargetId:"goblin"}:{saveOutcome:"failed"})};
+      const [[featureId,targets,facts]]=await strike("master","sword","hit",[move]);
+      assert.equal(featureId,id(slug));
+      assert.deepEqual(targets,sweeping?["ogre","goblin"]:["ogre"]);
+      assert.deepEqual(facts,sweeping?{from:"ogre"}:{outcomes:{ogre:"failed"}});
+      const state=item("master").metadata[META_KEY].classFeatureState;
+      assert.equal(state.resources["tecnica-superiore-dado-usi"].current,0);
+      assert.equal(state.resources["talento-adepto-marziale-dado-usi"],undefined);
+      if(slug==="attacco-minaccioso") {
+        assert.equal(instances("master")[0].instanceId,shown[0].lifecycleId);
+        await deactivateClassFeature("master",shown[0].lifecycleId);
+        assert.equal(instances("master").length,0);
+        await until(()=>events.length>0);
+        assert.equal(events.at(-1).mode,"end");
+      }
+    }
+    choose("incoraggiamento");
+    fresh("master",["ogre"]);
+    await activateClassFeature({sourceId:"master",featureId:id("incoraggiamento"),targetIds:["ally"],value:4});
+    await until(()=>events.length===1);
+    assert.deepEqual([events[0].targetIds,clips(events[0])],[["ally"],["f-rallying-A"]]);
+  } finally { edit("master",meta=>Object.assign(meta,original)); }
+});
 
 test("from the console: the save's outcome, the second creature, the burst, the arrows with no attack roll", async () => {
   const { attacks, shown, strike } = attackWith();

@@ -31,6 +31,25 @@ const undo=async()=>history.undoHistoryThrough((await history.getHistoryEntries(
 const heal=extra=>useMercy({sourceId:"m",targetId:"a",featureId:HEALING,roll:4,...extra});
 const conditions=()=>meta("a").conditions.instances.map(c=>c.id);
 
+test("R03 · la sola purificazione resta silenziosa e la cura raggiunge il beneficiario",async t=>{
+  await scene(6);
+  const visuals=[];
+  t.after(sdk.broadcast.onMessage("com.thebigpicture.initiative/embers-matched-visual",({data})=>{
+    if(data.spellId===HEALING) visuals.push(data.layers.map(layer=>[layer.effect.asset,layer.targetId]));
+  }));
+  meta("a").hp=36;
+  await heal({removeId:"Accecato"});
+  assert.ok(!conditions().includes("Accecato"));
+  await undo();
+  await assert.rejects(heal({}),/Nessuna cura/);
+  await sdk.scene.items.updateItems(["a"],([item])=>{ item.metadata["com.thebigpicture.initiative/meta"].hp=32; });
+  await heal({removeId:"Accecato"});
+  assert.equal(meta("a").hp,36);
+  await undo();
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.deepEqual(visuals,[[["/vfx/f-balm-A.webm","a"]]]);
+});
+
 test("M9e · azione di cura, una condizione dal 6°, Annulla e Attacco alimentato dal ki",async()=>{
   await scene(5);
   await assert.rejects(heal({removeId:"Accecato"}),/Tocco/);

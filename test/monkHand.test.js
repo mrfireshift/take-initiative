@@ -31,8 +31,12 @@ const ki=()=>meta("m").classFeatureState?.resources?.["monaco-punti-ki"]?.curren
 const use=featureId=>activateClassFeature({sourceId:"m",featureId,targetIds:["m"]});
 const rest=()=>takeGroupRest({sourceIds:["m"],longRest:true});
 
-test("M5 · Integrità del Corpo usa il livello di classe, mantiene i temporanei e recupera al riposo lungo",async()=>{
+test("M5 · Integrità del Corpo usa il livello di classe, mantiene i temporanei e recupera al riposo lungo",async t=>{
   await scene(6);
+  const visuals=[];
+  t.after(sdk.broadcast.onMessage("com.thebigpicture.initiative/embers-matched-visual",({data})=>{
+    if(data.spellId===heal) visuals.push(data.layers.map(layer=>layer.effect.asset));
+  }));
   await use(heal);
   assert.deepEqual([meta("m").hp,meta("m").tempHp],[26,4]);
   await undo();
@@ -47,6 +51,8 @@ test("M5 · Integrità del Corpo usa il livello di classe, mantiene i temporanei
   meta("m").hp=8;
   await use(heal);
   assert.equal(meta("m").hp,26);
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.deepEqual(visuals,Array(3).fill(["/vfx/f-balm-A.webm"]));
 });
 
 test("M5 · Tranquillità dal riposo lungo, CD Sag e termine su attacco mancato",async()=>{

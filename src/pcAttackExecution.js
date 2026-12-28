@@ -699,6 +699,8 @@ export function createPcAttackRuntime({
         return featureScores.some(entry=>entry.id===featureId && entry.strike) && (!loneBlow || featureId===loneBlow)
           ?[{featureId,onId:targetItem.id,self:false,element:type,...(slotLevel?{slotLevel}:{}),...(strikesOnCue(featureId)?{cue:"hit"}:{})}]:[];
       }):[];
+      if (actionId===STAR_ARROW && ["hit","critical"].includes(request.outcome))
+        struckBy.push({featureId:STAR_ARROW,onId:targetItem.id,self:false});
       // A mechanical hit removes the bond in the attack command, including Undo.
       // Keep the visual-only marker for old uses without a target condition.
       const consumed=plan.causality.riders?.some(r=>r.featureId===PLANAR);

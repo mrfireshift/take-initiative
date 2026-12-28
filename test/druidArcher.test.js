@@ -34,6 +34,41 @@ const fire=async args=>{
   const result=await apply(plan.operations,plan.options);
   assert.equal(result.status,"applied",JSON.stringify(result.conflicts));
 };
+test("R04 · Freccia Siderale solo a segno, distanza, riservatezza e Annulla",async t=>{
+  await setup(10);
+  sdk.scene.grid={getDpi:async()=>150,getScale:async()=>({parsed:{multiplier:1.5,unit:"m"}})};
+  const {createPcAttackRuntime}=await import("../src/pcAttackExecution.js");
+  const runtime=createPcAttackRuntime({api:sdk,refreshLabels:async()=>{},postDamage:async()=>[]});
+  const events=[];
+  const send=sdk.broadcast.sendMessage;
+  sdk.broadcast.sendMessage=async(channel,data,options)=>{
+    if(data.spellId===id+"-arciere") events.push({data,destination:options?.destination});
+    return send(channel,data,options);
+  };
+  t.after(()=>{sdk.broadcast.sendMessage=send;});
+  await cast("arciere");
+  const shoot=async outcome=>{
+    const request=shot(state(),outcome);
+    await runtime.executePcAttack({...request,sourceId:"d",targetId:"b",actionId:request.action.id});
+    await new Promise(resolve=>setImmediate(resolve));
+  };
+  await shoot("miss");
+  await undo();
+  await shoot("hit");
+  await undo();
+  items[1].position.x=1050;
+  items[1].visible=false;
+  await shoot("critical");
+  await undo();
+  assert.equal(meta("b").hp,10);
+  assert.deepEqual(events.map(event=>event.destination),["ALL","LOCAL"]);
+  for(const {data} of events) {
+    assert.deepEqual(data.targetIds,["b"]);
+    assert.deepEqual(data.layers.map(layer=>layer.effect.asset),["/vfx/f-star-arrow-leaves-A.webm","/vfx/f-star-arrow-hits-A.webm"]);
+  }
+  assert.ok(events[1].data.layers[1].delay>events[0].data.layers[1].delay);
+});
+
 test("DR8d · solo Arciere concede l’attacco, Saggezza e dadi al livello di classe",async()=>{
   for (const level of [2,9,10,20]){
     await setup(level);

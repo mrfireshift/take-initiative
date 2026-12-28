@@ -97,7 +97,8 @@ const GUARDS = { "song-of-defense": "mago-canto-della-lama-canzone-di-difesa", "
   "protective-field": "guerriero-guerriero-psionico-potere-psionico-campo-protettivo" };
 function guardVisuals(records, attackerId, commandId) {
   return (Array.isArray(records) ? records : []).filter((record) => GUARDS[record?.reactionId] && record.reactorId && record.id && commandId)
-    .map((record) => ({ featureId: GUARDS[record.reactionId], casterId: String(record.reactorId),
+    .map((record) => ({ featureId: record.reactionId==="parry-maneuver" && record.featureId==="tecnica-superiore-parata"
+      ? record.featureId : GUARDS[record.reactionId], casterId: String(record.reactorId),
       targetIds: [String(record.id), ...(!["aura-of-guardian","protective-bond"].includes(record.reactionId) && attackerId && attackerId !== record.id ? [String(attackerId)] : [])],
       eventId: `${commandId}:${record.reactionId}:${record.reactorId}:${record.id}`, facts: { fallen: String(record.id) } }));
 }

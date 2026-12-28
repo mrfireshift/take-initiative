@@ -49,14 +49,20 @@ test("M9a · una sola arma dedicata, idoneità condizionata alla scelta",()=>{
   assert.equal(monkStrike(a,card(2,[]),"dex"),a);
   assert.equal(monkStrike(a,card(2),"dex").components[0].formula,"1d8+3");
 });
-test("M9a · cura rapida, competenza totale, bonus esclusivo e Annulla",async()=>{
+test("M9a · cura rapida, competenza totale, bonus esclusivo e Annulla",async t=>{
   await scene();
+  const visuals=[];
+  t.after(sdk.broadcast.onMessage("com.thebigpicture.initiative/embers-matched-visual",({data})=>{
+    if(data.spellId===QUICK_HEAL) visuals.push(data.layers.map(layer=>layer.effect.asset));
+  }));
   const heal=value=>activateClassFeature({sourceId:"m",featureId:QUICK_HEAL,value});
   await assert.rejects(heal(7),/d6/);
   assert.equal(balance(),5);
   assert.equal(ready(turn),false);
   await heal(3);
   assert.equal(meta("m").hp,15);
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.deepEqual(visuals,[["/vfx/f-balm-A.webm"]]);
   assert.equal(balance(),3);
   assert.equal(ready(turn),true);
   assert.equal(ready({...turn,round:3}),false);

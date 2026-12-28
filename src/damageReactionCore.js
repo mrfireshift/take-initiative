@@ -154,6 +154,7 @@ export function adjustForDamageReactions({ components = [], inputs = {}, factor 
       taken += take;
     }
     records.push({ reactionId: reaction.reactionId, reactorId: reaction.reactorId, amount: taken,
+      ...(reaction.reactionId==="parry-maneuver" && reaction.featureId==="tecnica-superiore-parata" ? {featureId:reaction.featureId} : {}),
       ...(reaction.wardSource && reaction.wardParent ? {wardSource:reaction.wardSource,wardParent:reaction.wardParent} : {}),
       ...(reaction.reactionId === "spirit-shield" ? { vengeance: false } : {}),
       ...(reaction.reactionId === "deflect-missiles" && taken > 0 && rows.every(c => !Number(adjusted[c.id]))

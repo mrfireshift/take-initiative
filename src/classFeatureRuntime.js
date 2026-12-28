@@ -42,7 +42,7 @@ import OBR from "@owlbear-rodeo/sdk";
 import { sharpenFeature, replaceSharpen } from "./monkKensei.js";
 import { sunShieldOff } from "./monkDefenseCore.js";
 import { renewMark } from "./cavalier.js";
-import { MARK, WARD, BRAMBLES } from "./classProgression.js";
+import { MARK, WARD, BRAMBLES, TECHNIQUE_PREFIX } from "./classProgression.js";
 import { replaceBrambles } from "./arcaneArrow.js";
 import { mindShieldBlocker } from "./pcAttackInitiativeCore.js";
 import { maneuverTargeting, maneuverPlan, relentlessOperation } from "./battleMaster.js";
@@ -54,7 +54,7 @@ import { startSamuraiTurn, closeSamuraiTurn } from "./samuraiTurn.js";
 import { LAST_STAND, SPIRIT, CHARGE, BOND, bondedWeapons, SECOND_WIND, secondWindAmount, UNARMED_STYLE } from "./classProgression.js";
 import { mercyPlan } from "./monkMercy.js";
 import { astralState } from "./monkAstral.js";
-import { ARMS, VISAGE, AWAKENED, astralForm, ULTIMATE, SHIELD, LIGHT_OFF, SHARPEN, SWAY, QUICK_HEAL, WHOLENESS, TRANQUILITY } from "./monkOptions.js";
+import { ARMS, VISAGE, AWAKENED, astralForm, ULTIMATE, SHIELD, LIGHT_OFF, SHARPEN, SWAY, QUICK_HEAL, WHOLENESS, TRANQUILITY, HEALING } from "./monkOptions.js";
 import { wholenessAmount, tranquilityRest, replacePalm } from "./monkHandCore.js";
 import { HUNTER_SENSE, inspectDefenses } from "./rangerHunterSense.js";
 import { PLANAR, ETHEREAL, PREY, PORTAL, DISTANT, RETURN as ETHEREAL_RETURN } from "./rangerHorizon.js";
@@ -729,7 +729,10 @@ async function emitActivationVisual({ featureId, sourceId, targetIds, instanceId
   if (featureId === wizard.text) return;
   // No point, target or confirmed outcome is implicit in a wizard resource counter.
   if (score.visualOnly || (score.muted && enabledIds.includes(score.muted))) return;
-  const { targetIds: selected, facts: guarded } = await guardedVisual(score, sourceId, score.optionalTargetMeters && featureId!==PRESERVE_LIFE ? await visualSelectionIds(sourceId, featureId) : targetIds);
+  const rally = featureId === TECHNIQUE_PREFIX+"incoraggiamento";
+  if (rally && !gainedIds.length) return;
+  const fromSelection = score.optionalTargetMeters && featureId!==PRESERVE_LIFE && !rally;
+  const { targetIds: selected, facts: guarded } = await guardedVisual(score, sourceId, fromSelection ? await visualSelectionIds(sourceId, featureId) : targetIds);
   // grows: whether the token has room to (Giant's Might); the GM's background then does it (transformationTokenSize.js).
   const grown = score.grows ? await tokenHasRoom(sourceId,choiceId==="huge") : null;
   const shape = score.shapes ? await shapeFacts(featureId, sourceId, form) : null;
@@ -815,6 +818,11 @@ async function followedFrom(score, sourceId, targetId) {
   if (!before || before === targetId || !(now - at < SHOWN_MS)) return "";
   const [item] = await OBR.scene.items.getItems([before]).catch(() => []);
   return item && item.visible !== false ? before : "";
+}
+
+function recoveredHp(mutation, targetId) {
+  const recipient=mutation.changes?.find(change=>change.id===targetId);
+  return recipient?.afterMetadata?.hp?.value > recipient?.beforeMetadata?.hp?.value;
 }
 
 // Lay on Hands and Cleansing Touch resolve on their own path: their clips once the outcome is written.
@@ -3908,8 +3916,10 @@ export async function useMercy(request) {
   if (featureId===ULTIMATE) spend(ULTIMATE+"-usi",1);
   const metadataPatches = next ? [{id:sourceId,fields:{pcAttackState:{mode:"set",
     expected:metadataFieldExpectation(sourceMeta,"pcAttackState"),value:{...sourceMeta.pcAttackState,version:1,monkTurn:next}}}}] : [];
-  requireAppliedEffectsMutation(await runEffectsMutation(operations,{sceneEpoch,kind:"class-feature",targetIds:ids,
+  const result=requireAppliedEffectsMutation(await runEffectsMutation(operations,{sceneEpoch,kind:"class-feature",targetIds:ids,
     metadataPatches,label:feature.name+(request.flurry?" · Raffica":"")}));
+  if (featureId===HEALING && !result.duplicate && isCurrentSceneEpoch(sceneEpoch) && recoveredHp(result,targetId))
+    showResolvedFeature(featureId,sourceId,[targetId],eventId,sceneEpoch);
   await refreshConditionLabels(ids);
 }
 
@@ -5886,13 +5896,14 @@ export async function activateClassFeature({
   const showRogue = (!destroyed.length || resolvedTargetIds.length) && (feature.id!==INTERVENTION || mode==="success") && !panacheFailed && !studyFailed && (feature.id !== SPELL_THIEF || feature.trackingMode === "active");
   const stoneApplied = stone && runeSave==="failed" && classFeatureMutation.changes?.find(change=>change.id===stoneTarget)
     ?.after?.conditions?.some(condition=>condition.effectId===STONE && condition.parentEffectId===activation.instance?.instanceId && condition.active!==false);
-  const panacea = consuming && choiceId==="heal" && classFeatureMutation.changes?.find(change=>change.id===resolvedTargetIds[0]);
-  const healed = panacea && panacea.afterMetadata?.hp?.value > panacea.beforeMetadata?.hp?.value;
+  const healed = consuming && choiceId==="heal" && recoveredHp(classFeatureMutation,resolvedTargetIds[0]);
+  const monkHealing = feature.id===WHOLENESS || feature.id===QUICK_HEAL;
+  const showHealing = !monkHealing || recoveredHp(classFeatureMutation,sourceId);
   if (cavalry && !classFeatureMutation.duplicate && isCurrentSceneEpoch(originEpoch))
     void emitMatchedClassFeatureVisual({featureId:CAVALCADE,casterId:sourceId,targetIds:cavalry.healed,
       eventId:instanceId,lifecycleId:instanceId,sceneEpoch:originEpoch,preview:cubePreview(cavalcade.area)})
       .catch(error=>console.warn("[stregone] cavalleria",error));
-  if (!cavalry && !arrival && !classFeatureMutation.duplicate && showRogue && !(commanding && mode==="passed") && !(hypnotic && (priorGaze || mode==="passed")) && !resistedTwist && !escapedVines && !immuneAbjuration && !([CONQUERING,PERFORMANCE,TERROR,SHADOW_LORE,CHARM_NATURE,ORDER_DEMAND].includes(feature.id) && choiceId==="no-targets") && isMatchedClassFeatureVisual(feature.id) && !isSilentFeatureChoice(feature.id, activation.instance?.choiceId || choiceId)) {
+  if (!cavalry && !arrival && !classFeatureMutation.duplicate && showHealing && showRogue && !(commanding && mode==="passed") && !(hypnotic && (priorGaze || mode==="passed")) && !resistedTwist && !escapedVines && !immuneAbjuration && !([CONQUERING,PERFORMANCE,TERROR,SHADOW_LORE,CHARM_NATURE,ORDER_DEMAND].includes(feature.id) && choiceId==="no-targets") && isMatchedClassFeatureVisual(feature.id) && !isSilentFeatureChoice(feature.id, activation.instance?.choiceId || choiceId)) {
     void emitActivationVisual({
       featureId: feature.id,
       sourceId: sourceItem.id,

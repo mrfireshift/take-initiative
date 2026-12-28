@@ -647,7 +647,8 @@ test("Ispirazione Bardica Ã¨ registrata come capacitÃ , non come spell", () 
   // The Cleric's are in clericVisual.test.js, the Paladin's in paladinVisual.test.js, the Barbarian's in barbarianVisual.test.js,
   // the Ranger's in rangerVisual.test.js, the Warlock's in warlockVisual.test.js, the Fighter's in fighterVisual.test.js,
   // the Sorcerer's in sorcererVisual.test.js.
-  assert.deepEqual(EMBERS_MATCHED_CLASS_FEATURE_IDS.filter((id) => !/^(?:chierico|paladino|barbaro|ranger|warlock|guerriero|stregone|druido|ladro|mago|talento-adepto-marziale)-/.test(id)), ["bardo-ispirazione-bardica", "monaco-colpo-stordente",
+  assert.deepEqual(EMBERS_MATCHED_CLASS_FEATURE_IDS.filter((id) => !/^(?:chierico|paladino|barbaro|ranger|warlock|guerriero|stregone|druido|ladro|mago|talento-adepto-marziale)-/.test(id)), ["bardo-ispirazione-bardica",
+    "monaco-quickened-healing", "monaco-via-della-mano-aperta-integrita-del-corpo", "monaco-via-della-misericordia-mano-guaritrice", "monaco-colpo-stordente",
     "bardo-collegio-dell-eloquenza-ispirazione-contagiosa", "bardo-collegio-dell-eloquenza-parole-inquietanti",
     "bardo-collegio-dell-incanto-esibizione-estasiante", "bardo-collegio-dell-incanto-manto-di-maesta",
     "bardo-collegio-dell-incanto-maesta-inviolabile", "bardo-collegio-della-creazione-creazione-animata",
@@ -655,7 +656,9 @@ test("Ispirazione Bardica Ã¨ registrata come capacitÃ , non come spell", () 
     "bardo-collegio-delle-spade-virtuosismo-della-lama-virtuosismo-tagliente", "bardo-collegio-delle-spade-virtuosismo-della-lama-virtuosismo-mobile",
     "bardo-collegio-dei-sussurri-lame-psichiche", "bardo-collegio-della-sapienza-parole-taglienti",
     "bardo-collegio-dell-incanto-manto-di-ispirazione", "bardo-collegio-dei-sussurri-parole-di-terrore",
-    "bardo-collegio-dei-sussurri-conoscenze-dell-ombra", "bardo-collegio-della-creazione-compimento-della-creazione"]);
+    "bardo-collegio-dei-sussurri-conoscenze-dell-ombra", "bardo-collegio-della-creazione-compimento-della-creazione",
+    "tecnica-superiore-attacco-minaccioso", "tecnica-superiore-attacco-con-spinta", "tecnica-superiore-attacco-disarmante",
+    "tecnica-superiore-attacco-con-spazzata", "tecnica-superiore-incoraggiamento", "tecnica-superiore-parata"]);
   assert.equal(isMatchedClassFeatureVisual("bardo-ispirazione-bardica"), true);
   assert.equal(EMBERS_MATCHED_VISUAL_CHANNEL, "com.thebigpicture.initiative/embers-matched-visual");
 });

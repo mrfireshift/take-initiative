@@ -1,6 +1,8 @@
 import { rogueScores } from "./rogueScores.js";
 
 import { wizardScores } from "./wizardScores.js";
+import { TECHNIQUE_PREFIX } from "./classProgression.js";
+import { HEALING, QUICK_HEAL, WHOLENESS } from "./monkOptions.js";
 
 // Class features with approved local clips, apart from the spells: they are never listed or cast as one.
 // Offsets in 30 fps frames from the activation. The spent die says nothing about the outcome of the roll.
@@ -64,8 +66,9 @@ const MANEUVERS = "guerriero-maestro-di-battaglia-manovre-";
 const ARROWS = "guerriero-arciere-arcano-tiro-arcano-freccia-";
 const RUNES = "guerriero-cavaliere-runico-intagliatore-di-rune-runa-";
 const PSIONIC = "guerriero-guerriero-psionico-";
-// The same maneuver from the Battle Master and from the feat: each phase with an id of its own.
-const maneuvers = (slug, score) => [MANEUVERS, ADEPT].map((prefix, index) => ({ ...fighter, id: `${prefix}${slug}`, ...score(index ? `${slug}-adept` : slug) }));
+// Battle Master, Martial Adept and Superior Technique share the clips, with distinct phase IDs.
+const maneuvers = (slug, score) => [[MANEUVERS, ""], [ADEPT, "-adept"], [TECHNIQUE_PREFIX, "-technique"]]
+  .map(([prefix, suffix]) => ({ ...fighter, id: prefix + slug, ...score(slug + suffix) }));
 const onSelf = (id, name, level, clip, side, frames, accent, more = {}) => ({ ...fighter, id, name, level, excludeSelf: false, ...more,
   phases: [gesture(clip, "c", frames, accent, 0, { side })] });
 const blow = (use, done) => [gesture("f-maneuver-A", "c", 22, 6, 0, { id: `f-maneuver-A-${use}`, side: 640, aim: true }), ...done];
@@ -192,6 +195,9 @@ export const featureScores = [
     { id: "f-die-B", clip: "f-die-B", phase: "loop", anchor: "t", side: 400, dpi: 160, frames: 120, at: 62, fade: 12, fadeOut: 7 },
     { id: "f-spent-B", clip: "f-spent-B", phase: "impact", anchor: "t", side: 480, dpi: 160, frames: 42, accent: 11, when: "spend" },
   ] },
+  { ...fighter, id: QUICK_HEAL, name: "Guarigione Rapida", level: 4, excludeSelf: false, phases: [balm("quick-heal", "c")] },
+  { ...fighter, id: WHOLENESS, name: "Integrità del Corpo", level: 6, excludeSelf: false, phases: [balm("wholeness", "c")] },
+  { ...fighter, id: HEALING, name: "Mano Guaritrice", level: 3, excludeSelf: false, phases: [balm("mercy", "t")] },
   // The save is already failed when it starts (the console or the card). The fist leaves the Monk: aim turns it towards the
   // target, z keeps it over the wave, and the wave over what is held. single: one held wave per creature, even when two Monks stun it.
   { id: "monaco-colpo-stordente", name: "Colpo Stordente", level: 5, count: 1, variant: "B", party: true, visibleOnly: true, excludeSelf: true, single: true, phases: [

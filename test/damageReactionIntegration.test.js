@@ -372,6 +372,26 @@ test("Uncanny Dodge: the damage halved, the rogue's reaction in the same command
   assert.deepEqual(pills("vex"), [], "the reaction is free again");
 });
 
+test("R01 · Parata di Tecnica Superiore conserva l’identità della reazione e il suo d6",async t=>{
+  const featureId="tecnica-superiore-parata";
+  const card={characterBuild:[{classId:"guerriero",level:5}],abilityModifiers:{dex:3},classFeaturesConfigured:true,
+    enabledClassFeatureIds:["guerriero-stile-di-combattimento-superior-technique",featureId]};
+  await resetScene([token("goblin",7,7,{attitude:"enemy",initiativeCard:goblinCard}),
+    token("dars",40,40,{attitude:"pc",initiativeCard:card})]);
+  const events=[];
+  t.after(sdkStub.broadcast.onMessage("com.thebigpicture.initiative/embers-matched-visual",({data})=>{
+    if(data.spellId===featureId) events.push(data);
+  }));
+  await attack("dars",12,[{reactionId:"parry-maneuver",reactorId:"dars",reactorName:"Dars",featureId,die:5,amount:8}]);
+  assert.equal(meta("dars").hp,36);
+  assert.equal(meta("dars").classFeatureState.resources["tecnica-superiore-dado-usi"].current,0);
+  await undoLast();
+  assert.equal(meta("dars").hp,40);
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.deepEqual(events.map(event=>event.targetIds),[["dars","goblin"]]);
+  assert.equal(events[0].layers[0].effect.asset,"/vfx/f-parry-A.webm");
+});
+
 test("Parry: the amount off the damage, the superiority die spent with the reaction; Undo gives back the die", async () => {
   await resetScene([token("goblin", 7, 7, { attitude: "enemy", initiativeCard: goblinCard }),
     token("dars", 40, 40, { attitude: "pc", initiativeCard: fighterCard })]);
