@@ -709,8 +709,14 @@ async function guardedVisual(score, sourceId, picked, named = false) {
 // instance they belong to, so that they are found again after a reload and when it ends; the light's event names the magical
 // darkness it reaches.
 // choiceId: the variant chosen, for the clips that tell them apart; gainedIds: who took temporary hit points with it.
-async function emitActivationVisual({ featureId, sourceId, targetIds, instanceId, sceneEpoch, choiceId = "", gainedIds = [], enabledIds = [], turn = null, passedById = "", form = null }) {
+async function emitActivationVisual({ featureId, sourceId, targetIds, instanceId, sceneEpoch, choiceId = "", gainedIds = [], enabledIds = [], turn = null, passedById = "", form = null, deflectionAttack = null }) {
   const score = directionFor(featureId);
+  if (featureId===ARCANE_DEFLECTION) {
+    const attackerId=deflectionAttack?.attackerId;
+    return emitMatchedClassFeatureVisual({featureId,casterId:sourceId,targetIds:attackerId?[sourceId,attackerId]:[sourceId],
+      eventId:instanceId,lifecycleId:instanceId,sceneEpoch,
+      facts:{fallen:sourceId,element:deflectionAttack?"deflect":"save"}});
+  }
   if (featureId===wizard.stone) {
     if (choiceId==="heal" || choiceId==="youth") return emitMatchedClassFeatureVisual({featureId,casterId:sourceId,targetIds,
       eventId:instanceId,lifecycleId:instanceId,sceneEpoch,facts:{element:choiceId}});
@@ -4281,6 +4287,7 @@ export async function activateClassFeature({
   sourceId,
   featureId,
   targetIds,
+  deflectionAttack = null,
   choiceId,
   autoChoiceIds = {},
   // The die rolled at the table for an automatic choice that gives temporary hit points (Wild Surge's Shadowy
@@ -5882,6 +5889,7 @@ export async function activateClassFeature({
       enabledIds: getEnabledClassFeatures(profile).map((entry) => entry.id),
       turn: turnState,
       passedById,
+      deflectionAttack,
       form: feature.effectPlan?.mechanics?.transformation?.form || null,
     }).catch((error) => {
       console.warn("[class-feature] matched visual:", error?.message || error);
@@ -6362,13 +6370,14 @@ export async function spendPowerSurge({sourceId,targetIds=[],expectedTurn}={}) {
       value:{...meta.pcAttackState,version:1,riderUses:[...riderUses,{turnKey,riderId:POWER_SURGE}]}};
   }
   const label="Impulso di Potere · "+offer.damage+" danni da forza";
-  requireAppliedEffectsMutation(await runEffectsMutation(operations,{
+  const result=requireAppliedEffectsMutation(await runEffectsMutation(operations,{
     sceneEpoch,kind:"class-feature",label,sourceId,targetIds:[...new Set([sourceId,targetId])],commandId:eventId,correlationId:eventId,
     metadataPatches:[{id:sourceId,fields}],
     sceneMetadataPreconditions:turnKey ? ["round","current","order"].map(field=>({key:STATE_KEY,field,value:state[field]})) : []}));
-  if (isCurrentSceneEpoch(sceneEpoch)) {
+  if (isCurrentSceneEpoch(sceneEpoch) && !result?.duplicate) {
     await refreshConditionLabels([targetId]);
-    void emitMatchedClassFeatureVisual({featureId:POWER_SURGE,casterId:sourceId,targetIds:[targetId],eventId,sceneEpoch});
+    void emitMatchedClassFeatureVisual({featureId:POWER_SURGE,casterId:sourceId,targetIds:[targetId],eventId,sceneEpoch,
+      facts:{affected:updates.map(update=>update.itemId)}});
   }
   return label;
 }
@@ -6398,7 +6407,7 @@ export async function resolveDeflectingShroud({sourceId,targetIds=[],expectedTri
   if (updates.length) operations.push({type:"hp:set",updates});
   const riderUses=(meta.pcAttackState?.riderUses || []).filter(r=>r.turnKey===turnKey);
   const label="Sudario di Deviazione · "+damage+" danni da forza";
-  requireAppliedEffectsMutation(await runEffectsMutation(operations,{
+  const result=requireAppliedEffectsMutation(await runEffectsMutation(operations,{
     sceneEpoch,kind:"class-feature",label,sourceId,targetIds:[sourceId,...ids],commandId:eventId,correlationId:eventId,
     metadataPatches:[{id:sourceId,fields:{
       initiativeCard:{mode:"assert",expected:metadataFieldExpectation(meta,"initiativeCard")},
@@ -6406,9 +6415,10 @@ export async function resolveDeflectingShroud({sourceId,targetIds=[],expectedTri
       pcAttackState:{mode:"set",expected:metadataFieldExpectation(meta,"pcAttackState"),
         value:{...meta.pcAttackState,version:1,riderUses:[...riderUses,{turnKey,riderId:wizard.shroud}]}}}}],
     sceneMetadataPreconditions:["round","current","order"].map(field=>({key:STATE_KEY,field,value:state[field]}))}));
-  if (isCurrentSceneEpoch(sceneEpoch)) {
+  if (isCurrentSceneEpoch(sceneEpoch) && !result?.duplicate) {
     await refreshConditionLabels(ids);
-    void emitMatchedClassFeatureVisual({featureId:wizard.shroud,casterId:sourceId,targetIds:ids,eventId,sceneEpoch});
+    void emitMatchedClassFeatureVisual({featureId:wizard.shroud,casterId:sourceId,targetIds:ids,eventId,sceneEpoch,
+      facts:{affected:updates.map(update=>update.itemId)}});
   }
   return label;
 }
@@ -6533,7 +6543,10 @@ export async function tempestWrath(sourceId,targetId,{element,save,roll,maximize
 
 export async function useClassFeatureReaction({ sourceId, featureId, visualTargetIds = null, element = "", protectedId,
   instanceId,trigger,choiceId,value,wildDice,attackerId,charmSave,expectedTurn,redirectId,charmReach } = {}) {
-  if (featureId===ARCANE_DEFLECTION) return activateClassFeature({sourceId,featureId,expectedTurn});
+  if (featureId===ARCANE_DEFLECTION) {
+    const attackerId=visualTargetIds?.find(id=>id && id!==sourceId);
+    return activateClassFeature({sourceId,featureId,expectedTurn,deflectionAttack:{attackerId}});
+  }
   if (featureId===UNSTABLE) return activateClassFeature({sourceId,featureId:WILD_SURGE,choiceId,value,wildDice,
     backlash:{instanceId,trigger}});
   const feature = getClassFeatureDefinition(featureId);

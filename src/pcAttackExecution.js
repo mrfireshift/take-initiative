@@ -1,4 +1,5 @@
 import { BALM } from "./clericOptions.js";
+import { POWER_SURGE } from "./wizardOptions.js";
 import { MANTLE } from "./bardSongs.js";
 import { companionSceneItems } from "./rangerCompanion.js";
 import { companionFeature } from "./rangerCompanionLink.js";
@@ -692,9 +693,12 @@ export function createPcAttackRuntime({
       }
       // Each activation's clips on the creature they reach: the attacker (a guard), the die's second creature or the target.
       // A rider with clips (Divine Strike) lands with the blow; its damage type is the one dealt.
-      const struckBy=["hit","critical"].includes(request.outcome)?(plan.causality.riders || []).flatMap(({featureId,type,slotLevel})=>
-        featureScores.some(entry=>entry.id===featureId && entry.strike) && (!loneBlow || featureId===loneBlow)
-          ?[{featureId,onId:targetItem.id,self:false,element:type,...(slotLevel?{slotLevel}:{}),...(strikesOnCue(featureId)?{cue:"hit"}:{})}]:[]):[];
+      const struckBy=["hit","critical"].includes(request.outcome)?(plan.causality.riders || []).flatMap(({featureId,type,slotLevel,amount})=>{
+        if (featureId===POWER_SURGE) return [{featureId,onId:targetItem.id,self:false,accentOnly:true,
+          visualFacts:{affected:amount>0?[targetItem.id]:[]}}];
+        return featureScores.some(entry=>entry.id===featureId && entry.strike) && (!loneBlow || featureId===loneBlow)
+          ?[{featureId,onId:targetItem.id,self:false,element:type,...(slotLevel?{slotLevel}:{}),...(strikesOnCue(featureId)?{cue:"hit"}:{})}]:[];
+      }):[];
       // A mechanical hit removes the bond in the attack command, including Undo.
       // Keep the visual-only marker for old uses without a target condition.
       const consumed=plan.causality.riders?.some(r=>r.featureId===PLANAR);

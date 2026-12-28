@@ -1771,10 +1771,12 @@ test("MG5c · il bonus si può riservare al secondo raggio, annullare e usare un
   assert.equal(slots()["spell-slot-2"].current,1);
 });
 
-test("MG8g · Raggio Rovente consuma insieme slot e impulso, Annulla ripristina anche il turno",async()=>{
+test("MG8g · Raggio Rovente consuma insieme slot e impulso, Annulla ripristina anche il turno",async t=>{
+  const impulses=[];
+  const id="mago-magia-della-guerra-impulso-di-potere",pool=id+"-usi";
+  t.after(sdk.broadcast.onMessage("com.thebigpicture.initiative/embers-matched-visual",({data})=>data.spellId===id && impulses.push(data)));
   wizardWithSpells();
   Object.assign(meta("aria").initiativeCard,{characterBuild:[{classId:"mago",level:10,subclassId:"mago-magia-della-guerra"}],abilityModifiers:{int:4}});
-  const id="mago-magia-della-guerra-impulso-di-potere",pool=id+"-usi";
   meta("aria").classFeatureState={resources:{[pool]:{current:2,maximum:4}}};
   const ray=(n,boost=true)=>castSpell("scorching-ray",{attackInstanceId:"surge-"+n,spellCast:{castId:"rays",slotLevel:2},
     componentAmounts:{c1:1},riders:boost?[{id,type:"force",amount:5}]:[]});
@@ -1790,6 +1792,13 @@ test("MG8g · Raggio Rovente consuma insieme slot e impulso, Annulla ripristina 
   await ray(3,false);
   await ray(4);
   assert.deepEqual(read(),[hp-7,1,2]);
+  await ray(5,false);
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.deepEqual(impulses.map(event=>event.eventId),["surge-1:"+id,"surge-4:"+id]);
+  for (const event of impulses) {
+    assert.deepEqual(event.targetIds,["ghoul"]);
+    assert.deepEqual(event.layers.map(layer=>layer.effect.asset),["/vfx/f-wizard-rilascio-A.webm","/vfx/f-wizard-eco-A.webm"]);
+  }
 });
 
 test("MG8k · Turbine di Spade conta un solo attacco e Annulla ripristina la sostituzione",async()=>{

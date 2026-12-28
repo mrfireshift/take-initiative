@@ -24,6 +24,24 @@ const deviate=()=>activateClassFeature({featureId,sourceId:"m"});
 const fire=(targetIds=["a","b","c"])=>resolveDeflectingShroud({sourceId:"m",targetIds});
 const undo=async()=>history.undoHistoryThrough((await history.getHistoryEntries()).at(-1).id,{sceneEpoch:currentSceneEpoch()});
 
+test("T08 · tre globi, due impatti. L’immunità al centro non anticipa il terzo impatto",async()=>{
+  await setup();
+  const events=[];
+  const stop=sdk.broadcast.onMessage(ID+"/embers-matched-visual",({data})=>data.spellId && events.push(data));
+  try {
+    await deviate();
+    await fire(["a","c","b"]);
+    await assert.rejects(fire(),/Deviazione/);
+    await undo();
+    await new Promise(resolve=>setImmediate(resolve));
+    assert.deepEqual(events.map(event=>event.spellId),[featureId,id]);
+    assert.deepEqual(events[1].layers.map(layer=>[layer.effect.asset,layer.targetId,Math.round(layer.delay*30/1000)]),[
+      ["/vfx/f-wizard-globo-A.webm","a",8],["/vfx/f-wizard-globo-A.webm","c",10],["/vfx/f-wizard-globo-A.webm","b",12],
+      ["/vfx/f-wizard-impatto-A.webm","a",20],["/vfx/f-wizard-impatto-A.webm","b",24],
+    ]);
+  } finally { stop(); }
+});
+
 test("MG8c · al massimo tre creature, solo alla deviazione. Forza, difese e Annulla separato dalla reazione",async()=>{
   await setup();
   await assert.rejects(fire(),/Deviazione/);

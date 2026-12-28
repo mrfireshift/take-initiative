@@ -20,6 +20,24 @@ const deflection=()=>effects().find(e=>e.effectId===featureId);
 const use=()=>useReactionFeature({...request,visualTargetIds:["a"]});
 const undo=async()=>history.undoHistoryThrough((await history.getHistoryEntries()).at(-1).id,{sceneEpoch:currentSceneEpoch()});
 
+test("T06 · il colpo guarda l’attaccante, il TS ignora la selezione e Annulla non ripete la luce",async()=>{
+  await setup();
+  items[1].position={x:0,y:150};
+  sdk.player.getSelection=async()=>["a"];
+  const events=[];
+  const stop=sdk.broadcast.onMessage(ID+"/embers-matched-visual",({data})=>data.spellId && events.push(data));
+  try {
+    assert.ok((await useReactionFeature({...request,visualTargetIds:["m","a"]})).ok);
+    assert.equal((await use()).ok,false);
+    await undo();
+    await activateClassFeature(request);
+    await new Promise(resolve=>setImmediate(resolve));
+    assert.deepEqual(events.map(event=>event.targetIds),[["m","a"],["m"]]);
+    assert.deepEqual(events.map(event=>event.layers.map(layer=>layer.effect.asset)),[["/vfx/f-wizard-devia-A.webm"],["/vfx/f-wizard-devia-ts-A.webm"]]);
+    assert.equal(events[0].layers[0].rotation,90);
+  } finally { stop(); }
+});
+
 test("MG8b · l’avviso sul colpo applica anche la limitazione ai lanci. Annulla restituisce la reazione",async()=>{
   await setup();
   assert.ok(creatureCastableSpellIds(items[0]).has("shield"));

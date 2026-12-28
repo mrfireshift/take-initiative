@@ -24,6 +24,18 @@ const undo=async()=>history.undoHistoryThrough((await history.getHistoryEntries(
 const current=()=>meta("m").classFeatureState.resources[pool]?.current??1;
 const feature=getClassFeatureDefinition(id);
 const view=()=>pcAttackFeatureForm(feature,{},{item:items[0],turnState:turn,card:meta("m").initiativeCard});
+test("T07 · l’impulso diretto si libera anche sull’immune, l’eco richiede danno",async()=>{
+  await setup(2,13,{immunities:["force"]});
+  const events=[];
+  const stop=sdk.broadcast.onMessage(ID+"/embers-matched-visual",({data})=>data.spellId && events.push(data));
+  try {
+    await use();
+    await new Promise(resolve=>setImmediate(resolve));
+    assert.equal(meta("t").hp,20);
+    assert.deepEqual(events.map(event=>event.layers.map(layer=>layer.effect.asset)),[["/vfx/f-wizard-rilascio-A.webm"]]);
+  } finally { stop(); }
+});
+
 test("MG8f · Attacchi, un bersaglio anche fuori turno, danni e risorsa in un solo Annulla",async()=>{
   await setup();
   const form=view();

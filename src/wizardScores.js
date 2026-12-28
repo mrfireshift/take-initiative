@@ -46,21 +46,21 @@ export const wizardScores = [
   cast("deflect", "Deviazione Arcana", 2, {
     byReaction: true, signAlone: true, guards: "self", count: 2,
     visualButtons: { save: "Mostra la deviazione su TS" },
-    hint: "Sul colpo la luce guarda l’attaccante. Per un tiro salvezza usa la variante senza direzione.",
+    hint: "L’avviso sul colpo orienta la luce verso l’attaccante. Per un tiro salvezza usa Attiva. Mostra ripete solo la luce.",
   }, [
     glow("devia", "c", 36, 7, 0, { wizard: "deflect" }),
     glow("devia-ts", "c", 32, 8, 0, { wizard: "save" }),
   ]),
   cast("surge", "Impulso di Potere", 6, { ...picked, optionalTargetMeters: Infinity,
-    hint: "Dopo aver speso l’impulso, seleziona la creatura che ha subito il danno aggiuntivo." }, [
-    glow("rilascio", "c", 32, 8), glow("eco", "t", 26, 5, 12),
+    hint: "La spesa mostra l’impulso. Per ripetere la luce seleziona la creatura che ha subito il danno aggiuntivo." }, [
+    glow("rilascio", "c", 32, 8), glow("eco", "t", 26, 5, 12, { when: "affected" }),
   ]),
   cast("shroud", "Sudario di Deviazione", 14, { ...picked, count: 3, optionalTargetMeters: 18,
-    hint: "Dopo Deviazione Arcana seleziona da uno a tre bersagli entro 18 m. Il comando normale mostra solo i proiettili.",
+    hint: "La risoluzione mostra i proiettili. Per ripetere la luce seleziona da uno a tre bersagli entro 18 m.",
     visualButtons: { full: "Mostra anche la deviazione" } }, [
     glow("devia", "c", 36, 7, 0, { wizard: "opening" }),
     glow("globo", "t", 16, 10, 8, { wizard: "shroud" }),
-    glow("impatto", "t", 22, 1, 20, { stagger: 2, aim: true }),
+    glow("impatto", "t", 22, 1, 20, { stagger: 2, aim: true, when: "affected" }),
   ]),
   cast("mind", "Mente Manifesta", 6, { ...point, during: true, place: "stay", placeLabel: "Mostra la Mente",
     placeHint: "Scegli un punto visibile entro 18 m. Per spostare il libro scegli un punto entro 9 m dalla sua posizione.",

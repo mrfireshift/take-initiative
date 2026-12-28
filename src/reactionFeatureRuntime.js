@@ -78,7 +78,7 @@ export async function useReactionFeature({ sourceId = "", featureId = "", expect
   const cost = (Array.isArray(feature.resourceCosts) ? feature.resourceCosts : []).find((entry) => text(entry?.poolId));
   try {
     if (feature.id===ARCANE_DEFLECTION) {
-      await api.useClassFeatureReaction({sourceId,featureId,expectedTurn});
+      await api.useClassFeatureReaction({sourceId,featureId,expectedTurn,visualTargetIds});
       return {ok:true,feature,message:"Deviazione Arcana · +2 alla CA contro questo colpo."};
     }
     if (feature.id===HAWK_SPIRIT) {
