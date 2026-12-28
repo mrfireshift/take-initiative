@@ -79,7 +79,9 @@ export async function teleportWildfire({sourceId,expectedTurn,choose,current=()=
     throw new Error("Turno o bersagli cambiati. Riprova.");
   const previous=data.pcAttackState?.monkTurn;
   const monkTurn={...(previous?.turnKey===expectedTurn?previous:{turnKey:expectedTurn,attacks:0}),actionFeature:"wildfire"};
-  const result=requireAppliedEffectsMutation(await runEffectsMutation(fire.updates.length?[{type:"hp:set",updates:fire.updates}]:[],{
+  const operations=[...fire.wards];
+  if (fire.updates.length) operations.push({type:"hp:set",updates:fire.updates});
+  const result=requireAppliedEffectsMutation(await runEffectsMutation(operations,{
     commandId,sceneEpoch,kind:"class-feature",sourceId,targetIds:[...relevant],label:"Teletrasporto Infuocato",
     sceneMetadataPreconditions:["round","current"].map(field=>({key:stateKey,field,value:turnState[field]})),
     metadataPatches:[{id:sourceId,fields:{

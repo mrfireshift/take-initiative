@@ -233,6 +233,14 @@ Rimosso da Interdizione Arcana il pulsante generico disabilitato. La creazione e
 
 Nel VTT 20 controlli superati, compreso il confronto con la scheda di MG4b16. Verificati 4/22 punti, la scomparsa di «Non disponibile», l’assenza di Interdizione sulle altre due schede, l’assorbimento e Annulla. Superate entrambe le build e 303 prove mirate, con una verifica dei testi privati saltata.
 
+## MG4b18 · Spore e Spirito della Fiamma
+
+Alone di Spore, Diffusione di Spore, arrivo dello Spirito e Teletrasporto Infuocato consumano la riserva prima delle difese personali. Se tutto il danno è assorbito, il comando conserva comunque la reazione, il limite per turno delle spore, l’evocazione o lo spostamento previsti. Per la concentrazione vale solo il danno che raggiunge la creatura. La richiesta dell’arrivo scade se, durante la scelta dei bersagli, cambia la riserva disponibile.
+
+Le [prove dell’Alone](../../test/druidHalo.test.js), della [Diffusione](../../test/druidCubeDamage.test.js) e dello [Spirito](../../test/druidWildfireSpirit.test.js) verificano anche Annulla, bersagli con protezioni diverse e selezioni scadute. Superati 63 controlli specifici e 733 prove mirate, con un controllo del testo privato saltato.
+
+Superate entrambe le build e 39 controlli nel VTT prima e dopo la modifica. Lo Spirito porta con sé Bruno, mentre Clara resta vicina al punto di partenza. Dei 10 danni da fuoco, l’Interdizione ne assorbe 4 e la resistenza riduce a 3 i 6 restanti. Clara scende da 15 a 12 PF. Annulla ripristina le posizioni iniziali, i PF, la riserva e l’azione dello Spirito.
+
 ## Piano
 
 | Lotto | Consegna e criterio di verifica |
@@ -241,7 +249,7 @@ Nel VTT 20 controlli superati, compreso il confronto con la scheda di MG4b16. Ve
 | MG1 | Recupero Arcano verificato nella scheda e nel riposo di gruppo. Il contatore non si spende dalla console Attacchi. |
 | MG2 | Libro e rituali verificati in MG2a, Formule per Trucchetti in MG2b, Maestria e Incantesimi Personali in MG2c, compresi multiclasse, reazioni e riposi. |
 | MG3 | Portento, Portento Superiore e Terzo Occhio verificati in MG3a. Divinazione Esperta verificata in MG3b. |
-| MG4 | Abiurazione Migliorata verificata in MG4a. Creazione, ricarica e riposo verificati in MG4b. Assorbimento nella console Effetti verificato in MG4b2. Attacchi singoli e aree della console Attacchi verificati in MG4b3. Console Boss verificata in MG4b4. Dardo Incantato verificato in MG4b5. Danni ordinari del pannello verificati in MG4b6. Colpo ed esplosione verificati in MG4b7. Spruzzo Prismatico verificato in MG4b8. Muro Prismatico verificato in MG4b9. Attacchi ripetuti, azioni degli incantesimi attivi e punizioni verificati in MG4b10. Vincolo di Interdizione verificato in MG4b11. Reazioni di trasferimento verificate in MG4b12. Ritorsioni verificate in MG4b13. Promemoria di turno e di zona verificati in MG4b14. Danni diretti e ritorsioni manuali verificati in MG4b15. Danni su più creature e spese simultanee verificati in MG4b16. Scheda di Abiurazione verificata in MG4b17. Restano gli altri effetti successivi, Interdizione Proiettata e Resistenza agli Incantesimi. Provare assorbimento, eccedenza, alleato, concentrazione e annullamento senza alterare la sincronizzazione dei PF. |
+| MG4 | Abiurazione Migliorata verificata in MG4a. Creazione, ricarica e riposo verificati in MG4b. Assorbimento nella console Effetti verificato in MG4b2. Attacchi singoli e aree della console Attacchi verificati in MG4b3. Console Boss verificata in MG4b4. Dardo Incantato verificato in MG4b5. Danni ordinari del pannello verificati in MG4b6. Colpo ed esplosione verificati in MG4b7. Spruzzo Prismatico verificato in MG4b8. Muro Prismatico verificato in MG4b9. Attacchi ripetuti, azioni degli incantesimi attivi e punizioni verificati in MG4b10. Vincolo di Interdizione verificato in MG4b11. Reazioni di trasferimento verificate in MG4b12. Ritorsioni verificate in MG4b13. Promemoria di turno e di zona verificati in MG4b14. Danni diretti e ritorsioni manuali verificati in MG4b15. Danni su più creature e spese simultanee verificati in MG4b16. Scheda di Abiurazione verificata in MG4b17. Spore e Spirito della Fiamma verificati in MG4b18. Restano gli altri effetti successivi, Interdizione Proiettata e Resistenza agli Incantesimi. Provare assorbimento, eccedenza, alleato, concentrazione e annullamento senza alterare la sincronizzazione dei PF. |
 | MG5 | Invocazione ed Evocazione. Verificare aree con alleati, danni ripetuti, spostamenti ed evocati. |
 | MG6 | Ammaliamento e Illusione. Verificare bersagli, reazioni e conclusione degli stati. |
 | MG7 | Negromanzia e Trasmutazione. Verificare limiti per turno, creature e portatore della pietra. |

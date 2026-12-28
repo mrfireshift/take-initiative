@@ -5288,6 +5288,7 @@ export async function activateClassFeature({
   const activationOperations = Object.keys(instancesByTarget).length
     ? [{ type: "condition:add-instances", instancesByTarget }]
     : [];
+  if (arrival) activationOperations.push(...arrival.wards);
   if (arrival?.updates.length) activationOperations.push({type:"hp:set",updates:arrival.updates});
   if (wild || symbiosis) {
     const removals=conditionInstancesForMeta(sourceItem.metadata[META_KEY])

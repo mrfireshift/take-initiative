@@ -7,6 +7,8 @@ import { sanitizeInitiativeCard } from "./initiativeCards.js";
 import { askGame } from "./gameQuestion.js";
 import { calculateQuickHPChange } from "./quickHpCore.js";
 import { takesDeathSaveDamage } from "./deathSaveCore.js";
+import { absorbWard } from "./wizardWardDamage.js";
+import { wardState } from "./wizardWard.js";
 import { componentDamageAfterDefense, damageDefenseFor, damageDefensesForItem } from "./damageDefensesCore.js";
 import { classSpellDC, abilityModifier, proficiencyBonusForLevel, totalCharacterLevel } from "./abilityModifiersCore.js";
 import { readAbsoluteElevation, readElevation } from "./distance3d.js";
@@ -85,7 +87,7 @@ function arrivalTargets(items,sourceId,spirit,grid) {
 
 const guard=targets=>targets.map(item=>{
   const data=meta(item);
-  return [item.id,data.hp,data.hpMax,data.tempHp,damageDefenseFor(damageDefensesForItem(item,key),"fire")];
+  return [item.id,data.hp,data.hpMax,data.tempHp,damageDefenseFor(damageDefensesForItem(item,key),"fire"),wardState(item)?.current];
 }).sort(([a],[b])=>a.localeCompare(b));
 
 export async function wildfireArrival(descriptor,profile,ask) {
@@ -97,7 +99,7 @@ export async function wildfireArrival(descriptor,profile,ask) {
 }
 
 export async function resolveWildfireDamage({item,sourceId,profile,targets,ask,travel=false}) {
-  const result={ids:[],updates:[],warnings:[]};
+  const result={ids:[],updates:[],warnings:[],wards:[]};
   if (!targets.length) return result;
   const dc=classSpellDC(profile,"wis");
   const bonus=travel?proficiencyBonusForLevel(totalCharacterLevel(profile.characterBuild)):0;
@@ -116,7 +118,9 @@ export async function resolveWildfireDamage({item,sourceId,profile,targets,ask,t
     const target=targets.find(t=>t.id===id),data=meta(target);
     if (!data || !Number.isFinite(data.hp) || !(data.hpMax>0)) throw new Error("Verifica i bersagli e i loro PF.");
     result.ids.push(id);
-    const value=componentDamageAfterDefense(roll+bonus,"full",damageDefenseFor(damageDefensesForItem(target,key),"fire"));
+    const ward=absorbWard(target,roll+bonus);
+    if (ward) result.wards.push(ward.operation);
+    const value=componentDamageAfterDefense(ward?.remaining ?? roll+bonus,"full",damageDefenseFor(damageDefensesForItem(target,key),"fire"));
     if (!value) continue;
     const change=calculateQuickHPChange({value,hp:data.hp,hpMax:data.hpMax,tempHp:data.tempHp,deathSaveDamage:takesDeathSaveDamage(data)});
     if (!change.changed) continue;

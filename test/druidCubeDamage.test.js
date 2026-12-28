@@ -30,6 +30,26 @@ const hit=async(targetIds=["a"],roll=12,options={})=>{
   const {resolveCube}=await import("../src/druidHaloRuntime.js");
   return resolveCube({sourceId:"d",targetIds,roll,expectedCube:cube()?.instanceId,...options});
 };
+test("MG4b18 · Diffusione conserva il limite anche sul bersaglio interamente protetto",async()=>{
+  await setup();
+  const ward="mago-interdizione-arcana-pf";
+  const equip=(target,current)=>{
+    target.initiativeCard={...target.initiativeCard,characterBuild:[{classId:"mago",level:9,subclassId:"mago-scuola-di-abiurazione"}],abilityModifiers:{int:4}};
+    target.classFeatureState={resources:{[ward]:{current,maximum:22}}};
+  };
+  equip(meta("a"),4);
+  equip(meta("b"),14);
+  const values=()=>["a","b"].map(id=>[meta(id).hp,meta(id).classFeatureState.resources[ward].current]);
+  await hit(["a","b"],12);
+  assert.deepEqual(values(),[[20,0],[12,2]]);
+  await assert.rejects(hit(["b"],5),/già/);
+  await undo();
+  assert.deepEqual(values(),[[22,4],[12,14]]);
+  assert.equal(meta("a").tempHp,2);
+  await hit(["b"],5);
+  assert.equal(meta("b").classFeatureState.resources[ward].current,9);
+});
+
 test("DR7h3 · un solo danno per turno e per bersaglio, PF temporanei e Annulla",async()=>{
   await setup();
   await hit();

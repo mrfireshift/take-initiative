@@ -13,6 +13,7 @@ import { reactionCandidates } from "./reactionCandidatesCore.js";
 import { movementOnTurn,reactionTurnKey } from "./opportunityAttackCore.js";
 import { planReactionSpend } from "./reactionTrackerCore.js";
 import { runEffectsMutation,requireAppliedEffectsMutation } from "./effectsMutations.js";
+import { absorbWard,wardAbsorptionText } from "./wizardWardDamage.js";
 import { componentDamageAfterDefense,damageDefenseFor,damageDefensesForItem } from "./damageDefensesCore.js";
 import { calculateQuickHPChange } from "./quickHpCore.js";
 import { takesDeathSaveDamage } from "./deathSaveCore.js";
@@ -26,12 +27,15 @@ export function haloDamage(target,halo,roll,eventId) {
     throw new Error("Indica i danni di "+halo.dice+".");
   const meta=target.metadata[key];
   if (!Number.isFinite(meta.hp) || !(meta.hpMax>0)) throw new Error("Imposta prima i PF del bersaglio.");
-  const value=componentDamageAfterDefense(amount,"full",damageDefenseFor(damageDefensesForItem(target,key),"necrotic"));
+  const ward=absorbWard(target,amount);
+  const value=componentDamageAfterDefense(ward?.remaining ?? amount,"full",damageDefenseFor(damageDefensesForItem(target,key),"necrotic"));
   const change=calculateQuickHPChange({value,hp:meta.hp,hpMax:meta.hpMax,tempHp:meta.tempHp,deathSaveDamage:takesDeathSaveDamage(meta)});
-  return {label:value+" necrotici",operations:change.changed?[{type:"hp:set",updates:[{
+  const operations=ward?[ward.operation]:[];
+  if (change.changed) operations.push({type:"hp:set",updates:[{
     itemId:target.id,hp:change.afterHP,hpMax:change.hpMax,tempHp:change.afterTempHp,
     hpIntent:{mode:"damage",amount:value,eventId},expectedHP:expected(meta,"hp"),expectedHPMax:expected(meta,"hpMax"),
-  }]}]:[]};
+  }]});
+  return {label:value+(value===1?" necrotico":" necrotici")+wardAbsorptionText(ward),operations};
 }
 
 export async function resolveHalo({sourceId,targetId,turn,roll,options,expectedDice}) {

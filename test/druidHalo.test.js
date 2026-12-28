@@ -49,6 +49,23 @@ const use=async roll=>{
   const {resolveHalo}=await import("../src/druidHaloRuntime.js");
   return resolveHalo({sourceId:"d",targetId:"b",turn:"1:1",roll,options});
 };
+test("MG4b18 · Alone di Spore, reazione e riserva ma nessuna perdita di PF temporanei",async()=>{
+  await setup(10,true);
+  const ward="mago-interdizione-arcana-pf";
+  const equip=(target,current)=>{
+    target.initiativeCard={...target.initiativeCard,characterBuild:[{classId:"mago",level:9,subclassId:"mago-scuola-di-abiurazione"}],abilityModifiers:{int:4}};
+    target.classFeatureState={resources:{[ward]:{current,maximum:22}}};
+  };
+  equip(meta("b"),15);
+  await use(13);
+  assert.equal(meta("b").tempHp,2);
+  assert.equal(meta("b").classFeatureState.resources[ward].current,2);
+  assert.equal(current(),undefined);
+  await history.undoHistoryThrough((await history.getHistoryEntries()).at(-1).id,{sceneEpoch:currentSceneEpoch()});
+  assert.equal(meta("b").classFeatureState.resources[ward].current,15);
+  assert.ok(current());
+});
+
 test("DR7g · tiro superato, danni con resistenza, PF temporanei e Annulla",async()=>{
   await setup(10,true);
   await use("passed");

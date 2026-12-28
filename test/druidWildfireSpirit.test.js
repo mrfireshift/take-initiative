@@ -430,6 +430,63 @@ async function readyToTravel(){
   await commandWildfire("d",active()[0].instanceId,"1:0:d");
   return startPet();
 }
+test("MG4b18 · se nasce una protezione durante la domanda si rivaluta l’arrivo dello Spirito",async()=>{
+  await setup();
+  const ward="mago-interdizione-arcana-pf";
+  const equip=(target,current)=>{
+    target.initiativeCard={...target.initiativeCard,characterBuild:[{classId:"mago",level:9,subclassId:"mago-scuola-di-abiurazione"}],abilityModifiers:{int:4}};
+    target.classFeatureState={resources:{[ward]:{current,maximum:22}}};
+  };
+  await assert.rejects(place(300,{askWildfire:async()=>{
+    equip(meta("b"),7);
+    return {ids:["b"],roll:10};
+  }}));
+  assert.equal(meta("b").hp,10);
+  assert.equal(meta("b").classFeatureState.resources[ward].current,7);
+  assert.equal(pets().length,0);
+  assert.equal(uses()??2,2);
+  assert.ok(!action());
+});
+
+test("MG4b18 · l’arrivo dello Spirito consuma la protezione con la stessa evocazione",async()=>{
+  await setup();
+  const ward="mago-interdizione-arcana-pf";
+  const equip=(target,current)=>{
+    target.initiativeCard={...target.initiativeCard,characterBuild:[{classId:"mago",level:9,subclassId:"mago-scuola-di-abiurazione"}],abilityModifiers:{int:4}};
+    target.classFeatureState={resources:{[ward]:{current,maximum:22}}};
+  };
+  equip(meta("b"),4);
+  meta("b").initiativeCard.damageDefenses={resistances:["fire"]};
+  await place(300,{askWildfire:async()=>({ids:["b"],roll:10})});
+  assert.equal(meta("b").hp,7);
+  assert.equal(meta("b").classFeatureState.resources[ward].current,0);
+  assert.equal(pets().length,1);
+  await undo();
+  assert.equal(meta("b").hp,10);
+  assert.equal(meta("b").classFeatureState.resources[ward].current,4);
+  assert.equal(pets().length,0);
+});
+
+test("MG4b18 · lo Spirito si sposta anche se l’Interdizione assorbe tutto il fuoco",async()=>{
+  await readyToTravel();
+  await history.mountMovementHistoryWatcher();
+  const ward="mago-interdizione-arcana-pf";
+  const equip=(target,current)=>{
+    target.initiativeCard={...target.initiativeCard,characterBuild:[{classId:"mago",level:9,subclassId:"mago-scuola-di-abiurazione"}],abilityModifiers:{int:4}};
+    target.classFeatureState={resources:{[ward]:{current,maximum:22}}};
+  };
+  equip(meta("c"),12);
+  await travel();
+  assert.equal(meta("c").hp,20);
+  assert.equal(meta("c").classFeatureState.resources[ward].current,2);
+  assert.equal(pets()[0].position.x,500);
+  assert.equal(meta(pets()[0].id).pcAttackState.monkTurn.actionFeature,"wildfire");
+  await undo();
+  assert.equal(pets()[0].position.x,300);
+  assert.equal(meta("c").classFeatureState.resources[ward].current,12);
+  assert.ok(!meta(pets()[0].id).pcAttackState?.monkTurn?.actionFeature);
+});
+
 test("DR9g · viaggio con un alleato, TS sull’origine dopo il movimento e Annulla di gruppo",async()=>{
   const state=await readyToTravel();
   await history.mountMovementHistoryWatcher();
