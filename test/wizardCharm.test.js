@@ -49,8 +49,12 @@ test("MG6c · prima del tiro contro il Mago, 9 m, portata e parità delle creatu
   meta("m").conditions={version:2,instances:[{id:"old",condition:"Accecato",active:true}]};
   assert.ok(!offer());
 });
-test("MG6c · deviazione ricontrollata al clic, reazione sola sul fallimento e Annulla",async()=>{
+test("MG6c · deviazione ricontrollata al clic, reazione sola sul fallimento e Annulla",async t=>{
   await scene();
+  const events=[];
+  t.after(sdk.broadcast.onMessage(ID+"/embers-matched-visual",({data})=>{
+    if (data.spellId===featureId) events.push(data);
+  }));
   const candidate={...offer(),charmSave:"failed",redirectId:"v"};
   items[2].position.x=600;
   assert.equal((await useRedirect(candidate,sdk)).ok,false);
@@ -62,6 +66,15 @@ test("MG6c · deviazione ricontrollata al clic, reazione sola sul fallimento e A
   assert.ok(!meta("m").instinctiveCharmExcluded);
   assert.deepEqual(meta("a").conditions,{});
   assert.ok(!offer());
+  result.confirmRedirect("b");
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(events.length,0);
+  result.confirmRedirect("v");
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(events.length,1);
+  assert.deepEqual(events[0].targetIds,["a","v"]);
+  assert.deepEqual(events[0].layers.map(layer=>layer.effectId),["f-wizard-fascino-A-charm","f-wizard-mira-A-charm"]);
+  assert.ok(events[0].layers.every(layer=>layer.privateCaster));
   await undo();
   assert.ok(offer());
 });
@@ -70,6 +83,7 @@ test("MG6c · salvezza riuscita, immunità per coppia separata dallo Sguardo, ar
   const candidate={...offer(),charmSave:"passed"};
   const result=await useRedirect(candidate,sdk);
   assert.ok(result.ok,result.message);
+  assert.equal(result.confirmRedirect,undefined);
   assert.ok(hasReactionUsed(meta("m").conditions));
   assert.deepEqual(meta("m").instinctiveCharmExcluded,["token:a"]);
   assert.deepEqual(actorStateRestoreMeta({},actorStateFromMeta(meta("m"))).instinctiveCharmExcluded,["token:a"]);

@@ -718,8 +718,9 @@ async function emitActivationVisual({ featureId, sourceId, targetIds, instanceId
       facts:{fallen:sourceId,element:deflectionAttack?"deflect":"save"}});
   }
   if (featureId===wizard.stone) {
+    const element=choiceId==="heal" && !affected?.length ? "purify" : choiceId;
     if (choiceId==="heal" || choiceId==="youth") return emitMatchedClassFeatureVisual({featureId,casterId:sourceId,targetIds,
-      eventId:instanceId,lifecycleId:instanceId,sceneEpoch,facts:{element:choiceId}});
+      eventId:instanceId,lifecycleId:instanceId,sceneEpoch,facts:{element}});
     return;
   }
   if (featureId===BASTION) return emitMatchedClassFeatureVisual({featureId,casterId:sourceId,targetIds,
@@ -5885,6 +5886,8 @@ export async function activateClassFeature({
   const showRogue = (!destroyed.length || resolvedTargetIds.length) && (feature.id!==INTERVENTION || mode==="success") && !panacheFailed && !studyFailed && (feature.id !== SPELL_THIEF || feature.trackingMode === "active");
   const stoneApplied = stone && runeSave==="failed" && classFeatureMutation.changes?.find(change=>change.id===stoneTarget)
     ?.after?.conditions?.some(condition=>condition.effectId===STONE && condition.parentEffectId===activation.instance?.instanceId && condition.active!==false);
+  const panacea = consuming && choiceId==="heal" && classFeatureMutation.changes?.find(change=>change.id===resolvedTargetIds[0]);
+  const healed = panacea && panacea.afterMetadata?.hp?.value > panacea.beforeMetadata?.hp?.value;
   if (cavalry && !classFeatureMutation.duplicate && isCurrentSceneEpoch(originEpoch))
     void emitMatchedClassFeatureVisual({featureId:CAVALCADE,casterId:sourceId,targetIds:cavalry.healed,
       eventId:instanceId,lifecycleId:instanceId,sceneEpoch:originEpoch,preview:cubePreview(cavalcade.area)})
@@ -5902,7 +5905,7 @@ export async function activateClassFeature({
       turn: turnState,
       passedById,
       deflectionAttack,
-      affected: stone ? (stoneApplied ? [stoneTarget] : []) : null,
+      affected: stone ? (stoneApplied ? [stoneTarget] : []) : healed ? resolvedTargetIds : null,
       form: feature.effectPlan?.mechanics?.transformation?.form || null,
     }).catch((error) => {
       console.warn("[class-feature] matched visual:", error?.message || error);
@@ -6601,6 +6604,7 @@ export async function useClassFeatureReaction({ sourceId, featureId, visualTarge
       throw new Error("Verifica distanza dell’attaccante e immunità all’accecamento.");
   }
   let charmOptions;
+  const charmEpoch=featureId===INSTINCTIVE_CHARM ? currentSceneEpoch() : null;
   if (featureId===INSTINCTIVE_CHARM) {
     if (!["failed","passed"].includes(charmSave)) throw new Error("Indica il TS Saggezza.");
     if (!expectedTurn || currentInitiativeTurnKey(state)!==expectedTurn) throw new Error("Turno cambiato. Ricontrolla l’attacco.");
@@ -6648,6 +6652,19 @@ export async function useClassFeatureReaction({ sourceId, featureId, visualTarge
     });
   }
   await refreshConditionLabels([sourceItem.id]);
+  if (featureId===INSTINCTIVE_CHARM && charmSave==="failed" && redirectId && !mutation.duplicate) {
+    // The console still has to accept the new target on the same attack.
+    let confirmed=false;
+    const confirmRedirect = targetId => {
+      if (confirmed || targetId!==redirectId || !isCurrentSceneEpoch(charmEpoch)) return;
+      confirmed=true;
+      const eventId=mutation.commandId+":charm";
+      void emitMatchedClassFeatureVisual({featureId,casterId:sourceId,targetIds:[attackerId,redirectId],
+        eventId,lifecycleId:eventId,sceneEpoch:charmEpoch,facts:{from:attackerId}})
+        .catch(error=>console.warn("[mago] fascino",error));
+    };
+    return { feature, ...reactionResult(reaction), confirmRedirect };
+  }
   return { feature, ...reactionResult(reaction) };
 }
 

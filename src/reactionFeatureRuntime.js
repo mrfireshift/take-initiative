@@ -49,9 +49,9 @@ export async function useRedirect(candidate,api) {
     const {useClassFeatureReaction}=await import("./classFeatureRuntime.js");
     if (featureId!=="mago-scuola-di-ammaliamento-fascino-istintivo") return {ok:false,message:"Capacità cambiata."};
     try {
-      await useClassFeatureReaction({sourceId:reactorId,featureId,attackerId,expectedTurn:candidate.expectedTurn,
+      const {confirmRedirect}=await useClassFeatureReaction({sourceId:reactorId,featureId,attackerId,expectedTurn:candidate.expectedTurn,
         charmSave:candidate.charmSave,redirectId:redirectId || "",charmReach:candidate.charmReach});
-      return {ok:true};
+      return {ok:true,confirmRedirect};
     } catch (error) { return {ok:false,message:error.message}; }
   }
   const cloud=candidate.reactionId==="cloud-rune";

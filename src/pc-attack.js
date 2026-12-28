@@ -4674,6 +4674,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
         // Keep the choice while the reaction write refreshes the map's still-selected original target.
         draft.targetId=candidate.redirectId;
         draft.redirected=true;
+        result.confirmRedirect?.(draft.targetId);
         if (tide) {
           delete draft.focus;delete draft.missedTotal;delete draft.duelist;delete draft.stroke;
           delete draft.foeSlayer;delete draft.missVisual;

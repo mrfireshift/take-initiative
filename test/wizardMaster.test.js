@@ -76,6 +76,26 @@ test("MG7j · trasformazione dell'oggetto, unico consumo e azione, Annulla, ripo
   await assign();
   assert.ok(carrier());
 });
+test("T12 · a PF pieni la pietra purifica senza croci. Annulla e cura effettiva",async t=>{
+  await setup();
+  await assign();
+  Object.assign(meta("a"),{hp:20,hpMax:20});
+  give("a",[{condition:"Avvelenato"}]);
+  const events=[];
+  t.after(sdk.broadcast.onMessage(ID+"/embers-matched-visual",({data})=>{
+    if (data.spellId===master) events.push(data.layers.map(layer=>layer.effectId));
+  }));
+  await use("heal","a");
+  assert.equal(conditions("a").length,0);
+  await undo();
+  assert.ok(carrier());
+  await sdk.scene.items.updateItems(["a"],([item])=>{ item.metadata[ID+"/meta"].hp=10; });
+  await use("heal","a");
+  assert.equal(meta("a").hp,20);
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.deepEqual(events,[["f-wizard-pietra-A-stone"],["f-wizard-pietra-A-stone","p-recover-H-stone"]]);
+});
+
 test("MG7j · Panacea rimuove malattie e veleni, cura fino al massimo ripristinato e preserva i PF temporanei",async()=>{
   await setup();
   await assign();

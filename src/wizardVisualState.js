@@ -5,6 +5,12 @@ import { WARD_HP } from "./wizardOptions.js";
 export const WIZARD_WARD_META_KEY = `${ID}/wizardWardVisual`;
 export const FEATURE_STAYS_META_KEY = `${ID}/featureStays`;
 
+// Mantieni replaces the rules instance, but the hold on the same creature is continuous.
+export function wizardVisualLifecycle(featureId, instanceId, casterId, targetIds) {
+  if (featureId !== wizard.gaze || !instanceId || !casterId || targetIds?.length !== 1 || !targetIds[0]) return instanceId;
+  return `gaze:${JSON.stringify([casterId, targetIds[0]])}`;
+}
+
 const wardBalance = state => state?.resources?.[WARD_HP]?.current ?? null;
 const mindId = state => state?.instances?.find(i => i.featureId === wizard.mind)?.instanceId;
 const legacyWardId = id => `ward:${id}:existing`;

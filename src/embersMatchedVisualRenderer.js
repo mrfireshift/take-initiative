@@ -6,10 +6,10 @@ import { committedStrike, visualChoice } from "./partySecondary.js";
 import { reactionVisuals } from "./partyResults.js";
 import { showDamageReactions } from "./damageReactionVisuals.js";
 import { directionFor } from "./spellDirection.js";
-import { sendWizardVisual, showWizardPortrait } from "./wizardView.js";
+import { privateWizardAnchorsVisible, sendWizardVisual, showWizardPortrait } from "./wizardView.js";
 import { wizard } from "./wizardScores.js";
 import { STARRY } from "./druidOptions.js";
-import { FEATURE_STAYS_META_KEY } from "./wizardVisualState.js";
+import { FEATURE_STAYS_META_KEY, wizardVisualLifecycle } from "./wizardVisualState.js";
 import { flightPose, flightPath } from "./flight.js";
 import OBR, { buildImage } from "@owlbear-rodeo/sdk";
 import { currentSceneEpoch, isCurrentSceneEpoch, subscribeSceneEpoch } from "./sceneEpoch.js";
@@ -424,6 +424,10 @@ async function hasValidSceneAnchors(event, layer = null) {
   ]);
   if (!candidateIds.length) return true;
   const items = await OBR.scene.items.getItems(candidateIds).catch(() => []);
+  if (event.spellId === wizard.charm && await OBR.player.getRole().catch(() => "") !== "GM") {
+    const ids = [event.casterId, ...event.targetIds];
+    if (!privateWizardAnchorsVisible(items, ids)) return false;
+  }
   if (event.spellId === STARRY && layer?.persistent) {
     const expected = starryLoop(items.find(item => item.id === event.casterId), event.lifecycleId);
     if (expected && expected !== layer.effectId) {
@@ -497,6 +501,7 @@ async function renderLayer(event, layer, playAt = null) {
   ) {
     return false;
   }
+  const privateCharm = event.spellId === wizard.charm && await OBR.player.getRole().catch(() => "") !== "GM";
   const currentPlan = await refreshAttachedPlan(event, layer, plan);
   if (event?.sceneEpoch != null && !isCurrentSceneEpoch(event.sceneEpoch)) return false;
   if (!await hasValidSceneAnchors(event, layer)) return false;
@@ -584,6 +589,7 @@ async function renderLayer(event, layer, playAt = null) {
         ...(directionFor(event.spellId)?.elemental ? { elemental: true } : {}),
         ...(isPersistentStart ? { loop: true, playAt } : {}),
         ...(isPersistentStart && event.spellId === STARRY ? { star: layer.effectId } : {}),
+        ...(privateCharm ? { privateWizardAnchors: [event.casterId, ...event.targetIds] } : {}),
         ...(layer.ember != null ? { ember: layer.ember, turn: layer.rotation || 0 } : {}),
         ...(isPersistentStart && layer.outro ? { outro: { event, layer } } : {}),
         ...(isPersistentStart && layer.held ? { heldId: layer.targetId, held: layer.held } : {}),
@@ -621,6 +627,10 @@ async function renderEvent(event) {
   if (!markEvent(event.eventId)) return false;
   const lifecycleId = String(event.lifecycleId || "").trim();
   let layers = await visiblePartyLayers(event, Array.isArray(event.layers) ? event.layers : []);
+  if (event.spellId === wizard.gaze && event.mode === "start" && layers.some(layer => !layer.persistent)) {
+    // A new cast after a long rest may use the same pair of tokens.
+    unlockRestoredLifecycle(lifecycleId);
+  }
   // A host without local image substitution retains its single native weapon.
   if (!hostAnimation()) layers = layers.filter(l => l.pose !== "replace");
   if (event.spellId === "xanathar-nemici-in-abbondanza" && layers.some(l => l.localOthers)) {
@@ -1255,7 +1265,7 @@ export async function emitMatchedClassFeatureVisual({
       casterId,
       targetIds,
       eventId,
-      lifecycleId,
+      lifecycleId: wizardVisualLifecycle(normalizedFeatureId, lifecycleId, casterId, targetIds),
       mode,
       partial,
       sceneEpoch,
@@ -1504,9 +1514,11 @@ function metadataValue(snapshot) {
   return snapshot;
 }
 
-function stateInstances(snapshot) {
+function stateInstances(snapshot, casterId) {
   const value = metadataValue(snapshot);
-  return listValue(value?.instances);
+  return listValue(value?.instances).map(instance => instance?.featureId === wizard.gaze
+    ? { ...instance, instanceId: wizardVisualLifecycle(instance.featureId, instance.instanceId, casterId, instance.targetIds) }
+    : instance);
 }
 
 function concentrationEntries(value) {
@@ -1725,8 +1737,8 @@ export async function emitMatchedVisualEndsFromMutation(
       }
     }
 
-    const beforeFeatures = stateInstances(change?.beforeMetadata?.[CLASS_FEATURE_STATE_FIELD]);
-    const afterFeatures = stateInstances(change?.afterMetadata?.[CLASS_FEATURE_STATE_FIELD]);
+    const beforeFeatures = stateInstances(change?.beforeMetadata?.[CLASS_FEATURE_STATE_FIELD], itemId);
+    const afterFeatures = stateInstances(change?.afterMetadata?.[CLASS_FEATURE_STATE_FIELD], itemId);
     for (const feature of beforeFeatures) {
       const lifecycleId = String(feature?.instanceId || "").trim();
       const featureId = String(feature?.featureId || "").trim();
@@ -1957,6 +1969,10 @@ function pruneDetachedLayers(items) {
         }
       }
       if (entry.rogueAnchors && !knownToViewer(items, entry.rogueAnchors)) {
+        void deleteLocalItem(entry.itemId, entry.sceneEpoch);
+        continue;
+      }
+      if (entry.privateWizardAnchors && !privateWizardAnchorsVisible(items, entry.privateWizardAnchors)) {
         void deleteLocalItem(entry.itemId, entry.sceneEpoch);
         continue;
       }

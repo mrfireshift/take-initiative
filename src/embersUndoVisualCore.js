@@ -15,6 +15,7 @@ import {
 } from "./embersVisualRehydrationCore.js";
 import { directionFor } from "./spellDirection.js";
 import { wildShapePills } from "./wildShapeVisual.js";
+import { wizardVisualLifecycle } from "./wizardVisualState.js";
 
 export const EMBERS_MATCHED_VISUAL_UNDO_EVENT_TYPE = "embers-matched-undo";
 
@@ -35,9 +36,11 @@ function metadataValue(snapshot) {
   return snapshot;
 }
 
-function stateInstances(snapshot) {
+function stateInstances(snapshot, casterId) {
   const value = metadataValue(snapshot);
-  return listValue(value?.instances);
+  return listValue(value?.instances).map(instance => instance && ({
+    ...instance, instanceId: wizardVisualLifecycle(instance.featureId, instance.instanceId, casterId, instance.targetIds),
+  }));
 }
 
 function concentrationEntries(value) {
@@ -347,8 +350,8 @@ export function extractUndoVisualReconciliation(mutation, {
     const afterTempHp = Number(metadataValue(change?.afterMetadata?.tempHp)) || 0;
     if (beforeTempHp <= 0 && afterTempHp > 0) rehydrate = true;
 
-    const beforeFeatures = stateInstances(change?.beforeMetadata?.[CLASS_FEATURE_STATE_FIELD]);
-    const afterFeatures = stateInstances(change?.afterMetadata?.[CLASS_FEATURE_STATE_FIELD]);
+    const beforeFeatures = stateInstances(change?.beforeMetadata?.[CLASS_FEATURE_STATE_FIELD], itemId);
+    const afterFeatures = stateInstances(change?.afterMetadata?.[CLASS_FEATURE_STATE_FIELD], itemId);
     for (const feature of beforeFeatures) {
       const lifecycleId = text(feature?.instanceId);
       const featureId = text(feature?.featureId);

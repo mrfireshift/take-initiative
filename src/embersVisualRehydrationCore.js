@@ -10,7 +10,7 @@ import { featureLoopFacts, isSilentFeatureChoice, lapsedFeatureVisual } from "./
 import { heldSpells } from "./elementScores.js";
 import { CLASS_FEATURE_STATE_FIELD, classFeatureRemainingRounds } from "./classFeatureCore.js";
 import { wizard } from "./wizardScores.js";
-import { FEATURE_STAYS_META_KEY, WIZARD_WARD_META_KEY, visibleWard } from "./wizardVisualState.js";
+import { FEATURE_STAYS_META_KEY, WIZARD_WARD_META_KEY, visibleWard, wizardVisualLifecycle } from "./wizardVisualState.js";
 export { FEATURE_STAYS_META_KEY, WIZARD_WARD_META_KEY };
 
 const META_KEY = `${ID}/meta`;
@@ -220,8 +220,8 @@ export function activeMatchedVisualLifecycles(items = [], {
     }
     const features = Array.isArray(meta[CLASS_FEATURE_STATE_FIELD]?.instances) ? meta[CLASS_FEATURE_STATE_FIELD].instances : [];
     for (const instance of features) {
-      const lifecycleId = text(instance?.instanceId);
       const featureId = text(instance?.featureId);
+      const lifecycleId = wizardVisualLifecycle(featureId, text(instance?.instanceId), itemId, instance?.targetIds);
       if (!lifecycleId || featureId === wizard.mind || !isFeatureVisual(featureId) || isSilentFeatureChoice(featureId, instance.choiceId)) continue;
       if (item.metadata?.[FEATURE_SPENT_META_KEY] === lifecycleId) continue;
       // endsWith: gone with its temporary hit points.
@@ -271,7 +271,8 @@ export function activeMatchedVisualLifecycles(items = [], {
   for (const [itemId, item] of tokens) {
     const conditions = item?.metadata?.[META_KEY]?.conditions?.instances;
     for (const condition of Array.isArray(conditions) ? conditions : []) {
-      const lifecycleId = text(condition?.parentEffectId), featureId = text(condition?.effectId), casterId = text(condition?.sourceId);
+      const featureId = text(condition?.effectId), casterId = text(condition?.sourceId);
+      const lifecycleId = wizardVisualLifecycle(featureId, text(condition?.parentEffectId), casterId, [itemId]);
       if (condition?.type !== "class-feature" || condition.active === false || !lifecycleId || !isFeatureVisual(featureId) || isSecretFeature(featureId)
         || isSilentFeatureChoice(featureId, condition.choiceId)) continue;
       const caster = tokens.get(casterId);

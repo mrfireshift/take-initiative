@@ -1063,6 +1063,7 @@ export function bootBossActions(documentRef=document, overrides={}) {
           setStatus("TS superato. Attaccante immune fino al riposo lungo del Mago.","ok");return;
         }
         chooseTarget(candidate.redirectId);
+        result.confirmRedirect?.(draft.targetId);
         draft.outcome=misdirect || tide || (cloud && outcome!=="critical")?"":"hit";
         const normal=outcome==="critical" && fungalCriticalGuard(targetById(draft.targetId));
         draft.critical=outcome==="critical" && !normal;draft.ignoredDefenses={};draft.damageReactions=[];persistDraft();

@@ -183,6 +183,19 @@ test("Manual outcomes never mutate hit points, counters, position or conditions"
   assert.equal(frame(double.layers[1]), 25);
 });
 
+test("V01 · il proprietario vede la mira solo con tutti i partecipanti visibili", async () => {
+  const {privateWizardAnchorsVisible}=await import("../src/wizardView.js");
+  const ids=["mage","ogre","ally"];
+  assert.ok(privateWizardAnchorsVisible(scene.items,ids));
+  assert.equal(privateWizardAnchorsVisible(scene.items,["mage","ogre","missing"]),false);
+  const hidden=clone(scene.items);
+  hidden.find(t=>t.id==="ally").visible=false;
+  assert.equal(privateWizardAnchorsVisible(hidden,ids),false);
+  const invisible=clone(scene.items);
+  invisible.find(t=>t.id==="ogre").metadata[META_KEY].conditions.instances.push({condition:"Invisibile",active:true});
+  assert.equal(privateWizardAnchorsVisible(invisible,ids),false);
+});
+
 test("The private retarget never goes to ALL. A hidden subject suppresses the entire public trajectory", async () => {
   await use(W.charm, ["goblin", "ogre"]);
   const e = events[0];

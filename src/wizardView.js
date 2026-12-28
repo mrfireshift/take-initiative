@@ -1,9 +1,21 @@
 import OBR, { buildImage } from "@owlbear-rodeo/sdk";
-import { sendTo } from "#platform";
+import { hasCapability, sendTo, spatial } from "#platform";
 import { ID } from "./constants.js";
 import { wizardPose } from "./wizardMotion.js";
+import { hasEffectiveCondition } from "./conditionRulesCore.js";
 
 const ownerOf = item => item?.metadata?.[ID + "/meta"]?.assignedPlayer?.id || item?.createdUserId;
+
+export function privateWizardAnchorsVisible(items, ids) {
+  const [casterId] = ids;
+  return ids.every(id => {
+    const item = items.find(t => t.id === id);
+    if (!item || item.visible === false) return false;
+    const conditions = item.metadata?.[ID + "/meta"]?.conditions;
+    if (hasEffectiveCondition(conditions?.instances ?? conditions, "Invisibile")) return false;
+    return id === casterId || !hasCapability("spatialQueries") || spatial.canSee(casterId, id).sees === "yes";
+  });
+}
 
 // Never send a private trajectory and rely on the other screens to discard it.
 // On a host without addressed messages each authorised viewer can play it locally.
@@ -11,7 +23,8 @@ export async function sendWizardVisual(channel, event, privateChoice) {
   const ids = [...new Set([event.casterId, ...event.targetIds])];
   const items = await OBR.scene.items.getItems(ids).catch(() => []);
   const owner = ownerOf(items.find(t => t.id === event.casterId));
-  const visible = ids.every(id => items.some(t => t.id === id && t.visible !== false));
+  const visible = privateChoice ? privateWizardAnchorsVisible(items, ids)
+    : ids.every(id => items.some(t => t.id === id && t.visible !== false));
   const gm = await OBR.player.getRole().catch(() => "") === "GM";
   if (!gm && (!visible || (privateChoice && (!owner || owner !== await OBR.player.getId())))) return false;
   await OBR.broadcast.sendMessage(channel, event, { destination: privateChoice || !visible ? "LOCAL" : "ALL" });

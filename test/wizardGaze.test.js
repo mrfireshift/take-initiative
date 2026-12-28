@@ -107,6 +107,31 @@ test("MG6b · TS superato, azione, Annulla, archivio e riposi. Un’altra creatu
   await later(4);
   await use("a");
 });
+test("T09 · due rinnovi e Annulla mantengono lo stesso ciclo, il danno lo chiude",async t=>{
+  await setup();
+  const {activeMatchedVisualLifecycles}=await import("../src/embersVisualRehydrationCore.js");
+  const events=[];
+  t.after(sdk.broadcast.onMessage(ID+"/embers-matched-visual",({data})=>{
+    if (data.spellId===gaze) events.push(data);
+  }));
+  const current=()=>activeMatchedVisualLifecycles(items,{isFeatureVisual:id=>id===gaze});
+  await use("a");
+  const [first]=current();
+  for (const round of [3,4]) {
+    await later(round);
+    await activateClassFeature({sourceId:"m",featureId:gaze,renewInstanceId:conditions()[0].parentEffectId});
+    assert.deepEqual(current(),[first]);
+  }
+  await undo();
+  assert.deepEqual(current(),[first]);
+  requireAppliedEffectsMutation(await apply([damage("a",1)]));
+  assert.deepEqual(current(),[]);
+  await undo();
+  assert.deepEqual(current(),[first]);
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.deepEqual(events.map(event=>[event.mode,event.lifecycleId]),[["start",first.lifecycleId],["end",first.lifecycleId]]);
+});
+
 test("MG6b · Mantieni spende la nuova azione senza ripetere il TS. Danno, cambio turno e rinnovo obsoleto",async()=>{
   await setup();
   await use("a");
