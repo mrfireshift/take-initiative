@@ -2548,9 +2548,6 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       // The spells by level (as in the 🪄 menu), the features by group: one row each, its marks on the right.
       const prevListScroll=pickerList?.scrollTop || 0;
       const compactSpellList=current.tab==="spells";
-      const hasAnyConc=compactSpellList && inTab.some(e=>!e.featureId && e.concentration);
-      const hasAnyRitual=compactSpellList && inTab.some(e=>!e.featureId && e.ritual);
-      const spellFlagMode=hasAnyConc && hasAnyRitual?"cr":hasAnyConc?"c":hasAnyRitual?"r":"none";
       if(pickerList) pickerList.replaceChildren(...(!asList?[]:groups.flatMap(group=>[
         (()=>{
           const header=node("div",groupTitle(group),"picker-level"),count=levelSlots(group);header.dataset.group=String(group);
@@ -2593,42 +2590,30 @@ export function bootPcAttack(documentRef=document,overrides={}) {
           main.append(node("span",`${entry.pinned && !favourite(entry)?"★ ":""}${parts.primary}`,"picker-row-name"));
           if(parts.sub) main.append(node("span",parts.sub,"picker-row-sub"));
           if(compactSpellList && !entry.featureId) {
-            // Aligned 3-column spell table: Name (+ rare extra tag) | Circular [C][R] | Aligned Cost.
-            row.dataset.spellCols=spellFlagMode;
+            // 2-column spell row: Name + inline circular C/R badges (directly following the name) | Aligned Cost column.
+            row.dataset.spellCols="inline";
+            if(entry.concentration || entry.ritual) {
+              const badges=node("span","","spell-inline-badges");
+              if(entry.concentration) {
+                const c=node("span","C","spell-micro-badge");c.dataset.badge="conc";c.title="Concentrazione";
+                badges.append(c);
+              }
+              if(entry.ritual) {
+                const r=node("span","R","spell-micro-badge");r.dataset.badge="ritual";r.title="Rituale";
+                badges.append(r);
+              }
+              main.append(badges);
+            }
             const extras=rowParts(entry,{compactSpells:true}).filter(p=>!p.micro);
             if(extras.length) {
               const extraSpan=node("span",extras.map(p=>p.text).join(" · "),"spell-row-extra");
               extraSpan.title=extras.map(p=>p.title || p.text).join(" · ");
               main.append(extraSpan);
             }
-            const cells=[main];
-            if(spellFlagMode!=="none") {
-              const flags=node("span","","spell-flag-cols");
-              if(hasAnyConc) {
-                if(entry.concentration) {
-                  const c=node("span","C","spell-micro-badge");c.dataset.badge="conc";c.title="Concentrazione";
-                  flags.append(c);
-                } else {
-                  const empty=node("span","","spell-flag-empty");empty.setAttribute?.("aria-hidden","true");
-                  flags.append(empty);
-                }
-              }
-              if(hasAnyRitual) {
-                if(entry.ritual) {
-                  const r=node("span","R","spell-micro-badge");r.dataset.badge="ritual";r.title="Rituale";
-                  flags.append(r);
-                } else {
-                  const empty=node("span","","spell-flag-empty");empty.setAttribute?.("aria-hidden","true");
-                  flags.append(empty);
-                }
-              }
-              cells.push(flags);
-            }
             const costCol=node("span","","spell-cost-col");
             const cost=rowCost(entry);
             if(cost) costCol.append(costTag(cost,"cost-tag",{compact:true}));
-            cells.push(costCol);
-            row.append(...cells);
+            row.append(main,costCol);
           } else {
             row.append(main,...rowCells(entry,{wrapRight:true,inActiveGroup:group==="active",compactSpells:compactSpellList}));
           }
