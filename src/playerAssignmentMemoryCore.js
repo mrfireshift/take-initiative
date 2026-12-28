@@ -30,6 +30,7 @@ function shortHash(text) {
 
 // The character's key: "a…" from the card profile identity, "n…" from the name, "" when the token has neither.
 export function playerMemoryKeyOfItem(item) {
+  if (item?.metadata?.[META_KEY]?.sceneClone) return "";
   const actorProfileId = actorProfileIdFromItem(item);
   if (actorProfileId) return `a${shortHash(actorProfileId)}`;
   const name = normalizedItemName(item?.name);
@@ -69,6 +70,7 @@ export function retainPlayerAssignmentMemoryWithinByteBudget(
 // for a token with no identity yet, the one of the character the card registry finds for it (registryActorProfileId:
 // by image, then by name, as the card's hydration does); then its name.
 export function playerMemoryKeysOfItem(item, registryActorProfileId = "") {
+  if (item?.metadata?.[META_KEY]?.sceneClone) return [];
   const keys = [];
   const registryId = String(registryActorProfileId || "").trim();
   if (!actorProfileIdFromItem(item) && registryId) keys.push(`a${shortHash(registryId)}`);
@@ -87,6 +89,7 @@ function rememberedUserId(item, memory, registryActorProfileId) {
 // The player to give a token from the memory: a character or an ally without a player yet, whose key the memory
 // knows. Name and colour come from the connected players, else from the GM's browser, else a plain label.
 export function rememberedPlayerForItem(item, memory, { players = [], localNames = {}, registryActorProfileId = "" } = {}) {
+  if (item?.metadata?.[META_KEY]?.sceneClone) return null;
   const meta = item?.metadata?.[META_KEY];
   if (!meta || !["pc", "ally"].includes(meta.attitude)) return null;
   if (playerAssignmentOfItem(item)) return null;
@@ -115,6 +118,7 @@ export function rememberedOwnerForItem(item, memory, { registryActorProfileId = 
 // assign and remember, or null: an owner that is no connected player (the GM, someone gone; decision G4: the
 // assignment stays), a token the tracker does not know as a character or an ally, a token already assigned to them.
 export function adoptedOwnerForItem(item, players = []) {
+  if (item?.metadata?.[META_KEY]?.sceneClone) return null;
   const meta = item?.metadata?.[META_KEY];
   if (!meta || !["pc", "ally"].includes(meta.attitude)) return null;
   const ownerId = String(item?.createdUserId || "");

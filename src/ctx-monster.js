@@ -2,6 +2,7 @@
 // monsters of Dati → Mostri with a search; a click (or Enter, for the first) brings the chosen one to the selected tokens
 // as «Assegna» (monsterModelPlacement.js, DG5-D1 (a)), tells the outcome and closes the menu.
 import OBR from "@owlbear-rodeo/sdk";
+import {sheetLinks} from "#platform";
 import { monsterModelFacts, monsterModelSearch } from "./monsterModelCore.js";
 import { createMonsterModelStore } from "./monsterModelStore.js";
 
@@ -65,8 +66,9 @@ async function choose(model) {
   close();
 }
 
-search.addEventListener("input", render);
+search.addEventListener("input", () => {if (!sheetLinks()) render();});
 search.addEventListener("keydown", (event) => {
+  if (sheetLinks()) return;
   if (event.key === "Escape") close();
   if (event.key !== "Enter") return;
   const [first] = monsterModelSearch(models, search.value);
@@ -85,6 +87,13 @@ render();
 OBR.onReady(async () => {
   void applyTheme();
   OBR.theme.onChange?.(() => { void applyTheme(); });
+  if (sheetLinks()) {
+    try {
+      const {openAssignment} = await import("./linkedMonsterPicker.js");
+      await openAssignment({search,list,close});
+    } catch {list.replaceChildren(message("Selezione non disponibile. Riapri il menu."));}
+    return;
+  }
   models = await createMonsterModelStore().list().catch(() => []);
   loaded = true;
   render();

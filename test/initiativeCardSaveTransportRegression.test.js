@@ -985,6 +985,62 @@ test("MG2b · il cambio di trucchetto non sovrascrive un libro modificato nel re
   }
 });
 
+for (const changed of [true, false]) {
+  test(changed
+    ? "MG2b · il cambio di trucchetto rifiuta il libro del clone modificato dopo l'apertura"
+    : "MG2b · il cambio di trucchetto aggiorna solo il clone, senza toccare originale e registro", async () => {
+    reset();
+    const { prepareSceneClone } = await import("../src/sceneActorClone.js");
+    const { changeWizardCantrip } = await import("../src/wizardSpells.js");
+    const { WIZARD_FORMULAS } = await import("../src/wizardOptions.js");
+    const { sanitizeSpellbook } = await import("../src/spellbookCore.js");
+    const original = scene.items[0];
+    original.metadata[META_KEY].campaignActor = true;
+    Object.assign(storedProfile(), {
+      characterBuild: [{ classId: "mago", level: 5 }],
+      classFeaturesConfigured: true,
+      enabledClassFeatureIds: ["mago-incantesimi", WIZARD_FORMULAS],
+      spellbook: { spellIds: ["fire-bolt"], pinnedIds: ["fire-bolt"] },
+    });
+    const copy = prepareSceneClone(original, "copy", "scene-one");
+    scene.items.push(copy);
+    room.metadata[ROOM_CARD_KEY] = newerRegistryHero({ spellbook: { spellIds: ["light"], pinnedIds: [] } });
+    const runtime = await startRuntime();
+    try {
+      const opened = await runtime.cards.loadInitiativeCard(copy);
+      const base = sanitizeSpellbook(opened.spellbook);
+      const spellbook = changeWizardCantrip(opened, "fire-bolt", "mage-hand");
+      assert.ok(spellbook);
+      if (changed) copy.metadata[META_KEY].initiativeCard.spellbook.spellIds.push("shield");
+      const before = clone(scene.items);
+      const registry = clone(room.metadata[ROOM_CARD_KEY]);
+      const save = runtime.cards.saveInitiativeCard(copy.id, copy.name, { spellbook }, {
+        commandId: changed ? "mg2b-clone-stale" : "mg2b-clone-ok",
+        transportTimeoutMs: 100, preserveExhaustion: true,
+        spellbookCurrent: current => JSON.stringify(sanitizeSpellbook(current.spellbook)) === JSON.stringify(base)
+          && !!changeWizardCantrip(current, "fire-bolt", "mage-hand"),
+      });
+      if (changed) {
+        await assert.rejects(save, /Libro modificato/);
+        assert.equal(transport.itemWrites, 0);
+        assert.deepEqual(scene.items, before);
+      } else {
+        await save;
+        const saved = scene.items.find(item => item.id === copy.id).metadata[META_KEY];
+        assert.equal(saved.sceneClone, true);
+        assert.equal(saved.actorProfileId, "clone_copy");
+        assert.equal(saved.initiativeCard.actorProfileId, "clone_copy");
+        assert.equal(saved.initiativeCard.followsCharacter, false);
+        assert.deepEqual(saved.initiativeCard.spellbook, spellbook);
+        assert.deepEqual(scene.items[0], before[0]);
+      }
+      assert.deepEqual(room.metadata[ROOM_CARD_KEY], registry);
+    } finally {
+      await stopRuntime(runtime);
+    }
+  });
+}
+
 test("R1a: un salvataggio parziale da un token vecchio parte dalla scheda più nuova del registro", async () => {
   reset();
   room.metadata[ROOM_CARD_KEY] = newerRegistryHero();

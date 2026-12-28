@@ -136,6 +136,10 @@ const {
 } = await import("../src/embersMatchedVisualRenderer.js");
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+async function waitForLoop(id) {
+  const deadline=Date.now()+2000;
+  while (!local.items.some(item=>item.metadata?.[LOCAL_META]?.lifecycleId===id) && Date.now()<deadline) await sleep(10);
+}
 
 test("extractUndoVisualReconciliation classifies removed vs restored spells, concentrations and zone side effects", () => {
   const endUndone = extractUndoVisualReconciliation({
@@ -238,7 +242,7 @@ test("VFX-D3: Undo of a spell end unlocks endedLifecycles and restores the persi
       },
     ],
   }, { undo: true });
-  await sleep(60);
+  await waitForLoop("bless-1");
 
   const restoredEffects = local.items
     .filter((item) => item.metadata?.[LOCAL_META]?.lifecycleId === "bless-1")
@@ -335,7 +339,7 @@ test("VFX-D3: Native host Undo restoring a deleted spell zone rehydrates its loo
   for (const listener of itemChangeListeners) {
     listener(sceneItems.map(clone), { origin: "undo", diff: { added: [zone.id], changed: [], removed: [] } });
   }
-  await sleep(120);
+  await waitForLoop("silence-host-undo");
 
   assert.deepEqual(
     local.items
@@ -440,7 +444,7 @@ test("VFX-D3: Spirit Guardians -> break concentration -> Undo restores persisten
       lifecycle: [{ id: sgAura.id, before: null, after: sgAura }],
     },
   }, { undo: true });
-  await sleep(60);
+  await waitForLoop("sg-1");
 
   assert.deepEqual(
     local.items
@@ -494,7 +498,7 @@ test("End without explicit outro fades opacity smoothly to 0 and Undo mid-fade s
 
     mountEmbersMatchedVisualRenderer();
     await rehydratePersistentVisuals();
-    await sleep(40);
+    await waitForLoop("sg-fade-1");
     assert.equal(local.items.length, 1, "Spirit Guardians loop starts active");
 
     // 1) Break concentration -> smooth fade-out (not abrupt deletion)
@@ -517,7 +521,7 @@ test("End without explicit outro fades opacity smoothly to 0 and Undo mid-fade s
       commandId: "undo-sg-fade-restore-1",
       changes: [{ id: "cleric", before: { spells: [], concentrations: {} }, after: { spells: [sgSpell], concentrations: sgConc } }],
     }, { undo: true });
-    await sleep(60);
+    await waitForLoop("sg-fade-1");
     assert.equal(local.items.length, 1, "loop restored");
     const beforeMidUndoId = local.items[0].id;
 
@@ -535,7 +539,7 @@ test("End without explicit outro fades opacity smoothly to 0 and Undo mid-fade s
       commandId: "undo-sg-fade-restore-2",
       changes: [{ id: "cleric", before: { spells: [], concentrations: {} }, after: { spells: [sgSpell], concentrations: sgConc } }],
     }, { undo: true });
-    await sleep(60);
+    await waitForLoop("sg-fade-1");
     assert.equal(local.items.length, 1, "exactly one fresh loop active after Undo mid-fade");
     assert.notEqual(local.items[0].id, beforeMidUndoId, "dying item replaced by fresh restored loop");
     await sleep(420);

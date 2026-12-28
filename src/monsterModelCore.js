@@ -90,7 +90,7 @@ export function monsterModelsToAdopt({ registry = {}, tokens = [], known = new S
   const names = new Map();
   for (const candidate of candidates) {
     const model = monsterModelFromCard({ ...candidate, origin: "adopted" }, now);
-    if (!model || known.has(model.key)) continue;
+    if (!model || known.has(model.key) || model.key.startsWith("sc-")) continue;
     if (model.portrait && !portraits.has(model.key)) portraits.set(model.key, model.portrait);
     names.set(model.key, [...(names.get(model.key) || []), ...model.names]);
     const current = chosen.get(model.key);
@@ -168,6 +168,7 @@ export function monsterModelTokenTargets(items = [], sourceId = "", card = null)
     && item.metadata?.[meta]?.assetMonster !== true && normalizedItemName(item) === name;
   return list.filter((item) => item?.id && item.id !== sourceId
     && String(item.metadata?.[meta]?.attitude || "").trim().toLowerCase() !== "pc"
+    && !item.metadata?.[meta]?.linkedMonster && !item.metadata?.[meta]?.sceneClone
     && (monsterModelKey(item.metadata?.[meta]?.initiativeCard?.monster?.ref) === key || unfilledNamesake(item)));
 }
 
@@ -188,6 +189,7 @@ export function monsterModelIndex(models = []) {
   const byKey = new Map();
   for (const model of (Array.isArray(models) ? models : []).filter(isMonsterModel)) {
     byKey.set(model.key, model);
+    if (model.sheetVersion) continue; // Only an explicit link can adopt this model.
     for (const name of [normalizedItemName(model.name), ...(Array.isArray(model.names) ? model.names : [])]) {
       if (!name) continue;
       const current = byName.get(name);

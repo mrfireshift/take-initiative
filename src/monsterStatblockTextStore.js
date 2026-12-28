@@ -56,6 +56,13 @@ export function createMonsterStatblockTextStore({ indexedDB = recordDatabase() }
   }
 
   return {
+    async getPersisted(ref) {
+      const key = monsterStatblockTextKey(ref);
+      if (!key) return null;
+      const db = await open();
+      const record = await requestResult(db.transaction([STORE],"readonly").objectStore(STORE).get(key));
+      return isMonsterStatblockTextRecord(record) ? record : null;
+    },
     // The record of a reference, or null.
     async get(ref) {
       const key = monsterStatblockTextKey(ref);

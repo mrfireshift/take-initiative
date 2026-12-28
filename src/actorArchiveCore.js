@@ -40,7 +40,7 @@ function nonNegativeInteger(value) {
 }
 
 // JSON with the object keys sorted: two values that differ only in key order are the same value.
-function stableJson(value) {
+export function stableJson(value) {
   return JSON.stringify(value ?? null, (key, candidate) => (
     plainObject(candidate)
       ? Object.fromEntries(Object.keys(candidate).sort().map((name) => [name, candidate[name]]))
