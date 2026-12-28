@@ -90,7 +90,13 @@ export function hostAnimation() {
   const animation = host && !hostContractError(host) ? host.animation : null;
   if (!animation || typeof animation.hit !== "function" || typeof animation.shake !== "function") return null;
   const safe = (call) => (...args) => { try { return call(...args) === true; } catch { return false; } };
-  return { hit: safe((tokenId, options) => animation.hit(tokenId, options)), shake: safe((options) => animation.shake(options)) };
+  return { hit: safe((tokenId, options) => animation.hit(tokenId, options)), shake: safe((options) => animation.shake(options)),
+    ...(typeof animation.clipSeconds === "function" ? { clipSeconds(id) {
+      try {
+        const seconds = animation.clipSeconds(id);
+        return Number.isFinite(seconds) && seconds >= 0 ? seconds : null;
+      } catch { return null; }
+    } } : {}) };
 }
 
 // TD-D14 (a) of the VTT (docs/STUDIO_TIRADADI.md, contract 1.37): how the GM plays the campaign in the VTT, "tavolo" or

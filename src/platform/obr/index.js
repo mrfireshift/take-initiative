@@ -47,7 +47,7 @@ export function placedMonsterText() {
   return null;
 }
 
-// AN-4 of the VTT: on Owlbear no token reaction and no shake.
+// AN-4: no token reaction, shake or playback clock here. Loops use their ordinary timed fade.
 export function hostAnimation() {
   return null;
 }

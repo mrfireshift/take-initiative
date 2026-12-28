@@ -3,6 +3,7 @@ import { hasCapability, sendTo, spatial } from "#platform";
 import { ID } from "./constants.js";
 import { wizardPose } from "./wizardMotion.js";
 import { hasEffectiveCondition } from "./conditionRulesCore.js";
+import { publicAnchors } from "./visualAudience.js";
 
 const ownerOf = item => item?.metadata?.[ID + "/meta"]?.assignedPlayer?.id || item?.createdUserId;
 
@@ -24,7 +25,7 @@ export async function sendWizardVisual(channel, event, privateChoice) {
   const items = await OBR.scene.items.getItems(ids).catch(() => []);
   const owner = ownerOf(items.find(t => t.id === event.casterId));
   const visible = privateChoice ? privateWizardAnchorsVisible(items, ids)
-    : ids.every(id => items.some(t => t.id === id && t.visible !== false));
+    : publicAnchors(items, ids);
   const gm = await OBR.player.getRole().catch(() => "") === "GM";
   if (!gm && (!visible || (privateChoice && (!owner || owner !== await OBR.player.getId())))) return false;
   await OBR.broadcast.sendMessage(channel, event, { destination: privateChoice || !visible ? "LOCAL" : "ALL" });

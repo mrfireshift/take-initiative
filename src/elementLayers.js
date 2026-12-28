@@ -26,6 +26,7 @@ export function elementLayers({ score, effects, mode, source, diameter, casterId
   const scale = Number(gridScale?.multiplier);
   const cell = scale > 0 ? dpi * (/^m/i.test(gridScale.unit) ? 1.5 : 5) / scale : dpi;
   const first = targets[0];
+  if (score.confirmSpell && !finite(source)) return [];
   const cue = facts.cue || "";
   const missed = facts.outcomes?.[first?.id] === "miss";
   const struckIds = targets.map(({ id }) => id).filter((id) => id && !["miss", "immune"].includes(facts.outcomes?.[id]));
@@ -39,6 +40,8 @@ export function elementLayers({ score, effects, mode, source, diameter, casterId
   const accepts = (when, id) => {
     const outcome = facts.outcomes?.[id];
     switch (when) {
+      case "saveHit": return ["passed", "failed"].includes(outcome);
+      case "applied": return facts.applied?.includes(id) && (!outcome || outcome === "failed");
       case "struck": return !outcome || ["hit", "critical"].includes(outcome);
       case "failed": return outcome ? outcome === "failed" : !facts.affected || facts.affected.includes(id);
       case "passed": return outcome === "passed";
@@ -79,6 +82,13 @@ export function elementLayers({ score, effects, mode, source, diameter, casterId
 
     if (fireHow[p.how]) {
       fireHow[p.how]({ p, score, source, diameter, targets, first, facts, choice, preview, spot, zoneId, cell, ms, place, onToken, onCaster, ray, struck: common.struck || [] });
+    } else if (p.how === "saveRay") {
+      for (const token of targets) {
+        const miss = ["immune", "miss"].includes(facts.outcomes?.[token.id]);
+        if (!finite(token.center) || (!miss && !accepts("saveHit", token.id))) continue;
+        ray(source, miss ? aside(source, token.center, .683 * cell) : token.center,
+          { targetId: token.id, struck: miss ? [] : [token.id], quiet: miss });
+      }
     } else if (p.how === "ray") {
       // Storm Sphere's bolt leaves the sphere.
       const from = cue === "squall" ? placement : source;

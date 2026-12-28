@@ -37,8 +37,8 @@ import { TACTICS } from "./rogueOptions.js";
 import { theftProfile } from "./spellTheft.js";
 import { mockeryFacts } from "./mockeryFacts.js";
 import { featureScores, strikesOnCue } from "./featureScores.js";
-import { blessedRecipient } from "./classCatalogueFacts.js";
-import { blessed } from "./classCatalogueScores.js";
+import { blessedRecipient, confirmedStrike } from "./classCatalogueFacts.js";
+import { blessed, lethargy } from "./classCatalogueScores.js";
 import { directionFor } from "./spellDirection.js";
 import { appendVengeance, appendHitRetaliations, hitRetaliationVisuals, appendGuardianDamage } from "./ancestralVengeance.js";
 import { houndPackAdvantage, pcAttackBreathAction, pcAttackResolvedAction, pcAttackOutcomesFor } from "./pcAttackCore.js";
@@ -724,8 +724,17 @@ export function createPcAttackRuntime({
       if(seeking && reached && ["failed","passed"].includes(request.outcome)) struckBy.push({featureId:seeking,onId:targetItem.id,self:false});
       const blessedTarget=blessedRecipient(plan.causality);
       if(blessedTarget) struckBy.push({featureId:blessed,onId:blessedTarget,accentOnly:true,visualFacts:{damaged:[blessedTarget]}});
+      if (["hit","critical"].includes(request.outcome) && (request.monkMode===storm || request.monkMode?.startsWith("whirlwind"))) {
+        const turn=plan.options.metadataPatches.find(p=>p.id===sourceId)?.fields.pcAttackState?.value?.monkTurn;
+        const featureId=request.monkMode.endsWith("-surge")?turn?.surgeFeature:turn?.actionFeature;
+        const hit=request.monkMode===storm?turn?.animalTargets:turn?.[multiKey(request.monkMode)]?.targets;
+        if (hit?.at(-1)===targetItem.id && directionFor(featureId))
+          struckBy.push({featureId,onId:targetItem.id,visualFacts:{damaged:[targetItem.id]}});
+      }
       const shownFeatures=result.duplicate===true?[]:[...struckBy,...rogueStrikes(plan.causality,targetItem.id),...(plan.causality.activations || []).flatMap(({featureId,effect,secondary,save,burst})=>{
         if (featureId===rogue.opening || featureId===rogue.rend || featureId===rogue.wails) return [];
+        const confirmed=confirmedStrike(directionFor(featureId),{effect,save},request.outcome,plan.causality.cantrip?.spellId);
+        if(confirmed) return [{featureId,onId:targetItem.id,visualFacts:confirmed,accentOnly:featureId===lethargy}];
         const score=featureScores.find(entry=>entry.id===featureId);
         if(!score || featureId===seeking || !(effect?.applied || score.strike)) return [];
         const onId=effect?.self?scope.item.id:score.strike==="secondary"?secondary?.targetId:targetItem.id;

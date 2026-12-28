@@ -513,10 +513,11 @@ export const featureScores = [
     gesture("f-hallow-A", "c", 48, 18),
     held("f-hallowed-A", "c", 34),
   ] },
-  // The strike comes with the reminder, as an enemy starts its turn in the light.
+  // The reminder by itself never implies radiant damage.
   { ...holy, id: "paladino-giuramento-di-devozione-nube-sacra", name: "Nube Sacra", level: 20, excludeSelf: false, phases: [
     around("f-nimbus-A", 1296, 62, { phase: "impact", accent: 18 }),
-    answer("f-nimbus-strike-A", 42, 12, 0, 0, { aim: true, when: "turn" }),
+    answer("f-nimbus-strike-A", 42, 12, 0, 0, { aim: true, when: "turn", confirmedDamage: true }),
+    around("f-nube-fine-A", 2160, 23, { phase: "end", accent: 5, ground: true, layer: "DRAWING" }),
   ] },
 
   // Oath of Glory. The vigour goes to whoever takes the temporary hit points, afterBlow: frames after the smite.
@@ -569,6 +570,9 @@ export const featureScores = [
   { ...holy, id: "barbaro-ira", name: "Ira", level: 1, excludeSelf: false, yields: true, phases: [
     gesture("f-rage-A", "c", 58, 22),
     held("f-raging-A", "c", 40),
+    ...["f-ira-fine-A","f-ira-fine-braci-A"].map(clip => ({
+      id: clip, clip, phase: "end", anchor: "c", side: 400, dpi: 160, frames: 25, accent: 6,
+    })),
   ] },
   // Shown when the saving throw at 0 hit points succeeds. hushes: Rage's loop leaves under it and starts again at that frame.
   { ...holy, id: "barbaro-ira-implacabile", name: "Ira Implacabile", level: 11, manual: true, hushes: { id: RAGE, until: 40 },
@@ -799,14 +803,13 @@ export const featureScores = [
     gesture("f-misty-leaves-A", "origin", 34, 8, 19, { id: "f-misty-leaves-A-ally", who: "from", aim: true }),
     gesture("f-misty-lands-A", "dest", 42, 10, 33, { id: "f-misty-lands-A-ally", who: "from", aim: true }),
   ] },
-  // Whirlwind Attack and the beast's Storm: shown by hand on the creatures hit. sweep: each as a blade passes. beast: the one
-  // selected that is not an enemy acts, on those within so many metres of it.
+  // The console resolves each hit separately. A manual selection lists the hits resolved at the table.
   ...["ranger-cacciatore-multiattacco-attacco-turbinante", "ranger-revised-conclave-del-cacciatore-multiattacco-attacco-turbinante"].map((id, index) => (
-    { ...holy, id, name: "Attacco Turbinante", level: 11, manual: true, needsTarget: true, optionalTargetMeters: 3, hint: "Seleziona le creature colpite.", phases: [
+    { ...holy, id, name: "Attacco Turbinante", level: 11, manual: true, needsTarget: true, optionalTargetMeters: 1.5, hint: "Seleziona le creature colpite.", phases: [
       gesture("f-whirl-A", "c", 40, 12, 0, { id: `f-whirl-A-${index}`, side: 640 }),
       answer("f-whirl-cut-A", 26, 5, 0, 0, { id: `f-whirl-cut-A-${index}`, aim: true, sweep: true }),
     ] })),
-  { ...holy, id: "ranger-revised-conclave-della-bestia-tempesta-di-artigli-e-zanne", name: "Tempesta di Artigli e Zanne", level: 11, manual: true, needsTarget: true, beast: 3,
+  { ...holy, id: "ranger-revised-conclave-della-bestia-tempesta-di-artigli-e-zanne", name: "Tempesta di Artigli e Zanne", level: 11, manual: true, needsTarget: true, beast: 1.5,
     hint: "Seleziona la bestia e le creature colpite.", phases: [
     gesture("f-claw-storm-A", "c", 46, 13, 0, { side: 640 }),
     answer("f-claw-bite-A", 34, 5, 7, 0, { aim: true, stagger: 5 }),

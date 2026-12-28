@@ -142,14 +142,14 @@ const turnOf = (order, round = 1) => { scene.metadata = { ...scene.metadata, [`$
 test("every Barbarian feature has its approved clips in the catalog", async () => {
   const { CLASS_FEATURE_BY_ID } = await import("../src/classFeatureCatalog.js");
   const scores = featureDirections.filter((score) => score.id.startsWith("barbaro-"));
-  assert.equal(scores.length, 30);
+  assert.equal(scores.length, 32);
   const used = new Set();
   for (const { id: featureId, phases } of scores) {
     assert.ok(CLASS_FEATURE_BY_ID.has(featureId), featureId);
     for (const { clip } of phases) { used.add(clip); assert.ok(existsSync(new URL(`../public/vfx/${clip}.webm`, import.meta.url)), clip); }
   }
   // Of the 48 approved, the ice that stays (f-ice-gripped) waits for a state of the app that ends it.
-  assert.equal(used.size, 47);
+  assert.equal(used.size, 53);
   const phaseIds = scores.flatMap((score) => score.phases.map((phase) => phase.id));
   assert.equal(new Set(phaseIds).size, phaseIds.length);
   // Without clips by choice: what reveals something secret, and what the circle of an aura already shows.
@@ -279,7 +279,9 @@ test("the loops end with their feature, and whoever reloads finds them", async (
     assert.deepEqual([loops(scene.items, featureId), loops(others, featureId)], [wanted, wanted], featureId);
     await deactivateClassFeature(sourceId, instance.instanceId);
     await until(() => events.length === 2, featureId);
-    assert.deepEqual([events[1].mode, events[1].lifecycleId, clips(events[1])], ["end", instance.instanceId, []], featureId);
+    // Each viewer chooses one of these alternatives from the phase of its own live loop.
+    const alternatives = featureId === RAGE ? ["f-ira-fine-A", "f-ira-fine-braci-A"] : [];
+    assert.deepEqual([events[1].mode, events[1].lifecycleId, clips(events[1])], ["end", instance.instanceId, alternatives], featureId);
   }
 });
 

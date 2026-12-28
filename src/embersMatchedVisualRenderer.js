@@ -1,6 +1,10 @@
 import { ID } from "./constants.js";
-import { followBond, visiblePartyLayers } from "./partyView.js";
-import { knownToViewer, resolveRogueCue, sendRogueVisual } from "./rogueView.js";
+import { followBond, sendReservedVisual, sendVisualUndo, visiblePartyLayers } from "./partyView.js";
+import { publicAnchors, publicToken, reservedVisual, visualAnchors, visualOwner } from "./visualAudience.js";
+import { appliedClassPill, changedEchoes, distractionExpired, flightFacts, frenzyJoined, primalVisual, rageClosing } from "./classCatalogueFacts.js";
+import { NIMBUS } from "./paladinAura.js";
+import { countercharm, frenzy, lethargy, primal } from "./classCatalogueScores.js";
+import { resolveRogueCue, sendRogueVisual } from "./rogueView.js";
 import { followPortrait } from "./roguePortrait.js";
 import { committedStrike, visualChoice } from "./partySecondary.js";
 import { reactionVisuals } from "./partyResults.js";
@@ -39,7 +43,7 @@ import { selectEmbersAnimationsEnabled } from "./options/optionsSelectors.js";
 import { cubeStay, spiritStay } from "./druidOptions.js";
 import { wildShapeFacts, wildShapePills, wildShapeShift, wornCells } from "./wildShapeVisual.js";
 import { hostAnimation, hostClock } from "#platform";
-import { layerSchedule, remainingLife, timingMetadata } from "./animationClockCore.js";
+import { ANIMATION_META_KEY, layerSchedule, remainingLife, timingMetadata } from "./animationClockCore.js";
 import { animationLightFor } from "./animationLightCore.js";
 import { animationClipArea } from "./areaWallsCore.js";
 import { shownByAnimation } from "./zoneEnvironmentCore.js";
@@ -74,6 +78,9 @@ const TRANSIENT_SWEEP_INTERVAL_MS = 1000;
 const renderedEvents = new Set();
 const pendingTimers = new Set();
 const activeLocalVideoIds = new Set();
+// Includes short-lived trajectories and endings, even if they have no token attachment.
+const guardedVideos = new Map();
+const obscuredLifecycles = new Map();
 const fadingOutLocalIds = new Set();
 const bondSubscriptions = new Map();
 const transientVisualExpiries = new Map();
@@ -104,6 +111,8 @@ function resetRendererStateForSceneUnload() {
   for (const stop of bondSubscriptions.values()) stop?.();
   bondSubscriptions.clear();
   activeLocalVideoIds.clear();
+  guardedVideos.clear();
+  obscuredLifecycles.clear();
   fadingOutLocalIds.clear();
   startedLifecycles.clear();
   endedLifecycles.clear();
@@ -308,6 +317,7 @@ function buildLocalVideoItem(event, layer, plan, playAt = null) {
         ...(layer.flight ? flightPath(layer.flight, plan.scale) : {}),
         ...(layer.pose ? { pose: layer.pose } : {}),
         ...(layer.offsetMs ? { offsetMs: layer.offsetMs } : {}),
+        ...(layer.additive ? { additive: true } : {}),
         ...(layer.duration ? { stopMs: layer.duration } : {}),
         ...(layer.fadeOutMs ? { fadeOutMs: layer.fadeOutMs } : {}),
       }),
@@ -331,6 +341,7 @@ async function deleteLocalItem(itemId, sceneEpoch = null) {
     typeof transientRecord === "object" ? transientRecord?.sceneEpoch : null
   );
   if (targetEpoch != null && !isCurrentSceneEpoch(targetEpoch)) {
+    guardedVideos.delete(normalized);
     activeLocalVideoIds.delete(normalized);
     fadingOutLocalIds.delete(normalized);
     transientVisualExpiries.delete(normalized);
@@ -343,6 +354,7 @@ async function deleteLocalItem(itemId, sceneEpoch = null) {
   }
   try {
     await OBR.scene.local.deleteItems([normalized]);
+    guardedVideos.delete(normalized);
   } catch (error) {
     console.warn("[embers-matched] local WebM cleanup:", error?.message || error);
     return false;
@@ -435,8 +447,10 @@ async function hasValidSceneAnchors(event, layer = null) {
       return false;
     }
   }
-  if (event.spellId?.startsWith("ladro-") && !knownToViewer(items, candidateIds)
-      && await OBR.player.getRole().catch(() => "") !== "GM") return false;
+  if (!publicAnchors(items, visualAnchors(event)) && await OBR.player.getRole().catch(() => "") !== "GM") {
+    if (layer?.persistent && event.lifecycleId) obscuredLifecycles.set(event.lifecycleId, visualAnchors(event));
+    return false;
+  }
   const layerAnchor = layerAttachmentId(event, layer) || String(layer?.targetId || "").trim();
   if (layerAnchor) {
     return items.some((item) => item.id === layerAnchor);
@@ -501,7 +515,8 @@ async function renderLayer(event, layer, playAt = null) {
   ) {
     return false;
   }
-  const privateCharm = event.spellId === wizard.charm && await OBR.player.getRole().catch(() => "") !== "GM";
+  const viewer = await OBR.player.getRole().catch(() => "") !== "GM";
+  const privateCharm = event.spellId === wizard.charm && viewer;
   const currentPlan = await refreshAttachedPlan(event, layer, plan);
   if (event?.sceneEpoch != null && !isCurrentSceneEpoch(event.sceneEpoch)) return false;
   if (!await hasValidSceneAnchors(event, layer)) return false;
@@ -534,6 +549,14 @@ async function renderLayer(event, layer, playAt = null) {
       return false;
     }
     activeLocalVideoIds.add(item.id);
+    if (viewer) {
+      const score = directionFor(event.spellId);
+      const personal = score?.private ? layer.targetId || event.targetIds?.[0]
+        : score?.casterOnly || layer.privateCaster ? event.casterId : "";
+      const player = personal ? await OBR.player.getId().catch(() => "") : "";
+      guardedVideos.set(item.id, { ids: visualAnchors(event), lifecycleId: isPersistentStart ? lifecycleId : "",
+        personal, player, epoch: event.sceneEpoch });
+    }
     if (layer.effectId?.startsWith("f-rogue-")) {
       const start = performance.now();
       const stop = followPortrait(event, layer, item.zIndex,
@@ -580,14 +603,13 @@ async function renderLayer(event, layer, playAt = null) {
         targetId: String(layer.targetId || "").trim(),
         anchor: String(layer.anchor || "").trim(),
         attachmentId,
-        ...(isPersistentStart && event.spellId.startsWith("ladro-") ? { rogueAnchors: [event.casterId, ...event.targetIds] } : {}),
         ...(isPersistentStart && layer.attachedTo === "zone" && directionFor(event.spellId)?.party
           ? { zoneId: event.zoneId } : {}),
         ...(isPersistentStart && event.spellId === "produce-flame" ? { hand: event.casterId, held: lifecycleId } : {}),
         ...(isPersistentStart && event.spellId === "light" ? { lightOwner: event.casterId, lightInstance: lifecycleId } : {}),
         ...(isPersistentStart && event.spellId === "harm" ? { reductionId: layer.targetId } : {}),
         ...(directionFor(event.spellId)?.elemental ? { elemental: true } : {}),
-        ...(isPersistentStart ? { loop: true, playAt } : {}),
+        ...(isPersistentStart ? { loop: true, playAt, effectId: layer.effectId } : {}),
         ...(isPersistentStart && event.spellId === STARRY ? { star: layer.effectId } : {}),
         ...(privateCharm ? { privateWizardAnchors: [event.casterId, ...event.targetIds] } : {}),
         ...(layer.ember != null ? { ember: layer.ember, turn: layer.rotation || 0 } : {}),
@@ -621,13 +643,70 @@ async function renderLayer(event, layer, playAt = null) {
   }
 }
 
+// An Owlbear cue carries no coordinates, spell choice or target. The owner can rebuild
+// the private part of a live instance, or close only what was already on this screen.
+async function renderPersonalCue(cue, epoch) {
+  const lifecycleId = String(cue.lifecycleId || "");
+  if (!lifecycleId || !cue.player || cue.player !== await OBR.player.getId().catch(() => "")) return;
+  const end = cue.mode === "end";
+  let state;
+  if (end) {
+    const active = await OBR.scene.local.getItems(item => item.metadata?.[LOCAL_META]?.lifecycleId === lifecycleId);
+    const layers = active.map(item => item.metadata[LOCAL_META]).filter(d => d.mode === "start");
+    if (!layers.length) return;
+    state = { casterId: layers[0].casterId, spellId: layers[0].spellId,
+      targetIds: normalizeIdList(layers.map(l => l.targetId)) };
+  } else {
+    const items = await OBR.scene.items.getItems();
+    state = activeMatchedVisualLifecycles(items, {
+      isSpellVisual: isMatchedSpellVisualSpell, isFeatureVisual: isMatchedClassFeatureVisual,
+      zoneMetaKey: SPELL_STATIC_ZONE_META_KEY,
+    }).find(entry => entry.lifecycleId === lifecycleId);
+  }
+  if (!state || !isCurrentSceneEpoch(epoch)) return;
+  const spellId = state.featureId || state.spellId;
+  const score = directionFor(spellId);
+  if (!score?.casterOnly && !score?.private && !score?.phases.some(p => p.casterOnly || p.anchor === "double")) return;
+  const { event } = await buildSceneVisualEvent({ ...state, spellId, mode: end ? "end" : "start",
+    resolvedEventId: "personal:" + lifecycleId + ":" + cue.mode, resolvedLifecycleId: lifecycleId, originEpoch: epoch });
+  if (!event) return;
+  if (!score.private && !score.casterOnly) event.layers = event.layers.filter(l => l.privateCaster);
+  if (end || event.layers.length) return renderEvent(event);
+}
+
+async function closeRage(event, layers) {
+  const loop = activeLifecycleVisuals.get(event.lifecycleId)?.find(entry => entry.loop && entry.effectId === "f-raging-A");
+  if (!loop || !layers.length || event.partial || fadingOutLocalIds.has(loop.itemId)) return [];
+  const exit = rageClosing(hostAnimation()?.clipSeconds?.(loop.itemId), clockNow(), loop.playAt);
+  const film = layers.find(layer => layer.effectId === exit?.clip);
+  if (!film) return [];
+  if (!exit.timing) {
+    await deleteLocalItem(loop.itemId, event.sceneEpoch);
+    return [film];
+  }
+  // Only modify the local visual. Nothing is written to the character or the campaign.
+  let applied = false;
+  try {
+    await OBR.scene.local.updateItems([loop.itemId], ([item]) => {
+      const timing = item?.metadata?.[ANIMATION_META_KEY];
+      if (!timing?.loop || timing.startAt !== loop.playAt || !endedLifecycles.has(event.lifecycleId)) return;
+      Object.assign(timing, exit.timing);
+      applied = true;
+    });
+  } catch { return []; }
+  if (!applied || !isCurrentSceneEpoch(event.sceneEpoch)) return [];
+  fadingOutLocalIds.add(loop.itemId);
+  scheduleIndependent(() => deleteLocalItem(loop.itemId, event.sceneEpoch), exit.timing.wipe.duration);
+  return [{ ...film, additive: true }];
+}
+
 async function renderEvent(event) {
   if (!event || event.type !== EMBERS_MATCHED_VISUAL_EVENT_TYPE) return false;
   if (event.sceneEpoch != null && !isCurrentSceneEpoch(event.sceneEpoch)) return false;
   if (!markEvent(event.eventId)) return false;
   const lifecycleId = String(event.lifecycleId || "").trim();
   let layers = await visiblePartyLayers(event, Array.isArray(event.layers) ? event.layers : []);
-  if (event.spellId === wizard.gaze && event.mode === "start" && layers.some(layer => !layer.persistent)) {
+  if ((event.spellId === wizard.gaze || event.spellId === countercharm) && event.mode === "start" && layers.some(layer => !layer.persistent)) {
     // A new cast after a long rest may use the same pair of tokens.
     unlockRestoredLifecycle(lifecycleId);
   }
@@ -643,6 +722,7 @@ async function renderEvent(event) {
   }
   if (event.sceneEpoch != null && !isCurrentSceneEpoch(event.sceneEpoch)) return false;
   if (event.mode === "end") {
+    if (!event.partial) obscuredLifecycles.delete(lifecycleId);
     const locallyOwned = !!(lifecycleId && (
       activeLifecycleVisuals.has(lifecycleId) || startedLifecycles.has(lifecycleId)
     ));
@@ -660,6 +740,13 @@ async function renderEvent(event) {
     // A partial end may arrive while another beneficiary still awaits its loop.
     // renderLayer checks ended targets individually before and after addItems.
     if (!event.partial || !event.targetIds?.length) clearLifecycleTimers(lifecycleId);
+    if (event.spellId === "barbaro-ira") layers = await closeRage(event, layers);
+    if (directionFor(event.spellId)?.requiresLoop) {
+      // Disappearing midway through the entry or changing patrons cannot create a new gesture.
+      const live = activeLifecycleVisuals.get(lifecycleId) || [];
+      layers = layers.filter(l => live.some(entry => entry.loop && (!l.targetId || entry.targetId === l.targetId)
+        && entry.effectId === l.effectId.replace(/-(fine|consumo)-/, "-ciclo-")));
+    }
     // A fire goes out where this window shows it burning, and nowhere else: not for a save that was passed, nor for a flame
     // already thrown.
     if (burnsOut(event.spellId)) {
@@ -669,7 +756,8 @@ async function renderEvent(event) {
     }
     const clear = (defaultFadeMs = 0) => {
       // An Undo can restore the book before the end clip's crossfade timer fires.
-      if (event.spellId === wizard.mind && !endedLifecycles.has(lifecycleId)) return;
+      if ((event.spellId === wizard.mind || directionFor(event.spellId)?.endsUnder)
+        && !event.partial && !endedLifecycles.has(lifecycleId)) return;
       return clearLifecycleVisuals(
         lifecycleId,
         event.targetIds,
@@ -1072,6 +1160,7 @@ function unlockRestoredLifecycle(lifecycleId, targetIds = [], partial = false) {
 
 async function applyUndoVisualReconciliation(event) {
   if (!event || event.type !== EMBERS_MATCHED_VISUAL_UNDO_EVENT_TYPE) return false;
+  if (event.player && event.player !== await OBR.player.getId().catch(() => "")) return false;
   if (event.sceneEpoch != null && !isCurrentSceneEpoch(event.sceneEpoch)) return false;
   if (!markEvent(event.eventId)) return false;
   const removed = Array.isArray(event.removed) ? event.removed : [];
@@ -1099,7 +1188,7 @@ async function applyUndoVisualReconciliation(event) {
       // A still-playing outro must neither cover the restored loop nor count as its presence.
       const outros = await OBR.scene.local.getItems(item => {
         const data = item.metadata?.[LOCAL_META];
-        return data?.spellId === wizard.mind && data.lifecycleId === id && data.mode === "end";
+        return data?.lifecycleId === id && data.mode === "end";
       }).catch(() => []);
       for (const item of outros) await deleteLocalItem(item.id, event.sceneEpoch);
       unlockRestoredLifecycle(id, entry.targetIds, entry.partial === true);
@@ -1321,6 +1410,26 @@ async function buildSceneVisualEvent({
 }) {
   const normalizedCasterId = String(casterId || "").trim();
   const selected = normalizeIdList(targetIds);
+  const score = directionFor(spellId);
+  if (mode === "start" && (score?.appliedPill || score?.maneuver)) {
+    const restored = String(resolvedEventId).startsWith("rehydrate:");
+    if ((score.maneuver || spellId === lethargy) && !restored && !facts?.landed && !facts?.swing)
+      return { event: null, reason: "unconfirmed-strike" };
+    const records = await OBR.scene.items.getItems(score.selfOnly ? [normalizedCasterId] : selected).catch(() => []);
+    const applied = facts?.landed === false ? [] : records.filter(t => appliedClassPill(t.metadata?.[ID + "/meta"], spellId, resolvedLifecycleId, normalizedCasterId));
+    if (!applied.length && !facts?.swing) return { event: null, reason: "unconfirmed-feature" };
+    facts = { ...facts, applied: applied.map(t => t.id) };
+  }
+  if (mode === "start" && spellId === frenzy && facts?.wait > 0) {
+    const [barbarian] = await OBR.scene.items.getItems([normalizedCasterId]).catch(() => []);
+    facts = { ...facts, joined: frenzyJoined(barbarian?.metadata?.[ID + "/meta"], resolvedLifecycleId) };
+  }
+  if (directionFor(spellId)?.appliedFlight) {
+    const [token] = await OBR.scene.items.getItems([normalizedCasterId]).catch(() => []);
+    facts = flightFacts(spellId, resolvedLifecycleId, normalizedCasterId, token?.metadata?.[ID + "/meta"], mode === "end");
+    if (!facts && mode !== "end") return { event: null, reason: "unconfirmed-flight" };
+    facts ||= {};
+  }
   // A preview can contain bystanders. For directed spells only the resolved list counts.
   const normalizedTargetIds = directionFor(spellId)
     ? selected
@@ -1450,7 +1559,7 @@ async function emitVisual({
   const now = clockNow();
   const prepare = event.layers.some(l => l.flight || l.effectId === "u-reach-A" || l.effectId === "u-dart-A" || l.effectId === "v-glyph-seal-A" || l.over || l.asLoop || (mode === "start" && l.effectId.startsWith("e-") && !l.persistent) || (mode === "end" && burnsOut(spellId)) || (mode === "start" && !facts?.cue && l.effectId.startsWith("f-") && !l.delay && !l.persistent)) ? PREPARE_MS : 0;
   // The condition or second victim can have only delayed clips. Give them the same lead as the weapon.
-  const castAt = now === null ? null : now + (mode === "start" && spellId.startsWith("ladro-") ? PREPARE_MS : prepare);
+  const castAt = now === null ? null : now + (mode === "start" && (spellId.startsWith("ladro-") || directionFor(spellId)?.postContact) ? PREPARE_MS : prepare);
   if (castAt !== null) event.startAt = castAt;
   else if (event.layers.some((layer) => layer.slide)) event.carrier = await OBR.player.getId().catch(() => "");
   if (timings && castAt !== null) {
@@ -1471,8 +1580,10 @@ async function emitVisual({
     } else if (spellId.startsWith("mago-")) {
       if (!await sendWizardVisual(EMBERS_MATCHED_VISUAL_CHANNEL, event, directionFor(spellId)?.localChoice))
         return { sent: false, reason: "private" };
+    } else if (reservedVisual(directionFor(spellId), event)) {
+      await sendReservedVisual(EMBERS_MATCHED_VISUAL_CHANNEL, event);
     } else {
-      const destination = await broadcastDestinationForTokens([casterId, ...(Array.isArray(targetIds) ? targetIds : [])]);
+      const destination = await broadcastDestinationForTokens([casterId, ...(Array.isArray(targetIds) ? targetIds : []), ...visualAnchors(event)], publicToken);
       await OBR.broadcast.sendMessage(
         EMBERS_MATCHED_VISUAL_CHANNEL,
         event,
@@ -1617,6 +1728,8 @@ export async function emitMatchedVisualEndsFromMutation(
       ? mutation.plan.changes
       : [];
   if (!mutation.duplicate) {
+    const maple = primalVisual(mutation, history);
+    if (maple) void emitMatchedClassFeatureVisual({ ...maple, sceneEpoch }).catch(error => console.warn("[primal] visual", error));
     const strike = committedStrike(history, changes);
     if (strike) void emitMatchedSpellVisual({ ...strike, sceneEpoch }).catch(error => console.warn("[spell] smite", error));
     for (const reaction of reactionVisuals(mutation?.plan?.reactionRecords)) {
@@ -1626,6 +1739,10 @@ export async function emitMatchedVisualEndsFromMutation(
     const roller = history?.causality?.actor;
     showDamageReactions(emitMatchedClassFeatureVisual, history?.damageReactions, roller?.tokenId || roller?.id, mutation.commandId, sceneEpoch);
     for (const change of changes) {
+      for (const echo of changedEchoes(change)) {
+        void emitMatchedClassFeatureVisual({ ...echo, eventId: mutation.commandId + ":" + echo.lifecycleId, sceneEpoch })
+          .catch(error => console.warn("[countercharm] visual", error));
+      }
       if (change.wizardWard) {
         await showWizardWard(change, mutation.commandId, roller?.tokenId || roller?.id, sceneEpoch);
       }
@@ -1737,12 +1854,23 @@ export async function emitMatchedVisualEndsFromMutation(
       }
     }
 
+    // Distraction can expire in the condition tick before the source's state catches up.
+    for (const pill of listValue(change?.before?.conditions)) {
+      if (!pill.parentEffectId || pill.type !== "class-feature" || pill.active === false
+        || directionFor(pill.effectId)?.maneuver !== "distrae"
+        || listValue(change?.after?.conditions).some(c => c.id === pill.id && c.active !== false)) continue;
+      const lifecycleId = pill.parentEffectId;
+      addLifecycleEnd(ends, { lifecycleId, featureId: pill.effectId, casterId: pill.sourceId, targetIds: [itemId], partial: false });
+      if (distractionExpired(mutation.operations || mutation.plan?.operations, pill, itemId))
+        ends.get("feature:" + lifecycleId).exit = "expired";
+    }
+
     const beforeFeatures = stateInstances(change?.beforeMetadata?.[CLASS_FEATURE_STATE_FIELD], itemId);
     const afterFeatures = stateInstances(change?.afterMetadata?.[CLASS_FEATURE_STATE_FIELD], itemId);
     for (const feature of beforeFeatures) {
       const lifecycleId = String(feature?.instanceId || "").trim();
       const featureId = String(feature?.featureId || "").trim();
-      if (!lifecycleId || !featureId || directionFor(featureId)?.shapes) continue;
+      if (!lifecycleId || !featureId || featureId === primal || directionFor(featureId)?.shapes) continue;
       const afterFeature = afterFeatures.find((entry) => sameInstance(feature, entry));
       if (featureId === wizard.mind) {
         if (afterFeature || mutation.duplicate) continue;
@@ -1794,6 +1922,8 @@ export async function emitMatchedVisualEndsFromMutation(
     }
     const shape = entry.form === undefined ? null : wildShapeFacts(entry.featureId, entry.form, holder);
     const args = {
+      ...(entry.exit ? { facts: { exit: entry.exit } } : {}),
+      ...(entry.featureId === NIMBUS && !entry.partial ? { facts: { fullRemoval: true } } : {}),
       ...(shape ? { facts: { ...shape, ...await wildShapeShift(holder, wornCells(holder), OBR.scene.grid) } } : {}),
       casterId: entry.casterId,
       targetIds: [...entry.targetIds, ...copies],
@@ -1840,12 +1970,20 @@ export async function reconcileMatchedVisualsAfterUndo(
   };
   let sent = 0;
   try {
-    const destination = await broadcastDestinationForTokens(plan.tokenIds);
-    await OBR.broadcast.sendMessage(
-      EMBERS_MATCHED_VISUAL_CHANNEL,
-      event,
-      { destination },
-    );
+    const destination = await broadcastDestinationForTokens(plan.tokenIds, publicToken);
+    const scores = new Map();
+    for (const change of mutation.changes || mutation.plan?.changes || []) {
+      for (const side of ["before","after"]) {
+        const state = change[side];
+        for (const pill of [...listValue(state?.spells), ...Object.values(state?.concentrations || {})]) {
+          if (pill?.instanceId && pill.spellId) scores.set(pill.instanceId, directionFor(pill.spellId));
+        }
+        for (const use of stateInstances(change[side + "Metadata"]?.[CLASS_FEATURE_STATE_FIELD], change.id)) {
+          if (use?.instanceId && use.featureId) scores.set(use.instanceId, directionFor(use.featureId));
+        }
+      }
+    }
+    await sendVisualUndo(EMBERS_MATCHED_VISUAL_CHANNEL, event, scores, destination);
     sent = 1;
   } catch (error) {
     console.warn("[embers-matched] undo reconcile broadcast:", error?.message || error);
@@ -1885,10 +2023,13 @@ export async function rehydratePersistentVisuals() {
     ]);
     if (!isCurrentSceneEpoch(sceneEpoch)) return { rendered: 0, reason: "stale-scene-epoch" };
     const liveLocalItems = localItems.filter((item) => !fadingOutLocalIds.has(item?.id));
-    const shownLifecycles = new Set(liveLocalItems
-      .filter(item => item.metadata[LOCAL_META]?.mode !== "end")
-      .map((item) => String(item?.metadata?.[LOCAL_META]?.lifecycleId || "").trim())
-      .filter(Boolean));
+    const shownLifecycles = new Map();
+    for (const item of liveLocalItems) {
+      const data = item.metadata[LOCAL_META];
+      if (!data.lifecycleId || data.mode === "end") continue;
+      if (!shownLifecycles.has(data.lifecycleId)) shownLifecycles.set(data.lifecycleId, []);
+      shownLifecycles.get(data.lifecycleId).push(data);
+    }
     const lifecycles = activeMatchedVisualLifecycles(items, {
       isSpellVisual: isMatchedSpellVisualSpell,
       isFeatureVisual: isMatchedClassFeatureVisual,
@@ -1905,7 +2046,10 @@ export async function rehydratePersistentVisuals() {
       // The film of acid: the cast's own, if this window drew it.
       if (lifecycle.film && localItems.some((item) => item.metadata[LOCAL_META].spellId === lifecycle.spellId
         && lifecycle.targetIds.includes(item.metadata[LOCAL_META].targetId))) continue;
-      if (shownLifecycles.has(lifecycleId) || pendingLifecycleTimers.has(lifecycleId)
+      const shown = shownLifecycles.get(lifecycleId) || [];
+      const missingTarget = shown.length > 0 && lifecycle.targetIds.length > 1
+        && lifecycle.targetIds.some(id => !shown.some(row => row.targetId === id || row.attachmentId === id));
+      if ((shown.length && !missingTarget) || pendingLifecycleTimers.has(lifecycleId)
         || endedLifecycles.has(lifecycleId)) {
         if (shownLifecycles.has(lifecycleId)) pendingUndoRehydrations.delete(lifecycleId);
         continue;
@@ -1913,7 +2057,16 @@ export async function rehydratePersistentVisuals() {
       if (lifecycle.spellId === "fireball") continue;
       const single = singleKey(lifecycle.featureId, lifecycle.targetIds[0]);
       if (single && shownSingles.has(single)) continue;
-      const repeatable = single || lifecycle.featureId === STARRY || directionFor(lifecycle.featureId || lifecycle.spellId)?.yields;
+      const score = directionFor(lifecycle.featureId || lifecycle.spellId);
+      const repeatable = missingTarget || single || lifecycle.featureId === STARRY || score?.yields;
+      let facts = lifecycle.facts;
+      if (score?.phases.some(p => p.phase === "loop" && ["failed","affected"].includes(p.when))) {
+        const restored = items.filter(t => lifecycle.targetIds.includes(t.id) && (lifecycle.featureId
+          ? appliedClassPill(t.metadata?.[ID + "/meta"], lifecycle.featureId, lifecycleId, lifecycle.casterId)
+          : t.metadata?.[ID + "/spells"]?.some(s => s.spellId === lifecycle.spellId && s.instanceId === lifecycleId)
+        )).map(t => t.id);
+        facts = { ...facts, affected: restored, restored };
+      }
       const built = await buildSceneVisualEvent({
         spellId: lifecycle.featureId || lifecycle.spellId,
         casterId: lifecycle.casterId,
@@ -1921,7 +2074,7 @@ export async function rehydratePersistentVisuals() {
         zoneId: lifecycle.zoneId,
         placementChoice: lifecycle.placementChoice,
         preview: lifecycle.preview,
-        facts: lifecycle.featureId === STARRY ? { ...lifecycle.facts, renewed: true } : lifecycle.facts,
+        facts: lifecycle.featureId === STARRY ? { ...facts, renewed: true } : facts,
         // A single loop, or one that gives way to another clip (yields), may come back more than once.
         resolvedEventId: `rehydrate:${lifecycleId}:${sceneEpoch}${undoRehydrationSeq ? `:u${undoRehydrationSeq}` : ""}${repeatable ? `:${Date.now()}` : ""}`,
         resolvedLifecycleId: lifecycleId,
@@ -1931,7 +2084,7 @@ export async function rehydratePersistentVisuals() {
       if (!isCurrentSceneEpoch(sceneEpoch)) return { rendered, reason: "stale-scene-epoch" };
       const event = built.event;
       if (!event) continue;
-      event.layers = rehydrationLayers(event.layers, { hasPreview: !!lifecycle.preview });
+      event.layers = rehydrationLayers(event.layers, { hasPreview: !!lifecycle.preview, shown });
       if (!event.layers.length) continue;
       // AN-1: redrawn loops appear now; their phase is the host's clock.
       const redrawnAt = clockNow();
@@ -1958,6 +2111,23 @@ export async function rehydratePersistentVisuals() {
 // Only watch anchors that live outside the normal spell/concentration lifecycle.
 function pruneDetachedLayers(items) {
   if (!Array.isArray(items)) return;
+  // Recheck local authorisation when a token disappears during a clip. No outro
+  // and no fade at a concealed position. A later return can only restore a live loop.
+  for (const [id, video] of guardedVideos) {
+    if (publicAnchors(items, video.ids) && (!video.personal ||
+      (video.player && visualOwner(items.find(t => t.id === video.personal)) === video.player))) continue;
+    if (video.lifecycleId) {
+      if (obscuredLifecycles.size >= MAX_RENDERED_EVENTS) obscuredLifecycles.delete(obscuredLifecycles.keys().next().value);
+      obscuredLifecycles.set(video.lifecycleId, video.ids);
+    }
+    void deleteLocalItem(id, video.epoch);
+  }
+  for (const [id, ids] of obscuredLifecycles) {
+    if (!publicAnchors(items, ids)) continue;
+    obscuredLifecycles.delete(id);
+    undoRehydrationSeq += 1;
+    scheduleRehydration(80);
+  }
   for (const [lifecycleId, entries] of activeLifecycleVisuals) {
     for (const entry of entries) {
       // Changing constellation keeps the same instance, including on Undo.
@@ -1967,10 +2137,6 @@ function pruneDetachedLayers(items) {
           leave(entry);
           scheduleRehydration(0);
         }
-      }
-      if (entry.rogueAnchors && !knownToViewer(items, entry.rogueAnchors)) {
-        void deleteLocalItem(entry.itemId, entry.sceneEpoch);
-        continue;
       }
       if (entry.privateWizardAnchors && !privateWizardAnchorsVisible(items, entry.privateWizardAnchors)) {
         void deleteLocalItem(entry.itemId, entry.sceneEpoch);
@@ -2081,6 +2247,10 @@ export function mountEmbersMatchedVisualRenderer() {
         .catch((error) => console.warn("[embers-matched] undo reconcile:", error?.message || error));
       return;
     }
+    if (data.personalCue) {
+      void renderPersonalCue(data, localEpoch).catch(error => console.warn("[party] effetto privato:", error?.message || error));
+      return;
+    }
     if (data.privateCue) {
       void resolveRogueCue(data, localEpoch, buildSceneVisualEvent).then(renderEvent)
         .catch(error => console.warn("[ladro] effetto privato:", error?.message || error));
@@ -2092,9 +2262,23 @@ export function mountEmbersMatchedVisualRenderer() {
   });
   const track = movementObserver();
   let knownSceneItemIds = null;
+  let visibility = new Map(), visibilityEpoch = currentSceneEpoch();
   const stopAnchors = OBR.scene.items?.onChange?.((items, meta) => {
     pruneDetachedLayers(items);
     track(items);
+    // A cast entirely concealed at launch never sent this client an event. When its
+    // participants become visible again only their currently active loops may return.
+    if (Array.isArray(items)) {
+      const epoch = currentSceneEpoch();
+      if (epoch !== visibilityEpoch) { visibility.clear(); visibilityEpoch = epoch; }
+      const next = new Map(items.filter(t => t.layer === "CHARACTER")
+        .map(t => [t.id, publicToken(t) ? String(visualOwner(t) || "public") : ""]));
+      if ([...next].some(([id, owner]) => owner && visibility.has(id) && visibility.get(id) !== owner)) {
+        undoRehydrationSeq += 1;
+        scheduleRehydration(110);
+      }
+      visibility = next;
+    }
     if (meta?.origin === "undo" && Array.isArray(items)) {
       const added = Array.isArray(meta?.diff?.added)
         ? meta.diff.added

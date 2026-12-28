@@ -2,6 +2,7 @@ import OBR from "@owlbear-rodeo/sdk";
 import { hostAnimation, hostClock } from "#platform";
 import { currentSceneEpoch, isCurrentSceneEpoch } from "./sceneEpoch.js";
 import { impactBatch } from "./consoleImpactCore.js";
+import { publicToken } from "./visualAudience.js";
 
 // No HP, damage totals or caster in the message. Separate hidden targets even in a mixed group.
 // A console can close before the impact: only the background renderer owns the scheduled reactions.
@@ -13,7 +14,7 @@ async function send(ids, epoch, timings) {
   const items = await OBR.scene.items.getItems([...new Set(ids)]);
   if (!isCurrentSceneEpoch(epoch)) return;
   const now = clock();
-  const recipients = new Map(items.map(item => [item.id, item.visible === false ? "LOCAL" : "ALL"]));
+  const recipients = new Map(items.map(item => [item.id, publicToken(item) ? "ALL" : "LOCAL"]));
   const hits = impactBatch(ids, timings, now);
   await Promise.all(["ALL", "LOCAL"].map(destination => {
     const group = hits.filter(hit => recipients.get(hit.tokenId) === destination);

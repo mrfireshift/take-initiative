@@ -2,10 +2,11 @@ import OBR from "@owlbear-rodeo/sdk";
 import { hasCapability, sendTo } from "#platform";
 import { ID } from "./constants.js";
 import { rogue } from "./rogueScores.js";
+import { publicAnchors } from "./visualAudience.js";
 
 const meta = token => token?.metadata?.[ID + "/meta"];
 const owner = token => meta(token)?.assignedPlayer?.id || token?.createdUserId;
-export const knownToViewer = (items, ids) => ids.every(id => items.some(t => t.id === id && t.visible !== false));
+export const knownToViewer = publicAnchors;
 
 // Only the local GM gets the original event. The VTT can also address the owner.
 // On Owlbear send a cue without the victim, effect geometry, token image or roll.

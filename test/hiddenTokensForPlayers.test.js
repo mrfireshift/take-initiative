@@ -135,9 +135,11 @@ test("L16 (OP-02): le animazioni con un caster o un bersaglio nascosto restano s
   for (const ids of [["pc", "orc"], ["lurker"], ["pc", "lurker"], [], "orc", ["", null]]) destinations.push(await pick(ids));
   assert.deepEqual(destinations, ["ALL", "LOCAL", "LOCAL", "ALL", "ALL", "ALL"]);
   const failing = load({ scene: { items: { getItems: async () => { throw new Error("offline"); } } } });
-  assert.equal(await failing(["orc"]), "ALL");
+  assert.equal(await failing(["orc"]), "LOCAL");
+  assert.equal(await pick(["pc","missing"]), "LOCAL");
+  assert.equal(await pick(["pc","orc"], t => t.id !== "pc"), "LOCAL");
   assert.match(read("../src/embersMatchedVisualRenderer.js"),
-    /broadcastDestinationForTokens\(\[casterId, \.\.\.\(Array\.isArray\(targetIds\) \? targetIds : \[\]\)\]\);\n\s+await OBR\.broadcast\.sendMessage\(\n\s+EMBERS_MATCHED_VISUAL_CHANNEL,\n\s+event,\n\s+\{ destination \},/);
+    /broadcastDestinationForTokens\(\[casterId, .*visualAnchors\(event\)\], publicToken\);\s+await OBR\.broadcast\.sendMessage\(\s+EMBERS_MATCHED_VISUAL_CHANNEL,\s+event,\s+\{ destination \},/);
   assert.match(read("../src/fireballVisualRenderer.js"),
     /broadcastDestinationForTokens\(casterId\);\n\s+await OBR\.broadcast\.sendMessage\(\n\s+FIREBALL_VISUAL_CHANNEL,\n\s+visualEvent,\n\s+\{ destination \},/);
 });

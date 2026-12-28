@@ -60,6 +60,7 @@ export function rehearsal({ id, slot, actors, selected, dpi, mode = "start", opt
   const outcomes = Object.fromEntries(targetIds.map(t => [t, option === "saved" ? "passed" :
     option === "missed" ? "miss" : score.phases.some(p => p.when === "struck") ? "hit" : "failed"]));
   const facts = {
+    ...(score.confirmSpell ? { applied: option === "saved" || option === "missed" ? [] : targetIds } : {}),
     ...(id === "magic-missile" ? { darts: Object.fromEntries(targetIds.map((id, i) =>
       [id, { count: 1 + (i ? 0 : limit("magic-missile", slot) - targetIds.length) }])) } : {}),
     ...(score.encounter ? { hit: true, weaponHit: true, revived: targetIds, cleansed: score.encounter === "lesser" ? targetIds : [],

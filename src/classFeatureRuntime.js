@@ -1037,10 +1037,14 @@ export async function showClassFeatureVisual({ sourceId, featureId, element = ""
   if (element) facts = { ...facts, element };
   let casterId = sourceId;
   if (score.beast) {
-    // Whoever is not an enemy is the beast; the creatures are measured from it, not from the Ranger.
-    const picked = await OBR.scene.items.getItems(targetIds);
-    casterId = picked.find((entry) => String(entry.metadata?.[META_KEY]?.attitude || "").toLowerCase() !== "enemy")?.id;
-    targetIds = casterId ? await idsWithinMetersOf(casterId, targetIds.filter((id) => id !== casterId), score.beast) : [];
+    const [picked, scene, dpi, scale, { stormSelection }] = await Promise.all([
+      OBR.scene.items.getItems([sourceId, ...targetIds]), OBR.scene.getMetadata(),
+      OBR.scene.grid.getDpi(), OBR.scene.grid.getScale(), import("./classCatalogueFacts.js"),
+    ]);
+    const storm = stormSelection(picked, sourceId, initiativeTurnCreatureId(scene[STATE_KEY]),
+      dpi > 0 && scale?.parsed?.multiplier > 0 ? reactionDistanceFunction({dpi,scale,squares:true}) : null);
+    casterId = storm?.casterId;
+    targetIds = storm?.targetIds || [];
     if (!targetIds.length) throw new Error(`${score.hint} Entro ${score.beast} m dalla bestia.`);
   }
   const eventId = classFeatureStateOperationId("visual");

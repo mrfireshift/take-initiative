@@ -1453,6 +1453,8 @@ function hunterMulti(variant,range) {
 }
 test("R5e · Attacco Turbinante vincola distanza, azione e bersagli distinti, inclusi i mancati",async()=>{
   hunterMulti("attacco-turbinante","melee");
+  const visuals=[];
+  runtime=createPcAttackRuntime({api:sdk,emitVisual:async()=>({sent:false}),postDamage:async()=>[],emitFeature:async event=>visuals.push(event)});
   const spin=(id,extra={})=>attack({attackInstanceId:id,monkMode:"whirlwind",...extra});
   await spin("first",{outcome:"miss",componentAmounts:{}});
   await assert.rejects(spin("same"),/già/);
@@ -1461,6 +1463,7 @@ test("R5e · Attacco Turbinante vincola distanza, azione e bersagli distinti, in
   await assert.rejects(spin("far",{targetId:"imp"}),/1,5 m/);
   sceneItems[2].position.x=80;
   await spin("second",{targetId:"imp"});
+  assert.deepEqual(visuals.map(v=>[v.featureId,v.targetIds]),[["ranger-cacciatore-multiattacco-attacco-turbinante",["imp"]]]);
   assert.equal(meta("imp").hp,13);
   assert.equal(meta("ghoul").hp,30);
   await history.undoHistoryThrough((await history.getHistoryEntries()).at(-1).id,{sceneEpoch:currentSceneEpoch()});

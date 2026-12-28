@@ -20,7 +20,7 @@ const run = (k,facts = {},placementChoice = "",args = {}) => buildMatchedVisualE
 const names = layers => layers.map(l => l.effectId.split("-").slice(2,-1).join("-"));
 test("all approved clips are reachable, unique and local, previous scores keep their order", () => {
   assert.equal(encounterScores.length,24);
-  assert.equal(new Set(spellDirections.map(s=>s.id)).size,149);
+  assert.equal(new Set(spellDirections.map(s=>s.id)).size,spellDirections.length);
   assert.equal(spellDirections[53].id,"tasha-fortezza-della-mente");
   assert.ok(!matchedVisualAssetUrls().some(s => /HuntersMark|Moonbeam|SpiritualWeapon|Darkness_01_Black/.test(s)));
   for (const s of encounterScores) {

@@ -141,13 +141,13 @@ const turnOf = (order, round = 1) => { scene.metadata = { ...scene.metadata, [`$
 test("every Fighter feature has its approved clips in the catalog", async () => {
   const { CLASS_FEATURE_BY_ID, getClassFeatureDefinition } = await import("../src/classFeatureCatalog.js");
   const scores = featureDirections.filter((score) => /^(?:guerriero|talento-adepto-marziale)-/.test(score.id));
-  assert.equal(scores.length, 44);
+  assert.equal(scores.length, 46);
   const used = new Set();
   for (const score of scores) {
     assert.ok(CLASS_FEATURE_BY_ID.has(score.on || score.id) || getClassFeatureDefinition(score.id), score.id);
     for (const { clip } of score.phases) { used.add(clip); assert.ok(existsSync(new URL(`../public/vfx/${clip}.webm`, import.meta.url)), clip); }
   }
-  assert.equal(used.size, 61);
+  assert.equal(used.size, 68);
   const phaseIds = featureDirections.flatMap((score) => score.phases.map((phase) => phase.id));
   assert.equal(new Set(phaseIds).size, phaseIds.length);
 });
@@ -234,7 +234,11 @@ test("the runes: they light on the knight, then reach the creature", () => {
   const lit = (clip) => [clip, "caster", 0, false];
   assert.deepEqual(cast(build(rune("del-fuoco"), undefined, saved("failed"))), [lit("f-rune-fire-A"), ["f-shackles-A", "s2", 14, false], ["f-shackles-held-A", "s2", 48, true]]);
   assert.deepEqual(cast(build(rune("del-fuoco"), undefined, saved("passed"))), [lit("f-rune-fire-A")]);
-  assert.deepEqual(cast(build(rune("della-pietra"))), [lit("f-rune-stone-A"), ["f-stone-dream-A", "s2", 16, false], ["f-stone-dream-held-A", "s2", 50, true]]);
+  assert.deepEqual(cast(build(rune("della-pietra"), undefined, {affected:["s2"]})), [lit("f-rune-stone-A"), ["f-stone-dream-A", "s2", 16, false], ["f-stone-dream-held-A", "s2", 50, true]]);
+  assert.deepEqual(cast(build(rune("della-pietra"))), [lit("f-rune-stone-A")]);
+  assert.deepEqual(cast(build(rune("del-fuoco"))), [lit("f-rune-fire-A")]);
+  assert.deepEqual(clips(build(arrow("ammaliante"))), ["f-arrow-leaves-A", "f-arrow-flies-A"]);
+  assert.deepEqual(clips(build(MASTER+"-attacco-minaccioso")), ["f-maneuver-A"]);
   const score = { ordered: 3 }, [foe, struck, next] = [at("foe", 375), at("struck", 75, 375), at("next", 675)];
   assert.deepEqual([orderedFacts(score, "hero", ["foe", "struck", "next"]), orderedFacts(score, "hero", ["foe", "next"]), orderedFacts(score, "hero", ["foe"])],
     [{ before: "foe", from: "struck" }, { before: "foe", from: "hero" }, {}]);
@@ -424,6 +428,29 @@ test("R01 · Tecnica Superiore usa il dado proprio e conserva bersagli ed esiti 
     await until(()=>events.length===1);
     assert.deepEqual([events[0].targetIds,clips(events[0])],[["ally"],["f-rallying-A"]]);
   } finally { edit("master",meta=>Object.assign(meta,original)); }
+});
+
+test("Goading and Distracting Attack follow the console's applied effect, for either fighting style", async () => {
+  const { strike, shown } = attackWith();
+  const old = structuredClone(item("master").metadata[META_KEY]);
+  try {
+    for (const prefix of [MASTER, "tecnica-superiore"]) {
+      for (const [slug, saveOutcome] of [["attacco-adescante","passed"],["attacco-adescante","failed"],["colpo-distraente",""]]) {
+        const id = prefix + "-" + slug;
+        edit("master",meta => {
+          meta.initiativeCard.enabledClassFeatureIds = [prefix === MASTER ? MASTER : "guerriero-stile-di-combattimento-superior-technique", id];
+          meta.initiativeCard.abilityModifiers.cha = 2;
+        });
+        const move = { id, amount: 5, type: "slashing", ...(saveOutcome ? { saveOutcome } : {}) };
+        const sent = await strike("master","sword","hit",[move]);
+        const landed = saveOutcome !== "passed";
+        assert.deepEqual(sent,[[id,["ogre"],{ swing:true, landed },["ogre"]]],id);
+        const pill = item("ogre").metadata[META_KEY].conditions.instances.find(c => c.effectId === id);
+        assert.equal(!!pill, landed, id);
+        if (pill) assert.equal(pill.parentEffectId,shown[0].lifecycleId);
+      }
+    }
+  } finally { edit("master",meta => Object.assign(meta,old)); }
 });
 
 test("from the console: the save's outcome, the second creature, the burst, the arrows with no attack roll", async () => {

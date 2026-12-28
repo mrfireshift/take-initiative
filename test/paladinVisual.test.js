@@ -153,7 +153,7 @@ test("every Paladin feature has its approved clips in the catalog", async () => 
     assert.ok(CLASS_FEATURE_BY_ID.has(featureId), featureId);
     for (const { clip } of phases) { used.add(clip); assert.ok(existsSync(new URL(`../public/vfx/${clip}.webm`, import.meta.url)), clip); }
   }
-  assert.equal(used.size, 42);
+  assert.equal(used.size, 43);
   // Without clips by choice: the passive auras, whose circle is enough, what the Paladin senses in private, and the die every blow has.
   assert.deepEqual(scores.filter((score) => /aura-di|percezione|migliorata/.test(score.id)), []);
 });
@@ -193,7 +193,7 @@ test("the other Paladin features on the approved timing, on the right creature",
   assert.deepEqual(plan(build(UNDYING, [])), [["f-undying-A", "caster", 0, false]]);
   const cloud = build(NIMBUS, self);
   assert.deepEqual([plan(cloud), cloud.layers[0].radius], [[["f-nimbus-A", "caster", 0, false]], 900], "nine metres");
-  assert.deepEqual(plan(build(NIMBUS, undefined, { cue: "turn" })), [["f-nimbus-strike-A", "target", 0, false]]);
+  assert.equal(build(NIMBUS, undefined, { cue: "turn" }), null);
 });
 
 test("the shield stands on the creature defended, towards the attacker; the wound goes from the ally to the Paladin", () => {
@@ -227,7 +227,7 @@ test("from the sheet: each feature starts and ends with its clips", async () => 
     assert.deepEqual([events[0].mode, events[0].lifecycleId, events[0].targetIds, clips(events[0])[0]], ["start", instance.instanceId, targetIds, first], featureId);
     await deactivateClassFeature(sourceId, instance.instanceId);
     await until(() => events.length === 2, featureId);
-    assert.deepEqual([events[1].mode, events[1].lifecycleId, clips(events[1])], ["end", instance.instanceId, []], featureId);
+    assert.deepEqual([events[1].mode, events[1].lifecycleId, clips(events[1])], ["end", instance.instanceId, featureId === NIMBUS ? ["f-nube-fine-A"] : []], featureId);
   }
   events.length = 0; rested("devotion");
   const before=scene.metadata[`${ID}/state`];
@@ -426,10 +426,11 @@ test("Glorious Defense: nothing at «Usa», the shield when the attack is regist
   assert.equal(reactionMissVisual({ featureId: REBUKE, reactorId: "redemption" }), null);
 });
 
-test("Holy Nimbus strikes each enemy with the reminder of its turn", async () => {
+test("Holy Nimbus never strikes from a reminder alone", async () => {
   const { nimbusVisuals } = await import("../src/partySecondary.js");
   const notice = { activationId: "n1", spellId: NIMBUS, casterId: "devotion", timing: "turn-start", targets: [{ id: "ogre" }] };
-  assert.deepEqual(nimbusVisuals([notice]), [{ featureId: NIMBUS, casterId: "devotion", targetIds: ["ogre"], eventId: "n1:turn", lifecycleId: "n1:turn", facts: { cue: "turn" }, persistent: false }]);
+  assert.deepEqual(nimbusVisuals([notice]), []);
+  assert.deepEqual(nimbusVisuals([notice],{ n1:["ogre"] }), [{ featureId: NIMBUS, casterId: "devotion", targetIds: ["ogre"], eventId: "n1:turn", lifecycleId: "n1:turn", facts: { cue: "turn", damaged:["ogre"] }, persistent: false }]);
   assert.deepEqual(nimbusVisuals([{ ...notice, spellId: WINGS }, { ...notice, timing: "enter" }]), []);
   assert.deepEqual(nimbusVisuals(undefined), []);
 });

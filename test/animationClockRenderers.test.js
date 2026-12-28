@@ -291,7 +291,8 @@ test("AN-1: a matched spell's layers say when they play, on the cast's instant p
   mountEmbersMatchedVisualRenderer();
   const before = Date.now();
   // Hold Person starts on frame 2, the loop on frame 18.
-  await emitMatchedSpellVisual({ spellId: "hold-person", casterId: "caster-1", targetIds: ["target-1"], sceneEpoch: currentSceneEpoch() });
+  await emitMatchedSpellVisual({ spellId: "hold-person", casterId: "caster-1", targetIds: ["target-1"],
+    facts: { outcomes: { "target-1": "failed" } }, sceneEpoch: currentSceneEpoch() });
   await sleep(150);
   const first = localState.items.map(timingOf).filter(Boolean);
   assert.ok(first.length >= 2, `items with a timing at once: ${JSON.stringify(localState.items.map((it) => it.metadata))}`);

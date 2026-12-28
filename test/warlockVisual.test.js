@@ -146,14 +146,14 @@ const side = (layer) => [layer.effect.variants[0].width, layer.effect.variants[0
 test("every Warlock feature with approved clips has them in the catalog and on disk", async () => {
   const { CLASS_FEATURE_BY_ID } = await import("../src/classFeatureCatalog.js");
   const scores = featureDirections.filter((score) => score.id.startsWith("warlock-"));
-  assert.equal(scores.length, 22);
+  assert.equal(scores.length, 25);
   const used = new Set();
   for (const { id: featureId, phases } of scores) {
     assert.ok(CLASS_FEATURE_BY_ID.has(featureId), featureId);
     for (const { clip } of phases) { used.add(clip); assert.ok(existsSync(new URL(`../public/vfx/${clip}.webm`, import.meta.url)), clip); }
   }
-  // 43 of the Warlock's own; the crosses and the fey clips are the app's.
-  assert.equal([...used].filter((clip) => !["p-recover-H", "f-sunstruck-A", "f-fey-charm-A", "f-fey-charmed-A"].includes(clip)).length, 43);
+  // The Warlock's own, including the three phases of Cloak of Flies.
+  assert.equal([...used].filter((clip) => !["p-recover-H", "f-sunstruck-A", "f-fey-charm-A", "f-fey-charmed-A"].includes(clip)).length, 61);
   assert.deepEqual(scores.filter((score) => /eclissi|piume|spirale/.test(score.id)), [], "the curses not chosen, and what waits for the tentacle's blows");
 });
 

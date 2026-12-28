@@ -2,6 +2,7 @@
 // Extracts what Undo removed (cast undone -> clean removal, no end/outro clip) and what Undo
 // restored (end/removal/concentration break undone -> unlock and rehydrate persistent loops).
 import { cubeStay, spiritStay } from "./druidOptions.js";
+import { changedEchoes } from "./classCatalogueFacts.js";
 import { ID } from "./constants.js";
 import { CLASS_FEATURE_STATE_FIELD } from "./classFeatureCore.js";
 import { heldSpells } from "./elementScores.js";
@@ -297,6 +298,11 @@ export function extractUndoVisualReconciliation(mutation, {
       if (from?.instanceId===to?.instanceId) continue;
       if (from) addEntry(removed,{lifecycleId:from.instanceId,casterId:itemId,partial:false});
       if (to) addEntry(restored,{lifecycleId:to.instanceId,casterId:itemId,partial:false});
+    }
+    for (const echo of changedEchoes(change)) {
+      if (!isFeatureVisual(echo.featureId)) continue;
+      tokenIds.add(echo.casterId);
+      addEntry(echo.mode === "end" ? removed : restored, { ...echo, partial: false });
     }
     const beforeShapes = wildShapePills(change?.before?.conditions);
     const afterShapes = wildShapePills(change?.after?.conditions);

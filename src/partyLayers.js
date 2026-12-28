@@ -6,6 +6,8 @@ import { encounterLayers } from "./encounterLayers.js";
 import { wizardLayers } from "./wizardMotion.js";
 import { whirlDelay } from "./featureScores.js";
 import { elementLayers } from "./elementLayers.js";
+import { giftEntry } from "./classCatalogueFacts.js";
+import { frenzy, vigilant } from "./classCatalogueScores.js";
 export const secondaryCues = new Set(["parry", "kindle", "eat", "spend", "reveal", "pulse", "miss", "move", "flare", "roll", "avert", "clean", "deaf", "stifle", "thorn", "truce", "dispel", "fire", "shock", "ice", "acid", "peal", "stored", "hit", "darkHit", "turn", "damage", "restrain", "release", "consumed", "gift", "mend", "burn", "spores"]);
 const polar = (a, b) => Math.atan2(b.y - a.y, b.x - a.x);
 const point = (p, angle, length) => ({ x: p.x + length * Math.cos(angle), y: p.y + length * Math.sin(angle) });
@@ -54,11 +56,11 @@ function accepts(when, facts, id, choice) {
     case "arrived": return !facts.blocked;
     case "healed": return facts.healed?.includes(id) === true;
     case "reduced": return facts.reduced?.includes(id) === true;
-    case "affected": return facts.affected ? facts.affected.includes(id) : !["immune", "passed", "miss"].includes(result);
+    case "affected": return facts.affected?.includes(id) === true;
     case "struck": return ["hit", "critical"].includes(result);
     case "slip": return result === "failed";
     case "passed": return result === "passed";
-    case "failed": return result ? result === "failed" : !facts.affected || facts.affected.includes(id);
+    case "failed": return result ? result === "failed" : facts.restored?.includes(id) === true;
     default: return true;
   }
 }
@@ -67,6 +69,10 @@ export function partyLayers({ score, effects, mode, source, diameter, casterId, 
   preview, placement, choice, facts, zoneId }) {
   if (score.encounter) return encounterLayers({ score, effects, mode, source, diameter, casterId, targets, dpi, gridScale, placement, choice, facts, zoneId });
   if (score.elemental) return elementLayers({ score, effects, mode, source, diameter, casterId, targets, dpi, gridScale, preview, placement, choice, facts, zoneId });
+  if (score.appliedFlight && !facts.flight) return [];
+  if (score.confirmedPlace && !valid(preview?.destination)) return [];
+  if (score.id === frenzy && (!facts.joined || !(facts.wait > 0))) return [];
+  if (score.appliedPill && mode === "start" && !facts.applied?.length) return [];
   const travel = facts.travel && score.phases.some(p => p.travelBurn);
   if (!travel && (score.id === "shatter" || (score.place && score.place !== "stay")) && !valid(placement) && !(facts.element === "swap" && targets[0]?.center)) return [];
   const scale = Number(gridScale?.multiplier);
@@ -123,6 +129,8 @@ export function partyLayers({ score, effects, mode, source, diameter, casterId, 
   for (const p of score.phases) {
     if ((mode === "end") !== (p.phase === "end")) continue;
     if (travel && !p.travelBurn) continue;
+    if (p.exit && p.exit !== facts.exit) continue;
+    if (score.maneuver && p.anchor === "c" && !facts.swing) continue;
     if (p.grown !== undefined && p.grown !== grown) continue;
     if (p.ward && (p.ward === "self") !== (facts.fallen === casterId)) continue;
     const effect = effects[p.id];
@@ -147,8 +155,10 @@ export function partyLayers({ score, effects, mode, source, diameter, casterId, 
     const persistent = p.phase === "loop";
     // Used again on the same creature: the loop alone.
     if (facts.renewed && !persistent) continue;
-    const delay = facts.renewed ? 0 : Math.max(0, opens + (facts.wait || 0) - (facts.strike && !facts.first ? 21 : 0)) * 1000 / 30;
+    const contact = mode === "start" ? score.postContact || 0 : 0;
+    const delay = facts.renewed ? 0 : Math.max(0, opens + contact + (facts.wait || 0) - (facts.strike && !facts.first ? 21 : 0)) * 1000 / 30;
     const common = { effectId: p.id, effect, delay, persistent, layer: p.layer || "ATTACHMENT", scale: 1,
+      ...(p.follows && persistent ? { offsetMs: p.frames * 1000 / 30 } : {}),
       ...(p.fadeOut ? { fadeOutMs: p.fadeOut * 1000 / 30 } : {}),
       ...(p.z ? { z: p.z } : {}),
       ...(p.stop ? { duration: p.stop * 1000 / 30, cut: true } : {}),
@@ -211,7 +221,10 @@ export function partyLayers({ score, effects, mode, source, diameter, casterId, 
         : p.who === "to" && facts.both ? targets : chosen(p);
       people.forEach((token, index) => {
         if (!token.id || !accepts(p.when, facts, anchor === "others" ? targets[0]?.id : token.id, choice)) return;
-        if ((travel || score.confirmedDamage) && !facts.damaged?.includes(token.id)) return;
+        if ((score.appliedPill || score.maneuver) && mode === "start" && !facts.applied?.includes(token.id)) return;
+        if ((travel || score.confirmedDamage || p.confirmedDamage) && !facts.damaged?.includes(token.id)) return;
+        const gift = score.id === vigilant ? giftEntry(source, token, casterId, cell) : "";
+        if (p.gift && p.gift !== gift) return;
         if (score.id === "vicious-mockery" && facts.outcomes?.[token.id] !== "failed") return;
         if (p.fallen !== undefined && p.fallen !== (token.id === facts.fallen)) return;
         // Whoever is in the dark is struck once the light has uncovered it, never before.
@@ -223,7 +236,8 @@ export function partyLayers({ score, effects, mode, source, diameter, casterId, 
           : p.aim === "before" ? [before?.center || source, token.center] : p.aim === "line" ? [source, lineOf(p.shot.line)?.end]
           : p.who === "from" ? [token.center, onward[0]?.center] : [p.who === "to" && from ? from.center : source, token.center];
         circle(token.center, (token.diameter || dpi) / 2, "target", token.id, {
-          delay: delay + (index * (p.stagger || 0) + reached + shotTo(p, token) + (p.sweep && valid(source) && valid(token.center) ? whirlDelay(polar(source, token.center)) : 0)) * 1000 / 30,
+          delay: score.id === vigilant && persistent && !gift ? 0
+            : delay + (index * (p.stagger || 0) + reached + shotTo(p, token) + (p.sweep && valid(source) && valid(token.center) ? whirlDelay(polar(source, token.center)) : 0)) * 1000 / 30,
           ...(anchor === "double" ? { privateCaster: true } : {}),
           ...(p.aim && valid(start) && valid(end) ? posed(p.aim, start, end) : {}),
           ...(p.mirror === "alternate" && index % 2 ? { mirror: true } : {}),
@@ -244,6 +258,14 @@ export function partyLayers({ score, effects, mode, source, diameter, casterId, 
       circle({ x: ward.center.x + Math.round(Math.cos(side)) * gap, y: ward.center.y + Math.round(Math.sin(side)) * gap },
         diameter / 2, "", "", strikePose(source, ward.center));
     } else if (anchor === "c") {
+      if (score.faceLeft) {
+        circle(source, diameter / 2, "caster", "", { mirror: true });
+        continue;
+      }
+      if (p.fixed) {
+        circle(source, cell / 2, "caster", "", { ownScale: true });
+        continue;
+      }
       // aim: the clip answers a creature, and turns to it; home: it comes from that creature. place: it stays where the caster was.
       if (p.shape) {
         // Wild Shape: as wide as the wider of the two bodies. A larger one stays where the token is about to stand (shift).
@@ -262,7 +284,8 @@ export function partyLayers({ score, effects, mode, source, diameter, casterId, 
     } else if (/^a\d/.test(anchor)) {
       const cells = Number(anchor.slice(1));
       const radius = cells * cell + (cells === 1 ? diameter / 2 : 0);
-      circle(source, radius, "caster", "", { radiusCells: cells * 2 });
+      if (p.ground && (!facts.fullRemoval || !valid(source) || !(scale > 0))) continue;
+      circle(source, radius, p.ground ? "" : "caster", "", { radiusCells: cells * 2 });
     } else if (/^z\d/.test(anchor)) {
       if (["entangle", "grease", "fog-cloud"].includes(score.id) && !valid(placement)) continue;
       const cells = Number(anchor.slice(1));

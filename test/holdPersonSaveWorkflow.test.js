@@ -680,6 +680,7 @@ test("V8: Visual Event & Cleanup Contract per Hold Person", () => {
   const startEvent = buildMatchedVisualEvent({
     spellId: "hold-person",
     eventId: "event-1",
+    facts: { outcomes: { "target-a": "failed", "target-b": "failed" } },
     lifecycleId: "lifecycle-1",
     casterId: "caster-1",
     caster: { id: "caster-1", center: { x: 100, y: 100 }, diameter: 200 },

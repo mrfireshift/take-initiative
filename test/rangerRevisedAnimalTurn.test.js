@@ -29,13 +29,13 @@ const {reactionCandidates}=await import("../src/reactionCandidatesCore.js");
 const {planReactionFeatureSpend}=await import("../src/reactionFeatureRuntime.js");
 const {hasReactionUsed}=await import("../src/reactionTrackerCore.js");
 const state={round:1,current:0,order:["r","b","t","u"]};
-async function setup(level,current=0){
+async function setup(level,current=0,emitFeature){
   await scene(level);
   sdk.scene.grid={getDpi:async()=>100,getScale:async()=>({parsed:{multiplier:5,unit:"ft"}})};
   for (const id of state.order) {meta(id).inInitiative=true;item(id).position={x:["r","b"].includes(id)?0:100,y:0};}
   await sdk.scene.setMetadata({[ID+"/state"]:{...state,current}});
   await bond();
-  const api=createPcAttackRuntime({api:sdk,postDamage:async()=>[],emitVisual:async()=>({sent:true})});
+  const api=createPcAttackRuntime({api:sdk,postDamage:async()=>[],emitVisual:async()=>({sent:true}),emitFeature});
   return async(monkMode,targetId="t")=>{
     const p=await api.getPcAttackPresentation("b","bite");
     return api.executePcAttack({sourceId:"b",actionId:"bite",targetId,sceneIdentity:p.sceneIdentity,expectedAction:p.action,
@@ -54,9 +54,11 @@ test("RR8 · Attacco Coordinato richiede un’azione del padrone e spende solo l
   assert.ok(!hasReactionUsed(meta("b").conditions));
 });
 test("RR8 · Tempesta su bersagli distinti, portata e tiri indipendenti",async()=>{
-  const attack=await setup(11,1);
+  const visuals=[];
+  const attack=await setup(11,1,async event=>visuals.push(event));
   await attack("ua-storm");
   await assert.rejects(attack("ua-storm"),/già attaccato/);
+  assert.deepEqual(visuals.map(v=>[v.casterId,v.featureId,v.targetIds]),[["b",UA_BEAST+"-tempesta-di-artigli-e-zanne",["t"]]]);
   item("u").position.x=500;
   await assert.rejects(attack("ua-storm","u"),/portata/);
   item("u").position.x=100;

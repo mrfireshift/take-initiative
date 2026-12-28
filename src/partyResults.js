@@ -14,6 +14,7 @@ const instantRecipients = new Set([
 ]);
 
 export function areaVisualTargets(spellId, resolved, selected, cleanse) {
+  if (spellId === "phb2014-raggio-di-infermita") return selected;
   if (spellId === "dispel-magic") return selected.filter(id => cleanse?.subjectIds?.includes(id));
   const score = directionFor(spellId);
   if (score?.elemental) {
@@ -28,7 +29,7 @@ export function areaVisualTargets(spellId, resolved, selected, cleanse) {
 
 // The fires whose slot says how many clips: Melf's embers, Scorching Ray's rays.
 const slotCounts = (spellId) => ["xanathar-minuscole-meteore-di-melf", "scorching-ray"].includes(spellId);
-export function areaVisualFacts(plan) {
+export function areaVisualFacts(plan, mutation) {
   const entries = plan.entries || [];
   const outcomes = { ...plan.command?.outcomes?.byTarget, ...plan.visualOutcomes };
   // An attack resolved on one creature: its outcome, or the choice that stands for it.
@@ -48,7 +49,12 @@ export function areaVisualFacts(plan) {
     item.id, { count: change.magicMissile.darts, shielded: change.magicMissile.shielded === true },
   ]));
   const slotLevel = plan.command?.spell?.slotLevel;
-  return { outcomes, healed, reduced, damaged, affected: [...affected], ...(slotLevel && slotCounts(plan.spell?.id) ? { slotLevel } : {}), ...(Object.keys(darts).length ? { darts } : {}) };
+  // A failed save, damage or selection alone does not establish a lasting state.
+  const applied = directionFor(plan.spell?.id)?.confirmSpell && (mutation?.changes || []).filter(change =>
+    change.after?.spells?.some(s => s.instanceId && s.instanceId === plan.spellInstanceId && s.spellId === plan.spell.id)
+  ).map(change => change.id);
+  return { outcomes, healed, reduced, damaged, affected: [...affected], ...(applied ? { applied } : {}),
+    ...(slotLevel && slotCounts(plan.spell?.id) ? { slotLevel } : {}), ...(Object.keys(darts).length ? { darts } : {}) };
 }
 
 // Cutting Words, spent within the command of the damage it lowers: once for each Bard, on the creature that rolled.

@@ -27,8 +27,8 @@ const sampleGeometry = {
 
 test("il mapping delle regie e dei trucchetti rimane univoco", () => {
   // The ice, lightning, acid and thunder spells add fourteen that had no animation, the fire spells sixteen.
-  assert.equal(EMBERS_MATCHED_SPELL_IDS.length, 175);
-  assert.equal(new Set(EMBERS_MATCHED_SPELL_IDS).size, 175);
+  assert.equal(EMBERS_MATCHED_SPELL_IDS.length, 176);
+  assert.equal(new Set(EMBERS_MATCHED_SPELL_IDS).size, EMBERS_MATCHED_SPELL_IDS.length);
   for (const spellId of EMBERS_MATCHED_SPELL_IDS) {
     assert.ok(getMatchedSpellVisualDefinition(spellId), spellId);
   }
@@ -75,6 +75,7 @@ test("tutte le entry non-Fireball producono almeno un layer WebM con geometria v
       ...sampleGeometry,
       ...(spellId === "xanathar-passo-del-tuono" ? { preview: { ...sampleGeometry.preview, origin: { x: 100, y: 100 }, destination: { x: 700, y: 100 } } } : {}),
       facts: {
+        "phb2014-raggio-di-infermita": { outcomes: { "target-1": "passed" } },
         "magic-missile": { darts: { "target-1": { count: 3 } } },
         light: { cue: "kindle" },
         "cure-wounds": { healed: ["target-1"] },
@@ -83,7 +84,7 @@ test("tutte le entry non-Fireball producono almeno un layer WebM con geometria v
         "lesser-restoration": { cleansed: ["target-1"] }, "xanathar-colpo-dello-zefiro": { cue: "move" },
         "wall-of-ice": { panels: [{ id: "panel-1", index: 1, start: { x: 0, y: 0 }, end: { x: 300, y: 0 } }] }, "storm-of-vengeance": { cue: "hail" },
         "xanathar-controllare-fiamme": { cue: "swell" },
-      }[spellId],
+      }[spellId] || { outcomes: { "target-1": "failed" }, affected: ["target-1"] },
     });
     assert.ok(event, spellId);
     assert.equal(event.type, "embers-matched");
@@ -282,6 +283,7 @@ test("Blocca persone segue il token e chiude il lifecycle senza outro Embers ded
   const start = buildMatchedVisualEvent({
     spellId: "hold-person",
     eventId: "hold-person-start",
+    facts: { outcomes: { "target-1": "failed" } },
     lifecycleId: "hold-person-instance",
     casterId: "caster-1",
     caster: { id: "caster-1", center: { x: 100, y: 100 }, diameter: 200 },
@@ -329,6 +331,7 @@ test("Blocca mostri riusa in modo identico il visual lifecycle di Blocca persone
   const event = buildMatchedVisualEvent({
     spellId: "hold-monster",
     eventId: "hold-monster-start",
+    facts: { outcomes: { "target-1": "failed" } },
     lifecycleId: "hold-monster-instance",
     casterId: "caster-1",
     caster: { id: "caster-1", center: { x: 100, y: 100 }, diameter: 200 },
@@ -592,6 +595,7 @@ test("Esilio apre il portale una volta e inverte la sequenza al rientro", () => 
   const start = buildMatchedVisualEvent({
     spellId: "banishment",
     eventId: "banishment-start",
+    facts: { outcomes: { "target-1": "failed" } },
     lifecycleId: "banishment-instance",
     casterId: "caster-1",
     caster: { x: 100, y: 100, diameter: 200 },
@@ -658,7 +662,8 @@ test("Ispirazione Bardica Ã¨ registrata come capacitÃ , non come spell", () 
     "bardo-collegio-dell-incanto-manto-di-ispirazione", "bardo-collegio-dei-sussurri-parole-di-terrore",
     "bardo-collegio-dei-sussurri-conoscenze-dell-ombra", "bardo-collegio-della-creazione-compimento-della-creazione",
     "tecnica-superiore-attacco-minaccioso", "tecnica-superiore-attacco-con-spinta", "tecnica-superiore-attacco-disarmante",
-    "tecnica-superiore-attacco-con-spazzata", "tecnica-superiore-incoraggiamento", "tecnica-superiore-parata"]);
+    "tecnica-superiore-attacco-con-spazzata", "tecnica-superiore-incoraggiamento", "tecnica-superiore-parata", "bardo-controfascino",
+    "tecnica-superiore-attacco-adescante", "tecnica-superiore-colpo-distraente"]);
   assert.equal(isMatchedClassFeatureVisual("bardo-ispirazione-bardica"), true);
   assert.equal(EMBERS_MATCHED_VISUAL_CHANNEL, "com.thebigpicture.initiative/embers-matched-visual");
 });
@@ -694,6 +699,7 @@ const cantripGeometry = {
   sceneDpi: 150,
 };
 const cantripEvent = (spellId, targetIds = ["target-1"]) => buildMatchedVisualEvent({ spellId, eventId: `${spellId}-cast`,
+  facts: spellId === "xanathar-parola-radiosa" ? { outcomes: Object.fromEntries(targetIds.map(id => [id, "failed"])) } : {},
   lifecycleId: `${spellId}-cast:spell`, ...cantripGeometry, targets: cantripGeometry.targets.filter((entry) => targetIds.includes(entry.id)), targetIds });
 
 test("i trucchetti della console usano il catalogo locale o JB2A con la variante per la distanza", () => {

@@ -134,13 +134,16 @@ export function sanctuaryVisual(notice, plan) {
   return { featureId, casterId, targetIds: [plan.targetId], eventId, lifecycleId: eventId, facts: { cue: "gift" }, persistent: false };
 }
 
-// Holy Nimbus: the reminder of its damage, as an enemy starts its turn in the light.
-export function nimbusVisuals(notices) {
+// A start-of-turn notice is informational. A response requires the recipients
+// of the radiant damage of that exact activation, never all creatures in the light.
+export function nimbusVisuals(notices, damageByActivation = {}) {
   return (Array.isArray(notices) ? notices : []).flatMap((notice) => {
     if (notice?.spellId !== "paladino-giuramento-di-devozione-nube-sacra" || notice.timing !== "turn-start" || !notice.casterId || !notice.activationId) return [];
     const eventId = `${notice.activationId}:turn`;
-    return [{ featureId: notice.spellId, casterId: notice.casterId, targetIds: notice.targets.map((target) => target.id), eventId, lifecycleId: eventId,
-      facts: { cue: "turn" }, persistent: false }];
+    const targetIds = notice.targets.map(t => t.id).filter(id => damageByActivation[notice.activationId]?.includes(id));
+    if (!targetIds.length) return [];
+    return [{ featureId: notice.spellId, casterId: notice.casterId, targetIds, eventId, lifecycleId: eventId,
+      facts: { cue: "turn", damaged: targetIds }, persistent: false }];
   });
 }
 

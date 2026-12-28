@@ -3934,7 +3934,7 @@ export async function executeSpellAreaResolution(
     visualEvents.push({ type: "matched-spell", phase: "post-commit", spellId: plan.spell.id });
     const directed = directionFor(plan.spell.id)?.party;
     const context = directed ? {
-      ...plan.matchedVisualContext, facts: { ...areaVisualFacts(plan), ...plan.visualConfirmed, ...plan.matchedVisualContext.facts },
+      ...plan.matchedVisualContext, facts: { ...areaVisualFacts(plan, coordinatedMutation), ...plan.visualConfirmed, ...plan.matchedVisualContext.facts },
     } : plan.matchedVisualContext;
     void runtime.emitMatchedSpellVisual({ ...context, impactIds }).catch((error) => {
       warnings.push(normalizedError(error, "matched-spell-visual"));

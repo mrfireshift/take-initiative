@@ -147,14 +147,16 @@ test("The damage reaction names the defended mage and the attacker. The saving t
 
 test("Three staggered particles recoil then accelerate to the near edge of each target", () => {
   const ts = [squares(4), squares(5), squares(6)];
-  const shroud = build(W.shroud, ts, { element: "full" });
+  const shroud = build(W.shroud, ts, { element: "full", affected: ts.map(t => t.id) });
   assert.deepEqual(names(shroud), ["devia", "globo", "globo", "globo", "impatto", "impatto", "impatto"]);
   assert.deepEqual(shroud.layers.map(frame), [0,8,10,12,20,22,24]);
   const f = shroud.layers[2].flight, x = i => flightPose(f, i * 1000 / 30).x;
   assert.ok(x(3) < x(0) && x(8) - x(3) < x(13) - x(8));
   assert.ok(x(13) < ts[1].center.x && x(13) > ts[1].center.x - 75);
-  assert.deepEqual(names(build(W.shroud)), ["globo", "impatto"]);
-  assert.deepEqual(names(build(W.surge)), ["rilascio", "eco"]);
+  assert.deepEqual(names(build(W.shroud)), ["globo"]);
+  assert.deepEqual(names(build(W.surge)), ["rilascio"]);
+  assert.deepEqual(names(build(W.shroud, ts, { affected: [ts[1].id] })), ["globo", "globo", "globo", "impatto"]);
+  assert.deepEqual(names(build(W.surge, [ts[0]], { affected: [ts[0].id] })), ["rilascio", "eco"]);
   assert.deepEqual(names(build(W.project)), ["volta", "volta", "sigillo-apre", "sigillo-assorbe"]);
 });
 

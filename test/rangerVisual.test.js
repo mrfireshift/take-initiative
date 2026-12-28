@@ -146,13 +146,13 @@ const angle = (layer) => [Math.round(layer.rotation || 0), layer.mirror === true
 test("every Ranger feature has its approved clips in the catalog", async () => {
   const { CLASS_FEATURE_BY_ID } = await import("../src/classFeatureCatalog.js");
   const scores = featureDirections.filter((score) => score.id.startsWith("ranger-"));
-  assert.equal(scores.length, 16);
+  assert.equal(scores.length, 17);
   const used = new Set();
   for (const { id: featureId, phases } of scores) {
     assert.ok(CLASS_FEATURE_BY_ID.has(featureId), featureId);
     for (const { clip } of phases) { used.add(clip); assert.ok(existsSync(new URL(`../public/vfx/${clip}.webm`, import.meta.url)), clip); }
   }
-  assert.equal(used.size, 42);
+  assert.equal(used.size, 44);
   const phaseIds = scores.flatMap((score) => score.phases.map((phase) => phase.id));
   assert.equal(new Set(phaseIds).size, phaseIds.length);
   // Without clips by choice: what reveals something secret, and what is resolved without a sign.
@@ -385,8 +385,20 @@ test("shown by hand: the swarm on the creature struck, the storm from the beast"
   await showClassFeatureVisual({ sourceId: "keeper", featureId: BITES });
   assert.deepEqual([events[0].casterId, events[0].targetIds], ["keeper", ["ogre"]]);
   fresh("keeper", ["ogre", "wolf", "bear"]);
-  await showClassFeatureVisual({ sourceId: "keeper", featureId: STORM });
-  assert.deepEqual([events[0].casterId, events[0].targetIds, clips(events[0])], ["bear", ["ogre", "wolf"], ["f-claw-storm-A", "f-claw-bite-A", "f-claw-bite-A"]]);
+  const { ANIMAL } = await import("../src/revisedBond.js");
+  const saved = structuredClone(scene.items), previous = scene.metadata;
+  try {
+    turnOf(["bear","keeper"]);
+    await assert.rejects(showClassFeatureVisual({sourceId:"keeper",featureId:STORM}), /la bestia/);
+    edit("keeper",m => m.classFeatureState.instances.push({featureId:ANIMAL, instanceId:"bond",targetIds:["bear"]}));
+    edit("bear",m => m.conditions.instances.push({effectId:ANIMAL,parentEffectId:"bond",sourceId:"keeper",mechanics:{uaBeast:{features:[STORM]}}}));
+    await assert.rejects(showClassFeatureVisual({sourceId:"keeper",featureId:STORM}), /la bestia/);
+    item("ogre").position.x = 750;
+    await showClassFeatureVisual({sourceId:"keeper",featureId:STORM});
+    assert.deepEqual([events[0].casterId, events[0].targetIds, clips(events[0])], ["bear", ["ogre"], ["f-claw-storm-A", "f-claw-bite-A"]]);
+    turnOf(["keeper","bear"]);
+    await assert.rejects(showClassFeatureVisual({sourceId:"keeper",featureId:STORM}), /la bestia/);
+  } finally { scene.items = saved; scene.metadata = previous; }
   selection = ["ogre", "wolf"];
   await assert.rejects(showClassFeatureVisual({ sourceId: "keeper", featureId: STORM }), /la bestia/);
   selection = [];

@@ -24,6 +24,12 @@ const spell = (id, name, level, phases, more = {}) => ({
 });
 
 export const elementScores = [
+  // The save panel encodes a missed attack as "immune" for this spell alone.
+  spell("phb2014-raggio-di-infermita", "Raggio di Infermità", 1, [
+    phase("saveRay", "acid-sick", 8, 2, 120, 23, { to: 6, accent: 8, hit: true }),
+    phase("target", "acid-sepsis", 2.5, 2.5, 160, 32, { at: 8, accent: 7, when: "saveHit" }),
+    phase("target", "acid-fever", 2.5, 2.5, 160, 60, { ...LOOP, at: 19, fade: 8, fadeOut: 9, when: "applied" }),
+  ], { attempt: true, visibleOnly: true, areaTargets: true, confirmSpell: true }),
   // ---- Ice, 30 fps
   spell("ray-of-frost", "Raggio di gelo", 0, [
     phase("ray", "frost-ray", 8, 2, 120, 21, { to: 6, accent: 7, hit: true }),

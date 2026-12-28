@@ -149,13 +149,13 @@ const rested = (tokenId) => edit(tokenId, (value) => { value.classFeatureState.r
 test("every Cleric feature has its approved clips in the catalog", async () => {
   const { CLASS_FEATURE_BY_ID } = await import("../src/classFeatureCatalog.js");
   const scores = featureDirections.filter((score) => score.id.startsWith("chierico-"));
-  assert.equal(scores.length, 33);
+  assert.equal(scores.length, 35);
   const used = new Set();
   for (const { id: featureId, phases } of scores) {
     assert.ok(CLASS_FEATURE_BY_ID.has(featureId), featureId);
     for (const { clip } of phases) { used.add(clip); assert.ok(existsSync(new URL(`../public/vfx/${clip}.webm`, import.meta.url)), clip); }
   }
-  assert.equal(used.size, 54);
+  assert.equal(used.size, 62);
   // What was read or seen stays with whoever used it: never a clip.
   assert.deepEqual(scores.filter((score) => /lettura-del-pensiero|visioni-del-passato|occhi-della-tomba/.test(score.id)), []);
 });

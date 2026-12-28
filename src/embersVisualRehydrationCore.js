@@ -4,6 +4,7 @@
 import { BASTION } from "./sorcererOptions.js";
 import { cubeStay, spiritStay } from "./druidOptions.js";
 import { ID } from "./constants.js";
+import { countercharmEchoes } from "./classCatalogueFacts.js";
 import { visualChoice } from "./partySecondary.js";
 import { isSecretFeature } from "./secretFeatureCore.js";
 import { featureLoopFacts, isSilentFeatureChoice, lapsedFeatureVisual } from "./featureScores.js";
@@ -116,7 +117,13 @@ function lifecycleEntry(map, lifecycleId, values) {
   if (!entry.featureId && values.featureId) entry.featureId = values.featureId;
   if (!entry.casterId && values.casterId) entry.casterId = values.casterId;
   for (const id of values.targetIds || []) if (text(id)) entry.targetIds.add(text(id));
-  if (values.facts) entry.facts = values.facts;
+  if (values.facts) {
+    const prior = entry.facts;
+    entry.facts = { ...prior, ...values.facts };
+    for (const key of ["applied","reduced","affected"]) {
+      if (prior?.[key] && values.facts[key]) entry.facts[key] = [...new Set([...prior[key],...values.facts[key]])];
+    }
+  }
   if (values.placementChoice) entry.placementChoice = values.placementChoice;
   if (values.zoneId && !entry.zoneId) {
     entry.zoneId = values.zoneId;
@@ -198,6 +205,7 @@ export function activeMatchedVisualLifecycles(items = [], {
       if (spellId === "entangle" && ctx?.staticZoneOwner) continue;
       if (spellId === "produce-flame" && item.metadata[ID + "/flameThrown"] === lifecycleId) continue;
       lifecycleEntry(map, lifecycleId, { spellId, casterId: text(spell.casterId) || itemId, targetIds: [itemId],
+        ...(spellId === "phb2014-raggio-di-infermita" ? { facts: { applied: [itemId] } } : {}),
         ...(["spirit-guardians","tasha-sudario-spirituale","blindness-deafness","bestow-curse","calm-emotions","fire-shield"].includes(spellId) ? { placementChoice: text(visualChoice(item, spell)) } : {}),
         ...(["branding-smite","phb2014-punizione-collerica","phb2014-punizione-incandescente"].includes(spellId)
           && itemId !== spell.casterId && ctx?.phase !== "prepare" ? { facts: { cue: "hit", fear: true } } : {}),
@@ -270,6 +278,9 @@ export function activeMatchedVisualLifecycles(items = [], {
   const tokens = new Map((Array.isArray(items) ? items : []).map((item) => [text(item?.id), item]));
   for (const [itemId, item] of tokens) {
     const conditions = item?.metadata?.[META_KEY]?.conditions?.instances;
+    for (const echo of countercharmEchoes(conditions, itemId)) {
+      if (isFeatureVisual(echo.featureId) && tokens.has(echo.casterId)) lifecycleEntry(map, echo.lifecycleId, echo);
+    }
     for (const condition of Array.isArray(conditions) ? conditions : []) {
       const featureId = text(condition?.effectId), casterId = text(condition?.sourceId);
       const lifecycleId = wizardVisualLifecycle(featureId, text(condition?.parentEffectId), casterId, [itemId]);
@@ -296,13 +307,16 @@ export function activeMatchedVisualLifecycles(items = [], {
 
 // Only the loops come back: no intro, no one-shot, no delay. A layer drawn at the placed area
 // needs the stored placement; without it the loop would appear in the wrong place, so it is skipped.
-export function rehydrationLayers(layers = [], { hasPreview = false } = {}) {
+export function rehydrationLayers(layers = [], { hasPreview = false, shown = [] } = {}) {
   return (Array.isArray(layers) ? layers : [])
     .filter((layer) => layer?.persistent === true && layer?.oneShot !== true)
+    .filter(layer => !shown.some(existing => existing.effectId === layer.effectId
+      && (existing.targetId || "") === (layer.targetId || "") && existing.ember === layer.ember))
     .filter((layer) => {
       const attachedToToken = layer.attachedTo === "caster" || layer.attachedTo === "target"
         || layer.anchor === "caster" || layer.anchor === "target";
       return attachedToToken || layer.tether === true || layer.privateCaster === true || hasPreview;
     })
-    .map((layer) => ({ ...layer, delay: 0 }));
+    .map((layer) => ({ ...layer, delay: 0, ...(layer.offsetMs && layer.effect
+      ? { effect: { ...layer.effect, fadeInMs: 8 * 1000 / 30 } } : {}) }));
 }
