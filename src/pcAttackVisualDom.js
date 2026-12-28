@@ -20,10 +20,10 @@ export function createAttackGlyph(kind, doc = globalThis.document) {
   const attrs = { viewBox: "0 0 24 24", class: "ti-atk-svg", "aria-hidden": "true", focusable: "false" };
   if (kind === "ranged") {
     return svgEl(doc, "svg", attrs, [
-      svgEl(doc, "path", { d: "M5 19 C3 12 6 6 13 4" }),
-      svgEl(doc, "path", { d: "M5 19 L13 4" }),
-      svgEl(doc, "path", { d: "M4 17 L20 5" }),
-      svgEl(doc, "path", { d: "M15 5 h5 v5" }),
+      svgEl(doc, "path", { d: "M5 5 C14 5 19 10 19 19" }),
+      svgEl(doc, "path", { d: "M5 5 L19 19", "stroke-width": "1.5", opacity: "0.8" }),
+      svgEl(doc, "path", { d: "M4 20 L20 4" }),
+      svgEl(doc, "path", { d: "M15 4 H20 V9" }),
     ]);
   }
   if (kind === "magic") {
