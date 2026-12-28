@@ -1,4 +1,4 @@
-import { ARCANE_RECOVERY } from "./wizardOptions.js";
+import { ARCANE_RECOVERY, ILLUSORY_SELF } from "./wizardOptions.js";
 import { COMBAT_SHAPE, NATURAL_RECOVERY, wildForm } from "./druidOptions.js";
 import { BALM } from "./clericOptions.js";
 import { balmForm, balmRequest } from "./clericBalm.js";
@@ -35,6 +35,7 @@ import { choiceRequest, missingChoice } from "./pcAttackChoiceFields.js";
 import { weaponForm } from "./pcAttackFeatureWeaponCore.js";
 import { ANIMAL } from "./revisedBond.js";
 import { camouflageLabel, revisedLabel } from "./rangerCamouflage.js";
+import { HYPNOTIC_GAZE } from "./wizardEnchantment.js";
 import { UNSTABLE, CONTROLLED, controlledError, WILD_SURGE, BOLSTER, bolsterChoice, bolsterOptions } from "./barbarianWild.js";
 import { FERAL } from "./rangerSenses.js";
 import { activeChoices } from "./pcAttackActiveChoices.js";
@@ -241,6 +242,7 @@ export function pcAttackFeatureState(profile, stateValue, features, currentRound
       .filter((instance) => instance.featureId === feature.id)
       .map((instance) => ({ instanceId: instance.instanceId, remainingRounds: classFeatureRemainingRounds(instance, currentRound),
         ...(companionFeature(instance.featureId)?{sourceId:instance.sourceId}:{}),
+        ...(instance.featureId===HYPNOTIC_GAZE?{startedTurnKey:instance.startedTurnKey}:{}),
         ...(instance.featureId===WILD_SURGE?{startedTurnKey:instance.startedTurnKey,wildResolved:instance.wildResolved,wildWeaponId:instance.wildWeaponId}:{}),
         ...(instance.choiceId?{choiceId:instance.choiceId}:{}),
         ...(instance.targetIds?.length?{targetIds:instance.targetIds}:{}) }))])
@@ -415,6 +417,11 @@ export function pcAttackFeatureForm(feature, state = {}, options = {}) {
   if (feature?.id===UNSETTLING && options.item) {
     const form=baseFeatureForm(feature,state,options);
     return {...form,disabledReason:unsettlingBlocker(options.item,options.turnState) || form.disabledReason || ""};
+  }
+  if (feature?.id===ILLUSORY_SELF) {
+    const form=spendForm(feature,state);
+    return {...form,label:"Interponi il sosia",note:"L’attacco ti manca.",
+      disabledReason:form.disabledReason || (options.reaction?.blocked || options.reaction?.used?"Reazione non disponibile.":"")};
   }
   if (feature?.id===WHISPER_BLADES && options.item) {
     const form=spendForm(feature,state);

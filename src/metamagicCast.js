@@ -8,6 +8,7 @@ import { initiativeTurnCreatureId } from "./reactionTrackerCore.js";
 import { bossMetadataSnapshot } from "./bossActionExecutionCore.js";
 
 import { extendedSpellTurns, getSpellChoiceTiming, getSpellDurationTurns } from "./spells-srd.js";
+import { canSplitEnchantment } from "./wizardSplit.js";
 import { TWINNED, twinCost } from "./metamagicTwinned.js";
 import { distantRange } from "./metamagicRange.js";
 export const DISTANT="stregone-metamagia-incantesimo-distante";
@@ -157,6 +158,7 @@ export function metamagicOffers(caster,spell,state,session,targeting) {
       const duration=getSpellChoiceTiming(spell,session?.variant,context)?.defaultTurns ?? getSpellDurationTurns(spell,context);
       if (!extendedSpellTurns(spell,duration,context)) continue;
     } else if (id===TWINNED) {
+      if (canSplitEnchantment(card,spell,session,targeting)) continue;
       const amount=twinCost(spell,session,targeting,card.characterBuild);
       if (!amount) continue;
       const [cost]=feature.resourceCosts;

@@ -3,6 +3,9 @@ import { STORM_AURA, STORM_FURY, stormFuryRule } from "./stormHerald.js";
 import { WILD_SURGE, AWARENESS } from "./barbarianWild.js";
 import { wildWeapons } from "./wildWeapon.js";
 import { PRESENCE } from "./berserker.js";
+import { HYPNOTIC_GAZE } from "./wizardEnchantment.js";
+import { canMaintainGaze } from "./wizardGaze.js";
+import { endForm } from "./pcAttackChoiceFields.js";
 import { GAZE } from "./warlockCombat.js";
 import { GRAVE_EYES } from "./clericOptions.js";
 import { graveReportText, DIVINE_SENSE } from "./paladinSense.js";
@@ -72,6 +75,13 @@ export function activeChoices({id},state,context) {
   if(id===STORM_AURA) return followUp(instances,values,
     i=>[["pulse","Impulso · "+i.choiceId],["end","Disattiva"]],(_,i)=>pulse(i,context));
   if(id===ETHEREAL) return followUp(instances,values,()=>[["end","Rientro volontario"]],null,true);
+  if(id===HYPNOTIC_GAZE) {
+    if(!canMaintainGaze(context.item,context.turnState,instances[0])) return endForm(instances[0]);
+    const expectedTurn=currentInitiativeTurnKey(context.turnState);
+    return followUp(instances,values,()=>[["keep","Mantieni"],["end","Termina"]],
+      (_,instance)=>choiceForm("Mantieni",[],"Usa l’azione sullo stesso bersaglio senza ripetere il TS.",
+        (v,sourceId)=>({fn:"activateClassFeature",params:{sourceId,featureId:id,renewInstanceId:instance.instanceId,expectedTurn}})));
+  }
   if(id===PRESENCE || id===GAZE) {
     return followUp(instances,values,()=>[["renew","Rinnova"],["end","Termina"]],
       (_,instance)=>choiceForm("Rinnova",[{id:"confirm",type:"checkbox",required:true,

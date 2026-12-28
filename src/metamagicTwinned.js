@@ -48,10 +48,10 @@ export function twinCost(spell,session,targeting,build) {
   return Math.max(1,level);
 }
 
-export function twinContract(contract) {
+export function twinContract(contract,{split=false}={}) {
   const {presentation}=contract;
   const {inputs,targeting}=presentation;
-  const save=saveSpells.has(contract.spell.id);
+  const save=saveSpells.has(contract.spell.id) || (split && contract.spell.id==="phb2014-corona-di-follia");
   const attack=directAttacks.has(contract.spell.id);
   const contagion=contract.spell.id==="contagion";
   return {...contract,presentation:{...presentation,
@@ -105,7 +105,7 @@ export function pairedAttacks(spellId,ids,rolls,outcomes) {
 // The pairwise restriction belongs to the spell's higher-slot option.
 // Distance from the caster still applies to each of the two targets.
 export function twinnedSaveRule(rule,enabled) {
-  if (!enabled || !saveSpells.has(rule?.spellId)) return rule;
+  if (!enabled || (!saveSpells.has(rule?.spellId) && rule?.spellId!=="phb2014-corona-di-follia")) return rule;
   const targeting=rule.targeting;
   return {...rule,targeting:{...targeting,maximum:2,baseMaximum:2,additionalPerSlotAbove:0,
     ...(targeting.spatial?.mode==="pairwise-distance"?{spatial:null}:{})}};

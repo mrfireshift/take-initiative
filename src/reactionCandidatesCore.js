@@ -31,6 +31,8 @@ import { wildCastBlock } from "./druidCasting.js";
 import { theftCastingBlock } from "./spellTheft.js";
 import { vigilantAvailable } from "./cavalier.js";
 import { hasReactionUsed, reactionBlocked } from "./reactionTrackerCore.js";
+import { charmBlock, charmTargets, charmReach, charmSaveLabel } from "./wizardCharm.js";
+import { currentInitiativeTurnKey } from "./turnBoundaryCore.js";
 import { conditionKey, hasEffectiveCondition } from "./conditionRulesCore.js";
 import { soulTrinkets, trinketLimit } from "./phantom.js";
 import { warlockPact } from "./warlockPact.js";
@@ -500,6 +502,15 @@ export function reactionCandidates(event, { items = [], state = null, options = 
       // 27/11 (Guardian of the Gulthias): only a form that keeps the creature's own hit points, never while it is in one.
       if (monsterReaction?.kind === "form-when-targeted" && (monsterReaction.keepsHp !== true || activeTransformation(metaOf(reactor)))) continue;
 
+      let charm;
+      if (entry.id==="instinctive-charm") {
+        if (charmBlock(reactor,attacker,distance)) continue;
+        const reach=charmReach(event);
+        const redirectTargets=charmTargets(reactor,attacker,items,distance,reach);
+        if (!redirectTargets.length) continue;
+        charm={redirectTargets,attackerId:attacker.id,charmReach:reach,expectedTurn:currentInitiativeTurnKey(state),
+          short:charmSaveLabel(metaOf(reactor).initiativeCard)+(reach==null?" · Verifica portata":"")};
+      }
       const halo=entry.id==="halo-of-spores"?haloDice(reactor,state.round):null;
       const absorbed = entry.effect?.variantByType ? value.damageTypes.find((type) => ABSORB_ELEMENTS_CHOICES[type]) : "";
       const targetIds = entry.targetsAttacker ? (value.attackerId ? [value.attackerId] : [])
@@ -540,6 +551,8 @@ export function reactionCandidates(event, { items = [], state = null, options = 
               : monsterReaction?.kind === "form-when-targeted" ? `Forma: ${monsterReaction.formName}` : entry.short,
           rule: monsterReaction ? `${monsterReaction.name}: ${monsterReaction.text}` : entry.rule,
           ...(monsterReaction?.kind === "ac-bonus" ? { amount: monsterReaction.amount } : {}),
+          ...charm,
+          ...(entry.id==="illusory-self"?{expectedTurn:currentInitiativeTurnKey(state)}:{}),
           ...(storm ? {...storm,targetIds:storm.stormChoice==="mare"?[target.id]:targetIds} : {}),
           why: why(value, { attacker, caster, mover, target }),
         });

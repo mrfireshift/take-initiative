@@ -9,7 +9,8 @@ import { wizardBookChoice } from "./wizardSpellUse.js";
 import { abilityModifier } from "./abilityModifiersCore.js";
 import { magicSchool } from "./barbarianWild.js";
 import { featSpellcastingAbility } from "./featCatalog.js";
-import { EMPOWERED_EVOCATION, EXTRA_WIZARD, WIZARD_FORMULAS } from "./wizardOptions.js";
+import { otherMinorIllusion } from "./subclassSpellsCatalog.js";
+import { IMPROVED_ILLUSION, EMPOWERED_EVOCATION, EXTRA_WIZARD, WIZARD_FORMULAS } from "./wizardOptions.js";
 
 export { extraWizardSpells };
 
@@ -85,7 +86,8 @@ export function wizardSpellStatus(profile) {
   const present=new Set(spells.map(s=>s.id));
   const assigned=spells.filter(s=>!s.manual && !s.granted && (!shared || s.bookClass==="mago"));
   const cantrips=assigned.filter(s=>s.level===0).length;
-  const cantripLimit=wizard.level>=10?5:wizard.level>=4?4:3;
+  const extraCantrip=enabled.has(IMPROVED_ILLUSION) && otherMinorIllusion(profile,enabled);
+  const cantripLimit=(wizard.level>=10?5:wizard.level>=4?4:3)+(extraCantrip?1:0);
   const choices=list.filter(id=>!present.has(id) && getSpellDefinition(id)?.level<=maximum);
   const outside=assigned.filter(s=>!list.includes(s.id)).map(s=>s.id);
   const tooHigh=assigned.filter(s=>s.level>maximum).map(s=>s.id);

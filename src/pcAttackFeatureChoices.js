@@ -17,6 +17,9 @@ import { PRIMEVAL } from "./rangerAwareness.js";
 import { HUNTER_SENSE } from "./rangerHunterSense.js";
 import { rangerTrainingView, terrains } from "./rangerTraining.js";
 import { totalField, choiceForm, endForm, invalid, oneTarget, reactionBlock, selectChoice, spentPool } from "./pcAttackChoiceFields.js";
+import { HYPNOTIC_GAZE, INSTINCTIVE_CHARM } from "./wizardEnchantment.js";
+import { charmSaveLabel } from "./wizardCharm.js";
+import { gazeSave } from "./wizardGaze.js";
 import { abilitySaveDC, classSpellDC } from "./abilityModifiersCore.js";
 import { currentInitiativeTurnKey } from "./turnBoundaryCore.js";
 import { initiativeTurnCreatureId } from "./reactionTrackerCore.js";
@@ -175,6 +178,21 @@ export function featureChoices(feature,state,context) {
         const mode=only?choices[0][0]:v.mode;
         return mode==="end"?{fn:"deactivateClassFeature",args:[actor,active.instanceId,{voluntary:true}]}:activate(actor,{mode});
       });
+  }
+  if(id===INSTINCTIVE_CHARM) {
+    const expectedTurn=currentInitiativeTurnKey(turnState);
+    const blocked=reactionBlock(reaction) || (reaction?.blocked || !expectedTurn?"Reazione non disponibile.":"");
+    return choiceForm("Conferma TS",[save("mode")],charmSaveLabel(card)+" · Prima del tiro, se vedi l’attaccante entro 9 m e può colpire un’altra creatura.",
+      ({mode},actor,ids)=>ids.length!==1 ? invalid(oneTarget) : {fn:"useClassFeatureReaction",
+        params:{sourceId:actor,featureId:id,attackerId:ids[0],charmSave:mode,expectedTurn},
+        done:mode==="failed"?"Attacco sulla creatura più vicina.":"Attaccante immune fino al riposo lungo."},
+      {selectionTargets:true,targetLabel:"Attaccante",resetOnTarget:["mode"],resetOnTurn:["mode"],disabledReason:blocked});
+  }
+  if(id===HYPNOTIC_GAZE) {
+    const expectedTurn=currentInitiativeTurnKey(turnState);
+    return choiceForm("Conferma TS",[save("mode")],gazeSave(card),
+      ({mode},actor,ids)=>ids.length!==1 ? invalid(oneTarget) : activate(actor,{mode,targetIds:ids,expectedTurn}),
+      {selectionTargets:true,resetOnTarget:["mode"],resetOnTurn:["mode"],ownTurn:true});
   }
   if(id===READ_THOUGHTS){
     return choiceForm("Conferma TS",[selectChoice("mode","Esito del TS",[

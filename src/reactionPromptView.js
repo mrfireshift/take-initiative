@@ -294,7 +294,8 @@ export function createReactionPrompt(box, {
       text.append(element("strong", candidate.reactorName), ` · ${candidate.label}`);
       const effect = element("span", reactionPromptEffectText(candidate, shown.items), "reaction-prompt-effect");
       const fury=candidate.reactionId==="storms-fury";
-      const useButton = element("button", fury?"Colpisci":candidate.flow==="trinket"?"Confermo morte · crea":candidate.reactionId==="shadowy-dodge" ? "Confermo senza vantaggio" : "Usa", `${buttonClass} reaction-prompt-use`);
+      const charm=candidate.reactionId==="instinctive-charm";
+      const useButton = element("button", charm?"Conferma TS":candidate.reactionId==="illusory-self"?"Interponi":fury?"Colpisci":candidate.flow==="trinket"?"Confermo morte · crea":candidate.reactionId==="shadowy-dodge" ? "Confermo senza vantaggio" : "Usa", `${buttonClass} reaction-prompt-use`);
       useButton.type = "button";
       useButton.disabled = busy;
       useButton.dataset.reactionPromptUse = candidate.key;
@@ -309,7 +310,19 @@ export function createReactionPrompt(box, {
         useButton.disabled=true;
         redirect.addEventListener("change",()=>{useButton.disabled=busy || !redirect.value;});
       }
-      if (candidate.redirectTargets) {
+      if (charm) {
+        redirect=element("select","","reaction-prompt-select");
+        redirect.setAttribute?.("aria-label","TS Saggezza dell’attaccante");
+        const choices=[["","Esito del TS…"],["passed","Superato"],
+          ...candidate.redirectTargets.map(t=>["failed:"+t.id,"Fallito · "+t.name])];
+        for (const [value,name] of choices) {
+          const option=element("option",name);
+          option.value=value;
+          redirect.append(option);
+        }
+        useButton.disabled=true;
+        redirect.addEventListener("change",()=>{useButton.disabled=busy || !redirect.value;});
+      } else if (candidate.redirectTargets) {
         redirect = element("select","","reaction-prompt-select");
         const cover=candidate.reactionId==="misdirection",tide=candidate.reactionId==="stand-against-the-tide";
         redirect.setAttribute?.("aria-label",tide?"Nuovo bersaglio dell’attaccante":cover?"Creatura che offre copertura":"Bersaglio visibile della deviazione");
@@ -381,6 +394,7 @@ export function createReactionPrompt(box, {
         : candidate.violentDamage ? {...candidate,violentSave:stormSave.value}
         : stormSave ? {...candidate,stormSave:stormSave.value}
         : candidate.reactionId==="talisman-rebuke"?{...candidate,meters:Number(redirect.value)}
+        : charm ? {...candidate,charmSave:redirect.value==="passed"?"passed":"failed",redirectId:redirect.value.slice(7)}
         : redirect ? {...candidate,redirectId:redirect.value} : candidate); });
       const muteButton = element("button", "Non chiedere più", "reaction-prompt-mute");
       muteButton.type = "button";

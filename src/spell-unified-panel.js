@@ -88,6 +88,7 @@ import { ORDER_LAW } from "./clericOptions.js";
 import { chainCastRule } from "./chainLightningTargetingCore.js";
 import { TWINNED, attackWithSaveRows, twinContract, twinAttackSession } from "./metamagicTwinned.js";
 import { extendedTargetRange } from "./metamagicRange.js";
+import { splitEnchantmentContract } from "./wizardSplit.js";
 import { sculptLimit } from "./wizardSculpt.js";
 import { castSaveAvailable, reconcileSavePicks, PHYSICAL_SAVE } from "./metamagicSaves.js";
 import { BOMBARDMENT_NOTE } from "./sorcererOptions.js";
@@ -1133,8 +1134,10 @@ export function bootSpellUnifiedPanel(
   const mockeryKey = () => state.contract?.spell?.id === "vicious-mockery"
     && state.contract.execution?.recordOnly && state.session.targetIds?.length === 1
     ? JSON.stringify([state.session.casterId, state.session.targetIds[0]]) : "";
+  const targetsForCast = (session,twinned) => twinned ? twinContract(state.contract) :
+    splitEnchantmentContract(state.contract,state.casters.find(c=>c.id===session?.casterId),session);
   const contractWithCasterRange = () => {
-    const contract = selectedMetamagic()?.id===TWINNED ? twinContract(state.contract) : state.contract;
+    const contract = targetsForCast(state.session,selectedMetamagic()?.id===TWINNED);
     const targeting = contract?.presentation?.targeting;
     const distantSpell=selectedDistant();
     if (distantSpell && contract?.presentation?.teleportStep) {
@@ -2819,7 +2822,7 @@ export function bootSpellUnifiedPanel(
           historyEntryId: changedIds.historyEntryId, undoAvailable: changedIds.undoAvailable,
           notes: ["Destinazione occupata. Nessuno spostamento. Il GM applica 4d6 danni da forza per viaggiatore."] };
       }) : await executeSpellUnifiedArea({
-        contract: slotSpend.elderCast?.twinned ? twinContract(state.contract) : state.contract,
+        contract: targetsForCast(sessionAtSpentSlot(slotSpend),slotSpend.elderCast?.twinned),
         session: damageReactions.length
           ? { ...sessionAtSpentSlot(slotSpend), damageReactions: damageReactions.map(castDamageReactionRequest) }
           : sessionAtSpentSlot(slotSpend),
@@ -4462,7 +4465,7 @@ export function bootSpellUnifiedPanel(
     const readiedGmOnly = readiedHold
       && !["pc", "ally"].includes(String(caster?.metadata?.[`${ID}/meta`]?.attitude || "").trim().toLowerCase());
     const result = await executeSpellUnifiedLifecycle({
-      contract: slotSpend.elderCast?.twinned ? twinContract(state.contract) : state.contract,
+      contract: targetsForCast(sessionAtSpentSlot(slotSpend),slotSpend.elderCast?.twinned),
       session: sessionAtSpentSlot(slotSpend),
         runtime: {
           sceneEpoch: operation.epoch,

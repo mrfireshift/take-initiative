@@ -4187,7 +4187,9 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     const outcome=draft.outcome,hit=outcome==="hit" || outcome==="critical";
     if(!outcome) {
       if (!resolved() || !pcAttackOutcomesFor(resolved()).includes("miss")) return null;
-      return [{trigger:"targeted",attackerId:presentation?.item?.id || sourceId,targetIds:[draft.targetId],attackRoll:true}];
+      const original=resolved();
+      return [{trigger:"targeted",attackerId:presentation?.item?.id || sourceId,targetIds:[draft.targetId],attackRoll:true,
+        range:original.range,reachFeet:original.reachFeet,rangeFeet:original.rangeFeet}];
     }
     if(!hit && outcome!=="failed" && outcome!=="passed" && outcome!=="miss") return null;
     const attack=resolved(),range=attack?.range==="melee"?"melee":attack?.range==="ranged"?"ranged":"";
@@ -4316,16 +4318,20 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     try {
       const {useReactionFeature,useRedirect}=await import("./reactionFeatureRuntime.js");
       const cloud=candidate.reactionId==="cloud-rune";
-      const misdirect=candidate.reactionId==="misdirection";
+      const charm=candidate.reactionId==="instinctive-charm";
+      const misdirect=charm || candidate.reactionId==="misdirection";
       const tide=candidate.reactionId==="stand-against-the-tide";
       if(cloud || misdirect || tide || candidate.reactionId==="redirect-attack") {
         const from=cloud?candidate.protectedId:candidate.reactorId, outcome=draft?.outcome;
-        if(!draft || (misdirect?!!outcome:cloud?!["hit","critical"].includes(outcome):outcome!=="miss") || draft.targetId!==from || !targetById(candidate.redirectId))return;
+        if(!draft || (misdirect?!!outcome:cloud?!["hit","critical"].includes(outcome):outcome!=="miss") || draft.targetId!==from || (!(charm && candidate.charmSave==="passed") && !targetById(candidate.redirectId)))return;
         const current=draft;
         const result=await useRedirect(candidate,api);
         if(!result.ok){setStatus(result.message,"error");return;}
         if(current!==draft || draft.targetId!==from || draft.outcome!==outcome){
           setStatus("Reazione spesa, attacco cambiato. Controlla la cronologia.","warn");return;
+        }
+        if (charm && candidate.charmSave==="passed") {
+          setStatus("TS superato. Attaccante immune fino al riposo lungo del Mago.","ok");return;
         }
         // Keep the choice while the reaction write refreshes the map's still-selected original target.
         draft.targetId=candidate.redirectId;
@@ -4347,7 +4353,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
           setStatus("Opporsi alla Marea · reazione spesa. Ripeti il tiro contro il nuovo bersaglio.","ok");return;
         }
         if (misdirect) {
-          setStatus("Fuorviare · reazione spesa. Risolvi il tiro contro la creatura che dava copertura.","ok");return;
+          setStatus(charm?"Fascino Istintivo · risolvi l’attacco sul nuovo bersaglio.":"Fuorviare · reazione spesa. Risolvi il tiro contro la creatura che dava copertura.","ok");return;
         }
         if (cloud) {
           setStatus(normal ? FUNGAL_HIT : "Runa delle Nuvole · usa lo stesso tiro contro la CA del nuovo bersaglio.","ok");return;
@@ -4358,6 +4364,9 @@ export function bootPcAttack(documentRef=document,overrides={}) {
         throw new Error("Bersaglio cambiato o esito già noto.");
       if (candidate.reactionId==="shadowy-dodge" && (!draft || draft.targetId!==candidate.reactorId || draft.outcome))
         throw new Error("Bersaglio cambiato o esito già noto.");
+      const double=candidate.reactionId==="illusory-self";
+      if (double && (!draft || draft.targetId!==candidate.reactorId || draft.outcome))
+        throw new Error("Bersaglio cambiato o esito già noto.");
       const pendingAttack=draft;
       const sentinel=candidate.reactionId==="sentinel-at-deaths-door";
       if (sentinel && (draft?.targetId!==candidate.protectedId || draft?.outcome!=="critical"))
@@ -4366,6 +4375,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       if (defense && (draft?.targetId!==candidate.protectedId || draft?.outcome!=="hit"))
         throw new Error("Il bersaglio o l’esito di Difesa Gloriosa è cambiato.");
       const result=await useReactionFeature({sourceId:candidate.reactorId,featureId:candidate.featureId,
+        ...(double?{expectedTurn:candidate.expectedTurn}:{}),
         monster:candidate.source==="monster",label:candidate.label,visualTargetIds:reactionVisualTargetIds(candidate,sourceId),
         ...(defense?{glory:{protectedId:candidate.protectedId,attackerId:sourceId,total:candidate.attackTotal ?? null,
           ignoreCover:candidate.ignoreCover===true}}:{}),
@@ -4374,6 +4384,14 @@ export function bootPcAttack(documentRef=document,overrides={}) {
         stormChoice:candidate.stormChoice,stormSave:candidate.stormSave,
         violentDamage:candidate.violentDamage,violentSave:candidate.violentSave});
       if(!result.ok){setStatus(result.message,"error");return;}
+      if (double) {
+        if (draft!==pendingAttack || draft.targetId!==candidate.reactorId || draft.outcome) {
+          setStatus("Sosia usato. L’attacco è cambiato, verifica l’esito.","error");return;
+        }
+        draft.outcome="miss";
+        renderOutcomes();renderDamage();updateWoven();updateRiders();updateActivations();renderState();
+        setStatus("Il colpo manca il Mago. Il sosia scompare.","ok");return;
+      }
       if (sentinel && (draft!==pendingAttack || draft?.targetId!==candidate.protectedId || draft?.outcome!=="critical")) {
         setStatus("Reazione spesa. Verifica il critico sul bersaglio originario.","error");
         return;

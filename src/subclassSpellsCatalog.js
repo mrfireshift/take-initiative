@@ -3,6 +3,8 @@
 // number of spells the character prepares or knows. A warlock's patron only widens the list the warlock chooses
 // from: its spells are suggestions, never added by themselves. Derived from the class build on every read: the
 // spellbook never stores them.
+import { IMPROVED_ILLUSION } from "./wizardOptions.js";
+import { featSpellcastingAbility } from "./featCatalog.js";
 import { BLESSED, blessedCantrips } from "./paladinOptions.js";
 import { wizardOptions } from "./thirdCaster.js";
 import { sanitizeSpellbook } from "./spellbookCore.js";
@@ -155,10 +157,26 @@ export function divineMagicGrant(profile) {
   return {spellId,affinity,original,canReplace,source:"Magia Divina · "+selected.name};
 }
 
+// An existing wizard copy becomes the free cantrip. Preserve a different
+// source and leave room for the player's extra choice in the ordinary book.
+export function otherMinorIllusion(profile,enabled) {
+  const id="minor-illusion";
+  const origin=profile.spellbook?.classBySpell?.[id];
+  return !!((origin && origin!=="mago" && profile.spellbook.spellIds?.includes(id) &&
+    profile.characterBuild?.some(c=>c.classId===origin)) || profile.spellbook?.pact?.cantrips?.includes(id)
+    || featSpellcastingAbility(profile,id) || enabled.has("monaco-via-dell-ombra-arti-dell-ombra"));
+}
+
 // The spells the subclasses of the build give for good, up to the class level reached:
 // [{ spellId, classId, source, classLevel }].
 export function subclassGrantedSpells(profile) {
   const spells=subclassSpells(profile, GRANTING_CLASSES);
+  if (profile?.characterBuild?.some?.(c=>c.subclassId==="mago-scuola-di-illusione" && c.level>=2)) {
+    const features=getEnabledClassFeatures(profile);
+    const grant=features.find(f=>f.id===IMPROVED_ILLUSION);
+    if (grant && !otherMinorIllusion(profile,new Set(features.map(f=>f.id))))
+      spells.push({spellId:"minor-illusion",classId:"mago",source:grant.name,classLevel:2});
+  }
   if (profile?.characterBuild?.some?.(c=>c.classId==="stregone" && c.subclassId==="stregone-magia-delle-ombre" && c.level>=3)
       && !spells.some(s=>s.spellId==="darkness") && getEnabledClassFeatures(profile).some(f=>f.id===SHADOW_EYES))
     spells.push({spellId:"darkness",classId:"stregone",source:"Occhi dell’Oscuro",classLevel:3});

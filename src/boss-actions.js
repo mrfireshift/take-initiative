@@ -967,7 +967,9 @@ export function bootBossActions(documentRef=document, overrides={}) {
     const outcome=outcomeChoice(),hit=outcome==="hit" || outcome==="critical";
     if(!outcome) {
       if (draft.kind!=="attack-damage") return null;
-      return [{trigger:"targeted",attackerId:presentation?.item?.id || sourceId,targetIds:[draft.targetId],attackRoll:true}];
+      const original=draft.action.execution?.attack;
+      return [{trigger:"targeted",attackerId:presentation?.item?.id || sourceId,targetIds:[draft.targetId],attackRoll:true,
+        range:draft.mode || original?.modes?.[0],reachFeet:original?.reach,rangeFeet:original?.range}];
     }
     if(!hit && outcome!=="failed" && outcome!=="passed" && outcome!=="miss") return null;
     const mode=draft.mode || draft.action.execution?.attack?.modes?.[0] || "";
@@ -1049,7 +1051,8 @@ export function bootBossActions(documentRef=document, overrides={}) {
     try {
       const {useReactionFeature,useRedirect}=await import("./reactionFeatureRuntime.js");
       const cloud=candidate.reactionId==="cloud-rune";
-      const misdirect=candidate.reactionId==="misdirection";
+      const charm=candidate.reactionId==="instinctive-charm";
+      const misdirect=charm || candidate.reactionId==="misdirection";
       const tide=candidate.reactionId==="stand-against-the-tide";
       if(cloud || misdirect || tide || candidate.reactionId==="redirect-attack") {
         const from=cloud?candidate.protectedId:candidate.reactorId, outcome=outcomeChoice();
@@ -1059,6 +1062,9 @@ export function bootBossActions(documentRef=document, overrides={}) {
         if(!result.ok){setStatus(result.message,"error");return;}
         if(busy || current!==draft || draft.targetId!==from || outcomeChoice()!==outcome){
           setStatus("Reazione spesa, attacco cambiato. Controlla la cronologia.");return;
+        }
+        if (charm && candidate.charmSave==="passed") {
+          setStatus("TS superato. Attaccante immune fino al riposo lungo del Mago.","ok");return;
         }
         chooseTarget(candidate.redirectId);
         draft.outcome=misdirect || tide || (cloud && outcome!=="critical")?"":"hit";
@@ -1071,7 +1077,7 @@ export function bootBossActions(documentRef=document, overrides={}) {
         }
         if(misdirect) {
           renderDecisions();
-          setStatus("Fuorviare · reazione spesa. Risolvi il tiro contro la creatura che dava copertura.","ok");return;
+          setStatus(charm?"Fascino Istintivo · risolvi l’attacco sul nuovo bersaglio.":"Fuorviare · reazione spesa. Risolvi il tiro contro la creatura che dava copertura.","ok");return;
         }
         if(cloud) {
           renderDecisions();
@@ -1085,6 +1091,9 @@ export function bootBossActions(documentRef=document, overrides={}) {
         throw new Error("Bersaglio cambiato o esito già noto.");
       if (candidate.reactionId==="shadowy-dodge" && (!draft || draft.targetId!==candidate.reactorId || outcomeChoice()))
         throw new Error("Bersaglio cambiato o esito già noto.");
+      const double=candidate.reactionId==="illusory-self";
+      if (double && (!draft || draft.targetId!==candidate.reactorId || outcomeChoice()))
+        throw new Error("Bersaglio cambiato o esito già noto.");
       const pendingAttack=draft;
       const sentinel=candidate.reactionId==="sentinel-at-deaths-door";
       if (sentinel && (draft?.targetId!==candidate.protectedId || outcomeChoice()!=="critical"))
@@ -1093,6 +1102,7 @@ export function bootBossActions(documentRef=document, overrides={}) {
       if (defense && (draft?.targetId!==candidate.protectedId || outcomeChoice()!=="hit"))
         throw new Error("Il bersaglio o l’esito di Difesa Gloriosa è cambiato.");
       const result=await useReactionFeature({sourceId:candidate.reactorId,featureId:candidate.featureId,
+        ...(double?{expectedTurn:candidate.expectedTurn}:{}),
         monster:candidate.source==="monster",label:candidate.label,visualTargetIds:reactionVisualTargetIds(candidate,sourceId),
         ...(defense?{glory:{protectedId:candidate.protectedId,attackerId:sourceId,total:candidate.attackTotal ?? null,
           ignoreCover:candidate.ignoreCover===true}}:{}),
@@ -1101,6 +1111,14 @@ export function bootBossActions(documentRef=document, overrides={}) {
         stormChoice:candidate.stormChoice,stormSave:candidate.stormSave,
         violentDamage:candidate.violentDamage,violentSave:candidate.violentSave});
       if(!result.ok){setStatus(result.message,"error");return;}
+      if (double) {
+        if (draft!==pendingAttack || draft.targetId!==candidate.reactorId || outcomeChoice()) {
+          setStatus("Sosia usato. L’attacco è cambiato, verifica l’esito.","error");return;
+        }
+        draft.outcome="miss";
+        draft.critical=false;lockDraft();persistDraft();renderDecisions();
+        setStatus("Il colpo manca il Mago. Il sosia scompare.","ok");return;
+      }
       if (sentinel && (draft!==pendingAttack || draft?.targetId!==candidate.protectedId || outcomeChoice()!=="critical")) {
         setStatus("Reazione spesa. Verifica il critico sul bersaglio originario.","error");
         return;

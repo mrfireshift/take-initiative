@@ -7,6 +7,7 @@
 // - planReactionFeatureSpend (R3b, decision E3): the same reaction and resource as operations for the attack's own
 //   command, read again at the commit, so that one Undo gives back the damage, the reaction and the resource.
 import { sharedBond } from "./clericPeace.js";
+import { ILLUSORY_SELF } from "./wizardOptions.js";
 import { HAWK_SPIRIT } from "./druidOptions.js";
 import { GRAVE_SENTINEL, WARDING_FLARE, TEMPEST_WRATH } from "./clericOptions.js";
 import { classFeatureResourceStatus, getClassFeatureDefinition, getClassFeatureResourcePool, getEnabledClassFeatures } from "./classFeatureCatalog.js";
@@ -44,6 +45,15 @@ export async function useRedirect(candidate,api) {
   ]);
   const context = await loadReactionSceneContext(api);
   const {reactorId,attackerId,redirectId,featureId} = candidate;
+  if (candidate.reactionId==="instinctive-charm") {
+    const {useClassFeatureReaction}=await import("./classFeatureRuntime.js");
+    if (featureId!=="mago-scuola-di-ammaliamento-fascino-istintivo") return {ok:false,message:"Capacità cambiata."};
+    try {
+      await useClassFeatureReaction({sourceId:reactorId,featureId,attackerId,expectedTurn:candidate.expectedTurn,
+        charmSave:candidate.charmSave,redirectId:redirectId || "",charmReach:candidate.charmReach});
+      return {ok:true};
+    } catch (error) { return {ok:false,message:error.message}; }
+  }
   const cloud=candidate.reactionId==="cloud-rune";
   const misdirect=candidate.reactionId==="misdirection",tide=candidate.reactionId==="stand-against-the-tide";
   const from=cloud ? candidate.protectedId : reactorId;
@@ -59,7 +69,7 @@ export async function useRedirect(candidate,api) {
   return useReactionFeature({sourceId:reactorId,featureId,visualTargetIds:cloud?[attackerId,from,redirectId]:[redirectId]});
 }
 
-export async function useReactionFeature({ sourceId = "", featureId = "", stormChoice = "", stormSave = "", wrath, protectedId, violentSave, violentDamage, tailRoll, tailTotal, glory, runtime = null, monster = false, label = "", visualTargetIds = null } = {}) {
+export async function useReactionFeature({ sourceId = "", featureId = "", expectedTurn, stormChoice = "", stormSave = "", wrath, protectedId, violentSave, violentDamage, tailRoll, tailTotal, glory, runtime = null, monster = false, label = "", visualTargetIds = null } = {}) {
   // Lot R4: a monster's reaction from its stat block: only its "Reazione usata".
   if (monster) return useMonsterReaction({ sourceId, label });
   const feature = getClassFeatureDefinition(text(featureId));
@@ -99,7 +109,7 @@ export async function useReactionFeature({ sourceId = "", featureId = "", stormC
     if (cost) {
       const amount = cost.variable === true ? 1 : Math.max(1, Math.floor(Number(cost.amount) || 1));
       await api.adjustClassFeatureResource(text(sourceId), text(cost.poolId), { delta: -amount },
-        { featureId: feature.id, ...(visualTargetIds?.length ? { visualTargetIds } : {}) });
+        { featureId: feature.id, ...(feature.id===ILLUSORY_SELF?{expectedTurn}:{}), ...(visualTargetIds?.length ? { visualTargetIds } : {}) });
     } else {
       await api.useClassFeatureReaction({ sourceId: text(sourceId), featureId: feature.id, ...(visualTargetIds?.length ? { visualTargetIds } : {}) });
     }

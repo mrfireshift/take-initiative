@@ -1,0 +1,97 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {reset,cleanup,token,items,meta,sdk,history} from "../test-support/sharedHpHarness.js";
+import {currentSceneEpoch} from "../src/sceneEpoch.js";
+import {ID} from "../src/constants.js";
+import {reactionPromptCandidates} from "../src/reactionPromptView.js";
+import {hasReactionUsed} from "../src/reactionTrackerCore.js";
+import {actorStateFromMeta,actorStateRestoreMeta} from "../src/actorStateArchiveCore.js";
+import {getClassFeatureDefinition} from "../src/classFeatureCatalog.js";
+const {useRedirect}=await import("../src/reactionFeatureRuntime.js");
+const {useClassFeatureReaction,shortRestClassFeatureResources,resetClassFeatureResources}=await import("../src/classFeatureRuntime.js");
+const {pcAttackFeatureForm,pcAttackFeatureRequest}=await import("../src/pcAttackFeatureFormCore.js");
+test.after(cleanup);
+const sub="mago-scuola-di-ammaliamento",featureId=sub+"-fascino-istintivo";
+const state={order:["a","m","v","b"],current:0,round:2};
+const event={trigger:"targeted",attackerId:"a",targetIds:["m"],range:"ranged",rangeFeet:{normal:30,long:90},attackRoll:true};
+const meters=(a,b)=>Math.abs(a.position.x-b.position.x)/100;
+const offer=(change={},distance=meters)=>reactionPromptCandidates({event:{...event,...change},items,state,distance},"before")
+  .find(c=>c.reactionId==="instinctive-charm");
+const scene=async(level=6)=>{
+  const card={characterBuild:[{classId:"mago",level,subclassId:sub}],abilityModifiers:{int:4}};
+  await reset([token("m",{hp:22,inInitiative:true,attitude:"pc",initiativeCard:card}),
+    token("a",{hp:20,inInitiative:true,attitude:"enemy"}),token("v",{hp:31,inInitiative:true,attitude:"ally"}),
+    token("b",{inInitiative:true,attitude:"enemy"})]);
+  items[0].position.x=900;
+  items[2].position.x=150;
+  items[3].position.x=300;
+  await sdk.scene.setMetadata({[ID+"/state"]:state});
+  sdk.scene.grid={getDpi:async()=>150,getScale:async()=>({parsed:{multiplier:1.5,unit:"m"}})};
+};
+const undo=async()=>history.undoHistoryThrough((await history.getHistoryEntries()).at(-1).id,{sceneEpoch:currentSceneEpoch()});
+test("MG6c · prima del tiro contro il Mago, 9 m, portata e parità delle creature più vicine all’attaccante",async()=>{
+  await scene(5);
+  assert.ok(!offer());
+  await scene();
+  assert.match(offer().short,/CD 15/);
+  assert.deepEqual(offer().redirectTargets.map(t=>t.id),["v"]);
+  for (const change of [{targetIds:["b"]},{trigger:"hit"},{trigger:"miss"},{attackRoll:false},{groupAttack:true}]) assert.ok(!offer(change));
+  assert.ok(!offer({},()=>null));
+  items[0].position.x=910;
+  assert.ok(!offer());
+  items[0].position.x=150;
+  items[2].position.x=-300;
+  assert.ok(!offer({range:"melee",reachFeet:5}));
+  assert.deepEqual(offer({range:"melee",reachFeet:10}).redirectTargets.map(t=>t.id),["v","b"]);
+  meta("a").initiativeCard={monster:{conditionImmunities:["Affascinato"]}};
+  assert.ok(!offer());
+  meta("a").initiativeCard={};
+  meta("m").conditions={version:2,instances:[{id:"old",condition:"Accecato",active:true}]};
+  assert.ok(!offer());
+});
+test("MG6c · deviazione ricontrollata al clic, reazione sola sul fallimento e Annulla",async()=>{
+  await scene();
+  const candidate={...offer(),charmSave:"failed",redirectId:"v"};
+  items[2].position.x=600;
+  assert.equal((await useRedirect(candidate,sdk)).ok,false);
+  assert.ok(!hasReactionUsed(meta("m").conditions));
+  items[2].position.x=150;
+  const result=await useRedirect(candidate,sdk);
+  assert.ok(result.ok,result.message);
+  assert.ok(hasReactionUsed(meta("m").conditions));
+  assert.ok(!meta("m").instinctiveCharmExcluded);
+  assert.deepEqual(meta("a").conditions,{});
+  assert.ok(!offer());
+  await undo();
+  assert.ok(offer());
+});
+test("MG6c · salvezza riuscita, immunità per coppia separata dallo Sguardo, archivio, Annulla e riposi",async()=>{
+  await scene();
+  const candidate={...offer(),charmSave:"passed"};
+  const result=await useRedirect(candidate,sdk);
+  assert.ok(result.ok,result.message);
+  assert.ok(hasReactionUsed(meta("m").conditions));
+  assert.deepEqual(meta("m").instinctiveCharmExcluded,["token:a"]);
+  assert.deepEqual(actorStateRestoreMeta({},actorStateFromMeta(meta("m"))).instinctiveCharmExcluded,["token:a"]);
+  await undo();
+  assert.ok(!meta("m").instinctiveCharmExcluded && offer());
+  assert.ok((await useRedirect(candidate,sdk)).ok);
+  meta("m").conditions={};
+  await shortRestClassFeatureResources("m");
+  assert.ok(!offer());
+  assert.ok(offer({attackerId:"b"}));
+  assert.ok(!meta("m").hypnoticGazeExcluded);
+  await resetClassFeatureResources("m",{longRest:true});
+  assert.ok(offer());
+});
+test("MG6c · dalla console del Mago si registra il TS fisico senza un secondo costo",async()=>{
+  await scene();
+  const feature=getClassFeatureDefinition(featureId);
+  const view=pcAttackFeatureForm(feature,{},{item:items[0],sourceId:"m",card:meta("m").initiativeCard,turnState:state,reaction:{inCombat:true}});
+  const req=pcAttackFeatureRequest(feature,view,{mode:"passed"},{sourceId:"m",targetIds:["a"]});
+  assert.equal(req.fn,"useClassFeatureReaction");
+  await assert.rejects(useClassFeatureReaction({...req.params,expectedTurn:"vecchio"}),/Turno/);
+  await useClassFeatureReaction(req.params);
+  assert.deepEqual(meta("m").instinctiveCharmExcluded,["token:a"]);
+  await assert.rejects(useClassFeatureReaction(req.params),/reazione/);
+});

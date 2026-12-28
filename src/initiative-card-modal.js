@@ -206,6 +206,9 @@ import { primalForms } from "./rangerPrimalBeast.js";
 import { primalDead } from "./rangerPrimalDeath.js";
 import { companionOrdersFor, autonomousCompanion } from "./rangerCommands.js";
 import { companionSave, COMPANION as RANGER_COMPANION, TRAINING as BEAST_TRAINING, FURY as BEAST_FURY } from "./rangerCompanion.js";
+import { HYPNOTIC_GAZE, INSTINCTIVE_CHARM } from "./wizardEnchantment.js";
+import { charmSaveLabel } from "./wizardCharm.js";
+import { canMaintainGaze, gazeSave } from "./wizardGaze.js";
 import { classActionTurn, wildfireOrderPlan, dancingOrderPlan, monkBonusPlan } from "./monkTurn.js";
 import { bendLuckBlocker, creatureCanReact } from "./reactionCandidatesCore.js";
 import { oathCapstone, fifthSlot, legendReaction } from "./paladinCapstone.js";
@@ -3550,6 +3553,20 @@ function buildTurnCreaturesControls(feature, { legacyTurnUndead = false } = {}) 
 
   const note = document.createElement("small");
   note.textContent = turningNote(feature.id,profile) || "Seleziona le creature che hanno fallito il TS Saggezza.";
+  if (feature.id===HYPNOTIC_GAZE) {
+    note.textContent=gazeSave(profile);
+    controls.append(note);
+    if (!getClassFeatureState(item).instances.some(i=>i.featureId===HYPNOTIC_GAZE)) {
+      const expectedTurn=currentInitiativeTurnKey(featureTurn);
+      for (const [mode,label] of [["failed","TS fallito"],["passed","TS superato"]]) {
+        controls.append(classFeatureButton(label,"Registra il tiro del bersaglio",async()=>{
+          const targetIds=await classFeatureSelectionTargetIds(feature);
+          return activateClassFeature({sourceId:item.id,featureId:feature.id,targetIds,mode,expectedTurn});
+        },mode==="failed"?"Sguardo attivo.":"Bersaglio immune fino al riposo lungo."));
+      }
+    }
+    return controls;
+  }
   if (feature.id===READ_THOUGHTS) {
     note.textContent=thoughtSave(profile);
     controls.append(note);
@@ -4313,6 +4330,12 @@ function renderClassFeatures() {
           });
           copy.append(scan,report);
         }
+        if (isGM && feature?.id===HYPNOTIC_GAZE && canMaintainGaze(item,featureTurn,instance)) {
+          const expectedTurn=currentInitiativeTurnKey(featureTurn);
+          row.append(classFeatureButton("Mantieni","Usa l’azione sullo stesso bersaglio senza ripetere il TS.",
+            ()=>activateClassFeature({sourceId:item.id,featureId:feature.id,renewInstanceId:instance.instanceId,expectedTurn}),
+            "Sguardo mantenuto fino alla fine del prossimo turno."));
+        }
         if (isGM && feature?.id===PRESENCE) {
           row.append(classFeatureButton("Rinnova","Usa l’azione per prolungare la paura senza un nuovo tiro.",
             ()=>activateClassFeature({sourceId:item.id,featureId:PRESENCE,renewInstanceId:instance.instanceId,presenceSave:"renew"}),
@@ -5002,6 +5025,20 @@ function renderClassFeatures() {
             if (!automatic) appendFeatureControl(classFeatureButton("Fallimento","Riprova dopo un riposo lungo.",
               ()=>invoke("failure"),"Richiesta fallita."));
           }
+        } else if (isGM && feature.id===INSTINCTIVE_CHARM) {
+          if (featureTurn?.order?.length && creatureCanReact(item)) {
+            const expectedTurn=currentInitiativeTurnKey(featureTurn);
+            const note=document.createElement("small");
+            note.textContent=charmSaveLabel(profile)+" · Seleziona l’attaccante.";
+            appendFeatureControl(note);
+            for (const [charmSave,label] of [["failed","TS fallito"],["passed","TS superato"]]) {
+              appendFeatureControl(classFeatureButton(label,"Registra il tiro dell’attaccante",async()=>{
+                const targets=await OBR.player.getSelection();
+                if (targets?.length!==1) throw new Error("Seleziona solo l’attaccante.");
+                return useClassFeatureReaction({sourceId:item.id,featureId:feature.id,attackerId:targets[0],charmSave,expectedTurn});
+              },charmSave==="failed"?"Attacco sulla creatura più vicina.":"Attaccante immune fino al riposo lungo."));
+            }
+          }
         } else if (isGM && feature.id===TRINKETS) {
           appendTrinketControls(item,profile,appendFeatureControl);
         } else if (isGM && feature.id===CONSULT) {
@@ -5039,7 +5076,7 @@ function renderClassFeatures() {
             appendFeatureControl(buildUnsettlingWordsControls(feature));
           } else if (adapter === "turn-undead") {
             appendFeatureControl(buildTurnUndeadControls(feature));
-          } else if (adapter === "turn-creatures" || [CONQUERING,PERFORMANCE,TERROR,SHADOW_LORE,READ_THOUGHTS,CHARM_NATURE,ORDER_DEMAND].includes(feature.id)) {
+          } else if (adapter === "turn-creatures" || [CONQUERING,PERFORMANCE,TERROR,SHADOW_LORE,READ_THOUGHTS,HYPNOTIC_GAZE,CHARM_NATURE,ORDER_DEMAND].includes(feature.id)) {
             appendFeatureControl(buildTurnCreaturesControls(feature));
           } else if (adapter === "universal-speech") {
             appendFeatureControl(buildUniversalSpeechControls(feature));
@@ -8869,7 +8906,7 @@ function subscribeToSceneStateChanges() {
       (dancingOrderPlan(item,featureTurn)?.next.turnKey!==dancingOrderPlan(item,next)?.next.turnKey ||
         inspirationBlocker(item,featureTurn)!==inspirationBlocker(item,next) ||
         countercharmBlocker(item,featureTurn)!==countercharmBlocker(item,next));
-    const pathChanged=item && profile?.characterBuild?.some(row=>["mago-scuola-di-divinazione","mago-scuola-di-evocazione","druido-circolo-dei-sogni","druido-circolo-del-pastore","druido-circolo-delle-stelle","druido-circolo-della-fiamma"].includes(row.subclassId)) &&
+    const pathChanged=item && profile?.characterBuild?.some(row=>["mago-scuola-di-ammaliamento","mago-scuola-di-divinazione","mago-scuola-di-evocazione","druido-circolo-dei-sogni","druido-circolo-del-pastore","druido-circolo-delle-stelle","druido-circolo-della-fiamma"].includes(row.subclassId)) &&
       currentInitiativeTurnKey(featureTurn)!==currentInitiativeTurnKey(next);
     const readingChanged=item && getClassFeatureState(item).instances.some(i=>i.featureId===READ_THOUGHTS) &&
       canSuggest(item,featureTurn)!==canSuggest(item,next);

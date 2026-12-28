@@ -375,6 +375,50 @@ Le zone conservano lo slot e la scelta di [Saturazione Magica](https://dnd5e.wik
 
 [Avvisi e danni](../../test/zoneTriggerNoticeCore.test.js) e [lancio senza bersagli](../../test/wizardOverchannel.test.js). Verificati 12 incantesimi, inclusi tiri salvezza, slot superiori e protezioni. Superate 37 prove mirate e 1.599 nella verifica estesa, con una saltata. Entrambe le build riuscite. Nel VTT 6 controlli prima e 6 dopo. Per Sfera Infuocata di 4° l’avviso propone 24. Il test di risoluzione conferma 7 danni dopo il tiro salvezza superato e 5 punti assorbiti dall’Interdizione.
 
+## MG6a · Sguardo Ipnotico e incapacitazione
+
+Lo [Sguardo Ipnotico](https://dnd5e.wikidot.com/wizard:enchantment) impedisce al bersaglio di agire e azzera la velocità. L’incapacitazione deriva dal fascino dello Sguardo, senza una seconda condizione da rimuovere. Termina con il fascino anche in caso di danno. I controlli usano i dati disponibili per gittata, immunità, vista del Mago, vista o udito del bersaglio. Al tavolo restano la visibilità effettiva e il tiro fisico.
+
+[Prove di attivazione, danno e Annulla](../../test/wizardGaze.test.js). Superate 14 prove mirate e 968 nella verifica estesa, con quattro saltate. Entrambe le build riuscite. Nel VTT 7 controlli prima e 7 dopo su Mago con livelli da Warlock e Abiuratore. La console conserva un solo effetto e il comando per terminarlo. Rimangono il mantenimento e il limite per creatura.
+
+## MG6b · Mantenere lo Sguardo Ipnotico
+
+Il DM registra il TS Saggezza nella scheda o nella console Attacchi. La CD usa l’Intelligenza del Mago. Il [privilegio](https://dnd5e.wikidot.com/wizard:enchantment) richiede l’azione sia all’inizio sia al mantenimento. Al turno successivo «Mantieni» prolunga l’effetto sullo stesso bersaglio senza nuovo TS. Non può riattivare un effetto già terminato. «Termina» rimane disponibile per risolvere la perdita del contatto percepito al tavolo. La distanza è verificata all’uso e al rinnovo. In caso di allontanamento tra i due momenti il DM termina lo sguardo.
+
+Il vincolo per creatura è registrato sul Mago già alla scelta del bersaglio. Un rinnovo valido lo conserva. Dopo il TS superato o la fine del fascino blocca un nuovo utilizzo fino al riposo lungo. L’archivio mantiene il collegamento per gli attori identificati. Per i mostri privi di profilo vale la pedina presente sulla mappa.
+
+[Attivazione, mantenimento, annullamento, archivio e riposi](../../test/wizardGaze.test.js). Superate 16 prove mirate e 1.107 nella verifica estesa, con quattro saltate. Entrambe le build riuscite. Nel VTT 13 controlli nella console, compreso il mantenimento, e 11 prima e 12 dopo nelle schede. Il Mago con tre livelli da Warlock vede CD 18 ed entrambi gli esiti. Nessun comando dello Sguardo per l’Abiuratore o per la Stregona con livelli da Ladra.
+
+## MG6c · Fascino Istintivo
+
+Prima di conoscere l’esito di un attacco singolo contro il Mago, le console Attacchi e Boss offrono [Fascino Istintivo](https://dnd5e.wikidot.com/wizard:enchantment) se c’è una reazione disponibile. Il DM indica l’esito del TS Saggezza. Con un fallimento l’attacco passa alla creatura più vicina all’attaccante, esclusi il Mago e l’attaccante stesso. In caso di parità l’attaccante sceglie. La conferma ricontrolla turno, immunità, gittata di 9 m e destinazione. Il TS riuscito lascia l’attacco sul Mago e blocca lo stesso attaccante fino al riposo lungo. Annulla ripristina la reazione e l’eventuale immunità.
+
+Il tavolo verifica visibilità e ostacoli, oltre alla portata se manca nei dati dell’attacco. Per un tiro gestito a voce o all’interno di un gruppo di attacchi, il Mago può registrare l’esito sulla propria scheda o in Capacità selezionando l’attaccante. Il cambio bersaglio in questi casi spetta al tavolo.
+
+[Limiti, parità, distanza al clic, archivio, Annulla e riposi](../../test/wizardCharm.test.js). Superate 2.227 prove estese, con quattro saltate. Entrambe le build riuscite. Nel VTT 4 controlli prima e 9 dopo nella console Attacchi, 6 prima e 11 dopo in quella Boss. In entrambe il TS fallito sposta l’attacco da Bruno a Clara, consuma una reazione e lascia intatti i PF.
+
+## MG6d · Sosia Illusorio
+
+Dal 10° livello, quando il Mago è bersaglio di un attacco singolo, [Sosia Illusorio](https://dnd5e.wikidot.com/wizard:illusion) compare tra le reazioni prima del tiro nelle console Attacchi e Boss. «Interponi» imposta Mancato e consuma insieme reazione e uso del privilegio. I PF restano invariati. La conferma ricontrolla turno, risorsa e capacità di reagire. Annulla ripristina entrambe le disponibilità. Un riposo breve o lungo ricarica il privilegio.
+
+Per un attacco risolto a voce o in gruppo, «Interponi il sosia» registra la spesa sulla scheda o in Capacità. Il tavolo segna il singolo mancato.
+
+[Reazione, disponibilità e ripristino](../../test/wizardDouble.test.js). Superate 12 prove mirate e 2.230 estese, con quattro saltate. Entrambe le build riuscite. Nel VTT 4 controlli prima e 10 dopo per Attacchi, 6 prima e 12 dopo per Boss. In entrambi i casi Bruno rimane a 20 PF e l’attacco manca dopo l’interposizione.
+
+## MG6e · Ammaliamento Condiviso
+
+Dal 10° livello [Ammaliamento Condiviso](https://dnd5e.wikidot.com/wizard:enchantment) permette di selezionare un secondo bersaglio nel pannello Incantesimi. La selezione resta facoltativa. Vale per gli ammaliamenti di 1° livello o superiore che ammettono una sola creatura allo slot scelto. Restano invariati i trucchetti, le aree, i lanci già multipli e le azioni successive di un incantesimo attivo. Il Mago/Stregone conserva i punti stregoneria e il menu non propone la stessa estensione a pagamento.
+
+[Prove di selezione e risoluzione](../../test/wizardSplit.test.js) sui 25 incantesimi a bersaglio singolo del catalogo, comprese le fonti multiclasse. Superate 14 prove mirate e 1.618 estese, con una saltata. Entrambe le build riuscite. Nel VTT 12 controlli prima e 14 dopo. Blocca Persone di 2° usa uno slot e una concentrazione. Bruno supera il TS, Clara fallisce, i quattro punti stregoneria restano disponibili. Annulla ripristina lo slot e rimuove l’effetto.
+
+## MG6f · Illusione Minore Migliorata e riferimenti delle due scuole
+
+Dal 2° livello [Illusione Minore Migliorata](https://dnd5e.wikidot.com/wizard:illusion) aggiunge Illusione Minore al libro senza consumare una scelta. Se era già nel libro del Mago compare una sola volta e libera un posto per un altro trucchetto. Formule per Trucchetti conserva quello della scuola. Se lo conosce da un’altra classe esplicitamente indicata o da un talento, il libro conserva la fonte e ammette una scelta da Mago in più. Il giocatore la inserisce nella normale lista dei trucchetti.
+
+Il tavolo decide suono, immagine e cambiamenti con Illusioni Duttili. Per Realtà Illusoria il riferimento ricorda la durata di un minuto e i limiti dell’oggetto. Non c’è un oggetto dell’illusione identificabile dal plugin su cui applicare o terminare un effetto. [Alterare Ricordi](https://dnd5e.wikidot.com/wizard:enchantment) riguarda la consapevolezza della vittima e ciò che ricorda. Il tavolo risolve il TS su Intelligenza, senza modificare la durata della condizione Affascinato. La copia a costo ridotto per le due scuole riguarda tempo e spese del personaggio.
+
+[Prove di progressione, origini e sostituzione](../../test/wizardIllusion.test.js). Superate 10 prove mirate e 547 estese, con una saltata. Entrambe le build riuscite. Nel VTT 15 controlli prima e 16 dopo. Confrontati Illusionista, Illusionista/Stregone e Abiuratore. Nessun duplicato, nessuna modifica al libro salvato e nessuno scorrimento orizzontale.
+
 ## Piano
 
 | Lotto | Consegna e criterio di verifica |
@@ -385,7 +429,7 @@ Le zone conservano lo slot e la scelta di [Saturazione Magica](https://dnd5e.wik
 | MG3 | Portento, Portento Superiore e Terzo Occhio verificati in MG3a. Divinazione Esperta verificata in MG3b. |
 | MG4 | Abiurazione Migliorata verificata in MG4a. Creazione, ricarica e riposo verificati in MG4b. Assorbimento nella console Effetti verificato in MG4b2. Attacchi singoli e aree della console Attacchi verificati in MG4b3. Console Boss verificata in MG4b4. Dardo Incantato verificato in MG4b5. Danni ordinari del pannello verificati in MG4b6. Colpo ed esplosione verificati in MG4b7. Spruzzo Prismatico verificato in MG4b8. Muro Prismatico verificato in MG4b9. Attacchi ripetuti, azioni degli incantesimi attivi e punizioni verificati in MG4b10. Vincolo di Interdizione verificato in MG4b11. Reazioni di trasferimento verificate in MG4b12. Ritorsioni verificate in MG4b13. Promemoria di turno e di zona verificati in MG4b14. Danni diretti e ritorsioni manuali verificati in MG4b15. Danni su più creature e spese simultanee verificati in MG4b16. Scheda di Abiurazione verificata in MG4b17. Spore e Spirito della Fiamma verificati in MG4b18. Interdizione Proiettata verificata in MG4b19 sui danni con reazione. Resistenza agli Incantesimi verificata in MG4c. Restano le risoluzioni speciali e gli altri effetti successivi. Provare assorbimento, eccedenza, alleato, concentrazione e annullamento senza alterare la sincronizzazione dei PF. |
 | MG5 | Invocazione ed Evocazione. MG5a copre Plasmare Incantesimi sui TS iniziali nel pannello. MG5b allinea Trucchetto Potente in Attacchi e Incantesimi. MG5c limita Invocazione Potente a un tiro per lancio. MG5d estende la protezione alle aree di Attacchi. MG5e introduce Saturazione Magica nei tiri ordinari di Incantesimi. MG5f estende Saturazione Magica agli attacchi con incantesimi. MG5g copre Dardo Incantato nel pannello. MG5h filtra i tiri da danno con Evocazione Focalizzata. MG5i assegna i PF temporanei di Evocazioni Perduranti. MG5j ricarica Trasposizione Benevola. MG5k integra salto e scambio sulla mappa. MG5l conserva Saturazione Magica per gli attacchi preparati. MG5m sposta bersagli ed esiti dell’azione preparata al rilascio. MG5n conserva Saturazione Magica nella preparazione del pannello Incantesimi. MG5o verifica le azioni successive con tiri ripetuti. MG5p collega Tocco del Vampiro alla concentrazione attiva. MG5q collega le zone alla scelta del lancio. Rivedere i limiti delle risoluzioni speciali in MG10. |
-| MG6 | Ammaliamento e Illusione. Verificare bersagli, reazioni e conclusione degli stati. |
+| MG6 | Ammaliamento e Illusione. MG6a verifica incapacità e bersagli dello Sguardo. MG6b verifica mantenimento e riposo lungo. MG6c integra Fascino Istintivo. MG6d integra Sosia Illusorio. MG6e integra Ammaliamento Condiviso. MG6f integra Illusione Minore Migliorata e verifica i riferimenti delle due scuole. |
 | MG7 | Negromanzia e Trasmutazione. Verificare limiti per turno, creature e portatore della pietra. |
 | MG8 | Magia della Guerra e Canto della Lama. Verificare reazioni, attacchi, concentrazione e fine dei benefici. |
 | MG9 | Ordine degli Scribi. Provare collegamenti con il libro, origine del lancio e risorse indipendenti. |

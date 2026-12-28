@@ -1,5 +1,8 @@
+import { HYPNOTIC_GAZE, INSTINCTIVE_CHARM } from "./wizardEnchantment.js";
 import { proficiencyBonusForLevel, totalCharacterLevel } from "./abilityModifiersCore.js";
 
+export const IMPROVED_ILLUSION="mago-scuola-di-illusione-illusione-minore-migliorata";
+export const ILLUSORY_SELF="mago-scuola-di-illusione-sosia-illusorio";
 export const TRANSPOSITION="mago-scuola-di-evocazione-trasposizione-benevola";
 export const TRANSPOSITION_POOL=TRANSPOSITION+"-usi";
 export function hasTransposition(card) {
@@ -75,6 +78,14 @@ export const optionalWizardFeatures=[
 ];
 
 export function wizardFeature(feature) {
+  if (feature.id===IMPROVED_ILLUSION) return {...feature,description:"Impari Illusione Minore o, se la conosci già, un altro trucchetto da Mago a scelta, in aggiunta a quelli normali. Con Illusione Minore puoi creare insieme un suono e un’immagine."};
+  if (feature.id==="mago-scuola-di-illusione-illusioni-duttili") return {...feature,description:"Se vedi una tua illusione di durata pari o superiore a 1 minuto, puoi usare un’azione per cambiarla entro i limiti dell’incantesimo."};
+  if (feature.id==="mago-scuola-di-illusione-realta-illusoria") return {...feature,description:"Durante una tua illusione di 1° livello o superiore, con un’azione bonus puoi rendere reale per 1 minuto un oggetto inanimato e non magico dell’illusione. Non può infliggere danni né nuocere direttamente."};
+  if (feature.id==="mago-scuola-di-ammaliamento-alterare-ricordi") return {...feature,description:"Quando affascini con un ammaliamento puoi nasconderlo a una delle creature affascinate. Una volta prima della fine, con un’azione puoi farle dimenticare parte di quel periodo se fallisce un TS su Intelligenza contro la tua CD da Mago. Il limite è 1 + modificatore di Carisma ore (minimo 1), entro la durata dell’incantesimo."};
+  if (feature.id==="mago-scuola-di-ammaliamento-ammaliamento-condiviso") return {...feature,description:"Quando lanci un ammaliamento di 1° livello o superiore su una sola creatura puoi scegliere un secondo bersaglio."};
+  if (feature.id===ILLUSORY_SELF) return {...feature,description:"Quando una creatura tira per colpirti puoi interporre un duplicato illusorio. L’attacco ti manca e il duplicato scompare. Recuperi l’uso con un riposo breve o lungo."};
+  if (feature.id===INSTINCTIVE_CHARM) return {...feature,description:"Prima del tiro contro di te, se vedi l’attaccante entro 9 m e c’è un altro bersaglio a portata, puoi deviare l’attacco. Se fallisce il TS attacca la creatura più vicina, esclusi te e lui. A parità sceglie lui. Se supera il TS è immune fino al tuo riposo lungo."};
+  if (feature.id===HYPNOTIC_GAZE) return {...feature,quickActionEligible:false,description:"Con un’azione puoi affascinare una creatura fino alla fine del tuo prossimo turno. Se fallisce il TS è incapacitata e ha velocità 0. Puoi mantenerla così con un’azione a ogni turno. Termina se subisce danni, se ti allontani oltre 1,5 m o se non può più né vederti né sentirti. Dopo un successo o alla fine dell’effetto, attendi il riposo lungo per riprovare sulla stessa creatura."};
   if (feature.id===TRANSPOSITION) return {...feature,quickActionEligible:false,description:"Teletrasportati in uno spazio libero visibile entro 9 m oppure scambia posto con una creatura consenziente di taglia Piccola o Media entro la stessa distanza. Recuperi l’uso al riposo lungo o quando lanci un incantesimo di Evocazione di 1° livello o superiore."};
   if (feature.id===FOCUSED_CONJURATION) return {...feature,quickActionEligible:false,
     description:"Quando subisci danni mantieni la concentrazione sugli incantesimi della scuola di Evocazione senza tirare."};

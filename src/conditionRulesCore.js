@@ -1,5 +1,6 @@
 import { auraImmunities } from "./paladinAura.js";
 import { STONE } from "./runeKnight.js";
+import { HYPNOTIC_GAZE } from "./wizardEnchantment.js";
 const CONDITION_LABELS = Object.freeze({
   incapacitato: "Incapacitato",
   prono: "Prono",
@@ -48,7 +49,7 @@ export function getEffectiveConditionInstances(instances = []) {
 
   while (queue.length) {
     const parent = queue.shift();
-    const implied = parent.effectId===STONE && conditionKey(parent)==="affascinato"
+    const implied = (parent.effectId===STONE || parent.effectId===HYPNOTIC_GAZE) && conditionKey(parent)==="affascinato"
       ? ["Incapacitato"] : CONTINUOUS_IMPLICATIONS.get(conditionKey(parent)) || [];
     for (const childName of implied) {
       const childKey = conditionKey(childName);

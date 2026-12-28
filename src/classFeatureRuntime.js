@@ -49,6 +49,7 @@ import { mindShieldBlocker } from "./pcAttackInitiativeCore.js";
 import { maneuverTargeting, maneuverPlan, relentlessOperation } from "./battleMaster.js";
 import { psiCost, psiMove } from "./psiWarriorCore.js";
 import { BULWARK, POWER, MIND, DICE, RECOVER, LEAP, THRUST, MOVING } from "./psiWarrior.js";
+import { HYPNOTIC_GAZE, INSTINCTIVE_CHARM } from "./wizardEnchantment.js";
 import { COLOSSUS, GIANT, STONE, STORM, runeActive, CLOUD, RUNIC_SHIELD } from "./runeKnight.js";
 import { startSamuraiTurn, closeSamuraiTurn } from "./samuraiTurn.js";
 import { LAST_STAND, SPIRIT, CHARGE, BOND, bondedWeapons, SECOND_WIND, secondWindAmount, UNARMED_STYLE } from "./classProgression.js";
@@ -76,7 +77,7 @@ import {
 import { calculateQuickHPChange, QUICK_HP_MODES, quickHPTempHpPatchField } from "./quickHpCore.js";
 import { getInitiativeCard, initiativeCardBaseExhaustion } from "./initiativeCards.js";
 import { PRIMAL_BEAST } from "./rangerCompanionLink.js";
-import { DURABLE_SUMMONS, PORTENT, THIRD_EYE, TRANSPOSITION } from "./wizardOptions.js";
+import { DURABLE_SUMMONS, ILLUSORY_SELF, PORTENT, THIRD_EYE, TRANSPOSITION } from "./wizardOptions.js";
 import { PUSH_SWARM, STEP_SWARM, TIDE, DISPERSE } from "./rangerSwarm.js";
 import { TWIST, rangerSpellDC } from "./rangerHunterDefense.js";
 import { TIRELESS } from "./rangerOptions.js";
@@ -4107,7 +4108,7 @@ function replaceUniqueEffect(state,featureId) {
     parentEffectIds:prior.map(i=>i.instanceId)}]:[]};
 }
 
-function endRestFeatures(state,features=[PREY,THIRD_EYE]) {
+function endRestFeatures(state,features=[PREY,THIRD_EYE,HYPNOTIC_GAZE]) {
   const prior=normalizeClassFeatureState(state).instances.filter(i=>features.includes(i.featureId));
   const endRestIds=prior.map(i=>i.instanceId);
   for (const id of endRestIds) state=planClassFeatureDeactivation(state,id).state;
@@ -4500,6 +4501,18 @@ export async function activateClassFeature({
     }
   }
 
+  const hypnotic=feature.id===HYPNOTIC_GAZE;
+  const priorGaze=hypnotic && getClassFeatureState(sourceItem).instances.find(i=>i.featureId===HYPNOTIC_GAZE);
+  if (hypnotic) {
+    if (renewInstanceId) {
+      if (priorGaze?.instanceId!==renewInstanceId) throw new Error("Sguardo già terminato.");
+      targetIds=priorGaze.targetIds;
+    } else {
+      if (priorGaze) throw new Error("Hai già uno Sguardo attivo.");
+      if (!["failed","passed"].includes(mode)) throw new Error("Indica il TS Saggezza.");
+      if (mode==="passed") feature={...feature,effectPlan:null,trackingMode:"instant",duration:{rounds:null}};
+    }
+  }
   const presence=feature.id===PRESENCE;
   const priorPresence=presence && getClassFeatureState(sourceItem).instances.find(i=>i.featureId===PRESENCE && (!renewInstanceId || i.instanceId===renewInstanceId));
   if (presence) {
@@ -4617,6 +4630,20 @@ export async function activateClassFeature({
     if (cha==null && others>1) throw new Error("Indica il modificatore di Carisma per scegliere più di una creatura.");
     if (others>Math.max(1,cha??1)) throw new Error("Troppe creature oltre al Paladino. Limite di Carisma (minimo 1).");
   }
+  if (hypnotic) {
+    const {hasEffectiveCondition}=await import("./conditionRulesCore.js");
+    const {pcAttackTargetConditionImmune}=await import("./pcAttackCore.js");
+    const caster=conditionInstancesForMeta(sourceItem.metadata[META_KEY]);
+    if (astralState(sourceItem).blocked) throw new Error("Non puoi agire mentre sei incapacitato.");
+    if (!priorGaze && hasEffectiveCondition(caster,"Accecato")) throw new Error("Devi poter vedere il bersaglio.");
+    const [target]=await OBR.scene.items.getItems(resolvedTargetIds);
+    if (!target || resolvedTargetIds.length!==1) throw new Error("Seleziona una sola creatura.");
+    const conditions=conditionInstancesForMeta(target.metadata?.[META_KEY]);
+    if (hasEffectiveCondition(conditions,"Accecato") &&
+        (hasEffectiveCondition(conditions,"Assordato") || silenced(conditions) || silenced(caster)))
+      throw new Error("Il bersaglio non ti vede e non ti sente.");
+    if (pcAttackTargetConditionImmune(target,"Affascinato",sourceItem)) throw new Error("Bersaglio immune al fascino.");
+  }
   if ([TERROR,SHADOW_LORE].includes(feature.id) && feature.trackingMode==="active") {
     const {hasEffectiveCondition}=await import("./conditionRulesCore.js");
     const {pcAttackTargetConditionImmune}=await import("./pcAttackCore.js");
@@ -4672,7 +4699,9 @@ export async function activateClassFeature({
   }
   const turnState = await currentTurnState();
   const round = turnState.round;
-  if (feature.id===PORTENT && expectedTurn!==undefined && turnState.turnKey!==expectedTurn)
+  if (hypnotic && priorGaze && turnState.turnKey && priorGaze.startedTurnKey===turnState.turnKey)
+    throw new Error("Puoi mantenere lo Sguardo dal prossimo turno.");
+  if ((feature.id===PORTENT || hypnotic) && expectedTurn!==undefined && turnState.turnKey!==expectedTurn)
     throw new Error("Turno cambiato. Controlla il tiro da sostituire.");
   if (feature.id===SPREAD) {
     if (expectedTurn!==undefined && turnState.turnKey!==expectedTurn) throw new Error("Turno cambiato. Ricontrolla il cubo.");
@@ -4682,7 +4711,7 @@ export async function activateClassFeature({
   }
   if (feature.id===SPIRIT_TOTEM && expectedTurn!==undefined && turnState.turnKey!==expectedTurn)
     throw new Error("Turno cambiato. Ricontrolla il Totem.");
-  if (renewInstanceId && (presence || feature.id===GAZE) && !activeClassFeatureInstances(getClassFeatureState(sourceItem),round)
+  if (renewInstanceId && (presence || hypnotic || feature.id===GAZE) && !activeClassFeatureInstances(getClassFeatureState(sourceItem),round)
     .some(i=>i.featureId===feature.id && i.instanceId===renewInstanceId)) throw new Error("Effetto già terminato.");
   if (backlash) {
     const active=activeClassFeatureInstances(getClassFeatureState(sourceItem),round);
@@ -4789,7 +4818,7 @@ export async function activateClassFeature({
   const moonBonus=wild && getEnabledClassFeatures(profile).some(f=>f.id===feature.id && f.activation?.primary==="azione_bonus");
   if (moonBonus && astralState(sourceItem).blocked) throw new Error("Non puoi agire mentre sei incapacitato.");
   if (feature.id===WIND_SOUL && astralState(sourceItem).blocked) throw new Error("Sei incapacitato.");
-  if ((wild && !moonBonus) || feature.id===CAVALCADE || feature.id===BASTION || feature.id===WIND_SOUL || presence || feature.id===DRAGON_PRESENCE || feature.id===FIRE_SPIRIT || feature.id===SYMBIOSIS || feature.id===WILD_COMPANION || twilightSanctuary(feature.id) || feature.id===VIGILANT_BLESSING || feature.id===NIGHT_EYES || feature.id===PEACE_BOND || feature.id===CORONA || feature.id===DAWN || feature.id===DUPLICITY || feature.id===TRICKSTER || feature.id===TRICKERY_CLOAK || feature.id===ORDER_DEMAND || feature.id===CHARM_NATURE || feature.id===READ_THOUGHTS || feature.id===PRESERVE_LIFE || feature.id===INTERVENTION || feature.id===SPEECH || feature.id===CREATE_ITEM || feature.id===ANIMATE_ITEM || (feature.id===WHISPER_MANTLE && !captureShadow) || feature.id===SHADOW_LORE || feature.id===COUNTERCHARM || (feature.id===GAZE && renewInstanceId) || feature.id===CONQUERING || feature.id===CONQUEROR || feature.id===ANGEL || feature.id===ABJURE || feature.id===ELDER || feature.id===VINES || feature.id===NIMBUS || turnsCreatures(feature.id) || feature.id===WATCHERS_WILL || feature.id===SACRED_WEAPON || feature.id===GRAVE_PATH || feature.id===GRAVE_EYES || feature.id===DIVINE_SENSE || feature.id===TIRELESS || feature.id===HUNTER_SENSE || feature.id===PORTAL || feature.id===PRIMEVAL || feature.id===AWARENESS || feature.id===BOLSTER || feature.id===EYE || feature.id===PANACHE || feature.id===PSYCHIC_WHISPERS || feature.id===VEIL) {
+  if ((wild && !moonBonus) || feature.id===CAVALCADE || feature.id===BASTION || feature.id===WIND_SOUL || hypnotic || presence || feature.id===DRAGON_PRESENCE || feature.id===FIRE_SPIRIT || feature.id===SYMBIOSIS || feature.id===WILD_COMPANION || twilightSanctuary(feature.id) || feature.id===VIGILANT_BLESSING || feature.id===NIGHT_EYES || feature.id===PEACE_BOND || feature.id===CORONA || feature.id===DAWN || feature.id===DUPLICITY || feature.id===TRICKSTER || feature.id===TRICKERY_CLOAK || feature.id===ORDER_DEMAND || feature.id===CHARM_NATURE || feature.id===READ_THOUGHTS || feature.id===PRESERVE_LIFE || feature.id===INTERVENTION || feature.id===SPEECH || feature.id===CREATE_ITEM || feature.id===ANIMATE_ITEM || (feature.id===WHISPER_MANTLE && !captureShadow) || feature.id===SHADOW_LORE || feature.id===COUNTERCHARM || (feature.id===GAZE && renewInstanceId) || feature.id===CONQUERING || feature.id===CONQUEROR || feature.id===ANGEL || feature.id===ABJURE || feature.id===ELDER || feature.id===VINES || feature.id===NIMBUS || turnsCreatures(feature.id) || feature.id===WATCHERS_WILL || feature.id===SACRED_WEAPON || feature.id===GRAVE_PATH || feature.id===GRAVE_EYES || feature.id===DIVINE_SENSE || feature.id===TIRELESS || feature.id===HUNTER_SENSE || feature.id===PORTAL || feature.id===PRIMEVAL || feature.id===AWARENESS || feature.id===BOLSTER || feature.id===EYE || feature.id===PANACHE || feature.id===PSYCHIC_WHISPERS || feature.id===VEIL) {
     if (astralState(sourceItem).blocked && !presence) throw new Error("Non puoi agire mentre sei incapacitato.");
     const next=classActionTurn(sourceItem,turnState.state,feature.id);
     if (next) {
@@ -4877,7 +4906,7 @@ export async function activateClassFeature({
     const previous=getClassFeatureState(sourceItem).instances.find(i=>i.featureId===RANGER_COMPANION);
     renewInstanceId=previous?.instanceId || "";
   }
-  const before = usedDie || priorPresence || backlash || (restoreCompanionKey && feature.id===RANGER_COMPANION && renewInstanceId) ? planClassFeatureDeactivation(getClassFeatureState(sourceItem),renewInstanceId).state
+  const before = usedDie || priorPresence || priorGaze || backlash || (restoreCompanionKey && feature.id===RANGER_COMPANION && renewInstanceId) ? planClassFeatureDeactivation(getClassFeatureState(sourceItem),renewInstanceId).state
     : renewalState(sourceItem.metadata?.[META_KEY]?.[CLASS_FEATURE_STATE_FIELD],feature.id,renewInstanceId);
   const palm = feature.id===ANIMATE_ITEM ? replaceAnimatedItem(before)
     : [TELEPATHIC_SPEECH,TRICKSTER,PEACE_BOND,VIGILANT_BLESSING,SPREAD,STARRY,FIRE_SPIRIT].includes(feature.id) ? replaceUniqueEffect(before,feature.id)
@@ -5051,6 +5080,11 @@ export async function activateClassFeature({
   }
   const reaction = classFeatureReactionSpend(backlash ? getClassFeatureDefinition(UNSTABLE) : feature,
     currentById.get(sourceItem.id) || sourceItem, turnState.state, spendReaction);
+  if (feature.id===ILLUSORY_SELF) {
+    const {creatureCanReact}=await import("./reactionCandidatesCore.js");
+    if (!spendReaction || reaction.alreadyUsed || !creatureCanReact(currentById.get(sourceId)))
+      throw new Error("Sosia Illusorio non disponibile.");
+  }
   if (feature.id===INFEST) {
     const [{creatureCanReact},{infestationCheck,animateCorpse}]=await Promise.all([
       import("./reactionCandidatesCore.js"),import("./druidInfestation.js")]);
@@ -5365,6 +5399,25 @@ export async function activateClassFeature({
       .map(c=>({itemId:sourceId,instanceId:c.id}));
     if (removals.length) activationOperations.unshift({type:"condition:remove-instances",removals});
   }
+  if (hypnotic) {
+    const {creatureKey}=await import("./redemptionEmissary.js");
+    const target=currentById.get(resolvedTargetIds[0]);
+    if (!target) throw new Error("Il bersaglio non è più presente.");
+    const key=creatureKey(target);
+    const meta=sourceItem.metadata[META_KEY];
+    const excluded=Array.isArray(meta.hypnoticGazeExcluded) ? meta.hypnoticGazeExcluded : [];
+    if (!priorGaze && excluded.includes(key)) throw new Error("Hai già usato lo Sguardo su questa creatura. Attendi il riposo lungo.");
+    const targetMeta=target.metadata?.[META_KEY] || {};
+    if (priorGaze && !conditionInstancesForMeta(targetMeta).some(c=>c.active!==false &&
+        c.parentEffectId===renewInstanceId && c.effectId===HYPNOTIC_GAZE && c.sourceId===sourceId))
+      throw new Error("Sguardo già terminato.");
+    const fields=metadataPatches[0].fields;
+    fields.hypnoticGazeExcluded={expected:metadataFieldExpectation(meta,"hypnoticGazeExcluded"),
+      mode:"set",value:[...new Set([...excluded,key])]};
+    fields.conditions={mode:"assert",expected:metadataFieldExpectation(meta,"conditions")};
+    metadataPatches.push({id:target.id,fields:Object.fromEntries(["actorProfileId","initiativeCard","conditions"].map(field=>
+      [field,{mode:"assert",expected:metadataFieldExpectation(targetMeta,field)}]))});
+  }
   if (feature.id===READ_THOUGHTS) {
     const {creatureKey}=await import("./redemptionEmissary.js");
     const target=currentById.get(resolvedTargetIds[0]);
@@ -5602,7 +5655,7 @@ export async function activateClassFeature({
     void emitMatchedClassFeatureVisual({featureId:CAVALCADE,casterId:sourceId,targetIds:cavalry.healed,
       eventId:instanceId,lifecycleId:instanceId,sceneEpoch:originEpoch,preview:cubePreview(cavalcade.area)})
       .catch(error=>console.warn("[stregone] cavalleria",error));
-  if (!cavalry && !arrival && !classFeatureMutation.duplicate && showRogue && !resistedTwist && !escapedVines && !immuneAbjuration && !([CONQUERING,PERFORMANCE,TERROR,SHADOW_LORE,CHARM_NATURE,ORDER_DEMAND].includes(feature.id) && choiceId==="no-targets") && isMatchedClassFeatureVisual(feature.id) && !isSilentFeatureChoice(feature.id, activation.instance?.choiceId || choiceId)) {
+  if (!cavalry && !arrival && !classFeatureMutation.duplicate && showRogue && !(hypnotic && (priorGaze || mode==="passed")) && !resistedTwist && !escapedVines && !immuneAbjuration && !([CONQUERING,PERFORMANCE,TERROR,SHADOW_LORE,CHARM_NATURE,ORDER_DEMAND].includes(feature.id) && choiceId==="no-targets") && isMatchedClassFeatureVisual(feature.id) && !isSilentFeatureChoice(feature.id, activation.instance?.choiceId || choiceId)) {
     void emitActivationVisual({
       featureId: feature.id,
       sourceId: sourceItem.id,
@@ -6188,7 +6241,7 @@ export async function tempestWrath(sourceId,targetId,{element,save,roll,maximize
 }
 
 export async function useClassFeatureReaction({ sourceId, featureId, visualTargetIds = null, element = "", protectedId,
-  instanceId,trigger,choiceId,value,wildDice } = {}) {
+  instanceId,trigger,choiceId,value,wildDice,attackerId,charmSave,expectedTurn,redirectId,charmReach } = {}) {
   if (featureId===UNSTABLE) return activateClassFeature({sourceId,featureId:WILD_SURGE,choiceId,value,wildDice,
     backlash:{instanceId,trigger}});
   const feature = getClassFeatureDefinition(featureId);
@@ -6229,11 +6282,38 @@ export async function useClassFeatureReaction({ sourceId, featureId, visualTarge
         pcAttackTargetConditionImmune(attacker,"Accecato",sourceItem))
       throw new Error("Verifica distanza dell’attaccante e immunità all’accecamento.");
   }
+  let charmOptions;
+  if (featureId===INSTINCTIVE_CHARM) {
+    if (!["failed","passed"].includes(charmSave)) throw new Error("Indica il TS Saggezza.");
+    if (!expectedTurn || currentInitiativeTurnKey(state)!==expectedTurn) throw new Error("Turno cambiato. Ricontrolla l’attacco.");
+    const [{charmBlock,charmTargets},{creatureKey},{loadReactionSceneContext},{creatureCanReact}]=await Promise.all([
+      import("./wizardCharm.js"),import("./redemptionEmissary.js"),import("./reactionSceneContext.js"),import("./reactionCandidatesCore.js")]);
+    if (!creatureCanReact(sourceItem)) throw new Error("Reazione non disponibile.");
+    const {items,distance}=await loadReactionSceneContext(OBR);
+    const attacker=items.find(i=>i.id===attackerId);
+    const blocked=charmBlock(sourceItem,attacker,distance);
+    if (blocked) throw new Error(blocked);
+    if (redirectId!==undefined) {
+      const targets=charmTargets(sourceItem,attacker,items,distance,charmReach);
+      if (!targets.length || (charmSave==="failed" && !targets.some(t=>t.id===redirectId)))
+        throw new Error("La creatura più vicina è cambiata. Ricontrolla il bersaglio.");
+    }
+    const meta=sourceItem.metadata[META_KEY], prior=meta.instinctiveCharmExcluded || [];
+    const guard=(item,fields)=>Object.fromEntries(fields.map(field=>
+      [field,{mode:"assert",expected:metadataFieldExpectation(item.metadata?.[META_KEY] || {},field)}]));
+    charmOptions={
+      sceneMetadataPreconditions:["current","round","order"].map(field=>({key:STATE_KEY,field,value:state[field]})),
+      metadataPatches:[{id:sourceId,fields:{...guard(sourceItem,["conditions","initiativeCard"]),
+        instinctiveCharmExcluded:{expected:metadataFieldExpectation(meta,"instinctiveCharmExcluded"),
+          ...(charmSave==="passed"?{mode:"set",value:[...prior,creatureKey(attacker)]}:{mode:"assert"})}}},
+        {id:attackerId,fields:guard(attacker,["actorProfileId","initiativeCard","conditions"])}]};
+  }
   const operations=[GRAVE_SENTINEL,TEMPEST_WRATH,WARDING_FLARE].includes(featureId)
     ? await clericReactionCost(sourceItem,state,classFeatureStateOperationId("reaction"),featureId,protectedId) : reaction.operations;
   const mutation = await runEffectsMutation(operations, {
     kind: "class-feature",
     label: `Reazione: ${feature.name}`,
+    ...charmOptions,
     targetIds: [sourceItem.id],
   });
   requireAppliedEffectsMutation(mutation);
@@ -6259,7 +6339,7 @@ export async function adjustClassFeatureResource(
   sourceId,
   poolId,
   adjustment = {},
-  { featureId = "", visualTargetIds = null } = {},
+  { featureId = "", visualTargetIds = null, expectedTurn } = {},
 ) {
   const pool = getClassFeatureResourcePool(poolId);
   if (!pool) throw classFeatureError("resource-pool-missing", poolId);
@@ -6268,9 +6348,18 @@ export async function adjustClassFeatureResource(
   const profile = getInitiativeCard(sourceItem);
   const operationId = classFeatureStateOperationId("adjust-resource");
   const spentFor = featureId ? getClassFeatureDefinition(featureId) : null;
+  const double=spentFor?.id===ILLUSORY_SELF && adjustment.delta<0;
+  const doubleTurn=double ? await currentTurnState() : null;
   const reaction = isReactionClassFeature(spentFor) && Number(adjustment?.delta) < 0
-    ? classFeatureReactionSpend(spentFor, sourceItem, (await currentTurnState()).state)
+    ? classFeatureReactionSpend(spentFor, sourceItem, (doubleTurn || await currentTurnState()).state)
     : planReactionSpend({ applies: false });
+  if (double) {
+    const {creatureCanReact}=await import("./reactionCandidatesCore.js");
+    if (expectedTurn!==undefined && (!expectedTurn || doubleTurn.turnKey!==expectedTurn))
+      throw new Error("Turno cambiato. Ricontrolla l’attacco.");
+    if (adjustment.delta!==-1 || poolId!==ILLUSORY_SELF+"-usi" || reaction.alreadyUsed || !creatureCanReact(sourceItem)
+        || !getEnabledClassFeatures(profile).some(f=>f.id===featureId)) throw new Error("Sosia Illusorio non disponibile.");
+  }
   const blades=featureId===WHISPER_BLADES && adjustment.delta<0;
   const bladesTurn=blades ? await currentTurnState() : null;
   if (blades) {
@@ -6324,14 +6413,19 @@ export async function adjustClassFeatureResource(
     characterBuild: profile.characterBuild,
     abilityModifiers: profile.abilityModifiers,
     adjustment,
-    ...(blades || lore || thief || glorious || warding || runic || spentFor?.id === SWAY && adjustment.delta < 0 ? {requireAvailable:true} : {}),
+    ...(double || blades || lore || thief || glorious || warding || runic || spentFor?.id === SWAY && adjustment.delta < 0 ? {requireAvailable:true} : {}),
   }, ...reaction.operations], {
     kind: "class-feature",
     label: `Risorsa: ${pool.name}`,
     targetIds: [sourceId],
     // A manual edit from the card: the caller gets its answer once the token is written; the History follows
     // on the Effects lane (effectsRecovery.js).
-    deferRecoveryHistory: !blades && !lore && !warding && !runic,
+    deferRecoveryHistory: !double && !blades && !lore && !warding && !runic,
+    ...(double?{
+      ...(doubleTurn.turnKey?{sceneMetadataPreconditions:["round","current","order"].map(field=>({key:STATE_KEY,field,value:doubleTurn.state[field]}))}:{}),
+      metadataPatches:[{id:sourceId,fields:Object.fromEntries(["conditions","initiativeCard"].map(field=>[field,
+        {mode:"assert",expected:metadataFieldExpectation(sourceItem.metadata[META_KEY],field)}]))}],
+    }:{}),
     ...(bladesTurn?.turnKey ? {
       sceneMetadataPreconditions:["round","current"].map(field=>({key:STATE_KEY,field,value:bladesTurn.state[field]})),
       metadataPatches:[{id:sourceId,fields:{pcAttackState:{mode:"set",
@@ -6549,6 +6643,14 @@ function tirelessRest(item,profile,metadataPatches) {
   return [{type:"condition:reconcile-exhaustion",targetIds:[item.id],level:level-1}];
 }
 
+function gazeRest(item,longRest) {
+  const meta=item.metadata?.[META_KEY];
+  const fields={};
+  if (longRest) for (const name of ["hypnoticGazeExcluded","instinctiveCharmExcluded"]) {
+    if (meta?.[name]?.length) fields[name]={mode:"delete",expected:metadataFieldExpectation(meta,name)};
+  }
+  return Object.keys(fields).length ? [{id:item.id,fields}] : [];
+}
 function thoughtRest(item,longRest) {
   const meta=item?.metadata?.[META_KEY];
   return longRest && meta?.readThoughtsExcluded?.length ?
@@ -6576,7 +6678,7 @@ async function resetCharacterResources(sourceId, { shortRest = false, meditated,
   // A short rest restores the pools that come back with it at the character's level (Pact Magic, ki, Channel
   // Divinity...); the long rest, every pool.
   const pools = restPools(sourceItem, profile, shortRest, meditated);
-  const metadataPatches=[...resetRageSave(sourceItem),...companionRest(sourceItem,profile,!shortRest),...shadowRest(sourceItem,longRest),...primalRest(sourceItem,longRest),...redemptionRest(sourceItem,longRest),...thoughtRest(sourceItem,longRest)];
+  const metadataPatches=[...resetRageSave(sourceItem),...companionRest(sourceItem,profile,!shortRest),...shadowRest(sourceItem,longRest),...primalRest(sourceItem,longRest),...redemptionRest(sourceItem,longRest),...gazeRest(sourceItem,longRest),...thoughtRest(sourceItem,longRest)];
   const ending=endRestFeatures(getClassFeatureState(sourceItem));
   const reset=pools.length || ending.endRestIds.length;
   const sceneItems=longRest ? await OBR.scene.items.getItems() : [];
@@ -6622,7 +6724,7 @@ export async function takeGroupRest({ sourceIds = [], longRest = false, recovere
     if (!groupRestBenefits(member, longRest)) continue;
     const item = itemsById.get(member.id);
     const profile = getInitiativeCard(item);
-    metadataPatches.push(...resetRageSave(item),...companionRest(item,profile,longRest),...shadowRest(item,longRest),...primalRest(item,longRest),...redemptionRest(item,longRest),...thoughtRest(item,longRest));
+    metadataPatches.push(...resetRageSave(item),...companionRest(item,profile,longRest),...shadowRest(item,longRest),...primalRest(item,longRest),...redemptionRest(item,longRest),...gazeRest(item,longRest),...thoughtRest(item,longRest));
     const ending=endRestFeatures(getClassFeatureState(item));
     wards.push(...soulRest(item),...ending.operations);
     if (longRest) wards.push(...forgeEnding(sceneItems,member.id),...bastionEnding(sceneItems,member.id));
