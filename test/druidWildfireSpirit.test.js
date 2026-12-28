@@ -420,6 +420,15 @@ const travel=async(opts={})=>{
     choose:async actor=>actor==="b"?{x:200,y:300}:{x:500,y:0},
     ask:async request=>request.field.integer?{ids:["c"],roll:4}:["b"],...opts});
 };
+test("R06 · solo chi ha perso PF alla partenza, mai chi è protetto o non era nel gruppo",async()=>{
+  const {wildfireBurns}=await import("../src/druidWildfireTravel.js");
+  const change=(id,hp)=>({id,beforeMetadata:{hp:{present:true,value:20}},afterMetadata:{hp:{present:true,value:hp}}});
+  const result={status:"applied",changes:[change("a",18),change("b",20),change("c",4),change("d",null)]};
+  const updates=["a","a","b","d","e"].map(itemId=>({itemId}));
+  assert.deepEqual(wildfireBurns(result,updates),["a"]);
+  for (const other of [{status:"rejected"},{duplicate:true},{commitResult:{sideEffectsPending:[{}]}}])
+    assert.deepEqual(wildfireBurns({...result,...other},updates),[]);
+});
 async function readyToTravel(){
   await setup();
   items.find(i=>i.id==="b").position.x=200;
@@ -430,6 +439,19 @@ async function readyToTravel(){
   await commandWildfire("d",active()[0].instanceId,"1:0:d");
   return startPet();
 }
+test("R06 · l'azione dello spirito invia una sola risposta sulla vittima presso la partenza",async()=>{
+  await readyToTravel();
+  const before=sdk.scene.items.getItemBounds, events=[];
+  const stop=sdk.broadcast.onMessage(ID+"/embers-matched-visual",event=>{
+    if (event.data?.spellId===id && event.data.lifecycleId?.endsWith(":burns")) events.push(event.data);
+  });
+  try {
+    sdk.scene.items.getItemBounds=async ([key])=>({center:items.find(i=>i.id===key).position,width:100,height:100});
+    await travel();
+    for(let i=0;i<60 && !events.length;i++) await new Promise(resolve=>setTimeout(resolve,5));
+    assert.deepEqual(events.map(e=>[e.targetIds,e.layers.map(l=>l.effectId)]),[[["c"],["f-wildfire-burns-A-spirit"]]]);
+  } finally { stop(); sdk.scene.items.getItemBounds=before; }
+});
 test("MG4b18 · se nasce una protezione durante la domanda si rivaluta l’arrivo dello Spirito",async()=>{
   await setup();
   const ward="mago-interdizione-arcana-pf";

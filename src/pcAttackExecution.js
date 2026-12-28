@@ -37,6 +37,8 @@ import { TACTICS } from "./rogueOptions.js";
 import { theftProfile } from "./spellTheft.js";
 import { mockeryFacts } from "./mockeryFacts.js";
 import { featureScores, strikesOnCue } from "./featureScores.js";
+import { blessedRecipient } from "./classCatalogueFacts.js";
+import { blessed } from "./classCatalogueScores.js";
 import { directionFor } from "./spellDirection.js";
 import { appendVengeance, appendHitRetaliations, hitRetaliationVisuals, appendGuardianDamage } from "./ancestralVengeance.js";
 import { houndPackAdvantage, pcAttackBreathAction, pcAttackResolvedAction, pcAttackOutcomesFor } from "./pcAttackCore.js";
@@ -720,6 +722,8 @@ export function createPcAttackRuntime({
       // Seeking Arrow has no attack roll: it reaches its creature whatever the save says, as long as it does something.
       const seeking=featureScores.find(entry=>entry.id===plan.causality.mode?.id)?.id;
       if(seeking && reached && ["failed","passed"].includes(request.outcome)) struckBy.push({featureId:seeking,onId:targetItem.id,self:false});
+      const blessedTarget=blessedRecipient(plan.causality);
+      if(blessedTarget) struckBy.push({featureId:blessed,onId:blessedTarget,accentOnly:true,visualFacts:{damaged:[blessedTarget]}});
       const shownFeatures=result.duplicate===true?[]:[...struckBy,...rogueStrikes(plan.causality,targetItem.id),...(plan.causality.activations || []).flatMap(({featureId,effect,secondary,save,burst})=>{
         if (featureId===rogue.opening || featureId===rogue.rend || featureId===rogue.wails) return [];
         const score=featureScores.find(entry=>entry.id===featureId);
@@ -734,7 +738,7 @@ export function createPcAttackRuntime({
           ...(nextId?{nextId}:{}),...(alsoIds.length?{alsoIds}:{}),
           ...(save?.outcome && score.phases.some(phase=>phase.when==="failed")?{saved:save.outcome}:{})}]:[];
       })];
-      const timedByFeature=shownFeatures.filter(({self})=>!self).flatMap(({onId,alsoIds=[]})=>[onId,...alsoIds]);
+      const timedByFeature=shownFeatures.filter(({self,accentOnly})=>!self && !accentOnly).flatMap(({onId,alsoIds=[]})=>[onId,...alsoIds]);
       const spellShown=plan.causality.cantrip?.spellId || plan.causality.spell?.spellId || woven?.spellId;
       for(const {featureId,onId,self,element,slotLevel,wait,cue,spends,nextId,alsoIds=[],saved,visualFacts,accentOnly} of scope.isCurrent()?shownFeatures:[]) {
         // One flash for the creature: the first blow's.
@@ -942,6 +946,13 @@ export function createPcAttackRuntime({
       // The creatures the area reached (29/11): not the immune ones, nor a passed save that took nothing; none, no animation.
       const reachedIds=plan.rows.filter(row=>row.outcome!=="immune" && !(row.outcome==="passed" && row.factor==="zero"))
         .map(row=>row.item.id);
+      const blessedTarget=blessedRecipient(plan.causality);
+      if (result.duplicate!==true && blessedTarget && scope.isCurrent()) {
+        const eventId=attackInstanceId+":"+blessed;
+        void Promise.resolve().then(()=>emitFeature({featureId:blessed,casterId:sourceId,targetIds:[blessedTarget],
+          eventId,lifecycleId:eventId,sceneEpoch:scope.epoch,facts:{damaged:[blessedTarget]}}))
+          .catch(error=>console.warn("[pc-attack] Colpi Benedetti:",error?.message || error));
+      }
       // Piercing Arrow: one arrow through all of them, each taking its colour as it passes.
       const lane=featureScores.find(entry=>entry.id===plan.causality.mode?.id)?.id;
       if(result.duplicate!==true && plan.causality.breath?.featureId===DAWN) {

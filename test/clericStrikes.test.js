@@ -1,4 +1,5 @@
 import {BLESSED_STRIKES} from "../src/clericOptions.js";
+import {blessedRecipient} from "../src/classCatalogueFacts.js";
 import {getAvailableClassFeatures,getEnabledClassFeatures} from "../src/classFeatureCatalog.js";
 import {pcAttackAreaPreview,pcAttackPreview} from "../src/pcAttackCore.js";
 import test from "node:test";
@@ -131,14 +132,25 @@ test("CH4b · dado sul colpo, critico, danno necessario e anteprima",()=>{
   assert.throws(()=>strike(c,turnState,{componentAmounts:{c1:0}}),/richiede danni/);
   assert.throws(()=>strike(c,turnState,{riders:[{...roll,amount:9}]}),/1d8/);
   const crit=strike(c,turnState,{outcome:"critical",riders:[{...roll,amount:16}]});
+  assert.equal(blessedRecipient(crit.causality),"a");
   assert.equal(crit.change.afterHP,8);
   const view=pcAttackPreview({...base,sourceItem:c,amounts:{c1:6},riders:[roll]});
   assert.ok(view.ready,view.blocker);
   assert.equal(view.total,11);
   const result=buildPcAttackMutation({...base,sourceItem:c,riders:[roll]});
+  assert.equal(blessedRecipient(result.causality),"a");
   assert.equal(result.change.afterHP,19);
   applyStrike(c,result);
   assert.ok(!bonus(c).available);
+});
+
+test("R02 · il danno dell'arma resta distinto dal bonus radioso assorbito",()=>{
+  const c=blessed();
+  const immune=item("a",{damageDefenses:{immunities:["radiant"]}});
+  const blocked=strike(c,turnState,{targetItem:immune});
+  assert.equal(blocked.change.afterHP,24);
+  assert.equal(blessedRecipient(blocked.causality),"");
+  assert.equal(blessedRecipient(strike(c,turnState,{riders:[]}).causality),"");
 });
 
 test("CH4b · un solo bersaglio dell’area, esiti diversi, verifica prima di applicare",()=>{
@@ -153,6 +165,7 @@ test("CH4b · un solo bersaglio dell’area, esiti diversi, verifica prima di ap
   assert.ok(view.ready,view.blocker);
   assert.deepEqual(view.rows.map(r=>r.total),[6,11,0]);
   const result=buildPcAttackAreaMutation(plan("b"));
+  assert.equal(blessedRecipient(result.causality),"b");
   const hp=Object.fromEntries(result.operations.filter(o=>o.type==="hp:set").flatMap(o=>o.updates.map(u=>[u.itemId,u.hp])));
   assert.deepEqual(hp,{a:24,b:19});
   applyStrike(c,result);

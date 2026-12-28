@@ -450,6 +450,23 @@ test("from the console: the save's outcome, the second creature, the burst, the 
   assert.deepEqual(shown.map(({ featureId, targetIds, impactIds }) => [featureId, targetIds, impactIds]), [[arrow("perforante"), ["ogre", "goblin"], ["ogre", "goblin"]]]);
 });
 
+test("V05 · missing saves stop the attack before any feature visual", async () => {
+  const { strike, shown } = attackWith();
+  const cases = [
+    ["archer", "bow", arrow("ammaliante"), "psychic"],
+    ["archer", "bow", arrow("d-ombra"), "psychic"],
+    ["archer", "bow", arrow("esiliante"), "force"],
+    ["archer", "bow", arrow("indebolente"), "necrotic"],
+    ["knight", "sword", rune("del-fuoco"), "fire"],
+    ...SWUNG.slice(0, 3).map(slug => ["master", "sword", `${MASTER}-${slug}`, "slashing"]),
+  ];
+  for (const [source, action, id, type] of cases) {
+    const activation = { id, type, amount: 5, ...(id === arrow("ammaliante") ? { allyId: "ally" } : {}) };
+    await assert.rejects(strike(source, action, "hit", [activation]), /esito del tiro salvezza/, id);
+    assert.deepEqual(shown, [], id);
+  }
+});
+
 test("each creature takes its colour as its own clip lands", async () => {
   fresh("archer");
   const sent = (featureId, targetIds, facts) => emitMatchedClassFeatureVisual({ featureId, casterId: "archer", targetIds, eventId: `e-${featureId}`, lifecycleId: `e-${featureId}`, facts });

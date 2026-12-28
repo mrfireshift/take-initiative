@@ -3,6 +3,7 @@ import { utilityScores } from "./utilityScores.js";
 import { partyScores } from "./partyScores.js";
 import { encounterScores } from "./encounterScores.js";
 import { featureScores } from "./featureScores.js";
+import { classCatalogueScores } from "./classCatalogueScores.js";
 import { elementScores } from "./elementScores.js";
 import { fireScores } from "./fireScores.js";
 // Frame zero is the cast (T), not the start of the reference movie. The game supplies
@@ -76,7 +77,7 @@ const frozen = entries => Object.freeze(entries.map(score => Object.freeze({
   ...score, phases: Object.freeze(score.phases.map(Object.freeze)),
 })));
 export const spellDirections = frozen(scores);
-export const featureDirections = frozen(featureScores);
+export const featureDirections = frozen([...featureScores, ...classCatalogueScores]);
 const byId = new Map([...spellDirections, ...featureDirections].map(score => [score.id, score]));
 export const directionFor = id => byId.get(id);
 

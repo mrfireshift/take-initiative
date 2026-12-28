@@ -149,7 +149,7 @@ const rested = (tokenId) => edit(tokenId, (value) => { value.classFeatureState.r
 test("every Cleric feature has its approved clips in the catalog", async () => {
   const { CLASS_FEATURE_BY_ID } = await import("../src/classFeatureCatalog.js");
   const scores = featureDirections.filter((score) => score.id.startsWith("chierico-"));
-  assert.equal(scores.length, 32);
+  assert.equal(scores.length, 33);
   const used = new Set();
   for (const { id: featureId, phases } of scores) {
     assert.ok(CLASS_FEATURE_BY_ID.has(featureId), featureId);

@@ -1229,7 +1229,7 @@ export const featureScores = [
   { ...holy, id: `${WILDFIRE}evocare-spirito-della-fiamma`, name: "Evocare Spirito della Fiamma", level: 2, place: "mark", during: true, placeMeters: 9, optionalTargetMeters: ANYWHERE,
     placeLabel: "Fai apparire lo spirito", placeHint: "Seleziona prima chi ha fallito il tiro salvezza, se c'è; poi scegli la casella dello spirito, entro 9 m. Solo animazione.", phases: [
     gesture("f-wildfire-rises-A", "dest", 58, 19, 0, { side: 960, fixed: true }),
-    burns("spirit", 18, { stagger: 6 }),
+    burns("spirit", 18, { stagger: 6, travelBurn: true }),
   ] },
   // The flames wait where a creature fell, more than one at a time (stays); the use puts out the one beside whoever enters.
   { ...fighter, id: `${WILDFIRE}fiamme-cauterizzanti`, name: "Fiamme Cauterizzanti", level: 10, excludeSelf: false, place: "stay", placeMeters: 9,

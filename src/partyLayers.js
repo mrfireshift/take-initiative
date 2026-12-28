@@ -67,7 +67,8 @@ export function partyLayers({ score, effects, mode, source, diameter, casterId, 
   preview, placement, choice, facts, zoneId }) {
   if (score.encounter) return encounterLayers({ score, effects, mode, source, diameter, casterId, targets, dpi, gridScale, placement, choice, facts, zoneId });
   if (score.elemental) return elementLayers({ score, effects, mode, source, diameter, casterId, targets, dpi, gridScale, preview, placement, choice, facts, zoneId });
-  if ((score.id === "shatter" || (score.place && score.place !== "stay")) && !valid(placement) && !(facts.element === "swap" && targets[0]?.center)) return [];
+  const travel = facts.travel && score.phases.some(p => p.travelBurn);
+  if (!travel && (score.id === "shatter" || (score.place && score.place !== "stay")) && !valid(placement) && !(facts.element === "swap" && targets[0]?.center)) return [];
   const scale = Number(gridScale?.multiplier);
   const cell = scale > 0 ? dpi * (/^m/i.test(gridScale.unit) ? 1.5 : 5) / scale : dpi;
   if (mode === "start" && score.id === "magic-missile")
@@ -121,6 +122,7 @@ export function partyLayers({ score, effects, mode, source, diameter, casterId, 
   const grown = mode === "end" ? diameter / dpi >= 1.5 : facts.grown === true;
   for (const p of score.phases) {
     if ((mode === "end") !== (p.phase === "end")) continue;
+    if (travel && !p.travelBurn) continue;
     if (p.grown !== undefined && p.grown !== grown) continue;
     if (p.ward && (p.ward === "self") !== (facts.fallen === casterId)) continue;
     const effect = effects[p.id];
@@ -133,7 +135,7 @@ export function partyLayers({ score, effects, mode, source, diameter, casterId, 
     if (p.passing !== undefined && p.passing !== !!from) continue;
     const byReach = p.near !== undefined || p.far !== undefined;
     if (byReach && p[far ? "far" : "near"] === undefined) continue;
-    const opens = byReach ? p[far ? "far" : "near"] : p.at || 0;
+    const opens = travel ? 0 : byReach ? p[far ? "far" : "near"] : p.at || 0;
     if (facts.recordOnly && anchor !== "origin") continue;
     if (facts.returnAt) {
       if (anchor !== "dest" || !valid(facts.returnAt)) continue;
@@ -209,6 +211,7 @@ export function partyLayers({ score, effects, mode, source, diameter, casterId, 
         : p.who === "to" && facts.both ? targets : chosen(p);
       people.forEach((token, index) => {
         if (!token.id || !accepts(p.when, facts, anchor === "others" ? targets[0]?.id : token.id, choice)) return;
+        if ((travel || score.confirmedDamage) && !facts.damaged?.includes(token.id)) return;
         if (score.id === "vicious-mockery" && facts.outcomes?.[token.id] !== "failed") return;
         if (p.fallen !== undefined && p.fallen !== (token.id === facts.fallen)) return;
         // Whoever is in the dark is struck once the light has uncovered it, never before.

@@ -11,6 +11,18 @@ import { speciesTeleportRuleId } from "./speciesTeleportCore.js";
 import { currentSceneEpoch, isCurrentSceneEpoch } from "./sceneEpoch.js";
 import { askGame } from "./gameQuestion.js";
 import { runEffectsMutation, requireAppliedEffectsMutation } from "./effectsMutations.js";
+import { emitMatchedClassFeatureVisual } from "./embersMatchedVisualRenderer.js";
+
+export function wildfireBurns(mutation, updates) {
+  if (mutation?.status !== "applied" || mutation.duplicate || mutation.commitResult?.sideEffectsPending?.length) return [];
+  const changes = mutation.changes || mutation.commitResult?.changes || [];
+  return [...new Set(updates.map(update => update.itemId))].filter(id => {
+    const change = changes.find(row => row.id === id);
+    const before = change?.beforeMetadata?.hp, after = change?.afterMetadata?.hp;
+    return before?.present && after?.present && Number.isFinite(before.value) && Number.isFinite(after.value)
+      && after.value < before.value;
+  });
+}
 
 const key=ID+"/meta", stateKey=ID+"/state", meta=i=>i?.metadata?.[key];
 const expected=(data,k)=>Object.hasOwn(data,k)?{present:true,value:data[k]}:{present:false};
@@ -91,6 +103,13 @@ export async function teleportWildfire({sourceId,expectedTurn,choose,current=()=
     sideEffects:[...moves].map(([targetId,position])=>({type:"token:teleport",targetId,position,
       skipAnimation:true,wildfireOrigin:items.find(i=>i.id===targetId).position,operationId:commandId+"-"+targetId})),
   }));
+  // The damage resolver has already checked the vacated square against each final position.
+  const burned = wildfireBurns(result,fire.updates);
+  if (burned.length && valid()) {
+    void emitMatchedClassFeatureVisual({featureId:FIRE_SPIRIT,casterId:sourceId,targetIds:burned,
+      eventId:commandId+":burns",lifecycleId:commandId+":burns",sceneEpoch,persistent:false,
+      facts:{travel:true,damaged:burned}}).catch(error=>console.warn("[druido] teletrasporto",error));
+  }
   if (fire.warnings.length && !result.duplicate && valid()) {
     const {broadcastConcentrationSaveWarnings}=await import("./concentrationSaveReminder.js");
     if (valid()) await broadcastConcentrationSaveWarnings(fire.warnings,{sceneEpoch,eventId:commandId})
