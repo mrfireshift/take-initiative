@@ -435,10 +435,12 @@ export function monkAttackPlan(item, turnState, attack, mode, outside = false, t
     const limit=monkAttackLimit(card,item),count=(state[counter]||0)+1;
     if (count>limit || (surge ? state.surgeFeature : state.actionFeature || ["flurry","arc"].includes(state.bonus)))
       return {reason:surge?"Azione Impetuosa conclusa.":"Azione Attacco conclusa."};
-    return {label:(surge?"Attacco aggiuntivo ":"Attacco ")+count+"/"+limit+" · trucchetto",
+    return {label:surge?"Impetuosa · sostituisci":"Sostituisci con trucchetto",
       next:{...state,[counter]:count,[flag]:true,immediate:true}};
   }
-  if (outside || attack?.source || attack?.save || attack?.spell || attack?.cantrip || attack?.mode)
+  // A custom spell attack has no spell source. Radiant Sun Bolt explicitly uses the Attack action.
+  if (outside || attack?.source || attack?.save || attack?.spell || attack?.cantrip || attack?.mode ||
+      (attack?.spellAttack && attack.id!==BOLT && mode!=="ua-flurry"))
     return {reason:"Un incantesimo, una reazione o un attacco isolato non sono l’azione Attacco."};
   if (distantMode(mode)) {
     if (!canUseDistant(card)) return {reason:"Colpo Distante non disponibile."};

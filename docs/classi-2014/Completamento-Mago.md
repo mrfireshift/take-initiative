@@ -573,11 +573,19 @@ Il [Cantore](https://dnd5e.wikidot.com/wizard:bladesinging) sceglie in Turno se 
 
 ## MG8l · Trucchetti con arma e Canzone di Difesa
 
-Per il [Canto della Lama di Tasha](https://dnd5e.wikidot.com/wizard:bladesinging), Lama Roboante e Lama Verdefiamma possono sostituire un attacco. La sostituzione si registra anche se il tiro manca. In questo caso non si applicano danni o salti ad altre creature. Il conteggio indica quale attacco viene sostituito. Le altre classi non acquisiscono questa eccezione.
+Per il [Canto della Lama di Tasha](https://dnd5e.wikidot.com/wizard:bladesinging), Lama Roboante e Lama Verdefiamma possono sostituire un attacco. La sostituzione si registra anche se il tiro manca. In questo caso non si applicano danni o salti ad altre creature. Il menu propone la sostituzione quando resta un attacco disponibile. Le altre classi non acquisiscono questa eccezione.
 
 Canzone di Difesa verifica che la Melodia sia ancora attiva sul Cantore che subisce il danno. I menu di Attacchi, Boss e Incantesimi distinguono gli slot ordinari da quelli del Patto ed escludono gli slot esauriti. La reazione spende lo slot e riduce i danni di cinque punti per livello dello slot.
 
 [Trucchetti con arma](../../test/pcAttackWeaponCantrips.test.js), [reazioni](../../test/reactionCandidates.test.js) e [consumo e ripristino](../../test/damageReactionIntegration.test.js). Superate 461 prove mirate, una saltata. Build Owlbear e VTT riuscite. Nel VTT 18 controlli prima e 18 dopo. Provati il colpo con Lama Roboante contro resistenza al tuono, il mancato di Lama Verdefiamma e Annulla.
+
+## Trucchetti e conteggio degli attacchi in tutte le classi
+
+Il [lancio di un incantesimo](https://www.dndbeyond.com/sources/dnd/basic-rules-2014/combat#CastingaSpell) segue il tempo di lancio previsto. Attacco Extra da solo non dà un secondo lancio. La console distingue il lancio separato dalla sostituzione concessa al Cantore e nasconde il contatore delle armi anche per gli attacchi rapidi personalizzati marcati come incantesimo. Il Dardo Solare Radioso del Monaco conserva la sua regola specifica. Restano possibili lanci separati consentiti da altre regole, per esempio con Azione Impetuosa.
+
+[Deflagrazione Occulta](https://www.dndbeyond.com/sources/dnd/basic-rules-2014/spells#EldritchBlast) ha un solo lancio e un tiro per raggio. I raggi sono uno, due, tre o quattro ai livelli totali 1, 5, 11 e 17. Il primo tiro registra l’eventuale sostituzione del Cantore anche se manca. I successivi possono avere bersagli diversi e non spendono altre azioni o reazioni. Riaprire la console conserva il prossimo raggio. Annulla ripristina lo stato precedente. Come per gli altri raggi, un nuovo attacco di tipo diverso o il cambio turno chiude il lancio in corso.
+
+[Prove di risoluzione e turno](../../test/pcAttackCantrips.test.js) e [controlli della console](../../test/pcAttackPopover.test.js). Superate 1.413 prove mirate, una saltata. Entrambe le build riuscite. Nel VTT 18 verifiche prima e 18 dopo, comprese riapertura, scelta di un altro bersaglio, Annulla e Dardo di Fuoco del Guerriero Stregone.
 
 ## Piano
 

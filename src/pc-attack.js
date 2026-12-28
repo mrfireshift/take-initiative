@@ -220,7 +220,7 @@ export function chosenRiders(draft) {
 // Activations (maneuvers, Arcane Shot, Stunning Strike…): only with an attack roll. On a miss the console keeps only
 // those used on the roll itself (Precision Attack, Guided Strike): the others are unticked as unavailable.
 import { inCorona, coronaNote, DAWN } from "./clericOptions.js";
-import { ARMS, HARM, BURST, FOCUS, OPEN_HAND, SHADOW_STEP } from "./monkOptions.js";
+import { ARMS, BOLT, HARM, BURST, FOCUS, OPEN_HAND, SHADOW_STEP } from "./monkOptions.js";
 import { monkSummary } from "./monkCore.js";
 import { MOBILE_BLADE, SLASH, mobileDistances } from "./bardSwords.js";
 import { WAILS, wailsInRange } from "./phantom.js";
@@ -563,8 +563,6 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     :pcBreathAreaRuleId(attack?.area?.shape,breathAreaType(attack));
   let presentation=null,draft=null,busy=false,committing=false,invalidated=false,lastUndo=null;
   let focusOnlyOutcome=false;
-  // Eldritch Blast: the beams registered in this console for the cantrip in use (one registration per beam).
-  let beamTally={spellId:"",count:0};
   const attackerCard=()=>presentation?.item?.metadata?.[META_KEY]?.initiativeCard || {};
   let selection={status:"none",target:null,candidates:[]},selectionSequence=0,refreshTimer=null,liveSignature="";
   // Every creature selected on the map, the attacker included: who a feature acting on the selection reaches ("Su:").
@@ -648,7 +646,20 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     const meta=presentation?.item?.metadata?.[META_KEY] || {};
     return spell?spellSlotChoices({card:meta.initiativeCard,spellId:draft.spellId,characterBuild:meta.initiativeCard?.characterBuild,resources:meta.classFeatureState?.resources || {},spellLevel:spell.level}):[];
   }
+  // Read the same cast after reopening the console, changing target or undoing a ray.
+  function beamProgress() {
+    if(presentation?.action?.source?.kind!=="cantrip" || !draft?.spellId) return null;
+    const total=pcAttackCantripBeams(getPcAttackCantrip(draft.spellId),characterLevel());
+    if(total<=1) return null;
+    const live=pcAttackOpenSpellCast({sourceItem:presentation.item,spellId:draft.spellId,turnState:presentation.turnState});
+    const previous=live?.cantrip && live.total===total ? live : null;
+    const continuing=previous && !previous.complete;
+    return {continuing,complete:!!previous?.complete,total,index:continuing?previous.index+1:1,
+      castId:continuing?previous.castId:draft.spell.castId};
+  }
   function chosenSpellCast(currentDraft=draft) {
+    const beam=beamProgress();
+    if(beam) return {castId:beam.castId,beamIndex:beam.index};
     if(!isSpellAction() || !currentDraft?.spellId) return null;
     const spell=currentDraft.spell;
     return {castId:spell.castId,...(Number.isInteger(spell.slotLevel)?{slotLevel:spell.slotLevel}:{}),...(spell.pact?{pact:true}:{}),
@@ -1102,13 +1113,14 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     const card=attackerCard(), action=rawAttack(), item=presentation?.item, turn=presentation?.turnState;
     const order=item?.metadata?.[META_KEY]?.pcAttackState?.monkTurn;
     const beast=order?.turnKey===currentInitiativeTurnKey(turn) && order?.beastOrder?.kind==="attack";
-    const bladeCast=action?.cantrip && card?.characterBuild?.some(c=>c.subclassId==="mago-canto-della-lama" && c.level>=6);
-    box.hidden=!!counter?.glory || !draft || !action || action.id===STAR_ARROW || (!bladeCast && !!(action.source || action.save || action.mode || action.spell || action.cantrip))
+    const woven=wovenCast(),casting=!!(action?.cantrip || woven);
+    const bladeCast=casting && canReplaceAttack() && !beamProgress()?.continuing;
+    box.hidden=!!counter?.glory || !draft || !action || action.id===STAR_ARROW ||
+      (!bladeCast && !!(action.source || action.save || action.mode || action.spell || casting))
       || !(beast || canCountAttacks(card) || beastHas(item?.metadata?.[META_KEY],COORDINATED) || beastHas(item?.metadata?.[META_KEY],STORM_UA));
     if(box.hidden)return;
     const monk=card.characterBuild?.some(c=>c.classId==="monaco");
-    const woven=wovenCast();
-    const choices=isMissileReturn(action.id) || (woven && !canReplaceAttack()) ? [] :
+    const choices=isMissileReturn(action.id) ? [] :
       monkAttackChoices(item,turn,woven?{...action,cantrip:woven}:action,targetById(draft.targetId));
     if (draft.monkMode===undefined && order?.turnKey===currentInitiativeTurnKey(turn) && order?.distantPending) {
       draft.monkMode=choices.find(c=>["attack","distant","surge","distant-surge"].includes(c.id))?.id;
@@ -1127,7 +1139,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       draft.monkMode="retaliation";
       retaliationTarget="";
     }
-    if (bladeCast && !choices.length && !draft.monkMode) {box.hidden=true;return;}
+    if ((bladeCast || (action.spellAttack && action.id!==BOLT)) && !choices.length && !draft.monkMode) {box.hidden=true;return;}
     const abilities=bladeCast?[]:["str","dex"].flatMap(id=>{
       const strike=monkStrike(action,card,id);
       return strike===action?[]:[{id,label:(id==="str"?"For":"Des")+" · tiro "+(strike.attackBonus>=0?"+":"")
@@ -1145,13 +1157,14 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       select.disabled=busy || invalidated;
       select.hidden=!options.length && !value;
     }
-    list(monkMode,choices,isBlade(action.id)?"Scegli l’azione":"Attacco isolato",draft.monkMode);
+    monkMode.setAttribute("aria-label",casting?"Lancio del trucchetto":"Conteggio degli attacchi");
+    list(monkMode,choices,casting?"Lancio separato":isBlade(action.id)?"Scegli l’azione":"Attacco isolato",draft.monkMode);
     list(monkAbility,abilities,action.id===ARMS?"Braccia · Saggezza":"Usa i valori della scheda",draft.monkAbility);
     const modeLabel=$("monk-mode-label");
     if(modeLabel) modeLabel.hidden=monkMode.hidden;
     const record=item?.metadata?.[META_KEY]?.pcAttackState?.monkTurn;
     const progress=record?.turnKey===currentInitiativeTurnKey(turn) ? record : null;
-    const operationalNotes=[
+    const operationalNotes=casting?[]:[
       beast ? "Ordine del Ranger · attacchi "+progress.attacks+"/"+progress.beastOrder.limit :
       progress?.actionFeature ? "Azione già usata"+(progress.bonus?" · bonus usato":"") : progress && "Attacco "+progress.attacks+"/"+monkAttackLimit(card,item,action,progress)+(progress.bonus?" · bonus usato":""),
       progress?.warSpell && !progress.bonus && (battleCastRecorded(progress)?"Magia da Battaglia":"Magia da Guerra")+" disponibile · "+(getSpellDefinition(progress.warSpell)?.displayName || progress.warSpell),
@@ -1294,23 +1307,25 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       const option=node("option",cantrip?.save?`${cantrip.name} · ${cantrip.area?"area, ":""}TS ${PC_ATTACK_SAVE_LABELS[cantrip.save]}`:cantrip?.name || spellId);
       option.value=spellId;return option;}));
     cantripSelect.value=draft.spellId;cantripSelect.disabled=busy;cantripSelect.hidden=pickerShown();
+    renderCantripNote();
+    renderSpellDetails();
+  }
+  function renderCantripNote() {
     const cantrip=getPcAttackCantrip(draft.spellId);
     const pills=cantrip?pcAttackCantripPillLabels(cantrip.spellId):[];
-    const beams=pcAttackCantripBeams(cantrip,characterLevel());
-    const registered=beamTally.spellId===draft.spellId?beamTally.count:0;
-    const beamNote=registered>=beams?`Raggi: registrati tutti e ${beams}.`
-      :`Raggi: ${beams} al livello del personaggio${registered?` · registrati ${registered}`:""}. Registra un attacco per raggio.`;
+    const beam=beamProgress();
+    const beamNote=beam && (beam.complete?`Lancio completo · ${beam.total} raggi. Il prossimo tiro inizia un nuovo lancio.`
+      :`Raggio ${beam.index} di ${beam.total} · ${beam.continuing?"stesso lancio":"un tiro per raggio"}.`);
     const notes=[
       // A readied cantrip's release (lot T6d of docs/STUDIO_AZIONI_DI_TURNO.md): the hold ends with this attack.
       ...(cantrip && readiedRelease()?["Rilascio dell'incantesimo preparato: questo attacco chiude la presa."]:[]),
-      ...(cantrip?.scaling==="beams"?[beamNote]:[]),
+      ...(beamNote?[beamNote]:[]),
       ...(cantrip?.save && pcAttackHasPotentCantrip(attackerCard())?["Trucchetto Potente: con il TS superato subisce metà danni."]:[]),
       ...(cantrip?.ruleNote?[cantrip.ruleNote]:[]),
       ...(pills.length?[`${cantrip.save?"Se fallisce":"Al colpo"}: etichetta ${pills.map(label=>`«${label}»`).join(", ")}.`]:[]),
       ...(cantrip?.effectNote?[`${cantrip.save?"Se fallisce":"Al colpo"}, da applicare a mano: ${cantrip.effectNote}`]:[]),
       ...(weaponCantripHint()?[weaponCantripHint()]:[]),...(panelCantripHint()?[panelCantripHint()]:[])];
     cantripNote.textContent=notes.join(" ");cantripNote.hidden=!notes.length;
-    renderSpellDetails();
   }
   const typeSelect=(types,value,{placeholder="",format=typeLabel,className="field"}={})=>{
     const select=node("select","",className);
@@ -2030,7 +2045,11 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     const picker=node("select","","inline-select");picker.dataset.wovenField="spell";picker.setAttribute("aria-label","Trucchetto con l'arma");
     picker.replaceChildren(...[["","Nessuno"],...options.map(entry=>[entry.spellId,entry.name])].map(([value,label])=>{const entry=node("option",label);entry.value=value;return entry;}));
     picker.value=state.spellId;picker.disabled=busy;
-    picker.addEventListener("change",()=>{Object.assign(state,{spellId:picker.value,amount:"",secondaryTargetId:"",secondaryAmount:""});renderWoven();renderMonk();renderState();});
+    picker.addEventListener("change",()=>{
+      Object.assign(state,{spellId:picker.value,amount:"",secondaryTargetId:"",secondaryAmount:""});
+      if(state.spellId && (!canReplaceAttack() || !["attack","surge"].includes(draft.monkMode))) draft.monkMode="";
+      renderWoven();renderMonk();renderState();
+    });
     const body=node("div","","component-body");
     const title=node("span","","component-title");title.append("Trucchetto con l'arma");
     const meta=node("div","","component-meta");meta.dataset.wovenField="meta";
@@ -2563,7 +2582,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     if(draft && draftLocked(draft) && !await confirmSwitch({title:"Scartare le modifiche?",subject:presentation.action?.label,action:"Scarta",danger:true})){launchKey=previousLaunch;render();return;}
     const previous=actionId;
     actionId=entry.actionId;requestedSpellId=entry.spellId;
-    beamTally={spellId:"",count:0};palmDraft={targetId:"",outcome:"",amount:"",id:newAttackId()};
+    palmDraft={targetId:"",outcome:"",amount:"",id:newAttackId()};
     void perform(async operation=>{
       try {await refresh(operation);}
       catch(error) {if(lifecycle.isCurrent(operation)){actionId=previous;requestedSpellId="";}throw error;}
@@ -4873,7 +4892,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
   // Off turn (another creature's turn, the Lair's, an Epic Action's) an attack is taken with the reaction: a checkbox
   // above Registra, on by default; with the reaction already used, a warning instead (the attack marks nothing).
   function attackReaction() {
-    if (counter?.glory) return null;
+    if (counter?.glory || beamProgress()?.continuing) return null;
     if(["ua-coordinated","retaliation","giant-killer","soul-vengeance","slayer-counter","companion"].includes(draft?.monkMode)) return null;
     if(isMissileReturn(presentation?.action?.id) || samuraiExtraTurn(presentation?.item,presentation?.turnState)) return null;
     if(!presentation || !draft || launching() || isArea() || !isOffTurn(presentation.turnState,sourceId)) return null;
@@ -5010,6 +5029,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     const rollOptions=draft.outcome==="miss" ? activationOptions().filter(option=>option.preRoll) : [];
     const preRollOnMiss=rollOptions.length>0 || (!draft.outcome && activationOptions().some(option=>option.id.endsWith("-fauci-fameliche")));
     const rollCaption=rollOptions.some(option=>option.rollBonus) ? "Tiro per colpire" : "Prima del tiro";
+    if(draft.woven?.spellId) renderMonk();
     const countBlade=missedBlade();
     extrasSection.hidden=!damaging && !preRollOnMiss && !countBlade;
     if(!damaging) {
@@ -5163,7 +5183,9 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     if(launching()){renderLaunch();return;}
     // The header too: a monster's recharge and uses come from the actor's resources, which an Undo puts back (lot L20).
     renderHeader();
-    renderTarget();renderPalm();updateDamageMeta();updateWoven();updateRiders();updateActivations();renderState();
+    renderTarget();
+    if(getPcAttackCantrip(draft?.spellId)?.scaling==="beams") renderCantripNote();
+    renderPalm();updateDamageMeta();updateWoven();updateRiders();updateActivations();renderState();
   }
   // What a monster's weapon attack adds on a hit (fase 5, lotto 4): the target's second save (its bonus beside it, the
   // dice the table's), that save's damage, the conditions it gives and how long they last; a grapple, prone, a push.
@@ -5439,7 +5461,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
   // Another cantrip: other damage (fresh amount), range and notes; the target, outcome and extras stay.
   function selectSpell(spellId) {
     draft.spellId=spellId;
-    beamTally={spellId:"",count:0};
+    draft.monkMode="";
     draft.spell={castId:newCastId(),slotLevel:null,pact:false,damageType:"",doubles:false,fresh:false};
     // Another area (or none): the creatures are proposed again.
     draft.area={members:{},proposalKey:""};
@@ -5744,8 +5766,6 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     }
     rememberEntry(currentEntry()?.key);
     markPendingReady();
-    if(getPcAttackCantrip(draft.spellId)?.scaling==="beams")
-      beamTally=beamTally.spellId===draft.spellId?{...beamTally,count:beamTally.count+1}:{spellId:draft.spellId,count:1};
     // Ready for the next attack (Extra Attack, two weapons, another beam): same target, a new identity.
     draft=emptyDraft(presentation.action,draft.targetId,draft.spellId,draft.attackMode);
     await refresh(operation);
@@ -5821,7 +5841,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     sourceId=next;actionId="";requestedSpellId="";launchKey="";launchSignature="";detailExpanded=false;detailExpandedForKey="";
     if(form) form.dataset.detailExpanded="false";
     presentation=null;draft=null;liveSignature="";useReaction=true;reactionSignature="";ownTurnSeen=false;reactionSpentBy="";
-    beamTally={spellId:"",count:0};palmDraft={targetId:"",outcome:"",amount:"",id:newAttackId()};
+    palmDraft={targetId:"",outcome:"",amount:"",id:newAttackId()};
     maneuverDraft={kind:"",targetId:"",outcome:"",effect:"",id:newAttackId()};grappleSignature="";maneuverSignature="";
     turnActionDraft=emptyTurnActionDraft();if(hideStealth)hideStealth.value="";
     selection={status:"none",target:null,candidates:[]};selectedItems=[];

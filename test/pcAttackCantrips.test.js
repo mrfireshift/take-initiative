@@ -197,6 +197,57 @@ test("MG8g · Impulso di Potere solo con danni da Mago, fisso sul critico e cond
   assert.throws(()=>hit({turnState:{...turnState,current:1}}),/non disponibile/);
 });
 
+const readAttackState=result=>result.options.metadataPatches.find(p=>p.fields[PC_ATTACK_STATE_FIELD]).fields[PC_ATTACK_STATE_FIELD].value;
+
+test("Trucchetti · nessun Attacco Extra, neppure per un attacco magico personalizzato o multiclasse",()=>{
+  const spellAttack={id:"arcane",kind:"attack",label:"Raggio",range:"ranged",spellAttack:true,components:[{type:"force"}]};
+  for(const classId of ["guerriero","monaco","ranger","barbaro","paladino"]){
+    const sourceItem=caster([{classId,level:5},{classId:"stregone",level:5}]);
+    sourceItem.metadata[META].pcAttackState={version:1,monkTurn:{turnKey:"1:0:lyra",attacks:1,bonus:"quickened",surge:true,surgeAttacks:0}};
+    for(const action of [cantrips,spellAttack]) {
+      const request={sourceItem,action,spellId:action===cantrips?"fire-bolt":""};
+      for(const monkMode of ["attack","surge"]){
+        assert.throws(()=>plan({...request,monkMode}),/azione Attacco/,classId);
+        assert.equal(pcAttackPreview({...request,monkMode,turnState,targetItem:goblin(),outcome:"hit",amounts:{c1:4}}).ready,false);
+      }
+      const state=readAttackState(plan(request));
+      assert.deepEqual([state.monkTurn.attacks,state.monkTurn.surgeAttacks,state.monkTurn.bonus],[1,0,"quickened"]);
+    }
+    assert.doesNotThrow(()=>plan({sourceItem,turnState:null}));
+    assert.doesNotThrow(()=>plan({sourceItem,turnState:{...turnState,current:1},useReaction:true}));
+  }
+});
+
+test("Deflagrazione · lanci distinti, più bersagli, un solo attacco sostituito anche se il primo raggio manca",()=>{
+  const sourceItem=caster([{classId:"mago",subclassId:"mago-canto-della-lama",level:6},{classId:"warlock",level:1},{classId:"monaco",level:2},{classId:"guerriero",level:2}]);
+  const roll=(index,changes={})=>plan({sourceItem,spellId:"eldritch-blast",attackInstanceId:"raggio-"+index,
+    spellCast:{castId:"lancio-A",beamIndex:index},...changes});
+  const first=roll(1,{outcome:"miss",componentAmounts:{},monkMode:"attack"});
+  assert.match(first.causality.monk.label,/Sostituisci/);
+  assert.doesNotMatch(first.causality.monk.label,/1\/2/);
+  const meta=sourceItem.metadata[META];
+  meta.pcAttackState=readAttackState(first);
+  assert.deepEqual([meta.pcAttackState.spellCast.index,meta.pcAttackState.spellCast.total],[1,3]);
+  assert.throws(()=>roll(1),/cambiato/);
+  assert.throws(()=>roll(2,{spellCast:{castId:"altro",beamIndex:2}}),/cambiato/);
+  assert.throws(()=>roll(2,{monkMode:"attack"}),/stesso lancio/);
+  assert.throws(()=>roll(2,{useReaction:true}),/stesso lancio/);
+  assert.throws(()=>roll(2,{turnState:{...turnState,round:2}}),/cambiato/);
+  const second=roll(2,{targetItem:creature("imp","Imp"),componentAmounts:{c1:5}});
+  assert.equal(second.causality.cantrip.firstOfCast,false);
+  assert.equal(second.causality.cantrip.dice,"1d10");
+  meta.pcAttackState=readAttackState(second);
+  assert.equal(meta.pcAttackState.lastAttack.targetId,"imp");
+  meta.pcAttackState=readAttackState(roll(3));
+  assert.equal(meta.pcAttackState.spellCast.complete,true);
+  assert.equal(meta.pcAttackState.monkTurn.attacks,1);
+  assert.equal(meta.pcAttackState.monkTurn.immediate,true,"i raggi dello stesso lancio non interrompono la possibilità di Raffica di Colpi");
+  assert.throws(()=>roll(4),/cambiato/);
+  meta.pcAttackState.monkTurn={...meta.pcAttackState.monkTurn,surge:true,surgeAttacks:0};
+  const next=readAttackState(roll(1,{attackInstanceId:"raggio-B",monkMode:"surge",spellCast:{castId:"lancio-B",beamIndex:1}}));
+  assert.deepEqual([next.spellCast.castId,next.spellCast.index,next.monkTurn.attacks,next.monkTurn.surgeAttacks],["lancio-B",1,1,1]);
+});
+
 test("MG8j · un trucchetto in Attacco anche se manca, un altro con Azione Impetuosa",()=>{
   const wizard={classId:"mago",subclassId:"mago-canto-della-lama",level:6};
   const sourceItem=caster([wizard,{classId:"guerriero",level:2}]);

@@ -43,7 +43,7 @@ Le sigle dei passaggi identificano le prove mirate e i confronti visivi. Nelle l
 - Magia Selvaggia · ST5a–ST5d, ST5e–ST5n.
 - Origini di Xanathar · ST6a–ST6e, ST7a–ST7d2, ST7d3–ST7f, ST8a–ST8d.
 - Origini di Tasha e verifica · ST9a–ST9d, ST9e–ST9g, ST9h–ST9h2, ST9i, ST9j, ST10.
-- Mago · MG0, MG1, MG2a–MG2c, MG3a–MG3b, MG4a–MG4c, MG5a–MG5q, MG6a–MG6f, MG7a–MG7j, MG8a–MG8l.
+- Mago · MG0, MG1, MG2a–MG2c, MG3a–MG3b, MG4a–MG4c, MG5a–MG5q, MG6a–MG6f, MG7a–MG7j, MG8a–MG8l. Segue il controllo dei trucchetti per tutte le classi.
 
 ## Dubbi da risolvere insieme a fine revisione
 

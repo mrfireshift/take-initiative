@@ -88,7 +88,7 @@ import {
   pcAttackActivationRollBonus, pcAttackModesForCard,
 } from "./pcAttackActivationCatalog.js";
 import { areaHitsBounds, buildFootprintEmanationArea, gridFootprintCells } from "./aoeGeometryCore.js";
-import { PC_ATTACK_CANTRIPS, PC_ATTACK_SAVE_LABELS, getPcAttackCantrip, pcAttackCantripDice, pcAttackWeaponCantripDice } from "./pcAttackCantripCatalog.js";
+import { PC_ATTACK_CANTRIPS, PC_ATTACK_SAVE_LABELS, getPcAttackCantrip, pcAttackCantripBeams, pcAttackCantripDice, pcAttackWeaponCantripDice } from "./pcAttackCantripCatalog.js";
 import { PC_ATTACK_SPELLS, getPcAttackSpell, pcAttackSpellCount, pcAttackSpellDice } from "./pcAttackSpellCatalog.js";
 import { abilityModifier, abilitySaveDC, classSpellDC, proficiencyBonusForLevel, totalCharacterLevel, weaponAttackBonusFromDamage } from "./abilityModifiersCore.js";
 import { acolyteCast } from "./clericNature.js";
@@ -728,6 +728,25 @@ export function pcAttackOpenSpellCast({ sourceItem, spellId = "", turnState = nu
   // (lot DM1 of docs/STUDIO_GIOCO_ONLINE.md) stays too, so that only «Nuovo lancio» starts another one.
   return live.index < live.total || live.leapPending === true || live.teleportPending === true || live.complete === true
     ? { ...live, targetIds: [...(live.targetIds || [])] } : null;
+}
+
+// A beam is a new roll, not a second casting. Like leveled rays, a cast is scoped to
+// this actor and turn and replaced by another attack. The first shot may replace an attack.
+function beamPlan(attack,sourceItem,turnState,spellCast,monkMode,useReaction=false,attackInstanceId="") {
+  const spellId=attack.cantrip?.spellId;
+  if (!spellId || !sourceItem) return null;
+  const total=pcAttackCantripBeams(getPcAttackCantrip(spellId),totalCharacterLevel(sourceItem.metadata?.[META_KEY]?.initiativeCard?.characterBuild));
+  if (total<=1) return null;
+  const live=pcAttackOpenSpellCast({sourceItem,spellId,turnState});
+  const prior=live?.cantrip && !live.complete && live.total===total ? live : null;
+  const index=prior ? prior.index+1 : 1;
+  if (spellCast && (spellCast.beamIndex!==index || !spellCast.castId ||
+      (prior ? prior.castId!==spellCast.castId : live?.castId===spellCast.castId)))
+    return {reason:"Il lancio è cambiato. Riapri l’attacco."};
+  if (prior && (monkMode || useReaction))
+    return {reason:"Il raggio fa parte dello stesso lancio. Non usare un altro attacco o una reazione."};
+  return {cantrip:true,spellId,turnKey:attackTurn(turnState)?.turnKey || "",
+    castId:prior?.castId || spellCast?.castId || attackInstanceId,index,total,complete:index===total};
 }
 
 // A leveled spell's registration (lotto L4): its slot level and dice, the ray or dart it is, and whether it opens the
@@ -1910,6 +1929,7 @@ export function pcAttackPreview({
     || foeChoiceError(foe,favoredFoe,outcome,foeRoll) || slayer.reason || command.reason || wrath.reason || spores.reason || style.reason || kensei.reason || aim.reason
     || soulAttackCost(sourceItem?.metadata?.[META_KEY]?.classFeatureState,aim,focusOutcome,Array.isArray(activations)?activations:[]) || (drunkLuck && (!luckAvailable(sourceItem) || !pcAttackOutcomesFor(attack).includes("miss"))
     ? "Fortuna dell’Ubriacone non disponibile." : "")
+    || beamPlan(attack,sourceItem,turnState,spellCast,monkMode)?.reason
     || monk.reason;
   if (reason || (monkAbility && attack === baseAttack)) return {ready:false, blocker:reason || "Controlla le Arti Marziali.",
     defenses:[],profileDefenses:{},total:0,hp:null};
@@ -2195,8 +2215,12 @@ export function buildPcAttackMutation({
     || (attack.cantrip || weaponCantrip) && (rageCastingBlock(sourceItem.metadata?.[META_KEY]) || wildCastBlock(sourceItem.metadata?.[META_KEY],attack.cantrip?.spellId || weaponCantrip?.spellId));
   if (castingBlock) throw new Error(castingBlock);
   if (monkAbility && attack === baseAttack) throw new Error("Arti Marziali non disponibili. Verifica equipaggiamento e modificatori.");
+  const beam=beamPlan(attack,sourceItem,turnState,spellCast,monkMode,useReaction,attackInstanceId);
+  if (beam?.reason) throw new Error(beam.reason);
+  const continuingBeam=beam?.index>1;
   const monk = monkAttackPlan(sourceItem, turnState, turnStrike(attack,weaponCantrip), monkMode, (useReaction && !["retaliation","giant-killer","soul-vengeance","slayer-counter"].includes(monkMode)) || vigilant || attackMode,targetItem.id,targetItem);
   if (monk.reason) throw new Error(monk.reason);
+  if (continuingBeam && monk.next) monk.next.immediate=!!sourceItem.metadata[META_KEY].pcAttackState?.monkTurn?.immediate;
   if (monkMode==="volley" || monkMode==="volley-surge") {
     const group=monk.next[multiKey(monkMode)];
     group.center=volleyPoint(group.center,volleyCenter);
@@ -2253,10 +2277,10 @@ export function buildPcAttackMutation({
   // The release of a readied spell (lot T6d): a leveled spell's new cast, or a cantrip, held by the attacker off its turn.
   const readiedHold = spellPlan?.readiedRelease
     ? pcAttackReadiedRelease({ sourceItem, spellId: attack.spell.spellId, turnState })
-    : attack.cantrip ? pcAttackReadiedRelease({ sourceItem, spellId: attack.cantrip.spellId, turnState }) : null;
+    : attack.cantrip && !continuingBeam ? pcAttackReadiedRelease({ sourceItem, spellId: attack.cantrip.spellId, turnState }) : null;
   const castId=attack.cantrip?.spellId || weaponCantrip?.spellId ||
     (spellPlan?.firstOfCast && !spellPlan.fromActiveSpell && attack.spell?.spellId);
-  if (castId && !readiedHold && !useReaction) {
+  if (castId && !continuingBeam && !readiedHold && !useReaction) {
     const war=warMagicTurn(sourceItem,turnState,getSpellDefinition(castId));
     if (war) monk.next=(attack.cantrip || weaponCantrip) && ["attack","surge"].includes(monkMode) && monk.next
       ? {...monk.next,...(war.warSpell ? {warSpell:war.warSpell} : {})} : war;
@@ -2591,7 +2615,7 @@ export function buildPcAttackMutation({
       ? {firstAttackTurn:turn.turnKey} : {}),
     ...(riderUses.length ? { riderUses } : {}),
     // The cast still open: rays or darts left, or a pending leap. Any other attack closes it.
-    ...(spellPlan?.next ? { spellCast: spellPlan.next } : {}),
+    ...(beam ? {spellCast:beam} : spellPlan?.next ? { spellCast: spellPlan.next } : {}),
   };
   const componentOf = (id) => damageComponents.find((component) => component.id === id);
   const hitType=type=>planar?"force":type;
@@ -2635,7 +2659,8 @@ export function buildPcAttackMutation({
     // The hold this attack releases, for the log and the console (lot T6d).
     ...(readiedHold ? { readiedRelease: { instanceId: readiedHold.instanceId, spellId: readiedHold.spellId, name: readiedHold.name,
       ...(readiedHold.slotLevel ? { slotLevel: readiedHold.slotLevel } : {}) } } : {}),
-    ...(attack.cantrip ? { cantrip: { ...attack.cantrip, ...(cantripDice ? { dice: cantripDice } : {}), ...(saveLabel ? { saveLabel } : {}) } } : {}),
+    ...(attack.cantrip ? { cantrip: { ...attack.cantrip, ...(beam ? {castId:beam.castId,index:beam.index,total:beam.total,firstOfCast:!continuingBeam} : {}),
+      ...(cantripDice ? { dice: cantripDice } : {}), ...(saveLabel ? { saveLabel } : {}) } } : {}),
     ...(pcAttackSave(attack) ? { save: { ability: pcAttackSave(attack), outcome, ...(factor === "half" && !attack.saveHalf ? { potentCantrip: true } : {}),
       ...(pcAttackSaveDC(attack, sourceMeta.initiativeCard) ? { dc: pcAttackSaveDC(attack, sourceMeta.initiativeCard) } : {}) } } : {}),
     ...(weakened ? {weakened:true} : {}),

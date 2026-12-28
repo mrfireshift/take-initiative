@@ -53,8 +53,12 @@ const sword = sanitizeQuickAction({ id: "holy-sword", label: "Spada sacra", kind
   components: [{ type: "slashing", formula: "1d8+3" }, { type: "radiant", formula: "2d8" }] });
 
 // actions: the actor's quick actions, for the picker (the runtime then loads the one asked for, like pcAttackExecution).
-function fixture({ defenses = null, attacker = {}, turnState = null, action = sword, nearby = () => [], actions = null, card = null, featureState = null, featureRuntime, placeArea, withPrompt=false, actionId = "holy-sword", confirm, broadcast, autoOpenOption, autoOpenMonstersOption, metas = {}, openTracker, statblockText } = {}) {
+function fixture({ defenses = null, attacker = {}, turnState = null, action = sword, nearby = () => [], actions = null, card = null, featureState = null, featureRuntime, placeArea, withTurnControls=false, withPrompt=false, actionId = "holy-sword", confirm, broadcast, autoOpenOption, autoOpenMonstersOption, metas = {}, openTracker, statblockText } = {}) {
   const documentRef = createDocument();
+  if(withTurnControls) for(const id of ["monk-options","monk-mode","monk-mode-label","monk-ability","monk-note"]){
+    const control=documentRef.createElement(["monk-mode","monk-ability"].includes(id)?"select":"div");
+    control.id=id;documentRef.root.appendChild(control);
+  }
   if(withPrompt) {
     const prompt=documentRef.createElement("div");
     prompt.id="pc-attack-reaction-prompt";
@@ -409,7 +413,7 @@ test("a cantrip action: pick the cantrip, its dice follow the character level, n
   assert.equal(picker.value, "eldritch-blast", "the cantrip used last comes first");
   assert.deepEqual([nameLine(f), facts(f)], ["Deflagrazione occulta · Trucchetto", "Distanza"]);
   assert.match(textOf(f.$("pc-attack-damage")), /Forza 1d10/);
-  assert.match(f.$("pc-attack-cantrip-note").textContent, /Raggi: 2 al livello del personaggio/);
+  assert.match(f.$("pc-attack-cantrip-note").textContent, /Raggio 1 di 2/);
   picker.value = "shocking-grasp"; await picker.emit("change");
   assert.deepEqual([nameLine(f), facts(f)], ["Stretta folgorante · Trucchetto", "Mischia"]);
   assert.match(textOf(f.$("pc-attack-damage")), /Fulmine 2d8/);
@@ -485,19 +489,62 @@ test("Eldritch Blast: the console counts the beams registered; Potent Cantrip is
   await f.controller.ready;
   await f.select(["ghoul"]);
   const note = () => f.$("pc-attack-cantrip-note").textContent;
-  assert.match(note(), /^Raggi: 2 al livello del personaggio\. Registra/);
+  assert.match(note(), /^Raggio 1 di 2/);
+  const execute=f.runtime.executePcAttack;
+  f.runtime.executePcAttack=async request=>{
+    const result=await execute(request);
+    const {castId,beamIndex:index}=request.spellCast;
+    f.items[0].metadata[META].pcAttackState={version:1,spellCast:{spellId:request.spellId,turnKey:"1:0:aria",
+      cantrip:true,castId,index,total:2,complete:index===2}};
+    return result;
+  };
   for (const amount of ["7", "4"]) {
     await f.outcome("hit").click(); await typeAmounts(f, [amount]);
     await f.$("pc-attack-apply").click(); await tick();
   }
   assert.equal(f.calls.length, 2);
-  assert.match(note(), /^Raggi: registrati tutti e 2\./);
+  assert.match(note(), /^Lancio completo · 2 raggi/);
+  assert.equal(f.calls[1].spellCast.castId,f.calls[0].spellCast.castId);
+  assert.deepEqual(f.calls.map(c=>c.spellCast.beamIndex),[1,2]);
   const wizard = fixture({ action, attacker: { initiativeCard: { characterBuild: [{ classId: "mago", level: 6, subclassId: "mago-scuola-di-invocazione" }] } } });
   await wizard.controller.ready;
   const picker = wizard.$("pc-attack-cantrip"); picker.value = "poison-spray"; await picker.emit("change");
   assert.match(wizard.$("pc-attack-cantrip-note").textContent, /Trucchetto Potente: con il TS superato subisce metà danni/);
   await wizard.outcome("passed").click();
   assert.equal(wizard.inputs()[0].disabled, false, "half damage to enter on a passed save");
+});
+
+test("Trucchetti · l’arma perde il conteggio, il Cantore sostituisce esplicitamente, il secondo raggio non offre l’azione",async()=>{
+  const fighter={classId:"guerriero",level:5};
+  const warlock={classId:"warlock",level:2};
+  const blade={...cantripAction,source:{kind:"cantrip",spellIds:["tasha-lama-roboante"]}};
+  const attacker={initiativeCard:{characterBuild:[fighter,warlock],quickActions:[sword,blade]},
+    pcAttackState:{version:1,monkTurn:{turnKey:"1:0:aria",attacks:1}}};
+  const f=fixture({attacker,turnState:ownTurn,withTurnControls:true});
+  await f.controller.ready;
+  await f.select(["ghoul"]);
+  await f.outcome("hit").click();
+  const mode=f.$("monk-mode");
+  assert.ok(mode.children.some(o=>o.value==="attack"));
+  mode.value="attack";await mode.emit("change");
+  const picker=f.$("pc-attack-woven").querySelector('[data-woven-field="spell"]');
+  picker.value="tasha-lama-roboante";await picker.emit("change");
+  assert.equal(f.$("monk-options").hidden,true);
+  assert.equal(f.controller.getDraft().monkMode,"");
+  const cast=async actor=>{
+    const view=fixture({action:cantripAction,attacker:actor,turnState:ownTurn,withTurnControls:true});
+    await view.controller.ready;return view;
+  };
+  assert.equal((await cast(attacker)).$("monk-options").hidden,true);
+  const singer={initiativeCard:{characterBuild:[{classId:"mago",subclassId:"mago-canto-della-lama",level:6},warlock]},
+    pcAttackState:{version:1,lastAttack:{spellId:"eldritch-blast"},monkTurn:{turnKey:"1:0:aria",attacks:1}}};
+  const view=await cast(singer);
+  assert.match(view.$("monk-mode").children.find(o=>o.value==="attack").textContent,/Sostituisci/);
+  assert.doesNotMatch(view.$("monk-note").textContent,/1\/2/);
+  const resumed=await cast({...singer,pcAttackState:{...singer.pcAttackState,spellCast:{
+    castId:"a",cantrip:true,spellId:"eldritch-blast",turnKey:"1:0:aria",index:1,total:2}}});
+  assert.equal(resumed.$("monk-options").hidden,true);
+  assert.match(resumed.$("pc-attack-cantrip-note").textContent,/Raggio 2 di 2 · stesso lancio/);
 });
 
 test("weapon cantrips in a melee weapon attack: Booming Blade's pill note, Green-Flame Blade's second creature", async () => {
