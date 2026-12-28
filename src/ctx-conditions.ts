@@ -56,13 +56,32 @@ async function readScope(ids: string[]) {
   }));
 }
 
+// The first press focuses the iframe. Its focus refresh can run between mousedown
+// and mouseup, so keep each button and its children mounted for the whole menu.
+const controls = new Map<string, { button: HTMLButtonElement; emoji: HTMLSpanElement }>();
+
 function render(scope) {
   if (!grid) return;
   lastScope = scope;
-  grid.replaceChildren();
   for (const entry of quickConditionMenuEntries(scope, emojiByName)) {
-    const button = document.createElement("button");
-    button.type = "button";
+    let control = controls.get(entry.name);
+    if (!control) {
+      const button = document.createElement("button");
+      button.type = "button";
+      const emoji = document.createElement("span");
+      emoji.className = "emoji";
+      emoji.setAttribute("aria-hidden", "true");
+      const name = document.createElement("span");
+      name.className = "name";
+      name.textContent = entry.name;
+      button.append(emoji, name);
+      button.addEventListener("click", () => { void toggle(entry.name); });
+      grid.appendChild(button);
+      control = { button, emoji };
+      controls.set(entry.name, control);
+    }
+    const { button, emoji } = control;
+    if (emoji.textContent !== entry.emoji) emoji.textContent = entry.emoji;
     // Clicks wait for the scene lifecycle (their stale-scene guard); the states show as soon as OBR is ready.
     button.disabled = busy || !scope.length || !sceneLifecycle.isReady();
     button.dataset.state = entry.state;
@@ -72,16 +91,6 @@ function render(scope) {
       : entry.state === "mixed"
       ? `${entry.name} solo su alcuni: applica a tutti`
       : `Applica ${entry.name}`;
-    const emoji = document.createElement("span");
-    emoji.className = "emoji";
-    emoji.setAttribute("aria-hidden", "true");
-    emoji.textContent = entry.emoji;
-    const name = document.createElement("span");
-    name.className = "name";
-    name.textContent = entry.name;
-    button.append(emoji, name);
-    button.addEventListener("click", () => { void toggle(entry.name); });
-    grid.appendChild(button);
   }
   if (allConditionsButton) allConditionsButton.disabled = !scope.length;
 }
