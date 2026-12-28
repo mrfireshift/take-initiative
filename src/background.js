@@ -86,6 +86,7 @@ import { mountVttCopyRule } from "./vttCopyRule.js";
 import { bringLocalMonsterCards, mountImageRelink } from "#platform";
 import { mountFloorTransfer } from "./floorTransfer.js";
 import { mountElevationArrows } from "./elevationArrows.js";
+import { mountSpellPush } from "./spellPush.js";
 import { mountStatblockInspect } from "./statblockInspect.js";
 import { readLegacyHPMemoryForItem } from "./hpMemory.js";
 import { adoptLocalMonsterCardsIntoArchive, loadInitiativeCard, migrateInitiativeCardActorIdentities, readInitiativeCardRegistry, realignStaleInitiativeCards, rememberedActorAttitudesForItems, saveSceneCardsToRegistry } from "./initiativeCards.js";
@@ -900,6 +901,7 @@ OBR.onReady(async () => {
     void mountElevationArrows().catch((error) => {
       console.warn("[quota] freccette del VTT:", error?.message || error);
     });
+    void mountSpellPush().catch(error => console.warn("[spinta]",error));
     // SB-1 of the VTT: a monster's stat block with the middle click on its token (on Owlbear nothing mounts).
     void mountStatblockInspect().catch((error) => {
       console.warn("[statblock-popout] clic centrale del VTT:", error?.message || error);

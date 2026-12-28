@@ -829,6 +829,15 @@ function makeUndoPanel(undoState: any, onDone: (message: string) => Promise<void
       const text = document.createElement("span");
       text.className = "undo-row-label";
       text.textContent = String(entry?.label || "Modifica");
+      if (entry.kind === "spell-push" && entry.payload?.push) {
+        const push = entry.payload.push;
+        const previous = newest[index - 1]?.entry?.payload?.push;
+        row.style.borderLeft = "3px solid rgb(var(--obrt-accent-rgb))";
+        if (previous?.event === push.event && previous?.target === push.target) {
+          text.textContent = "↳ " + push.detail;
+          row.style.marginLeft = "10px";
+        }
+      }
       Object.assign(text.style, { fontSize: "var(--obrt-type-secondary, 11px)", fontWeight: "var(--obrt-weight-medium, 500)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" });
       const state = document.createElement("span");
       state.className = `undo-row-status ${

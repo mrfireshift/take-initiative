@@ -14,7 +14,7 @@
 // the arrows back at once.
 import OBR from "@owlbear-rodeo/sdk";
 import { ID } from "./constants.js";
-import { offerItemButtons } from "#platform";
+import { offerElevationButtons as offerItemButtons } from "./tokenButtons.js";
 import { isElevationToken, readElevation, TOKEN_META_KEY, writeElevationForItems } from "./distance3d.js";
 import { tokenHasFlyingSpeed } from "./speedCheck.js";
 import { subscribeSceneItemChanges } from "./sceneItemEvents.js";

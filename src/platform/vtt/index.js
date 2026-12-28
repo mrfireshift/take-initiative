@@ -330,6 +330,16 @@ export function offerCopyRule(rule) {
 // FQ-1 of the VTT (docs/STUDIO_FRECCETTE_QUOTA.md, FQ-D1 (a), contract 1.8): buttons on the tokens, drawn by the host on
 // the GM's map: { buttons: [{ id, item, icon: "up" | "down", title, disabled }], press({ id, item }) }, or null to take
 // them back. true when the host took the offer; false outside the host or with a host older than 1.8.
+export function itemCompassAvailable() {
+  const host = findHost();
+  return !!host && !hostContractError(host) && host.itemButtonIcons?.includes("ne") === true;
+}
+
+export function fallPending(itemId) {
+  const host = findHost();
+  return !!host && !hostContractError(host) && host.fallPending?.(itemId) === true;
+}
+
 export function offerItemButtons(offer) {
   const host = findHost();
   if (!host || hostContractError(host) || typeof host.offerItemButtons !== "function") return false;

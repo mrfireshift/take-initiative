@@ -2,6 +2,7 @@ import { reminderVisual, sanctuaryVisual } from "./partySecondary.js";
 import { announceImpacts } from "./consoleImpacts.js";
 import OBR from "@owlbear-rodeo/sdk";
 import { ID } from "./constants.js";
+import { pushPatches } from "./spellPushCore.js";
 import {
   buildReminderResolutionPlan,
 } from "./reminderResolutionCore.js";
@@ -628,7 +629,12 @@ async function executeReminderResolution({
       kind: "reminder-resolution",
       label: resolutionLabel,
       targetIds: plan.targetIds,
-      metadataPatches: plan.metadataPatches,
+      metadataPatches: [...(plan.metadataPatches || []), ...pushPatches({
+        spellId: notice.spellId || notice.resolution?.activation?.spellId,
+        caster: {id:notice.resolution?.activation?.casterId}, items, roots:items,
+        trigger: notice.resolution?.activation, eventId: plan.activationId,
+        failedIds: plan.outcome === "failed" ? [plan.targetId] : [],
+      })],
       sideEffects: plan.sideEffects,
       sceneMetadataPreconditions: plan.sceneMetadataPreconditions,
       requireChanges: true,

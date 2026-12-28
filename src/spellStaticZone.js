@@ -529,6 +529,7 @@ function installHistoryUndoMovementSuppressions(data) {
       records.slice(-MAX_HISTORY_UNDO_MOVEMENT_SUPPRESSIONS),
     );
   }
+  return true;
 }
 
 function consumeHistoryUndoMovementSuppressions(event) {
@@ -2489,7 +2490,13 @@ export async function mountStaticSpellZoneController() {
     (event) => {
       const data = event?.data;
       if (data?.type !== "suppress-history-undo") return;
-      installHistoryUndoMovementSuppressions(data);
+      if (!installHistoryUndoMovementSuppressions(data) || !data.pushOnly || !data.requestId) return;
+      // The compass runs even with the tracker closed. In that case this is the only
+      // active movement observer that must suppress the return through a zone.
+      void import("./trackerPopover.js").then(({isTrackerPopoverOpen}) => {
+        if (!isTrackerPopoverOpen()) return OBR.broadcast.sendMessage(ID+"/history-control-ack",
+          {type:"suppress-history-undo-ack",requestId:data.requestId},{destination:"LOCAL"});
+      }).catch(error=>console.warn("[spinta] conferma Annulla:",error));
     },
   );
   unsubscribeRuntimeHistoryRearm = OBR.broadcast.onMessage(

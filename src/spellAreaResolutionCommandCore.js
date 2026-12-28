@@ -350,6 +350,7 @@ function normalizeTrigger(value, activationId = "") {
   ]);
   return {
     activationId: text(value.activationId || value.id),
+    ...(text(value.triggerId) ? {triggerId:text(value.triggerId)} : {}),
     instanceId: text(value.instanceId || value.zoneInstanceId),
     ...(text(value.zoneItemId) ? { zoneItemId: text(value.zoneItemId) } : {}),
     ...(uniqueIds([
@@ -1172,6 +1173,7 @@ function validateZoneTrigger(trigger, {
   }
   return {
     activationId: trigger.activationId || null,
+    ...(trigger.triggerId ? {triggerId:trigger.triggerId} : {}),
     instanceId: trigger.instanceId || null,
     ...(trigger.zoneItemId ? { zoneItemId: trigger.zoneItemId } : {}),
     ...(Array.isArray(trigger.zoneItemIds) && trigger.zoneItemIds.length

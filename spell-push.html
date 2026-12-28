@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <title>Spinta</title>
+  <link rel="stylesheet" href="/ui-typography.css">
+  <style>
+    * { box-sizing:border-box }
+    body { margin:0; background:transparent; color:#f8fafc; font:var(--obrt-type-body,12px)/1.3 var(--obrt-font-ui,system-ui) }
+    main { background:rgb(var(--obrt-surface-rgb,24,27,41)); border:1px solid rgba(var(--obrt-neutral-rgb,148,163,184),.5); padding:9px 10px; border-radius:12px }
+    header,section,footer { display:flex; gap:5px; align-items:center }
+    header { justify-content:space-between; color:rgb(var(--obrt-accent-pale-rgb,207,184,255)); font-weight:600 }
+    output { color:#ffda8b; white-space:nowrap; font-variant-numeric:tabular-nums }
+    #name { flex:1; white-space:nowrap; text-overflow:ellipsis; overflow:hidden; font-weight:600 }
+    section { min-height:30px }
+    button { font:inherit; color:inherit; border:1px solid #ffffff25; background:rgb(var(--obrt-raised-rgb,45,51,70)); border-radius:6px; min-height:26px; cursor:pointer }
+    button:hover:enabled { border-color:#ffda8b }
+    button:disabled { opacity:.46; cursor:default }
+    button[aria-pressed=true], #repeat:enabled { background:rgb(var(--obrt-accent-strong-rgb,109,81,188)) }
+    footer button { flex:1; white-space:nowrap; min-height:29px }
+    #status { color:#ffda8b; text-align:center; margin-top:3px }
+    nav { display:grid; grid-template-columns:repeat(3,36px); gap:3px; justify-content:center; margin:2px 0 6px }
+    nav button { height:32px; font-size:18px }
+    nav button:nth-child(5) { grid-column:3 }
+    nav .suggested { border:2px solid #ffca67 }
+    [hidden] {display:none}
+  </style>
+</head>
+<body>
+  <main data-glass-popover="1" hidden>
+    <header><span id="spell"></span><output aria-live="polite"></output></header>
+    <section><span id="name"></span><button id="next">Cambia</button><button id="override" title="Consenti tutte le direzioni per il prossimo passo">Direzione libera</button></section>
+    <nav aria-label="Direzioni della spinta"></nav>
+    <footer><button id="repeat">Ripeti</button><button id="stop" title="Ferma la spinta qui per un ostacolo">Ostacolo</button><button id="manual" title="Chiudi la richiesta e risolvi il residuo al tavolo">A mano</button></footer>
+    <div id="status" role="status"></div>
+  </main>
+  <script type="module" src="/src/spell-push.js"></script>
+  <script type="module" src="/src/cardPeekShortcut.js"></script>
+</body>
+</html>

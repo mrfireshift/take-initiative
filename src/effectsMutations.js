@@ -2841,6 +2841,7 @@ function historyPlanMovementSuppression(plan) {
 async function broadcastHistoryUndoSuppression({
   ids,
   positions,
+  pushOnly = false,
   relocations = [],
   until,
   sceneEpoch = currentSceneEpoch(),
@@ -2866,6 +2867,7 @@ async function broadcastHistoryUndoSuppression({
   try {
     await OBR.broadcast.sendMessage(HISTORY_CONTROL_CHANNEL, {
       type: "suppress-history-undo",
+      ...(pushOnly ? { pushOnly:true } : {}),
       ids,
       positions,
       ...(relocations.length ? { relocations } : {}),
@@ -3224,6 +3226,8 @@ async function commitHistoryUndoPlan(plan, { isCurrent }) {
       await broadcastHistoryUndoSuppression({
         ids: suppressionIds,
         positions,
+        pushOnly: Object.keys(positions).length > 0 && Object.keys(positions).every(id =>
+          plan.changes.some(change => change.id === id && change.relocation && change.metadataFields?.pendingSpellPushes)),
         relocations,
         until,
         sceneEpoch: currentSceneEpoch(),

@@ -1427,7 +1427,8 @@ function processChange({
       });
     } else {
       touch.position = true;
-      touch.walked = true;
+      if (entry.kind === "spell-push") touch.relocation = true;
+      else touch.walked = true;
       item.position = clone(movement.before);
     }
   }

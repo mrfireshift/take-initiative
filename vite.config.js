@@ -11,7 +11,9 @@ const packageJson = JSON.parse(readFileSync(new URL("./package.json", import.met
 // `--mode vtt` builds the version of Take Initiative for its own VTT (take-initiative-vtt, lotto L0): the "vtt"
 // condition picks src/platform/vtt/ for "#platform" (package.json "imports"), the Owlbear Rodeo SDK becomes the facade
 // over the VTT's host, and the output goes to dist-vtt/. Any other mode is the Owlbear version, unchanged.
-const vttBuild = () => ({
+const vttBuild = () => {
+  let output = "dist-vtt";
+  return ({
   resolve: {
     conditions: ["vtt", ...defaultClientConditions],
     alias: [{ find: /^@owlbear-rodeo\/sdk$/, replacement: path.resolve(process.cwd(), "src/platform/vtt/sdk.js") }],
@@ -39,12 +41,14 @@ const vttBuild = () => ({
     {
       name: "take-initiative-vtt-recipient-filters",
       apply: "build",
+      configResolved(config) { output = config.build.outDir; },
       async closeBundle() {
         await viteBuild({
           configFile: false,
           logLevel: "warn",
           build: {
-            outDir: "dist-vtt",
+            outDir: output,
+            copyPublicDir: false,
             emptyOutDir: false,
             minify: false,
             target: "node22",
@@ -54,7 +58,8 @@ const vttBuild = () => ({
       },
     },
   ],
-});
+  });
+};
 
 export default defineConfig(({ mode }) => {
   const buildInfo = createBuildMetadata({ version: packageJson.version });
@@ -113,6 +118,7 @@ export default defineConfig(({ mode }) => {
         ctxMark: path.resolve(process.cwd(), "ctx-mark.html"),
         ctxList: path.resolve(process.cwd(), "ctx-list.html"),
         ctxElevation: path.resolve(process.cwd(), "ctx-elevation.html"),
+        spellPush: path.resolve(process.cwd(), "spell-push.html"),
         ctxSpells: path.resolve(process.cwd(), "ctx-spells.html"),
         ctxConditions: path.resolve(process.cwd(), "ctx-conditions.html"),
         ctxMonster: path.resolve(process.cwd(), "ctx-monster.html"),

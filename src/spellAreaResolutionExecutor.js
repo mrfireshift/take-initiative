@@ -1,4 +1,5 @@
 import { gainPowerSurges } from "./wizardWarMagic.js";
+import { PUSH_FIELD, pushPatches } from "./spellPushCore.js";
 import { wardState, wardAdjustment } from "./wizardWard.js";
 import { pcAttackHasPotentCantrip } from "./pcAttackRiderCatalog.js";
 import { evokerFactor, sculptLimit, validSculpt } from "./wizardSculpt.js";
@@ -3044,6 +3045,13 @@ async function buildPlan(command, runtime) {
     spellName: spell.displayName || spell.name || "",
   }] : [];
   // Area spells keep their own History around a coordinator call with history disabled.
+  const pushes = pushPatches({
+    spellId: spell.id, caster, items: allItems, roots: triggerRootItems,
+    eventId: command.commandId || runtime.operationId || spellInstanceId,
+    trigger: trigger && { ...trigger, triggerId: rawTrigger?.triggerId || rawTrigger?.activation?.triggerId || trigger.triggerId },
+    failedIds: targetIds.filter(id => outcomes.get(id) === "failed" && !resolved.immuneIds?.includes(id)),
+  });
+  effectSubjectIds.push(...pushes.map(patch => patch.id));
   const exclusions=emissaryExclusions(allItems,{source:"spell-area",casterId,
     targets:uniqueIds([...targetIds,...effectSubjectIds]).map(id=>({id}))});
   const ids = entries.map((entry) => entry.item.id);
@@ -3116,6 +3124,7 @@ async function buildPlan(command, runtime) {
     ...(hitRetaliations.length?{hitRetaliations}:{}),
     ...(exclusions?{redemptionExclusions:true}:{}),
     coordinatedMetadataPatches: [
+      ...pushes,
       ...(exclusions?[exclusions]:[]),
       ...(foe?.guards || []),
       ...(warPatch ? [warPatch] : []),
@@ -3537,6 +3546,7 @@ export async function executeSpellAreaResolution(
   // spent even when the area catches nobody.
   const extraOperations = Array.isArray(runtime.extraOperations) ? runtime.extraOperations.filter(op=>!(plan.overchannel && op.overchannel && op.type==="hp:set")) : [];
   if (!entries.length && !effectOperations.length && !extraOperations.length
+    && !plan.coordinatedMetadataPatches?.some(patch => patch.fields?.[PUSH_FIELD])
     && !plan.nextStaticZoneItems.length && !plan.requestedZoneTrigger
     && !spellBoardTokenSideEffects.length
     && !plan.fireballVisualContext
@@ -3687,6 +3697,7 @@ export async function executeSpellAreaResolution(
       itemIds: plan.historyIds,
       sceneItemIds: plan.staticZoneSceneItemIds,
       fields: ["hp", "hpMax", "tempHp", "tempHpSource", DEATH_SAVES_FIELD, "conditions", SPELLS_KEY, CONCENTRATION_KEY,
+        ...(plan.coordinatedMetadataPatches?.some(patch => patch.fields?.[PUSH_FIELD]) ? [PUSH_FIELD] : []),
         ...(plan.redemptionExclusions ? ["redemptionExcluded"] : []),
         ...(plan.warPatch ? ["pcAttackState"] : []),
         ...(plan.favoredFoe?.marking ? ["classFeatureState"] : []),
