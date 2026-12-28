@@ -88,13 +88,29 @@ export function decorateToolbarControl(
 // them an off toggle would read as plain text.
 export function setToolbarToggleVisual(wrap, active, { compact } = {}) {
   wrap.setAttribute("aria-pressed", active ? "true" : "false");
-  wrap.style.background = active
-    ? "linear-gradient(180deg, rgba(var(--obrt-accent-rgb), .88), rgba(var(--obrt-accent-deep-rgb), .72))"
-    : "linear-gradient(180deg, rgba(255,255,255,.075), rgba(255,255,255,.025))";
-  wrap.style.borderColor = active ? "rgba(var(--obrt-accent-pale-rgb), .8)" : "rgba(var(--obrt-neutral-rgb, 148, 163, 184), .24)";
-  wrap.style.boxShadow = active
-    ? "inset 0 1px 0 rgba(255,255,255,.2), 0 5px 14px rgba(var(--obrt-accent-deep-rgb), .26)"
-    : compact ? "none" : "inset 0 1px 0 rgba(255,255,255,.04)";
+  if (compact) {
+    wrap.style.background = active
+      ? "linear-gradient(180deg, rgba(var(--obrt-accent-rgb), .88), rgba(var(--obrt-accent-deep-rgb), .72))"
+      : "linear-gradient(180deg, rgba(255,255,255,.075), rgba(255,255,255,.025))";
+    wrap.style.borderColor = active ? "rgba(var(--obrt-accent-pale-rgb), .8)" : "rgba(var(--obrt-neutral-rgb, 148, 163, 184), .24)";
+    wrap.style.boxShadow = active
+      ? "inset 0 1px 0 rgba(255,255,255,.2), 0 5px 14px rgba(var(--obrt-accent-deep-rgb), .26)"
+      : "none";
+  } else {
+    wrap.style.background = active
+      ? "rgba(var(--obrt-accent-rgb), .32)"
+      : "linear-gradient(180deg, rgba(255,255,255,.075), rgba(255,255,255,.025))";
+    wrap.style.borderColor = active ? "rgba(var(--obrt-accent-light-rgb), .55)" : "rgba(var(--obrt-neutral-rgb, 148, 163, 184), .24)";
+    wrap.style.boxShadow = active
+      ? "inset 0 1px 0 rgba(255,255,255,.12)"
+      : "inset 0 1px 0 rgba(255,255,255,.04)";
+  }
+  const dot = wrap.querySelector?.("[data-toggle-dot='1']");
+  if (dot) {
+    dot.style.background = active ? "rgb(var(--obrt-accent-light-rgb))" : "transparent";
+    dot.style.borderColor = active ? "transparent" : "rgba(255,255,255,.42)";
+    dot.style.boxShadow = active ? "0 0 6px rgba(var(--obrt-accent-light-rgb), .85)" : "none";
+  }
 }
 
 export function buildGlobalPanelButton(
@@ -166,20 +182,20 @@ export function applyToolbarLayoutPresentation(
     width: "100%",
     maxWidth: "none",
     height: "auto",
-    minHeight: "68px",
-    // The short Effetti caption leaves room for Incantesimi and Movimento at 320px.
-    gridTemplateColumns: "minmax(80px, 1fr) minmax(0, 2.6fr)",
+    minHeight: "48px",
+    // Compact left column (Centra + Selezione = 48px) beside four strictly equal tool buttons.
+    gridTemplateColumns: "74px minmax(0, 1fr)",
     gridAutoRows: "auto",
     alignItems: "stretch",
     justifyItems: "stretch",
     alignContent: "normal",
     justifyContent: "stretch",
-    gap: "4px",
-    padding: "4px",
+    gap: "5px",
+    padding: "0",
     overflow: "hidden",
     boxSizing: "border-box",
     border: "none",
-    borderRadius: "12px",
+    borderRadius: "0",
     background: "transparent",
     boxShadow: "none",
   } : {
@@ -232,12 +248,12 @@ export function applyToolbarLayoutPresentation(
     minWidth: "0",
     display: "grid",
     gridTemplateColumns: classic
-      ? "minmax(0, 1fr) minmax(0, 1.1fr) minmax(0, .74fr) minmax(0, 1.08fr)"
+      ? "repeat(4, minmax(0, 1fr))"
       : "minmax(0, .92fr) minmax(0, 1.08fr)",
     alignItems: "center",
     justifyContent: classic ? "center" : "stretch",
-    gap: classic ? "2px" : "4px",
-    padding: classic ? "0 0 0 2px" : "5px 0 0",
+    gap: classic ? "4px" : "4px",
+    padding: classic ? "0" : "5px 0 0",
     boxSizing: "border-box",
     borderLeft: "none",
     borderTop: classic ? "none" : "1px solid rgba(var(--obrt-neutral-rgb, 148, 163, 184), .24)",
@@ -259,24 +275,24 @@ export function applyToolbarLayoutPresentation(
       maxWidth: "100%",
       boxSizing: "border-box",
       // In the compact panel too the icon carries its caption under it, so the four tools read without a hover.
-      height: classic ? "46px" : "42px",
-      minHeight: classic ? "46px" : "42px",
+      height: classic ? "48px" : "42px",
+      minHeight: classic ? "48px" : "42px",
       flexDirection: "column",
       justifyContent: "center",
-      gap: classic ? "3px" : "2px",
+      gap: classic ? "4px" : "2px",
       // No side padding in either layout: the caption gets the whole width ("Incantesimi" touched the edges).
       padding: "0",
       overflow: "hidden",
-      borderRadius: classic ? "10px" : "9px",
+      borderRadius: "9px",
       border: active
         ? "1px solid rgba(var(--obrt-accent-pale-rgb), .8)"
-        : "1px solid rgba(var(--obrt-neutral-rgb, 148, 163, 184), .24)",
+        : "1px solid rgba(255,255,255,.10)",
       background: active
         ? "linear-gradient(180deg, rgba(var(--obrt-accent-rgb), .88), rgba(var(--obrt-accent-deep-rgb), .72))"
-        : "linear-gradient(180deg, rgba(255,255,255,.075), rgba(255,255,255,.025))",
+        : "rgba(255,255,255,.04)",
       boxShadow: active
         ? "inset 0 1px 0 rgba(255,255,255,.2), 0 5px 14px rgba(var(--obrt-accent-deep-rgb), .26)"
-        : "inset 0 1px 0 rgba(255,255,255,.04)",
+        : "none",
     });
     const icon = control.querySelector("img");
     if (icon) {
@@ -288,14 +304,12 @@ export function applyToolbarLayoutPresentation(
     if (caption) {
       caption.style.display = "block";
       caption.style.fontSize = "var(--obrt-type-micro, 10px)";
-      caption.style.fontWeight = "500";
+      caption.style.fontWeight = "600";
       caption.style.lineHeight = "1";
-      // Lot L7 of the tracker UI study: in Figtree "Incantesimi" misses the compact square by a pixel at -.02em. PU-3
-      // of the VTT: the extended layout too, and its caption may use the button's 1px borders («Movimento» is 48px).
       caption.style.letterSpacing = "-.04em";
-      caption.style.margin = classic ? "0 -1px" : "";
-      caption.style.width = classic ? "calc(100% + 2px)" : "100%";
-      caption.style.maxWidth = classic ? "none" : "100%";
+      caption.style.margin = "0";
+      caption.style.width = "100%";
+      caption.style.maxWidth = "100%";
       caption.style.whiteSpace = "nowrap";
       caption.style.overflow = "hidden";
       caption.style.textOverflow = "ellipsis";

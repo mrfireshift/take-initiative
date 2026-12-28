@@ -1752,24 +1752,24 @@ roundActions.dataset.roundActions = "1";
 Object.assign(roundActions.style, {
   display: "inline-flex",
   alignItems: "center",
-  gap: "3px",
-  padding: "2px",
-  marginLeft: "1px",
-  border: "1px solid rgba(var(--obrt-neutral-rgb, 148, 163, 184), .26)",
-  borderRadius: "10px",
-  background: "rgba(255,255,255,.035)",
-  boxShadow: "inset 0 1px 0 rgba(255,255,255,.04)",
+  gap: "4px",
+  padding: "0",
+  marginLeft: "0",
+  border: "none",
+  borderRadius: "0",
+  background: "transparent",
+  boxShadow: "none",
 });
 
-// Separates the destructive "Svuota iniziativa" from "Aggiungi attori" in the extended header.
+// Separates the roster actions (+ / clear) from the view/utility icons in the extended header.
 const roundDangerDivider = document.createElement("span");
 roundDangerDivider.dataset.roundDangerDivider = "1";
 roundDangerDivider.setAttribute("aria-hidden", "true");
 Object.assign(roundDangerDivider.style, {
   width: "1px",
-  height: "18px",
-  margin: "0 1px",
-  background: "rgba(var(--obrt-neutral-rgb, 148, 163, 184), .34)",
+  height: "16px",
+  margin: "0 2px",
+  background: "rgba(255,255,255,.10)",
   flex: "0 0 1px",
 });
 
@@ -1777,13 +1777,13 @@ const roundHistorySlot = document.createElement("div");
 Object.assign(roundHistorySlot.style, {
   display: "inline-flex",
   alignItems: "center",
-  gap: "3px",
-  padding: "2px",
-  marginLeft: "1px",
-  border: "1px solid rgba(var(--obrt-tint-rgb, 167, 139, 250), .28)",
-  borderRadius: "10px",
-  background: "rgba(var(--obrt-tint-deep-rgb, 91, 33, 182), .10)",
-  boxShadow: "inset 0 1px 0 rgba(255,255,255,.04)",
+  gap: "4px",
+  padding: "0",
+  marginLeft: "0",
+  border: "none",
+  borderRadius: "0",
+  background: "transparent",
+  boxShadow: "none",
 });
 
 // ⬇️ NUOVO: bottone reset turno (solo GM)
@@ -2576,7 +2576,25 @@ function setCompactToggleVisual(wrap, active) {
   });
 }
 
-zoomToggleWrap.append(zoomChk, zoomLbl);
+function makeToggleDot() {
+  const dot = document.createElement("span");
+  dot.dataset.toggleDot = "1";
+  dot.setAttribute("aria-hidden", "true");
+  Object.assign(dot.style, {
+    display: "inline-block",
+    width: "6px",
+    height: "6px",
+    borderRadius: "50%",
+    border: "1px solid transparent",
+    flex: "0 0 auto",
+    boxSizing: "border-box",
+    pointerEvents: "none",
+  });
+  return dot;
+}
+const zoomToggleDot = makeToggleDot();
+
+zoomToggleWrap.append(zoomChk, zoomToggleDot, zoomLbl);
 zoomToggleWrap.title = zoomChk.title;
 zoomToggleWrap.setAttribute("aria-label", zoomChk.title);
 setCompactToggleVisual(zoomToggleWrap, zoomChk.checked);
@@ -2619,13 +2637,13 @@ function setTrackedMoveButtonActive(active, { commit = true } = {}) {
   trackedMoveButton.setAttribute("aria-pressed", active ? "true" : "false");
   trackedMoveButton.style.background = active
     ? "linear-gradient(180deg, rgba(var(--obrt-accent-rgb), .88), rgba(var(--obrt-accent-deep-rgb), .72))"
-    : "linear-gradient(180deg, rgba(255,255,255,.075), rgba(255,255,255,.025))";
+    : "rgba(255,255,255,.04)";
   trackedMoveButton.style.borderColor = active
     ? "rgba(var(--obrt-accent-pale-rgb), .8)"
-    : "rgba(var(--obrt-neutral-rgb, 148, 163, 184), .24)";
+    : "rgba(255,255,255,.10)";
   trackedMoveButton.style.boxShadow = active
     ? "inset 0 1px 0 rgba(255,255,255,.2), 0 5px 14px rgba(var(--obrt-accent-deep-rgb), .26)"
-    : "inset 0 1px 0 rgba(255,255,255,.04)";
+    : "none";
 }
 
 subscribeSpeedCheckEnabled((active) => {
@@ -3443,7 +3461,8 @@ Object.assign(lairLbl.style, {
   pointerEvents: "none",
 });
 
-lairToggleWrap.append(lairChk, lairLbl);
+const lairToggleDot = makeToggleDot();
+lairToggleWrap.append(lairChk, lairToggleDot, lairLbl);
 lairToggleWrap.title = "Azioni di Tana";
 lairToggleWrap.setAttribute("aria-label", lairToggleWrap.title);
 lairToggleWrap.style.display = "none";
@@ -3813,40 +3832,41 @@ function applyEncounterCheckboxPresentation(compact) {
     flexDirection: "column",
     alignItems: "stretch",
     justifyContent: classic ? "center" : "flex-start",
-    gap: classic ? "3px" : "4px",
+    gap: "4px",
   });
 
-  for (const [wrap, input, label] of [
-    [zoomToggleWrap, zoomChk, zoomLbl],
-    [lairToggleWrap, lairChk, lairLbl],
+  for (const [wrap, input, dot, label] of [
+    [zoomToggleWrap, zoomChk, zoomToggleDot, zoomLbl],
+    [lairToggleWrap, lairChk, lairToggleDot, lairLbl],
   ]) {
-    // In the compact panel the whole wrap is the toggle: the checkbox is hidden (the label still toggles it) and the
-    // wrap's fill, set by setCompactToggleVisual, shows the state.
+    // The whole pill toggles the hidden checkbox; in the extended layout a crisp status dot replaces the native box.
     Object.assign(wrap.style, {
       width: "100%",
       minWidth: "0",
       maxWidth: "100%",
-      height: compact ? "28px" : "24px",
-      minHeight: compact ? "28px" : "24px",
-      // PU-3 of the VTT: two pixels less at the sides, so «Centra» at 10px fits the extended layout.
-      padding: compact ? "0 7px" : "0 5px",
+      height: compact ? "28px" : "22px",
+      minHeight: compact ? "28px" : "22px",
+      padding: compact ? "0 7px" : "0 6px",
       flexDirection: "row",
       justifyContent: compact ? "center" : "flex-start",
       gap: compact ? "6px" : "5px",
-      borderRadius: "7px",
+      borderRadius: compact ? "7px" : "6px",
       boxSizing: "border-box",
       overflow: "hidden",
     });
     Object.assign(input.style, {
-      display: compact ? "none" : "",
-      position: "static",
-      width: "13px",
-      height: "13px",
+      display: compact ? "none" : "block",
+      position: "absolute",
+      width: "1px",
+      height: "1px",
       margin: "0",
-      opacity: "1",
-      pointerEvents: "auto",
+      opacity: "0",
+      pointerEvents: "none",
       flex: "0 0 auto",
     });
+    if (dot) {
+      dot.style.display = compact ? "none" : "inline-block";
+    }
     Object.assign(label.style, {
       display: "block",
       maxWidth: "100%",
@@ -3897,13 +3917,14 @@ function applyEffectsDisplayModeControlPresentation(compact) {
     width: "100%",
     minWidth: "0",
     maxWidth: "100%",
-    height: "24px",
-    minHeight: "24px",
+    height: "22px",
+    minHeight: "22px",
     padding: "0",
     justifyContent: "flex-start",
     gap: "0",
-    borderRadius: "7px",
-    background: "rgba(255,255,255,.045)",
+    border: "1px solid rgba(255,255,255,.10)",
+    borderRadius: "6px",
+    background: "rgba(255,255,255,.04)",
   });
   effectsDisplayModeIcon.style.display = "none";
   effectsDisplayModeIcon.style.fontSize = "var(--obrt-fixed-md, 16px)";
@@ -3911,11 +3932,11 @@ function applyEffectsDisplayModeControlPresentation(compact) {
   for (const button of [effectsDisplayModePreviousButton, effectsDisplayModeNextButton]) {
     Object.assign(button.style, {
       display: "block",
-      flex: "0 0 15px",
-      width: "15px",
-      height: "20px",
+      flex: "0 0 13px",
+      width: "13px",
+      height: "18px",
       fontSize: "var(--obrt-fixed-md, 16px)",
-      lineHeight: "18px",
+      lineHeight: "16px",
     });
   }
 }
@@ -3949,7 +3970,7 @@ function applyToolbarLayoutPresentation(compact) {
   });
   encounterToolbar.heading.style.display = "none";
   trackersToolbar.heading.style.display = "none";
-  viewOptionsRow.style.minHeight = compact ? "0" : "58px";
+  viewOptionsRow.style.minHeight = compact ? "0" : "48px";
   applyEncounterCheckboxPresentation(compact);
   placeEffectsDisplayModeControl(compact);
 }
@@ -4056,32 +4077,29 @@ function applyAdminMenuPresentation(compact) {
 }
 
 function applyClassicRoundButtonColors() {
+  const neutral = {
+    border: "1px solid rgba(255,255,255,.10)",
+    background: "rgba(255,255,255,.045)",
+    color: "rgba(255,255,255,.84)",
+    boxShadow: "none",
+  };
   const styles = [
-    [roundPill.querySelector('[data-reset-round="1"]'), {
-      border: "1px solid rgba(255,255,255,.18)",
-      background: "rgba(0,0,0,.45)",
-      boxShadow: "inset 0 1px 0 rgba(255,255,255,.08)",
-    }],
+    [roundPill.querySelector('[data-reset-round="1"]'), neutral],
     [roundPill.querySelector('[data-add-all-initiative="1"]'), {
-      border: "1px solid rgba(74,222,128,.68)",
-      background: "rgba(21,128,61,.62)",
-      boxShadow: "inset 0 1px 0 rgba(255,255,255,.08)",
+      border: "1px solid rgba(74,222,128,.38)",
+      background: "rgba(22,163,74,.22)",
+      color: "#86efac",
+      boxShadow: "none",
     }],
-    [roundPill.querySelector('[data-options-panel="1"]'), {
-      border: "1px solid rgba(var(--obrt-accent-pale-rgb), .55)",
-      background: "rgba(var(--obrt-accent-deep-rgb), .48)",
-      boxShadow: "inset 0 1px 0 rgba(255,255,255,.08)",
-    }],
+    [roundPill.querySelector('[data-options-panel="1"]'), neutral],
     [roundPill.querySelector('[data-clear-initiative="1"]'), {
-      border: "1px solid rgba(248,113,113,.55)",
-      background: "rgba(127,29,29,.55)",
-      boxShadow: "inset 0 1px 0 rgba(255,255,255,.08)",
+      border: "1px solid rgba(248,113,113,.34)",
+      background: "rgba(220,38,38,.18)",
+      color: "#fca5a5",
+      boxShadow: "none",
     }],
-    [roundPill.querySelector('[data-history="1"]'), {
-      border: "1px solid rgba(var(--obrt-accent-pale-rgb), .62)",
-      background: "rgba(var(--obrt-accent-deep-rgb), .58)",
-      boxShadow: "inset 0 1px 0 rgba(255,255,255,.08)",
-    }],
+    [roundPill.querySelector('[data-history="1"]'), neutral],
+    [roundPill.querySelector('[data-party-glance="1"]'), neutral],
   ];
   for (const [button, buttonStyle] of styles) {
     if (button) Object.assign(button.style, buttonStyle);
@@ -4093,11 +4111,11 @@ function applyHeaderLayoutPresentation(compact) {
   const playerClassic = classic && !IS_GM;
   roundPill.style.display = playerClassic ? "grid" : "inline-flex";
   roundPill.style.gridTemplateColumns = playerClassic ? "28px minmax(0, 1fr) 28px" : "";
-  roundPill.style.gap = classic ? "3px" : "4px";
+  roundPill.style.gap = classic ? "4px" : "4px";
   roundPill.style.overflow = classic ? "hidden" : "visible";
   roundStatus.style.flex = classic ? "1 1 72px" : "0 0 auto";
   roundStatus.style.width = "auto";
-  roundStatus.style.minWidth = classic && !playerClassic ? "70px" : "0";
+  roundStatus.style.minWidth = classic && !playerClassic ? "68px" : "0";
   roundStatus.style.gridColumn = playerClassic ? "2" : "";
   roundStatus.style.overflow = classic ? "hidden" : "visible";
   roundStatus.style.flexDirection = "row";
@@ -4112,18 +4130,18 @@ function applyHeaderLayoutPresentation(compact) {
   roundActions.style.gridColumn = compact ? "1" : "auto";
   roundActions.style.flexWrap = "nowrap";
   roundActions.style.justifyContent = classic ? "flex-start" : "center";
-  roundActions.style.gap = "3px";
+  roundActions.style.gap = "4px";
   Object.assign(roundResetSlot.style, {
     display: classic ? "inline-flex" : "contents",
     gridColumn: compact ? "1" : "auto",
-    paddingRight: classic ? "3px" : "0",
+    paddingRight: classic ? "2px" : "0",
     paddingTop: "0",
-    borderRight: classic ? "1px solid rgba(var(--obrt-neutral-rgb, 148, 163, 184), .24)" : "none",
+    borderRight: "none",
     borderTop: "none",
   });
   Object.assign(roundHistorySlot.style, {
     display: compact ? "contents" : "inline-flex",
-    paddingLeft: compact ? "0" : "2px",
+    paddingLeft: "0",
     borderLeft: "none",
   });
   roundDangerDivider.style.display = compact ? "none" : "block";
@@ -4132,12 +4150,12 @@ function applyHeaderLayoutPresentation(compact) {
     if (movementReadout.contains(button)) return;
     const primary = button === btnPrev || button === btnNext || button === compactMoreButton;
     const admin = compactAdminMenu.contains(button);
-    button.style.width = classic ? (button === layoutToggleButton ? "66px" : "26px") : admin ? "30px" : "26px";
+    button.style.width = classic ? "26px" : admin ? "30px" : "26px";
     button.style.minWidth = compact ? (admin ? "30px" : "26px") : "";
     button.style.maxWidth = "";
-    button.style.height = classic ? "28px" : admin ? "30px" : "26px";
+    button.style.height = classic ? "26px" : admin ? "30px" : "26px";
     button.style.minHeight = compact ? (admin ? "30px" : "26px") : "";
-    button.style.borderRadius = classic ? "10px" : "9px";
+    button.style.borderRadius = classic ? "7px" : "9px";
     button.style.gridColumn = "";
     button.style.gridRow = "";
     button.style.justifyContent = "center";
@@ -4183,19 +4201,19 @@ function applyHeaderLayoutPresentation(compact) {
       backgroundImage: "radial-gradient(circle, currentColor 1.5px, transparent 1.8px)" }
     : { width: "24px", height: "8px", backgroundSize: "4px 4px",
       backgroundImage: "radial-gradient(circle, currentColor 1.1px, transparent 1.45px)" });
-  // Extended: one of the header's blue buttons (Opzioni, Cronologia), same size and look.
+  // Extended: uniform flat subtle icon button matching History / Party Glance / Reset.
   Object.assign(layoutToggleButton.style, classic ? {
     width: "26px",
     minWidth: "26px",
-    height: "28px",
+    height: "26px",
     padding: "0",
     gap: "0",
     justifyContent: "center",
-    border: "1px solid rgba(var(--obrt-accent-pale-rgb), .62)",
-    borderRadius: "10px",
-    background: "rgba(var(--obrt-accent-deep-rgb), .58)",
-    boxShadow: "inset 0 1px 0 rgba(255,255,255,.08)",
-    color: "#fff",
+    border: "1px solid rgba(255,255,255,.10)",
+    borderRadius: "7px",
+    background: "rgba(255,255,255,.045)",
+    boxShadow: "none",
+    color: "rgba(255,255,255,.84)",
     fontSize: "var(--obrt-type-caption, 10px)",
   } : {
     width: "26px",
@@ -4288,6 +4306,7 @@ function restoreClassicHeader() {
     roundStatus,
     layoutToggleButton,
     roundHistorySlot,
+    roundDangerDivider,
     roundActions,
   ] : [roundStatus, layoutToggleButton, playerScreenButton]));
   topRow.replaceChildren(roundPill, viewOptionsRow, movementReadout);
@@ -4341,8 +4360,11 @@ function applyTrackerLayout() {
       gap: "5px",
       padding: "6px 4px",
       boxSizing: "border-box",
+      border: "1px solid rgba(var(--obrt-neutral-rgb, 148, 163, 184), .28)",
+      borderBottom: "",
       borderRadius: "11px",
       background: "linear-gradient(180deg, rgba(39,48,61,.92), rgba(22,29,40,.92))",
+      boxShadow: "0 8px 22px rgba(0,0,0,.24), inset 0 1px 0 rgba(255,255,255,.05)",
     });
     Object.assign(compactRoundControls.style, {
       width: "100%",
@@ -4523,14 +4545,14 @@ function applyTrackerLayout() {
     Object.assign(topRow.style, {
       flex: "0 0 auto",
       width: "calc(100% - 12px)",
-      gap: "5px",
-      padding: "4px",
-      paddingBottom: "4px",
+      gap: "7px",
+      padding: "6px 7px 7px",
+      paddingBottom: "7px",
       boxSizing: "border-box",
-      border: "1px solid rgba(var(--obrt-neutral-rgb, 148, 163, 184), .25)",
-      borderRadius: "16px",
+      border: "1px solid rgba(255,255,255,.10)",
+      borderRadius: "14px",
       background: "linear-gradient(180deg, rgba(25,25,27,.88), rgba(13,15,20,.84))",
-      boxShadow: "0 14px 34px rgba(0,0,0,.32), inset 0 1px 0 rgba(255,255,255,.07)",
+      boxShadow: "0 14px 34px rgba(0,0,0,.32), inset 0 1px 0 rgba(255,255,255,.06)",
     });
     Object.assign(roundPill.style, {
       position: "relative",
@@ -4538,12 +4560,15 @@ function applyTrackerLayout() {
       width: "100%",
       maxWidth: "none",
       height: "auto",
-      minHeight: "46px",
+      minHeight: "32px",
       flexDirection: "row",
       justifyContent: "flex-start",
-      padding: "4px 6px",
-      borderRadius: "12px",
-      background: "linear-gradient(180deg, rgba(var(--obrt-ground-rgb, 14, 19, 31), .82), rgba(var(--obrt-ground-rgb, 8, 12, 21), .76))",
+      padding: "0 1px 6px",
+      border: "none",
+      borderBottom: "1px solid rgba(255,255,255,.08)",
+      borderRadius: "0",
+      background: "transparent",
+      boxShadow: "none",
     });
     Object.assign(trackWrap.style, {
       flex: "1 1 auto",
@@ -12649,7 +12674,7 @@ try {
     if (!hasHistoryBtn) roundHistorySlot.appendChild(makeHistoryBtn());
     if (!hasPartyGlanceBtn) roundHistorySlot.querySelector('[data-history="1"]')?.after(makePartyGlanceBtn());
     // "Aggiungi attori" and "Svuota iniziativa" in one group at the header's far end, a divider between them.
-    if (!hasClearBtn) roundActions.append(roundDangerDivider, makeClearInitiativeBtn());
+    if (!hasClearBtn) roundActions.append(makeClearInitiativeBtn());
   } else {
     if (hasBtn) roundPill.querySelector('[data-reset-round="1"]').remove();
     if (hasAddAllBtn) roundPill.querySelector('[data-add-all-initiative="1"]').remove();

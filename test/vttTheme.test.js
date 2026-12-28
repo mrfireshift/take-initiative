@@ -137,5 +137,5 @@ test("the purples that say nothing follow the VTT's theme: the tracker's group f
   const options = await readFile(new URL("../public/options-modal.css", import.meta.url), "utf8");
   assert.match(options, /\.scope-badge\.local \{ border-color: rgba\(var\(--obrt-local-rgb, 167, 139, 250\), \.34\);/);
   const tracker = await readFile(new URL("../src/initiativeList.js", import.meta.url), "utf8");
-  assert.equal(tracker.match(/var\(--obrt-tint(-deep)?-rgb, /g)?.length, 3);
+  assert.equal(tracker.match(/var\(--obrt-tint(-deep)?-rgb, /g)?.length, 1);
 });

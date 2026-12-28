@@ -18,6 +18,9 @@ function createTestDocument() {
     if (selector === "[data-toolbar-caption='1']") {
       return element.dataset.toolbarCaption === "1";
     }
+    if (selector === "[data-toggle-dot='1']") {
+      return element.dataset.toggleDot === "1";
+    }
     return false;
   };
   const descendants = (element) => element.children.flatMap(
@@ -142,6 +145,8 @@ test("la presentazione toolbar passa tra layout esteso e compatto", () => {
 
   applyToolbarLayoutPresentation(false, context);
   assert.equal(viewOptionsRow.style.width, "100%");
+  assert.equal(toolOptionsGroup.style.gridTemplateColumns, "repeat(4, minmax(0, 1fr))");
+  assert.equal(activeControl.style.height, "48px");
   assert.equal(encounterToolbar.heading.style.display, "block");
   assert.equal(activeControl.style.width, "100%");
   assert.equal(activeControl.querySelector("[data-toolbar-caption='1']").style.display, "block");
@@ -170,12 +175,18 @@ test("la presentazione toolbar passa tra layout esteso e compatto", () => {
 test("un toggle spento resta riconoscibile anche nel pannello compatto", () => {
   const documentRef = createTestDocument();
   const control = documentRef.createElement("label");
+  const dot = documentRef.createElement("span");
+  dot.dataset.toggleDot = "1";
+  control.appendChild(dot);
   setToolbarToggleVisual(control, false, { compact: true });
   assert.equal(control.style.borderColor, "rgba(var(--obrt-neutral-rgb, 148, 163, 184), .24)");
   assert.equal(
     control.style.background,
     "linear-gradient(180deg, rgba(255,255,255,.075), rgba(255,255,255,.025))",
   );
+  assert.equal(dot.style.background, "transparent");
+  setToolbarToggleVisual(control, true, { compact: false });
+  assert.equal(dot.style.background, "rgb(var(--obrt-accent-light-rgb))");
 });
 
 test("la toolbar non GM resta nascosta", () => {
