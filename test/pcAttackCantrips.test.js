@@ -126,6 +126,14 @@ test("Potent Spellcasting and Empowered Evocation: on cantrips, with the ability
     optionFor(evoker, cantrips, "fire-bolt", "mago-scuola-di-invocazione-invocazione-potente").dice], [true, "+5"]);
 });
 
+test("MG5b · Morsa del Gelo in Attacchi, 11 danni e TS superato",()=>{
+  const evoker=caster([{classId:"mago",level:6,subclassId:"mago-scuola-di-invocazione"}]);
+  const hit=plan({sourceItem:evoker,spellId:"xanathar-morsa-del-gelo",outcome:"passed",componentAmounts:{c1:11}});
+  assert.equal(hit.change.afterHP,25);
+  assert.equal(hit.causality.save.potentCantrip,true);
+  assert.ok(!hit.operations.some(op=>op.type==="condition:add" && op.targetIds?.includes("goblin")));
+});
+
 test("Potent Cantrip: a passed save takes half the cantrip's damage, without extras", () => {
   const evoker = caster([{ classId: "mago", level: 6, subclassId: "mago-scuola-di-invocazione" }]);
   const passed = plan({ sourceItem: evoker, spellId: "poison-spray", outcome: "passed", componentAmounts: { c1: 11 } });
@@ -139,4 +147,22 @@ test("Potent Cantrip: a passed save takes half the cantrip's damage, without ext
   const plainWizard = caster([{ classId: "mago", level: 6, subclassId: "mago-scuola-di-abiurazione" }]);
   assert.equal(plan({ sourceItem: plainWizard, spellId: "poison-spray", outcome: "passed", componentAmounts: {} }).change, null);
   assert.equal(plan({ sourceItem: evoker, spellId: "fire-bolt", outcome: "miss", componentAmounts: {} }).change, null, "not on an attack roll");
+});
+
+test("MG5c · Invocazione Potente richiede scuola e origine da Mago, minimo uno anche sul critico",()=>{
+  const id="mago-scuola-di-invocazione-invocazione-potente";
+  const wizard={classId:"mago",subclassId:"mago-scuola-di-invocazione",level:10};
+  const sourceItem=caster([wizard],{abilityModifiers:{int:-1}});
+  const bolt=optionFor(sourceItem,cantrips,"fire-bolt",id);
+  assert.deepEqual([bolt.available,bolt.dice,bolt.fixedAmount],[true,"+1",1]);
+  for(const name of ["chill-touch","eldritch-blast"]) assert.equal(optionFor(sourceItem,cantrips,name,id)?.available,false,name);
+  const strike=amount=>plan({sourceItem,outcome:"critical",riders:[{id,type:"fire",amount}]});
+  assert.equal(strike(1).change.afterHP,18);
+  assert.throws(()=>strike(2),/Intelligenza/);
+  const multi=origin=>optionFor(caster([wizard,{classId:"stregone",level:2}],{abilityModifiers:{int:4},
+    spellbook:{spellIds:["fire-bolt"],classBySpell:{"fire-bolt":origin}}}),cantrips,"fire-bolt",id);
+  assert.equal(multi("stregone").available,false);
+  assert.match(multi("").warning,/Mago/);
+  assert.equal(multi("mago").fixedAmount,4);
+  assert.equal(optionFor(caster([{...wizard,level:9}]),cantrips,"fire-bolt",id),undefined);
 });

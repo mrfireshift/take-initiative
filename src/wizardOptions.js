@@ -1,5 +1,25 @@
 import { proficiencyBonusForLevel, totalCharacterLevel } from "./abilityModifiersCore.js";
 
+export const TRANSPOSITION="mago-scuola-di-evocazione-trasposizione-benevola";
+export const TRANSPOSITION_POOL=TRANSPOSITION+"-usi";
+export function hasTransposition(card) {
+  return !!card?.characterBuild?.some(c=>c.classId==="mago" && c.subclassId==="mago-scuola-di-evocazione" && c.level>=6)
+    && (!card.classFeaturesConfigured || !!card.enabledClassFeatureIds?.includes(TRANSPOSITION));
+}
+export const DURABLE_SUMMONS="mago-scuola-di-evocazione-evocazioni-perduranti";
+export const FOCUSED_CONJURATION="mago-scuola-di-evocazione-evocazione-focalizzata";
+export const OVERCHANNEL="mago-scuola-di-invocazione-saturazione-magica";
+export const overchannelPool=Object.freeze({
+  id:"mago-saturazione-magica-usi",name:"Saturazione Magica",owner:{classId:"mago"},
+  forgetOnReset:true,refresh:[{event:"riposo_lungo",amount:"massimo"}],
+});
+export function canOverchannel(card) {
+  return !!card?.characterBuild?.some(c=>c.classId==="mago" && c.subclassId==="mago-scuola-di-invocazione" && c.level>=14) &&
+    (!card.classFeaturesConfigured || !!card.enabledClassFeatureIds?.includes(OVERCHANNEL));
+}
+
+export const EMPOWERED_EVOCATION="mago-scuola-di-invocazione-invocazione-potente";
+export const SCULPT="mago-scuola-di-invocazione-plasmare-incantesimi";
 export const PROJECTED_WARD="mago-scuola-di-abiurazione-interdizione-proiettata";
 export const ARCANE_WARD="mago-scuola-di-abiurazione-interdizione-arcana";
 export const WARD_HP="mago-interdizione-arcana-pf";
@@ -55,6 +75,15 @@ export const optionalWizardFeatures=[
 ];
 
 export function wizardFeature(feature) {
+  if (feature.id===TRANSPOSITION) return {...feature,quickActionEligible:false,description:"Teletrasportati in uno spazio libero visibile entro 9 m oppure scambia posto con una creatura consenziente di taglia Piccola o Media entro la stessa distanza. Recuperi l’uso al riposo lungo o quando lanci un incantesimo di Evocazione di 1° livello o superiore."};
+  if (feature.id===FOCUSED_CONJURATION) return {...feature,quickActionEligible:false,
+    description:"Quando subisci danni mantieni la concentrazione sugli incantesimi della scuola di Evocazione senza tirare."};
+  if (feature.id===DURABLE_SUMMONS) return {...feature,quickActionEligible:false,
+    description:"Quando evochi o crei creature con un incantesimo di Evocazione, selezionale sulla mappa per dare a ciascuna 30 PF temporanei."};
+  if (feature.id==="mago-scuola-di-invocazione-trucchetto-potente") return {...feature,description:"Se una creatura supera il tiro salvezza contro un tuo trucchetto, subisce comunque metà dei danni del trucchetto e nessun effetto aggiuntivo."};
+  if (feature.id===OVERCHANNEL) return {...feature,description:"Quando lanci un incantesimo da Mago tra il 1° e il 5° livello puoi infliggere il massimo dei danni. La prima volta è gratuita. Dopo ogni ulteriore lancio subisci 2d12 danni necrotici per livello dell’incantesimo, più 1d12 per livello a ogni nuovo uso, ignorando resistenza e immunità. Il conteggio riparte dopo un riposo lungo."};
+  if (feature.id===EMPOWERED_EVOCATION) return {...feature,description:"Quando lanci un incantesimo da Mago della scuola di Invocazione, puoi aggiungere il tuo modificatore di Intelligenza (minimo +1) a un singolo tiro di danno."};
+  if (feature.id===SCULPT) return {...feature,description:"Quando lanci un incantesimo di Invocazione puoi proteggere altre creature che vedi, fino a una più il livello dell’incantesimo. Superano automaticamente i suoi tiri salvezza e non subiscono danni se il successo li dimezzerebbe."};
   if (feature.id===PROJECTED_WARD) return {...feature,description:"Quando una creatura che vedi entro 9 m subisce danni, puoi usare la reazione per farli assorbire dalla tua Interdizione Arcana. La creatura subisce solo i danni in eccesso."};
   if (feature.id===ARCANE_WARD) return {...feature,trackedResourcePoolIds:[WARD_HP],
     description:"Quando lanci un’abiurazione di almeno 1° livello puoi creare una protezione con PF pari al doppio del livello da Mago più il modificatore di Intelligenza. Assorbe i danni prima di te. Ogni successiva abiurazione di almeno 1° le restituisce il doppio del livello dell’incantesimo in PF. Anche a zero resta fino al riposo lungo."};

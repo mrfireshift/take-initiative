@@ -24,6 +24,37 @@ function caster(concentration = null) {
   };
 }
 
+import { damageConcentrationWarnings } from "../src/concentrationSaveReminderCore.js";
+const focusedId="mago-scuola-di-evocazione-evocazione-focalizzata";
+function focusCase(concentration,level=10,patch={}) {
+  const item=caster(concentration);
+  item.metadata[META_KEY].initiativeCard={characterBuild:[{classId:"mago",subclassId:"mago-scuola-di-evocazione",level}],...patch};
+  return damageConcentrationWarnings({items:[item],changes:[{itemId:item.id,damage:31}],eventId:"hit"});
+}
+
+test("MG5h · Evocazione Focalizzata protegge dal danno dal livello 10, anche in multiclasse",async()=>{
+  const web={ragnatela:{spellId:"web",name:"Ragnatela",instanceId:"web-id"}};
+  assert.equal((await focusCase(web,9)).length,1);
+  assert.equal((await focusCase(web)).length,0);
+  assert.equal((await focusCase(web,10,{classFeaturesConfigured:true,enabledClassFeatureIds:[]})).length,1);
+  assert.equal((await focusCase(web,10,{classFeaturesConfigured:true,enabledClassFeatureIds:[focusedId]})).length,0);
+  assert.equal((await focusCase(web,10,{characterBuild:[{classId:"mago",level:10,subclassId:"mago-scuola-di-invocazione"}]})).length,1);
+  const multi={characterBuild:[{classId:"mago",level:10,subclassId:"mago-scuola-di-evocazione"},{classId:"druido",level:5}]};
+  assert.equal((await focusCase({animali:{spellId:"conjure-animals",name:"Evoca Animali",instanceId:"druid"}},10,multi)).length,0);
+});
+
+test("MG5h · concentrazioni simultanee e dati precedenti, interruzione solo dei riferimenti non protetti",async()=>{
+  const entries={web:{name:"Ragnatela",instanceId:"legacy"},other:{spellId:"bless",name:"Benedizione",instanceId:"bless-id"},
+    custom:{spellId:"unknown",name:"Ragnatela",instanceId:"private"}};
+  const [notice]=await focusCase(entries);
+  assert.equal(notice.dc,15);
+  assert.deepEqual(notice.notice.resolution.outcomes.failed.actions.map(a=>a.reference),["bless-id","private"]);
+  assert.equal(entries.web.instanceId,"legacy");
+  const {buildConcentrationSaveWarning,isConcentrating}=await import("../src/concentrationSaveReminderCore.js");
+  assert.ok(isConcentrating(caster({web:entries.web})));
+  assert.ok(buildConcentrationSaveWarning({casterId:"caster-1",concentration:{web:entries.web},cause:"Ambiente",dc:12}));
+});
+
 test("normalizza un singolo evento di danno per bersaglio", () => {
   const damageById = concentrationDamageByItemId([
     { itemId: "caster-1", damage: 12 },

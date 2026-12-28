@@ -1213,7 +1213,7 @@ function inputDescriptor({
   const outcomeRequired = saveOutcomes
     || spellPhaseAttackOutcomeRequired(phasePlan)
     || selectedAction?.capabilities.attack === true
-    || !!getSpellAttackResolution(spell);
+    || (phasePlan?.readied!==true && !!getSpellAttackResolution(spell));
   const choiceRequired = choices.some((choice) => choice.source !== "visual");
   // Magic Missile: each dart's damage is written on its target, never one damage for the cast.
   const damageRequired = hpInputVisible && !healing && text(spell?.id) !== MAGIC_MISSILE_SPELL_ID;
@@ -1447,7 +1447,7 @@ function controlList({
   if (saveOutcomes) controls.add("save-outcomes");
   if (
     selectedAction?.capabilities.attack
-    || getSpellAttackResolution(spell)
+    || (phasePlan?.readied!==true && getSpellAttackResolution(spell))
     || spellPhaseAttackOutcomeRequired(phasePlan)
   ) {
     controls.add("attack-outcomes");
@@ -1625,8 +1625,10 @@ export function buildSpellUnifiedPanelContract({
       ? getSpellAreaRuleForPlacement(rule.id, text(choiceValue))
       : rule));
   const allAreaRules = getSpellAreaRules(spell.id);
-  const boardTokenRule = getSpellBoardTokenRule(spell);
-  const boardTokenPlacementRule = getSpellBoardTokenPlacementRule(spell);
+  // The token is placed at release. The hold itself only enters the caster's concentration.
+  const holdingToken = phasePlan.readied === true && !text(actionId);
+  const boardTokenRule = holdingToken ? null : getSpellBoardTokenRule(spell);
+  const boardTokenPlacementRule = holdingToken ? null : getSpellBoardTokenPlacementRule(spell);
   const actionEntries = mergeActionDeclarations(spell, boardTokenRule, presentationCastRules);
   const actions = actionEntries.map(actionDescriptor);
   const selectedAction = actions.find((action) => action.id === text(actionId)) || null;
@@ -1640,8 +1642,10 @@ export function buildSpellUnifiedPanelContract({
     choiceValue,
     phasePlan,
   });
-  const workflowRule = getSpellSaveWorkflowRule(spell.id);
-  const workflowContext = getSpellSaveWorkflowTargetContext(spell.id);
+  // A readied spell is held by its caster. Its targets and their rolls belong to the release.
+  const holding=phasePlan.readied===true && !selectedAction;
+  const workflowRule = holding ? null : getSpellSaveWorkflowRule(spell.id);
+  const workflowContext = holding ? null : getSpellSaveWorkflowTargetContext(spell.id);
   const choices = {
     placement: sourcedChoiceOptions(getSpellAreaPlacementChoices(spell.id), "placement"),
     save: sourcedChoiceOptions(getSpellSaveWorkflowChoiceOptions(spell.id), "save"),
@@ -2122,7 +2126,8 @@ export function createSpellPanelSession({
   const stepDestination = Number.isFinite(Number(teleportDestination?.x)) && Number.isFinite(Number(teleportDestination?.y))
     ? { x: Number(teleportDestination.x), y: Number(teleportDestination.y) }
     : null;
-  const sessionOutcomes = recordValue(outcomes);
+  const holding=contract?.presentation?.phase?.plan?.readied===true && !text(activeActionId || actionId);
+  const sessionOutcomes = holding ? {} : recordValue(outcomes);
   if (stepPassenger) delete sessionOutcomes[stepPassenger];
   return immutable({
     spellId: resolvedSpellId,
@@ -2141,7 +2146,7 @@ export function createSpellPanelSession({
     activeConcentration: normalizedActiveConcentration(activeConcentration),
     // The release of a readied spell (lot T6c): the hold this cast ends, with the reaction instead of a slot.
     readiedRelease: text(readiedRelease?.instanceId) ? { instanceId: text(readiedRelease.instanceId) } : null,
-    targetIds: unique(targetIds).filter((id) => !stepPassenger || id !== stepPassenger),
+    targetIds: holding ? [] : unique(targetIds).filter((id) => !stepPassenger || id !== stepPassenger),
     passengerId: text(passengerId),
     stepPassengerId: stepPassenger,
     teleportDestination: stepDestination,
@@ -2151,10 +2156,10 @@ export function createSpellPanelSession({
     rangeOverrideIds: unique(rangeOverrideIds),
     // The damage defenses the GM ignores in this cast: { targetId: [type] } (spellDamageDefenseCore.js).
     ignoredDefenses: recordValue(ignoredDefenses),
-    primaryTargetId: text(primaryTargetId),
+    primaryTargetId: holding ? "" : text(primaryTargetId),
     outcomes: sessionOutcomes,
-    attackOutcome: text(attackOutcome).toLocaleLowerCase("it"),
-    targetContext: recordValue(targetContext),
+    attackOutcome: holding ? "" : text(attackOutcome).toLocaleLowerCase("it"),
+    targetContext: holding ? {} : recordValue(targetContext),
     placement: placement && typeof placement === "object" ? cloneValue(placement) : null,
     durationTurns: resolvedDuration,
     hpValues: normalizedHpValues(hpValues, {

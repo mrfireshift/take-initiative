@@ -17,6 +17,20 @@ const current=id=>state().resources[id]?.current;
 const first="spell-slot-1",second="spell-slot-2";
 const keys=(profile,resources=slots)=>arcaneRecoveryChoices(profile,{resources}).map(c=>c.value).sort();
 
+test("MG5e · Saturazione Magica resta dopo il riposo breve, si azzera nel lungo individuale e di gruppo",async()=>{
+  const id="mago-saturazione-magica-usi";
+  const initiativeCard={characterBuild:[{classId:"mago",level:14,subclassId:"mago-scuola-di-invocazione"}]};
+  await reset([token("m",{attitude:"pc",hp:13,hpMax:22,initiativeCard,classFeatureState:{resources:{[id]:{current:2}}}})]);
+  await shortRestClassFeatureResources("m");
+  assert.equal(current(id),2);
+  await takeGroupRest({sourceIds:["m"],longRest:true});
+  assert.equal(current(id),undefined);
+  await history.undoHistoryThrough((await history.getHistoryEntries()).at(-1).id,{sceneEpoch:currentSceneEpoch()});
+  assert.equal(current(id),2);
+  await resetClassFeatureResources("m",{longRest:true});
+  assert.equal(current(id),undefined);
+});
+
 test("MG4b · solo il riposo lungo fa svanire l’Interdizione, anche a zero. Il gruppo conserva un solo Annulla",async()=>{
   const id="mago-interdizione-arcana-pf";
   const initiativeCard={characterBuild:[{classId:"mago",level:5,subclassId:"mago-scuola-di-abiurazione"}],abilityModifiers:{int:4}};

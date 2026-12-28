@@ -21,6 +21,22 @@ import { isSpellCastRecordOnly } from "../src/spells-srd.js";
 
 const META_KEY = "com.thebigpicture.initiative/meta";
 
+test("MG5g · massimi separati dal tiro manuale, numero di dardi e bersagli aggiornati",async()=>{
+  const {withMaximumDarts}=await import("../src/magicMissileCore.js");
+  const session={slotLevel:2,targetIds:["b","a"],targetContext:{b:{darts:"2 -",note:"ok"},other:{darts:"4"}}};
+  const applied=withMaximumDarts(session);
+  assert.deepEqual(applied.targetContext,{b:{darts:"5 5",note:"ok"},a:{darts:"5 5"},other:{darts:"4"}});
+  assert.deepEqual(session.targetContext,{b:{darts:"2 -",note:"ok"},other:{darts:"4"}});
+  const fresh=withMaximumDarts({...session,targetIds:["c","b","a"],slotLevel:3});
+  assert.deepEqual([fresh.targetContext.c.darts,fresh.targetContext.a.darts],["5 5","5"]);
+  const extra=withMaximumDarts({targetIds:["a"],slotLevel:1,targetContext:{a:{darts:"9 3 -"}}});
+  assert.equal(extra.targetContext.a.darts,"9 5 5","il bonus aggiunto dal tavolo resta sul dardo scelto");
+  for(const darts of ["- -","2 3 4 5","x"]){
+    const value=withMaximumDarts({slotLevel:1,targetIds:["b"],targetContext:{b:{darts}}});
+    assert.equal(magicMissileDartAllocation({slotLevel:1,targetIds:["b"],targetContexts:value.targetContext}).valid,false);
+  }
+});
+
 test("three darts at 1st level, one more for each slot above", () => {
   assert.deepEqual([1, 2, 3, 9].map(magicMissileDartTotal), [3, 4, 5, 11]);
 });
@@ -150,4 +166,22 @@ test("the darts block: a column per target, a box per dart, − and + rewrite th
   await steps[0].click();
   assert.deepEqual(writes.at(-1), ["goblin", "darts", "4"], "one dart less keeps the rolled one");
   assert.equal(steps[1].disabled, true, "every dart already has a target");
+  assert.equal(section.querySelectorAll("[data-overchannel]").length,0);
+});
+
+test("MG5g · togliere un dardo non trascrive i massimi sulle caselle manuali",async()=>{
+  const { FakeNode } = await import("../test-support/fakeBossActionsDom.js");
+  const { renderTargetMatrix } = await import("../src/spellUnifiedPanelTargetView.js");
+  const doc = { createElement: (tag) => new FakeNode(doc, tag), createTextNode: (text) => new FakeNode(doc, "#text") };
+  const contract=buildSpellUnifiedPanelContract({spellId:"magic-missile",phase:"cast",castContext:{slotLevel:1}});
+  const session=createSpellPanelSession({contract,casterId:"wizard",slotLevel:1,targetIds:["a"],targetContext:{a:{darts:"5 5 5"}}});
+  const model=buildUnifiedPanelViewModel({contract,session,targetCandidates:[{key:"a",label:"Orco",hp:20,hpMax:20}]});
+  const view=model.targets.context.magicMissile;
+  view.overchannel={picked:true,dice:2};
+  view.targets[0].manualValues=[3,null,null];
+  const writes=[];
+  const section=renderTargetMatrix(doc,model,{onTargetContextChange:(...args)=>writes.push(args)});
+  assert.equal(section.querySelectorAll(".unified-darts__box").map(b=>b.value).join(" "),"5 5 5");
+  await section.querySelectorAll(".unified-darts__step")[0].click();
+  assert.deepEqual(writes.at(-1),["a","darts","3 -"]);
 });

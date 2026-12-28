@@ -252,7 +252,7 @@ function placementFor(contract, spellId, targetIds) {
     preview: { type: "circle", start: { x: 0, y: 0 }, end: { x: 150, y: 0 }, gridOrigin: { x: 0, y: 0 }, dpi: 150, targetIds, targetLocked: true } };
 }
 
-async function cast(spellId, slotLevel, outcomes, { amount, attackOutcome, damageReactions = [], status = "applied", emitMatchedClassFeatureVisual = async () => {} } = {}) {
+async function cast(spellId, slotLevel, outcomes, { amount, attackOutcome, sculptedIds, costs=[], damageReactions = [], status = "applied", emitMatchedClassFeatureVisual = async () => {} } = {}) {
   const contract = buildSpellUnifiedPanelContract({ spellId, phase: "cast", castContext: { slotLevel } });
   const targetIds = Object.keys(outcomes);
   const placement = placementFor(contract, spellId, targetIds);
@@ -260,11 +260,11 @@ async function cast(spellId, slotLevel, outcomes, { amount, attackOutcome, damag
     contract, spellId, phase: "cast", casterId: CASTER, slotLevel, targetIds, ...(attackOutcome ? {attackOutcome} : {outcomes}),
     ...(placement ? { placement, targetLocked: true, candidateTargetIds: targetIds } : {}),
     ...(amount !== undefined ? { hpAmount: amount } : {}),
-    damageReactions,
+    damageReactions, sculptedIds,
     validateSpatial: false,
   });
   assert.equal(command.valid, true, JSON.stringify(command.errors));
-  const extraOperations = [];
+  const extraOperations = [...costs];
   for (const reaction of damageReactions) {
     const spend = planReactionFeatureSpend({ reactorItem: sceneState.items.find((item) => item.id === reaction.reactorId),
       reaction,reactions:damageReactions,spiritContext:{items:sceneState.items,distance:()=>3},
@@ -484,6 +484,84 @@ for(const amount of [6,12]) test("C5 · Schivata su incantesimo, "+amount+" dann
   assert.equal(meta("vex").hp,36-amount);
   const {speciesDamageReview}=await import("../src/speciesHpTraitCore.js");
   assert.ok(speciesDamageReview(await history.getHistoryEntries(),"vex",meta("vex")).corrected);
+});
+
+test("MG5e · nessun danno se cambia il conteggio dopo la scelta",async()=>{
+  const {overchannelOffer,planOverchannel}=await import("../src/wizardOverchannel.js");
+  const pool="mago-saturazione-magica-usi",spell={id:"fireball",level:3},session={phase:"cast",slotLevel:3};
+  const caster=token(CASTER,90,90,{attitude:"pc",initiativeCard:{characterBuild:[{classId:"mago",subclassId:"mago-scuola-di-invocazione",level:14}]},
+    classFeatureState:{resources:{[pool]:{current:1}}}});
+  const costs=planOverchannel(caster,spell,session,overchannelOffer(caster,spell,session),15,"stale");
+  caster.metadata[META_KEY].classFeatureState.resources[pool].current=2;
+  await resetScene([caster,token("other",90,90)]);
+  await cast("fireball",3,{other:"passed"},{amount:48,costs,status:"failed"});
+  assert.equal(meta("other").hp,90);
+  assert.equal(meta(CASTER).hp,90);
+  assert.equal(meta(CASTER).classFeatureState.resources[pool].current,2);
+});
+
+for (const self of [false,true]) test("MG5e · danni ai bersagli e al Mago, un solo Annulla, lanciatore nell’area "+self,async()=>{
+  const {overchannelOffer,planOverchannel}=await import("../src/wizardOverchannel.js");
+  const pool="mago-saturazione-magica-usi";
+  const caster=token(CASTER,90,90,{attitude:"pc",initiativeCard:{characterBuild:[{classId:"mago",subclassId:"mago-scuola-di-invocazione",level:14}],
+    damageDefenses:{immunities:["necrotic"],resistances:["fire"]}},classFeatureState:{resources:{[pool]:{current:1}}}});
+  await resetScene([caster,token("other",90,90)]);
+  const spell={id:"fireball",level:3},session={phase:"cast",slotLevel:3};
+  const costs=planOverchannel(caster,spell,session,overchannelOffer(caster,spell,session),15,"again");
+  await cast("fireball",3,{other:"passed",...(self?{[CASTER]:"failed"}:{})},{amount:48,costs});
+  assert.equal(meta("other").hp,66);
+  assert.equal(meta(CASTER).hp,self?51:75);
+  assert.equal(meta(CASTER).classFeatureState.resources[pool].current,2);
+  await undoLast();
+  assert.equal(meta("other").hp,90);
+  assert.equal(meta(CASTER).hp,90);
+  assert.equal(meta(CASTER).classFeatureState.resources[pool].current,1);
+});
+
+test("MG5b · Trucchetto Potente come in Attacchi, 11 danni e nessuno svantaggio sul successo",async()=>{
+  const caster=token(CASTER,30,30,{initiativeCard:{characterBuild:[{classId:"mago",subclassId:"mago-scuola-di-invocazione",level:6}]}});
+  await resetScene([caster,token("other",30,30)]);
+  await cast("xanathar-morsa-del-gelo",null,{other:"passed"},{amount:11});
+  assert.equal(meta("other").hp,25);
+  assert.deepEqual(pills("other"),[]);
+  await undoLast();
+  assert.equal(meta("other").hp,30);
+});
+
+test("MG5b · il successo protetto non consuma l’Interdizione, il successo ordinario prende metà prima delle difese",async()=>{
+  const caster=token(CASTER,30,30,{initiativeCard:{characterBuild:[{classId:"mago",subclassId:"mago-scuola-di-invocazione",level:6}]}});
+  await resetScene([caster,projector(3),token("other",30,30,{initiativeCard:{damageDefenses:{resistances:["thunder"]}}}),token("third",30,30)]);
+  await cast("xanathar-rombo-di-tuono",0,{dars:"passed",other:"passed",third:"failed"},{amount:11,sculptedIds:["dars"]});
+  assert.equal(meta("dars").hp,40);
+  assert.equal(leftWard(),3);
+  assert.equal(meta("other").hp,28);
+  assert.equal(meta("third").hp,19);
+  await undoLast();
+  assert.equal(meta("other").hp,30);
+});
+
+test("MG5a · Palla di Fuoco protegge solo la creatura scelta, lascia intatta l’Interdizione e si annulla",async()=>{
+  const mage=token(CASTER,30,30,{initiativeCard:{characterBuild:[{classId:"mago",subclassId:"mago-scuola-di-invocazione",level:5}]}});
+  await resetScene([mage,projector(4),token("other",30,30),token("third",30,30)]);
+  const {command}=await cast("fireball",3,{dars:"passed",other:"passed",third:"failed"},{amount:15,sculptedIds:["dars"]});
+  assert.equal(command.outcomes.byTarget.dars,"passed");
+  assert.equal(command.hp.outcomeFactors.dars,"zero");
+  assert.equal(meta("dars").hp,40);
+  assert.equal(leftWard(),4);
+  assert.equal(meta("other").hp,23);
+  assert.equal(meta("third").hp,15);
+  await undoLast();
+  assert.equal(meta("other").hp,30);
+  assert.equal(meta("third").hp,30);
+  assert.equal(leftWard(),4);
+});
+
+test("MG5a · al lancio la perdita del privilegio impedisce l’intera operazione",async()=>{
+  await resetScene([token(CASTER,30,30),token("dars",30,30),token("third",30,30)]);
+  const {result}=await cast("fireball",3,{dars:"passed",third:"failed"},{amount:15,sculptedIds:["dars"],status:"rejected"});
+  assert.match(JSON.stringify(result),/Plasmare Incantesimi/);
+  assert.equal(meta("third").hp,30);
+  assert.equal((await history.getHistoryEntries()).length,0);
 });
 
 const wardKey="mago-interdizione-arcana-pf";

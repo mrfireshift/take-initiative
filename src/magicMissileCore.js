@@ -74,6 +74,21 @@ export function magicMissileDartAllocation({ targetIds = [], targetContexts = {}
   return { total, assigned, missing, byTarget, damagesByTarget, autoIds, invalidIds, valid: !error, error };
 }
 
+// Derive the spell panel's preview and command from the same raw boxes. Never replace
+// the draft, so a change of slot, targets or choice can redistribute untouched darts.
+export function withMaximumDarts(session) {
+  const {targetIds,slotLevel}=session;
+  const targetContext={...session.targetContext};
+  const allocation=magicMissileDartAllocation({targetIds,slotLevel,targetContexts:targetContext});
+  if (allocation.invalidIds.length) return session;
+  for (const [id,values] of Object.entries(allocation.damagesByTarget)) {
+    // Preserve a higher total already including a bonus chosen at the table.
+    const darts=magicMissileDartsValue(values.map(value=>Math.max(5,value ?? 0)));
+    targetContext[id]={...targetContext[id],darts};
+  }
+  return {...session,targetContext};
+}
+
 export function magicMissileAllocationText(allocation) {
   const missing = Number(allocation?.missing) || 0;
   return `Dardi assegnati ${allocation?.assigned ?? 0}/${allocation?.total ?? BASE_DARTS}`

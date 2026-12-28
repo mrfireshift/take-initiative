@@ -95,8 +95,8 @@ export const PC_ATTACK_RIDERS = Object.freeze([
     spellIds: Object.freeze(["eldritch-blast"]), spellReason: "Solo per la Deflagrazione occulta." }),
   ...["conoscenza", "luce", "tomba", "pace"].map((domain) => Object.freeze({ id: `chierico-dominio-della-${domain}-incantesimi-potenti`,
     label: "Incantesimi Potenti (trucchetti da chierico)", potentCleric:true, dice: Object.freeze({ ability: "wis", minimum: 0 }), type: "weapon", limit: null, spellOnly: true })),
-  Object.freeze({ id: "mago-scuola-di-invocazione-invocazione-potente", label: "Invocazione Potente (incantesimi di invocazione)",
-    dice: Object.freeze({ ability: "int", minimum: 0 }), type: "weapon", limit: null, spellOnly: true }),
+  Object.freeze({ id: "mago-scuola-di-invocazione-invocazione-potente", label: "Invocazione Potente",
+    dice: Object.freeze({ ability: "int", minimum: 1 }), type: "weapon", limit: null, spellOnly: true }),
   Object.freeze({ id: "stregone-discendenza-draconica-affinita-elementale", label: "Affinità Elementale (tipo della discendenza)",
     dice: Object.freeze({ ability: "cha", minimum: 0 }), type: "weapon", limit: null, spellOnly: true }),
   // Species traits (speciesTraitCore.js), no use spent. Surprise Attack (bugbear): 2d6 of the attack's type on a hit with

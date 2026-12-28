@@ -103,6 +103,8 @@ import {
   spellPanelDamageTypes,
 } from "./spellDamageDefenseCore.js";
 
+import { activeDamageMaximum } from "./wizardActiveDamage.js";
+
 const META_KEY = `${ID}/meta`;
 const params = new URLSearchParams(globalThis.location?.search || "");
 const popoverIdFromPayload = (payload) => String(payload?.popoverId || "").trim()
@@ -1521,7 +1523,6 @@ function renderSave() {
     row.appendChild(outcomeGroup);
     targetWrap.appendChild(row);
   }
-  $("damage").value = $("damage").dataset.value || "";
   $("place").textContent = child && childPlacements.length >= childCount
     ? `Riposiziona ${childCount > 1 ? "ultima " : ""}${childLabel.toLocaleLowerCase("it-IT")}`
     : child
@@ -1721,6 +1722,13 @@ async function renderSingleHeal() {
   requestCompactPopoverResize();
 }
 
+// Preserve the GM's physical total, including optional bonuses, even on a new render.
+function proposeActiveDamage(field,outcome) {
+  if (payload?.castContext?.overchannel!==true || field.dataset.value!==undefined) return;
+  const card=sceneItems.find(item=>item.id===payload.casterId)?.metadata?.[META_KEY]?.initiativeCard;
+  field.value=activeDamageMaximum(payload,outcome,card) ?? "";
+}
+
 let activeRollState=null,empoweredChoice="",seekingChoice=null;
 function renderActiveRolls(parent,rows=[],area=null,prepared=null) {
   const instance=prepared || payload;
@@ -1730,7 +1738,7 @@ function renderActiveRolls(parent,rows=[],area=null,prepared=null) {
       rows.indexOf(hits[seekingChoice.index])!==seekingChoice.position)) seekingChoice=null;
   const saves=area?.outcomes || (selectedSaveTarget ? {[selectedSaveTarget]:saveOutcome} : {});
   const damage=prepared ? !!selectedAttackTarget && !!preparedPhasePlan(prepared)?.resolution?.mechanics?.damageBonus?.dice :
-    activeDamageRoll(payload,saves,hits,area?.directHit);
+    payload.castContext?.overchannel!==true && activeDamageRoll(payload,saves,hits,area?.directHit);
   const power=damage ? activeRollOffers(caster,activeRollState,instance,EMPOWERED) : [];
   const selectedPower=power.find(o=>o.value===empoweredChoice);
   if (!selectedPower) empoweredChoice="";
@@ -1864,6 +1872,7 @@ async function renderSingleSave() {
   $("saveTargetHint").textContent = singleSaveHintText;
   $("saveTargetHint").hidden = automaticRequiredTarget || !singleSaveHintText;
   const damageRequired = !!payload?.action?.damage;
+  proposeActiveDamage($("saveDamage"),saveOutcome);
   renderActiveRolls($("singleSaveDamageField").parentElement);
   const damageReady = !damageRequired || String($("saveDamage")?.value || "").trim() !== "";
   const canResolve = sceneLifecycle.isReady() && !busy && !!selectedSaveTarget
@@ -1958,6 +1967,7 @@ async function renderStorm() {
   const baseReady = sceneLifecycle.isReady() && !busy
     && !!selectedAttackTarget
     && (!requiresZoneRoot || rootReady);
+  if (isConsoleFlowAttack()) proposeActiveDamage($("attackDamage"),attackOutcome);
   const damageValue = String($("attackDamage")?.value || "").trim();
   for (const button of document.querySelectorAll("[data-attack-outcome]")) {
     const outcome = button.dataset.attackOutcome;
@@ -2888,6 +2898,8 @@ function render() {
     });
     const areaDamageRequired = !!payload?.action?.damage
       && (!payload?.action?.damageRequiredWithTargetsOnly || areaTargets.length > 0);
+    $("damage").value = $("damage").dataset.value || "";
+    if (!child) proposeActiveDamage($("damage"));
     const damageInputMissing = (!child && !!payload?.action?.damage && !$("damage").value.trim());
     const depthValid = !child?.depth || childPlacements.every((entry) => {
       if (entry.depthRoll === undefined || entry.depthRoll === "") return true;
@@ -3575,7 +3587,7 @@ if (!payload) {
     render();
   });
   $("attackDamage").addEventListener("input", (event) => {
-    if (isPreparedResolution()) event.target.dataset.value = event.target.value;
+    if (isPreparedResolution() || payload?.castContext?.overchannel) event.target.dataset.value = event.target.value;
     render();
   });
   $("preparedChoice")?.addEventListener("change", (event) => {
@@ -3583,7 +3595,10 @@ if (!payload) {
     render();
   });
   $("zoneShorteningFrom")?.addEventListener("change", render);
-  $("saveDamage").addEventListener("input", render);
+  $("saveDamage").addEventListener("input", (event) => {
+    if (payload?.castContext?.overchannel) event.target.dataset.value = event.target.value;
+    render();
+  });
   $("saveTarget").addEventListener("change", (event) => {
     selectedSaveTarget = event.target.value;
     saveOutcome = manualSaveAtTable()

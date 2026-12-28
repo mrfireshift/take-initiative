@@ -22,6 +22,12 @@ export function sharedHpIntent(entry, eventId = "shared-hp-preview") {
 }
 
 export function sharedHpIntents(entry, eventId = "shared-hp-preview") {
+  if (entry.overchannel) {
+    const {overchannel,...base}=entry;
+    const requested=base.change.requested-overchannel;
+    const spell=requested>0 ? sharedHpIntents({...base,change:{...base.change,requested}},eventId) : [];
+    return [...spell,{mode:"damage",amount:overchannel,eventId:eventId+":overchannel"}];
+  }
   if (entry.unicorn || entry.chalice) {
     const {unicorn,chalice,...base}=entry;
     const extra=unicorn||chalice;

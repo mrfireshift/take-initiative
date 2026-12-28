@@ -258,11 +258,12 @@ function animateObjectsCommand(positions) {
   });
 }
 
-function arcaneHandCommand() {
+function arcaneHandCommand(castContext={}) {
   const contract = buildSpellUnifiedPanelContract({ spellId: "arcane-hand", phase: "cast" });
   return buildSpellAreaResolutionCommand({
     contract,
     spellId: "arcane-hand",
+    castContext,
     phase: "cast",
     source: { kind: "cast", sceneEpoch: currentSceneEpoch() },
     casterId: "caster-board-token",
@@ -414,6 +415,20 @@ test("R2/T2/T3/T7 — Animate Objects multi-token conserva tutte le identità in
     (await sdkStub.scene.items.getItems()).some((item) => item.metadata?.[BOARD_TOKEN_KEY]),
     false,
   );
+});
+
+test("MG5o · la scelta al lancio della Mano Arcana accompagna il pugno successivo",async()=>{
+  resetScene();
+  await cast(arcaneHandCommand({overchannel:true}));
+  const [actor]=await sdkStub.scene.items.getItems(["caster-board-token"]);
+  const group=actor.metadata[META_KEY][SPELLS_KEY][0];
+  assert.equal(group.castContext.overchannel,true);
+  const {getSpellResolutionAction,buildSpellActiveResolutionPayload}=await import("../src/spellActiveResolutionCore.js");
+  const action=getSpellResolutionAction("arcane-hand","arcane-hand-clenched");
+  const payload=buildSpellActiveResolutionPayload({spell:{id:"arcane-hand"},action,group,
+    sceneEpoch:currentSceneEpoch(),zoneItemId:(await boardTokens())[0].id});
+  const {activeDamageMaximum}=await import("../src/wizardActiveDamage.js");
+  assert.equal(activeDamageMaximum(payload,"critical"),64);
 });
 
 test("T10 — Mano Arcana usa la stessa primitive board-token e l'Undo ripristina il parent", async () => {

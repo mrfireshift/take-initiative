@@ -57,7 +57,10 @@ import {
 import { shareOffer, resolveShare } from "./rangerShare.js";
 import { psionicCost } from "./sorcererPsionic.js";
 import { shadowCost } from "./sorcererShadow.js";
+import { transpositionRecharge } from "./wizardConjuration.js";
 import { resolveWard } from "./wizardWard.js";
+import { overchannelZoneMaximum } from "./zoneTriggerNoticeCore.js";
+import { currentReadiedCast, hasActiveSpellDamage, overchannelOffer, planOverchannel } from "./wizardOverchannel.js";
 import { resolveDivination } from "./wizardDivination.js";
 import { planSpellCastCost, spellSlotChoices } from "./spellSlotSpendCore.js";
 import { DREAM_WALKER, STAR_MAP, THOUSAND_FORMS } from "./druidOptions.js";
@@ -85,6 +88,7 @@ import { ORDER_LAW } from "./clericOptions.js";
 import { chainCastRule } from "./chainLightningTargetingCore.js";
 import { TWINNED, attackWithSaveRows, twinContract, twinAttackSession } from "./metamagicTwinned.js";
 import { extendedTargetRange } from "./metamagicRange.js";
+import { sculptLimit } from "./wizardSculpt.js";
 import { castSaveAvailable, reconcileSavePicks, PHYSICAL_SAVE } from "./metamagicSaves.js";
 import { BOMBARDMENT_NOTE } from "./sorcererOptions.js";
 import { surgeRolls, surgeDamageDefaults } from "./wildMagicCast.js";
@@ -103,7 +107,7 @@ import { planReactionFeatureSpend, useReactionFeature } from "./reactionFeatureR
 import { reactionTriggerEntry } from "./reactionTriggerCatalog.js";
 import { isDamageRollReaction } from "./damageReactionCore.js";
 import { spellPanelDamageTypes } from "./spellDamageDefenseCore.js";
-import { MAGIC_MISSILE_SPELL_ID } from "./magicMissileCore.js";
+import { MAGIC_MISSILE_SPELL_ID, parseMagicMissileDarts, withMaximumDarts } from "./magicMissileCore.js";
 import { LIFE_TRANSFERENCE_SPELL_ID } from "./spellHpRelationCore.js";
 import { characterTotalLevel } from "./transformationFormsCore.js";
 import { transformationSpellFieldContext } from "./transformationSpellsCore.js";
@@ -572,11 +576,8 @@ export function bootSpellUnifiedPanel(
     const spell = getSpellDefinition(state.contract?.spell?.id);
     const [caster] = await OBR.scene.items.getItems([state.session.casterId]).catch(() => []);
     if (!sceneLifecycle.isCurrent(operation)) return null;
-    const spells = caster?.metadata?.[`${ID}/meta`]?.[`${ID}/spells`];
-    const held = (Array.isArray(spells) ? spells : []).some((entry) => (
-      String(entry?.instanceId || "").trim() === holdId && entry?.castContext?.readied === true
-    ));
-    if (!held) {
+    const held = currentReadiedCast(caster,spell,state.session);
+    if (!held || (held.overchannel===true)!==!!heldBoost) {
       patchSession({ feedback: { state: "error", message: "L'incantesimo preparato non c'è più: è svanito o è già stato rilasciato." } },
         { clearFeedback: false });
       return null;
@@ -645,7 +646,17 @@ export function bootSpellUnifiedPanel(
   let distantPlacementId="", distantStepDestination=null;
   let spellComponents = null;
   const savePicks = new Map();
+  const sculptPicks=new Map();
+  let sculptOwner="";
+  const protectionLimit=()=>usesPersistentCastAdapter() ? sculptLimit(
+    state.casters.find(c=>c.id===state.session?.casterId),getSpellDefinition(state.contract?.spell?.id),
+    state.session,state.contract?.presentation) : 0;
+  const withProtection=session=>sculptPicks.size ? {...session,sculptedIds:[...sculptPicks.keys()]} : session;
   let surgeDefaults = {};
+  let overchannel=null;
+  let heldBoost=null;
+  const withDartDamage=session=>session.phase!=="prepare" && (overchannel || heldBoost)?.id===MAGIC_MISSILE_SPELL_ID
+    ? withMaximumDarts(session) : session;
   let saveOwner = "";
   const saveOwnerKey = () => JSON.stringify([state.session?.casterId,state.contract?.spell?.id,state.session?.variant]);
   const metamagicTargets = () => {
@@ -996,19 +1007,37 @@ export function bootSpellUnifiedPanel(
     const ends = monkCastEnds(caster, hostile);
     const surge = surgeRolls(caster,state.contract,state.session);
     if (surge) ends.push(surge.operation);
+    if (overchannel) {
+      try {
+        const choice=overchannel;
+        const session={...state.session,slotLevel:cost.slotLevel ?? state.session.slotLevel};
+        const current=overchannelOffer(caster,spell,session);
+        if (speciesCast || surge?.max || !current || current.uses!==choice.uses || current.level!==choice.level)
+          throw new Error("Saturazione Magica è cambiata. Verifica il lancio.");
+        const roll=choice.dice ? await askCast(operation,{title:"Saturazione Magica",action:"Applica",
+          field:{integer:true,min:choice.dice,max:choice.dice*12,label:"Danni necrotici · "+choice.dice+"d12"}}) : 0;
+        if (roll==null || !sceneLifecycle.isCurrent(operation) || overchannel!==choice) return null;
+        ends.push(...planOverchannel(caster,spell,session,choice,roll,operation.operationId));
+      } catch (error) {
+        if (sceneLifecycle.isCurrent(operation)) patchSession({feedback:{state:"error",message:error.message}},{clearFeedback:false});
+        return null;
+      }
+    }
     const featDC = speciesCast ? null : featCastDC(caster, spell?.id);
     return {
       authority:speciesCast ? null : authorityCast(caster,sceneMetadata?.[ID+"/state"],state.session,cost),
-      extraOperations: [cost.operation, cost.slotOperation, cost.recovery, ward.operation, cost.counterOperation, elderCast?.lawCost, elderCast?.pointCost, elderCast?.rollCost, targetOperation, ...ends, ...reaction.operations].filter(Boolean),
+      extraOperations: [cost.operation, cost.slotOperation, cost.recovery, ward.operation, transpositionRecharge(caster,spell), cost.counterOperation, elderCast?.lawCost, elderCast?.pointCost, elderCast?.rollCost, targetOperation, ...ends, ...reaction.operations].filter(Boolean),
       ...(companionId?{companionId}:{}),
       // Reuse the guarded cast-time patch transported to all three executors.
       elderCast:elderCast || bardCastPatch(caster,sceneMetadata?.[ID+"/state"],spell,{
         phase:state.session.phase,actionId:quickActionId,innate:!!speciesCast,
         readied:state.session.castContext?.readied,ritual:state.session.castContext?.ritual || (state.slotSource==="none" && spell?.level>0),
       }),
-      spellCost: [cost.spent,elderCast?.spent,elderChoice && "azione bonus"].filter(Boolean).join(" · "),
+      spellCost: [cost.spent,elderCast?.spent,elderChoice && "azione bonus",overchannel && "Saturazione Magica"].filter(Boolean).join(" · "),
       slotLevel: cost.slotLevel,
-      ...(cost.castContext?{castContext:cost.castContext}:{}),
+      ...(overchannel && state.session.castContext?.readied
+        ? {castContext:{...cost.castContext,overchannel:true}}
+        : cost.castContext ? {castContext:cost.castContext} : {}),
       ...(Number.isInteger(speciesCast?.dc) ? { spellSaveDC: speciesCast.dc } : featDC !== null ? { spellSaveDC: featDC } : {}),
     };
   };
@@ -1048,10 +1077,15 @@ export function bootSpellUnifiedPanel(
         castContext: { ...(state.session.castContext || {}), slotLevel: slotSpend.slotLevel },
       }
       : state.session;
+    session=withDartDamage(withProtection(session));
     if(slotSpend?.elderCast?.twinned && (state.contract?.presentation?.outcomes?.mode==="attack" ||
       attackWithSaveRows(state.contract?.spell?.id)))
       session=twinAttackSession(session,twinRolls,state.contract.spell.id);
     session=withTransmutation(session,slotSpend?.elderCast?.transmutedType);
+    // The action on a later turn belongs to this cast, including a released hold.
+    const boost=overchannel || heldBoost;
+    if (boost && hasActiveSpellDamage(boost.id))
+      session={...session,castContext:{...session.castContext,overchannel:true}};
     // Area commands take their cast context from the session, including placement.
     if (slotSpend?.castContext?.shadowDarkness)
       session={...session,castContext:{...session.castContext,shadowDarkness:slotSpend.castContext.shadowDarkness}};
@@ -1138,6 +1172,11 @@ export function bootSpellUnifiedPanel(
     if (destroyed) return null;
     const assumedSaveOutcome = state.contract?.spell?.id === state.assumedSaveSpellId ? state.assumedSaveOutcome : "";
     state.session = withAssumedSaveOutcomes(state.session, state.contract, assumedSaveOutcome);
+    const limit=protectionLimit();
+    if (sculptPicks.size) {
+      if (sculptOwner!==saveOwnerKey()) sculptPicks.clear();
+      state.session=reconcileSavePicks(state.session,{limit},sculptPicks);
+    }
     if (savePicks.size) {
       if (saveOwner !== saveOwnerKey()) savePicks.clear();
       state.session = reconcileSavePicks(state.session, selectedMetamagic(), savePicks);
@@ -1148,16 +1187,30 @@ export function bootSpellUnifiedPanel(
       if (!["failed","passed"].includes(state.session.outcomes?.[id])) twinRolls.delete(id);
       else if (!twinRolls.has(id)) twinRolls.set(id,{outcome:"hit"});
     }
-    const surge = surgeRolls(state.casters.find(c=>c.id===state.session?.casterId),state.contract,state.session);
-    if (surge?.max || Object.keys(surgeDefaults).length) {
-      const proposed=surgeDamageDefaults(surge,paired ? {...state.session,twinAttacks:true} : state.session,surgeDefaults);
+    const actor=state.casters.find(c=>c.id===state.session?.casterId);
+    const surge = surgeRolls(actor,state.contract,state.session);
+    const held=currentReadiedCast(actor,state.contract?.spell,state.session);
+    heldBoost=held?.overchannel===true ? {max:true,id:state.contract.spell.id,level:held.slotLevel} : null;
+    const eligible=slotSpendApplies() && !surge?.max && !paired && !empowered &&
+      overchannelOffer(actor,state.contract?.spell,state.session);
+    const overOffer=eligible && !speciesCastFor(actor,eligible.id) ? eligible : null;
+    if (overchannel) {
+      if (!overOffer || overchannel.casterId!==overOffer.casterId || overchannel.id!==overOffer.id ||
+          overchannel.uses!==overOffer.uses || overchannel.uncertain!==overOffer.uncertain) overchannel=null;
+      else if (overchannel.level!==overOffer.level) overchannel=overOffer;
+    }
+    const zoneMaximum=overchannelZoneMaximum(actor,state.contract?.spell?.id,state.session.triggerRuntime);
+    if (surge?.max || overchannel || heldBoost || zoneMaximum!==null || Object.keys(surgeDefaults).length) {
+      const proposed=surgeDamageDefaults(overchannel || heldBoost || surge,paired ? {...state.session,twinAttacks:true} : state.session,surgeDefaults);
+      if (zoneMaximum!==null && proposed.hpValues.damage==null)
+        proposed.defaults.damage=proposed.hpValues.damage=zoneMaximum;
       surgeDefaults=proposed.defaults;
       state.session={...state.session,hpValues:proposed.hpValues};
     }
     const displaySession=paired ? twinAttackSession(state.session,twinRolls,state.contract.spell.id) : state.session;
     const model = buildUnifiedPanelViewModel({
       contract: contractWithCasterRange(),
-      session: sessionWithDamageReactions(withTransmutation(displaySession,selectedMetamagic()?.transmutedType)),
+      session: sessionWithDamageReactions(withTransmutation(withDartDamage(withProtection(displaySession)),selectedMetamagic()?.transmutedType)),
       assumedSaveOutcome,
       catalogEntries: state.catalogEntries,
       catalogState: {
@@ -1192,14 +1245,23 @@ export function bootSpellUnifiedPanel(
       }
       if (state.session.targetIds.length!==2) model.workflow={...model.workflow,disabled:true};
     }
+    if (limit && model.targets?.outcomes?.visible) {
+      for (const target of model.targets.candidates) {
+        if (!target.selected || target.eligible===false || target.key===state.session.casterId ||
+            target.outcome?.value==="immune" || target.saveMetamagic || savePicks.has(target.key)) continue;
+        const picked=sculptPicks.has(target.key);
+        if (picked || sculptPicks.size<limit) target.sculpt={picked};
+      }
+    }
     if ([CAREFUL,HEIGHTENED].includes(option?.id) && model.targets?.outcomes?.visible) {
       for (const target of model.targets.candidates) {
         if (!target.selected || target.eligible === false || target.outcome?.value === "immune") continue;
+        if (sculptPicks.has(target.key)) continue;
         const picked = savePicks.has(target.key);
         if (picked || savePicks.size < option.limit) {
           target.saveMetamagic = option.id === HEIGHTENED
             ? {picked, physical:true, label:picked ? "Svantaggio" : "Intensifica"}
-            : {picked, label:picked ? "Protetto" : "Proteggi"};
+            : {picked, label:picked ? "Protetto" : target.sculpt ? "Preciso" : "Proteggi"};
         }
       }
     }
@@ -1212,7 +1274,21 @@ export function bootSpellUnifiedPanel(
       seekingMiss(row,state.session,attackMode,saveAttack)) : [];
     if (seeking && (!state.session.targetIds.includes(seeking.key) || !attack ||
       (attackMode==="attack-and-save" && seeking.key!==state.session.primaryTargetId))) seeking=null;
-    const canEmpower=!surge?.max && castHasDamageRoll(spellId,displaySession,model);
+    const damageRoll=!surge?.max && castHasDamageRoll(spellId,displaySession,model);
+    const canEmpower=damageRoll && !overchannel && !heldBoost && zoneMaximum===null;
+    const darts=model.targets?.context?.magicMissile;
+    if (overOffer && (state.session.castContext?.readied || hasActiveSpellDamage(spellId))) {
+      model.effects.overchannel={...overOffer,picked:!!overchannel};
+    } else if (overOffer && darts?.targets.length && model.targets.context.visible) {
+      darts.overchannel={...overOffer,picked:!!overchannel};
+      if (overchannel) for (const target of darts.targets) {
+        const manual=parseMagicMissileDarts(state.session.targetContext?.[target.key]?.darts);
+        target.manualValues=manual?.length ? manual : target.values.map(()=>null);
+      }
+    } else if (overOffer && model.effects?.visible && model.effects.fields.some(f=>["damage","primaryDamage"].includes(f.id)) &&
+        (damageRoll || overchannel)) {
+      model.effects.overchannel={...overOffer,picked:!!overchannel};
+    }
     if (!canEmpower) empowered=null;
     if ((seeking || missRows.length || canEmpower) && !elderChoice) {
       const caster=state.casters.find(item=>item.id===state.session.casterId);
@@ -2760,7 +2836,8 @@ export function bootSpellUnifiedPanel(
       const success = result.status === SPELL_UNIFIED_AREA_STATUS.APPLIED
         || result.status === SPELL_UNIFIED_AREA_STATUS.NOOP;
       if (success) {
-        sharedBond=null; elderChoice=""; metamagicChoice=""; seeking=null; empowered=null;
+        state.session=reconcileSavePicks(state.session,null,sculptPicks);
+        sharedBond=null; elderChoice=""; metamagicChoice=""; seeking=null; empowered=null; overchannel=null;
         if (usesPrimarySecondarySelection()) provider.clearTargetingReference?.();
         const hasUndo = result.undoAvailable === true && !!result.historyEntryId;
         state.session = updateSpellPanelSession(state.session, {
@@ -4413,7 +4490,7 @@ export function bootSpellUnifiedPanel(
     if (!sceneLifecycle.isCurrent(operation)) return;
     state.committing = false;
     if (result.status === SPELL_UNIFIED_LIFECYCLE_STATUS.COMMITTED) {
-      sharedBond=null; elderChoice=""; metamagicChoice=""; seeking=null; empowered=null;
+      sharedBond=null; elderChoice=""; metamagicChoice=""; seeking=null; empowered=null; overchannel=null;
       const hasUndo = result.undoAvailable === true && !!result.historyEntryId;
       state.session = updateSpellPanelSession(state.session, {
         commitState: {
@@ -4568,6 +4645,7 @@ export function bootSpellUnifiedPanel(
       }
       if (state.contract?.spell?.id==="tasha-evoca-folletto" && state.session.castContext?.feyMinute) setFeyMinute(false);
       state.session = reconcileSavePicks(state.session, null, savePicks);
+      state.session = reconcileSavePicks(state.session, null, sculptPicks);
       const isArea = usesPersistentCastAdapter();
       ++targetingSelectionSequence;
       provider.clearTargetingReference?.();
@@ -4714,6 +4792,7 @@ export function bootSpellUnifiedPanel(
       render();
     },
     onVariantChange: async (variant) => {
+      state.session = reconcileSavePicks(state.session, null, sculptPicks);
       state.session = reconcileSavePicks(state.session, null, savePicks);
       const nextContract = buildContract(state.contract.spell.id, {
         phase: state.session.phase,
@@ -4865,6 +4944,14 @@ export function bootSpellUnifiedPanel(
       const revision=state.revision;
       return ()=>!destroyed && !state.committing && sceneAvailable() && revision===state.revision;
     },
+    onOverchannel: () => {
+      const offer=state.model?.effects?.overchannel || state.model?.targets?.context?.magicMissile?.overchannel;
+      if (!offer || state.committing || commitPreparing) return;
+      overchannel=overchannel ? null : offer;
+      castDamageReactions=[];
+      state.revision+=1;
+      render();
+    },
     onEmpowered: value => {
       if (state.committing || commitPreparing || elderChoice) return;
       const offer=state.model?.effects?.empowered?.find(o=>o.value===value);
@@ -4882,7 +4969,25 @@ export function bootSpellUnifiedPanel(
       state.revision+=1;
       render();
     },
+    onSculpt: key => {
+      if (state.committing || commitPreparing || !state.session.targetIds.includes(key) || savePicks.has(key)) return;
+      if (!state.model?.targets?.candidates?.find(t=>t.key===key)?.sculpt) return;
+      const outcomes={...state.session.outcomes};
+      if (sculptPicks.has(key)) {
+        const previous=sculptPicks.get(key);
+        if (previous===undefined) delete outcomes[key];
+        else outcomes[key]=previous;
+        sculptPicks.delete(key);
+      } else {
+        if (sculptPicks.size>=protectionLimit() || outcomes[key]==="immune" || key===state.session.casterId) return;
+        sculptOwner=saveOwnerKey();
+        sculptPicks.set(key,outcomes[key]);
+        outcomes[key]="passed";
+      }
+      patchSession({outcomes,targetContext:pruneInactiveTargetContext(state.contract,state.session.targetContext,outcomes)});
+    },
     onSaveMetamagic: key => {
+      if (sculptPicks.has(key)) return;
       if (state.committing || commitPreparing || !state.session.targetIds.includes(key)) return;
       const option = selectedMetamagic();
       if (usingTwinSaves() && twinRolls.has(key)) {
@@ -4906,7 +5011,7 @@ export function bootSpellUnifiedPanel(
       patchSession({outcomes, targetContext:pruneInactiveTargetContext(state.contract,state.session.targetContext,outcomes)});
     },
     onOutcomeChange: async (key, value) => {
-      if (savePicks.has(key) && savePicks.get(key) !== PHYSICAL_SAVE) return;
+      if (sculptPicks.has(key) || (savePicks.has(key) && savePicks.get(key) !== PHYSICAL_SAVE)) return;
       if (value === "immune") savePicks.delete(key);
       const candidate = state.model?.targets?.candidates?.find((entry) => entry.key === key);
       if (!candidate || candidate.eligible === false
@@ -4956,7 +5061,7 @@ export function bootSpellUnifiedPanel(
       }
       if (value === "immune" && selectedMetamagic()?.id === HEIGHTENED) savePicks.clear();
       const nextOutcomes = Object.fromEntries(selectedIds.map((key) =>
-        [key, savePicks.has(key) && savePicks.get(key) !== PHYSICAL_SAVE ? "passed" : value]));
+        [key, sculptPicks.has(key) || (savePicks.has(key) && savePicks.get(key) !== PHYSICAL_SAVE) ? "passed" : value]));
       patchSession({
         outcomes: nextOutcomes,
         targetContext: pruneInactiveTargetContext(

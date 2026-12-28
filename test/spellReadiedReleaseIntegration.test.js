@@ -32,7 +32,7 @@ const currentItems = (ids) => {
 const sdkStub = {
   onReady: () => {},
   player: { getRole: async () => "GM" },
-  room: { id: "readied-release-room", getMetadata: async () => ({}) },
+  room: { id: "readied-release-room", getMetadata: async () => ({}), setMetadata: async () => {} },
   scene: {
     isReady: async () => sceneState.ready,
     onReadyChange: () => () => {},
@@ -162,21 +162,126 @@ const meta = (id) => sceneState.items.find((item) => item.id === id).metadata[ME
 const pills = (id) => (meta(id).conditions?.instances || []).filter((entry) => entry.active !== false).map((entry) => entry.condition).sort();
 
 // The hold, as the panel's «Prepara» sends it (lot T6b): the lifecycle request of the hold's session, executed for real.
-async function hold(spellId, slotLevel) {
+test("MG5m · l'azione preparata trattiene la magia, bersagli, tiri ed effetti aspettano il rilascio",async()=>{
+  const {buildUnifiedPanelViewModel}=await import("../src/spellUnifiedPanelViewCore.js");
+  for (const spellId of ["magic-missile","fireball","scorching-ray","blight","ray-of-frost","hold-person","web","bless","dispel-magic"]) {
+    const contract=buildSpellUnifiedPanelContract({spellId,phase:"prepare"});
+    const session=createSpellPanelSession({contract,phase:"prepare",casterId:"maga",targetIds:["goblin"],
+      castContext:{slotLevel:contract.spell.level}});
+    const model=buildUnifiedPanelViewModel({contract,session,casters:[{id:"maga",name:"Maga"}]});
+    assert.equal(model.workflow.primaryAction.id,"prepare",spellId);
+    assert.equal(model.workflow.primaryAction.disabled,false,spellId);
+    assert.equal(model.targets.visible,false,spellId);
+    assert.equal(model.targets.context.magicMissile,undefined,spellId);
+    assert.equal(session.castContext.readied,true,spellId);
+    assert.deepEqual(session.targetIds,[],spellId);
+    const released=buildSpellUnifiedPanelContract({spellId,phase:"cast"});
+    if (spellId==="magic-missile") assert.equal(released.presentation.inputs.targetContext.required,true);
+    if (spellId==="ray-of-frost") assert.equal(released.presentation.inputs.outcomes.required,true);
+  }
+});
+test("MG5m · Dardo Incantato si prepara senza preassegnare i dardi",async()=>{
+  sceneState.items=[token("maga",40),token("goblin",20)];
+  const id=await hold("magic-missile",1);
+  assert.ok(id);
+  assert.deepEqual(pills("maga"),["Azione preparata"]);
+  assert.equal(meta("goblin").hp,20);
+  assert.deepEqual(pills("goblin"),[]);
+});
+
+test("MG5o · la preparazione non colloca la pedina, il rilascio richiede il posizionamento",async()=>{
+  const {getSpellUnifiedLifecycleEligibility}=await import("../src/spellUnifiedLifecycleAdapter.js");
+  for(const spellId of ["arcane-hand","faithful-hound","xanathar-stretta-della-terra-di-maximilian"]) {
+    const held=buildSpellUnifiedPanelContract({spellId,phase:"prepare"});
+    assert.equal(getSpellUnifiedLifecycleEligibility(held).eligible,true,spellId);
+    assert.equal(held.execution.hasTokens,false,spellId);
+    assert.equal(held.presentation.inputs.placement.required,false,spellId);
+    const cast=buildSpellUnifiedPanelContract({spellId,phase:"cast"});
+    assert.equal(cast.execution.hasTokens,true,spellId);
+    assert.equal(cast.presentation.inputs.placement.required,true,spellId);
+    await resetScene([token("maga",60),token("goblin",40)]);
+    const id=await hold(spellId,cast.spell.level,{castContext:{overchannel:true}});
+    assert.equal(sceneState.items.length,2);
+    assert.equal(meta("maga")[SPELLS_KEY].find(s=>s.instanceId===id).castContext.overchannel,true,spellId);
+  }
+});
+
+test("MG5n · il contraccolpo si paga alla preparazione e Annulla sul rilascio ripristina la scelta",async()=>{
+  const {overchannelOffer,planOverchannel,currentReadiedCast}=await import("../src/wizardOverchannel.js");
+  const {surgeDamageDefaults}=await import("../src/wildMagicCast.js");
+  const pool="mago-saturazione-magica-usi";
+  const initiativeCard={characterBuild:[{classId:"mago",subclassId:"mago-scuola-di-invocazione",level:14}]};
+  await resetScene([token("maga",60,{attitude:"pc",initiativeCard,classFeatureState:{resources:{[pool]:{current:1}}}}),token("goblin",80,{attitude:"enemy"})]);
+  const actor=()=>sceneState.items.find(t=>t.id==="maga");
+  const spell=getSpellDefinition("fireball");
+  const prepare={phase:"prepare",castContext:{readied:true,phase:"prepare"},slotLevel:3};
+  const choice=overchannelOffer(actor(),spell,prepare);
+  const extraOperations=planOverchannel(actor(),spell,prepare,choice,15,"held-fireball");
+  const warnings=[];
+  const cancel=sdkStub.broadcast.onMessage("com.thebigpicture.initiative/concentration-warning",({data})=>warnings.push(...data.warnings));
+  let holdId;
+  try {holdId=await hold("fireball",3,{castContext:{overchannel:true},extraOperations});}
+  finally {cancel();}
+  assert.deepEqual(warnings.map(w=>[w.notice.resolution.target.id,w.damage,w.dc]),[["maga",15,10]]);
+  assert.equal(warnings[0].notice.resolution.outcomes.failed.actions[0].reference,holdId);
+  const spent=()=>[meta("maga").hp,meta("maga").classFeatureState.resources[pool].current];
+  const session={phase:"cast",slotLevel:3,readiedRelease:{instanceId:holdId}};
+  const current=()=>currentReadiedCast(actor(),spell,session);
+  assert.equal(current()?.overchannel,true);
+  assert.deepEqual(spent(),[45,2]);
+  const damage=surgeDamageDefaults({id:spell.id,max:current().overchannel},session).hpValues.damage;
+  assert.equal(damage,48);
+  await release(holdId,{damage});
+  assert.equal(meta("goblin").hp,32);
+  assert.equal(current(),null);
+  assert.deepEqual(spent(),[45,2]);
+  const undo=async()=>{
+    const entry=(await history.getHistoryEntries()).at(-1);
+    const result=await history.undoHistoryThrough(entry.id,{sceneEpoch:currentSceneEpoch()});
+    assert.equal(normalizeHistoryUndoResult(result).outcome,HISTORY_UNDO_OUTCOME.COMMITTED);
+    await converge();
+  };
+  await undo();
+  assert.equal(current()?.overchannel,true);
+  assert.deepEqual(spent(),[45,2]);
+  assert.equal(meta("goblin").hp,80);
+  await undo();
+  assert.equal(current(),null);
+  assert.deepEqual(spent(),[60,1]);
+});
+
+test("MG5n · a 0 PF per il contraccolpo svanisce anche la nuova preparazione",async()=>{
+  const {overchannelOffer,planOverchannel}=await import("../src/wizardOverchannel.js");
+  const pool="mago-saturazione-magica-usi";
+  const initiativeCard={characterBuild:[{classId:"mago",subclassId:"mago-scuola-di-invocazione",level:14}]};
+  await resetScene([token("maga",12,{attitude:"pc",initiativeCard,classFeatureState:{resources:{[pool]:{current:1}}}}),token("goblin",40)]);
+  const spell=getSpellDefinition("fireball");
+  const prepare={phase:"prepare",castContext:{readied:true,phase:"prepare"},slotLevel:3};
+  const choice=overchannelOffer(sceneState.items[0],spell,prepare);
+  const extraOperations=planOverchannel(sceneState.items[0],spell,prepare,choice,12,"fallen-fireball");
+  await hold("fireball",3,{castContext:{overchannel:true},extraOperations,vanished:true});
+  assert.equal(meta("maga").hp,0);
+  assert.equal(meta("maga").classFeatureState.resources[pool].current,2);
+  assert.deepEqual(Object.keys(meta("maga")[CONCENTRATION_KEY] || {}),[]);
+  assert.equal(pills("maga").includes("Azione preparata"),false);
+});
+
+async function hold(spellId, slotLevel, {castContext={},extraOperations=[],vanished=false}={}) {
   const contract = buildSpellUnifiedPanelContract({ spellId, phase: "prepare", castContext: { slotLevel } });
   const session = createSpellPanelSession({ contract, phase: "prepare", casterId: "maga", castContext: { slotLevel } });
-  const request = buildSpellUnifiedLifecycleRequest({ contract, session, spell: getSpellDefinition(spellId) });
-  const result = await executeSpellApplication({ ...request, sceneEpoch: currentSceneEpoch(), isCurrent: () => true });
+  const request = buildSpellUnifiedLifecycleRequest({ contract, session, spell: getSpellDefinition(spellId), castContext });
+  const result = await executeSpellApplication({ ...request, extraOperations, sceneEpoch: currentSceneEpoch(), isCurrent: () => true });
   assert.ok(result, "the hold is written");
   await converge();
-  const record = meta("maga")[SPELLS_KEY].find((entry) => entry.castContext?.readied === true);
+  const record = meta("maga")[SPELLS_KEY]?.find((entry) => entry.castContext?.readied === true);
+  if (vanished) return assert.equal(record,undefined);
   assert.ok(record, JSON.stringify(meta("maga")[SPELLS_KEY]));
   return record.instanceId;
 }
 
 // The release, as the panel sends it: the route of the ⚡ or of the card's menu, the session it opens, the area command,
 // and what prepareReadiedRelease adds (the reaction, the hold's concentration broken by its instance).
-async function release(holdId, { status = "applied", rolls = null } = {}) {
+async function release(holdId, { status = "applied", rolls = null, damage = 24 } = {}) {
   const route = routeSpellUnifiedPanelOpenRequest({ spellId: "fireball", casterId: "maga", phase: "resolve", parentInstanceId: holdId, slotLevel: 3 });
   const session = createSpellPanelSession({ contract: route.contract, ...route.session });
   assert.deepEqual([session.phase, session.activeConcentration, session.readiedRelease], ["cast", null, { instanceId: holdId }]);
@@ -187,7 +292,7 @@ async function release(holdId, { status = "applied", rolls = null } = {}) {
     preview: { type: "circle", start: { x: 0, y: 0 }, end: { x: 150, y: 0 }, gridOrigin: { x: 0, y: 0 }, dpi: 150, targetIds, targetLocked: true } };
   const command = buildSpellAreaResolutionCommand({
     contract: route.contract, spellId: "fireball", phase: session.phase, casterId: "maga", slotLevel: 3, targetIds,
-    outcomes: { goblin: "failed" }, hpAmount: 24, validateSpatial: false, castContext: session.castContext,
+    outcomes: { goblin: "failed" }, hpAmount: damage, validateSpatial: false, castContext: session.castContext,
     placement, targetLocked: true, candidateTargetIds: targetIds, readiedRelease: session.readiedRelease,
   });
   assert.equal(command.valid, true, JSON.stringify(command.errors));

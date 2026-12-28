@@ -27,7 +27,7 @@ Verificare anche i lotti già integrati. Confrontare scheda e console Attacchi, 
 | Chierico | [CH0–CH10](Completamento-Chierico.md) conclusi. Dodici domini, 82 voci e 240 profili verificati. Variante privata del Santuario verificata a parte. |
 | Druido | [DR0–DR10](Completamento-Druido.md) conclusi. Sette circoli, 59 voci e 140 profili verificati. |
 | Stregone | [ST0–ST10](Completamento-Stregone.md) conclusi. Sette origini, 61 voci e 140 profili verificati. |
-| Mago | [MG0–MG4c](Completamento-Mago.md) verificati. Verificare le risoluzioni speciali e gli effetti successivi. Proseguire con Invocazione ed Evocazione. |
+| Mago | [MG0–MG5q](Completamento-Mago.md) verificati. Le zone propongono il massimo modificabile per il singolo effetto. Proseguire con Ammaliamento e Illusione. Riesaminare le risoluzioni speciali in MG10. |
 
 Le righe indicano da dove partire. Per ciascuna classe estendere il controllo a tutti i suoi privilegi e sottoclassi.
 
@@ -43,10 +43,15 @@ Le sigle dei passaggi identificano le prove mirate e i confronti visivi. Nelle l
 - Magia Selvaggia · ST5a–ST5d, ST5e–ST5n.
 - Origini di Xanathar · ST6a–ST6e, ST7a–ST7d2, ST7d3–ST7f, ST8a–ST8d.
 - Origini di Tasha e verifica · ST9a–ST9d, ST9e–ST9g, ST9h–ST9h2, ST9i, ST9j, ST10.
-- Mago · MG0, MG1, MG2a–MG2c, MG3a–MG3b, MG4a–MG4c.
+- Mago · MG0, MG1, MG2a–MG2c, MG3a–MG3b, MG4a–MG4c, MG5a–MG5q.
 
 ## Dubbi da risolvere insieme a fine revisione
 
+- **Mago, MG5o · Durata di Saturazione Magica.** Il [testo del 2014](https://dnd5e.wikidot.com/wizard:evocation) collega la scelta al lancio. Le [due interpretazioni discusse](https://rpg.stackexchange.com/questions/65849/if-i-overchannel-bigbys-hand-does-it-do-maximum-damage-every-time-it-deals-dam) limitano il beneficio al primo turno oppure lo mantengono finché dura l’incantesimo. Raccomando la seconda lettura, adottata per le azioni successive. Nei turni seguenti il DM può sostituire il valore proposto con il tiro fisico, senza nuovi comandi né spese.
+
+- **Mago, MG5k · Visibilità e quota di Trasposizione Benevola.** La regola specifica la visibilità dello spazio libero e indica separatamente lo scambio. Si può richiedere la vista anche per lo scambio o applicare il criterio esplicito solo allo spazio libero. Raccomando la seconda lettura. Il DM verifica al tavolo gli ostacoli che la mappa non rappresenta. Lo scambio riguarda le posizioni sul piano della mappa. Per differenze di quota o di piano è preferibile la gestione al tavolo, senza aggiungere altri campi alla scheda.
+
+- **Mago, MG5e · Saturazione Magica e dadi fisici.** Se il DM ha già digitato il totale, il plugin non sa se comprende bonus o modificatori del tavolo. Si può sovrascrivere il valore o conservare il tiro dichiarato. Raccomando di proporre il massimo soltanto sul campo vuoto, come per Magia Selvaggia. Il DM verifica gli importi già inseriti senza dover confermare un’ulteriore finestra.
 - **Mago, MG4b19 · Interdizione Proiettata e area.** Se la stessa area danneggia il Mago e il bersaglio della sua reazione, la priorità può cambiare chi perde PF. Si può applicare prima l’assorbimento personale, dare precedenza alla reazione scelta oppure chiedere l’ordine al tavolo. Raccomando la precedenza alla protezione scelta, adottata nel calcolo. Il Mago usa il residuo senza un’altra domanda. La posizione dei bersagli nell’elenco non cambia l’esito.
 
 - **Mago e Paladino, MG4b12 · Aura del Guardiano.** Il danno trasferito non ammette riduzioni. L’Interdizione è separata dai PF del Mago. Su un Paladino Abiuratore si può considerarla un altro destinatario del danno oppure applicare direttamente ai PF l’intero importo ricevuto. Raccomando la seconda lettura, adottata in continuità con P7g. Il protetto usa la propria riserva prima del trasferimento, il Paladino conserva la sua e riceve tutta l’eccedenza. Non occorre una scelta aggiuntiva in console.

@@ -809,7 +809,8 @@ function buildResolutionControls(line: HTMLElement, row: any) {
   const tempHpBonus = manualTempHp ? reminderTemporaryHpBonus(row.resolution) : { bonus: 0, faces: 0, dice: "" };
   const removableConditions = reminderRemovableConditions(row.resolution);
   // The amount already known (Heroism: the caster's modifier; Regenerate: 1), entered for the GM, who can still change it.
-  const suggestedAmount = (manualHeal || row.resolution?.mode === "manual-damage")
+  const maximized = row.resolution?.activation?.resolutionData?.overchannel === true;
+  const suggestedAmount = (manualHeal || row.resolution?.mode === "manual-damage" || maximized)
     ? row.resolution?.activation?.resolutionData?.suggestedAmount : undefined;
   if (Number.isInteger(suggestedAmount) && !draft.outcome && draft.damageRoll === "") draft.damageRoll = String(suggestedAmount);
   const manualDamage = row.resolution?.mode === "manual-damage";
@@ -880,7 +881,7 @@ function buildResolutionControls(line: HTMLElement, row: any) {
     }
     controls.appendChild(damageLabel);
     const casterId=row.resolution?.source?.id || row.resolution?.activation?.casterId;
-    if (casterId && !manualHeal && reminderCastingId(row.resolution)) {
+    if (casterId && !manualHeal && !maximized && reminderCastingId(row.resolution)) {
       const holderIds=[...new Set<string>([casterId,row.resolution?.target?.id].filter(Boolean))];
       void Promise.all([OBR.scene.items.getItems(holderIds),OBR.scene.getMetadata()]).then(async ([items,scene])=>{
         if (!controls.isConnected || resolvingActivations.has(activationId)) return;

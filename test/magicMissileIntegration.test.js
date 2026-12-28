@@ -289,6 +289,16 @@ const wardedMage=(current,extra={})=>token("mage",18,20,{
 });
 const balance=()=>meta("mage").classFeatureState.resources[wardId].current;
 
+test("MG5g · quattro dardi massimizzati, due bersagli, Interdizione e Scudo",async()=>{
+  const {withMaximumDarts}=await import("../src/magicMissileCore.js");
+  await resetScene([token(CASTER,30,30),wardedMage(5),token("protected",10,10,shield)]);
+  const {targetContext}=withMaximumDarts({targetIds:["mage","protected"],targetContext:{mage:{darts:"- - -"}},slotLevel:2});
+  await castDarts({mage:targetContext.mage.darts,protected:targetContext.protected.darts},{slotLevel:2});
+  assert.deepEqual([meta("mage").hp,balance(),meta("protected").hp],[14,0,10]);
+  await undoLast();
+  assert.deepEqual([meta("mage").hp,balance(),meta("protected").hp],[18,5,10]);
+});
+
 test("MG4b5 · Interdizione, resistenza e concentrazione si risolvono dardo per dardo",async()=>{
   await resetScene([token(CASTER,30,30),wardedMage(5,{
     [CONCENTRATION_KEY]:{Benedizione:{instanceId:"bless-1",name:"Benedizione",targets:[]}},

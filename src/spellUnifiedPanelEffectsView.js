@@ -554,11 +554,13 @@ export function renderReviewFooter(documentRef, model, callbacks = {}) {
     ? model.effects.fields
     : [];
   const empowered = model.effects?.empowered || [];
+  const boost=model.effects?.overchannel;
+  const hasEffectInputs=effectFields.length || empowered.length || boost;
   const footer = createNode(documentRef, "footer", {
-    className: `unified-review-footer${effectFields.length || empowered.length ? " has-effect-inputs" : ""}`,
+    className: `unified-review-footer${hasEffectInputs ? " has-effect-inputs" : ""}`,
     attributes: { "aria-label": "Riepilogo e azioni" },
   });
-  if (effectFields.length || empowered.length) {
+  if (hasEffectInputs) {
     const effectInputs = createNode(documentRef, "div", {
       className: "unified-review-effect-inputs",
       attributes: { "aria-label": "Valori effetto" },
@@ -588,6 +590,21 @@ export function renderReviewFooter(documentRef, model, callbacks = {}) {
         invalid: field.invalid,
         className: "unified-review-effect-input",
       }));
+    }
+    if (boost) {
+      const title="Saturazione Magica"+(boost.uncertain?" · se da Mago":"");
+      const warning=boost.dice ? boost.dice+"d12 necrotici su di te" : "";
+      const note=[boost.uncertain?"Se da Mago":"",warning].filter(Boolean).join(" · ");
+      const label=title+(warning?" · "+warning:"");
+      const button=createButton(documentRef,{label:"Massimizza",pressed:boost.picked,
+        className:"unified-filter-button",ariaLabel:label,attributes:{"data-overchannel":"",title:label}});
+      button.addEventListener("click",()=>callbacks.onOverchannel?.());
+      const group=createNode(documentRef,"span",{className:"unified-review-effect-input"});
+      group.style.marginTop="4px";
+      group.style.maxWidth="220px";
+      group.append(button);
+      if (note) group.append(createNode(documentRef,"small",{text:note,attributes:{"aria-hidden":"true"}}));
+      effectInputs.append(group);
     }
     for (const option of empowered) {
       const dice = option.limit===1 ? "1 dado" : option.limit+" dadi";

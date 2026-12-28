@@ -29,6 +29,7 @@ import {
 import { getSpellAttackResolution } from "./spellAttackResolutionCore.js";
 import { GRAVE_VULNERABILITY, mergeDamageDefenses, SPELL_DAMAGE_RESISTANCE, evasionFactor, RESISTANCE_VULNERABILITY, withResistanceBypass } from "./damageDefensesCore.js";
 import { PREY_NOTE } from "./rangerSlayerDefense.js";
+import { evokerFactor } from "./wizardSculpt.js";
 import { SPELL_SAVE_NOTE } from "./wizardOptions.js";
 import { explorerHint, greaterSaveHint } from "./rangerRevised.js";
 import { natureWardSource } from "./druidOptions.js";
@@ -475,12 +476,13 @@ function hpPreviewFor(
   spellId = "",
   damageInputVisible = true,
   life = null,
+  potent=false,
 ) {
   if (session?.twinAttacks) {
     const previews=candidates.filter(c=>c.selected).map(c=>{
       const row=session.twinAttacks[c.key];
       return hpPreviewFor(presentation,{...session,twinAttacks:null,attackOutcome:row?.outcome,
-        hpValues:{damage:row?.outcome==="miss"?0:row?.damage}},[c],outcomeMode,spellId,true,life);
+        hpValues:{damage:row?.outcome==="miss"?0:row?.damage}},[c],outcomeMode,spellId,true,life,potent);
     });
     return {visible:true,mode:QUICK_HP_MODES.DAMAGE,label:"Anteprima danno",
       valid:previews.length===2 && previews.every(p=>p.valid),targets:previews.flatMap(p=>p.targets)};
@@ -610,7 +612,8 @@ function hpPreviewFor(
             ? spellSaveDamageFactor(spellId, outcome) || QUICK_HP_FACTORS.HALF
             : QUICK_HP_FACTORS.FULL;
       const evasion = evasionSave && candidate.evasion === true && (outcome === "passed" || outcome === "failed");
-      const factor = evasion ? evasionFactor(outcomeFactor) : outcomeFactor;
+      const protectedFactor=evokerFactor(outcomeFactor,outcome,potent && !isHealing,session?.sculptedIds,candidate.key);
+      const factor = evasion ? evasionFactor(protectedFactor) : protectedFactor;
       const noDamage = !isHealing && factor === "zero";
       // Two types in one damage: each part after the save and its own defense, then the sum (spellDamagePartsAfterDefense).
       const parts = partsWritten && !immune && !attackMiss && !noDamage
@@ -690,6 +693,7 @@ function hpPreviewFor(
             ? "Mancato"
           : immune
             ? "Immune"
+            : session?.sculptedIds?.includes(candidate.key) ? "Plasmare Incantesimi"
             : evasion
               ? noDamage ? "Elusione: nessun danno" : "Elusione: metà"
             : noDamage
@@ -962,7 +966,7 @@ function targetContextFields(presentation, session, selectedTargets = [], spellI
   ));
   const dependentOutcomeFields = fields.filter((field) => field?.dependentOutcome);
   // Magic Missile: the darts still to assign.
-  const darts = spellId === MAGIC_MISSILE_SPELL_ID
+  const darts = spellId === MAGIC_MISSILE_SPELL_ID && !session.castContext?.readied
     ? magicMissileDartAllocation({
       targetIds: (Array.isArray(selectedTargets) ? selectedTargets : []).map((target) => asText(target?.key)),
       targetContexts: session?.targetContext || {},
@@ -970,7 +974,7 @@ function targetContextFields(presentation, session, selectedTargets = [], spellI
     })
     : null;
   // Mass Heal: each target's share of the 700, an empty box with what the plugin gives it.
-  const massHeal = spellId === MASS_HEAL_SPELL_ID ? massHealPanelAllocation(session, selectedTargets) : null;
+  const massHeal = spellId === MASS_HEAL_SPELL_ID && !session.castContext?.readied ? massHealPanelAllocation(session, selectedTargets) : null;
   return {
     visible: presentation?.inputs?.targetContext?.visible === true && visibleFields.length > 0,
     label: dispel ? "Prove"+(caster?.improvedAbjuration ? " · competenza +"+caster.improvedAbjuration : "")
@@ -1469,6 +1473,14 @@ export function buildUnifiedPanelViewModel({
     const roll=affinity && damageRoll(affinity.type);
     if (roll) roll.label+=" (+"+affinity.bonus+" CAR)";
   }
+  const boost=casterCandidate?.empoweredEvocation;
+  if (boost && !workflow.activeAction && !session?.triggerRuntime && phase.plan?.phase!=="prepare") {
+    const roll=effectFields.find(f=>["damage","primaryDamage","secondDamage"].includes(f.id) && /\d+d\d+/i.test(f.label));
+    if (roll) {
+      const amount=boost.bonus ? "+"+boost.bonus+" INT" : "INT, min. +1";
+      roll.label+=" ("+amount+(boost.uncertain ? " se da Mago" : "")+")";
+    }
+  }
   if (casterCandidate?.bombardment && phase.plan?.phase!=="prepare") {
     const roll=effectFields.find(f=>["damage","secondDamage","primaryDamage"].includes(f.id) && /\d+d\d+/i.test(f.label));
     if (roll) roll.hint=[roll.hint,BOMBARDMENT_NOTE].filter(Boolean).join(" ");
@@ -1486,6 +1498,7 @@ export function buildUnifiedPanelViewModel({
     contract?.spell?.id,
     damageInputVisible,
     life,
+    casterCandidate?.potentCantrip===true && contract?.spell?.level===0 && ["save","attack-and-save"].includes(outcomeMode),
   );
   if (grave?.mixed && (!Number.isInteger(graveTotal) || graveTotal<0)) hpPreview.valid=false;
   previewLifeCast(hpPreview,allCandidates,session?.casterId,life,graveTotal);

@@ -827,6 +827,29 @@ test("CH7g · Fulgore ricontrolla la posizione prima della spesa e non duplica i
   assert.equal(meta("aria").classFeatureState.resources["chierico-incanalare-divinita-usi"].current,1);
 });
 
+test("MG5d · conferma di Rombo di Tuono, controllo sul Mago corrente e annullamento",async()=>{
+  const card=meta("aria").initiativeCard;
+  Object.assign(card,{characterBuild:[{classId:"mago",level:6,subclassId:"mago-scuola-di-invocazione"}],
+    quickActions:[{id:"cantrip",label:"Trucchetto",kind:"attack",source:{kind:"cantrip"}}]});
+  sceneItems.push({id:"imp",name:"Imp",type:"IMAGE",layer:"CHARACTER",position:{x:60,y:120},
+    metadata:{[META_KEY]:{hp:10,hpMax:10,inInitiative:true}}});
+  const pool="mago-interdizione-arcana-pf";
+  Object.assign(meta("imp"),{initiativeCard:{characterBuild:[{classId:"mago",subclassId:"mago-scuola-di-abiurazione",level:8}],abilityModifiers:{int:4}},
+    classFeatureState:{resources:{[pool]:{current:3,maximum:20}}}});
+  const p=await runtime.getPcAttackPresentation("aria","cantrip");
+  const req={sourceId:"aria",actionId:"cantrip",spellId:"xanathar-rombo-di-tuono",expectedAction:p.action,
+    sceneIdentity:p.sceneIdentity,members:[{targetId:"ghoul",outcome:"passed"},{targetId:"imp",outcome:"passed",sculpted:true}],
+    componentAmounts:{c1:11},expectedDefenses:{ghoul:[],imp:[]},attackInstanceId:"thunder"};
+  card.characterBuild[0].subclassId="mago-scuola-di-divinazione";
+  await assert.rejects(runtime.executePcAttackArea(req),/Plasmare/);
+  card.characterBuild[0].subclassId="mago-scuola-di-invocazione";
+  await runtime.executePcAttackArea(req);
+  assert.deepEqual([meta("ghoul").hp,meta("imp").hp],[25,10]);
+  assert.equal(meta("imp").classFeatureState.resources[pool].current,3);
+  await history.undoHistoryThrough((await attackEntry()).id,{sceneEpoch:currentSceneEpoch()});
+  assert.deepEqual([meta("ghoul").hp,meta("imp").hp],[30,10]);
+});
+
 test("an area cantrip: the creatures near the caster proposed from the map; one History entry for all of them; one Undo", async () => {
   const { buildCombatLogPresentation } = await import("../src/combatLogPresentationCore.js");
   Object.assign(meta("aria").initiativeCard, { characterBuild: [{ classId: "mago", level: 5 }], spellSaveDC: 14,
@@ -1050,6 +1073,40 @@ async function holdSpell(spellId, slotLevel) {
   return `hold:${spellId}`;
 }
 const pillsOf = (id) => (meta(id).conditions?.instances || []).filter((instance) => instance.active !== false).map((instance) => instance.condition).sort();
+
+const transpositionPool="mago-scuola-di-evocazione-trasposizione-benevola-usi";
+function conjurerWithSpell(id) {
+  wizardWithSpells({classFeatureState:{resources:{[transpositionPool]:{current:0}}}});
+  Object.assign(meta("aria").initiativeCard,{characterBuild:[{classId:"mago",level:10,subclassId:"mago-scuola-di-evocazione"}],spellbook:{spellIds:[id]}});
+}
+test("MG5j · Colpo del Vento d’Acciaio ricarica al lancio anche se manca, Annulla restituisce la spesa",async()=>{
+  const id="xanathar-colpo-del-vento-dacciaio";
+  conjurerWithSpell(id);
+  await castSpell(id,{attackInstanceId:"steel-1",outcome:"miss",componentAmounts:{},spellCast:{castId:"steel",slotLevel:5}});
+  assert.equal(slots()[transpositionPool].current,1);
+  assert.equal(slots()["spell-slot-5"].current,1);
+  await history.undoHistoryThrough((await history.getHistoryEntries()).at(-1).id,{sceneEpoch:currentSceneEpoch()});
+  assert.equal(slots()[transpositionPool].current,0);
+  assert.equal(slots()["spell-slot-5"]?.current ?? 2,2);
+});
+test("MG5j · un rilascio dopo aver speso la Trasposizione non la restituisce",async()=>{
+  const id="xanathar-colpo-del-vento-dacciaio";
+  conjurerWithSpell(id);
+  await holdSpell(id,5);
+  const result=await castSpell(id,{attackInstanceId:"release-steel",outcome:"miss",componentAmounts:{},
+    useReaction:true,spellCast:{castId:"release",slotLevel:5}});
+  assert.equal(result.readiedRelease.spellId,id);
+  assert.equal(slots()[transpositionPool].current,0);
+});
+test("MG5j · la ricarica di Ragnatela precede il rilascio, Annulla rimuove anche la ricarica",async()=>{
+  conjurerWithSpell("web");
+  const presentation=await runtime.getPcAttackPresentation("aria","");
+  await runtime.executePcReadiedSpell({sourceId:"aria",spellId:"web",slotLevel:2,
+    attackInstanceId:"hold-web",sceneIdentity:presentation.sceneIdentity});
+  assert.equal(slots()[transpositionPool].current,1);
+  await history.undoHistoryThrough((await history.getHistoryEntries()).at(-1).id,{sceneEpoch:currentSceneEpoch()});
+  assert.equal(slots()[transpositionPool].current,0);
+});
 
 test("a readied Scorching Ray released off turn: no slot, the hold ends with the first ray and the reaction; the next rays go on; one Undo each", async () => {
   meta("aria").initiativeCard = { characterBuild: [{ classId: "mago", level: 5 }], spellbook: { spellIds: ["scorching-ray"] } };
@@ -1593,4 +1650,123 @@ test("P6h · Anima di Vendetta ricontrolla marchio, portata e reazione, poi Annu
   await history.undoHistoryThrough((await history.getHistoryEntries()).at(-1).id,{sceneEpoch:currentSceneEpoch()});
   assert.equal(reactionsOf("aria").length,0);
   assert.equal(meta("ghoul").hp,30);
+});
+
+function evoker14() {
+  wizardWithSpells();
+  Object.assign(meta("aria").initiativeCard,{characterBuild:[{classId:"mago",level:14,subclassId:"mago-scuola-di-invocazione"}],abilityModifiers:{int:4}});
+  meta("ghoul").hp=meta("ghoul").hpMax=90;
+}
+const saturatedRay=(n,outcome,uses=null,roll=null,castId="rays")=>castSpell("scorching-ray",{
+  attackInstanceId:"saturate-"+n,outcome,componentAmounts:outcome==="miss"?{}:{c1:2},
+  spellCast:{castId,slotLevel:2,...(uses===null?{}:{overchannel:{id:"scorching-ray",casterId:"aria",level:2,uses,uncertain:false,roll}})}});
+const usedSaturation=()=>slots()["mago-saturazione-magica-usi"]?.current;
+
+test("MG5l · Raggio Rovente preparato, spesa al lancio e massimi anche sui raggi dopo la reazione",async()=>{
+  evoker14();
+  const id="scorching-ray", sourceId="aria", slotLevel=2;
+  const overchannel={id,level:slotLevel,casterId:sourceId,uses:0,uncertain:false};
+  const prep={sourceId,spellId:id,slotLevel,attackInstanceId:"hold-max",overchannel};
+  const hold=await runtime.executePcReadiedSpell(prep);
+  assert.equal(usedSaturation(),1);
+  assert.equal(slots()["spell-slot-2"].current,2);
+  assert.equal(meta("ghoul").hp,90);
+  assert.equal(meta("aria")[SPELLS].find(s=>s.instanceId===hold.hold.instanceId).castContext.overchannel,true);
+  assert.equal((await runtime.executePcReadiedSpell(prep)).duplicate,true);
+  await assert.rejects(runtime.executePcReadiedSpell({...prep,overchannel:null}),/decisioni/);
+  sceneMetadata["com.thebigpicture.initiative/state"]={round:2,order:["aria","ghoul"],current:1};
+  const ray=(n,outcome)=>castSpell(id,{attackInstanceId:"released-"+n,useReaction:true,outcome,
+    spellCast:{castId:"release",slotLevel:2},componentAmounts:{c1:3}});
+  const first=await ray(1,"hit");
+  assert.ok(first.readiedRelease);
+  assert.equal(meta("ghoul").hp,78);
+  await ray(2,"critical");
+  assert.equal(meta("ghoul").hp,54);
+  assert.equal(slots()["spell-slot-2"].current,2);
+  assert.equal(usedSaturation(),1);
+  await history.undoHistoryThrough(hold.historyEntryId,{sceneEpoch:currentSceneEpoch()});
+  assert.equal(meta("ghoul").hp,90);
+  assert.equal(usedSaturation() ?? 0,0);
+  assert.equal(slots()["spell-slot-2"]?.current ?? 3,3);
+});
+test("MG5l · contraccolpo alla preparazione anche senza rilascio, rifiuto di costo o livello superato",async()=>{
+  evoker14();
+  meta("aria").hp=meta("aria").hpMax=40;
+  meta("aria").classFeatureState={resources:{"mago-saturazione-magica-usi":{current:1}}};
+  const prep={sourceId:"aria",spellId:"scorching-ray",slotLevel:2,attackInstanceId:"ready-cost"};
+  const overchannel={id:"scorching-ray",level:2,casterId:"aria",uses:1,uncertain:false,roll:10};
+  await assert.rejects(runtime.executePcReadiedSpell({...prep,overchannel,slotLevel:6}),/Saturazione/);
+  await assert.rejects(runtime.executePcReadiedSpell({...prep,overchannel:{...overchannel,uses:0}}),/Saturazione/);
+  await assert.rejects(runtime.executePcReadiedSpell({...prep,overchannel:{...overchannel,roll:3}}),/4d12/);
+  const hold=await runtime.executePcReadiedSpell({...prep,overchannel});
+  assert.equal(meta("aria").hp,30);
+  assert.equal(posted.filter(n=>n===10).length,1);
+  assert.equal(usedSaturation(),2);
+  await history.undoHistoryThrough(hold.historyEntryId,{sceneEpoch:currentSceneEpoch()});
+  assert.equal(meta("aria").hp,40);
+  assert.equal(usedSaturation(),1);
+});
+
+test("MG5f · il primo raggio manca, i successivi restano massimi e la scelta vale solo per quel lancio",async()=>{
+  evoker14();
+  await saturatedRay(1,"miss",0);
+  assert.equal(usedSaturation(),1);
+  assert.equal(meta("ghoul").hp,90);
+  await assert.rejects(saturatedRay(2,"hit",1,9),/Saturazione/);
+  await saturatedRay(3,"critical");
+  assert.equal(meta("ghoul").hp,66);
+  await saturatedRay(4,"hit");
+  assert.equal(meta("ghoul").hp,54);
+  assert.equal(slots()["spell-slot-2"].current,2);
+  await saturatedRay(5,"hit",null,null,"later");
+  assert.equal(meta("ghoul").hp,52);
+  await assert.rejects(saturatedRay(6,"hit",1,9,"later"),/Saturazione/);
+  assert.equal(usedSaturation(),1);
+});
+
+test("MG5f · contraccolpo sul primo raggio a vuoto, PF temporanei e annullamento di slot, PF e uso",async()=>{
+  evoker14();
+  meta("aria").hp=meta("aria").hpMax=40;
+  meta("aria").tempHp=3;
+  await saturatedRay(1,"hit",0);
+  await assert.rejects(saturatedRay(2,"hit",0,null,"later"),/Saturazione/);
+  for(const roll of [3,49]) await assert.rejects(saturatedRay(3,"hit",1,roll,"later"),/4d12/);
+  assert.equal(meta("ghoul").hp,78);
+  await saturatedRay(4,"miss",1,10,"later");
+  const undoId=(await history.getHistoryEntries()).at(-1).id;
+  assert.equal(usedSaturation(),2);
+  assert.equal(slots()["spell-slot-2"].current,1);
+  assert.equal(meta("aria").hp,33);
+  assert.equal(meta("aria").tempHp || 0,0);
+  assert.equal(posted.filter(n=>n===10).length,1);
+  await saturatedRay(5,"hit",null,null,"later");
+  assert.equal(meta("ghoul").hp,66);
+  assert.equal(meta("aria").hp,33);
+  await history.undoHistoryThrough(undoId,{sceneEpoch:currentSceneEpoch()});
+  assert.equal(meta("aria").hp,40);
+  assert.equal(meta("aria").tempHp,3);
+  assert.equal(meta("ghoul").hp,78);
+  assert.equal(usedSaturation(),1);
+  assert.equal(slots()["spell-slot-2"].current,2);
+});
+
+test("MG5c · il bonus si può riservare al secondo raggio, annullare e usare una sola volta",async()=>{
+  wizardWithSpells();
+  Object.assign(meta("aria").initiativeCard,{characterBuild:[{classId:"mago",level:10,subclassId:"mago-scuola-di-invocazione"}],abilityModifiers:{int:4}});
+  const id="mago-scuola-di-invocazione-invocazione-potente";
+  const ray=(n,boost=true,castId="rays")=>castSpell("scorching-ray",{attackInstanceId:"evoke-"+n,spellCast:{castId,slotLevel:2},
+    componentAmounts:{c1:1},riders:boost?[{id,type:"fire",amount:4}]:[]});
+  await ray(1,false);
+  const hp=meta("ghoul").hp;
+  await ray(2);
+  assert.equal(meta("ghoul").hp,hp-5);
+  const undoId=(await history.getHistoryEntries()).at(-1).id;
+  await assert.rejects(ray(3),/già usata/);
+  assert.equal(meta("ghoul").hp,hp-5);
+  await history.undoHistoryThrough(undoId,{sceneEpoch:currentSceneEpoch()});
+  assert.equal(meta("ghoul").hp,hp);
+  await ray(4);
+  await ray(5,false);
+  await ray(6,true,"second");
+  assert.equal(slots()["spell-slot-2"].current,1);
 });

@@ -76,7 +76,7 @@ import {
 import { calculateQuickHPChange, QUICK_HP_MODES, quickHPTempHpPatchField } from "./quickHpCore.js";
 import { getInitiativeCard, initiativeCardBaseExhaustion } from "./initiativeCards.js";
 import { PRIMAL_BEAST } from "./rangerCompanionLink.js";
-import { PORTENT, THIRD_EYE } from "./wizardOptions.js";
+import { DURABLE_SUMMONS, PORTENT, THIRD_EYE, TRANSPOSITION } from "./wizardOptions.js";
 import { PUSH_SWARM, STEP_SWARM, TIDE, DISPERSE } from "./rangerSwarm.js";
 import { TWIST, rangerSpellDC } from "./rangerHunterDefense.js";
 import { TIRELESS } from "./rangerOptions.js";
@@ -1021,11 +1021,40 @@ async function nearSpirit(point) {
   return rows.filter(Boolean);
 }
 
+// Keep the isolated preview available to the gallery. The card spends the action and moves both tokens here.
+export async function useWizardTransposition({sourceId,position,expectedTurn,targetIds=[],ask}={}) {
+  if (targetIds.length || ![position?.x,position?.y].every(Number.isFinite)) throw new Error("Scegli una casella sulla mappa.");
+  const sceneEpoch=currentSceneEpoch(),eventId=classFeatureStateOperationId("transposition");
+  const [source]=await OBR.scene.items.getItems([sourceId]);
+  if (!source?.metadata?.[META_KEY] || !isCurrentSceneEpoch(sceneEpoch)) throw new Error("Mago non disponibile.");
+  const {occupants,blind,...travel}=await hiddenPathPlacement(source,source,position,false,expectedTurn,eventId,TRANSPOSITION);
+  const {transpositionPlan}=await import("./wizardTranspositionTravel.js");
+  const {partner,counter,moves}=await transpositionPlan(OBR,{source,point:position,occupants,blind,sceneEpoch,eventId,ask});
+  if (!isCurrentSceneEpoch(sceneEpoch)) throw new Error("Scena cambiata.");
+  const targetIdsForSwap=partner?[partner.id]:[];
+  if (partner) {
+    const expected=field=>({mode:"assert",expected:metadataFieldExpectation(partner.metadata?.[META_KEY] || {},field)});
+    travel.metadataPatches.push({id:partner.id,fields:{initiativeCard:expected("initiativeCard"),conditions:expected("conditions")}});
+  }
+  const label=(source.name || "Mago")+": Trasposizione Benevola"+(counter.blocked?" · teletrasporto fallito":"");
+  const shown=counter.blocked ? {sent:false,rangerReport:"Nemesi degli Incantatori · teletrasporto fallito."}
+    : emitMatchedClassFeatureVisual({featureId:TRANSPOSITION,casterId:sourceId,targetIds:targetIdsForSwap,
+        eventId,lifecycleId:eventId,sceneEpoch,...(partner?{facts:{element:"swap"}}:
+          {preview:{start:position,destination:position,type:"circle"}})}).catch(()=>({sent:false}));
+  const mutation=await runEffectsMutation(counter.operations,{kind:"class-feature",label,sceneEpoch,
+    targetIds:[...new Set([sourceId,...targetIdsForSwap,...counter.ids])],sideEffects:moves,...travel,
+    history:{kind:"class-feature",label,payload:{}}});
+  requireAppliedEffectsMutation(mutation);
+  if (counter.ids.length && isCurrentSceneEpoch(sceneEpoch)) await refreshConditionLabels(counter.ids);
+  return shown;
+}
+
 async function hiddenPathPlacement(source,carried,point,other,expectedTurn,eventId,moveId,expectedPoints) {
   const shadow=moveId===SHADOW_WALK,flight=moveId===TEMPEST_FLIGHT;
   const meta=source.metadata[META_KEY],profile=getInitiativeCard(source);
-  const implosion=moveId===IMPLOSION;
-  let feature=getClassFeatureDefinition(shadow || flight || implosion?moveId:HIDDEN_PATHS);
+  const implosion=moveId===IMPLOSION,transpose=moveId===TRANSPOSITION;
+  let feature=getClassFeatureDefinition(shadow || flight || implosion || transpose?moveId:HIDDEN_PATHS);
+  const action=other || implosion || transpose;
   const enabledFeatureIds=getEnabledClassFeatures(profile).map(entry=>entry.id);
   if (implosion) {
     if (!enabledFeatureIds.includes(IMPLOSION)) throw new Error("Implosione Distorcente non disponibile.");
@@ -1033,26 +1062,27 @@ async function hiddenPathPlacement(source,carried,point,other,expectedTurn,event
     if (expectedPoints!==undefined && expectedPoints!==points) throw new Error("Costo cambiato. Controlla gli usi.");
     if (points) feature={...feature,resourceCosts:[{poolId:"stregone-punti-stregoneria",amount:points}]};
   }
-  if (!feature || !enabledFeatureIds.includes(feature.id)) throw new Error(flight?"Magia Tempestosa non disponibile.":shadow?"Camminare nelle Ombre non disponibile.":"Sentieri Nascosti non disponibile.");
+  if (!feature || !enabledFeatureIds.includes(feature.id)) throw new Error(transpose?"Trasposizione Benevola non disponibile.":flight?"Magia Tempestosa non disponibile.":shadow?"Camminare nelle Ombre non disponibile.":"Sentieri Nascosti non disponibile.");
   const [turn,dpi,scale,items,{measureItems},{hasEffectiveCondition}]=await Promise.all([
     currentTurnState(),OBR.scene.grid.getDpi(),OBR.scene.grid.getScale(),OBR.scene.items.getItems(),
     import("./distance3d.js"),import("./conditionRulesCore.js")]);
   if (expectedTurn!==undefined && turn.turnKey!==expectedTurn) throw new Error("Turno cambiato. Scegli di nuovo la destinazione.");
-  if (astralState(source).blocked || (!flight && hasEffectiveCondition(conditionInstancesForMeta(meta),"Accecato")))
+  const blind=hasEffectiveCondition(conditionInstancesForMeta(meta),"Accecato");
+  if (astralState(source).blocked || (!flight && !transpose && blind))
     throw new Error(flight?"Devi poter agire.":"Devi poter vedere la destinazione e agire.");
   const range=meters=>spellAreaGridCells({value:meters,unit:"m"},scale.parsed);
-  if (!source.position || !carried.position || !classFeatureTargetWithinRange(carried,{position:point},range(flight?3:(shadow || implosion)?36:other?9:18),dpi))
-    throw new Error(flight?"Scegli uno spazio entro 3 m.":(shadow || implosion)?"Scegli uno spazio entro 36 m.":other?"Scegli uno spazio entro 9 m.":"Scegli uno spazio entro 18 m.");
+  if (!source.position || !carried.position || !classFeatureTargetWithinRange(carried,{position:point},range(flight?3:(shadow || implosion)?36:other || transpose?9:18),dpi))
+    throw new Error(flight?"Scegli uno spazio entro 3 m.":(shadow || implosion)?"Scegli uno spazio entro 36 m.":other || transpose?"Scegli uno spazio entro 9 m.":"Scegli uno spazio entro 18 m.");
   if (other && (source.id===carried.id || carried.layer!=="CHARACTER" || carried.attachedTo ||
       !carried.position || measureItems(source,carried,{dpi,multiplier:1}).spatial>range(1.5)))
     throw new Error("Seleziona un’altra creatura consenziente a contatto.");
   const destination={...carried,position:point};
-  if (items.some(i=>i.position && i.layer==="CHARACTER" && !i.attachedTo &&
-      measureItems(destination,i,{dpi,multiplier:1}).spatial<0.9))
-    throw new Error("La destinazione è occupata.");
-  const bonus=other || implosion?null:monkBonusPlan(source,turn.state,feature.id);
+  const occupants=items.filter(i=>i.position && i.layer==="CHARACTER" && !i.attachedTo &&
+    measureItems(destination,i,{dpi,multiplier:1}).spatial<0.9);
+  if (!transpose && occupants.length) throw new Error("La destinazione è occupata.");
+  const bonus=action?null:monkBonusPlan(source,turn.state,feature.id);
   if (bonus?.reason) throw new Error(bonus.reason);
-  const next=other || implosion?classActionTurn(source,turn.state,feature.id):bonus?.next;
+  const next=action?classActionTurn(source,turn.state,feature.id):bonus?.next;
   const activation=shadow || flight?null:planClassFeatureActivation({state:meta[CLASS_FEATURE_STATE_FIELD],feature,
     poolsById:CLASS_FEATURE_RESOURCE_POOL_BY_ID,characterBuild:profile.characterBuild,
     abilityModifiers:profile.abilityModifiers,sourceId:source.id,targetIds:[source.id],
@@ -1060,6 +1090,7 @@ async function hiddenPathPlacement(source,carried,point,other,expectedTurn,event
   if (activation && !activation.ok) throw classFeatureError(activation.reason || "invalid-activation",activation.poolId);
   const expected=field=>metadataFieldExpectation(meta,field);
   return {
+    ...(transpose?{occupants,blind}:{}),
     sceneMetadataPreconditions:["round","current","order"].map(field=>({key:STATE_KEY,field,value:turn.state[field]})),
     metadataPatches:[{id:source.id,fields:{
       initiativeCard:{mode:"assert",expected:expected("initiativeCard")},
@@ -3812,6 +3843,44 @@ export async function toggleSunShield(sourceId,{expectedOff}={}) {
   await refreshConditionLabels([sourceId]);
 }
 
+// The GM identifies the newly summoned creatures. Never fall back to the caster
+// when the selection is empty. The grant needs no lasting link to the token.
+export async function protectWizardSummons(sourceId) {
+  const sceneEpoch=currentSceneEpoch();
+  if (await OBR.player.getRole()!=="GM") throw new Error("Comando riservato al GM.");
+  const selection=async()=>[...new Set((await OBR.player.getSelection() || []).filter(id=>id!==sourceId))].sort();
+  const ids=await selection();
+  if (!ids.length) throw new Error("Seleziona le creature appena evocate.");
+  const items=await OBR.scene.items.getItems([sourceId,...ids]);
+  const source=items.find(item=>item.id===sourceId);
+  if (!source || !getEnabledClassFeatures(getInitiativeCard(source)).some(f=>f.id===DURABLE_SUMMONS))
+    throw new Error("Evocazioni Perduranti non disponibile.");
+  const guard=(meta,field)=>({mode:"assert",expected:metadataFieldExpectation(meta,field)});
+  const metadataPatches=[{id:sourceId,fields:{initiativeCard:guard(source.metadata[META_KEY],"initiativeCard")}}];
+  const targetIds=[];
+  for (const id of ids) {
+    const item=items.find(row=>row.id===id);
+    const meta=item?.metadata?.[META_KEY];
+    if (!meta || item.layer!=="CHARACTER" || item.attachedTo || !Number.isFinite(meta.hp) || !(meta.hpMax>0))
+      throw new Error("Seleziona creature con i PF tracciati.");
+    const change=calculateQuickHPChange({mode:QUICK_HP_MODES.TEMP,value:30,hp:meta.hp,hpMax:meta.hpMax,tempHp:meta.tempHp});
+    if (!change.changed || lockedTemporaryHpPill(meta)) continue;
+    targetIds.push(id);
+    metadataPatches.push({id,fields:{
+      hp:{mode:"set",value:change.afterHP,expected:metadataFieldExpectation(meta,"hp")},
+      hpMax:guard(meta,"hpMax"),tempHp:quickHPTempHpPatchField(meta,change.afterTempHp,metadataFieldExpectation(meta,"tempHp")),
+      tempHpSource:{mode:meta.tempHpSource?"delete":"assert",expected:metadataFieldExpectation(meta,"tempHpSource")},
+      conditions:guard(meta,"conditions"),
+    }});
+  }
+  if (!targetIds.length) throw new Error("Le creature selezionate hanno già PF temporanei sufficienti o vincolati.");
+  if (JSON.stringify(await selection())!==JSON.stringify(ids) || !isCurrentSceneEpoch(sceneEpoch))
+    throw new Error("Selezione cambiata. Verifica le creature evocate.");
+  requireAppliedEffectsMutation(await runEffectsMutation([],{sceneEpoch,kind:"class-feature",sourceId,
+    targetIds,label:"Evocazioni Perduranti",metadataPatches}));
+  await refreshConditionLabels(targetIds);
+}
+
 // Conjure Animals and similar spells have no automatic link to the tokens the GM placed.
 // Only that explicit selection becomes a summon, with one removable maximum-HP effect.
 export async function markShepherdSummons(sourceId) {
@@ -4133,7 +4202,7 @@ export async function activateClassFeature({
   const originEpoch = Number.isInteger(sceneEpoch) ? sceneEpoch : currentSceneEpoch();
   let feature = featureOverride || getClassFeatureDefinition(featureId);
   if (feature?.id===BLAZING_REVIVAL) return blazingRevival(sourceId,originEpoch);
-  if (feature?.id===HIDDEN_PATHS || feature?.id===IMPLOSION) throw new Error("Scegli la destinazione dalla scheda.");
+  if (feature?.id===HIDDEN_PATHS || feature?.id===IMPLOSION || feature?.id===TRANSPOSITION) throw new Error("Scegli la destinazione dalla scheda.");
   if (feature?.id===PRIMAL_BEAST) throw new Error("Scegli una forma nella scheda del Ranger.");
   if (!featureOverride && feature?.runtimeSupport?.adapter === "spell-thief") {
     const prepared = prepareSpellThiefFeatureActivation({

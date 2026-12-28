@@ -53,6 +53,7 @@ export function readiedSpellHold(conditions, spells = []) {
     instanceId: String(hold.instanceId).trim(),
     spellId: String(hold.spellId || "").trim(),
     name: String(hold.name || hold.spellId || "Incantesimo").trim(),
+    ...(hold.castContext?.overchannel===true ? {overchannel:true} : {}),
     ...(Number.isInteger(slotLevel) && slotLevel > 0 ? { slotLevel } : {}),
   };
 }

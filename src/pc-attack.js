@@ -58,13 +58,13 @@ import { createSceneLifecycleAdapter } from "./sceneLifecycle.js";
 import { createPcAttackRuntime, pcAttackSmiteSlotPlans, pcAttackSpellSlotPlan } from "./pcAttackExecution.js";
 import { spellSlotStatus } from "./spellSlotCore.js";
 import { quickActionRechargeState } from "./quickActionsCore.js";
-import { totemAttackNotes, pcAttackAreaOutcomes, pcAttackTargetActionImmune, pcAttackTargetConditionImmune, pcAttackTargetEvasion, pcAttackTargetSaveBonus,
+import { totemAttackNotes, pcAttackAreaSculpt, pcAttackAreaOutcomes, pcAttackTargetActionImmune, pcAttackTargetConditionImmune, pcAttackTargetEvasion, pcAttackTargetSaveBonus,
   pcAttackAllyCandidates, pcAttackFeetLabel, pcAttackGrappleEscapeAdvantage, pcAttackMonsterFailureText, pcAttackSave, pcAttackSaveLabel as hitSaveLabel } from "./pcAttackCore.js";
 import { DODGE_SAVE_NOTE, dodgeSaveAdvantage, SHIELD_MASTER_SAVE_NOTE, shieldMasterDexSave } from "./attackAdvantagePillsCore.js";
 import { PC_ATTACK_OUTCOME_LABELS, MAX_PC_ATTACK_EXTRAS, pcAttackPreview, pcAttackRiderOptions, pcAttackSelectionHint, pcAttackActivationOptions,
   pcAttackCantripDiceFor, pcAttackCantripIds, pcAttackResolvedAction, pcAttackOutcomesFor, pcAttackSaveLabel, pcAttackDamageFactor,
   pcAttackCantripPillLabels, pcAttackWeaponCantripOptions, pcAttackActionWeaponCantripIds, pcAttackQuiveringPalm,
-  pcAttackModeOptions, pcAttackAreaPreview, pcAttackAreaRowDamage, pcAttackActionPanelCantripIds, pcAttackSpellIds, pcAttackWithSpellType, pcAttackOpenSpellCast, pcAttackReadiedRelease,
+  pcAttackModeOptions, pcAttackAreaPreview, pcAttackAreaRowDamage, pcAttackActionPanelCantripIds, pcAttackSpellIds, pcAttackOverchannel, pcAttackWithSpellType, pcAttackOpenSpellCast, pcAttackReadiedRelease,
   pcAttackMonsterAreaNote, pcAttackMonsterTags, pcAttackSpellBonusTags, pcAttackWeaponBonusTags, pcAttackMagicToggleable, pcAttackMagicHint, pcAttackPactHint, pcAttackPactWeapon, shepherdWeapon, pcAttackMagicArrow, pcAttackKiWeapon, fireSnakeStrike, pcAttackDefenseText,
   pcAttackRollBonus, pcAttackSaveDC } from "./pcAttackCore.js";
 import { STRIKE } from "./psiWarrior.js";
@@ -198,14 +198,14 @@ export function defaultCantripId(action,sourceItem,pickerEntries=[]) {
 }
 // Protect unsaved decisions when leaving the attack. Changing its target keeps the draft.
 // A bare outcome click with empty amounts/extras is lightweight and does not block switching or closing (CA-D6).
-const draftLocked=draft=>!!draft.duelist || !!draft.redirected || Object.values(draft.amounts).some(value=>value!=="")
+const draftLocked=draft=>!!draft.spell?.overchannel || !!draft.duelist || !!draft.redirected || Object.values(draft.amounts).some(value=>value!=="")
   || Object.values(draft.riders).some(rider=>rider.on && !rider.auto) || Object.values(draft.activations || {}).some(activation=>activation.on) || draft.extras.length>0
   || (draft.damageReactions || []).length>0
   // An area attack's saves (Immune is the console's own, not the GM's).
-  || Object.values(draft.area?.members || {}).some(member=>member.on && member.outcome && member.outcome!=="immune");
+  || Object.values(draft.area?.members || {}).some(member=>member.on && (member.sculpted || member.outcome && member.outcome!=="immune"));
 // Structurally incompatible with the current weapon/attack kind (folded under "Non applicabili (N)").
 // Temporarily blocked relevant extras (0 uses, once per turn, missing active buff) stay visible in the main list.
-const INCOMPATIBLE_EXTRA_REASON=/^(?:Solo per gli attacchi (?:in mischia|a distanza|con arma)|Solo con (?:la Deflagrazione occulta|un tiro per colpire|un colpo critico)|Solo per i trucchetti|Serve un colpo (?:con|senz’armi)|Il Colpo Psionico richiede|Colpo Abile richiede|Servono Corpo e Braccia|Solo sui colpi della Raffica|Solo come reazione, fuori dal proprio turno|Solo nel primo round|Il primo colpo di questo combattimento è già stato registrato)/iu;
+const INCOMPATIBLE_EXTRA_REASON=/^(?:Solo per gli attacchi (?:in mischia|a distanza|con arma)|Solo con (?:la Deflagrazione occulta|un tiro per colpire|un colpo critico)|Solo per i trucchetti|Solo per le Invocazioni da Mago|Serve un colpo (?:con|senz’armi)|Il Colpo Psionico richiede|Colpo Abile richiede|Servono Corpo e Braccia|Solo sui colpi della Raffica|Solo come reazione, fuori dal proprio turno|Solo nel primo round|Il primo colpo di questo combattimento è già stato registrato)/iu;
 const isIncompatibleExtraReason=reason=>INCOMPATIBLE_EXTRA_REASON.test(String(reason || "").trim());
 // The outcomes that deal damage: a hit, a critical, a failed save (a miss and a passed save deal none).
 const hits=outcome=>outcome==="hit" || outcome==="critical" || outcome==="failed";
@@ -650,6 +650,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     if(!isSpellAction() || !currentDraft?.spellId) return null;
     const spell=currentDraft.spell;
     return {castId:spell.castId,...(Number.isInteger(spell.slotLevel)?{slotLevel:spell.slotLevel}:{}),...(spell.pact?{pact:true}:{}),
+      ...(spell.overchannel?{overchannel:spell.overchannel}:{}),
       ...(spell.damageType?{damageType:spell.damageType}:{}),...(spell.doubles?{doubles:true}:{})};
   }
   const typedAttack=()=>{
@@ -672,7 +673,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     const rows=Array.isArray(draft?.damageReactions)?draft.damageReactions:[];
     // Lot R3b-4: an area's creatures with a save outcome, each with its own lines.
     if(draft && isArea()) {
-      const damaged=new Set(areaMembers().filter(member=>["failed","passed"].includes(member.outcome)).map(member=>member.item.id));
+      const damaged=new Set(areaMembers().filter(member=>!member.sculpted && ["failed","passed"].includes(member.outcome)).map(member=>member.item.id));
       // A reduction of the roll (Cutting Words) counts for every creature of the roll.
       return rows.filter(row=>isDamageRollReaction(row)?damaged.size>0:damaged.has(row.targetId));
     }
@@ -695,7 +696,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
   const areaRiders=()=>Object.entries(draft?.riders || {}).filter(([,rider])=>rider.on)
     .map(([id,rider])=>({id,type:rider.type,amount:rider.amount,...(id===BLESSED_STRIKES?{targetId:rider.targetId}:{})}));
   const areaMembers=()=>Object.entries(draft?.area?.members || {}).filter(([,member])=>member.on)
-    .map(([id,member])=>({item:targetById(id),outcome:member.outcome})).filter(member=>member.item);
+    .map(([id,member])=>({item:targetById(id),...(member.sculpted?{outcome:"passed",sculpted:true}:{outcome:member.outcome})})).filter(member=>member.item);
   function areaPreview() {
     return pcAttackAreaPreview({action:presentation?.action,spellId:draft?.spellId,attackMode:draft?.attackMode || "",sourceItem:presentation?.item,
       members:areaMembers(),amounts:draft?.amounts,riders:areaRiders(),extras:(draft?.extras || []).map(extra=>({...extra})),
@@ -1214,8 +1215,24 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       slot.disabled=busy || !!open || !!release;
       slot.addEventListener("change",()=>{
         const choice=choices.find(entry=>(entry.pact?"pact":String(entry.level))===slot.value);
+        delete draft.spell.overchannel;
         draft.spell.slotLevel=choice?.level ?? Number(slot.value);draft.spell.pact=!!choice?.pact;renderSpell();updateDamageMeta();renderState();});
       controls.push(slot);
+      const offer=!open && !release && pcAttackOverchannel(presentation.item,draft.spellId,draft.spell.slotLevel);
+      if(!offer) delete draft.spell.overchannel;
+      else {
+        const label=node("label","","option-check"), box=node("input");
+        box.type="checkbox";box.dataset.overchannel="true";box.disabled=busy;box.checked=!!draft.spell.overchannel;
+        box.addEventListener("change",()=>{
+          if(box.checked) draft.spell.overchannel=offer;
+          else delete draft.spell.overchannel;
+          updateDamageMeta();renderState();
+        });
+        label.title="Saturazione Magica";
+        label.append(box,node("span",offer.uncertain?"Massimizza se da Mago":"Massimizza"));
+        controls.push(label);
+        if(offer.dice) controls.push(node("small",offer.dice+"d12 necrotici su di te"));
+      }
       if(open) {
         const fresh=node("button","Nuovo lancio","mini-button");fresh.type="button";fresh.disabled=busy;
         fresh.addEventListener("click",()=>{draft.spell={castId:newCastId(),slotLevel:null,pact:false,damageType:"",doubles:false,fresh:true};renderSpell();updateDamageMeta();renderState();});
@@ -1251,7 +1268,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       // A readied spell's release (lot T6d): no slot, the hold ends with this attack; its rays go on as a cast's.
       :release?`Rilascio dell'incantesimo preparato: ${special?"costo già risolto":"slot di "+slotLevel+"° già speso alla preparazione"}; questo attacco chiude la presa.${spell.count?` ${spell.count.noun || (spell.spellId==="magic-missile"?"Dardi":"Raggi")}: ${spell.count.base+spell.count.perSlot*Math.max(0,(slotLevel || spell.level)-spell.level)}.`:""}`
       :spell?.count?`${spell.count.noun || (spell.spellId==="magic-missile"?"Dardi":"Raggi")}: ${spell.count.base+spell.count.perSlot*Math.max(0,(slotLevel || spell.level)-spell.level)} ${special?"a questo livello.":"con questo slot; il primo spende lo slot."}`:"";
-    const notes=[...(progress?[progress.trim()]:[]),...(spell?.ruleNote?[spell.ruleNote]:[]),
+    const notes=[...(progress?[progress.trim()]:[]),...(open?.overchannel && !open.complete?["Saturazione Magica."]:[]),...(spell?.ruleNote?[spell.ruleNote]:[]),
       ...(pills.length?[`Al colpo: etichetta ${pills.map(label=>`«${label}»`).join(", ")}.`]:[]),
       ...(spell?.casterHealRatio?["Il caster recupera metà dei danni necrotici inflitti"+(lifeDomain(presentation.item?.metadata?.[META_KEY]?.initiativeCard)?.disciple?" più il bonus di Discepolo della Vita.":".")]:[])];
     cantripNote.textContent=notes.join(" ");cantripNote.hidden=!notes.length;
@@ -1893,14 +1910,16 @@ export function bootPcAttack(documentRef=document,overrides={}) {
           member.outcome="immune";
       }
     }
-    const signature=JSON.stringify([sourceId,draft.attackInstanceId,presentation.targets.map(item=>[item.id,counterTarget(item)]),outcomes]);
+    const sculpt=pcAttackAreaSculpt(attack,presentation.item);
+    const protectedCount=Object.values(draft.area.members).filter(m=>m.on && m.sculpted).length;
+    const signature=JSON.stringify([sourceId,draft.attackInstanceId,presentation.targets.map(item=>[item.id,counterTarget(item)]),outcomes,sculpt]);
     if(areaList.dataset.signature!==signature) {
       areaList.dataset.signature=signature;
       areaList.replaceChildren(...presentation.targets.map(item=>{
         const row=node("div","","area-row");row.dataset.areaId=item.id;
         const lead=node("label","","component-lead");
         const box=node("input");box.type="checkbox";box.dataset.areaField="on";box.setAttribute("aria-label",`${item.name || item.id} nell'area`);
-        box.addEventListener("change",()=>{const member=draft.area.members[item.id] ||= {on:false,outcome:""};member.on=box.checked;renderArea();renderState();});
+        box.addEventListener("change",()=>{const member=draft.area.members[item.id] ||= {on:false,outcome:""};member.on=box.checked;if(!member.on) delete member.sculpted;renderArea();renderState();});
         lead.append(box);
         const label=node("span","","area-name");label.dataset.areaField="name";
         const hp=node("span","","area-hp");hp.dataset.areaField="hp";hp.title="Punti ferita";
@@ -1909,8 +1928,20 @@ export function bootPcAttack(documentRef=document,overrides={}) {
         for(const outcome of outcomes) {
           // One save for all: the note above names it, each row says only how it went.
           const button=node("button",outcomeButtonLabel(outcome));button.type="button";button.dataset.outcome=outcome;button.dataset.areaField=outcome;
-          button.addEventListener("click",()=>{const member=draft.area.members[item.id] ||= {on:false,outcome:""};member.on=true;member.outcome=outcome;renderArea();renderState();});
+          button.addEventListener("click",()=>{const member=draft.area.members[item.id] ||= {on:false,outcome:""};member.on=true;delete member.sculpted;member.outcome=outcome;renderArea();renderState();});
           outcomesBox.append(button);
+        }
+        if (sculpt && item.id!==sourceId) {
+          const protect=node("button","Proteggi");
+          protect.type="button";protect.dataset.areaField="sculpt";
+          protect.title="Plasmare Incantesimi · una creatura che vedi";
+          protect.addEventListener("click",()=>{
+            const member=draft.area.members[item.id];
+            if (!member?.on || protect.disabled) return;
+            member.sculpted=!member.sculpted;
+            renderArea();renderState();
+          });
+          outcomesBox.append(protect);
         }
         if (pcAttackSave(attack) && counterTarget(item)===sourceId && outcomes.includes("passed")) {
           const pending=draft;
@@ -1940,7 +1971,14 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       row.querySelector('[data-area-field="save"]').textContent=bonusText;
       for(const outcome of outcomes) {
         const button=row.querySelector(`[data-area-field="${outcome}"]`);
-        button.setAttribute("aria-pressed",String(!!member.on && member.outcome===outcome));button.disabled=busy;
+        button.setAttribute("aria-pressed",String(!!member.on && !member.sculpted && member.outcome===outcome));button.disabled=busy;
+      }
+      const protect=row.querySelector('[data-area-field="sculpt"]');
+      if (protect) {
+        protect.hidden=!member.on;
+        protect.disabled=busy || !member.on || !member.sculpted && protectedCount>=sculpt;
+        protect.setAttribute("aria-pressed",String(!!member.sculpted));
+        protect.textContent=member.sculpted?"Protetto":"Proteggi";
       }
     }
     for(const button of [areaPropose,areaAllFailed,areaAllPassed]) button.disabled=busy;
@@ -3606,8 +3644,8 @@ export function bootPcAttack(documentRef=document,overrides={}) {
   // its slot in the row below, its concentration confirmed, Counterspell asked in the reaction box (decisions P2–P4, P9).
   readyModes?.replaceChildren(...[["action","Un'azione"],["spell","Un incantesimo"]].map(([mode,label])=>choiceButton(label,false,
     ()=>{turnActionDraft={...turnActionDraft,readyMode:mode};rerenderTurnAction();},{readyMode:mode})));
-  readySpell?.addEventListener("change",()=>{turnActionDraft.readySpellId=String(readySpell.value || "");turnActionDraft.readySlot="";rerenderTurnAction();});
-  readySlot?.addEventListener("change",()=>{turnActionDraft.readySlot=String(readySlot.value || "");rerenderTurnAction();});
+  readySpell?.addEventListener("change",()=>{turnActionDraft.readySpellId=String(readySpell.value || "");turnActionDraft.readySlot="";delete turnActionDraft.overchannel;rerenderTurnAction();});
+  readySlot?.addEventListener("change",()=>{turnActionDraft.readySlot=String(readySlot.value || "");delete turnActionDraft.overchannel;rerenderTurnAction();});
   // The spells of the actor's book the Ready action can hold (cast with 1 action), cantrips first, by level and name.
   function readiableSpells() {
     const seen=new Set();
@@ -3738,6 +3776,24 @@ export function bootPcAttack(documentRef=document,overrides={}) {
         }
         readySlot.value=readySlotChoice(readyChosen).value || "";readySlot.disabled=busy || invalidated;
       }
+      const offer=readyChosen?.level && pcAttackOverchannel(presentation.item,readyChosen.spellId,readySlotChoice(readyChosen).slotLevel);
+      readySlotRow?.querySelector('[data-ready-boost="true"]')?.remove();
+      if (!offer) delete turnActionDraft.overchannel;
+      else if (readySlotRow) {
+        const label=node("label","","option-check"), box=node("input");
+        label.dataset.readyBoost="true";label.title="Saturazione Magica";
+        box.type="checkbox";box.dataset.overchannel="true";box.disabled=busy || invalidated || launchBusy;
+        const chosen=turnActionDraft.overchannel;
+        if (chosen && ["uses","id","level","uncertain","casterId"].some(k=>chosen[k]!==offer[k])) delete turnActionDraft.overchannel;
+        box.checked=!!turnActionDraft.overchannel;
+        box.addEventListener("change",()=>{
+          if (box.checked) turnActionDraft.overchannel=offer;
+          else delete turnActionDraft.overchannel;
+        });
+        label.append(box,node("span",(offer.uncertain?"Massimizza se da Mago":"Massimizza")+
+          (offer.dice?" · "+offer.dice+"d12 necrotici su di te":"")));
+        readySlotRow.append(label);
+      }
       // Counterspell may answer the spell readied (P9): the reaction box, before Prepara.
       reactionPrompt.update(reactionPromptContext());
     }
@@ -3783,7 +3839,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       setStatus(`Preparazione annullata: la concentrazione resta su ${names.join(", ")}.`,"warn");
       return;
     }
-    const slot=readySlotChoice(row);
+    const slot=readySlotChoice(row),boost=turnActionDraft.overchannel;
     const meta=presentation?.item?.metadata?.[META_KEY] || {};
     const cost=planSpellCastCost({card:meta.initiativeCard,spellId:row.spellId,sourceId,characterBuild:meta.initiativeCard?.characterBuild,abilityModifiers:meta.initiativeCard?.abilityModifiers || null,
       resources:meta.classFeatureState?.resources || {},spellLevel:row.level,slotLevel:slot.slotLevel ?? null,source:slot.pact?"pact":"",phase:"prepare"});
@@ -3798,7 +3854,15 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     if (!ward) return;
     return perform(async operation=>{
       try {
+        let overchannel=boost;
+        if (boost?.dice) {
+          const roll=await confirmSwitch({title:"Saturazione Magica",action:"Prepara",
+            field:{integer:true,min:boost.dice,max:boost.dice*12,label:"Danni necrotici · "+boost.dice+"d12"}});
+          if (roll==null || !lifecycle.isCurrent(operation)) return;
+          overchannel={...boost,roll};
+        }
         const result=await runtime.executePcReadiedSpell({sourceId,spellId:row.spellId,slotLevel:slot.slotLevel ?? null,pact:slot.pact===true,
+          ...(overchannel?{overchannel}:{}),
           ...(paid.recovery?{recoverSlot:paid.recovery.pool.id}:{}),
           ...(ward.choice!==undefined?{wardChoice:ward.choice}:{}),
           castWithoutSlot:cost.exhausted===true,attackInstanceId:turnActionId,sceneIdentity:presentation.sceneIdentity});
@@ -4113,7 +4177,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     if(hold) return hold;
     // Lot R3b-4: an area attack, the creatures with a save outcome (a save, no attack roll).
     if(presentation && draft && !launching() && isArea()) {
-      const targetIds=areaMembers().filter(member=>["failed","passed"].includes(member.outcome)).map(member=>member.item.id);
+      const targetIds=areaMembers().filter(member=>!member.sculpted && ["failed","passed"].includes(member.outcome)).map(member=>member.item.id);
       if(!targetIds.length) return null;
       const attack=resolved();
       return [{trigger:"damage",attackerId:presentation.item?.id || sourceId,targetIds,range:attack?.range==="melee"?"melee":attack?.range==="ranged"?"ranged":"",
@@ -4753,18 +4817,24 @@ export function bootPcAttack(documentRef=document,overrides={}) {
   // The dice line of each damage row, patched in place: Toll the Dead changes die with the target's hit points.
   function updateDamageMeta() {
     const attack=resolved();
+    const spellView=attack?.spell?preview().spell:null;
     for(const component of attack?.components || []) {
       const meta=damage.querySelector(`[data-damage-meta="${component.id}"]`);
       if(!meta) continue;
       // A cantrip's dice follow the character level; a weapon shows the formula written in its quick action.
       const formula=(attack.cantrip?pcAttackCantripDiceFor(attack,presentation.item.metadata?.[META_KEY]?.initiativeCard,targetById(draft.targetId))
-        :attack.spell?preview().spell?.dice || pcAttackSpellDice(getPcAttackSpell(attack.spell.spellId),draft.spell?.slotLevel):component.formula) || "";
+        :attack.spell?spellView?.dice || pcAttackSpellDice(getPcAttackSpell(attack.spell.spellId),draft.spell?.slotLevel):component.formula) || "";
       const extra=draft.outcome==="critical"?brutalDice(attackerCard(),attack,component):0;
       const dice=draft.outcome==="critical"?pcAttackCriticalDice(formula,extra):formula;
       const note=extra ? " · Critico Brutale "+(/\d+d\d+/iu.test(formula)?"incluso":"+"+extra+" dadi dell’arma") : "";
       meta.textContent=(formula && draft.outcome==="critical" ? formula+" · critico "+dice : formula)+note;
       const input=damage.querySelector(`[data-damage-input="${component.id}"]`);
       if(input) input.placeholder=amountHint(dice);
+      if(input && attack.spell && component.id==="c1") {
+        const maximum=draft.outcome!=="miss" && spellView?.maximum;
+        input.readOnly=!!maximum;
+        input.value=maximum ? String(maximum) : (draft.amounts[component.id] ?? "");
+      }
       meta.hidden=!formula && !note;
     }
   }
@@ -4832,7 +4902,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
   function renderDamageReactions() {
     if(!damageReactionsBox) return;
     const rows=activeDamageReactions();
-    const offers=bastionOffers(draft && isArea() ? areaMembers().filter(m=>["failed","passed"].includes(m.outcome)).map(m=>m.item)
+    const offers=bastionOffers(draft && isArea() ? areaMembers().filter(m=>!m.sculpted && ["failed","passed"].includes(m.outcome)).map(m=>m.item)
       : draft?.outcome && draft.outcome!=="miss" ? [targetById(draft.targetId)] : [],rows);
     damageReactionsBox.hidden=!offers.length && !rows.length;
     const signature=JSON.stringify([rows.map(row=>row.key),offers,busy]);
@@ -5354,7 +5424,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
   });
   const setAllOutcomes=outcome=>{
     // A creature already marked Immune stays so: the buttons are for the saves rolled.
-    for(const member of Object.values(draft.area.members)) if(member.on && member.outcome!=="immune") member.outcome=outcome;
+    for(const member of Object.values(draft.area.members)) if(member.on && !member.sculpted && member.outcome!=="immune") member.outcome=outcome;
     renderArea();renderState();
   };
   areaAllFailed?.addEventListener("click",()=>setAllOutcomes("failed"));
@@ -5450,7 +5520,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       const ids=new Set((Array.isArray(result.preview.targetIds)?result.preview.targetIds:[]).map(id=>String(id || "")).filter(id=>id && id!==sourceId));
       for(const item of presentation.targets) {
         const member=draft.area.members[item.id] ||= {on:false,outcome:""};
-        member.on=ids.has(item.id);
+        member.on=ids.has(item.id);if(!member.on)delete member.sculpted;
       }
       const listed=presentation.targets.filter(item=>ids.has(item.id)).length,untracked=ids.size-listed;
       setStatus(`${{line:"Sulla linea",cone:"Nel cono",cube:"Nel cubo",cylinder:"Nel cilindro"}[attack.area.shape] || "Nella sfera"}: ${listed} ${listed===1?"creatura":"creature"}`
@@ -5484,7 +5554,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       const result=await runtime.executePcAttackArea({sourceId,actionId,expectedAction:presentation.action,
         ...(areaReactions.length?{damageReactions:areaReactions.map(damageReactionRequest)}:{}),
         ...(draft.spellId?{spellId:draft.spellId}:{}),...(draft.attackMode?{attackMode:draft.attackMode,modeAmount:Number(draft.modeAmount)}:{}),
-        members:areaMembers().map(member=>({targetId:member.item.id,outcome:member.outcome})),
+        members:areaMembers().map(member=>({targetId:member.item.id,outcome:member.outcome,...(member.sculpted?{sculpted:true}:{})})),
         componentAmounts:Object.fromEntries(Object.entries(draft.amounts).map(([id,value])=>[id,Number(value)])),
         riders:areaRiders().map(rider=>({...rider,amount:Number(rider.amount)})),
         extras:(draft.extras || []).map(extra=>({type:extra.type,amount:Number(extra.amount),label:String(extra.label || "").trim()})),
@@ -5550,6 +5620,13 @@ export function bootPcAttack(documentRef=document,overrides={}) {
         return;
       }
       request.castWithoutSlot=true;
+    }
+    const boost=request.spellCast?.overchannel;
+    if(boost?.dice) {
+      const roll=await confirmSwitch({title:"Saturazione Magica",action:"Applica",
+        field:{integer:true,min:boost.dice,max:boost.dice*12,label:"Danni necrotici · "+boost.dice+"d12"}},[request.targetId]);
+      if(roll==null || !lifecycle.isCurrent(operation)) return;
+      request.spellCast.overchannel={...boost,roll};
     }
     if (request.monkMode?.startsWith("volley")) {
       const prior=presentation.item?.metadata?.[META_KEY]?.pcAttackState?.monkTurn;

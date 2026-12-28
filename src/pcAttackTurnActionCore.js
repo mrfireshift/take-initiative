@@ -46,7 +46,7 @@ import { rageCastingBlock } from "./barbarianRage.js";
 import { wildCastBlock } from "./druidCasting.js";
 import { theftCastingBlock } from "./spellTheft.js";
 import { bossConditionAppliedAt, bossGroupConditionInstanceId, bossMetadataSnapshot } from "./bossActionExecutionCore.js";
-import { PC_ATTACK_HISTORY_KIND, PC_ATTACK_STATE_FIELD, PC_ATTACK_STATE_VERSION, pcAttackSave, pcAttackSpellRangeNote } from "./pcAttackCore.js";
+import { PC_ATTACK_HISTORY_KIND, PC_ATTACK_STATE_FIELD, PC_ATTACK_STATE_VERSION, pcAttackSave, pcAttackSpellRangeNote, pcAttackOverchannel } from "./pcAttackCore.js";
 import { NEXT_OWN_TURN_START_EXPIRY, READIED_ACTION_CONDITION, conditionInstancesNamed, initiativeTurnCreatureId } from "./reactionTrackerCore.js";
 import { resolveSpeedCheckTurn } from "./speedCheckCore.js";
 import { MAX_TURN_DASHES, TURN_ACTIONS_STATE_KEY, consoleDashCount } from "./pcAttackTurnDashCore.js";
@@ -58,8 +58,10 @@ import { getSpellDefinition } from "./spells-srd.js";
 import { spellCanBeReadied } from "./spellCastPhaseCore.js";
 import { buildSpellApplicationIntent, buildSpellApplicationPlan } from "./spellApplicationPlanCore.js";
 import { turnedActionBlock } from "./paladinTurning.js";
+import { transpositionRecharge } from "./wizardConjuration.js";
 import { arcaneWard } from "./wizardWard.js";
 import { divinationCost } from "./wizardDivination.js";
+import { resolveOverchannel } from "./wizardOverchannel.js";
 import { planSpellCastCost } from "./spellSlotSpendCore.js";
 import { buildSpellCausality } from "./combatLogCausalityCore.js";
 import { withSpellCastCost } from "./spellCastRecordCore.js";
@@ -373,7 +375,7 @@ export function buildPcTurnActionMutation({ commanderId = "", kind = "", sourceI
 // one Undo: the pill «Azione preparata · Palla di fuoco (3°)», the spell record and its concentration, the other
 // concentrations ended (the console asks first), the slot spent (P3: none for a cantrip; castWithoutSlot when the GM
 // prepares it anyway); a creature not on the players' side keeps its hold to the GM (P10). instanceId: the hold's.
-export function buildPcReadiedSpellMutation({ sourceItem, wardChoice, recoverSlot = "", spellId = "", slotLevel = null, pact = false, castWithoutSlot = false,
+export function buildPcReadiedSpellMutation({ sourceItem, wardChoice, overchannel, recoverSlot = "", spellId = "", slotLevel = null, pact = false, castWithoutSlot = false,
   turnState = null, instanceId = "", attackInstanceId = "" } = {}) {
   if (!attackInstanceId || !instanceId) throw new Error("Identità della preparazione mancante.");
   const blocker = pcTurnActionBlocker({ kind: "ready", sourceItem, turnState });
@@ -395,7 +397,11 @@ export function buildPcReadiedSpellMutation({ sourceItem, wardChoice, recoverSlo
   const ward=arcaneWard(sourceItem,spell,heldLevel,wardChoice);
   if (ward.question) throw new Error("Conferma se creare Interdizione Arcana.");
   const gmOnly = !["pc", "ally"].includes(String(meta.attitude || "").trim().toLowerCase());
-  const castContext = { readied: true, phase: "prepare", ...(heldLevel ? { slotLevel: heldLevel } : {}), ...(gmOnly ? { readiedGmOnly: true } : {}) };
+  // Pay at the cast even if the trigger never happens. The hold carries only the resolved choice.
+  if (overchannel && !pcAttackOverchannel(sourceItem,spell.id,heldLevel))
+    throw new Error("Saturazione Magica non disponibile per questa preparazione.");
+  const boost=overchannel ? resolveOverchannel(sourceItem,spell,{phase:"cast",slotLevel:heldLevel},overchannel,overchannel.roll,attackInstanceId) : null;
+  const castContext = { readied: true, phase: "prepare", ...(boost?{overchannel:true}:{}), ...(heldLevel ? { slotLevel: heldLevel } : {}), ...(gmOnly ? { readiedGmOnly: true } : {}) };
   const sourceName = sourceItem.name || sourceItem.id;
   const intent = buildSpellApplicationIntent({ spell, enteredName: spell.displayName || spell.name, turns: 1, casterId: sourceItem.id,
     targetIds: [sourceItem.id], castContext });
@@ -407,7 +413,8 @@ export function buildPcReadiedSpellMutation({ sourceItem, wardChoice, recoverSlo
   return {
     hold: { instanceId, spellId: spell.id, name: spell.displayName || spell.name, ...(heldLevel ? { slotLevel: heldLevel } : {}) },
     spent: cost.spent, labelTargetIds: [sourceItem.id],
-    operations: [...plan.operations, cost.operation, cost.recovery, ward.operation].filter(Boolean),
+    ...(boost?.change ? {overchannelDamage:boost.change} : {}),
+    operations: [...plan.operations, cost.operation, cost.recovery, ward.operation, transpositionRecharge(sourceItem,spell),...(boost?.operations || [])].filter(Boolean),
     options: {
       commandId: attackInstanceId, correlationId: attackInstanceId, sourceId: sourceItem.id, targetIds: [sourceItem.id],
       kind: "spell", label, history: { kind: "spell", label, payload: { causality } },

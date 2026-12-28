@@ -5,13 +5,13 @@ const {buildSpellUnifiedPanelContract,createSpellPanelSession}=await import("../
 const {buildUnifiedPanelViewModel}=await import("../src/spellUnifiedPanelViewCore.js");
 test.after(cleanup);
 
-function fields(spellId,type="fire",transmutedType="",enhancedBond=false,characterLevel=null) {
+function fields(spellId,type="fire",transmutedType="",enhancedBond=false,characterLevel=null,empoweredEvocation=null) {
   const castContext={slotLevel:5,transmutedType};
   const contract=buildSpellUnifiedPanelContract({spellId,phase:"cast",castContext});
   const session=createSpellPanelSession({contract,casterId:"caster",slotLevel:5,targetIds:["a"],
     hpValues:{damage:15,healing:10},outcomes:{a:"failed"},attackOutcome:"hit"});
   return buildUnifiedPanelViewModel({contract,session:{...session,castContext},targetCandidates:[
-    {key:"caster",label:"Stregone",hp:5,hpMax:55,enhancedBond,characterLevel,...(type?{draconicAffinity:{type,bonus:3}}:{})},
+    {key:"caster",label:"Stregone",hp:5,hpMax:55,empoweredEvocation,enhancedBond,characterLevel,...(type?{draconicAffinity:{type,bonus:3}}:{})},
     {key:"a",label:"A",hp:15,hpMax:70}
   ]}).effects.fields;
 }
@@ -44,4 +44,13 @@ test("ST4c · tipo finale di Trasmutato, Legame Migliorato e Affinità sullo ste
   assert.match(fields("cone-of-cold","fire","fire",true).find(f=>f.id==="damage").label,/1d8.*\+3 CAR/);
   assert.deepEqual(fields("fireball","fire","cold"),fields("fireball","","cold"));
   assert.match(fields("lightning-bolt","lightning").find(f=>f.id==="damage").label,/\+3 CAR/);
+});
+
+test("MG5c · un solo richiamo al modificatore sul tiro fisico, senza alterare il totale",()=>{
+  const before=fields("meteor-swarm","fire");
+  const after=fields("meteor-swarm","fire","",false,17,{bonus:4});
+  assert.equal(after.filter(f=>f.label.includes("+4 INT")).length,1);
+  assert.deepEqual(after.map(f=>f.value),before.map(f=>f.value));
+  assert.equal(after.filter(f=>f.label.includes("+3 CAR")).length,1);
+  assert.equal(fields("fireball","","",false,12,{bonus:3,uncertain:true})[0].label.includes("Mago"),true);
 });

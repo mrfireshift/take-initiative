@@ -752,6 +752,33 @@ test("Inspiring Smite in the console: the total and its distribution among other
 const areaRow = (f, id) => f.$("pc-attack-area-list").querySelector(`[data-area-id="${id}"]`);
 const areaField = (row, name) => row.querySelector(`[data-area-field="${name}"]`);
 
+test("MG5d · Proteggi mantiene il TS nelle scelte di gruppo e ripristina il tiro alla revoca",async()=>{
+  const open=async(subclassId,spellId)=>{
+    const action=sanitizeQuickAction({id:"cantrip",label:"Trucchetto",kind:"attack",source:{kind:"cantrip",spellIds:[spellId]}});
+    const f=fixture({action,attacker:{initiativeCard:{characterBuild:[{classId:"mago",subclassId,level:6}]}},
+      turnState:ownTurn,nearby:()=>["ghoul","imp"]});
+    await f.controller.ready; await tick();
+    return f;
+  };
+  const id="xanathar-rombo-di-tuono",school="mago-scuola-di-invocazione";
+  for(const [sub,spell] of [["mago-scuola-di-divinazione",id],[school,"tasha-turbine-di-spade"]]) {
+    const other=await open(sub,spell);
+    assert.ok(!areaField(areaRow(other,"imp"),"sculpt"));
+  }
+  const f=await open(school,id),field=(target,key)=>areaField(areaRow(f,target),key);
+  await f.$("pc-attack-area-all-failed").click();
+  await typeAmounts(f,["11"]);
+  await field("ghoul","sculpt").click();
+  assert.equal(field("imp","sculpt").disabled,true);
+  await f.$("pc-attack-area-all-passed").click();
+  assert.match(textOf(f.$("pc-attack-total")),/5 danni/);
+  await field("ghoul","sculpt").click();
+  assert.equal(field("ghoul","failed").getAttribute("aria-pressed"),"true");
+  await field("imp","sculpt").click();
+  await f.$("pc-attack-apply").click();await tick();
+  assert.deepEqual(f.calls[0].area.members,[{targetId:"ghoul",outcome:"failed"},{targetId:"imp",outcome:"passed",sculpted:true}]);
+});
+
 test("an area cantrip: the creatures near the caster proposed, a save for each, one roll, one command", async () => {
   const action = sanitizeQuickAction({ id: "cantrip", label: "Trucchetto", kind: "attack", source: { kind: "cantrip", spellIds: ["tasha-turbine-di-spade"] } });
   const f = fixture({ action, attacker: { initiativeCard: { characterBuild: [{ classId: "mago", level: 5 }], spellSaveDC: 14 } }, turnState: ownTurn,
@@ -2633,6 +2660,106 @@ test("a hidden attacker, a target with an ally's Help: the attack reminds the ad
 });
 
 // The release of a readied spell (lot T6d of docs/STUDIO_AZIONI_DI_TURNO.md): off its turn, the caster holds Scorching Ray.
+test("MG5l · nessun comando per lo Stregone, né prima del 14° né su un'altra tradizione",async()=>{
+  for (const [classId,subclassId,level] of [["stregone","stregone-anima-divina",14],["mago","mago-scuola-di-invocazione",13],["mago","mago-scuola-di-evocazione",14]]){
+    const card={characterBuild:[{classId,subclassId,level}],spellbook:{spellIds:["scorching-ray"]},quickActions:[attackSpells]};
+    const f=fixture({card,attacker:{initiativeCard:card},turnState:ownTurn});
+    await f.controller.ready;await tick();
+    await pickAction(f,"turn-action::ready");
+    await f.$("pc-attack-ready-modes").querySelectorAll("button")[1].click();await tick();
+    const spell=f.$("pc-attack-ready-spell");spell.value="scorching-ray";await spell.emit("change");await tick();
+    assert.equal(f.$("pc-attack-ready-slot-row").hidden,false);
+    assert.ok(!f.$("pc-attack-ready-slot-row").querySelector('[data-overchannel="true"]'));
+  }
+});
+test("MG5l · il totale dei danni da contraccolpo si conferma prima della preparazione",async()=>{
+  const card={characterBuild:[{classId:"mago",subclassId:"mago-scuola-di-invocazione",level:14}],
+    spellbook:{spellIds:["scorching-ray"]},quickActions:[attackSpells]};
+  const attacker={initiativeCard:card,classFeatureState:{resources:{"mago-saturazione-magica-usi":{current:1}}}};
+  const answers=[null,13],questions=[];
+  const f=fixture({card,attacker,turnState:ownTurn,confirm:q=>{questions.push(q);return answers.shift();}});
+  await f.controller.ready;await tick();
+  await pickAction(f,"turn-action::ready");
+  await f.$("pc-attack-ready-modes").querySelectorAll("button")[1].click();await tick();
+  const spell=f.$("pc-attack-ready-spell");spell.value="scorching-ray";await spell.emit("change");await tick();
+  const box=f.$("pc-attack-ready-slot-row").querySelector('[data-overchannel="true"]');
+  box.checked=true;await box.emit("change");
+  await f.$("pc-attack-launch-button").click();await tick();
+  assert.ok(!f.calls.some(c=>c.readiedSpell));
+  assert.equal(questions[0].field.min,4);
+  assert.equal(questions[0].field.max,48);
+  await f.$("pc-attack-launch-button").click();await tick();
+  assert.equal(f.calls.find(c=>c.readiedSpell).readiedSpell.overchannel.roll,13);
+});
+
+test("MG5l · Preparare mostra Massimizza al Mago, cambia lo slot e annulla la scelta",async()=>{
+  const card={characterBuild:[{classId:"mago",subclassId:"mago-scuola-di-invocazione",level:14}],
+    spellbook:{spellIds:["scorching-ray","fire-bolt"]},quickActions:[attackSpells]};
+  const f=fixture({card,attacker:{initiativeCard:card},turnState:ownTurn,confirm:()=>true});
+  await f.controller.ready;await tick();
+  await pickAction(f,"turn-action::ready");
+  await f.$("pc-attack-ready-modes").querySelectorAll("button")[1].click();await tick();
+  const row=f.$("pc-attack-ready-slot-row");
+  const box=()=>row.querySelector('[data-overchannel="true"]');
+  const select=async(id,value)=>{const s=f.$("pc-attack-ready-"+id);s.value=value;await s.emit("change");await tick();};
+  await select("spell","scorching-ray");
+  assert.ok(box());
+  box().checked=true;await box().emit("change");
+  await select("slot","3");
+  assert.ok(!box().checked);
+  await select("slot","6");
+  assert.ok(!box() || box().hidden);
+  await select("spell","fire-bolt");
+  assert.equal(row.hidden,true);
+  await select("spell","scorching-ray");
+  assert.ok(!box().checked);
+  box().checked=true;await box().emit("change");
+  await f.$("pc-attack-launch-button").click();await tick();await tick();
+  const request=f.calls.find(c=>c.readiedSpell)?.readiedSpell;
+  assert.equal(request.overchannel.id,"scorching-ray");
+  assert.equal(request.overchannel.level,2);
+  assert.equal(request.overchannel.uses,0);
+});
+
+test("MG5f · Massimizza segue critico e slot, la revoca conserva il tiro manuale",async()=>{
+  const rays=sanitizeQuickAction({id:"rays",label:"Incantesimi",kind:"attack",source:{kind:"spell",spellIds:["scorching-ray"]}});
+  const f=fixture({actions:[rays],actionId:"rays",attacker:{initiativeCard:{characterBuild:[{classId:"mago",level:14,subclassId:"mago-scuola-di-invocazione"}]}}});
+  await f.controller.ready;await tick();await f.select(["ghoul"]);await f.outcome("hit").click();
+  const controls=f.$("pc-attack-spell-controls");
+  const toggle=()=>controls.querySelector('[data-overchannel="true"]');
+  const boost=async on=>{const box=toggle();assert.ok(box);box.checked=on;await box.emit("change");};
+  await typeAmounts(f,["7"]);
+  await boost(true);
+  assert.equal(f.inputs()[0].value,"12");
+  assert.equal(f.inputs()[0].readOnly,true);
+  await f.outcome("critical").click();
+  assert.equal(f.inputs()[0].value,"24");
+  await boost(false);
+  assert.equal(f.inputs()[0].value,"7");
+  await boost(true);
+  const slot=controls.querySelector('[aria-label="Slot"]');
+  slot.value="6";await slot.emit("change");
+  assert.ok(!toggle());
+  assert.equal(f.inputs()[0].value,"7");
+  assert.equal(f.inputs()[0].readOnly,false);
+});
+
+test("MG5f · la domanda del contraccolpo si può annullare senza inviare il lancio",async()=>{
+  const rays=sanitizeQuickAction({id:"rays",label:"Incantesimi",kind:"attack",source:{kind:"spell",spellIds:["scorching-ray"]}});
+  const questions=[];
+  const attacker={initiativeCard:{characterBuild:[{classId:"mago",level:14,subclassId:"mago-scuola-di-invocazione"}]},
+    classFeatureState:{resources:{"mago-saturazione-magica-usi":{current:1}}}};
+  const f=fixture({actions:[rays],actionId:"rays",attacker,confirm:q=>{questions.push(q);return questions.length===1?null:13;}});
+  await f.controller.ready;await tick();await f.select(["ghoul"]);await f.outcome("hit").click();
+  const box=f.$("pc-attack-spell-controls").querySelector('[data-overchannel="true"]');
+  box.checked=true;await box.emit("change");
+  await f.$("pc-attack-apply").click();await tick();
+  assert.equal(f.calls.length,0);
+  assert.match(questions[0].field.label,/4d12/);
+  await f.$("pc-attack-apply").click();await tick();
+  assert.equal(f.calls[0].spellCast.overchannel.roll,13);
+});
+
 test("a readied Scorching Ray off its turn: the hold's slot, locked; the note says the attack releases it; the reaction ticked", async () => {
   const rays = sanitizeQuickAction({ id: "rays", label: "Incantesimi", kind: "attack", source: { kind: "spell", spellIds: ["scorching-ray"] } });
   const hold = { conditions: { version: 2, instances: [{ id: "pill-1", condition: "Azione preparata", parentEffectId: "hold-1", sourceId: "aria", active: true }] },

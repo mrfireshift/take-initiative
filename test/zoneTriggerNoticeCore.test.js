@@ -14,6 +14,39 @@ import { SPELL_STATIC_ZONE_META_KEY } from "../src/spellStaticZoneCore.js";
 
 const META_KEY = `${ID}/meta`;
 
+test("MG5q · il massimo dipende dall’istanza della zona e dallo slot del lancio, prima di TS e Interdizione",async()=>{
+  const {getSpellAreaRules}=await import("../src/spellAreaRules.js");
+  const {reminderResolutionDamage}=await import("../src/reminderResolutionCore.js");
+  const {overchannelZoneMaximum}=await import("../src/zoneTriggerNoticeCore.js");
+  for (const [spellId,slotLevel,maximum] of [["flaming-sphere",4,24],["phb2014-nube-di-pugnali",5,40],
+    ["cloudkill",5,40],["wall-of-fire",5,48],["black-tentacles",4,18],["xanathar-diavoletto-di-polvere",4,24],
+    ["xanathar-muro-di-luce",5,32],["xanathar-sfera-della-tempesta",5,18],["xanathar-alba",5,40],
+    ["phb2014-allucinazione-di-forza",2,6],["xanathar-fulgore-nauseante",4,40],["control-water",4,16]]) {
+    const trigger=getSpellAreaRules(spellId).flatMap(r=>r.zonePolicy?.triggers || []).find(t=>t.damage || t.resolutionData?.damage);
+    const activation={...trigger,triggerId:trigger.id,id:"hit",casterId:"a",instanceId:"cast",spellId,zoneItemId:"area",targetIds:["b"]};
+    const context={slotLevel,overchannel:true};
+    const entry={instanceId:"cast",spellId,castContext:context};
+    const actor={id:"a",metadata:{[META_KEY]:{[ID+"/spells"]:[{...entry,instanceId:"other",castContext:{slotLevel:2}},entry]}}};
+    const items=new Map([["a",actor],["b",{id:"b",name:"B"}]]);
+    const get=()=>normalizeZoneTriggerNotice(zoneTriggerNoticeFromActivation(activation,items))?.resolution;
+    const resolution=get();
+    const amount=resolution?.activation?.resolutionData?.suggestedAmount;
+    assert.equal(amount,maximum,spellId);
+    assert.equal(overchannelZoneMaximum(actor,spellId,activation),amount);
+    if (spellId==="flaming-sphere") {
+      assert.equal(reminderResolutionDamage(resolution,"passed",amount,null,false,5).amount,7);
+      assert.equal(reminderResolutionDamage(resolution,"failed",19).amount,19);
+    }
+    for(const bad of [{instanceId:"other"},{instanceId:"missing"},{casterId:"c"},{spellId:"shield"},{damage:{dice:"?"}}])
+      assert.equal(overchannelZoneMaximum(actor,spellId,{...activation,...bad}),null);
+    context.slotLevel=6;
+    assert.equal(get()?.activation?.resolutionData?.suggestedAmount,undefined);
+    context.slotLevel=slotLevel;
+    context.overchannel=false;
+    assert.equal(get()?.activation?.resolutionData?.suggestedAmount,undefined);
+  }
+});
+
 function validNotice(activationId, targetId = "target-1") {
   return {
     activationId,

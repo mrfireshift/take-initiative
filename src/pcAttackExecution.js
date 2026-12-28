@@ -765,7 +765,7 @@ export function createPcAttackRuntime({
       }
       const warnings=[];
       // Post-commit projections run once; they never mutate canonical HP.
-      const damaged=[...(plan.guardianChanges || []),...(plan.vengeance?[plan.vengeance]:[]),...(plan.change?.changed?[{item:targetItem,change:plan.change}]:[]),
+      const damaged=[...(plan.overchannelDamage?[plan.overchannelDamage]:[]),...(plan.guardianChanges || []),...(plan.vengeance?[plan.vengeance]:[]),...(plan.change?.changed?[{item:targetItem,change:plan.change}]:[]),
         ...(plan.secondaryChange?.changed?[{item:plan.secondaryItem,change:plan.secondaryChange}]:[]),
         ...(plan.burstChanges || []).map(row=>({item:row.item,change:row.change}))];
       if(result.duplicate!==true && scope.isCurrent()) for(const row of damaged) {
@@ -897,7 +897,7 @@ export function createPcAttackRuntime({
       const members=wanted.map(member=>{
         const item=items.find(candidate=>candidate.id===member?.targetId);
         if(!item) throw new Error("Una creatura dell'area non è più presente nella scena.");
-        return {item,outcome:member.outcome};
+        return {item,outcome:member.outcome,...(member.sculpted===true?{sculpted:true}:{})};
       });
       if(!scope.isCurrent()) throw new Error("Scena cambiata: riapri l'attacco.");
       const attackInstanceId=request.attackInstanceId || newId();
@@ -1141,14 +1141,14 @@ export function createPcAttackRuntime({
     try {
       const scope=await session(sourceId);
       const attackInstanceId=request.attackInstanceId || newId();
-      const decisionKey=JSON.stringify({kind:"readied-spell",sourceId,wardChoice:request.wardChoice,recoverSlot:request.recoverSlot || "",spellId:request.spellId || "",slotLevel:request.slotLevel ?? null,
+      const decisionKey=JSON.stringify({kind:"readied-spell",sourceId,overchannel:request.overchannel || null,wardChoice:request.wardChoice,recoverSlot:request.recoverSlot || "",spellId:request.spellId || "",slotLevel:request.slotLevel ?? null,
         pact:request.pact===true,castWithoutSlot:request.castWithoutSlot===true});
       let draft=drafts.get(attackInstanceId);
       if(draft && (draft.decisionKey!==decisionKey || draft.options.sceneIdentity!==scope.scene.sceneIdentity))
         throw new Error("Le decisioni o la scena sono cambiate: riapri la preparazione.");
       if(draft?.result) return {...structuredClone(draft.result),duplicate:true};
       if(!draft) {
-        const plan=buildPcReadiedSpellMutation({sourceItem:scope.item,wardChoice:request.wardChoice,recoverSlot:request.recoverSlot,spellId:request.spellId,slotLevel:request.slotLevel ?? null,
+        const plan=buildPcReadiedSpellMutation({sourceItem:scope.item,overchannel:request.overchannel,wardChoice:request.wardChoice,recoverSlot:request.recoverSlot,spellId:request.spellId,slotLevel:request.slotLevel ?? null,
           pact:request.pact===true,castWithoutSlot:request.castWithoutSlot===true,turnState:scope.turnState,
           instanceId:`spell:${newId()}`,attackInstanceId});
         if(!scope.isCurrent()) throw new Error("Scena cambiata: riapri la preparazione.");
@@ -1166,6 +1166,11 @@ export function createPcAttackRuntime({
       const warnings=[];
       if(result.duplicate!==true && scope.isCurrent()) {
         try {await refreshLabels(plan.labelTargetIds);}
+        catch(error) {warnings.push(String(error?.message || error));}
+      }
+      if (result.duplicate!==true && scope.isCurrent() && plan.overchannelDamage) {
+        try {warnings.push(...(await postDamage({item:scope.item,change:plan.overchannelDamage,result,sceneEpoch:scope.epoch,
+          sceneIdentity:scope.scene.sceneIdentity,isCurrent:scope.isCurrent,sourceId}) || []));}
         catch(error) {warnings.push(String(error?.message || error));}
       }
       draft.result={...result,attackInstanceId,hold:structuredClone(plan.hold),spent:plan.spent || "",warnings,

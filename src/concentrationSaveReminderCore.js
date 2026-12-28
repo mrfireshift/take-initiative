@@ -1,3 +1,5 @@
+import { magicSchool } from "./barbarianWild.js";
+import { FOCUSED_CONJURATION } from "./wizardOptions.js";
 import { dragonConcentration } from "./druidStars.js";
 import { preySaveNote } from "./rangerSlayerDefense.js";
 import { tokenPortraitUrl } from "./tokenPortraitCore.js";
@@ -162,7 +164,31 @@ export function concentrationDamageByItemId(changes = []) {
   return damageById;
 }
 
+// Only damage triggers this exemption. Keep the actual concentration intact for
+// environmental checks, voluntary dismissal, incapacitation and replacement.
+function vulnerableConcentration(entries,features,lookup) {
+  if (!lookup || !entries || typeof entries!=="object" || Array.isArray(entries) ||
+      !features.some(f=>f.id===FOCUSED_CONJURATION)) return entries;
+  return Object.fromEntries(Object.entries(entries).filter(([key,entry])=>{
+    const spell=lookup(entry?.spellId || entry?.name || key);
+    return magicSchool(spell)!=="Evocazione";
+  }));
+}
+
+// Frequent popovers must not load the spell catalog just to record damage.
+export async function damageConcentrationWarnings(options) {
+  const damaged=concentrationDamageByItemId(options.changes);
+  const check=options.items.some(item=>damaged.has(item?.id) && isConcentrating(item) &&
+    getEnabledClassFeatures(item.metadata[META_KEY].initiativeCard).some(f=>f.id===FOCUSED_CONJURATION));
+  if (!check) return concentrationSaveWarningsForItems(options);
+  let lookup;
+  try { ({getSpellDefinition:lookup}=await import("./spells-srd.js")); }
+  catch { /* Without a known school, keep the ordinary save. */ }
+  return concentrationSaveWarningsForItems({...options,lookup});
+}
+
 export function concentrationSaveWarningsForItems({
+  lookup = null,
   items = [],
   changes = [],
   eventId = "",
@@ -184,9 +210,10 @@ export function concentrationSaveWarningsForItems({
     if (Number(meta.hpMax) > 0 && Number(meta.hp) <= 0 && !samuraiMarker(item)) continue;
     const sourceId = sourceById.get(text(item.id)) || "";
     const source = sourceId && sourceId !== text(item.id) ? list.find((candidate) => text(candidate?.id) === sourceId) : null;
+    const features=getEnabledClassFeatures(meta.initiativeCard);
     let saveHint = concentrationSaveHint({ bonus: concentrationSaveBonus(item), advantage: featIdsOf(item).has(WAR_CASTER),
       soulTrinket: carryingTrinket(meta),
-      eldritchMind: getEnabledClassFeatures(meta.initiativeCard).some(f =>
+      eldritchMind: features.some(f =>
         (f.sourceFeatureId || f.id) === "warlock-suppliche-occulte-mente-occulta"),
       disadvantage: !!source && featIdsOf(source).has(MAGE_SLAYER) });
     const prey=preySaveNote(item,sourceId);
@@ -195,7 +222,7 @@ export function concentrationSaveWarningsForItems({
     const warning = buildConcentrationSaveWarning({
       casterId: item.id,
       casterName: item.name || "Token",
-      concentration: meta[CONCENTRATION_KEY],
+      concentration: vulnerableConcentration(meta[CONCENTRATION_KEY],features,lookup),
       damage,
       dc: concentrationSaveDC(damage),
       portrait: portraitUrl(item),

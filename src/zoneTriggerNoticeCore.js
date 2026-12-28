@@ -3,8 +3,11 @@ import { ID } from "./constants.js";
 import { SPELL_STATIC_ZONE_META_KEY } from "./spellStaticZoneCore.js";
 import {
   buildZoneTriggerReminderResolution,
+  scaleReminderResolutionData,
   normalizeReminderResolution,
 } from "./reminderResolutionCore.js";
+
+import { maximum } from "./wildMagicCast.js";
 
 const META_KEY = `${ID}/meta`;
 const NOTICE_TIMINGS = new Set([
@@ -44,13 +47,27 @@ function itemPortrait(item) {
   return normalizedText(tokenPortraitUrl(item), "", 2048);
 }
 
-function spellSlotLevel(item, instanceId) {
+function zoneCast(item, instanceId) {
   const spells = item?.metadata?.[META_KEY]?.[`${ID}/spells`];
   const wanted = String(instanceId || "").trim();
-  const entry = Array.isArray(spells)
+  return wanted && Array.isArray(spells)
     ? spells.find((spell) => String(spell?.instanceId || "").trim() === wanted)
     : null;
-  const level = Number(entry?.castContext?.slotLevel);
+}
+
+export function overchannelZoneMaximum(caster,spellId,activation) {
+  if (!activation?.instanceId || !spellId || activation.casterId!==caster?.id || activation.spellId!==spellId) return null;
+  const entry=zoneCast(caster,activation.instanceId);
+  if (entry?.spellId!==spellId || entry.castContext?.overchannel!==true || entry.castContext.readied) return null;
+  const slotLevel=Number(entry.castContext.slotLevel);
+  if (!Number.isInteger(slotLevel) || slotLevel<1 || slotLevel>5) return null;
+  const damage=activation.damage || activation.resolutionData?.damage;
+  const scaled=scaleReminderResolutionData({damage,slotLevel}).damage;
+  return scaled?.dice ? maximum(scaled.dice) : null;
+}
+
+function spellSlotLevel(item, instanceId) {
+  const level = Number(zoneCast(item,instanceId)?.castContext?.slotLevel);
   return Number.isInteger(level) && level >= 0 ? level : null;
 }
 
@@ -222,6 +239,12 @@ export function zoneTriggerNoticeFromActivation(
       slotLevel,
     })
     : null;
+  if (resolution?.damage && resolution.activation) {
+    const suggestedAmount=overchannelZoneMaximum(source.get(casterId),spellId,{...activation,casterId,spellId});
+    if (suggestedAmount!==null) resolution.activation.resolutionData={
+      ...resolution.activation.resolutionData, overchannel:true, suggestedAmount,
+    };
+  }
   const scaledDamageLabel = resolution?.mode === "manual-damage"
     && normalizedText(resolution?.damage?.dice, "", 40)
       ? String(rawNotice.label || "").replace(

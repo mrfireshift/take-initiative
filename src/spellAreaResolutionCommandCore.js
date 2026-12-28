@@ -10,6 +10,8 @@ import {
   getSpellAttackResolution,
   getSpellDefinition,
 } from "./spells-srd.js";
+import { sculptCapacity, sculptFactor, validSculpt } from "./wizardSculpt.js";
+import { castSaveAvailable } from "./metamagicSaves.js";
 import { pairedAttacks, twinnedSaveRule } from "./metamagicTwinned.js";
 import { getSpellSaveWorkflowRule } from "./spellSaveWorkflowRules.js";
 import {
@@ -1781,6 +1783,16 @@ export function buildSpellAreaResolutionCommand(input = {}) {
       : [],
   );
 
+  const sculpted=sourceInput.sculptedIds;
+  if (sculpted?.length) {
+    if (phase!=="cast" || actionId || validatedTrigger || !castSaveAvailable(contract?.presentation) ||
+        !validSculpt(sculpted,casterId,targetIds,outcomes.byTarget,sculptCapacity(spell,slotLevel))) {
+      errors.push({code:"sculpt-targets",message:"Verifica i bersagli di Plasmare Incantesimi."});
+    } else if (hp?.outcomeFactors) {
+      for (const id of sculpted) hp.outcomeFactors[id]=sculptFactor(hp.outcomeFactors[id],sculpted,id);
+    }
+  }
+
   let resolutionResult = null;
   if (spell && teleportRule) {
     // Far Step (CAP-TELEPORT): a teleport that lasts keeps its pill, with the concentration, on the caster.
@@ -2001,6 +2013,7 @@ export function buildSpellAreaResolutionCommand(input = {}) {
     outcomes: {
       required: saveOutcomesRequired || attackRequired,
       byTarget: outcomes.byTarget,
+      ...(sculpted?.length ? {sculptedIds:sculpted} : {}),
       ...(attackOutcome ? { attack: attackOutcome } : {}),
       ...(attacks ? {attacks} : {}),
       ...(placement.rule?.zonePolicy?.initialSave

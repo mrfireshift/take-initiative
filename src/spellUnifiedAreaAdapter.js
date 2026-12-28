@@ -356,6 +356,7 @@ export function buildSpellUnifiedAreaCommand({
     primaryTargetId: text(session?.primaryTargetId),
     targetContexts: session?.targetContext || {},
     outcomes: session?.outcomes || {},
+    ...(session?.sculptedIds?.length ? {sculptedIds:session.sculptedIds} : {}),
     ignoreTargetLimit: session?.ignoreTargetLimit === true,
     rangeOverrideIds: session?.rangeOverrideIds || [],
     attackOutcome: session?.attackOutcome || "",

@@ -168,7 +168,7 @@ import { NIGHT_STEPS, BALM, ORDER_DEMAND, orderSave, GRAVE_SOUL, GRAVE_EYES, FOR
 import { currentInitiativeTurnKey } from "./turnBoundaryCore.js";
 import { faithfulTrigger } from "./druidFaithful.js";
 import { BLAZING_REVIVAL, revivalParent, CAUTERIZING_FLAMES, FIRE_SPIRIT, FULL_OF_STARS, COSMIC_OMEN, STARRY, INFEST, SPREAD, FAITHFUL_SUMMONS, GUARDIAN_SPIRIT, UNICORN_SPIRIT, MIGHTY_SUMMONER, SPIRIT_TOTEM, DREAM_WALKER, dreamScrying, HIDDEN_PATHS, NATURAL_RECOVERY, SUMMER_BALM, STAR_MAP, THOUSAND_FORMS, wildForm } from "./druidOptions.js";
-import { ARCANE_RECOVERY, ARCANE_WARD, PORTENT, portentSpent } from "./wizardOptions.js";
+import { ARCANE_RECOVERY, ARCANE_WARD, DURABLE_SUMMONS, PORTENT, TRANSPOSITION, portentSpent } from "./wizardOptions.js";
 import { unearthlyRecovery, empoweredHealing } from "./sorcererDivine.js";
 import { CAVALCADE, cavalcadeOffer, TRANCE, tranceOffer, BASTION, bastionOptions, BALANCE, IMPLOSION, implosionOffer, REVELATION, revelationBenefits, TELEPATHIC_SPEECH, WIND_SOUL, STORM_HEART, stormHeartNote, TEMPEST_FLIGHT, UMBRAL_FORM, SHADOW_WALK, SHADOW_HOUND, GRAVE_STRENGTH, BEND_LUCK, EMPOWERED_HEALING, FAVORED, UNEARTHLY_RECOVERY, MAGICAL_GUIDANCE, DIVINE_WINGS, DRAGON_WINGS, DRAGON_PRESENCE, ANCESTOR, AFFINITY, ancestryTypes, draconicElement } from "./sorcererOptions.js";
 import { sorcerySlotOptions } from "./sorcererFont.js";
@@ -274,6 +274,7 @@ import {
   magicSchoolsNearby,
   infuseWildWeapon,
   markShepherdSummons,
+  protectWizardSummons,
   useClassFeatureReaction,
   resolvePactIntervention,
   useMercy,
@@ -307,6 +308,7 @@ import {
   shortRestClassFeatureResources,
   keepGraveSoul, resolveStormHeart, showClassFeatureVisual,
   placeClassFeatureVisual,
+  useWizardTransposition,
   keepClassFeatureVisual,
   placeTargetIds,
   burstPlacedFeature,
@@ -2048,9 +2050,14 @@ async function runClassFeatureMutation(operation, successMessage) {
   } finally {
     classFeatureMutating = false;
     if (sceneLifecycle.isReady()) {
-      renderClassFeatures();
-      // A feature may change the spell slots too (Font of Magic).
-      renderSpellSlots();
+      // The update emitted while the command was running skipped renderView. Keep the
+      // signature aligned with the displayed state so Undo can return to the previous one.
+      if (!editing && !quickActionLaunching && sourceItemSignature(item)!==renderedItemSignature) renderView();
+      else {
+        renderClassFeatures();
+        // A feature may change the spell slots too (Font of Magic).
+        renderSpellSlots();
+      }
     }
   }
 }
@@ -2799,6 +2806,11 @@ function buildRepeatedVisualControls(score, { over = false } = {}) {
         hasEffectiveCondition(getConditionInstances(item.metadata[META_KEY]?.conditions || {}),"Accecato")) return null;
     try { classActionTurn(item,featureTurn,IMPLOSION); } catch { return null; }
   }
+  const transpose=score.id===TRANSPOSITION;
+  if (transpose) {
+    if (classFeatureResourceRemaining(CLASS_FEATURE_BY_ID.get(TRANSPOSITION))===0 || astralState(item).blocked) return null;
+    try { classActionTurn(item,featureTurn,TRANSPOSITION); } catch { return null; }
+  }
   const shadow=score.id===SHADOW_WALK;
   const tempest=score.id===TEMPEST_FLIGHT;
   if ((shadow || tempest) && (astralState(item).blocked || monkBonusPlan(item,featureTurn,score.id)?.reason)) return null;
@@ -2828,7 +2840,7 @@ function buildRepeatedVisualControls(score, { over = false } = {}) {
     note.textContent=implosion.label;
     place.textContent="Teletrasportati";
   }
-  if (shadow) {
+  if (shadow || transpose) {
     note.textContent="";
     place.textContent="Teletrasportati";
   }
@@ -2876,7 +2888,8 @@ function buildRepeatedVisualControls(score, { over = false } = {}) {
   place.addEventListener("click", async () => {
     if (!item || classFeatureMutating) return;
     const sourceId = item.id;
-    const expectedTurn=implosion || path || totem || shadow || tempest?currentInitiativeTurnKey(featureTurn):undefined;
+    const placement=transpose ? sceneLifecycle.capture({operationId:"transposition:"+sourceId}) : null;
+    const expectedTurn=transpose || implosion || path || totem || shadow || tempest?currentInitiativeTurnKey(featureTurn):undefined;
     const expectedSpirit=totem?previous?.instanceId || getClassFeatureState(item).instances.find(i=>i.featureId===SPIRIT_TOTEM)?.instanceId:undefined;
     // Read before the point is chosen: a click on the map may change the selection.
     let targetIds;
@@ -2900,6 +2913,11 @@ function buildRepeatedVisualControls(score, { over = false } = {}) {
       return;
     }
     const position = await pickFeatureCell(score.place === "push" ? targetIds[0] : sourceId, speciesTeleportRuleId({ speciesTeleport: { rangeFeet } }), { cancelled: `${score.name}: annullato.`,spiritOrigin:previous?.point,flame:score.id===CAUTERIZING_FLAMES });
+    if (transpose) {
+      if (position && item?.id===sourceId && sceneLifecycle.isCurrent(placement))
+        await runClassFeatureMutation(()=>useWizardTransposition({sourceId,position,expectedTurn}),"Trasposizione Benevola completata.");
+      return;
+    }
     if (position) await runClassFeatureMutation(() => placeClassFeatureVisual({ sourceId, featureId: score.id, position, targetIds, manualSpeed, prone:knockDown, externalDispersal, expectedTurn, expectedSpirit, expectedPoints:implosion?.points }), `${score.name}: fatto.`);
   });
   const placedCube=score.id===SPREAD && activeFeatureStays(item).some(s=>s.featureId===SPREAD);
@@ -4891,12 +4909,15 @@ function renderClassFeatures() {
           }
         } else if (feature.id===STORM_HEART) {
           // The element selector and the damage action are rendered together below.
-        } else if (feature.id===IMPLOSION || feature.id===HIDDEN_PATHS || feature.id===SHADOW_WALK || feature.id===TEMPEST_FLIGHT) {
+        } else if (feature.id===TRANSPOSITION || feature.id===IMPLOSION || feature.id===HIDDEN_PATHS || feature.id===SHADOW_WALK || feature.id===TEMPEST_FLIGHT) {
           // The map picker below handles these moves.
         } else if (feature.id===FAITHFUL_SUMMONS && !faithfulTrigger(item)) {
           // The onset and its involuntary nature are confirmed at the table.
         } else if (feature.id===GUARDIAN_SPIRIT) {
           // The end-of-turn heal follows the summon linked by the Shepherd.
+        } else if (isGM && feature.id===DURABLE_SUMMONS) {
+          appendFeatureControl(classFeatureButton("Proteggi evocazioni","Assegna i PF temporanei alle creature selezionate sulla mappa.",
+            ()=>protectWizardSummons(item.id),"PF temporanei assegnati."));
         } else if (isGM && feature.id===MIGHTY_SUMMONER) {
           appendFeatureControl(classFeatureButton("Collega evocazioni","Applica il beneficio alle creature selezionate sulla mappa.",
             ()=>markShepherdSummons(item.id),"Evocazioni collegate al Pastore."));
@@ -5588,7 +5609,7 @@ function renderClassFeatures() {
           appendFeatureControl(button);
         }
         // Additional confirmed outcomes are visual only. Leave the feature action and resource controls intact.
-        const moments = isGM && visualButtons(feature.id);
+        const moments = isGM && feature.id!==TRANSPOSITION && visualButtons(feature.id);
         if (moments) {
           const controls = document.createElement("div");
           controls.className = "class-feature-special-controls";
@@ -8848,7 +8869,7 @@ function subscribeToSceneStateChanges() {
       (dancingOrderPlan(item,featureTurn)?.next.turnKey!==dancingOrderPlan(item,next)?.next.turnKey ||
         inspirationBlocker(item,featureTurn)!==inspirationBlocker(item,next) ||
         countercharmBlocker(item,featureTurn)!==countercharmBlocker(item,next));
-    const pathChanged=item && profile?.characterBuild?.some(row=>["mago-scuola-di-divinazione","druido-circolo-dei-sogni","druido-circolo-del-pastore","druido-circolo-delle-stelle","druido-circolo-della-fiamma"].includes(row.subclassId)) &&
+    const pathChanged=item && profile?.characterBuild?.some(row=>["mago-scuola-di-divinazione","mago-scuola-di-evocazione","druido-circolo-dei-sogni","druido-circolo-del-pastore","druido-circolo-delle-stelle","druido-circolo-della-fiamma"].includes(row.subclassId)) &&
       currentInitiativeTurnKey(featureTurn)!==currentInitiativeTurnKey(next);
     const readingChanged=item && getClassFeatureState(item).instances.some(i=>i.featureId===READ_THOUGHTS) &&
       canSuggest(item,featureTurn)!==canSuggest(item,next);

@@ -1,5 +1,5 @@
 import { spellSlotStatus } from "./spellSlotCore.js";
-import { THIRD_EYE, WARD_HP, abjurerLevel } from "./wizardOptions.js";
+import { TRANSPOSITION_POOL, hasTransposition, canOverchannel, overchannelPool, THIRD_EYE, WARD_HP, abjurerLevel } from "./wizardOptions.js";
 import { PREY } from "./rangerHorizon.js";
 import {
   CLASS_FEATURE_STATE_FIELD,
@@ -232,6 +232,14 @@ export function planClassFeatureStateMutations(
         changed: false,
       };
       stateBySource.set(sourceId, entry);
+    }
+    if (operation.pool?.id===TRANSPOSITION_POOL && operation.expectedTransposition===0 &&
+        (entry.state.resources[TRANSPOSITION_POOL]?.current!==0 || !hasTransposition(item.metadata?.[metadataKey]?.initiativeCard)))
+      return {status:"conflict",conflicts:[operationConflict(operation,"transposition-changed")],patches:[],results:[]};
+    if (operation.pool?.id===overchannelPool.id) {
+      const current=entry.state.resources[overchannelPool.id]?.current ?? 0;
+      if (current!==operation.expectedUses || !canOverchannel(item.metadata?.[metadataKey]?.initiativeCard))
+        return {status:"conflict",conflicts:[operationConflict(operation,"overchannel-changed")],patches:[],results:[]};
     }
     if (operation.pool?.id===WARD_HP && Object.hasOwn(operation,"expectedWard")) {
       const current=entry.state.resources[WARD_HP]?.current ?? null;

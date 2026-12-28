@@ -259,6 +259,122 @@ Le [prove sulla resistenza](../../test/classFeatureSpellResistance.test.js), sul
 
 Nel VTT, contro Inaridire, i 13 danni necrotici scendono a 8 per l’Interdizione e a 4 per la resistenza. Il vantaggio compare sulla riga del solo Abiuratore. Annulla ripristina i suoi 18 PF e i 5 PF dell’Interdizione. Superate le due build, 11 verifiche iniziali e 12 finali. A 640 px il testo «TS con vantaggio · Abiurazione» è visibile per intero senza spostare i comandi del tiro.
 
+## MG5a · Plasmare Incantesimi nel pannello Incantesimi
+
+Dal 2° livello un [Invocatore](https://dnd5e.wikidot.com/wizard:evocation) che lancia un’Invocazione con tiro salvezza iniziale può scegliere «Proteggi» sulle altre creature visibili, fino a una più il livello dell’incantesimo lanciato. Il DM verifica la linea di vista sulla mappa. La scelta è facoltativa e revocabile. Il comando di gruppo preserva i successi automatici. Togliere una protezione ripristina il tiro inserito prima della scelta.
+
+Il successo resta tale per le condizioni. Se il TS normalmente dimezza il danno, la creatura protetta non lo subisce. L’Interdizione e i PF temporanei restano intatti. Incantesimo Preciso dello Stregone mantiene il suo esito ordinario. La conferma verifica nuovamente privilegio, vista, incantesimo, livello, limite, esiti e destinatari. Nessuna risorsa o scelta permanente aggiuntiva. Restano da verificare i tiri salvezza successivi al lancio e gli altri percorsi della console Attacchi.
+
+[Regole e limiti](../../test/wizardSculpt.test.js), [anteprima](../../test/spellUnifiedPanelViewCore.test.js) e [lancio con annullamento](../../test/spellDamageReactionIntegration.test.js). Superati 55 controlli mirati, 1.266 verifiche più ampie e le due build. Due prove saltate. Nel VTT 12 verifiche iniziali e 18 dopo l’intervento. Con Palla di Fuoco da 10 danni Bruno rimane a 18 PF dopo la protezione, Clara ne perde 5 per la resistenza al fuoco. Verificati anche la revoca, il cambio di destinatario e il ripristino di slot e PF.
+
+## MG5b · Trucchetto Potente
+
+Dal 6° livello della [Scuola di Invocazione](https://dnd5e.wikidot.com/wizard:evocation), anche i trucchetti lanciati da Incantesimi infliggono metà dei danni a chi supera il tiro salvezza. Il successo evita gli effetti secondari. Il privilegio vale anche per trucchetti di altre scuole e classi. Chi è protetto da Plasmare Incantesimi evita i danni. Il calcolo precede le resistenze e il consumo dell’Interdizione. Nessun comando aggiunto.
+
+Con Morsa del Gelo da 11 danni, il bersaglio che supera il TS scende da 18 a 13 PF senza svantaggio, come nella console Attacchi. Con la protezione mantiene 18 PF. Verificati anteprima, revoca, conferma e annullamento nel VTT (5 controlli prima e 14 dopo), entrambe le build, 67 prove mirate e 1.574 verifiche più ampie con due prove saltate. [Prove sui danni](../../test/spellDamageReactionIntegration.test.js).
+
+## MG5c · Invocazione Potente
+
+Dal 10° livello della [Scuola di Invocazione](https://dnd5e.wikidot.com/wizard:evocation), il Mago può aggiungere il modificatore di Intelligenza, minimo +1, a un solo tiro di danno di un’Invocazione da Mago. La provenienza esplicita nel libro prevale. Per un multiclasse che può lanciare con più classi e non ha assegnato l’incantesimo, il DM conferma al tavolo quale usa. Nessuna assegnazione obbligatoria aggiunta alla scheda.
+
+In Attacchi il bonus resta facoltativo e il valore noto è fisso anche sul critico. Il primo raggio può farne a meno. Dopo l’uso il lancio in corso lo blocca, annullare il raggio lo restituisce e il lancio seguente è indipendente. In Incantesimi il modificatore compare accanto al tiro fisico, come per Affinità Elementale. Il DM indica il totale già comprensivo dei bonus scelti. Restano al tavolo la ripartizione tra componenti e la scelta di un tiro successivo per i danni ripetuti.
+
+[Trucchetti, scuole e origine](../../test/pcAttackCantrips.test.js), [Raggio Rovente e annullamento](../../test/pcAttackExecutionIntegration.test.js), [totale condiviso e Affinità](../../test/sorcererAffinityPanel.test.js). Superate 91 prove mirate e 2.358 verifiche più ampie, con due prove saltate. Entrambe le build verificate. Nel VTT 19 controlli prima e 19 dopo. Per Palla di Fuoco il suggerimento +4 INT compare una volta. Con 10 danni totali Bruno protetto conserva 18 PF e Clara resistente al fuoco scende a 13. Annullare restituisce lo slot e i PF.
+
+## MG5d · Plasmare Incantesimi nelle aree di Attacchi
+
+Per i trucchetti di Invocazione con tiro salvezza ad area, la console [Attacchi](../../src/pc-attack.js) offre «Proteggi» sulla riga di una creatura selezionata. Un trucchetto consente una sola protezione. Restano applicabili i vincoli di visibilità di MG5a. La scelta vale soltanto per il lancio in corso. Il DM può revocarla e ritrovare il tiro precedente, oppure scegliere direttamente un altro esito. Le scelte di gruppo preservano il successo automatico.
+
+Con Rombo di Tuono da 11 danni, il successo ordinario con Trucchetto Potente causa 5 danni. Il successo protetto li annulla, anche prima del consumo dell’Interdizione. Il comando ricontrolla privilegio, scuola, visibilità del lanciatore, numero ed esito delle creature protette. Se sono tutte protette il DM può registrare l’area senza tirare danni.
+
+[Anteprima e conferma](../../test/pcAttackAreas.test.js), [console e controlli assenti per altre scuole](../../test/pcAttackPopover.test.js), [stato corrente e annullamento](../../test/pcAttackExecutionIntegration.test.js). Superate 242 prove mirate e 2.487 verifiche più ampie con due prove saltate, oltre a entrambe le build. Nel VTT 9 verifiche prima e 16 dopo. Dopo il cambio di protezione e «Tutti falliti» Bruno passa da 20 a 9 PF e Clara resta a 20. La console da 380 pixel mantiene visibili nomi, PF e danni senza scorrimento orizzontale.
+
+## MG5e · Saturazione Magica nel pannello Incantesimi
+
+Dal 14° livello l’[Invocatore](https://dnd5e.wikidot.com/wizard:evocation) può massimizzare i danni di incantesimi da Mago lanciati dal 1° al 5° livello, anche di altre scuole. Sui tiri ordinari di Incantesimi la scelta «Massimizza» è facoltativa e revocabile. Riusa la proposta di danno massimo di Magia Selvaggia. Se il totale era già compilato il DM lo verifica, compresi gli eventuali bonus. Il libro determina la classe di origine quando disponibile. Con più classi possibili decide il DM.
+
+Il primo uso è gratuito. Da quello successivo il comando indica i dadi del contraccolpo prima della conferma. Il DM tira i d12 e indica il totale. I danni necrotici ignorano immunità e resistenze, consumano prima i PF temporanei e sono distinti dai danni dell’area. In una Palla di Fuoco che colpisce anche il Mago, 48 danni da fuoco resistiti e 15 di contraccolpo lo portano da 90 a 51 PF. Le due fonti producono una sola scrittura dei PF e richiedono verifiche di concentrazione separate. Cambiare gli usi prima della conferma blocca il comando. Annulla ripristina lo stato del lancio, i PF e lo slot. Il riposo breve conserva gli usi, quello lungo li cancella anche nel riposo di gruppo.
+
+[Livelli, massimi e contraccolpo](../../test/wizardOverchannel.test.js), [applicazione e conflitti](../../test/spellDamageReactionIntegration.test.js), [riposi](../../test/wizardRecovery.test.js). La verifica estesa ha superato 2.649 prove con due saltate. Dopo il ritocco al comando e l’aggiunta del caso di conflitto, 222 verifiche mirate superate. Entrambe le build verificate. Nel VTT 20 controlli prima, 26 sul primo uso e 31 sul secondo con 6d12, compresa la revoca. Restano da verificare la console Attacchi, gli effetti successivi al lancio, i lanci preparati e i percorsi speciali senza un normale campo di danno.
+
+## MG5f · Saturazione Magica nella console Attacchi
+
+Per un nuovo incantesimo da Mago idoneo, «Massimizza» accanto allo slot fissa il danno dei dadi. Revocare la scelta ripristina il valore manuale. Un critico raddoppia solo i dadi. Il tipo di danno, le difese e il bonus di Invocazione Potente restano indipendenti. Il primo raggio registra lo slot e l’uso anche se manca. I raggi successivi dello stesso lancio conservano la scelta. Il contraccolpo si risolve una sola volta e i PF temporanei lo assorbono per primi. Il rilascio di un’azione preparata e il tocco di un incantesimo già attivo richiedono di risalire al lancio originale e restano tra i casi da verificare.
+
+[Critico e livello dello slot](../../test/pcAttackSpells.test.js) · [Raggi e annullamento](../../test/pcAttackExecutionIntegration.test.js) · [Revoca e conferma](../../test/pcAttackPopover.test.js). Superate 247 prove mirate e 2.655 nella verifica estesa, con due saltate. Entrambe le build verificate. Nel VTT 8 controlli prima e 20 dopo. Due raggi hanno portato il bersaglio da 60 a 36 PF, con un solo uso e un solo slot. Sul Ladro 11 / Mago 9 il comando è assente.
+
+## MG5g · Dardo Incantato in Incantesimi
+
+«Massimizza» è nella riga dei dardi. L’anteprima e il lancio usano la stessa ripartizione. Ogni dardo vale 5 prima delle difese. Il DM può inserire su un singolo dardo un totale superiore per includere il bonus scelto al tavolo. Revocare la scelta ripristina le caselle manuali, anche quando si sono spostati dei dardi. Una ripartizione incompleta o eccessiva rimane bloccata. La convenzione del progetto di risolvere i dardi separatamente rimane invariata.
+
+[Caselle, bersagli e slot](../../test/magicMissile.test.js) · [Scudo e Interdizione](../../test/magicMissileIntegration.test.js). Superate 20 prove mirate e 2.658 nella verifica estesa, con due saltate. Entrambe le build verificate. Nel VTT 17 controlli prima e 22 dopo. Tre dardi da 5 contro Interdizione con 5 PF e resistenza alla forza infliggono 4 danni. Annulla ripristina il bersaglio, l’Interdizione, lo slot, i PF del Mago e gli usi. La spunta lascia visibile la riga delle difese a 640 × 650.
+
+## MG5h · Evocazione Focalizzata
+
+Dal 10° livello un [Mago della Scuola di Evocazione](https://dnd5e.wikidot.com/wizard:conjuration) conserva la concentrazione sugli incantesimi di Evocazione quando subisce danni, anche se li ha appresi da un’altra classe. Il controllo riguarda il singolo incantesimo. Se manca l’identificativo si usa il nome riconosciuto dal catalogo. Con un identificativo sconosciuto resta il tiro. Un avviso ambientale, la sostituzione di un incantesimo e l’interruzione a 0 PF seguono le normali regole.
+
+Il catalogo si carica solo quando serve a verificare la scuola. [Prove sui riferimenti e sulle classi](../../test/concentrationSaveReminderRuntime.test.js) · [Controllo del caricamento](../../test/spellAreaIndex.test.js). Superate 62 prove mirate e 1.336 nella verifica estesa, con una saltata. Entrambe le build verificate. Nel VTT 13 controlli prima e 13 dopo. Con Ragnatela e 6 danni a testa, l’avviso parte per il Ladro 11 / Mago 9 e viene risparmiato al Mago 10. Nessun comando aggiunto.
+
+## MG5i · Evocazioni Perduranti
+
+Dal 14° livello il DM seleziona sulla mappa le creature appena evocate o create da un incantesimo di [Evocazione](https://dnd5e.wikidot.com/wizard:conjuration) e usa **Proteggi evocazioni** dalla scheda del Mago. Come per le creature del Pastore, la provenienza delle pedine collocate a mano rimane al tavolo. Il comando esclude il Mago, richiede una selezione stabile e assegna 30 PF temporanei a ciascuna creatura tramite la regola comune. Restano le riserve più alte e quelle vincolate a una trasformazione. La sostituzione di una riserva inferiore rimuove il vecchio collegamento. Un solo Annulla ripristina l’intero gruppo. Il testo in scheda spiega anche Evocazione Focalizzata.
+
+[Prove di selezione, permessi, riserve e annullamento](../../test/wizardSummons.test.js). Superate 28 prove mirate e 1.164 nella verifica estesa, con una saltata. Entrambe le build verificate. Nel VTT 14 controlli prima e 18 dopo. Le due creature passano da 7 e 0 PF temporanei a 30 ciascuna, poi tornano ai valori iniziali. Il Mago 13 e il Ladro 11 / Mago 9 conservano i loro comandi.
+
+## MG5j · Ricarica di Trasposizione Benevola
+
+Per il [Mago della Scuola di Evocazione](https://dnd5e.wikidot.com/wizard:conjuration) dal 6° livello, il lancio di un incantesimo di Evocazione di 1° livello o superiore ripristina l’utilizzo speso. Contano anche i lanci senza slot e quelli di altre classi. I trucchetti e le altre scuole lasciano il contatore invariato. La ricarica segue il lancio anche se il primo attacco manca. Per l’azione preparata avviene durante la preparazione e il rilascio successivo non ne genera un’altra. Rimane il ripristino al riposo lungo.
+
+[Scuola e conflitti](../../test/wizardTransposition.test.js) · [Attacchi e azione preparata](../../test/pcAttackExecutionIntegration.test.js). Superate 124 prove mirate e 2.017 nella verifica estesa, con una saltata. Entrambe le build verificate. Nel VTT 9 controlli prima e 9 dopo. Servitore Inosservato spende uno slot, restituisce l’uso e Annulla ripristina entrambi senza aggiungere comandi. Restano da integrare il salto e lo scambio sulla mappa.
+
+## MG5k · Trasposizione Benevola sulla mappa
+
+Dal 6° livello l’[Evocatore](https://dnd5e.wikidot.com/wizard:conjuration) usa **Teletrasportati**. Sceglie una casella entro 9 m. In uno spazio libero visibile si sposta il solo Mago. Se lo spazio è occupato, il gioco identifica la creatura dalla mappa e chiede il consenso allo scambio. Sono ammesse soltanto le taglie Piccola e Media. Contano la forma attiva e la crescita da Magia Selvaggia. Se la taglia è sconosciuta il DM la conferma nella stessa domanda. Non serve selezionare la seconda pedina in anticipo.
+
+L’azione, l’uso e gli spostamenti rientrano nello stesso Annulla. Se Nemesi degli Incantatori ferma il Mago, entrambi restano al loro posto e il tentativo consuma le risorse. Se la creatura rifiuta, la pedina si muove durante la domanda o il turno cambia, non si spende nulla. Fuori iniziativa si registra solo l’uso. Riposo lungo e ricarica al lancio restano quelli di MG5j.
+
+[Salto e scambio](../../test/wizardTranspositionTravel.test.js) · [Interazione con il Ranger](../../test/rangerNemesis.test.js). Superate 22 prove mirate e 1.581 nella verifica estesa, con una saltata. Dopo la correzione della scheda sono state ripetute 226 prove sui comandi e sulle capacità coinvolte, tutte superate. Il primo confronto ha riprodotto il mancato ritorno del comando dopo Annulla. Ora la scheda aggiorna anche il riferimento usato per riconoscere una modifica già mostrata. Build Owlbear e VTT riuscite. Nel VTT 14 controlli prima e 31 dopo, comprese entrambe le destinazioni, le risorse restituite, il comando che ricompare dopo Annulla e al cambio di turno, il Mago di 5° livello e il Ladro multiclasse.
+
+## MG5l · Saturazione Magica alla preparazione degli attacchi
+
+Nella console Attacchi, in Azioni → Preparare → Un incantesimo, l’[Invocatore](https://dnd5e.wikidot.com/wizard:evocation) dal 14° può scegliere **Massimizza** per gli incantesimi di attacco da Mago idonei. Vale il livello effettivo dello slot, fino al 5°. La scelta si azzera cambiando slot o incantesimo. I tocchi di un incantesimo già attivo richiedono il lancio originale.
+
+La preparazione spende slot e uso. Se è dovuto il contraccolpo, il DM ne conferma il totale prima della spesa. Annullare la domanda lascia invariata la scheda. Il rilascio usa la reazione e conserva la scelta del lancio, compresi raggi successivi e critici. Non paga di nuovo lo slot, il contraccolpo o l’uso. Se l’innesco non avviene, il costo del lancio resta pagato.
+
+[Incantesimi preparati e Annulla](../../test/pcAttackExecutionIntegration.test.js) · [Slot, rinuncia e altre classi](../../test/pcAttackPopover.test.js). Superate 265 prove mirate e 2.183 nella verifica estesa, con una saltata. Build di entrambe le versioni riuscite. Nel VTT 11 controlli iniziali e 17 dopo la modifica. Il Raggio Rovente preparato spende un solo slot di 2° e fa passare il bersaglio da 60 a 48 PF soltanto alla reazione. Restano da verificare le preparazioni nel pannello Incantesimi e i danni successivi.
+
+## MG5m · Bersagli e tiri al rilascio degli incantesimi preparati
+
+Nel pannello Incantesimi la [preparazione di un incantesimo del 2014](https://www.dndbeyond.com/sources/dnd/basic-rules-2014/combat#Ready) avvia la concentrazione e spende lo slot quando richiesto. Per Dardo Incantato, Inaridire, Blocca Persone e Dissolvi Magie il pannello richiedeva subito i bersagli. Per Raggio di Gelo chiedeva l’esito dell’attacco. Ora queste scelte spettano al rilascio, anche quando il pannello si apre con una selezione precedente. L’intervento riguarda l’azione Preparare. Restano distinti i privilegi e gli incantesimi con una propria fase di preparazione.
+
+[Controlli sulla preparazione](../../test/spellReadiedReleaseIntegration.test.js). Controllati 14 incantesimi, fra cui nove casi di regressione e una prova diretta di Dardo Incantato. Superate 830 prove nella verifica estesa, con una saltata. Entrambe le build riuscite. Prima della correzione la preparazione era bloccata dalla richiesta di bersagli. Nel VTT sono passati tutti i 17 controlli dopo la modifica. Lo slot è speso alla preparazione. Il rilascio termina la concentrazione e i tre dardi da 5, dopo Interdizione Arcana e resistenza alla forza, portano il bersaglio da 18 a 14 PF.
+
+## MG5n · Saturazione Magica nel pannello di preparazione
+
+«Massimizza» è disponibile per gli incantesimi da Mago con un tiro di danno riconosciuto quando l’Invocatore usa [Preparare](https://www.dndbeyond.com/sources/dnd/basic-rules-2014/combat#Ready). La scelta e il contraccolpo avvengono al lancio, secondo [Saturazione Magica](https://dnd5e.wikidot.com/wizard:evocation). Lo slot, la classe e l’uso si verificano prima della spesa. Al rilascio si riprende la scelta dalla stessa istanza in concentrazione, controllando incantesimo e slot. La reazione non chiede di nuovo la scelta e non causa un secondo contraccolpo.
+
+[Requisiti](../../test/wizardOverchannel.test.js) e [prova completa](../../test/spellReadiedReleaseIntegration.test.js). Per Palla di Fuoco con 15 danni di contraccolpo, una sola richiesta di concentrazione con CD 10. A 0 PF svanisce anche la nuova preparazione. Annullando prima il rilascio e poi la preparazione tornano rispettivamente la scelta e i PF con il contatore precedente. Provati 14 incantesimi, dei quali sette ammettono la scelta. Superate 14 prove mirate e 2.176 nella verifica estesa, una saltata. Entrambe le build riuscite. Nel VTT 16 controlli sul primo uso e 23 sulla ripetizione. Per Dardo Incantato il comando indica 2d12 prima della conferma. Con 7 danni il Mago scende da 18 a 11 PF su 20, la barra segna il 55% e compare il tiro di concentrazione con CD 10. Superato il tiro, il rilascio propone tre dardi da 5, lasciando invariati PF, usi e slot del Mago.
+
+## MG5o · Danni nei turni successivi
+
+La scelta iniziale di [Saturazione Magica](https://dnd5e.wikidot.com/wizard:evocation) accompagna le azioni dell’incantesimo attivo. Il danno proposto segue i dadi di ciascuna azione e lo slot del lancio. Pugno Serrato propone 32 danni o 64 sul critico. Stritola include il modificatore di Intelligenza, se noto. Dardo Stregato ripetuto resta a 12 anche con uno slot superiore. Il DM può sempre indicare il totale già modificato. La scelta non consuma altri usi.
+
+Fra 24 incantesimi con azioni di danno, otto da Mago soddisfano i requisiti. Mano Arcana e Segugio Fedele consentono la scelta anche senza tiro iniziale. Come per Stretta della Terra di Maximilian, con Preparare la pedina si posiziona al rilascio. La concentrazione nel frattempo conserva soltanto l’incantesimo in attesa.
+
+[Azioni e critici](../../test/wizardOverchannel.test.js), [pedina](../../test/spellBoardTokenUndoIntegration.test.js) e [preparazione](../../test/spellReadiedReleaseIntegration.test.js). Superate 26 prove mirate e 1.279 nella verifica estesa, con una saltata. Entrambe le build riuscite. Nel VTT 20 controlli prima e 20 dopo sul pugno e 13 sulla preparazione. Il colpo con totale modificato a 36 consuma 8 punti di Interdizione e 14 PF dopo la resistenza. Annulla sul colpo ripristina i PF e l’Interdizione. Annulla sulla preparazione restituisce lo slot e l’uso.
+
+## MG5p · Tocco del Vampiro
+
+L’Invocatore sceglie [Saturazione Magica](https://dnd5e.wikidot.com/wizard:evocation) nel pannello Incantesimi. La console Attacchi riprende dalla concentrazione lo slot e la scelta per ciascun tocco. Non si può attaccare durante la preparazione, né spendere nuovamente il privilegio per il singolo colpo. Con lo slot di 4° il totale è 24 o 48 sul critico. La cura si calcola sul danno effettivo dopo le resistenze.
+
+[Concentrazione, cura e colpi](../../test/pcAttackSpells.test.js) e [preparazione](../../test/wizardOverchannel.test.js). Superate 23 prove mirate e 2.278 nella verifica estesa, con una saltata. Entrambe le build riuscite. Nel VTT 11 controlli prima e 11 dopo sul tocco, 15 sul percorso dal lancio all’attacco. Un solo uso e un solo slot. Il bersaglio scende da 60 a 36 PF e il Mago sale da 20 a 32.
+
+## MG5q · Saturazione Magica nelle zone
+
+Le zone conservano lo slot e la scelta di [Saturazione Magica](https://dnd5e.wikidot.com/wizard:evocation) del singolo lancio, anche se al momento della creazione non ci sono bersagli. L’avviso propone il massimo per i dadi dell’effetto innescato. Il DM può correggere il totale prima della risoluzione. La zona non spende di nuovo il privilegio. Per gli effetti decisi interamente al tavolo resta valido il totale manuale.
+
+[Avvisi e danni](../../test/zoneTriggerNoticeCore.test.js) e [lancio senza bersagli](../../test/wizardOverchannel.test.js). Verificati 12 incantesimi, inclusi tiri salvezza, slot superiori e protezioni. Superate 37 prove mirate e 1.599 nella verifica estesa, con una saltata. Entrambe le build riuscite. Nel VTT 6 controlli prima e 6 dopo. Per Sfera Infuocata di 4° l’avviso propone 24. Il test di risoluzione conferma 7 danni dopo il tiro salvezza superato e 5 punti assorbiti dall’Interdizione.
+
 ## Piano
 
 | Lotto | Consegna e criterio di verifica |
@@ -268,7 +384,7 @@ Nel VTT, contro Inaridire, i 13 danni necrotici scendono a 8 per l’Interdizion
 | MG2 | Libro e rituali verificati in MG2a, Formule per Trucchetti in MG2b, Maestria e Incantesimi Personali in MG2c, compresi multiclasse, reazioni e riposi. |
 | MG3 | Portento, Portento Superiore e Terzo Occhio verificati in MG3a. Divinazione Esperta verificata in MG3b. |
 | MG4 | Abiurazione Migliorata verificata in MG4a. Creazione, ricarica e riposo verificati in MG4b. Assorbimento nella console Effetti verificato in MG4b2. Attacchi singoli e aree della console Attacchi verificati in MG4b3. Console Boss verificata in MG4b4. Dardo Incantato verificato in MG4b5. Danni ordinari del pannello verificati in MG4b6. Colpo ed esplosione verificati in MG4b7. Spruzzo Prismatico verificato in MG4b8. Muro Prismatico verificato in MG4b9. Attacchi ripetuti, azioni degli incantesimi attivi e punizioni verificati in MG4b10. Vincolo di Interdizione verificato in MG4b11. Reazioni di trasferimento verificate in MG4b12. Ritorsioni verificate in MG4b13. Promemoria di turno e di zona verificati in MG4b14. Danni diretti e ritorsioni manuali verificati in MG4b15. Danni su più creature e spese simultanee verificati in MG4b16. Scheda di Abiurazione verificata in MG4b17. Spore e Spirito della Fiamma verificati in MG4b18. Interdizione Proiettata verificata in MG4b19 sui danni con reazione. Resistenza agli Incantesimi verificata in MG4c. Restano le risoluzioni speciali e gli altri effetti successivi. Provare assorbimento, eccedenza, alleato, concentrazione e annullamento senza alterare la sincronizzazione dei PF. |
-| MG5 | Invocazione ed Evocazione. Verificare aree con alleati, danni ripetuti, spostamenti ed evocati. |
+| MG5 | Invocazione ed Evocazione. MG5a copre Plasmare Incantesimi sui TS iniziali nel pannello. MG5b allinea Trucchetto Potente in Attacchi e Incantesimi. MG5c limita Invocazione Potente a un tiro per lancio. MG5d estende la protezione alle aree di Attacchi. MG5e introduce Saturazione Magica nei tiri ordinari di Incantesimi. MG5f estende Saturazione Magica agli attacchi con incantesimi. MG5g copre Dardo Incantato nel pannello. MG5h filtra i tiri da danno con Evocazione Focalizzata. MG5i assegna i PF temporanei di Evocazioni Perduranti. MG5j ricarica Trasposizione Benevola. MG5k integra salto e scambio sulla mappa. MG5l conserva Saturazione Magica per gli attacchi preparati. MG5m sposta bersagli ed esiti dell’azione preparata al rilascio. MG5n conserva Saturazione Magica nella preparazione del pannello Incantesimi. MG5o verifica le azioni successive con tiri ripetuti. MG5p collega Tocco del Vampiro alla concentrazione attiva. MG5q collega le zone alla scelta del lancio. Rivedere i limiti delle risoluzioni speciali in MG10. |
 | MG6 | Ammaliamento e Illusione. Verificare bersagli, reazioni e conclusione degli stati. |
 | MG7 | Negromanzia e Trasmutazione. Verificare limiti per turno, creature e portatore della pietra. |
 | MG8 | Magia della Guerra e Canto della Lama. Verificare reazioni, attacchi, concentrazione e fine dei benefici. |

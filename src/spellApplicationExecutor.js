@@ -3160,6 +3160,26 @@ export async function executeSpellApplication({
       postCommitPending: true,
     });
   }
+  // Backlash is committed with the hold. Project that same damage after the new concentration exists.
+  const backlash = !mutation.duplicate && intent.persistedCastContext?.readied
+    && applicationOperations.find(op => op?.type === "hp:set" && op.overchannel)?.updates?.find(u => u.itemId === casterId);
+  if (backlash) {
+    const current = () => typeof isCurrent !== "function" || sceneEpoch == null || isCurrent(sceneEpoch);
+    try {
+      const [{ postBossDamage }, [item]] = await Promise.all([
+        import("./bossActionExecution.js"), OBR.scene.items.getItems([casterId]),
+      ]);
+      if (item && current()) {
+        const change = { changed: true, requested: backlash.hpIntent.amount, afterHP: backlash.hp,
+          hpMax: backlash.hpMax, afterTempHp: backlash.tempHp };
+        const warnings = await postBossDamage({ item, change, result: mutation, sceneEpoch, sceneIdentity, isCurrent: current });
+        for (const warning of warnings) console.warn("[spell] overchannel:", warning);
+      }
+    } catch (error) {
+      console.warn("[spell] overchannel:", error?.message || error);
+    }
+    if (!current()) return attachSpellExecutionHistory([...changedIds], { ...mutation, stale: true, postCommitPending: true });
+  }
   // Only on the creatures the spell reached (29/11): never on a missed attack, nor on a creature whose passed save left it
   // as it was (a save-or-suck: the command changed nothing on it); a passed save with half damage still shows.
   const changedTargetIds = new Set(changedIds || []);

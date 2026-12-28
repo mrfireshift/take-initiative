@@ -765,6 +765,34 @@ test("il controller reale usa adapter e provider senza importare executor o rego
 
 // Avvisi di reazione, lot R3b-5: the reactions to the damage beside the session, on their creature only, as the
 // commit counts them (spellAreaResolutionExecutor.js); immune and the others as before.
+test("MG5b · Trucchetto Potente nell’anteprima, solo salvezze superate e solo trucchetti",()=>{
+  const preview=(id,potentCantrip,outcome="passed",protectedTarget=false)=>{
+    const currentContract=contract(id);
+    const session=createSpellPanelSession({contract:currentContract,casterId:"mage",targetIds:["other"],
+      outcomes:{other:outcome},hpValues:{damage:11}});
+    const view=buildUnifiedPanelViewModel({contract:currentContract,session:{...session,...(protectedTarget?{sculptedIds:["other"]}:{})},
+      targetCandidates:[{key:"mage",label:"Mago",hp:20,hpMax:20,potentCantrip},{key:"other",label:"Bruno",hp:20,hpMax:20}]});
+    return view.effects.preview.targets.find(t=>t.key==="other")?.afterHP;
+  };
+  assert.equal(preview("xanathar-morsa-del-gelo",true),15);
+  assert.equal(preview("xanathar-morsa-del-gelo",false),20);
+  assert.equal(preview("xanathar-morsa-del-gelo",true,"failed"),9);
+  assert.equal(preview("tasha-scheggia-della-mente",true),15);
+  assert.equal(preview("xanathar-rombo-di-tuono",true,"passed",true),20);
+  assert.equal(preview("xanathar-coltello-di-ghiaccio",true),20);
+});
+
+test("MG5a · Palla di Fuoco distingue la creatura protetta dal TS superato normalmente",()=>{
+  const currentContract=contract("fireball");
+  const targetIds=["protected","passed","failed"];
+  const session=createSpellPanelSession({contract:currentContract,casterId:"caster-a",targetIds,
+    outcomes:{protected:"passed",passed:"passed",failed:"failed"},hpValues:{damage:15}});
+  const view=buildUnifiedPanelViewModel({contract:currentContract,session:{...session,sculptedIds:["protected"]},
+    targetCandidates:targetIds.map(key=>({key,label:key,hp:20,hpMax:20,...(key==="protected"?{wardHP:3}:{})}))});
+  assert.deepEqual(view.effects.preview.targets.map(t=>t.afterHP),[20,13,5]);
+  assert.ok(!view.effects.preview.targets[0].wardAbsorbed);
+});
+
 test("MG4c · vantaggio solo sulla riga del Mago e solo nei TS degli incantesimi",()=>{
   for (const [id,save] of [["fireball",true],["xanathar-coltello-di-ghiaccio",true],["guiding-bolt",false]]) {
     const currentContract=contract(id);

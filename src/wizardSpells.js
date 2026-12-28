@@ -6,7 +6,10 @@ import { spellbookGroupsForProfile } from "./spellbookCatalog.js";
 import { wizardOptions, extraWizardSpells } from "./wizardSpellList.js";
 import { sanitizeSpellbook } from "./spellbookCore.js";
 import { wizardBookChoice } from "./wizardSpellUse.js";
-import { EXTRA_WIZARD, WIZARD_FORMULAS } from "./wizardOptions.js";
+import { abilityModifier } from "./abilityModifiersCore.js";
+import { magicSchool } from "./barbarianWild.js";
+import { featSpellcastingAbility } from "./featCatalog.js";
+import { EMPOWERED_EVOCATION, EXTRA_WIZARD, WIZARD_FORMULAS } from "./wizardOptions.js";
 
 export { extraWizardSpells };
 
@@ -51,6 +54,23 @@ export const wizardSpells=Object.freeze([
   "time-stop","true-polymorph","weird","wish",
   "xanathar-invulnerabilita","xanathar-metamorfosi-di-massa","xanathar-urlo-psichico",
 ]);
+
+// Use the book's explicit origin before inferring it from a single spellcasting class.
+export function empoweredEvocation(card,id,otherSource=false) {
+  if (!id || !card?.characterBuild?.some(c=>c.classId==="mago" && c.subclassId==="mago-scuola-di-invocazione" && c.level>=10) ||
+      (card.classFeaturesConfigured && !card.enabledClassFeatureIds?.includes(EMPOWERED_EVOCATION))) return null;
+  const source=wizardOrigin(card,id,otherSource);
+  if (!source || magicSchool(getSpellDefinition(id))!=="Invocazione") return null;
+  const int=abilityModifier(card.abilityModifiers,"int");
+  return {bonus:int===null ? null : Math.max(1,int),uncertain:source.uncertain};
+}
+
+export function wizardOrigin(card,id,otherSource=false) {
+  const book=card.spellbook,origin=book?.classBySpell?.[id];
+  if (origin && origin!=="mago" || !origin && (otherSource || book?.pact?.cantrips?.includes(id) || featSpellcastingAbility(card,id))) return null;
+  if (!wizardSpells.includes(id) && !(extraWizardSpells.includes(id) && card.enabledClassFeatureIds?.includes(EXTRA_WIZARD))) return null;
+  return {uncertain:!origin && spellbookCasters(card.characterBuild).length>1};
+}
 
 export function wizardSpellStatus(profile) {
   const build=profile?.characterBuild;

@@ -33,7 +33,7 @@ export function surgeRolls(caster,contract,session) {
 
 // A number the GM entered stays theirs. Recalculate only the proposed total
 // after a change of slot, target or critical hit. Leave unknown dice to the table.
-function maximum(formula,critical) {
+export function maximum(formula,critical) {
   const terms = String(formula || "").replace(/\s/g,"").split("+");
   let value = 0;
   for (const term of terms) {

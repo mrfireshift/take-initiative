@@ -110,6 +110,21 @@ test("Magic Missile: every dart hits, one registration each; Shield stops them",
     amounts: { c1: "4" }, turnState, spellCast: { castId: "c", slotLevel: 1 } }).blocker, /protetto da Scudo/u);
 });
 
+test("MG5f · Dardo incantato, Globo cromatico, limite dello slot e origine",()=>{
+  const sourceItem=wizard({initiativeCard:{quickActions:[spells],characterBuild:[
+    {classId:"mago",level:14,subclassId:"mago-scuola-di-invocazione"}]}});
+  const spellCast=(id,level)=>({slotLevel:level,overchannel:{id,casterId:"wizard",uses:0,level,uncertain:false}});
+  const dart=cast("magic-missile",{sourceItem,spellCast:spellCast("magic-missile",1)});
+  assert.equal(dart.change.requested,5);
+  const orb="phb2014-globo-cromatico";
+  const upcast=(level)=>cast(orb,{sourceItem,outcome:"critical",spellCast:{...spellCast(orb,level),damageType:"lightning"}});
+  assert.equal(upcast(5).change.requested,112);
+  assert.throws(()=>upcast(6),/Saturazione/);
+  assert.throws(()=>cast("magic-missile",{spellCast:spellCast("magic-missile",1)}),/Saturazione/);
+  sourceItem.metadata[META].initiativeCard.spellbook={classBySpell:{[orb]:"stregone"}};
+  assert.throws(()=>upcast(1),/Saturazione/);
+});
+
 test("Chromatic Orb and Chaos Bolt take the type picked for the attack; the bolt leaps on matching d8, once per creature", () => {
   assert.throws(() => cast("phb2014-globo-cromatico"), /tipo di danno/u);
   const orb = cast("phb2014-globo-cromatico", { spellCast: { damageType: "thunder" } });
@@ -140,6 +155,28 @@ test("CH5e · Tocco del Vampiro usa lo slot della concentrazione dopo la resiste
   const hit = amount => cast("vampiric-touch", {sourceItem:caster,targetItem,amount});
   assert.deepEqual(hit(15).causality.spell.casterHeal,{amount:10,before:20,after:30});
   assert.equal(hit(1).casterHealChange,undefined);
+});
+
+test("MG5p · il Tocco del Vampiro usa la concentrazione attiva, mai una preparazione o una seconda spesa",()=>{
+  const touch=({slotLevel=4,overchannel=true,readied=false}={},args={})=>{
+    const castContext={slotLevel,overchannel,readied,phase:readied?"prepare":"cast"};
+    const sourceItem=wizard({hp:10,[CONCENTRATION]:{touch:{spellId:"vampiric-touch",instanceId:"vt",castContext}}});
+    return cast("vampiric-touch",{sourceItem,amount:2,...args});
+  };
+  assert.throws(()=>touch({readied:true}),/lancialo prima/);
+  assert.throws(()=>touch({},{spellCast:{overchannel:{}}}),/nuovo lancio/);
+  const applied=touch();
+  const updates=applied.operations.find(op=>op.type==="hp:set").updates;
+  assert.deepEqual(updates.map(update=>update.hp),[16,22]);
+  assert.equal(applied.operations.some(op=>op.type.startsWith("class-feature:")),false);
+  assert.equal(applied.causality.spell.overchannel,true);
+  assert.equal(applied.causality.spell.instanceId,"vt");
+  assert.equal(touch({overchannel:false}).causality.spell.casterHeal.amount,1);
+  assert.equal(touch({slotLevel:6}).causality.spell.casterHeal.amount,1);
+  const resistant=creature("orc",{initiativeCard:{damageDefenses:{resistances:["necrotic"]}}});
+  const critical=touch({},{targetItem:resistant,outcome:"critical"});
+  assert.equal(critical.causality.spell.casterHeal.amount,12);
+  assert.equal(touch({},{outcome:"miss"}).casterHealChange,undefined);
 });
 
 test("Vampiric Touch: only while its concentration is active; the caster regains half the necrotic damage in the same write", () => {

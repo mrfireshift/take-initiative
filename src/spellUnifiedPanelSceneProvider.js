@@ -1,4 +1,6 @@
 import { dispelSpells } from "./cleanseSpellRules.js";
+import { pcAttackHasPotentCantrip } from "./pcAttackRiderCatalog.js";
+import { empoweredEvocation } from "./wizardSpells.js";
 import { improvedAbjuration, abjurerSave } from "./wizardOptions.js";
 import { bastionWard } from "./bastionDamage.js";
 import { SHADOW_HOUND } from "./sorcererOptions.js";
@@ -301,6 +303,8 @@ function targetCandidate(item, dpi = 150, spirits=[]) {
     ...(bastion?{bastion}:{}),
     ...(affinity?{draconicAffinity:affinity}:{}),
     ...(hasBombardment(meta.initiativeCard)?{bombardment:true}:{}),
+    ...(meta.initiativeCard?.characterBuild?.some(c=>c.classId==="mago" && c.level>=6) &&
+      pcAttackHasPotentCantrip(meta.initiativeCard)?{potentCantrip:true}:{}),
     ...(abjurerSave(meta.initiativeCard)?{abjurerSave:true}:{}),
     ...(uaGreater?{uaGreater}:{}),
     ...(uaType?{uaType}:{}),
@@ -450,6 +454,8 @@ async function getAllSpellTargetCandidates(obr, spellId = "") {
   const spirits=candidates.filter(item=>spiritStay(item.metadata?.[META_KEY]?.conditions)?.element==="orso");
   return candidates.map(item=>{
     const row=targetCandidate(item,dpi,spirits);
+    const boost=empoweredEvocation(item.metadata?.[META_KEY]?.initiativeCard,spellId);
+    if (row && boost) row.empoweredEvocation=boost;
     if (row && spellId==="dispel-magic") {
       row.dispelSpells=dispelSpells(item,id=>getSpellDefinition(id)?.level);
       row.improvedAbjuration=improvedAbjuration(item.metadata?.[META_KEY]?.initiativeCard);

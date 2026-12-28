@@ -34,6 +34,12 @@ import { DREAD, STALKER, dreadMode, dreadDamage } from "./rangerGloom.js";
 import { hunterModes, multiKey, volleyPoint } from "./rangerMultiattack.js";
 import { hunterDefenseOperations } from "./rangerHunterDefense.js";
 import { fungalCriticalGuard, FUNGAL_HIT } from "./druidFungalBody.js";
+import { sculptLimit, validSculpt } from "./wizardSculpt.js";
+import { EMPOWERED_EVOCATION } from "./wizardOptions.js";
+import { maximum as maximumSpellDamage } from "./wildMagicCast.js";
+import { transpositionRecharge } from "./wizardConjuration.js";
+import { overchannelOffer, resolveOverchannel } from "./wizardOverchannel.js";
+import { empoweredEvocation } from "./wizardSpells.js";
 import { AFFINITY, ancestryTypes, draconicElement } from "./sorcererOptions.js";
 import { ENHANCED_BOND, enhancedBondParent, STAR_ARROW, wildfireSource, fungalZombie, hasNatureWard, natureWardBlocks } from "./druidOptions.js";
 import { revisedCreatureType, revisedWeaponBonus } from "./rangerRevised.js";
@@ -675,10 +681,11 @@ const CONCENTRATION_FIELD = `${ID}/concentration`;
 // The caster's own active cast of a spell (Vampiric Touch): its concentration entry, with the slot level it was cast at.
 function activeSpellCast(sourceMeta, spellId) {
   const entries = sourceMeta?.[CONCENTRATION_FIELD] && typeof sourceMeta[CONCENTRATION_FIELD] === "object" ? Object.values(sourceMeta[CONCENTRATION_FIELD]) : [];
-  const entry = entries.find((value) => value?.spellId === spellId);
+  const entry = entries.find((value) => value?.spellId === spellId && value.castContext?.readied !== true);
   if (!entry) return null;
   const slotLevel = Math.floor(Number(entry.castContext?.slotLevel));
-  return { instanceId: String(entry.instanceId || ""), slotLevel: Number.isInteger(slotLevel) ? slotLevel : null };
+  return { instanceId: String(entry.instanceId || ""), slotLevel: Number.isInteger(slotLevel) ? slotLevel : null,
+    overchannel: entry.castContext?.overchannel === true && slotLevel >= 1 && slotLevel <= 5 };
 }
 
 function shieldedFrom(targetItem, spellId) {
@@ -713,6 +720,11 @@ export function pcAttackOpenSpellCast({ sourceItem, spellId = "", turnState = nu
 // cast (and spends the slot in its command) or continues the one recorded in pcAttackState.spellCast (the same cast id,
 // spell and turn, with rays left or a pending leap). spellCast: the console's { castId, slotLevel, damageType, doubles }.
 // Vampiric Touch spends nothing: its slot and concentration come from the cast of the spell panel.
+export function pcAttackOverchannel(item,spellId,slotLevel) {
+  const spell=getPcAttackSpell(spellId);
+  return !spell || spell.fromActiveSpell ? null : overchannelOffer(item,getSpellDefinition(spellId),{phase:"cast",slotLevel});
+}
+
 export function pcAttackSpellCastPlan({ attack, sourceItem, targetItem = null, spellCast = null, turnState = null, outcome = "" } = {}) {
   const spell = getPcAttackSpell(attack?.spell?.spellId);
   if (!spell) return null;
@@ -722,10 +734,13 @@ export function pcAttackSpellCastPlan({ attack, sourceItem, targetItem = null, s
   if (spell.delivery === "auto" && targetItem && shieldedFrom(targetItem, spell.spellId))
     return blocked(`Il bersaglio è protetto da Scudo: ${spell.name} non lo colpisce.`);
   if (spell.fromActiveSpell) {
+    if (spellCast?.overchannel) return blocked("Saturazione Magica richiede un nuovo lancio.");
     const active = activeSpellCast(sourceMeta, spell.spellId);
     if (!active) return blocked(`${spell.name}: lancialo prima, poi registra qui il tocco.`);
     const slotLevel = Math.max(spell.level, active.slotLevel || spell.level);
-    return { ok: true, spell, slotLevel, dice: pcAttackSpellDice(spell, slotLevel), firstOfCast: false, fromActiveSpell: true,
+    const dice = pcAttackSpellDice(spell, slotLevel);
+    return { ok: true, spell, slotLevel, dice, firstOfCast: false, fromActiveSpell: true,
+      ...(active.overchannel && slotLevel===active.slotLevel ? {maximum:maximumSpellDamage(dice,outcome==="critical")} : {}),
       instanceId: active.instanceId, index: 1, total: 1, next: null };
   }
   const turn = attackTurn(turnState);
@@ -744,6 +759,11 @@ export function pcAttackSpellCastPlan({ attack, sourceItem, targetItem = null, s
   const requested = Math.floor(Number(release ? Math.max(spell.level, release.slotLevel || spell.level) : spellCast?.slotLevel));
   const slotLevel = continuing ? live.slotLevel : (Number.isInteger(requested) && requested >= spell.level && requested <= 9 ? requested : null);
   if (!slotLevel) return blocked("Scegli il livello dello slot.");
+  if (spellCast?.overchannel && (continuing || release || !pcAttackOverchannel(sourceItem,spell.spellId,slotLevel)))
+    return blocked("Saturazione Magica non disponibile per questo lancio.");
+  const maximized=continuing ? live.overchannel===true : release ? release.overchannel===true : !!spellCast?.overchannel;
+  const maximum=maximized ? maximumSpellDamage(pcAttackSpellDice(spell,slotLevel),outcome==="critical") : null;
+  if (maximized && !maximum) return blocked("Verifica i dadi di Saturazione Magica.");
   // Lot DM1 of docs/STUDIO_GIOCO_ONLINE.md (G6): all the darts or rays of the cast are registered. Another one is a new
   // cast, which the GM starts with «Nuovo lancio» (a new cast id): never a slot spent without it. A readied release is
   // its own cast.
@@ -773,9 +793,9 @@ export function pcAttackSpellCastPlan({ attack, sourceItem, targetItem = null, s
   // DM1: the cast stays after its last dart or ray, marked complete, until another attack or another turn.
   const complete = !(index < total || leapPending || teleportPending);
   const next = { castId, spellId: spell.spellId, slotLevel, index, total, targetIds: [...targetIds, ...(targetItem ? [targetItem.id] : [])], turnKey,
-    leapPending, ...(pact ? { pact: true } : {}), ...(teleportPending ? { teleportPending: true } : {}), ...(complete ? { complete: true } : {}) };
+    ...(maximized ? {overchannel:true} : {}), leapPending, ...(pact ? { pact: true } : {}), ...(teleportPending ? { teleportPending: true } : {}), ...(complete ? { complete: true } : {}) };
   return { ok: true, spell, slotLevel, dice: pcAttackSpellDice(spell, slotLevel), firstOfCast: !continuing, index, total,
-    ...(continuing && live.leapPending ? { leap: true } : {}), ...(pact ? { pact: true } : {}), leapPending, next,
+    ...(maximized ? {maximum} : {}), ...(continuing && live.leapPending ? { leap: true } : {}), ...(pact ? { pact: true } : {}), leapPending, next,
     ...(release ? { readiedRelease: { instanceId: release.instanceId } } : {}) };
 }
 
@@ -1001,8 +1021,8 @@ function riderBlocker(rider, { attack, sourceItem, targetItem, turn, uses, round
   if (requires.firstRound && turn.round !== 1) return "Solo nel primo round del combattimento.";
   if (requires.targetNotActed && !targetItem) return "Scegli il bersaglio.";
   if (requires.targetNotActed && !targetNotActedYet(turnState, targetItem.id)) return "Il bersaglio ha già agito in questo combattimento.";
-  // Elemental Affinity also applies to leveled spell attacks, once per cast.
-  if (rider.spellOnly && !attack.cantrip && rider.id!==AFFINITY) return "Solo per i trucchetti.";
+  // A bonus to one spell damage roll can be reserved for a later ray.
+  if (rider.spellOnly && !attack.cantrip && ![AFFINITY,EMPOWERED_EVOCATION].includes(rider.id)) return "Solo per i trucchetti.";
   if (rider.potentCleric) {
     const card=sourceItem.metadata?.[META_KEY]?.initiativeCard || {};
     if (clericOrigin(attack,card)===false) return "Solo per i trucchetti da Chierico.";
@@ -1073,6 +1093,16 @@ export function pcAttackRiderOptions({ spellCast = null, favoredFoe = null, acti
   return options;
 }
 
+function evocationOption(attack,sourceItem,spellCast,turnState,card) {
+  const id=attack.cantrip?.spellId || attack.spell?.spellId;
+  const boost=id && !attack.spell?.fromActiveSpell && empoweredEvocation(card,id,attackSpellAbility(attack,card));
+  if (!boost) return {available:false,reason:"Solo per le Invocazioni da Mago."};
+  const open=attack.spell && pcAttackOpenSpellCast({sourceItem,turnState,spellId:id});
+  if (open && open.castId===spellCast?.castId && open.evocationUsed)
+    return {available:false,reason:"Invocazione Potente già usata per questo lancio."};
+  return {...(boost.bonus ? {fixedAmount:boost.bonus} : {}),...(boost.uncertain ? {warning:"Spunta se lanci come Mago."} : {})};
+}
+
 function affinityOption(attack,sourceItem,spellCast,turnState,card,weaponTypes) {
   const type=draconicElement(getEnabledClassFeatures(card).map(f=>f.id));
   const types=weaponTypes.filter(t=>type ? t===type : Object.hasOwn(ancestryTypes,t));
@@ -1086,6 +1116,7 @@ function affinityOption(attack,sourceItem,spellCast,turnState,card,weaponTypes) 
     ...(!type && !reason ? {warning:"Solo per il tipo di danno dell’antenato."} : {})};
 }
 function fixedBonusError(id) {
+  if (id===EMPOWERED_EVOCATION) return "Verifica il modificatore di Intelligenza.";
   if (id===AFFINITY) return "Verifica il modificatore di Carisma.";
   return id==="barbaro-ira" ? "Verifica il bonus dell’Ira." : "Verifica il modificatore di Saggezza.";
 }
@@ -1137,6 +1168,7 @@ function riderOptionsFor(attack, { spellCast = null, favoredFoe = null, sourceIt
       ...([PLANAR,PREY].includes(rider.id) && !reason ? {mandatory:true,
         ...(rider.id===PLANAR ? {warning:"Tutti i danni del colpo diventano forza."} : {types:weaponTypes.slice(0,1)})} : {}),
       ...(rider.id===DREAD && dreadMode(monkMode) && !reason ? {mandatory:true,types:weaponTypes.slice(0,1)} : {}),
+      ...(rider.id===EMPOWERED_EVOCATION && !reason ? evocationOption(attack,sourceItem,spellCast,turnState,card) : {}),
       ...(rider.id===AFFINITY && !reason ? affinityOption(attack,sourceItem,spellCast,turnState,card,weaponTypes) : {}),
       ...(rider.potentCleric && !reason ? potentBonus(card,attack) : {}),
       ...(rider.id===DIVINE_FURY ? divineRider(card,!!turn && !reason) : {}),
@@ -1843,6 +1875,7 @@ export function pcAttackPreview({
   if (reason || (monkAbility && attack === baseAttack)) return {ready:false, blocker:reason || "Controlla le Arti Marziali.",
     defenses:[],profileDefenses:{},total:0,hp:null};
   const spellPlan = attack.spell && sourceItem ? pcAttackSpellCastPlan({ attack, sourceItem, targetItem, spellCast, turnState, outcome }) : null;
+  if (spellPlan?.maximum) amounts={...amounts,c1:spellPlan.maximum};
   if (attack.area) return { ready: false, blocker: "Attacco ad area: scegli le creature dell'area.", defenses: [], profileDefenses: {}, total: 0, hp: null };
   const card = sourceItem?.metadata?.[META_KEY]?.initiativeCard || {};
   // A miss or a passed save deals no damage (half with Potent Cantrip); extras only with a hit or a failed save.
@@ -2065,6 +2098,7 @@ export function pcAttackPreview({
     ...(wards.has(targetItem?.id)?{wardAbsorbed:wards.get(targetItem.id).absorbed}:{}), ...(naturalHeal?{naturalHeal}:{}), ...(weakened ? {weakened:true} : {}), ...(hitEffectCounts.length ? { hitEffectCounts } : {}), profileDefenses, total, hp, ...(secondary ? { secondary } : {}),
     ...(hitPlan?.causality ? { hitEffect: hitPlan.causality } : {}),
     ...(spellPlan?.ok ? { spell: { slotLevel: spellPlan.slotLevel, dice: spellPlan.dice, index: spellPlan.index, total: spellPlan.total,
+      ...(spellPlan.maximum ? {maximum:spellPlan.maximum} : {}),
       firstOfCast: spellPlan.firstOfCast, ...(spellPlan.leap ? { leap: true } : {}), ...(spellPlan.fromActiveSpell ? { fromActiveSpell: true } : {}),
       // A readied spell's release (lot T6d): no slot to ask for.
       ...(spellPlan.readiedRelease ? { readiedRelease: { ...spellPlan.readiedRelease } } : {}),
@@ -2166,6 +2200,13 @@ export function buildPcAttackMutation({
   // A leveled spell (lotto L4): checked against the live cast (pcAttackState.spellCast) and the caster's concentration.
   const spellPlan = attack.spell ? pcAttackSpellCastPlan({ attack, sourceItem, targetItem, spellCast, turnState, outcome }) : null;
   if (spellPlan && !spellPlan.ok) throw new Error(`${spellPlan.reason} Riapri l'attacco.`);
+  if (spellPlan?.maximum) componentAmounts={...componentAmounts,c1:spellPlan.maximum};
+  const boost=spellPlan?.firstOfCast && spellCast?.overchannel
+    ? resolveOverchannel(sourceItem,getSpellDefinition(attack.spell.spellId),{phase:"cast",slotLevel:spellPlan.slotLevel},
+      spellCast.overchannel,spellCast.overchannel.roll,attackInstanceId) : null;
+  const [boostCost,backlash]=boost?.operations || [];
+  const recharge=spellPlan?.firstOfCast && !spellPlan.readiedRelease
+    ? transpositionRecharge(sourceItem,getSpellDefinition(attack.spell.spellId)) : null;
   // The release of a readied spell (lot T6d): a leveled spell's new cast, or a cantrip, held by the attacker off its turn.
   const readiedHold = spellPlan?.readiedRelease
     ? pcAttackReadiedRelease({ sourceItem, spellId: attack.spell.spellId, turnState })
@@ -2220,6 +2261,9 @@ export function buildPcAttackMutation({
   if (spellPlan?.next && (chosenRiders.some(r=>r.id===AFFINITY) ||
       !spellPlan.firstOfCast && sourceMeta.pcAttackState?.spellCast?.affinityUsed))
     spellPlan.next.affinityUsed=true;
+  if (spellPlan?.next && (chosenRiders.some(r=>r.id===EMPOWERED_EVOCATION) ||
+      !spellPlan.firstOfCast && sourceMeta.pcAttackState?.spellCast?.evocationUsed))
+    spellPlan.next.evocationUsed=true;
   const usedBond=chosenRiders.some(r=>r.id===ENHANCED_BOND);
   const bond=(usedBond || spellPlan?.next && !spellPlan.next.complete) && enhancedBondParent(sourceItem,META_KEY);
   if (bond && !usedBond && spellPlan?.next && !spellPlan.next.complete &&
@@ -2285,7 +2329,7 @@ export function buildPcAttackMutation({
   if (soulError) throw new Error(soulError);
   const guidedHit=!!aim.bladeRoll && focusOutcome==="hit";
   const planar=chosenRiders.some(r=>r.id===PLANAR) && planarBond(sourceMeta,targetItem.id,turn);
-  const featureStateChanged = monkMode==="priest" || !!foe.marking || !!planar || guidedHit || !!duelist || (!!stroke && !stroke.legend) || activationPlan.stateChanged || monsterSpend.changed || kiCost > 0 || !!monk.markBonus;
+  const featureStateChanged = !!recharge || !!boostCost || monkMode==="priest" || !!foe.marking || !!planar || guidedHit || !!duelist || (!!stroke && !stroke.legend) || activationPlan.stateChanged || monsterSpend.changed || kiCost > 0 || !!monk.markBonus;
   let featureState = monsterSpend.changed ? monsterSpend.state : activationPlan.state;
   if (kiCost) {
     const card = sourceMeta.initiativeCard;
@@ -2313,6 +2357,10 @@ export function buildPcAttackMutation({
   }
   if (foe.marking) featureState=spendFoe(featureState ?? sourceMeta[CLASS_FEATURE_STATE_FIELD],sourceMeta.initiativeCard);
   if (planar) featureState=planClassFeatureDeactivation(featureState ?? sourceMeta[CLASS_FEATURE_STATE_FIELD],planar.instanceId).state;
+  // Merge the use with the slot in the same guarded patch, including on a miss.
+  for (const cost of [boostCost,recharge]) if (cost)
+    featureState=planClassFeatureResourceAdjustment(featureState ?? sourceMeta[CLASS_FEATURE_STATE_FIELD],
+      cost.pool,cost.characterBuild,cost.adjustment).state;
   if (["attack","surge"].includes(monkMode) && featureStateChanged && kiActionTurn(sourceItem,turnState)
     && monkSummary(sourceMeta.initiativeCard,featureState).current < monkSummary(sourceMeta.initiativeCard,sourceMeta[CLASS_FEATURE_STATE_FIELD]).current) {
     monk.next.kiAction = true;
@@ -2523,6 +2571,7 @@ export function buildPcAttackMutation({
     ...(monsterSpend.spent.length ? { monster: { name: attack.label, spent: monsterSpend.spent } } : {}),
     // slotTracked turns true when pcAttackExecution.js spends the slot in the first registration's command.
     ...(attack.spell ? { spell: { spellId: attack.spell.spellId, name: attack.spell.name, level: attack.spell.level,
+      ...(spellPlan.maximum ? {overchannel:true} : {}),
       slotLevel: spellPlan.slotLevel, dice: spellPlan.dice, type: attack.components[0].type, typeLabel: damageTypeLabel(attack.components[0].type),
       index: spellPlan.index, total: spellPlan.total, firstOfCast: spellPlan.firstOfCast, slotTracked: false, ...(spellPlan.pact ? { pact: true } : {}),
       ...(spellPlan.leap ? { leap: true } : {}), ...(spellPlan.leapPending ? { leapPending: true } : {}),
@@ -2747,7 +2796,8 @@ export function buildPcAttackMutation({
     burstChanges: burstRows.filter((row) => row.change.changed).map((row) => ({ item: row.item, change: row.change })),
     // Vampiric Touch's healing of the caster: its own projection after the commit (no concentration warnings).
     ...(casterHealChange?.changed ? { casterHealChange: { item: sourceItem, change: casterHealChange } } : {}),
-    operations: [...(change?.changed || secondaryChange?.changed || activationPlan.tempHp.some((row) => row.change.changed)
+    ...(backlash ? {overchannelDamage:{item:sourceItem,change:boost.change}} : {}),
+    operations: [...(backlash ? [backlash] : []), ...(change?.changed || secondaryChange?.changed || activationPlan.tempHp.some((row) => row.change.changed)
       || burstRows.some((row) => row.change.changed) || casterHealChange?.changed ? [{ type: "hp:set", updates: inspiringHpUpdates([
       ...(change?.changed ? [{
         itemId: targetItem.id, hp: change.afterHP, hpMax: change.hpMax, tempHp: change.afterTempHp,
@@ -2796,7 +2846,7 @@ export function buildPcAttackMutation({
     ...(readiedHold ? [{ type: "concentration:break", casterIds: [sourceItem.id], reference: readiedHold.instanceId, reason: "readied-release" }] : [])],
     options: {
       commandId: attackInstanceId, correlationId: attackInstanceId, sourceId: sourceItem.id,
-      targetIds: [...new Set([targetItem.id, ...(markReady.length?[sourceItem.id]:[]), ...opportunity.flatMap(op=>op.targetIds || []), ...(secondaryItemUsed ? [secondaryItemUsed.id] : []), ...pillTargetIds,
+      targetIds: [...new Set([targetItem.id, ...(backlash?[sourceItem.id]:[]), ...(markReady.length?[sourceItem.id]:[]), ...opportunity.flatMap(op=>op.targetIds || []), ...(secondaryItemUsed ? [secondaryItemUsed.id] : []), ...pillTargetIds,
         ...burstRows.map((row) => row.item.id), ...(command.instanceId || casterHealChange?.changed || biteBonusOperations.length || readiedHold || noOpportunity
           ? [sourceItem.id] : []), ...(allyPlan ? [ally.item.id] : [])])],
       kind: PC_ATTACK_HISTORY_KIND, label,
@@ -3247,7 +3297,22 @@ function areaTargetLimitText(attack) {
   return attack.area.maxTargets === 1 ? `${name}: un solo bersaglio.` : `${name}: al massimo ${attack.area.maxTargets} bersagli.`;
 }
 
-function areaFactor(attack, outcome, card, evasion = false) {
+export function pcAttackAreaSculpt(attack,sourceItem) {
+  if (!attack?.area || !attack.cantrip || !pcAttackSave(attack)) return 0;
+  return sculptLimit(sourceItem,getSpellDefinition(attack.cantrip.spellId),{phase:"cast",slotLevel:0});
+}
+
+function areaSculptError(attack,sourceItem,members) {
+  const protectedIds=members.filter(m=>m.sculpted===true).map(m=>m.item.id);
+  if (!protectedIds.length) return "";
+  const outcomes=Object.fromEntries(members.map(m=>[m.item.id,m.outcome]));
+  return validSculpt(protectedIds,sourceItem?.id,Object.keys(outcomes),outcomes,pcAttackAreaSculpt(attack,sourceItem))
+    ? "" : "Plasmare Incantesimi: verifica il lanciatore e la creatura protetta.";
+}
+
+function areaFactor(attack, member, card, evasion = false) {
+  if (member.sculpted===true) return "zero";
+  const {outcome}=member;
   if (outcome === "immune") return "zero";
   const base = outcome === "failed" ? "full"
     : outcome === "passed" && (attack.saveHalf || (attack.cantrip && pcAttackHasPotentCantrip(card))) ? "half" : "zero";
@@ -3276,7 +3341,7 @@ function areaProjection(member,list,reactions,attack,card,sharedComponents,bless
     const recipient=list.find(m=>m.item.id===id);
     if (!recipient?.outcome) return null;
     return {components:blessedComponents(sharedComponents,blessed,id),inputs,
-      factor:areaFactor(attack,recipient.outcome,card,pcAttackTargetEvasion(attack,recipient.item))};
+      factor:areaFactor(attack,recipient,card,pcAttackTargetEvasion(attack,recipient.item))};
   });
 }
 
@@ -3291,6 +3356,8 @@ export function pcAttackAreaPreview({
   if (!attack?.area) return { ready: false, blocker: "Non è un attacco ad area.", rows: [], total: 0 };
   const card = sourceItem?.metadata?.[META_KEY]?.initiativeCard || {};
   const chosen = (Array.isArray(members) ? members : []).filter((member) => member?.item);
+  const sculptError=areaSculptError(attack,sourceItem,chosen);
+  if (sculptError) return {ready:false,blocker:sculptError,rows:[],total:0};
   const modeOption = attack.mode && sourceItem ? modeOptionFor(getPcAttackActivation(attack.mode.id), { sourceItem, turnState }) : null;
   const breathOption = attack.breath && sourceItem
     ? breathOptionFor(attack, card, normalizeClassFeatureState(sourceItem.metadata?.[META_KEY]?.[CLASS_FEATURE_STATE_FIELD])) : null;
@@ -3304,7 +3371,7 @@ export function pcAttackAreaPreview({
   const rows = chosen.map((member) => {
     const components=blessedComponents(sharedComponents,blessed,member.item.id);
     const evasion = pcAttackTargetEvasion(attack, member.item);
-    const factor = areaFactor(attack, member.outcome, card, evasion);
+    const factor = areaFactor(attack, member, card, evasion);
     const meta = member.item.metadata?.[META_KEY] || {};
     const profileDefenses = damageDefensesForItem(member.item, META_KEY);
     const effective=attackDefensesFor(profileDefenses,null,member.item,META_KEY,pcAttackAreaMagicIgnored(attack,member.item),sourceItem);
@@ -3339,6 +3406,7 @@ export function pcAttackAreaPreview({
     const option = options.find((entry) => entry.id === rider.id);
     if (!option) return "Extra non disponibile per questo attaccante.";
     if (!option.available) return `${option.label}: ${option.reason}`;
+    if (rider.id===EMPOWERED_EVOCATION && option.fixedAmount!=null && Number(rider.amount)!==option.fixedAmount) return fixedBonusError(rider.id);
     if (rider.id===BLESSED_STRIKES && option.types.includes(rider.type)) return !blessed?.targetId ? "Scegli una creatura per Colpi Benedetti." :
       blessedRollError(rider.amount) || (amountsReady && !blessedHit ? blessedDamageError : "");
     return option.types.includes(rider.type) ? "" : `${option.label}: scegli il tipo di danno.`;
@@ -3350,8 +3418,8 @@ export function pcAttackAreaPreview({
     : modeOption && !modeOption.available ? `${modeOption.label}: ${modeOption.reason}`
     : breathOption && !breathOption.available ? `${attack.breath.name}: ${breathOption.reason}`
     : rows.some((row) => !outcomes.includes(row.outcome)) ? "Scegli l'esito del tiro salvezza di ogni creatura."
-    // Every creature immune: nothing to roll.
-    : rows.some((row) => row.outcome !== "immune") && attack.components.some((component) => !validAmount(amounts?.[component.id])) ? "Inserisci il danno."
+    // No roll when every target is immune or protected.
+    : chosen.some(m=>m.outcome!=="immune" && m.sculpted!==true) && attack.components.some((component) => !validAmount(amounts?.[component.id])) ? "Inserisci il danno."
     : riderBlock ? riderBlock
     : chosenExtras.some((extra) => !damageTypeSet.has(extra.type)) ? "Scegli il tipo di ogni componente extra."
     : [...riders, ...chosenExtras].some((entry) => !validAmount(entry.amount)) ? "Inserisci il danno di ogni extra."
@@ -3391,6 +3459,8 @@ export function buildPcAttackAreaMutation({
     if (member.item.id === sourceItem.id) throw new Error("L'attaccante non è tra le creature colpite dalla sua area.");
     if (!pcAttackAreaOutcomes(attack).includes(member.outcome)) throw new Error("Scegli l'esito del tiro salvezza di ogni creatura.");
   }
+  const sculptError=areaSculptError(attack,sourceItem,list);
+  if (sculptError) throw new Error(sculptError);
   const sourceMeta = sourceItem.metadata?.[META_KEY] || {};
   const card = sourceMeta.initiativeCard || {};
   const turn = attackTurn(turnState);
@@ -3425,8 +3495,8 @@ export function buildPcAttackAreaMutation({
   const sharedComponents = areaComponents(attack, chosenRiders, chosenExtras, modeOption);
   const blessed=chosenRiders.find(r=>r.id===BLESSED_STRIKES);
   const amounts = componentAmounts && typeof componentAmounts === "object" ? componentAmounts : {};
-  // Every creature immune (a monster's action, fase 5, lotto 2): no damage to roll.
-  const allImmune = list.every((member) => member.outcome === "immune");
+  // No roll when every target is immune or protected.
+  const allImmune = list.every(member=>member.outcome==="immune" || member.sculpted===true);
   const unrolled = (value) => value === "" || value === null || value === undefined;
   const inputs = Object.fromEntries([
     ...attack.components.map((component) => [component.id, allImmune && unrolled(amounts[component.id]) ? 0 : damageAmount(amounts[component.id])]),
@@ -3439,7 +3509,7 @@ export function buildPcAttackAreaMutation({
     if (!Number.isFinite(meta.hp) || !Number.isFinite(meta.hpMax) || meta.hp < 0 || meta.hpMax < 0)
       throw new Error(`${member.item.name || member.item.id} non ha PF canonici validi.`);
     const evasion = pcAttackTargetEvasion(attack, member.item);
-    const factor = areaFactor(attack, member.outcome, card, evasion);
+    const factor = areaFactor(attack, member, card, evasion);
     const memberReactions = factor === "zero" ? []
       : (Array.isArray(damageReactions) ? damageReactions : []).filter((reaction) => damageReactionAppliesTo(reaction, member.item.id));
     const components=blessedComponents(sharedComponents,blessed,member.item.id);

@@ -1,4 +1,6 @@
 import { wardState, wardAdjustment } from "./wizardWard.js";
+import { pcAttackHasPotentCantrip } from "./pcAttackRiderCatalog.js";
+import { evokerFactor, sculptLimit, validSculpt } from "./wizardSculpt.js";
 import { applyProjectedWards } from "./projectedWard.js";
 import { wardOperations, wardRecords, wardedBondParts } from "./wizardWardDamage.js";
 import { emissaryReturn } from "./emissaryDamage.js";
@@ -1214,13 +1216,14 @@ function castContextFor({ spell, resolution, command, mobileAura, boardToken, pl
     .some((choice) => choice.summaryLabel && choice.id === text(command?.spell?.choiceValue))
     ? text(command.spell.choiceValue)
     : "";
-  if (!command?.spell?.castContext?.shadowDarkness && !command?.spell?.castContext?.transmutedType && !hasActiveResolution && !hasScaledReminder && !mobileAura && !boardToken
+  const maximized = command?.spell?.castContext?.overchannel === true;
+  if (!maximized && !command?.spell?.castContext?.shadowDarkness && !command?.spell?.castContext?.transmutedType && !hasActiveResolution && !hasScaledReminder && !mobileAura && !boardToken
     && !resolution?.targeting && !resolution?.choice && !keptChoice) return null;
   const context = {
     ...(command?.spell?.castContext && typeof command.spell.castContext === "object"
       ? clone(command.spell.castContext)
       : {}),
-    ...(hasActiveResolution || hasScaledReminder ? { slotLevel: command.spell.slotLevel } : {}),
+    ...(maximized || hasActiveResolution || hasScaledReminder ? { slotLevel: command.spell.slotLevel } : {}),
     ...(mobileAura ? { mobileAura: true } : {}),
     ...spiritAuraContext,
     ...(boardToken ? { boardToken: true } : {}),
@@ -1306,9 +1309,11 @@ async function defaultConcentrationWarnings(entries = [], _plan = {}, { sceneEpo
       .filter((entry) => (entry.change.magicMissile?.darts || 0) > dart)
       .map((entry) => ({ itemId: entry.item.id, damage: entry.change.magicMissile.dartDamages[dart] })));
   }
-  const whole = damaged.filter((entry) => !entry.change.magicMissile)
-    .map((entry) => ({ itemId: entry.item.id, damage: entry.change.requested }));
+  const whole = damaged.filter((entry) => !entry.change.magicMissile && (!entry.overchannel || entry.change.requested>entry.overchannel))
+    .map((entry) => ({ itemId: entry.item.id, damage: entry.change.requested-(entry.overchannel || 0) }));
   if (whole.length) waves.unshift(whole);
+  const backlash=damaged.filter(e=>e.overchannel).map(e=>({itemId:e.item.id,damage:e.overchannel}));
+  if (backlash.length) waves.push(backlash);
   for (const [index, changes] of waves.entries()) {
     // The tokens as the commit left them, read again: a concentration the hit already ended (0 HP, Privo di
     // sensi) asks for no save.
@@ -1590,6 +1595,20 @@ async function buildPlan(command, runtime) {
       || (await runtime.readItems([casterId]))[0]
       || null
     : null;
+  const sculpted=command.outcomes?.sculptedIds;
+  if (sculpted?.length && !validSculpt(sculpted,casterId,targetIds,command.outcomes.byTarget,
+      sculptLimit(caster,spell,command.spell))) {
+    return {valid:false,errors:[{code:"sculpt-changed",message:"Verifica Plasmare Incantesimi e i bersagli visibili."}]};
+  }
+  // Read the current caster as in Attacchi. Do not turn the successful save into a failed one.
+  if (spell.level===0 && command.hp?.mode==="damage" && command.hp.outcomeFactors &&
+      pcAttackHasPotentCantrip(caster?.metadata?.[META_KEY]?.initiativeCard)) {
+    const factors={...command.hp.outcomeFactors};
+    for (const id of targetIds) {
+      factors[id]=evokerFactor(factors[id],command.outcomes?.byTarget?.[id],true,sculpted,id);
+    }
+    command={...command,hp:{...command.hp,outcomeFactors:factors}};
+  }
   // Lot F7-2 of docs/STUDIO_TALENTI.md: the resistances the caster's spells ignore, read from its card (never from the
   // request), for every defense of this cast (hp.resistanceBypass), as the panel's preview counts them.
   if (command?.hp && typeof command.hp === "object") {
@@ -2810,6 +2829,24 @@ async function buildPlan(command, runtime) {
   } catch (error) {
     return {valid:false,errors:[{code:error.code==="chalice-healing"?"chalice-healing":"unicorn-healing",message:error.message}]};
   }
+  // Backlash is a separate hit after the spell. When the caster also stands in
+  // the area there must still be a single guarded HP write for that creature.
+  const overchannel=runtime.extraOperations?.some(op=>op.expectedUses!==undefined && op.pool?.id==="mago-saturazione-magica-usi");
+  const backlash=overchannel && runtime.extraOperations.find(op=>op.type==="hp:set" && op.overchannel)?.updates?.[0];
+  if (backlash) {
+    const meta=itemMeta(caster);
+    const prior=entries.find(e=>e.item.id===caster?.id);
+    if (!caster || backlash.itemId!==caster.id || meta.hp!==backlash.expectedHP?.value ||
+        meta.hpMax!==backlash.expectedHPMax?.value || prior && prior.change.mode!==QUICK_HP_MODES.DAMAGE)
+      return {valid:false,errors:[{code:"overchannel-changed",message:"Verifica i PF del Mago prima di usare Saturazione Magica."}]};
+    const amount=backlash.hpIntent.amount;
+    const change=calculateQuickHPChange({value:(prior?.change.requested || 0)+amount,mode:QUICK_HP_MODES.DAMAGE,
+      hp:meta.hp,hpMax:meta.hpMax,tempHp:meta.tempHp,deathSaveDamage:takesDeathSaveDamage(meta)});
+    if (prior) {
+      prior.change={...prior.change,...change};
+      prior.overchannel=amount;
+    } else entries.push({item:caster,outcome:"",change,overchannel:amount});
+  }
   const sharedHpPreview = buildSharedHpPreview(allItems, entries, command.sharedHp || {});
   if (sharedHpPreview.conflicts.length) return { valid: false, errors: sharedHpPreview.conflicts.map(conflict => ({
     code: conflict.reason, message: conflict.reason === "shared-hp-selection-required"
@@ -3049,6 +3086,7 @@ async function buildPlan(command, runtime) {
     sharedHpPreview,
     effectOperations,
     effectSubjectIds: uniqueIds(effectSubjectIds),
+    ...(overchannel ? {overchannel:true} : {}),
     ...(wards.size ? {wardDamage:true,wardTargetIds:[...wards.keys()]} : {}),
     spellInstanceId,
     concentrationAction,
@@ -3487,7 +3525,7 @@ export async function executeSpellAreaResolution(
   } = plan;
   // Committed with the spell, in the same command (the spell slot spent: spellSlotSpendCore.js). A slot is
   // spent even when the area catches nobody.
-  const extraOperations = Array.isArray(runtime.extraOperations) ? runtime.extraOperations : [];
+  const extraOperations = Array.isArray(runtime.extraOperations) ? runtime.extraOperations.filter(op=>!(plan.overchannel && op.overchannel && op.type==="hp:set")) : [];
   if (!entries.length && !effectOperations.length && !extraOperations.length
     && !plan.nextStaticZoneItems.length && !plan.requestedZoneTrigger
     && !spellBoardTokenSideEffects.length
@@ -3706,7 +3744,7 @@ export async function executeSpellAreaResolution(
           if (!runtime.isCurrent(sceneEpoch)) throw new Error("scene-epoch-stale-after-zone-delete");
         }
         // The ward and any damage that gets through must pass the same preconditions.
-        const coordinatedHP = plan.sharedHpPreview.groups.length > 0 || plan.wardDamage;
+        const coordinatedHP = plan.sharedHpPreview.groups.length > 0 || plan.wardDamage || plan.overchannel;
         if (!coordinatedHP) await updateHP(runtime, entries);
         if (entries.length && !coordinatedHP) {
           canonicalCommitted = true;
@@ -3720,7 +3758,7 @@ export async function executeSpellAreaResolution(
             updates: entries.map(entry => ({
             itemId: entry.item.id, hp: entry.change.afterHP, hpMax: entry.change.hpMax, tempHp: entry.change.afterTempHp,
             hpIntents: sharedHpIntents(entry, command.commandId || runtime.operationId || plan.spellInstanceId),
-            ...(plan.wardDamage ? {expectedHP:entry.change.hp,expectedHPMax:entry.change.hpMax} : {}),
+            ...(plan.wardDamage || plan.overchannel ? {expectedHP:entry.change.hp,expectedHPMax:entry.change.hpMax} : {}),
           })) }] : []),
           ...(plan.zeroHPReconcileIds.length ? [{
             type: "condition:reconcile-zero-hp",

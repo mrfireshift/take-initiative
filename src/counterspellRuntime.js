@@ -10,6 +10,7 @@ import { wildCastBlock } from "./druidCasting.js";
 import { theftCastingBlock } from "./spellTheft.js";
 import { getSpellDefinition } from "./spells-srd.js";
 import { sanitizeQuickActions } from "./quickActionsCore.js";
+import { transpositionRecharge } from "./wizardConjuration.js";
 import { resolveWard } from "./wizardWard.js";
 import { resolveDivination } from "./wizardDivination.js";
 import { planSpellCastCost, spellSlotChoices } from "./spellSlotSpendCore.js";
@@ -203,7 +204,8 @@ export async function castCounterspell(selection = {}, { confirm = () => false }
     isCurrent: isCurrentSceneEpoch,
     sceneIdentity: sceneContext.sceneIdentity,
     commandId: sceneContext.commandId,
-    extraOperations: [...endSurgeVeil(caster), ...endSurgeVeil(target), ...(cost.operation ? [cost.operation] : []), ...reaction.operations, ...[ownWard.operation, targetWard.operation, targetOperation, targetCost?.slotOperation, targetCost?.recovery, targetCost?.counterOperation].filter(Boolean)],
+    extraOperations: [...endSurgeVeil(caster), ...endSurgeVeil(target), ...(cost.operation ? [cost.operation] : []), ...reaction.operations, ...[ownWard.operation, targetWard.operation,
+      countered && target && transpositionRecharge(target,selection.spell), targetOperation, targetCost?.slotOperation, targetCost?.recovery, targetCost?.counterOperation].filter(Boolean)],
     castCost: cost.spent,
   });
   const spent = [cost.spent, reaction.applies && !reaction.alreadyUsed ? "reazione" : "", planned.context.targetSlot

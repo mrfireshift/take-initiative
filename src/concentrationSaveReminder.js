@@ -2,7 +2,7 @@ import OBR from "@owlbear-rodeo/sdk";
 import { EFFECT_SAVE_REMINDER_NOTICE_CHANNEL, ID } from "./constants.js";
 import {
   concentrationDamageByItemId,
-  concentrationSaveWarningsForItems,
+  damageConcentrationWarnings,
 } from "./concentrationSaveReminderCore.js";
 import {
   effectSaveReminderNoticesForDamage,
@@ -59,7 +59,7 @@ export async function broadcastConcentrationSaveWarnings(changes = [], options =
   }
   const normalizedChanges = [...damageById].map(([itemId, damage]) => ({ itemId, damage,
     ...(sourceById.get(itemId) ? { sourceId: sourceById.get(itemId) } : {}) }));
-  const warnings = concentrationSaveWarningsForItems({
+  const warnings = await damageConcentrationWarnings({
     items,
     changes: normalizedChanges,
     eventId,

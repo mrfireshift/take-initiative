@@ -104,7 +104,7 @@ function renderOutcomeButtons(documentRef, target, callbacks) {
       className: `unified-outcome-button is-${option.value}`,
       value: option.value,
       pressed: target.outcome?.value === option.value,
-      disabled: (target.saveMetamagic?.picked === true && !target.saveMetamagic.physical) || target.eligible === false || (target.disabled === true && target.selected !== true),
+      disabled: !!target.sculpt?.picked || (target.saveMetamagic?.picked === true && !target.saveMetamagic.physical) || target.eligible === false || (target.disabled === true && target.selected !== true),
       attributes: { "data-outcome": option.value },
     });
     button.addEventListener("click", (event) => {
@@ -466,12 +466,22 @@ export function renderTargetMatrix(documentRef, model, callbacks = {}) {
     }));
     // A defense's chip beside the name: on one line when both fit, below when they do not, so a long name is never cut.
     const defenseChips = renderDefenseChips(documentRef, target, callbacks);
-    const identity = defenseChips || target.saveMetamagic || target.seeking?.length
+    const identity = defenseChips || target.sculpt || target.saveMetamagic || target.seeking?.length
       ? createNode(documentRef, "div", {
         className: "unified-target-row__identity",
         children: [label],
       })
       : label;
+    if (target.sculpt) {
+      const {picked}=target.sculpt;
+      const button=createButton(documentRef,{
+        label:picked?"Protetto":"Proteggi",pressed:picked,className:"unified-filter-button",
+        ariaLabel:"Plasmare Incantesimi · "+target.label,
+        attributes:{"data-sculpt":target.key,title:"Plasmare Incantesimi · creatura visibile"},
+      });
+      button.addEventListener("click",()=>callbacks.onSculpt?.(target.key));
+      identity.append(button);
+    }
     if (target.saveMetamagic) {
       const {picked,label:caption} = target.saveMetamagic;
       const button = createButton(documentRef, {
@@ -504,7 +514,7 @@ export function renderTargetMatrix(documentRef, model, callbacks = {}) {
     }
     if (targets.outcomes.visible) {
       const primaryOutcome = renderOutcomeButtons(documentRef, target, callbacks);
-      if ((!target.saveMetamagic?.picked || target.saveMetamagic.physical) && target.counterSave && target.eligible!==false && (!target.disabled || target.selected) && callbacks.counterGuard) {
+      if (!target.sculpt?.picked && (!target.saveMetamagic?.picked || target.saveMetamagic.physical) && target.counterSave && target.eligible!==false && (!target.disabled || target.selected) && callbacks.counterGuard) {
         row.append(counterButton(documentRef,target.key,target.counterId,callbacks.counterGuard(),
           ()=>callbacks.onOutcomeChange(target.key,"passed")));
       }
@@ -705,6 +715,18 @@ function magicMissileDartsValue(values) {
     ? "-" : String(Math.max(0, Math.floor(Number(value) || 0))))).join(" ");
 }
 
+function dartOverchannelControl(documentRef,offer,callbacks) {
+  const title="Saturazione Magica";
+  const toggle=createNode(documentRef,"input",{attributes:{type:"checkbox","data-overchannel":"","aria-label":title}});
+  toggle.checked=offer.picked;
+  toggle.addEventListener("change",()=>callbacks.onOverchannel?.());
+  const label=createNode(documentRef,"label",{className:"unified-target-limit-toggle",attributes:{title},
+    children:[toggle,createNode(documentRef,"span",{className:"unified-target-limit-toggle__text",text:"Massimizza"})]});
+  const note=[offer.uncertain?"Se da Mago":"",offer.dice ? offer.dice+"d12 necrotici su di te" : ""].filter(Boolean).join(" · ");
+  if (note) label.append(createNode(documentRef,"small",{className:"unified-target-limit-toggle__text",text:note}));
+  return label;
+}
+
 function renderMagicMissileDarts(documentRef, view, callbacks = {}) {
   const block = createNode(documentRef, "div", {
     className: `unified-darts${view.invalid ? " is-invalid" : ""}`,
@@ -715,6 +737,7 @@ function renderMagicMissileDarts(documentRef, view, callbacks = {}) {
     children: [
       createNode(documentRef, "span", { className: "unified-field__label", text: "Dardi" }),
       createNode(documentRef, "span", { className: "unified-darts__count", text: view.countLabel }),
+      ...(view.overchannel ? [dartOverchannelControl(documentRef,view.overchannel,callbacks)] : []),
       createNode(documentRef, "span", {
         className: "unified-darts__status",
         text: `${view.dice} ciascuno · ${view.status}`,
@@ -738,7 +761,8 @@ function renderMagicMissileDarts(documentRef, view, callbacks = {}) {
       attributes: { "data-darts-step": "remove", tabindex: "-1" },
     });
     setIconContent(remove, "minus.svg");
-    remove.addEventListener("click", () => write(target, target.values.slice(0, -1)));
+    const draft=target.manualValues || target.values;
+    remove.addEventListener("click", () => write(target, draft.slice(0, -1)));
     const add = createButton(documentRef, {
       label: "",
       className: "unified-darts__step",
@@ -747,7 +771,7 @@ function renderMagicMissileDarts(documentRef, view, callbacks = {}) {
       attributes: { "data-darts-step": "add", tabindex: "-1" },
     });
     setIconContent(add, "plus.svg");
-    add.addEventListener("click", () => write(target, [...target.values, null]));
+    add.addEventListener("click", () => write(target, [...draft, null]));
     card.append(createNode(documentRef, "div", {
       className: "unified-darts__target-head",
       children: [
@@ -775,7 +799,7 @@ function renderMagicMissileDarts(documentRef, view, callbacks = {}) {
       });
       input.value = value === null || value === undefined ? "" : String(value);
       input.addEventListener("change", () => {
-        const next = [...target.values];
+        const next = [...draft];
         next[index] = input.value === "" ? null : input.value;
         setTimeout(() => {
           const focusedId = documentRef.activeElement?.id || "";

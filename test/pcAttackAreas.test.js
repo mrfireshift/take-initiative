@@ -29,6 +29,30 @@ const logLines = (result) => buildCombatLogPresentation(null, [{ category: "atta
 const hpOf = (result) => Object.fromEntries(result.operations.filter((operation) => operation.type === "hp:set")
   .flatMap((operation) => operation.updates.map((update) => [update.itemId, update.hp])));
 
+test("MG5d · il TS protetto evita la metà di Trucchetto Potente solo per una creatura visibile",()=>{
+  const sculpt="mago-scuola-di-invocazione-plasmare-incantesimi";
+  const sourceItem=wizard([sculpt,"mago-scuola-di-invocazione-trucchetto-potente"],6);
+  const a={item:imp(),outcome:"passed",sculpted:true},b={item:orc(),outcome:"passed"};
+  const request={sourceItem,action:cantrips,spellId:"xanathar-rombo-di-tuono",members:[a,b],
+    amounts:{c1:11},componentAmounts:{c1:11},attackInstanceId:"rombo"};
+  const view=pcAttackAreaPreview(request);
+  assert.deepEqual(view.rows.map(r=>[r.factor,r.total]),[["zero",0],["half",5]]);
+  assert.ok(view.ready,view.blocker);
+  assert.equal(hpOf(buildPcAttackAreaMutation(request)).orc,10);
+  const blind=structuredClone(sourceItem);
+  blind.metadata[META].conditions={version:2,instances:[{id:"b",active:true,condition:"Accecato"}]};
+  const alone={...request,members:[a],amounts:{},componentAmounts:{}};
+  assert.ok(pcAttackAreaPreview(alone).ready);
+  assert.deepEqual(hpOf(buildPcAttackAreaMutation(alone)),{});
+  for(const changed of [{sourceItem:blind},{members:[a,{...b,sculpted:true}]},{members:[{...a,outcome:"failed"}]},
+      {sourceItem:wizard([])},{spellId:"tasha-turbine-di-spade"},{sourceItem:archer()}]) {
+    const invalid={...request,...changed};
+    assert.match(pcAttackAreaPreview(invalid).blocker,/Plasmare/);
+    assert.throws(()=>buildPcAttackAreaMutation(invalid),/Plasmare/);
+  }
+  assert.equal(pcAttackAreaPreview({...request,sourceItem:wizard([sculpt],2)}).total,0);
+});
+
 test("3C catalog: the area cantrips resolve to an area around the caster; Create Bonfire stays in the spell panel", () => {
   assert.ok(["xanathar-parola-radiosa", "xanathar-rombo-di-tuono", "tasha-turbine-di-spade"].every((id) => pcAttackCantripIds(cantrips).includes(id)));
   assert.equal(pcAttackCantripIds(cantrips).includes("xanathar-creare-falo"), false);
