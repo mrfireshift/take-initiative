@@ -540,9 +540,9 @@ function hpPreviewFor(
   const evasionSave = !isHealing && String(presentation?.outcomes?.save?.ability || "").trim().toLowerCase() === "dex"
     && (spellSaveDamageFactor(spellId, "passed") || QUICK_HP_FACTORS.HALF) === QUICK_HP_FACTORS.HALF;
 
-  preview.targets = (Array.isArray(candidates) ? candidates : [])
-    .filter((candidate) => candidate.selected)
-    .map((candidate) => {
+  const selected=(Array.isArray(candidates) ? candidates : []).filter(candidate=>candidate.selected);
+  const reserves=new Map();
+  const resolveTarget=(candidate,measure=false)=>{
       const beforeHP = candidate.hp;
       const hpMax = candidate.hpMax;
       const base = {
@@ -635,13 +635,17 @@ function hpPreviewFor(
         defense:spellDamageDefenseApplied(primaryHitDefenseRows(candidate,session,primaryHit)),
       }) : null;
       const reacted = isHealing || immune || attackMiss || noDamage ? null : spellDamageWithReactions({
-        wardHP:(candidate.wardHP || 0)-(shard?.absorbed || 0),
+        wardHP:Math.max(0,(candidate.wardHP || 0)-(shard?.absorbed || 0)-(reserves.get(candidate.key) || 0)),
         parts: partsWritten ? damageParts : [{ type: reactionTypes[0], amount: value }],
         factor,
         defenseFor: (type) => (!partsWritten && reactionTypes.length > 1 ? null : spellDamageDefenseApplied(spellDamageDefenseRows({
           types: [type], defenses: candidate.damageDefenses, ignoredTypes: session?.ignoredDefenses?.[candidate.key] }))),
         reactions: (Array.isArray(session?.damageReactions) ? session.damageReactions : []).filter((row) => damageReactionAppliesTo(row, candidate.key)),
       });
+      if (measure) {
+        for (const row of reacted?.records || []) if (row.reactionId==="projected-ward") reserves.set(row.reactorId,row.amount);
+        return;
+      }
       // CAP-MAXHP, lotto X2: Harm never below 1 hit point, as the commit writes it (withSpellHpFloor).
       let change = withSpellHpFloor(calculateQuickHPChange({
         mode,
@@ -651,7 +655,7 @@ function hpPreviewFor(
         hpMax,
         tempHp: candidate.tempHp,
       }), isHealing ? 0 : spellCastHpFloor(spellId));
-      const remaining=reacted?.absorbed ? spellDamagePartsAfterDefense({parts:reacted.remaining,
+      const remaining=reacted?.remaining ? spellDamagePartsAfterDefense({parts:reacted.remaining,
         defenses:candidate.damageDefenses,ignoredTypes:session?.ignoredDefenses?.[candidate.key]}) : null;
       const defenseCount = isHealing || immune || attackMiss || noDamage
         ? null
@@ -697,7 +701,13 @@ function hpPreviewFor(
         ...(wardAbsorbed ? {wardAbsorbed} : {}),
         ...(defenseCount ? { defenseCount } : {}),
       };
-    });
+  };
+  for (const r of session?.damageReactions || []) {
+    if (r.reactionId!=="projected-ward" || !selected.some(c=>c.key===r.reactorId)) continue;
+    const target=selected.find(c=>c.key===r.targetId);
+    if (target) resolveTarget(target,true);
+  }
+  preview.targets=selected.map(c=>resolveTarget(c));
   // CAP-RELATION: the caster's own row, its whole roll with no defense, where its card shows it.
   if (relation && relationCaster && relationCaster.hp !== null && relationCaster.hpMax !== null
     && !preview.targets.some((target) => target.key === relationCaster.key)) {

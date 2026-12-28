@@ -51,7 +51,7 @@ import { wardingInputs } from "./wardingManeuver.js";
 import { bastionButtons, bastionFields, bastionInputs, bastionOffers } from "./bastionInputs.js";
 import { validBastionRoll } from "./bastionDamage.js";
 import { deflectInputs } from "./monkDefenseInputs.js";
-import { damageReactionAppliesTo, isDamageRollReaction } from "./damageReactionCore.js";
+import { projectedCost, projectedInputs, damageReactionAppliesTo, isDamageRollReaction } from "./damageReactionCore.js";
 import { loadMonsterReactions, loadReactionSceneGrid } from "./reactionSceneContext.js";
 import { hasReactionUsed } from "./reactionTrackerCore.js";
 import { DODGE_SAVE_NOTE, dodgeSaveAdvantage, isDodging, SHIELD_MASTER_SAVE_NOTE, SHIELD_MASTER_SAVE_TITLE, shieldMasterDexSave } from "./attackAdvantagePillsCore.js";
@@ -415,7 +415,9 @@ export function bootBossActions(documentRef=document, overrides={}) {
   const defendedAmountsFor=(id,outcome)=>heavyFor(id,outcome)?.inputs || amountsFor(id);
   function defendedDamage(id,outcome,wards=new Map()) {
     return bossDefendedDamage(componentsFor(id),defendedAmountsFor(id,outcome),outcome,hitDefenses(id),ignoredFor(id),markReadyFor(id),evasionUsedFor(id),
-      id?activeBossDamageReactions().filter(row=>damageReactionAppliesTo(row,id)).map(bossDamageReactionRequest):[],targetById(id),wards);
+      id?activeBossDamageReactions().filter(row=>damageReactionAppliesTo(row,id)).map(bossDamageReactionRequest):[],targetById(id),wards,
+      groupSaveDamage()?projectedCost(id,activeBossDamageReactions().map(bossDamageReactionRequest),other=>({
+        components:componentsFor(other),inputs:amountsFor(other),factor:outcomeFactor(draft.outcomes[other],other)})):0);
   }
   // Lot R3b-4: a group save with damage (not an attack group): the creatures with a save outcome.
   const groupSaveDamage=()=>draft?.kind==="group-save" && !attackGroup() && draft.action?.execution?.kind==="save-damage";
@@ -470,6 +472,7 @@ export function bootBossActions(documentRef=document, overrides={}) {
       const label=node("span",`${row.label} di ${row.reactorName}${on}`,"damage-reaction-label");label.title=entry?.rule || "";
       line.appendChild(label);
       if (row.wardId) bastionInputs(node,line,row,busy,()=>{persistDraft();refreshBossDamageView();});
+      else if(row.reactionId==="projected-ward") line.appendChild(node("span","Fino a "+row.amount+" PF","damage-reaction-effect"));
       else if(effect.kind==="halve") line.appendChild(node("span","danno dimezzato","damage-reaction-effect"));
       else if (effect.acBonusDice) wardingInputs(node,line,row,targetById(row.targetId),busy,()=>{
         if (!line.isConnected) return;
@@ -509,11 +512,12 @@ export function bootBossActions(documentRef=document, overrides={}) {
     if(outcomeFactor(outcome,id)==="zero") return [];
     const wards=new Map();
     defendedDamage(id,outcome,wards);
-    const ward=wards.get(id);
+    const remaining=wards.get(id)?.inputs ?? projectedInputs(componentsFor(id),defendedAmountsFor(id,outcome),outcomeFactor(outcome,id),
+      activeBossDamageReactions().filter(row=>damageReactionAppliesTo(row,id)).map(bossDamageReactionRequest));
     const heavy=heavyFor(id,outcome);
     return [...(heavy?.reduction?[{type:HEAVY_ARMOR_DEFENSE,reduction:heavy.reduction}]:[]),
-      ...markNonmagicalDefenses(bossDefenseCounts(componentsFor(id),ward?.inputs??defendedAmountsFor(id,outcome),ward?"hit":outcome,
-        hitDefenses(id),ignoredFor(id),markReadyFor(id),!ward && evasionUsedFor(id)),targetById(id)?.metadata?.[META_KEY]?.initiativeCard)];
+      ...markNonmagicalDefenses(bossDefenseCounts(componentsFor(id),remaining??defendedAmountsFor(id,outcome),remaining?"hit":outcome,
+        hitDefenses(id),ignoredFor(id),markReadyFor(id),!remaining && evasionUsedFor(id)),targetById(id)?.metadata?.[META_KEY]?.initiativeCard)];
   }
   function markBadge(id) {
     if(!draft || !bossTargetMarked(targetById(id),presentation?.profile)) return null;
@@ -985,7 +989,7 @@ export function bootBossActions(documentRef=document, overrides={}) {
     if(!draft.damageReactions.some(row=>row.key===candidate.key)) draft.damageReactions.push({key:candidate.key,reactionId:candidate.reactionId,
       reactorId:candidate.reactorId,reactorName:candidate.reactorName,featureId:candidate.featureId,label:candidate.label,
       ...bastionFields(candidate),
-      targetId:candidate.protectedId || draft.targetId,protectedName:candidate.protectedName || "",amount:"",slotLevel:""});
+      targetId:candidate.protectedId || draft.targetId,protectedName:candidate.protectedName || "",amount:candidate.reactionId==="projected-ward"?candidate.amount:"",slotLevel:""});
     persistDraft();renderBossDamageReactions();refreshBossDamageView();
     const row=draft.damageReactions.find(entry=>entry.key===candidate.key);
     if (!candidate.wardId) setStatus(`${candidate.label} di ${candidate.reactorName}: ${bossDamageReactionMissing(row)?"scrivi la riduzione sotto il danno; ":""}Registra spende la reazione.`);

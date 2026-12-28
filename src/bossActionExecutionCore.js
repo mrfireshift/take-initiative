@@ -12,7 +12,7 @@ import { SPELL_BOARD_TOKEN_META_KEY } from "./spellBoardTokenCore.js";
 import { graveHit, attackDefensesFor, componentDamageAfterDefense, damageDefenseFor, damageDefensesForItem, mergeDamageDefenses, profileDamageDefensesForItem,
   EVASION_DEFENSE, evasionAppliesTo, evasionFactor, evasionForItem, withResistanceBypass, withSpellDamageResistance,
   HEAVY_ARMOR_MASTER_NAME, heavyArmorInputs } from "./damageDefensesCore.js";
-import { guardianDamage, adjustForDamageReactions, damageReactionAppliesTo, defenseWithReactionResistance } from "./damageReactionCore.js";
+import { projectedCost, guardianDamage, adjustForDamageReactions, damageReactionAppliesTo, defenseWithReactionResistance } from "./damageReactionCore.js";
 
 export const BOSS_ACTION_STATE_FIELD = "bossActionState";
 // The seam drawing kept on the map (Cucitura del Non-Luogo): { sourceId, actionInstanceId } of its boss and use.
@@ -219,7 +219,7 @@ export function damageAmount(value) {
 // bypass, kept (lot F7-2 of docs/STUDIO_TALENTI.md): the resistances the attacker's feats ignore (featResistanceBypass), but
 // not those the GM applied again; each piece they touch says its source (resistanceBypass).
 export function defendedComponents(components, inputs, factor, targetItem, ignoredTypes = [], expectedDefenses, marked = false,
-  { attacker = null, source = attacker, bypassedPhysical = [], spell = false, reactions = [], bypass = [], kept = [], wards = null } = {}) {
+  { attacker = null, source = attacker, bypassedPhysical = [], spell = false, reactions = [], bypass = [], kept = [], wards = null, reserved = 0 } = {}) {
   const profileDefenses = damageDefensesForItem(targetItem, META_KEY);
   const ownProfileDefenses = profileDamageDefensesForItem(targetItem, META_KEY);
   // Cleaned as the effective defenses are: a resistance and a vulnerability to the same type both stay (lotto M6).
@@ -233,7 +233,7 @@ export function defendedComponents(components, inputs, factor, targetItem, ignor
   const ignored = new Set(Array.isArray(ignoredTypes) ? ignoredTypes : []);
   // Lot R3b: what the reactions leave to compute (halvings in the inputs, so the factor is "full") and what they resist.
   const reacted = wardedDamage(wards,targetItem,components,inputs,factor,Array.isArray(reactions) && reactions.length
-    ? adjustForDamageReactions({ components, inputs, factor, reactions }) : null);
+    ? adjustForDamageReactions({ components, inputs, factor, reactions }) : null,reserved);
   const computeInputs = reacted?.active ? reacted.inputs : inputs;
   const computeFactor = reacted?.active ? reacted.factor : factor;
   const resisted = new Set(reacted?.active ? reacted.resistanceTypes : []);
@@ -734,7 +734,11 @@ export function buildBossActionGroupMutation({
     const factor = factorFor(target);
     const targetReactions = (Array.isArray(damageReactions) ? damageReactions : []).filter((reaction) => damageReactionAppliesTo(reaction, target.id));
     const damageComponents = defendedComponents(componentsFor(target),inputs,factor,target,ignoredDefenses?.[target.id] || [],
-      expectedDefenses === undefined ? undefined : expectedDefenses?.[target.id] || {},markedIds.includes(target.id),{source:sourceItem,reactions:targetReactions,wards});
+      expectedDefenses === undefined ? undefined : expectedDefenses?.[target.id] || {},markedIds.includes(target.id),{source:sourceItem,reactions:targetReactions,wards,
+        reserved:projectedCost(target.id,damageReactions,id=>{
+          const other=targets.find(t=>t.id===id);
+          return other && {inputs,components:componentsFor(other),factor:factorFor(other)};
+        })});
     if (targetReactions.length) groupReactionRecords.push(...adjustForDamageReactions({components:componentsFor(target),inputs,factor,reactions:targetReactions})
       .records.map((record)=>({id:target.id,...record})));
     const requestedDamage = guardianDamage(groupReactionRecords,target.id,damageComponents.reduce((sum,component)=>sum+component.amount,0),damageComponents);

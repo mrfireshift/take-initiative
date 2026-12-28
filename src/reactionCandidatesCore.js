@@ -16,6 +16,7 @@
 import { haloDice, SPREAD } from "./druidHalo.js";
 import { hawkSpirit, inSpiritAura } from "./druidSpiritAura.js";
 import { cuttingBlocker } from "./bardLore.js";
+import { projectableWard, wardRecipient } from "./projectedWard.js";
 import { canSeeForDodge } from "./tokenSensesCore.js";
 import { beastChoice, TAIL } from "./beastForm.js";
 import { beyondDeath } from "./zealot.js";
@@ -290,6 +291,7 @@ function protectedTargets(entry, reactor, attacker, targets, distance) {
     (friendly(reactor,target) && canSeeForDodge(reactor) && within(distance,reactor,target,9)===true));
   if (entry.id==="glorious-defense") return targets.filter(target=>target.id===reactor.id ||
     (canSeeForDodge(reactor) && within(distance,reactor,target,3)===true));
+  if (entry.id==="projected-ward") return targets.filter(target=>wardRecipient(reactor,target,distance));
   if (entry.id==="spirit-shield") return targets.filter(target=>target.id!==reactor.id && within(distance,reactor,target,9)===true);
   if (["cloud-rune","runic-shield","protective-field"].includes(entry.id))
     return targets.filter(target=>target.id===reactor.id ? entry.id!=="runic-shield"
@@ -388,7 +390,7 @@ export function reactionCandidates(event, { items = [], state = null, options = 
   // Movement (lot R5): its own switch already says so, and the usual case is a monster's Opportunity Attack on a
   // character: the other creatures react even with their switch off.
   const movement = value.trigger.startsWith("move") || value.trigger === "turn-end-near";
-  const reactors = [...byId.values()].filter((item) => order.has(baseId(item.id)) && (baseId(item.id) !== origin || value.trigger==="targeted" || value.trigger==="hit" || event.confirmedDamage?.length)
+  const reactors = [...byId.values()].filter((item) => order.has(baseId(item.id)) && (baseId(item.id) !== origin || value.trigger==="damage" || value.trigger==="targeted" || value.trigger==="hit" || event.confirmedDamage?.length)
     && (isPlayerCharacter(item) ? opts.actors.pcs : opts.actors.npcs || movement) && (creatureCanReact(item) || movement && vigilantAvailable(item,state) || event.confirmedDamage?.length));
 
   for (const entry of reactionTriggerEntriesFor(value.trigger)) {
@@ -400,7 +402,7 @@ export function reactionCandidates(event, { items = [], state = null, options = 
     if (["targeted", "hit", "damage", "miss"].includes(value.trigger) && !filtersMatch(entry, value)) continue;
     for (const reactor of reactors) {
       const isFury=entry.id==="raging-storm";
-      if (baseId(reactor.id)===origin && !isFury && entry.id!=="hawk-spirit" && entry.id!=="cosmic-omen" && entry.flow!=="trinket") continue;
+      if (baseId(reactor.id)===origin && entry.id!=="projected-ward" && !isFury && entry.id!=="hawk-spirit" && entry.id!=="cosmic-omen" && entry.flow!=="trinket") continue;
       if (!entry.opportunityAttack && entry.link!=="protected" && !creatureCanReact(reactor)) continue;
       if (entry.flow==="pact" && !event.attackInstanceId) continue;
       const actorKey = reactionActorKey(reactor);
@@ -409,6 +411,8 @@ export function reactionCandidates(event, { items = [], state = null, options = 
       if (entry.id==="deflect-energy" && !astralState(reactor,state?.round).body) continue;
       if (entry.id==="glorious-defense" && value.critical) continue;
       if (entry.id==="uncanny-dodge" && !canSeeForDodge(reactor)) continue;
+      const projection=entry.id==="projected-ward" ? projectableWard(reactor) : null;
+      if (entry.id==="projected-ward" && !projection) continue;
       if (entry.id==="spirit-shield" && hasCondition(reactor,"Accecato")) continue;
       if (entry.id === "sun-shield" && hasCondition(reactor,"Scudo Solare spento")) continue;
       if (entry.requiresReactorCondition && !hasCondition(reactor, entry.requiresReactorCondition)) continue;
@@ -525,7 +529,8 @@ export function reactionCandidates(event, { items = [], state = null, options = 
           variant: absorbed ? ABSORB_ELEMENTS_CHOICES[absorbed] : "",
           targetIds: entry.targetsHitCreature ? [target.id] : targetIds,
           ...(halo?{halo}:{}),
-          short: halo ? "TS Cos"+(halo.dc?" CD "+halo.dc:"")+" · "+halo.dice+" necrotici"
+          ...(projection ? {amount:projection.current} : {}),
+          short: projection ? "Fino a "+projection.current+" PF" : halo ? "TS Cos"+(halo.dc?" CD "+halo.dc:"")+" · "+halo.dice+" necrotici"
             : entry.id==="spirit-shield" ? "− "+spiritDice(metaOf(reactor).initiativeCard)+"d6"
             : entry.opportunityAttack && escapeHorde(mover) ? entry.short+" · Svantaggio (Sfuggire all’Orda)"
             : entry.opportunityAttack && metaOf(mover).initiativeCard?.barbarianEquipment!=="heavy" &&

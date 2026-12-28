@@ -1,5 +1,6 @@
 import { proficiencyBonusForLevel, totalCharacterLevel } from "./abilityModifiersCore.js";
 
+export const PROJECTED_WARD="mago-scuola-di-abiurazione-interdizione-proiettata";
 export const ARCANE_WARD="mago-scuola-di-abiurazione-interdizione-arcana";
 export const WARD_HP="mago-interdizione-arcana-pf";
 export function wardPool(pool) {
@@ -51,6 +52,7 @@ export const optionalWizardFeatures=[
 ];
 
 export function wizardFeature(feature) {
+  if (feature.id===PROJECTED_WARD) return {...feature,description:"Quando una creatura che vedi entro 9 m subisce danni, puoi usare la reazione per farli assorbire dalla tua Interdizione Arcana. La creatura subisce solo i danni in eccesso."};
   if (feature.id===ARCANE_WARD) return {...feature,trackedResourcePoolIds:[WARD_HP],
     description:"Quando lanci un’abiurazione di almeno 1° livello puoi creare una protezione con PF pari al doppio del livello da Mago più il modificatore di Intelligenza. Assorbe i danni prima di te. Ogni successiva abiurazione di almeno 1° le restituisce il doppio del livello dell’incantesimo in PF. Anche a zero resta fino al riposo lungo."};
   if (feature.id===IMPROVED_ABJURATION) return {...feature,description:"Quando un incantesimo di abiurazione richiede una tua prova di caratteristica, aggiungi il bonus di competenza al tiro. Vale anche per Controincantesimo e Dissolvi Magie."};

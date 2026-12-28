@@ -16,6 +16,7 @@ import { bossCollapseMarkerSpec } from "./bossCollapseCore.js";
 import { createMonsterActionContext } from "./monsterActionContextCore.js";
 import { deflectOperations } from "./monkDefenseCore.js";
 import { loadReactionSceneContext } from "./reactionSceneContext.js";
+import { applyProjectedWards } from "./projectedWard.js";
 import { planReactionFeatureSpend } from "./reactionFeatureRuntime.js";
 import { getEffectsMutationSceneContext, runEffectsMutation, requireAppliedEffectsMutation } from "./effectsMutations.js";
 import { currentSceneEpoch, isCurrentSceneEpoch } from "./sceneEpoch.js";
@@ -310,8 +311,8 @@ export function createBossActionRuntime({
     const reactors=await api.scene.items.getItems(ids);
     if(!scope.isCurrent()) throw new Error("Scena cambiata: riapri la console Boss.");
     plan.reactorIds=[];
-    const spiritContext=reactions.some(r=>r.reactionId==="spirit-shield" || r.reactionId==="aura-of-guardian" || r.reactionId==="protective-bond") ? await loadReactionSceneContext(api) : null;
-    if (spiritContext && !scope.isCurrent()) throw new Error("Scena cambiata. Verifica gli Spiriti Protettori.");
+    const spiritContext=reactions.some(r=>r.reactionId==="projected-ward" || r.reactionId==="spirit-shield" || r.reactionId==="aura-of-guardian" || r.reactionId==="protective-bond") ? await loadReactionSceneContext(api) : null;
+    if (spiritContext && !scope.isCurrent()) throw new Error("Scena cambiata. Verifica le reazioni.");
     for(const reaction of reactions) {
       const reactorItem=reactors.find(item=>item.id===reaction?.reactorId) || null;
       const spend=planReactionFeatureSpend({reactorItem,reaction,initiativeState:scope.turnState,spiritContext,
@@ -323,6 +324,8 @@ export function createBossActionRuntime({
       if(spend.operations.length) plan.reactorIds.push(reactorItem.id);
     }
     if(spiritContext) appendVengeance(plan,scope.item,reactors,!!plan.causality?.attack);
+    const error=applyProjectedWards(plan.operations,reactors,reactions,plan.options?.history?.payload?.damageReactions || []);
+    if (error) throw new Error(error);
   }
   async function executeBossAction(request={},manualRegistration=false) {
     const {sourceId,actionId,targetId}=request;

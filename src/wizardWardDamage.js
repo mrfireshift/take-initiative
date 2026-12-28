@@ -16,21 +16,21 @@ export function absorbWard(item,amount) {
 
 // One ledger per preview or command. Rider damage and a save on the same hit
 // share a balance. Components use the order shown in the console.
-export function wardedDamage(wards,item,components,inputs,factor,reacted) {
+export function wardedDamage(wards,item,components,inputs,factor,reacted,reserved=0) {
   if (!wards || !item || factor==="zero" || reacted?.records?.some(r=>r.reactionId==="protective-bond")) return reacted;
   const previous=wards.get(item.id);
   const ward=previous?.ward ?? wardState(item);
   const before=previous?.after ?? ward?.current;
-  if (!(before>0)) return reacted;
+  if (!(before>reserved)) return reacted;
   const parts=reacted?.active ? {...reacted.inputs} : factor==="half" ? halveByType(components,inputs) : {...inputs};
   let after=before;
   for (const {id} of components) {
     const value=Number(parts[id]);
     if (!Number.isFinite(value) || value<=0) continue;
-    const take=Math.min(after,value);
+    const take=Math.min(after-reserved,value);
     parts[id]=value-take;
     after-=take;
-    if (!after) break;
+    if (after===reserved) break;
   }
   if (after===before) return reacted;
   const absorbed=ward.current-after;

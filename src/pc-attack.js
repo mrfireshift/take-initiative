@@ -4197,7 +4197,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     if(!draft.damageReactions.some(row=>row.key===candidate.key)) draft.damageReactions.push({key:candidate.key,reactionId:candidate.reactionId,
       reactorId:candidate.reactorId,reactorName:candidate.reactorName,featureId:candidate.featureId,label:candidate.label,
       ...bastionFields(candidate),
-      targetId:candidate.protectedId || draft.targetId,protectedName:candidate.protectedName || "",amount:"",slotLevel:""});
+      targetId:candidate.protectedId || draft.targetId,protectedName:candidate.protectedName || "",amount:candidate.reactionId==="projected-ward"?candidate.amount:"",slotLevel:""});
     damageReactionsSignature="";renderState();
     const row=draft.damageReactions.find(entry=>entry.key===candidate.key);
     if (!candidate.wardId) setStatus(`${candidate.label} di ${candidate.reactorName}: ${damageReactionMissing(row)?"scrivi la riduzione sotto il danno; ":""}Registra spende la reazione.`,"ok");
@@ -4847,6 +4847,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       const label=node("span",`${row.label} di ${row.reactorName}${on}`,"damage-reaction-label");label.title=entry?.rule || "";
       line.append(label);
       if (row.wardId) bastionInputs(node,line,row,busy,renderState);
+      else if(row.reactionId==="projected-ward") line.append(node("span","Fino a "+row.amount+" PF","damage-reaction-effect"));
       else if(effect.kind==="halve") line.append(node("span","danno dimezzato","damage-reaction-effect"));
       else if (effect.acBonusDice) wardingInputs(node,line,row,targetById(row.targetId),busy,()=>{
         if (!line.isConnected) return;

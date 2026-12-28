@@ -43,7 +43,7 @@ import { attackAdvantageBlock } from "./attackAdvantageBlock.js";
 import { ID } from "./constants.js";
 import { endSurgeVeil } from "./wildMagicInvisibility.js";
 import { calculateQuickHPChange, QUICK_HP_MODES } from "./quickHpCore.js";
-import { guardianDamage, adjustForDamageReactions, damageReactionAppliesTo } from "./damageReactionCore.js";
+import { projectedCost, projectedInputs, guardianDamage, adjustForDamageReactions, damageReactionAppliesTo } from "./damageReactionCore.js";
 import { takesDeathSaveDamage } from "./deathSaveCore.js";
 import { shepherdSummon } from "./druidOptions.js";
 import { drainBonus } from "./clericHealing.js";
@@ -1922,7 +1922,7 @@ export function pcAttackPreview({
   const wards=new Map();
   const hitDamage = targetItem && outcome && !miss
     ? bossDefendedDamage(components, defendedAmounts, factor === "half" ? "passed" : "hit", attackDefenses, appliedIgnored, false, false, damageReactions,targetItem,wards) : 0;
-  const baseInputs=wards.get(targetItem?.id)?.inputs;
+  const baseInputs=wards.get(targetItem?.id)?.inputs ?? projectedInputs(components,defendedAmounts,factor,damageReactions);
   const hitPlan = targetItem ? pcAttackHitEffectPlan({ attack, outcome, hitEffect, targetItem, sourceItem, wards }) : null;
   const total = hitDamage + (hitPlan?.components || []).reduce((sum, component) => sum + component.amount, 0);
   // The count the console shows: what each defense did to the damage typed, and to a monster's save on the hit.
@@ -3271,6 +3271,15 @@ function areaInputs(attack, { amounts = {}, riders = [], extras = [], modeOption
 
 // damageReactions (avvisi di reazione, lot R3b-4): the reactions to this damage, each with the creature it protects
 // (targetId), counted on that creature's row only.
+function areaProjection(member,list,reactions,attack,card,sharedComponents,blessed,inputs) {
+  return projectedCost(member.item.id,reactions,id=>{
+    const recipient=list.find(m=>m.item.id===id);
+    if (!recipient?.outcome) return null;
+    return {components:blessedComponents(sharedComponents,blessed,id),inputs,
+      factor:areaFactor(attack,recipient.outcome,card,pcAttackTargetEvasion(attack,recipient.item))};
+  });
+}
+
 export function pcAttackAreaPreview({
   action, spellId = "", attackMode = "", sourceItem = null, members = [], amounts = {}, riders = [], extras = [], modeAmount = "", turnState = null,
   damageReactions = [],
@@ -3303,20 +3312,22 @@ export function pcAttackAreaPreview({
       pcAttackResistanceBypass(sourceItem, pcAttackSpellDamage(attack)));
     const magicTypes = emissaryProtects(member.item,sourceItem) ? [] : pcAttackAreaMagicIgnored(attack, member.item);
     const memberReactions = (Array.isArray(damageReactions) ? damageReactions : []).filter((reaction) => damageReactionAppliesTo(reaction, member.item.id));
+    const reserved=areaProjection(member,chosen,damageReactions,attack,card,sharedComponents,blessed,inputs);
     if (blessed?.targetId===member.item.id && member.outcome && factor!=="zero" && amountsReady) {
       blessedHit=bossDefendedDamage(components.filter(c=>c.source?.kind==="weapon"),inputs,
-        factor==="half"?"passed":"hit",memberDefenses,magicTypes,false,false,memberReactions,member.item,new Map())>0;
+        factor==="half"?"passed":"hit",memberDefenses,magicTypes,false,false,memberReactions,member.item,new Map(),reserved)>0;
     }
     const wards=new Map();
     const total = member.outcome && factor !== "zero" && amountsReady
-      ? bossDefendedDamage(components, inputs, factor === "half" ? "passed" : "hit", memberDefenses, magicTypes, false, false, memberReactions,member.item,wards) : 0;
+      ? bossDefendedDamage(components, inputs, factor === "half" ? "passed" : "hit", memberDefenses, magicTypes, false, false, memberReactions,member.item,wards,reserved) : 0;
     const ward=wards.get(member.item.id);
     const hp = Number.isFinite(meta.hp) && Number.isFinite(meta.hpMax)
       ? { before: meta.hp, after: calculateQuickHPChange({ value: total, hp: meta.hp, hpMax: meta.hpMax, tempHp: meta.tempHp }).afterHP, hpMax: meta.hpMax } : null;
     const conditionImmune = attack.monster?.onFail ? pcAttackTargetConditionImmune(member.item, attack.monster.onFail.condition, sourceItem) : false;
     // Its row says what it takes and why (pcAttackAreaRowDamage), once its outcome and the damage are known.
+    const remaining=ward?.inputs ?? projectedInputs(components,inputs,factor,memberReactions);
     const defenseCounts = member.outcome && factor !== "zero" && amountsReady
-      ? markNonmagicalDefenses(bossDefenseCounts(components, ward?.inputs ?? inputs, !ward && factor === "half" ? "passed" : "hit", memberDefenses, magicTypes), meta.initiativeCard)
+      ? markNonmagicalDefenses(bossDefenseCounts(components, remaining ?? inputs, !remaining && factor === "half" ? "passed" : "hit", memberDefenses, magicTypes), meta.initiativeCard)
         .map((entry) => (magicTypes.includes(entry.type) ? { ...entry, magic: true } : entry)) : [];
     return { id: member.item.id, name: member.item.name || member.item.id, outcome: member.outcome || "", factor, total, hp, profileDefenses,
       ...(ward?{wardAbsorbed:ward.absorbed}:{}),
@@ -3435,6 +3446,7 @@ export function buildPcAttackAreaMutation({
     const wards=new Map();
     const damageComponents = defendedComponents(components, inputs, factor, member.item, emissaryProtects(member.item,sourceItem) ? [] : pcAttackAreaMagicIgnored(attack, member.item),
       expectedDefenses?.[member.item.id], false, { source:sourceItem, bypassedPhysical:pcAttackAreaMagicIgnored(attack,member.item), spell: pcAttackSpellDamage(attack), reactions: memberReactions, wards,
+        reserved:areaProjection(member,list,damageReactions,attack,card,sharedComponents,blessed,inputs),
         bypass: pcAttackResistanceBypass(sourceItem, pcAttackSpellDamage(attack)) });
     if (blessed?.targetId===member.item.id && !damageComponents.some(c=>c.source?.kind==="weapon" && c.amount>0))
       throw new Error(blessedDamageError);

@@ -73,6 +73,7 @@ import { pcAttackFeatureState } from "./pcAttackFeatureFormCore.js";
 import { READIED_ACTION_CONDITION, conditionInstancesNamed, isOffTurn, planReactionSpend } from "./reactionTrackerCore.js";
 import { deflectOperations, isMissileReturn, missileReturn, rangedWeapon } from "./monkDefenseCore.js";
 import { loadReactionSceneContext } from "./reactionSceneContext.js";
+import { applyProjectedWards } from "./projectedWard.js";
 import { planReactionFeatureSpend } from "./reactionFeatureRuntime.js";
 import { committedHpFor } from "./sharedHpViewCore.js";
 
@@ -346,8 +347,8 @@ export function createPcAttackRuntime({
   async function spendDamageReactions(reactions,plan,scope,missileTarget="",attack=false) {
     const ids=[...new Set(reactions.map(reaction=>String(reaction?.reactorId || "")).filter(Boolean))];
     const reactors=ids.length?await api.scene.items.getItems(ids):[];
-    const spiritContext=reactions.some(r=>r.reactionId==="spirit-shield" || r.reactionId==="aura-of-guardian" || r.reactionId==="protective-bond") ? await loadReactionSceneContext(api) : null;
-    if (spiritContext && !scope.isCurrent()) throw new Error("Scena cambiata. Verifica gli Spiriti Protettori.");
+    const spiritContext=reactions.some(r=>r.reactionId==="projected-ward" || r.reactionId==="spirit-shield" || r.reactionId==="aura-of-guardian" || r.reactionId==="protective-bond") ? await loadReactionSceneContext(api) : null;
+    if (spiritContext && !scope.isCurrent()) throw new Error("Scena cambiata. Verifica le reazioni.");
     for(const reaction of reactions) {
       const reactorItem=reactors.find(item=>item.id===reaction?.reactorId) || null;
       const spend=planReactionFeatureSpend({reactorItem,reaction,initiativeState:scope.turnState,spiritContext,
@@ -359,6 +360,8 @@ export function createPcAttackRuntime({
       if(spend.operations.length) plan.labelTargetIds=[...new Set([...(plan.labelTargetIds || []),reactorItem.id])];
     }
     if(spiritContext) appendVengeance(plan,scope.item,reactors,attack);
+    const error=applyProjectedWards(plan.operations,reactors,reactions,plan.options?.history?.payload?.damageReactions || []);
+    if (error) throw new Error(error);
   }
   // The first push and the hit have already committed. Only the matching live draft may move again.
   async function completePcPush({sourceId,attackInstanceId,position}) {

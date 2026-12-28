@@ -4107,7 +4107,7 @@ export function bootSpellUnifiedPanel(
       reactionId: candidate.reactionId, reactorId: candidate.reactorId, reactorName: candidate.reactorName,
       featureId: candidate.featureId, label: candidate.label, targetId: candidate.protectedId || candidate.targetIds?.[0] || "",
       ...bastionFields(candidate),
-      protectedName: candidate.protectedName || "", amount: "", slotLevel: "" });
+      protectedName: candidate.protectedName || "", amount: candidate.reactionId==="projected-ward"?candidate.amount:"", slotLevel: "" });
     damageReactionsSignature = "";
     refreshCastPrompt();
     state.revision += 1;
@@ -4162,6 +4162,7 @@ export function bootSpellUnifiedPanel(
       label.title = entry?.rule || "";
       line.append(label);
       if (row.wardId) bastionInputs(node,line,row,busy,update);
+      else if (row.reactionId==="projected-ward") line.append(node("span", "Fino a "+row.amount+" PF", "damage-reaction-effect"));
       else if (effect.kind === "halve") line.append(node("span", "danno dimezzato", "damage-reaction-effect"));
       else if (effect.acBonusDice) wardingInputs(node,line,row,castReactionContext?.items?.find(i=>i.id===row.targetId),busy,()=>{
         if (!line.isConnected) return;

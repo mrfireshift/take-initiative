@@ -29,6 +29,23 @@ export function damageReactionAppliesTo(reaction, targetId) {
   return !!reaction && (isDamageRollReaction(reaction) || String(reaction.targetId ?? "") === String(targetId ?? ""));
 }
 
+// The chosen projection takes priority over simultaneous damage to the abjurer.
+// Reserve only what the protected creature actually uses after the save.
+export function projectedCost(id,reactions,rollFor) {
+  const projection=Array.isArray(reactions) && reactions.find(r=>r.reactionId==="projected-ward" && r.reactorId===id);
+  if (!projection) return 0;
+  const roll=rollFor(projection.targetId);
+  if (!roll) return 0;
+  const rows=reactions.filter(r=>damageReactionAppliesTo(r,projection.targetId));
+  return adjustForDamageReactions({...roll,reactions:rows}).records.find(r=>r.reactionId==="projected-ward" && r.reactorId===id)?.amount || 0;
+}
+
+// A defense chip describes the remainder after a projection, just as for a personal ward.
+export function projectedInputs(components,inputs,factor,reactions) {
+  if (!Array.isArray(reactions) || !reactions.some(r=>r.reactionId==="projected-ward")) return null;
+  return adjustForDamageReactions({components,inputs,factor,reactions}).inputs;
+}
+
 // Canzone di Difesa (decision E4): 5 points for each level of the slot spent.
 export function damageReactionAmount(reaction) {
   const entry = damageEntry(reaction?.reactionId);
@@ -230,5 +247,5 @@ export function spellDamageWithReactions({ parts = [], factor = "full", defenseF
     value += componentDamageAfterDefense(total, adjusted.factor, resisted.has(type) ? defenseWithReactionResistance(own) : own);
   }
   return { value:guardianDamage(adjusted.records,undefined,value,[...byType].map(([type,reactionInput])=>({type,reactionInput}))), records: adjusted.records,
-    ...(absorbed ? {absorbed,remaining:components.map(({id,type})=>({type,amount:adjusted.inputs[id]}))} : {}) };
+    ...(absorbed || adjusted.records.some(r=>r.reactionId==="projected-ward") ? {...(absorbed?{absorbed}:{}),remaining:components.map(({id,type})=>({type,amount:adjusted.inputs[id]}))} : {}) };
 }

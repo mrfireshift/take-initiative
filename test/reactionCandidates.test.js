@@ -329,3 +329,13 @@ test("P6h · Anima di Vendetta reagisce anche al mancato su terzi, entro portata
   assert.equal(react("p",4.5,"p","hit").length,0);
   assert.equal(react("other",1.5,"p","hit").length,0);
 });
+
+test("MG4b19 · solo un abiuratore dal 6° con riserva, reazione e vista entro 9 m",()=>{
+  const ask=(level,current,meters,condition="",target="ally")=>run(damageOn(target),[orc,creature("ally"),creature("mage",{
+    initiativeCard:{characterBuild:[{classId:"mago",subclassId:"mago-scuola-di-abiurazione",level}]},
+    classFeatureState:{resources:{"mago-interdizione-arcana-pf":{current,maximum:20}}},
+    ...(condition?pills(pill(condition)):{})})],{distance:()=>meters}).candidates.filter(c=>c.reactionId==="projected-ward");
+  assert.deepEqual(ask(6,7,9).map(r=>[r.amount,r.protectedId]),[[7,"ally"]]);
+  for(const args of [[5,7,3],[6,0,3],[6,7,10],[6,7,3,"Accecato"],[6,7,3,"Reazione usata"],[6,7,3,"","mage"]])
+    assert.deepEqual(ask(...args),[]);
+});

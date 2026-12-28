@@ -27,7 +27,7 @@ Verificare anche i lotti già integrati. Confrontare scheda e console Attacchi, 
 | Chierico | [CH0–CH10](Completamento-Chierico.md) conclusi. Dodici domini, 82 voci e 240 profili verificati. Variante privata del Santuario verificata a parte. |
 | Druido | [DR0–DR10](Completamento-Druido.md) conclusi. Sette circoli, 59 voci e 140 profili verificati. |
 | Stregone | [ST0–ST10](Completamento-Stregone.md) conclusi. Sette origini, 61 voci e 140 profili verificati. |
-| Mago | [MG0–MG4b18](Completamento-Mago.md) verificati. Proseguire con gli altri effetti successivi e l’Interdizione Proiettata. |
+| Mago | [MG0–MG4b19](Completamento-Mago.md) verificati. Proseguire con le risoluzioni speciali, gli altri effetti successivi e Resistenza agli Incantesimi. |
 
 Le righe indicano da dove partire. Per ciascuna classe estendere il controllo a tutti i suoi privilegi e sottoclassi.
 
@@ -43,9 +43,11 @@ Le sigle dei passaggi identificano le prove mirate e i confronti visivi. Nelle l
 - Magia Selvaggia · ST5a–ST5d, ST5e–ST5n.
 - Origini di Xanathar · ST6a–ST6e, ST7a–ST7d2, ST7d3–ST7f, ST8a–ST8d.
 - Origini di Tasha e verifica · ST9a–ST9d, ST9e–ST9g, ST9h–ST9h2, ST9i, ST9j, ST10.
-- Mago · MG0, MG1, MG2a–MG2c, MG3a–MG3b, MG4a–MG4b18.
+- Mago · MG0, MG1, MG2a–MG2c, MG3a–MG3b, MG4a–MG4b19.
 
 ## Dubbi da risolvere insieme a fine revisione
+
+- **Mago, MG4b19 · Interdizione Proiettata e area.** Se la stessa area danneggia il Mago e il bersaglio della sua reazione, la priorità può cambiare chi perde PF. Si può applicare prima l’assorbimento personale, dare precedenza alla reazione scelta oppure chiedere l’ordine al tavolo. Raccomando la precedenza alla protezione scelta, adottata nel calcolo. Il Mago usa il residuo senza un’altra domanda. La posizione dei bersagli nell’elenco non cambia l’esito.
 
 - **Mago e Paladino, MG4b12 · Aura del Guardiano.** Il danno trasferito non ammette riduzioni. L’Interdizione è separata dai PF del Mago. Su un Paladino Abiuratore si può considerarla un altro destinatario del danno oppure applicare direttamente ai PF l’intero importo ricevuto. Raccomando la seconda lettura, adottata in continuità con P7g. Il protetto usa la propria riserva prima del trasferimento, il Paladino conserva la sua e riceve tutta l’eccedenza. Non occorre una scelta aggiuntiva in console.
 

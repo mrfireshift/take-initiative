@@ -633,3 +633,59 @@ test("D4 · il Warlock caduto tra scelta e Registra non può più proteggere il 
   assert.equal(spend(10).ok,true);
   assert.equal(spend(0).ok,false);
 });
+
+const wardKey="mago-interdizione-arcana-pf";
+const projector=(current,level=9)=>token("dars",40,40,{attitude:"pc",initiativeCard:{
+  characterBuild:[{classId:"mago",subclassId:"mago-scuola-di-abiurazione",level}],abilityModifiers:{int:4}},
+  classFeatureState:{resources:{[wardKey]:{current,maximum:level*2+4}}}});
+const projection=(amount,targetId="vex")=>({reactionId:"projected-ward",reactorId:"dars",reactorName:"Dars",
+  featureId:"mago-scuola-di-abiurazione-interdizione-proiettata",targetId,amount});
+const leftWard=()=>meta("dars").classFeatureState.resources[wardKey].current;
+
+test("MG4b19 · Interdizione Proiettata assorbe solo i danni effettivi e Annulla restituisce la reazione",async()=>{
+  for (const [amount,loss,left] of [[4,0,3],[15,8,0]]) {
+    await resetScene([token("goblin",30,30,{attitude:"enemy",initiativeCard:goblinCard}),token("vex",30,30,{attitude:"pc"}),projector(7)]);
+    await attack("vex",amount,[projection(7)]);
+    assert.equal(meta("vex").hp,30-loss);
+    assert.equal(leftWard(),left);
+    assert.deepEqual(pills("dars"),["Reazione usata"]);
+    await undoLast();
+    assert.equal(meta("vex").hp,30);
+    assert.equal(leftWard(),7);
+    assert.deepEqual(pills("dars"),[]);
+  }
+});
+
+test("MG4b19 · rilegge vista, distanza, riserva e bersaglio prima di applicare il colpo",async()=>{
+  await resetScene([token("goblin",30,30,{attitude:"enemy",initiativeCard:goblinCard}),token("vex",30,30,{attitude:"pc"}),projector(7)]);
+  await assert.rejects(attack("vex",12,[projection(6)]),/Interdizione/);
+  await assert.rejects(attack("vex",12,[projection(7),projection(7)]),/reazione/);
+  await assert.rejects(attack("dars",12,[projection(7,"dars")]),/creatura/);
+  await assert.rejects(attack("vex",12,[projection(7,"goblin")]),/bersaglio/);
+  const mage=sceneState.items.find(i=>i.id==="dars");
+  mage.position.x=4000;
+  await assert.rejects(attack("vex",12,[projection(7)]),/9 m/);
+  mage.position.x=0;
+  meta("dars").conditions.instances.push({id:"blind",condition:"Accecato",active:true});
+  await assert.rejects(attack("vex",12,[projection(7)]),/visibile/);
+  assert.equal(meta("vex").hp,30);
+  assert.equal(leftWard(),7);
+});
+
+test("MG4b19 · il Mago coinvolto nell’area usa una sola riserva",async()=>{
+  for (const [current,left,hp] of [[14,2,40],[8,0,36],[6,0,34]]) {
+    const lyra={characterBuild:[{classId:"mago",level:5,subclassId:"mago-scuola-di-invocazione"}],classFeaturesConfigured:true,
+      enabledClassFeatureIds:[],spellSaveDC:14,quickActions:[{id:"cantrip",label:"Trucchetto",kind:"attack",source:{kind:"cantrip"}}]};
+    await resetScene([token("lyra",30,30,{attitude:"enemy",initiativeCard:lyra}),token("vex",30,30,{attitude:"pc"}),projector(current)]);
+    await runtime.executePcAttackArea({sourceId:"lyra",actionId:"cantrip",spellId:"tasha-turbine-di-spade",
+      members:[{targetId:"vex",outcome:"failed"},{targetId:"dars",outcome:"failed"}],componentAmounts:{c1:6},
+      attackInstanceId:"project-area-"+current,damageReactions:[projection(current)]});
+    await convergeDeferredEffectsHistory();
+    assert.equal(leftWard(),left);
+    assert.equal(meta("vex").hp,30);
+    assert.equal(meta("dars").hp,hp);
+    await undoLast();
+    assert.equal(leftWard(),current);
+    assert.deepEqual(pills("dars"),[]);
+  }
+});

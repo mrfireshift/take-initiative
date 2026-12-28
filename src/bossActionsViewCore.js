@@ -627,7 +627,7 @@ function damageByType(components, amounts) {
 // reactions (avvisi di reazione, lot R3b): the target's reactions to this damage, as defendedComponents applies them at
 // the commit (damageReactionCore.js), so that the total the GM sees is the one written.
 export function bossDefendedDamage(components = [], amounts = {}, outcome = "", profileDefenses = {}, ignoredTypes = [], marked = false, evasion = false,
-  reactions = [], targetItem = null, wards = null) {
+  reactions = [], targetItem = null, wards = null, reserved = 0) {
   const defenses = marked ? bossMarkedDefenses(profileDefenses) : profileDefenses;
   if (outcome === "miss") return 0;
   const base = outcome === "passed" ? "half" : "full";
@@ -635,7 +635,7 @@ export function bossDefendedDamage(components = [], amounts = {}, outcome = "", 
   const outcomeFactor = evasion ? evasionFactor(base) : base;
   if (outcomeFactor === "zero") return 0;
   const reacted = wardedDamage(wards,targetItem,components,amounts,outcomeFactor,Array.isArray(reactions) && reactions.length
-    ? adjustForDamageReactions({ components, inputs: amounts, factor: outcomeFactor, reactions }) : null);
+    ? adjustForDamageReactions({ components, inputs: amounts, factor: outcomeFactor, reactions }) : null,reserved);
   const factor = reacted?.active ? reacted.factor : outcomeFactor;
   const resisted = new Set(reacted?.active ? reacted.resistanceTypes : []);
   const ignored = new Set(Array.isArray(ignoredTypes) ? ignoredTypes : []);

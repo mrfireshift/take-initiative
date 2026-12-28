@@ -16,6 +16,7 @@ import { TEMPEST_FURY } from "./sorcererOptions.js";
 import { VIOLENT } from "./paladinRedemption.js";
 import { STORM_FURY } from "./stormHerald.js";
 import { spiritBlocker } from "./ancestralGuardian.js";
+import { projectableWard, wardRecipient } from "./projectedWard.js";
 import { canSeeForDodge } from "./tokenSensesCore.js";
 import { creatureCanReact } from "./reactionCandidatesCore.js";
 import { psiDie } from "./psiWarrior.js";
@@ -190,6 +191,16 @@ export function planReactionFeatureSpend({ spiritContext=null, damageRecords=nul
     const {data,limit}=warlockPact(card);
     if(!creatureCanReact(reactorItem) || !signed(data,"familiar",reaction.targetId,limit) || reactions.filter(r=>r.reactorId===reactorItem.id).length>1)
       return {ok:false,operations:[],message:"Verifica il famiglio collegato e la reazione del Warlock."};
+  }
+  if (entry.id==="projected-ward") {
+    const fail=message=>({ok:false,operations:[],message});
+    const target=spiritContext?.items?.find(i=>i.id===reaction.targetId);
+    if (!creatureCanReact(reactorItem) || !initiativeState?.order?.length || reaction.reactorId!==reactorItem.id ||
+        reactions.filter(r=>r.reactorId===reactorItem.id).length>1) return fail("Verifica la reazione del Mago.");
+    if (!canSeeForDodge(reactorItem) || !wardRecipient(reactorItem,target,spiritContext?.distance))
+      return fail("Scegli un’altra creatura visibile entro 9 m.");
+    const ward=projectableWard(reactorItem);
+    if (!ward || reaction.amount!==ward.current) return fail("Verifica i PF dell’Interdizione Arcana.");
   }
   if (entry.id==="spirit-shield") {
     if (reactions.filter(r=>r.reactorId===reactorItem.id).length>1) return {ok:false,operations:[],message:"Una sola reazione disponibile."};

@@ -485,3 +485,41 @@ for(const amount of [6,12]) test("C5 · Schivata su incantesimo, "+amount+" dann
   const {speciesDamageReview}=await import("../src/speciesHpTraitCore.js");
   assert.ok(speciesDamageReview(await history.getHistoryEntries(),"vex",meta("vex")).corrected);
 });
+
+const wardKey="mago-interdizione-arcana-pf";
+const projector=(current,level=9)=>token("dars",40,40,{attitude:"pc",initiativeCard:{
+  characterBuild:[{classId:"mago",subclassId:"mago-scuola-di-abiurazione",level}],abilityModifiers:{int:4}},
+  classFeatureState:{resources:{[wardKey]:{current,maximum:level*2+4}}}});
+const projection=(amount,targetId="vex")=>({reactionId:"projected-ward",reactorId:"dars",reactorName:"Dars",
+  featureId:"mago-scuola-di-abiurazione-interdizione-proiettata",targetId,amount});
+const leftWard=()=>meta("dars").classFeatureState.resources[wardKey].current;
+
+test("MG4b19 · Interdizione Proiettata dopo il TS conserva il residuo anche quando il bersaglio non perde PF",async()=>{
+  for (const [amount,hp,rest] of [[10,30,2],[24,25,0]]) {
+    await resetScene([token(CASTER,30,30),token("vex",30,30,{attitude:"pc"}),projector(7)]);
+    await cast("blight",4,{vex:"passed"},{amount,damageReactions:[projection(7)]});
+    assert.equal(meta("vex").hp,hp);
+    assert.equal(leftWard(),rest);
+    assert.deepEqual(pills("dars"),["Reazione usata"]);
+    await undoLast();
+    assert.equal(meta("vex").hp,30);
+    assert.equal(leftWard(),7);
+    assert.deepEqual(pills("dars"),[]);
+  }
+});
+
+test("MG4b19 · la protezione scelta sull’area precede il danno simultaneo al Mago, in entrambi gli ordini",async()=>{
+  for (const reverse of [false,true]) {
+    const pair=[token("vex",30,30,{attitude:"pc"}),projector(7)];
+    await resetScene([token(CASTER,30,30),...reverse?pair.reverse():pair]);
+    await cast("fireball",3,reverse?{dars:"failed",vex:"passed"}:{vex:"passed",dars:"failed"},
+      {amount:10,damageReactions:[projection(7)]});
+    assert.equal(meta("vex").hp,30);
+    assert.equal(meta("dars").hp,32);
+    assert.equal(leftWard(),0);
+    await undoLast();
+    assert.equal(meta("dars").hp,40);
+    assert.equal(leftWard(),7);
+    assert.deepEqual(pills("dars"),[]);
+  }
+});

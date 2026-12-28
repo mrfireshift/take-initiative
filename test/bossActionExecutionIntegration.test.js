@@ -626,3 +626,24 @@ test("a definitive action conflict tells the GM to reopen without claiming a com
     error=>error.status==="conflict" && /riapri.*azione/i.test(error.message));
   assert.equal(meta("dars").hp,60);assert.equal((await history.getHistoryEntries()).length,baselineCount);
 });
+
+test("MG4b19 · un solo Annulla per Raggio Polare, protezione del Mago e reazione",async()=>{
+  await runtime.bindBossActionProfile("auril",p3);
+  const pool="mago-interdizione-arcana-pf";
+  sceneItems.push({id:"mage",name:"Mago",type:"IMAGE",layer:"CHARACTER",position:{x:40,y:20},metadata:{[META_KEY]:{
+    hp:30,hpMax:30,attitude:"pc",inInitiative:true,classFeatureState:{resources:{[pool]:{current:12,maximum:18}}},
+    initiativeCard:{characterBuild:[{classId:"mago",subclassId:"mago-scuola-di-abiurazione",level:7}],abilityModifiers:{int:4}}}}});
+  sceneMetadata["com.thebigpicture.initiative/state"].order.push("mage");
+  const action=p3.abilities.find(a=>a.name==="Polar Ray");
+  await runtime.executeBossAction({sourceId:"auril",actionId:action.id,targetId:"dars",mode:"ranged",outcome:"hit",
+    componentAmounts:{cold:10,necrotic:10},damageReactions:[{reactionId:"projected-ward",reactorId:"mage",reactorName:"Mago",
+      featureId:"mago-scuola-di-abiurazione-interdizione-proiettata",targetId:"dars",amount:12}]});
+  assert.equal(meta("dars").hp,52);
+  assert.equal(meta("mage").classFeatureState.resources[pool].current,0);
+  assert.ok(meta("mage").conditions.instances.some(c=>c.condition==="Reazione usata"));
+  const entry=(await settledHistoryEntries()).at(-1);
+  await history.undoHistoryThrough(entry.id,{sceneEpoch:currentSceneEpoch()});
+  assert.equal(meta("dars").hp,60);
+  assert.equal(meta("mage").classFeatureState.resources[pool].current,12);
+  assert.ok(!meta("mage").conditions?.instances?.some(c=>c.condition==="Reazione usata"));
+});

@@ -1,4 +1,5 @@
 import { wardState, wardAdjustment } from "./wizardWard.js";
+import { applyProjectedWards } from "./projectedWard.js";
 import { wardOperations, wardRecords, wardedBondParts } from "./wizardWardDamage.js";
 import { emissaryReturn } from "./emissaryDamage.js";
 import { creatureKey, emissaryExclusions } from "./redemptionEmissary.js";
@@ -564,9 +565,9 @@ function hpEntries({ command, wards = new Map(), items, allItems = items, spell,
     && (spellSaveDamageFactor(spell?.id, "passed") || QUICK_HP_FACTORS.HALF) === QUICK_HP_FACTORS.HALF;
   // CAP-MAXHP, lotto X2: Harm's damage never takes a creature below 1 hit point (spellCastHpFloor), as the preview shows.
   const hpFloor = mode === QUICK_HP_MODES.DAMAGE ? spellCastHpFloor(spell?.id) : 0;
-  return (Array.isArray(items) ? items : [])
-    .filter(trackedHP)
-    .map((item) => {
+  const targets=(Array.isArray(items)?items:[]).filter(trackedHP);
+  const reserves=new Map();
+  const resolveTarget=(item,balances=wards)=>{
       const targetId = text(item.id);
       const outcome = text(outcomes[targetId]);
       // CAP-TEMP, lotto T3e: Negative Energy Flood on an undead: half the roll as temporary hit points, no damage.
@@ -603,16 +604,16 @@ function hpEntries({ command, wards = new Map(), items, allItems = items, spell,
       // Resolve the direct hit first so the explosion only sees the ward left over.
       const primaryHit = spellCastPrimaryHit(spell?.id);
       const primaryTarget = mode === QUICK_HP_MODES.DAMAGE && targetId === primaryTargetId;
-      const wardHP=()=>wards.get(item.id)?.after ?? wardState(item)?.current ?? 0;
+      const wardHP=()=>balances.get(item.id)?.after ?? wardState(item)?.current ?? 0;
       const shard=primaryHit && primaryTarget ? spellPrimaryDamage({
         primaryHit,outcome:hp.primaryAttackOutcome,roll:primaryAmount,wardHP:wardHP(),
         defense:spellDamageDefenseApplied(spellPrimaryHitDefenseRows(hp,primaryHit,item)),
       }) : null;
-      spendSpellWard(wards,item,shard?.absorbed);
+      spendSpellWard(balances,item,shard?.absorbed);
       let primaryValue=primaryTarget ? shard?.after ?? primaryAmount : 0;
       if (primaryTarget && hp.orderPrimary) {
         const absorbed=Math.min(wardHP(),hp.orderPrimary.amount);
-        spendSpellWard(wards,item,absorbed);
+        spendSpellWard(balances,item,absorbed);
         primaryValue+=spellDamagePartsAfterDefense({
           parts:[{...hp.orderPrimary,amount:hp.orderPrimary.amount-absorbed}],
           defenses:magicalDamageDefensesForItem(item,META_KEY,{
@@ -620,14 +621,14 @@ function hpEntries({ command, wards = new Map(), items, allItems = items, spell,
           ignoredTypes:hp?.ignoredDefenses?.[targetId]}).after;
       }
       const reacted = mode !== QUICK_HP_MODES.DAMAGE || noDamage ? null : spellDamageWithReactions({
-        wardHP:wardHP(),
+        wardHP:Math.max(0,wardHP()-(reserves.get(item.id) || 0)),
         parts: spellHpDamageParts(hp) || [{ type: reactionTypes[0], amount }],
         factor: factorName,
         defenseFor: (type) => (!spellHpDamageParts(hp) && reactionTypes.length > 1 ? null : spellDamageDefenseApplied(spellDamageDefenseRows({
           types: [type], defenses: magicalDamageDefensesForItem(item, META_KEY, { grave:!hp?.gravePrimary && hp?.graveTarget===item.id, source:hp?.damageSource, bypass: hp?.resistanceBypass }), ignoredTypes: hp?.ignoredDefenses?.[targetId] }))),
         reactions: (Array.isArray(hp?.damageReactions) ? hp.damageReactions : []).filter((row) => damageReactionAppliesTo(row, targetId)),
       });
-      spendSpellWard(wards,item,reacted?.absorbed);
+      spendSpellWard(balances,item,reacted?.absorbed);
       const reactionRecords = reacted ? reacted.records.map((record) => ({ id: targetId, ...record })) : [];
       const scaledChange = calculateQuickHPChange({
         mode,
@@ -642,7 +643,7 @@ function hpEntries({ command, wards = new Map(), items, allItems = items, spell,
       const areaChange = defense || parts || reacted ? { ...scaledChange, factor: factorName } : scaledChange;
 
       if (!primaryTarget || primaryValue <= 0) {
-        return { item, change: withSpellHpFloor(shard && wards.has(item.id) ? {...areaChange,primaryRequested:0,areaRequested:areaChange.requested} : areaChange, hpFloor), outcome, ...(reactionRecords.length ? { reactionRecords } : {}) };
+        return { item, change: withSpellHpFloor(shard && balances.has(item.id) ? {...areaChange,primaryRequested:0,areaRequested:areaChange.requested} : areaChange, hpFloor), outcome, ...(reactionRecords.length ? { reactionRecords } : {}) };
       }
       const primaryChange = calculateQuickHPChange({
         mode,
@@ -688,11 +689,20 @@ function hpEntries({ command, wards = new Map(), items, allItems = items, spell,
         },
         ...(reactionRecords.length ? { reactionRecords } : {}),
       };
-    })
+  };
+  // Resolve only the chosen recipient in a scratch ledger before simultaneous damage.
+  for (const r of hp.damageReactions || []) {
+    if (r.reactionId!=="projected-ward" || !targets.some(t=>t.id===r.reactorId)) continue;
+    const target=targets.find(t=>t.id===r.targetId);
+    if (!target) continue;
+    const hit=resolveTarget(target,new Map(wards));
+    for (const row of hit.reactionRecords || []) if (row.reactionId==="projected-ward") reserves.set(row.reactorId,row.amount);
+  }
+  return targets.map(item=>resolveTarget(item))
     .filter((entry) => {
       if(entry.change.changed || entry.reactionRecords?.some(damageTransfer) || resolveSharedHpGroup(allItems,entry.item.id).memberIds?.length>1) return true;
       // Preserve the record of a full reduction without manufacturing a zero-value HP write.
-      for(const row of entry.reactionRecords || []) if(["stone-endurance","hadozee-dodge"].includes(row.reactionId)) prevented.push(row);
+      for(const row of entry.reactionRecords || []) if(["stone-endurance","hadozee-dodge","projected-ward"].includes(row.reactionId)) prevented.push(row);
       return false;
     });
 }
@@ -2813,6 +2823,13 @@ async function buildPlan(command, runtime) {
   if (!reactionHp) return {valid:false,errors:[{code:"fortitude-cancelled",message:"Tempra dei Non Morti annullata."}]};
   // Transfers and direct hits spend one balance. Publish it only after both are known.
   effectOperations.push(...wardOperations(wards));
+  const projections=command.hp?.damageReactions?.filter(row=>row.reactionId==="projected-ward");
+  if (projections?.length) {
+    const message=applyProjectedWards(effectOperations,allItems,projections,
+      [...prevented,...entries.flatMap(entry=>entry.reactionRecords || [])],runtime.extraOperations || []);
+    if (message) return {valid:false,errors:[{code:"projected-ward",message}]};
+    effectSubjectIds.push(...projections.map(row=>row.reactorId));
+  }
   effectSubjectIds.push(...wards.keys());
   effectOperations.push(...reactionHp.operations);
   for (const operation of reactionHp.operations) {

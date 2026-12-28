@@ -765,6 +765,21 @@ test("il controller reale usa adapter e provider senza importare executor o rego
 
 // Avvisi di reazione, lot R3b-5: the reactions to the damage beside the session, on their creature only, as the
 // commit counts them (spellAreaResolutionExecutor.js); immune and the others as before.
+test("MG4b19 · la Palla di Fuoco mostra i PF residui del Mago dopo aver protetto l’altro bersaglio",()=>{
+  const currentContract=contract("fireball");
+  for (const targetIds of [["mage","other"],["other","mage"]]) {
+    const session=createSpellPanelSession({contract:currentContract,casterId:"caster-a",targetIds,
+      outcomes:{mage:"failed",other:"passed"},hpValues:{damage:10}});
+    const reaction={reactionId:"projected-ward",targetId:"other",reactorId:"mage",amount:7};
+    const view=buildUnifiedPanelViewModel({contract:currentContract,session:{...session,damageReactions:[reaction]},
+      targetCandidates:targetIds.map(key=>({key,label:key,hp:20,hpMax:20,...(key==="mage"?{wardHP:7}:{})}))});
+    const rows=view.effects.preview.targets;
+    assert.equal(rows.find(t=>t.key==="other").afterHP,20);
+    assert.equal(rows.find(t=>t.key==="mage").afterHP,12);
+    assert.equal(rows.find(t=>t.key==="mage").wardAbsorbed,2);
+  }
+});
+
 test("ST9h2 · i dadi del Bastione proteggono solo la creatura scelta nell’area, dopo il TS",()=>{
   const currentContract=contract("fireball");
   const session=createSpellPanelSession({contract:currentContract,casterId:"caster-a",targetIds:["failed","passed"],
