@@ -126,7 +126,16 @@ test("M9e · Misericordia Suprema, solo morti entro 24 ore, risorse congiunte e 
   await scene(17,true);
   await assert.rejects(heal({featureId:ULTIMATE,roll:22}),/24/);
   await assert.rejects(heal({}),/mort/);
-  await revive();
+  const films=[];
+  const stop=sdk.broadcast.onMessage("com.thebigpicture.initiative/embers-matched-visual",({data})=>{
+    if (data.spellId==="revivify") films.push(data.layers.map(l=>[l.effectId,l.targetId]));
+  });
+  try {
+    sdk.scene.items.getItemBounds=async ([key])=>({center:items.find(t=>t.id===key).position,width:100,height:100});
+    await revive();
+    for (let i=0;i<50 && !films.length;i++) await new Promise(resolve=>setTimeout(resolve,5));
+    assert.deepEqual(films,[[["v-revivify-homecoming-R","a"]]]);
+  } finally { stop(); }
   assert.equal(balance(),12);
   assert.equal(meta("m").classFeatureState.resources[ULTIMATE+"-usi"].current,0);
   assert.equal(meta("a").hp,25);

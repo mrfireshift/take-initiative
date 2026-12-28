@@ -9,6 +9,7 @@ import { followPortrait } from "./roguePortrait.js";
 import { committedStrike, visualChoice } from "./partySecondary.js";
 import { reactionVisuals } from "./partyResults.js";
 import { showDamageReactions } from "./damageReactionVisuals.js";
+import { showGuardianHealing } from "./classHealingVisuals.js";
 import { directionFor } from "./spellDirection.js";
 import { privateWizardAnchorsVisible, sendWizardVisual, showWizardPortrait } from "./wizardView.js";
 import { wizard } from "./wizardScores.js";
@@ -1728,6 +1729,9 @@ export async function emitMatchedVisualEndsFromMutation(
       ? mutation.plan.changes
       : [];
   if (!mutation.duplicate) {
+    if (mutation.operations?.some(op => op.type === "effects:tick-boundaries"))
+      void showGuardianHealing(OBR, emitMatchedClassFeatureVisual, mutation, sceneEpoch)
+        .catch(error => console.warn("[druido] Spirito Guardiano:",error?.message || error));
     const maple = primalVisual(mutation, history);
     if (maple) void emitMatchedClassFeatureVisual({ ...maple, sceneEpoch }).catch(error => console.warn("[primal] visual", error));
     const strike = committedStrike(history, changes);

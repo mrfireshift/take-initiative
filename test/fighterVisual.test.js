@@ -477,6 +477,26 @@ test("from the console: the save's outcome, the second creature, the burst, the 
   assert.deepEqual(shown.map(({ featureId, targetIds, impactIds }) => [featureId, targetIds, impactIds]), [[arrow("perforante"), ["ogre", "goblin"], ["ogre", "goblin"]]]);
 });
 
+test("V04 · an accent leaves the main contact to the maneuver, once", async () => {
+  const { strike } = attackWith();
+  const original = structuredClone(item("master").metadata[META_KEY]);
+  const blessed = "chierico-colpi-benedetti";
+  const maneuver = MASTER + "-attacco-con-spinta";
+  try {
+    edit("master", meta => {
+      const card = meta.initiativeCard;
+      card.characterBuild[0].level = 4;
+      card.characterBuild.push({classId:"chierico",level:14,subclassId:"chierico-dominio-della-vita"});
+      card.enabledClassFeatureIds.push(blessed, "chierico-dominio-della-vita-colpo-divino");
+      card.abilityModifiers.wis = 3;
+    });
+    const sent = await strike("master", "sword", "hit",
+      [{id:maneuver, amount:5, type:"slashing", saveOutcome:"failed"}],
+      {riders:[{id:blessed, amount:5, type:"radiant"}]});
+    assert.deepEqual(sent.map(([id,,,impacts]) => [id, impacts]), [[blessed, undefined], [maneuver, ["ogre"]]]);
+  } finally { edit("master", meta => Object.assign(meta, original)); }
+});
+
 test("V05 · missing saves stop the attack before any feature visual", async () => {
   const { strike, shown } = attackWith();
   const cases = [

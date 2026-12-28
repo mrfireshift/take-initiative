@@ -242,6 +242,7 @@ test("The ward survives reconnection and recharge, and ends without leaving a se
 
 test("Confirmed points are used for creation, teleport and the page that returns from the book", async () => {
   const sourceId = "scribe", position = { x: 225, y: 75 };
+  assert.equal(build(W.mind, []), null);
   await assert.rejects(placeClassFeatureVisual({ sourceId, featureId: W.mind, position }), /prima attiva/);
   meta(sourceId).classFeatureState.instances.push({ featureId: W.mind, instanceId: "manifestation" });
   for (const featureId of [W.create, W.jump, W.mind]) {

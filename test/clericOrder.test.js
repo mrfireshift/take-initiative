@@ -26,11 +26,14 @@ test("CH9c2 · il critico consuma Ira con i danni, un solo Annulla ripristina en
   const curse=()=>meta("b").conditions?.instances?.find(i=>i.effectId===ORDER_WRATH);
   const id=curse().id;
   await sdk.scene.setMetadata({[ID+"/state"]:{order:["c","a","b"],round:1,current:1}});
-  const runtime=createPcAttackRuntime({postDamage:async()=>[],refreshLabels:async()=>{}});
+  const shown=[];
+  const runtime=createPcAttackRuntime({postDamage:async()=>[],refreshLabels:async()=>{},emitFeature:async event=>shown.push(event)});
   const {sceneIdentity}=await runtime.getPcAttackPresentation("a","x");
   const request={sourceId:"a",actionId:"x",attackInstanceId:"ira",sceneIdentity,targetId:"b",outcome:"critical",
     componentAmounts:{c1:7},orderRoll:{id,amount:19}};
   await runtime.executePcAttack(request);
+  assert.deepEqual(shown.map(e=>[e.featureId,e.targetIds,e.facts,e.impactIds]),
+    [[ORDER_WRATH,["b"],{cue:"spend"},undefined]]);
   assert.equal(meta("b").hp,14);
   assert.ok(!curse());
   await assert.rejects(runtime.executePcAttack({...request,orderRoll:{id,amount:18}}),/decisioni/);

@@ -146,7 +146,7 @@ import {
   getClassFeatureResourcePool,
 } from "./classFeatureCatalog.js";
 import { isMatchedClassFeatureVisual } from "./embersMatchedVisualCore.js";
-import { emitMatchedClassFeatureVisual, emitMatchedClassFeatureVisualEnd } from "./embersMatchedVisualRenderer.js";
+import { emitMatchedClassFeatureVisual, emitMatchedClassFeatureVisualEnd, emitMatchedSpellVisual } from "./embersMatchedVisualRenderer.js";
 import { WIZARD_WARD_META_KEY, FEATURE_COPY_META_KEY, FEATURE_KEPT_META_KEY, FEATURE_PLACE_META_KEY, FEATURE_STAYS_META_KEY, activeFeatureStays } from "./embersVisualRehydrationCore.js";
 import { wizard } from "./wizardScores.js";
 import { WARD_HP } from "./wizardOptions.js";
@@ -733,7 +733,7 @@ async function emitActivationVisual({ featureId, sourceId, targetIds, instanceId
   if (score.visualOnly || (score.muted && enabledIds.includes(score.muted))) return;
   const rally = featureId === TECHNIQUE_PREFIX+"incoraggiamento";
   if (rally && !gainedIds.length) return;
-  const fromSelection = score.optionalTargetMeters && featureId!==PRESERVE_LIFE && !rally;
+  const fromSelection = score.optionalTargetMeters && featureId!==PRESERVE_LIFE && featureId!==SUMMER_BALM && !rally;
   const { targetIds: selected, facts: guarded } = await guardedVisual(score, sourceId, fromSelection ? await visualSelectionIds(sourceId, featureId) : targetIds);
   // grows: whether the token has room to (Giant's Might); the GM's background then does it (transformationTokenSize.js).
   const grown = score.grows ? await tokenHasRoom(sourceId,choiceId==="huge") : null;
@@ -822,9 +822,9 @@ async function followedFrom(score, sourceId, targetId) {
   return item && item.visible !== false ? before : "";
 }
 
-function recoveredHp(mutation, targetId) {
+function recoveredHp(mutation, targetId, initialHp) {
   const recipient=mutation.changes?.find(change=>change.id===targetId);
-  return recipient?.afterMetadata?.hp?.value > recipient?.beforeMetadata?.hp?.value;
+  return recipient?.afterMetadata?.hp?.value > (recipient?.beforeMetadata?.hp?.value ?? initialHp);
 }
 
 // Lay on Hands and Cleansing Touch resolve on their own path: their clips once the outcome is written.
@@ -3930,8 +3930,15 @@ export async function useMercy(request) {
     expected:metadataFieldExpectation(sourceMeta,"pcAttackState"),value:{...sourceMeta.pcAttackState,version:1,monkTurn:next}}}}] : [];
   const result=requireAppliedEffectsMutation(await runEffectsMutation(operations,{sceneEpoch,kind:"class-feature",targetIds:ids,
     metadataPatches,label:feature.name+(request.flurry?" · Raffica":"")}));
-  if (featureId===HEALING && !result.duplicate && isCurrentSceneEpoch(sceneEpoch) && recoveredHp(result,targetId))
-    showResolvedFeature(featureId,sourceId,[targetId],eventId,sceneEpoch);
+  if (!result.duplicate && isCurrentSceneEpoch(sceneEpoch) && recoveredHp(result,targetId,meta.hp)) {
+    if (featureId===ULTIMATE && meta.hp===0 && !isMatchedClassFeatureVisual(ULTIMATE)) {
+      void emitMatchedSpellVisual({spellId:"revivify",casterId:sourceId,targetIds:[targetId],
+        eventId,lifecycleId:eventId,sceneEpoch,persistent:false,facts:{revived:[targetId]}})
+        .catch(error=>console.warn("[monaco] Misericordia Suprema:",error?.message || error));
+    } else if (featureId===HEALING) {
+      showResolvedFeature(featureId,sourceId,[targetId],eventId,sceneEpoch);
+    }
+  }
   await refreshConditionLabels(ids);
 }
 
@@ -5910,7 +5917,8 @@ export async function activateClassFeature({
     ?.after?.conditions?.some(condition=>condition.effectId===STONE && condition.parentEffectId===activation.instance?.instanceId && condition.active!==false);
   const healed = consuming && choiceId==="heal" && recoveredHp(classFeatureMutation,resolvedTargetIds[0]);
   const monkHealing = feature.id===WHOLENESS || feature.id===QUICK_HEAL;
-  const showHealing = !monkHealing || recoveredHp(classFeatureMutation,sourceId);
+  const showHealing = feature.id===SUMMER_BALM ? recoveredHp(classFeatureMutation,resolvedTargetIds[0],currentById.get(resolvedTargetIds[0])?.metadata?.[META_KEY]?.hp)
+    : !monkHealing || recoveredHp(classFeatureMutation,sourceId);
   if (cavalry && !classFeatureMutation.duplicate && isCurrentSceneEpoch(originEpoch))
     void emitMatchedClassFeatureVisual({featureId:CAVALCADE,casterId:sourceId,targetIds:cavalry.healed,
       eventId:instanceId,lifecycleId:instanceId,sceneEpoch:originEpoch,preview:cubePreview(cavalcade.area)})

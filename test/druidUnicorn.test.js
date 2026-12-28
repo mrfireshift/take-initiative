@@ -92,6 +92,11 @@ test("DR6e · cura effettiva con slot fuori aura, beneficiari a scelta nell’au
   assert.equal(result.valid,true,JSON.stringify(result.errors));
   assert.equal(prompts,1);
   assert.deepEqual(hp(result),{target:16,ally:5,enemy:30});
+  const {classHealingVisuals}=await import("../src/classHealingVisuals.js");
+  const args={entries:result.entries,casterId:"caster",primaryIds:["target"],eventId:"cast"};
+  assert.deepEqual(classHealingVisuals(args).map(e=>[e.featureId,e.targetIds]),
+    [["druido-circolo-del-pastore-totem-spirituale-spirito-unicorno",["ally","enemy"]]]);
+  assert.deepEqual(classHealingVisuals({...args,mutation:{duplicate:true}}),[]);
   assert.ok(result.historyIds.includes("ally"));
 });
 test("DR6e · slot del Patto, un’unica cura aggiuntiva per il bersaglio dell’incantesimo",async()=>{

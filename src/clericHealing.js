@@ -116,7 +116,10 @@ export function applyLifeCast(entries,caster,metaOf,cast) {
   const change=healed({...meta,hpMax:own?.change.hpMax ?? meta.hpMax},(own?.change.requested || 0)+cast.self);
   if (!change.changed) return;
   if (own) own.change={...own.change,...change};
-  else entries.push({item:caster,outcome:"healing",change});
+  else {
+    entries.push({item:caster,outcome:"healing",change});
+    return caster.id;
+  }
 }
 
 export function previewLifeCast(preview,candidates,casterId,cast,graveTotal=null) {

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {reset,cleanup,token,items,meta,history} from "../test-support/sharedHpHarness.js";
+import {reset,cleanup,token,items,meta,history,sdk} from "../test-support/sharedHpHarness.js";
 import {currentSceneEpoch} from "../src/sceneEpoch.js";
 import {SPIRIT_TOTEM,MIGHTY_SUMMONER} from "../src/druidOptions.js";
 const {guardianSpiritUpdates}=await import("../src/druidGuardian.js");
@@ -50,6 +50,11 @@ test("DR6f2 · limite di livello, tetto, blocco delle cure, morte e Totem spento
 });
 test("DR6f2 · stesso tick una sola volta, PF temporanei e Annulla",async()=>{
   await setup();
+  const events=[];
+  const stop=sdk.broadcast.onMessage("com.thebigpicture.initiative/embers-matched-visual",({data})=>{
+    if (data.spellId==="druido-circolo-del-pastore-spirito-guardiano") events.push(data.targetIds);
+  });
+  sdk.scene.items.getItemBounds=async ([key])=>({center:items.find(t=>t.id===key).position,width:100,height:100});
   const tick=()=>runEffectsMutation([{type:"effects:tick-boundaries",targetIds:["wolf"],boundaries:[end]}],
     {kind:"effects:tick-boundaries",targetIds:["wolf"],commandId:"guardian-dr6f2"});
   requireAppliedEffectsMutation(await tick());
@@ -58,4 +63,7 @@ test("DR6f2 · stesso tick una sola volta, PF temporanei e Annulla",async()=>{
   assert.equal(meta("wolf").hp,9);
   await history.undoHistoryThrough((await history.getHistoryEntries()).at(-1).id,{sceneEpoch:currentSceneEpoch()});
   assert.deepEqual([meta("wolf").hp,meta("wolf").tempHp],[4,8]);
+  await new Promise(resolve=>setTimeout(resolve,80));
+  stop();
+  assert.deepEqual(events,[["wolf"]]);
 });

@@ -214,6 +214,7 @@ import { syncHPBarNow, syncHPTextBatchNow } from "./hpbar-items.js";
 import { announceImpacts } from "./consoleImpacts.js";
 import { areaVisualFacts, areaVisualTargets, reactionVisuals } from "./partyResults.js";
 import { showDamageReactions } from "./damageReactionVisuals.js";
+import { classHealingVisuals } from "./classHealingVisuals.js";
 import { directionFor } from "./spellDirection.js";
 import { elementTint } from "./elementScores.js";
 import { hostClock } from "#platform";
@@ -2807,6 +2808,7 @@ async function buildPlan(command, runtime) {
     effectOperations.push(...stabilize.operations);
     effectSubjectIds.push(...stabilize.subjectIds);
   }
+  let healer;
   if (caster && !spellHpRelationRule(spell.id) && entries.some(e=>e.change?.mode===QUICK_HP_MODES.HEAL)) {
     const card=itemMeta(caster).initiativeCard;
     const grave=graveHealing(circleOfMortality(card),spell.id,command.spell.slotLevel,
@@ -2814,7 +2816,7 @@ async function buildPlan(command, runtime) {
     if (grave?.mixed && !applyGraveHealing(entries,itemMeta,command.hp?.graveHealing))
       return {valid:false,errors:[{code:"grave-healing",message:"Indica anche la cura massima per i bersagli a 0 PF."}]};
     const features=lifeDomain(card);
-    applyLifeCast(entries,caster,itemMeta,lifeCast(features,spell.id,command.spell.slotLevel));
+    healer=applyLifeCast(entries,caster,itemMeta,lifeCast(features,spell.id,command.spell.slotLevel));
   }
   const casterHealingRatio = Number(getSpellCastResolutionRule(spell.id)?.casterHealingFromAppliedDamage) || 0;
   const damagePreview = casterHealingRatio > 0 ? buildSharedHpPreview(allItems, entries, command.sharedHp || {}) : null;
@@ -3089,6 +3091,7 @@ async function buildPlan(command, runtime) {
     allItems,
     liveItems,
     entries,
+    healer,
     ids,
     sharedHpPreview,
     effectOperations,
@@ -3923,6 +3926,15 @@ export async function executeSpellAreaResolution(
   }
 
   if (!suppressMatchedVisual && !coordinatedMutation?.duplicate) {
+    if (runtime.emitMatchedClassFeatureVisual) {
+      const healing = classHealingVisuals({
+        casterId: plan.caster?.id, entries: plan.entries, healer: plan.healer,
+        primaryIds: plan.matchedVisualContext?.targetIds || [],
+        mutation: coordinatedMutation?.operations?.some(op=>op.type==="hp:set") ? coordinatedMutation : null,
+        eventId: command.commandId || plan.spellInstanceId, sceneEpoch: runtime.visualSceneEpoch ?? sceneEpoch,
+      });
+      for (const event of healing) void runtime.emitMatchedClassFeatureVisual(event).catch(() => {});
+    }
     for (const reaction of reactionVisuals(plan.reactionRecords)) {
       void runtime.emitMatchedSpellVisual({ ...reaction, sceneEpoch: runtime.visualSceneEpoch ?? sceneEpoch }).catch(() => {});
     }

@@ -51,6 +51,22 @@ test("DR5a · la console limita i dadi ai livelli da Druido e una sola creatura"
   assert.equal(remaining()??5,5);
   assert.ok(!meta("d").pcAttackState?.monkTurn?.bonus);
 });
+test("V04 · Balsamo segue la cura registrata anche senza selezione sulla mappa",async()=>{
+  const films=[];
+  const stop=sdk.broadcast.onMessage(ID+"/embers-matched-visual",({data})=>{
+    if (data.spellId===SUMMER_BALM) films.push(data.layers.map(l=>[l.effectId,l.targetId]));
+  });
+  try {
+    for (const hp of [4,16]) {
+      await setup({hp});
+      sdk.scene.items.getItemBounds=async ([key])=>({center:items.find(t=>t.id===key).position,width:100,height:100});
+      await spend();
+      await new Promise(resolve=>setTimeout(resolve,60));
+    }
+    assert.deepEqual(films,[[["f-balm-A-summer","a"]]]);
+  } finally { stop(); }
+});
+
 test("DR5a · limite, avversario, visibilità, turno, PF al massimo e temporanei maggiori",async()=>{
   await setup({tempHp:7,hp:15});
   await assert.rejects(spend(3,9),/dadi/);

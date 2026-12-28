@@ -73,7 +73,8 @@ import { currentInitiativeTurnKey } from "./turnBoundaryCore.js";
 import { announceImpacts } from "./consoleImpacts.js";
 import { struckTargets } from "./consoleImpactCore.js";
 import { directionFor } from "./spellDirection.js";
-import { emitMatchedSpellVisual, emitMatchedSpellVisualEnd } from "./embersMatchedVisualRenderer.js";
+import { emitMatchedSpellVisual, emitMatchedSpellVisualEnd, emitMatchedClassFeatureVisual } from "./embersMatchedVisualRenderer.js";
+import { classHealingVisuals } from "./classHealingVisuals.js";
 import { elementAction } from "./partySecondary.js";
 import { currentSceneEpoch } from "./sceneEpoch.js";
 import {
@@ -653,7 +654,7 @@ async function buildCastHealingMutation({ spell, casterId, extraOperations, slot
     if (!Object.prototype.hasOwnProperty.call(meta, "hp") || !Object.prototype.hasOwnProperty.call(meta, "hpMax")) continue;
     entries.push({ item, change: healed(meta, amount) });
   }
-  applyLifeCast(entries, caster, metaOf, cast);
+  const healer = applyLifeCast(entries, caster, metaOf, cast);
   await applyDruidHealing({caster,entries,operations:extraOperations,readItems:()=>OBR.scene.items.getItems(),
     readRound:async()=>(await OBR.scene.getMetadata())?.[ID+"/state"]?.round,
     ask:request=>askUnicorn(OBR,request)});
@@ -675,7 +676,7 @@ async function buildCastHealingMutation({ spell, casterId, extraOperations, slot
       expectedHPMax: metadataSnapshot(meta, "hpMax"),
     });
   }
-  return { operations: updates.length ? [{ type: "hp:set", updates }] : [] };
+  return { operations: updates.length ? [{ type: "hp:set", updates }] : [], entries, healer };
 }
 
 // CAP-CLEANSE on this lane: what the cast ends on its targets, read live, in the command and the History entry of its
@@ -3186,6 +3187,10 @@ export async function executeSpellApplication({
   const visualTargetIds = intent.attackOutcome === "miss" ? [] : (targetIds || []).filter((targetId) => (
     intent.saveOutcomes?.[targetId] !== "passed" || changedTargetIds.has(targetId)
   ));
+  for (const event of classHealingVisuals({
+    casterId, entries: castHealing.entries, healer: castHealing.healer, primaryIds: visualTargetIds,
+    mutation, eventId: instanceId, sceneEpoch,
+  })) void emitMatchedClassFeatureVisual(event).catch(() => {});
   const ensnaring = spell?.id === "phb2014-colpo-intrappolante";
   const resolvingSnare = ensnaring && applicationPlan.phasePlan?.phase === "resolve";
   const element = directionFor(spell?.id)?.elemental === true;

@@ -95,6 +95,12 @@ test("DR8e · Calice entro 9 m dal druido anche con paziente lontano, esclusi mo
   assert.equal(result.valid,true,JSON.stringify(result.errors));
   assert.equal(prompts,1);
   assert.deepEqual(hp(result),{target:16,ally:10});
+  const {classHealingVisuals}=await import("../src/classHealingVisuals.js");
+  const args={entries:result.entries,casterId:"caster",primaryIds:["target"],eventId:"cast"};
+  assert.deepEqual(classHealingVisuals(args).map(e=>[e.featureId,e.targetIds]),
+    [["druido-circolo-delle-stelle-forma-siderale-calice",["ally"]]]);
+  assert.deepEqual(classHealingVisuals({...args,primaryIds:["target","ally"]}),[]);
+  assert.deepEqual(classHealingVisuals({...args,mutation:{changes:[]}}),[]);
   assert.ok(result.historyIds.includes("ally"));
 });
 

@@ -62,7 +62,7 @@ export const wizardScores = [
     glow("globo", "t", 16, 10, 8, { wizard: "shroud" }),
     glow("impatto", "t", 22, 1, 20, { stagger: 2, aim: true, when: "affected" }),
   ]),
-  cast("mind", "Mente Manifesta", 6, { ...point, during: true, place: "stay", placeLabel: "Mostra la Mente",
+  cast("mind", "Mente Manifesta", 6, { ...point, during: true, place: "stay", confirmedPlace: true, placeLabel: "Mostra la Mente",
     placeHint: "Scegli un punto visibile entro 18 m. Per spostare il libro scegli un punto entro 9 m dalla sua posizione.",
     uses: [{ cue: "", label: "Congeda la Mente", ends: true }] }, [
     sign(), glow("scrittura", "dest", 43, 18, 4, { fixed: true }),
