@@ -1770,3 +1770,42 @@ test("MG5c · il bonus si può riservare al secondo raggio, annullare e usare un
   await ray(6,true,"second");
   assert.equal(slots()["spell-slot-2"].current,1);
 });
+
+test("MG8g · Raggio Rovente consuma insieme slot e impulso, Annulla ripristina anche il turno",async()=>{
+  wizardWithSpells();
+  Object.assign(meta("aria").initiativeCard,{characterBuild:[{classId:"mago",level:10,subclassId:"mago-magia-della-guerra"}],abilityModifiers:{int:4}});
+  const id="mago-magia-della-guerra-impulso-di-potere",pool=id+"-usi";
+  meta("aria").classFeatureState={resources:{[pool]:{current:2,maximum:4}}};
+  const ray=(n,boost=true)=>castSpell("scorching-ray",{attackInstanceId:"surge-"+n,spellCast:{castId:"rays",slotLevel:2},
+    componentAmounts:{c1:1},riders:boost?[{id,type:"force",amount:5}]:[]});
+  const read=()=>[meta("ghoul").hp,slots()[pool].current,slots()["spell-slot-2"]?.current??3];
+  const hp=meta("ghoul").hp;
+  await ray(1);
+  assert.deepEqual(read(),[hp-6,1,2]);
+  const undoId=(await history.getHistoryEntries()).at(-1).id;
+  await assert.rejects(ray(2),/non disponibile/);
+  assert.deepEqual(read(),[hp-6,1,2]);
+  await history.undoHistoryThrough(undoId,{sceneEpoch:currentSceneEpoch()});
+  assert.deepEqual(read(),[hp,2,3]);
+  await ray(3,false);
+  await ray(4);
+  assert.deepEqual(read(),[hp-7,1,2]);
+});
+
+test("MG8k · Turbine di Spade conta un solo attacco e Annulla ripristina la sostituzione",async()=>{
+  Object.assign(meta("aria").initiativeCard,{characterBuild:[{classId:"mago",subclassId:"mago-canto-della-lama",level:6}],
+    spellSaveDC:14,quickActions:[sword,{id:"cantrip",label:"Trucchetto",kind:"attack",source:{kind:"cantrip"}}]});
+  const presentation=await runtime.getPcAttackPresentation("aria","cantrip");
+  const cast=id=>runtime.executePcAttackArea({sourceId:"aria",actionId:"cantrip",spellId:"tasha-turbine-di-spade",
+    expectedAction:presentation.action,sceneIdentity:presentation.sceneIdentity,monkMode:"attack",
+    members:[{targetId:"ghoul",outcome:"failed"}],componentAmounts:{c1:7},expectedDefenses:{ghoul:[]},attackInstanceId:id});
+  await cast("area-first");
+  assert.equal(meta("ghoul").hp,23);
+  assert.equal(meta("aria").pcAttackState.monkTurn.attacks,1);
+  assert.equal(meta("aria").pcAttackState.monkTurn.bladeCantrip,true);
+  await assert.rejects(cast("area-second"),/trucchetto/i);
+  await history.undoHistoryThrough((await history.getHistoryEntries()).at(-1).id,{sceneEpoch:currentSceneEpoch()});
+  assert.equal(meta("ghoul").hp,30);
+  await cast("area-retry");
+  assert.equal(meta("aria").pcAttackState.monkTurn.attacks,1);
+});

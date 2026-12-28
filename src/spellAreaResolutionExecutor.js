@@ -1,3 +1,4 @@
+import { gainPowerSurges } from "./wizardWarMagic.js";
 import { wardState, wardAdjustment } from "./wizardWard.js";
 import { pcAttackHasPotentCantrip } from "./pcAttackRiderCatalog.js";
 import { evokerFactor, sculptLimit, validSculpt } from "./wizardSculpt.js";
@@ -2793,6 +2794,11 @@ async function buildPlan(command, runtime) {
   if (cleanse) {
     applyCleanseHeals(entries, cleanse.heals, maxHpAwareIds);
     effectOperations.push(...cleanse.operations);
+    if (spell.id==="dispel-magic") {
+      const ended=new Set(cleanse.operations.filter(op=>op.type==="spell:remove-requested").map(op=>op.instanceId));
+      const gain=gainPowerSurges(caster,ended.size);
+      if (gain) effectOperations.push(gain);
+    }
     effectSubjectIds.push(...cleanse.subjectIds);
   }
   if (stabilize) {

@@ -144,6 +144,7 @@ import { wardingInputs } from "./wardingManeuver.js";
 import { bastionButtons, bastionFields, bastionInputs, bastionOffers } from "./bastionInputs.js";
 import { validBastionRoll } from "./bastionDamage.js";
 import { deflectInputs } from "./monkDefenseInputs.js";
+import { songDefenseInput } from "./wizardSongDefense.js";
 import { isMissileReturn, rangedWeapon } from "./monkDefenseCore.js";
 import { isDamageRollReaction } from "./damageReactionCore.js";
 import { loadMonsterReactions, readReactionGrid, reactionDistanceFunction } from "./reactionSceneContext.js";
@@ -662,7 +663,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
   function preview() {
     return pcAttackPreview({action:presentation?.action,linkItems:presentation?.targets,primalCharge:draft?.primalCharge,...kenseiRequest(),favoredFoe:draft?.favoredFoe,foeSlayer:draft?.foeSlayer,assassin:draft?.assassin,stroke:draft?.stroke,duelist:draft?.duelist,focus:draft?.focus,drunkLuck:draft?.drunkLuck,monkMode:draft?.monkMode,monkAbility:draft?.monkAbility,spellId:draft?.spellId,sourceItem:presentation?.item,targetItem:targetById(draft?.targetId),outcome:draft?.outcome,spellCast:chosenSpellCast(),
       amounts:draft?.amounts,ignoredDefenses:draft?.ignored,riders:chosenRiders(draft),extras:chosenExtras(draft),turnState:presentation?.turnState,
-      weaponCantrip:chosenWeaponCantrip(draft),secondaryItem:targetById(secondaryTargetId()),activations:chosenActivations(draft),
+      weaponCantrip:wovenCast(),secondaryItem:targetById(secondaryTargetId()),activations:chosenActivations(draft),
       tempHpItems:presentation?[presentation.item,...presentation.targets]:[],attackMode:draft?.attackMode || "",modeAmount:draft?.modeAmount ?? "",
       burstItems:presentation?[presentation.item,...presentation.targets]:[],hitEffect:draft?.hitEffect || null,reappliedDefenses:draft?.reapplied || [],
       damageReactions:activeDamageReactions().map(damageReactionRequest)});
@@ -683,7 +684,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
   }
   const damageReactionRequest=row=>({reactionId:row.reactionId,reactorId:row.reactorId,reactorName:row.reactorName,featureId:row.featureId,targetId:row.targetId,
     ...(row.die?{die:row.die}:{}),...(row.catchMissile?{catchMissile:true}:{}),
-    ...bastionFields(row),
+    ...bastionFields(row),...(row.pact===true?{pact:true}:{}),
     ...(row.amount!==""?{amount:Number(row.amount)}:{}),...(row.slotLevel!==""?{slotLevel:Number(row.slotLevel)}:{})});
   // A reduction asks the amount rolled at the table; Canzone di Difesa the slot's level.
   const damageReactionMissing=row=>{
@@ -699,7 +700,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
   const areaMembers=()=>Object.entries(draft?.area?.members || {}).filter(([,member])=>member.on)
     .map(([id,member])=>({item:targetById(id),...(member.sculpted?{outcome:"passed",sculpted:true}:{outcome:member.outcome})})).filter(member=>member.item);
   function areaPreview() {
-    return pcAttackAreaPreview({action:presentation?.action,spellId:draft?.spellId,attackMode:draft?.attackMode || "",sourceItem:presentation?.item,
+    return pcAttackAreaPreview({action:presentation?.action,monkMode:draft?.monkMode,spellId:draft?.spellId,attackMode:draft?.attackMode || "",sourceItem:presentation?.item,
       members:areaMembers(),amounts:draft?.amounts,riders:areaRiders(),extras:(draft?.extras || []).map(extra=>({...extra})),
       modeAmount:draft?.modeAmount ?? "",turnState:presentation?.turnState,damageReactions:activeDamageReactions().map(damageReactionRequest)});
   }
@@ -714,6 +715,9 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       targetItem:targetById(draft?.targetId),turnState:presentation?.turnState,riders:chosenRiders(draft),extras:chosenExtras(draft),outcome:draft?.outcome || ""});
   }
   const wovenOptions=()=>pcAttackWeaponCantripOptions(presentation?.action,attackerCard());
+  const canReplaceAttack=()=>getEnabledClassFeatures(attackerCard()).some(f=>f.id==="mago-canto-della-lama-attacco-extra");
+  const missedBlade=()=>draft?.outcome==="miss" && ["attack","surge"].includes(draft.monkMode) && canReplaceAttack() && wovenOptions().length>0;
+  const wovenCast=()=>missedBlade() && draft.woven.spellId ? {spellId:draft.woven.spellId} : chosenWeaponCantrip(draft);
   function riderOptions() {
     return pcAttackRiderOptions({spellCast:chosenSpellCast(),favoredFoe:draft?.favoredFoe,items:presentation?.targets || [],monkMode:draft?.monkMode,distance:meleeDistance,monkAbility:draft?.monkAbility,action:presentation?.action,spellId:draft?.spellId,attackMode:draft?.attackMode || "",sourceItem:presentation?.item,
       targetItem:isArea()?null:targetById(draft?.targetId),turnState:presentation?.turnState});
@@ -771,7 +775,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     box.hidden=parry.hidden && accuracy.parentElement.hidden && shot.parentElement.hidden && !bonus;
   }
   const monkMode=$("monk-mode"),monkAbility=$("monk-ability");
-  monkMode?.addEventListener("change",()=>{draft.monkMode=monkMode.value;renderState();});
+  monkMode?.addEventListener("change",()=>{draft.monkMode=monkMode.value;renderMonk();renderState();});
   monkAbility?.addEventListener("change",()=>{
     draft.monkAbility=monkAbility.value;
     renderHeader();updateDamageMeta();updateRiders();renderState();
@@ -1098,11 +1102,14 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     const card=attackerCard(), action=rawAttack(), item=presentation?.item, turn=presentation?.turnState;
     const order=item?.metadata?.[META_KEY]?.pcAttackState?.monkTurn;
     const beast=order?.turnKey===currentInitiativeTurnKey(turn) && order?.beastOrder?.kind==="attack";
-    box.hidden=!!counter?.glory || !draft || !action || action.id===STAR_ARROW || !!(action.source || action.save || action.mode || action.spell || action.cantrip)
+    const bladeCast=action?.cantrip && card?.characterBuild?.some(c=>c.subclassId==="mago-canto-della-lama" && c.level>=6);
+    box.hidden=!!counter?.glory || !draft || !action || action.id===STAR_ARROW || (!bladeCast && !!(action.source || action.save || action.mode || action.spell || action.cantrip))
       || !(beast || canCountAttacks(card) || beastHas(item?.metadata?.[META_KEY],COORDINATED) || beastHas(item?.metadata?.[META_KEY],STORM_UA));
     if(box.hidden)return;
     const monk=card.characterBuild?.some(c=>c.classId==="monaco");
-    const choices=isMissileReturn(action.id) || chosenWeaponCantrip(draft)?[]:monkAttackChoices(item,turn,action,targetById(draft.targetId));
+    const woven=wovenCast();
+    const choices=isMissileReturn(action.id) || (woven && !canReplaceAttack()) ? [] :
+      monkAttackChoices(item,turn,woven?{...action,cantrip:woven}:action,targetById(draft.targetId));
     if (draft.monkMode===undefined && order?.turnKey===currentInitiativeTurnKey(turn) && order?.distantPending) {
       draft.monkMode=choices.find(c=>["attack","distant","surge","distant-surge"].includes(c.id))?.id;
     }
@@ -1120,7 +1127,8 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       draft.monkMode="retaliation";
       retaliationTarget="";
     }
-    const abilities=["str","dex"].flatMap(id=>{
+    if (bladeCast && !choices.length && !draft.monkMode) {box.hidden=true;return;}
+    const abilities=bladeCast?[]:["str","dex"].flatMap(id=>{
       const strike=monkStrike(action,card,id);
       return strike===action?[]:[{id,label:(id==="str"?"For":"Des")+" · tiro "+(strike.attackBonus>=0?"+":"")
         +strike.attackBonus+" · danno "+strike.components[0].formula}];
@@ -1163,7 +1171,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       monk && progress?.attacks>0 && !progress.bonus && !progress.qualifies && "Il colpo bonus gratuito richiede un’arma da monaco o un colpo senz’armi.",
       abilities.length && "For e Des usano i valori base, senza bonus magici.",
     ].filter(Boolean);
-    const setupNotes=[
+    const setupNotes=bladeCast?[]:[
       monk && !action.monkWeapon && !action.kenseiWeapon && "Configura arma da monaco in scheda.",
       monk && card.monkEquipment!=="martial" && "Verifica Arti Marziali in Statistiche.",
     ].filter(Boolean);
@@ -2022,7 +2030,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     const picker=node("select","","inline-select");picker.dataset.wovenField="spell";picker.setAttribute("aria-label","Trucchetto con l'arma");
     picker.replaceChildren(...[["","Nessuno"],...options.map(entry=>[entry.spellId,entry.name])].map(([value,label])=>{const entry=node("option",label);entry.value=value;return entry;}));
     picker.value=state.spellId;picker.disabled=busy;
-    picker.addEventListener("change",()=>{Object.assign(state,{spellId:picker.value,amount:"",secondaryTargetId:"",secondaryAmount:""});renderWoven();renderState();});
+    picker.addEventListener("change",()=>{Object.assign(state,{spellId:picker.value,amount:"",secondaryTargetId:"",secondaryAmount:""});renderWoven();renderMonk();renderState();});
     const body=node("div","","component-body");
     const title=node("span","","component-title");title.append("Trucchetto con l'arma");
     const meta=node("div","","component-meta");meta.dataset.wovenField="meta";
@@ -2032,7 +2040,10 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     amount.hidden=!option?.dice?.hit;amount.disabled=busy;
     amount.addEventListener("input",()=>{state.amount=amount.value.trim();renderState();});
     const rows=[componentRow(null,body,amount)];
-    if(option?.secondary) {
+    const missed=missedBlade();
+    wovenBox.dataset.missed=String(missed);
+    if (missed) {amount.hidden=true;meta.hidden=true;}
+    if(option?.secondary && !missed) {
       const secondBody=node("div","","component-body");
       const secondTitle=node("span","Seconda creatura","component-title");
       const target=node("select","","inline-select");target.dataset.wovenField="secondary";target.setAttribute("aria-label","Seconda creatura");
@@ -2052,7 +2063,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
   function updateWoven() {
     if(!wovenBox) return;
     // Another cantrip, or a new draft after a commit: rebuild the rows instead of patching them.
-    if((wovenBox.dataset.spellId || "")!==(draft.woven.spellId || "") || wovenBox.hidden!==!wovenOptions().length) return renderWoven();
+    if((wovenBox.dataset.spellId || "")!==(draft.woven.spellId || "") || wovenBox.hidden!==!wovenOptions().length || (wovenBox.dataset.missed==="true")!==missedBlade()) return renderWoven();
     if(wovenBox.hidden) return;
     const state=draft.woven;
     const option=wovenOptions().find(entry=>entry.spellId===state.spellId) || null;
@@ -4949,11 +4960,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       else if (effect.kind==="transfer") line.append(node("span",row.reactionId==="protective-bond"?"Teletrasporto entro 1,5 m · danni a "+row.reactorName:"danno al Paladino senza altre riduzioni","damage-reaction-effect"));
       else if (effect.kind==="resistance") line.append(node("span","resistenza a questo danno","damage-reaction-effect"));
       else if(Number.isInteger(effect.perSlotLevel)) {
-        const select=node("select");select.setAttribute("aria-label",`Slot speso per ${row.label}`);select.disabled=busy;
-        select.append(...[["","Slot"],...[1,2,3,4,5,6,7,8,9].map(level=>[String(level),`${level}° (−${level*effect.perSlotLevel})`])].map(([value,text])=>{const option=node("option",text);option.value=value;return option;}));
-        select.value=row.slotLevel;
-        select.addEventListener("change",()=>{row.slotLevel=select.value;renderState();});
-        line.append(select);
+        songDefenseInput(node,line,row,targetById(row.reactorId),busy,effect.perSlotLevel,renderState);
       } else if(row.reactionId==="deflect-missiles" || row.reactionId==="deflect-energy" || row.reactionId==="interception" || row.reactionId==="protective-field" || row.reactionId==="spirit-shield") {
         deflectInputs(node,line,row,targetById(row.reactorId),busy,renderState);
       } else {
@@ -5003,15 +5010,20 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     const rollOptions=draft.outcome==="miss" ? activationOptions().filter(option=>option.preRoll) : [];
     const preRollOnMiss=rollOptions.length>0 || (!draft.outcome && activationOptions().some(option=>option.id.endsWith("-fauci-fameliche")));
     const rollCaption=rollOptions.some(option=>option.rollBonus) ? "Tiro per colpire" : "Prima del tiro";
-    extrasSection.hidden=!damaging && !preRollOnMiss;
-    if(!damaging) {if(wovenBox)wovenBox.hidden=true;ridersBox.hidden=true;}
+    const countBlade=missedBlade();
+    extrasSection.hidden=!damaging && !preRollOnMiss && !countBlade;
+    if(!damaging) {
+      if(countBlade) updateWoven();
+      else if(wovenBox) wovenBox.hidden=true;
+      ridersBox.hidden=true;
+    }
     extrasBox.hidden=!damaging;addExtra.hidden=!damaging;
     // Activations follow the outcome and the riders chosen (Wrath of the Order, Wails from the Grave).
     updateActivations();
     // The title only over something to title: alone, «+ Danno extra» stays on the damage row (pc-attack.html).
     if(extrasCaption){
       if(!extrasCaptionFused) extrasCaption.textContent=preRollOnMiss?rollCaption:resolved()?.cantrip?.save?"Extra al danno":"Extra al colpo";
-      extrasCaption.hidden=!preRollOnMiss && !draft.extras.length && !riderOptions().length && !wovenOptions().length && !activationOptions().length;
+      extrasCaption.hidden=(countBlade && !preRollOnMiss) || !preRollOnMiss && !draft.extras.length && !riderOptions().length && !wovenOptions().length && !activationOptions().length;
     }
     const view=preview();
     // In the fixed row, under the total it explains: each defense with what it did to the damage typed. A monster's save on
@@ -5572,7 +5584,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       if(missingAreaReaction) throw new Error(`Scrivi ${Number.isInteger(reactionTriggerEntry(missingAreaReaction.reactionId)?.effect?.perSlotLevel)?"lo slot":"la riduzione"} di ${missingAreaReaction.label} (${missingAreaReaction.reactorName}), o toglila.`);
       const areaPromptContext=reactionPromptContext();
       reactionPrompt.dismiss();
-      const result=await runtime.executePcAttackArea({sourceId,actionId,expectedAction:presentation.action,
+      const result=await runtime.executePcAttackArea({sourceId,actionId,monkMode:draft.monkMode,expectedAction:presentation.action,
         ...(areaReactions.length?{damageReactions:areaReactions.map(damageReactionRequest)}:{}),
         ...(draft.spellId?{spellId:draft.spellId}:{}),...(draft.attackMode?{attackMode:draft.attackMode,modeAmount:Number(draft.modeAmount)}:{}),
         members:areaMembers().map(member=>({targetId:member.item.id,outcome:member.outcome,...(member.sculpted?{sculpted:true}:{})})),
@@ -5611,8 +5623,8 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       activations:chosenActivations(draft).map(activation=>({...activation,...(activation.amount!==undefined?{amount:Number(activation.amount)}:{}),
         ...(activation.tempHp?{tempHp:activation.tempHp.map(entry=>({targetId:entry.targetId,amount:Number(entry.amount)}))}:{})})),
       ...(draft.spellId?{spellId:draft.spellId}:{}),...(chosenSpellCast()?{spellCast:chosenSpellCast()}:{}),
-      ...(chosenWeaponCantrip(draft)?{weaponCantrip:(({spellId,amount,secondary})=>({spellId,...(amount!==""?{amount:Number(amount)}:{}),
-        ...(secondary?{secondary:{targetId:secondary.targetId,amount:Number(secondary.amount)}}:{})}))(chosenWeaponCantrip(draft))}:{}),
+      ...(wovenCast()?{weaponCantrip:(({spellId,amount,secondary})=>({spellId,...(amount!=null && amount!==""?{amount:Number(amount)}:{}),
+        ...(secondary?{secondary:{targetId:secondary.targetId,amount:Number(secondary.amount)}}:{})}))(wovenCast())}:{}),
       ...(view.secondary?{expectedSecondaryDefenses:view.secondary.profileDefenses}:{}),
       ...(draft.attackMode?{attackMode:draft.attackMode,...(draft.modeAmount!==""?{modeAmount:Number(draft.modeAmount)}:{})}:{}),
       ...(chosenActivations(draft).some(activation=>activation.burstTargetIds?.length)?{expectedBurstDefenses:Object.fromEntries(

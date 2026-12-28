@@ -3,6 +3,8 @@
 // knows the bonus, the d20 it needs. A save: the target's bonus, the DC and the d20 that passes it. The effects on the
 // target that change its AC (Shield of Faith, Haste, Mage Armor…) are named beside it, never added: the number stays the
 // sheet's (decision of 29/11).
+import { bladesongBonus } from "./wizardOptions.js";
+import { durableMagic } from "./wizardWarMagic.js";
 import { hunterDefenseAgainst } from "./rangerHunterDefense.js";
 import { SHROUD_NAME } from "./clericOptions.js";
 import { grantsHalfCover, halfCoverSource } from "./psiWarrior.js";
@@ -42,6 +44,9 @@ function armorClassChange(instance, label) {
 // 16») or a mechanics bonus. [{ name, label, bonus?, floor? }], one per effect name.
 export function targetArmorClassEffects(meta,ignoreCover=false,attackerId="") {
   const effects = new Map();
+  const song=bladesongBonus(meta);
+  if (song) effects.set("Melodia della Lama",{name:"Melodia della Lama",label:"CA +"+song,bonus:song});
+  if (durableMagic(meta)) effects.set("Magia Durevole",{name:"Magia Durevole",label:"CA +2",bonus:2});
   if (!ignoreCover && halfCoverSource(meta)===SHROUD_NAME)
     effects.set(SHROUD_NAME,{name:SHROUD_NAME,label:"CA +2",bonus:2});
   if (hunterDefenseAgainst(meta,attackerId)) effects.set("Difesa dal Multiattacco",{name:"Difesa dal Multiattacco",label:"CA +4",bonus:4});

@@ -4,7 +4,7 @@ import { ANIMATE_ITEM, DANCING_DODGE } from "./bardOptions.js";
 import { UNBREAKABLE } from "./bardSongs.js";
 import { STORM } from "./runeKnight.js";
 import { FIRE_SPIRIT, STARRY, INFEST, natureWardBlocks, SPIRIT_TOTEM, SPREAD, SYMBIOSIS, wildForm } from "./druidOptions.js";
-import { THIRD_EYE } from "./wizardOptions.js";
+import { BLADESONG, THIRD_EYE } from "./wizardOptions.js";
 import { TELEPATHIC_SPEECH, DIVINE_WINGS, UMBRAL_FORM } from "./sorcererOptions.js";
 import { astralForm } from "./monkOptions.js";
 import {
@@ -2275,9 +2275,9 @@ export function buildEffectsMutationPlan(items = [], operations = [], options = 
     }
     if (state.conditions.some(c=>c.effectId===FIRE_SPIRIT) && hasEffectiveCondition(state.conditions,"Morto"))
       state.conditions=state.conditions.filter(c=>c.effectId!==FIRE_SPIRIT);
-    if (state.conditions.some(c=>astralForm(c.effectId) || c.effectId===STORM || c.effectId===UNBREAKABLE || c.effectId===STARRY || c.effectId===THIRD_EYE || c.effectId===DIVINE_WINGS || c.effectId===TELEPATHIC_SPEECH || c.effectId===UMBRAL_FORM || c.effectId===SPIRIT_TOTEM) && !sameValue(before.conditions,state.conditions)
+    if (state.conditions.some(c=>astralForm(c.effectId) || c.effectId===STORM || c.effectId===UNBREAKABLE || c.effectId===STARRY || c.effectId===THIRD_EYE || c.effectId===BLADESONG || c.effectId===DIVINE_WINGS || c.effectId===TELEPATHIC_SPEECH || c.effectId===UMBRAL_FORM || c.effectId===SPIRIT_TOTEM) && !sameValue(before.conditions,state.conditions)
       && (hasEffectiveCondition(state.conditions,"Incapacitato") || hasEffectiveCondition(state.conditions,"Morto"))) {
-      state.conditions = state.conditions.filter(c=>!astralForm(c.effectId) && c.effectId!==STORM && c.effectId!==UNBREAKABLE && c.effectId!==STARRY && c.effectId!==THIRD_EYE && c.effectId!==DIVINE_WINGS && c.effectId!==TELEPATHIC_SPEECH && c.effectId!==UMBRAL_FORM && c.effectId!==SPIRIT_TOTEM);
+      state.conditions = state.conditions.filter(c=>!astralForm(c.effectId) && c.effectId!==STORM && c.effectId!==UNBREAKABLE && c.effectId!==STARRY && c.effectId!==THIRD_EYE && c.effectId!==BLADESONG && c.effectId!==DIVINE_WINGS && c.effectId!==TELEPATHIC_SPEECH && c.effectId!==UMBRAL_FORM && c.effectId!==SPIRIT_TOTEM);
     }
     const fields = {
       spells: !sameValue(before.spells, state.spells),

@@ -43,8 +43,7 @@ import { hearsCountercharm } from "./bardSongs.js";
 import { psychicDefenses, psychicSpellHint, fearHint, countercharmSpellHint, steelWill, fearSpellHint, beguiling, beguilingSpellHint } from "./rangerHunterDefense.js";
 import { classSaveNote, recklessNotes } from "./barbarianCore.js";
 import { rageCastingBlock } from "./barbarianRage.js";
-import { wildCastBlock } from "./druidCasting.js";
-import { theftCastingBlock } from "./spellTheft.js";
+import { spellCastingLimit } from "./spellCastingLimits.js";
 import { bossConditionAppliedAt, bossGroupConditionInstanceId, bossMetadataSnapshot } from "./bossActionExecutionCore.js";
 import { PC_ATTACK_HISTORY_KIND, PC_ATTACK_STATE_FIELD, PC_ATTACK_STATE_VERSION, pcAttackSave, pcAttackSpellRangeNote, pcAttackOverchannel } from "./pcAttackCore.js";
 import { NEXT_OWN_TURN_START_EXPIRY, READIED_ACTION_CONDITION, conditionInstancesNamed, initiativeTurnCreatureId } from "./reactionTrackerCore.js";
@@ -384,7 +383,7 @@ export function buildPcReadiedSpellMutation({ sourceItem, wardChoice, overchanne
   if (!spell || !spellCanBeReadied(spell)) throw new Error("Si prepara solo un incantesimo da 1 azione.");
   const meta = sourceItem.metadata?.[`${ID}/meta`] || {};
   const card = meta.initiativeCard || {};
-  const castingBlock=rageCastingBlock(meta) || theftCastingBlock(meta,spell.id) || wildCastBlock(meta,spell.id);
+  const castingBlock=rageCastingBlock(meta) || spellCastingLimit(meta,spell.id);
   if (castingBlock) throw new Error(castingBlock);
   const payment = planSpellCastCost({ card,spellId:spell.id,sourceId: sourceItem.id, characterBuild: card.characterBuild, abilityModifiers: card.abilityModifiers || null,
     resources: meta.classFeatureState?.resources || {}, spellLevel: spell.level, slotLevel, source: pact ? "pact" : "", phase: "prepare" });

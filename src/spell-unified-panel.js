@@ -4,8 +4,8 @@ import { canResumeCast, castResumeLabel, reactionTurn } from "./spellReactionRes
 import { glyphControls } from "./glyphVisual.js";
 import { askGame } from "./gameQuestion.js";
 import { ID } from "./constants.js";
-import { wildCastBlock } from "./druidCasting.js";
-import { theftCastingBlock, theftMode, theftEndsCast } from "./spellTheft.js";
+import { theftMode, theftEndsCast } from "./spellTheft.js";
+import { spellCastingLimit } from "./spellCastingLimits.js";
 import { rageCastingBlock } from "./barbarianRage.js";
 import {
   buildSpellUnifiedPanelContract,
@@ -106,6 +106,7 @@ import { wardingInputs } from "./wardingManeuver.js";
 import { bastionButtons, bastionFields, bastionInputs, bastionOffers } from "./bastionInputs.js";
 import { validBastionRoll } from "./bastionDamage.js";
 import { deflectInputs } from "./monkDefenseInputs.js";
+import { songDefenseInput } from "./wizardSongDefense.js";
 import { planReactionFeatureSpend, useReactionFeature } from "./reactionFeatureRuntime.js";
 import { reactionTriggerEntry } from "./reactionTriggerCatalog.js";
 import { isDamageRollReaction } from "./damageReactionCore.js";
@@ -847,7 +848,7 @@ export function bootSpellUnifiedPanel(
       patchSession({feedback:{state:"error",message:"Rinforzi Fatati non è più disponibile. Verifica la concentrazione."}},{clearFeedback:false});
       return null;
     }
-    const block = rageCastingBlock(meta) || theftCastingBlock(meta,spell?.id,resuming) || !resuming && wildCastBlock(meta,spell?.id);
+    const block = rageCastingBlock(meta) || spellCastingLimit(meta,spell?.id,resuming);
     if (block) {
       patchSession({ feedback: { state:"error", message:block } }, { clearFeedback:false });
       return null;
@@ -1135,7 +1136,7 @@ export function bootSpellUnifiedPanel(
   let castDamageReactionsKey = "";
   const castDamageReactionRequest = (row) => ({ reactionId: row.reactionId, reactorId: row.reactorId, reactorName: row.reactorName,
     featureId: row.featureId, targetId: row.targetId, ...(row.die ? {die:row.die} : {}),
-    ...bastionFields(row),
+    ...bastionFields(row),...(row.pact===true?{pact:true}:{}),
     ...(row.amount !== "" ? { amount: Number(row.amount) } : {}), ...(row.slotLevel !== "" ? { slotLevel: Number(row.slotLevel) } : {}) });
   const sessionWithDamageReactions = (session) => (castDamageReactions.length
     ? { ...session, damageReactions: castDamageReactions.map(castDamageReactionRequest) }
@@ -4269,14 +4270,7 @@ export function bootSpellUnifiedPanel(
       else if (effect.kind==="transfer") line.append(node("span",row.reactionId==="protective-bond"?"Teletrasporto entro 1,5 m · danni a "+row.reactorName:"danno al Paladino senza altre riduzioni","damage-reaction-effect"));
       else if (effect.kind==="resistance") line.append(node("span","resistenza a questo danno","damage-reaction-effect"));
       else if (Number.isInteger(effect.perSlotLevel)) {
-        const select = node("select");
-        select.setAttribute("aria-label", `Slot speso per ${row.label}`);
-        select.disabled = busy;
-        select.append(...[["", "Slot"], ...[1, 2, 3, 4, 5, 6, 7, 8, 9].map((level) => [String(level), `${level}° (−${level * effect.perSlotLevel})`])]
-          .map(([value, text]) => { const option = node("option", text); option.value = value; return option; }));
-        select.value = row.slotLevel;
-        select.addEventListener("change", () => { row.slotLevel = select.value; update(); });
-        line.append(select);
+        songDefenseInput(node,line,row,castReactionContext?.items?.find(i=>i.id===row.reactorId),busy,effect.perSlotLevel,update);
       } else if (row.reactionId==="deflect-energy" || row.reactionId==="interception" || row.reactionId==="protective-field" || row.reactionId==="spirit-shield") {
         deflectInputs(node,line,row,castReactionContext?.items?.find(i=>i.id===row.reactorId),busy,update);
       } else {
@@ -4334,7 +4328,7 @@ export function bootSpellUnifiedPanel(
       castReactionItems = context.items;
       const spell = state.contract?.spell || {};
       const caster=context.items.find(item=>item.id===state.session?.casterId);
-      const block=theftCastingBlock(caster?.metadata?.[ID+"/meta"],spell.id) || wildCastBlock(caster?.metadata?.[ID+"/meta"],spell.id);
+      const block=spellCastingLimit(caster?.metadata?.[ID+"/meta"],spell.id);
       if (block && key===castReactionKey()) {
         patchSession({feedback:{state:"error",message:block}},{clearFeedback:false});
         return true;

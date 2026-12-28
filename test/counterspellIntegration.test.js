@@ -195,6 +195,25 @@ test("MG2c · Controincantesimo e Palla di Fuoco personali, due usi indipendenti
   assert.deepEqual(pills("mira"),[]);
 });
 
+for (const [result,before,after] of [["passed",1,2],["failed",1,1],["passed",4,4]])
+test("MG8e · Controincantesimo "+result+" con "+before+" impulsi e Annulla",async()=>{
+  const pool="mago-magia-della-guerra-impulso-di-potere-usi";
+  const mage=meta("mira");
+  mage.initiativeCard.characterBuild=[{classId:"mago",subclassId:"mago-magia-della-guerra",level:7}];
+  mage.initiativeCard.abilityModifiers={int:4};
+  mage.classFeatureState={resources:{[pool]:{current:before,maximum:4}}};
+  const cast=await castCounterspell({casterId:"mira",slot:counterspellSlotOptions(sceneItems[0])[0],targetId:"sera",
+    spell:getSpellDefinition("cone-of-cold"),spellLevel:5,checkResult:result,spendTargetSlot:true});
+  assert.equal(cast.status,"cast",cast.message);
+  assert.equal(meta("mira").classFeatureState.resources[pool].current,after);
+  assert.equal(slot("mira",3),2);
+  assert.equal((await history.getHistoryEntries()).length,1);
+  const [entry]=await history.getHistoryEntries();
+  await history.undoHistoryThrough(entry.id,{sceneEpoch:currentSceneEpoch()});
+  assert.equal(meta("mira").classFeatureState.resources[pool].current,before);
+  assert.deepEqual(pills("mira"),[]);
+});
+
 test("one command: Mira's slot and reaction, Sera's lost slot, the countered spell named; one Undo gives all back", async () => {
   const result = await castCounterspell({
     casterId: "mira",

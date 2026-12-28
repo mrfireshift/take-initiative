@@ -169,7 +169,7 @@ import { currentInitiativeTurnKey } from "./turnBoundaryCore.js";
 import { faithfulTrigger } from "./druidFaithful.js";
 import { BLAZING_REVIVAL, revivalParent, CAUTERIZING_FLAMES, FIRE_SPIRIT, FULL_OF_STARS, COSMIC_OMEN, STARRY, INFEST, SPREAD, FAITHFUL_SUMMONS, GUARDIAN_SPIRIT, UNICORN_SPIRIT, MIGHTY_SUMMONER, SPIRIT_TOTEM, DREAM_WALKER, dreamScrying, HIDDEN_PATHS, NATURAL_RECOVERY, SUMMER_BALM, STAR_MAP, THOUSAND_FORMS, wildForm } from "./druidOptions.js";
 import { stoneSave } from "./wizardStoneSave.js";
-import { stoneBlocker, transmutations, SHAPECHANGER, TRANSMUTER_STONE, THRALLS, harvestSpent, ARCANE_RECOVERY, ARCANE_WARD, DURABLE_SUMMONS, PORTENT, TRANSPOSITION, portentSpent } from "./wizardOptions.js";
+import { surgePool, shroudTrigger, ARCANE_DEFLECTION, stoneBlocker, transmutations, SHAPECHANGER, TRANSMUTER_STONE, THRALLS, harvestSpent, ARCANE_RECOVERY, ARCANE_WARD, DURABLE_SUMMONS, PORTENT, TRANSPOSITION, portentSpent } from "./wizardOptions.js";
 import { unearthlyRecovery, empoweredHealing } from "./sorcererDivine.js";
 import { CAVALCADE, cavalcadeOffer, TRANCE, tranceOffer, BASTION, bastionOptions, BALANCE, IMPLOSION, implosionOffer, REVELATION, revelationBenefits, TELEPATHIC_SPEECH, WIND_SOUL, STORM_HEART, stormHeartNote, TEMPEST_FLIGHT, UMBRAL_FORM, SHADOW_WALK, SHADOW_HOUND, GRAVE_STRENGTH, BEND_LUCK, EMPOWERED_HEALING, FAVORED, UNEARTHLY_RECOVERY, MAGICAL_GUIDANCE, DIVINE_WINGS, DRAGON_WINGS, DRAGON_PRESENCE, ANCESTOR, AFFINITY, ancestryTypes, draconicElement } from "./sorcererOptions.js";
 import { sorcerySlotOptions } from "./sorcererFont.js";
@@ -231,7 +231,8 @@ import { VINES } from "./paladinAncients.js";
 import { DESTROY_UNDEAD } from "./clericOptions.js";
 import { turningNote, paladinSpellDC } from "./paladinTurning.js";
 import { TABLE_WEAPON, sacredWeaponOptions } from "./sacredWeapon.js";
-import { protectedSave } from "./paladinAura.js";
+import { bladesongBonus } from "./wizardOptions.js";
+import { defensiveSave, durableMagic, powerSurgeOffer } from "./wizardWarMagic.js";
 import { COLOSSUS, STORM, STONE, GIANT, FIRE, runeActive, frostBonus } from "./runeKnight.js";
 import { canDelay, samuraiMarker } from "./samuraiTurn.js";
 import { LAST_STAND, TIRELESS, COURT, MAGIC_ARROW, EVER_READY, BOND, bondedWeapons, SECOND_WIND, SURGE, INDOMITABLE, increaseMilestones, UNARMED_STYLE, TECHNIQUE, TECHNIQUE_PREFIX } from "./classProgression.js";
@@ -311,7 +312,7 @@ import {
   resetClassFeatureResources,
   chooseRestRecovery,
   shortRestClassFeatureResources,
-  harvestSpellKill, keepGraveSoul, resolveStormHeart, showClassFeatureVisual,
+  harvestSpellKill, keepGraveSoul, spendPowerSurge, resolveDeflectingShroud, resolveStormHeart, showClassFeatureVisual,
   placeClassFeatureVisual,
   useWizardTransposition,
   keepClassFeatureVisual,
@@ -2101,7 +2102,9 @@ function buildClassFeatureResourceRow(entry) {
     profile?.characterBuild,
     "riposo_breve",
   );
-  if (special) {
+  if (entry.pool.id===surgePool.id) {
+    refresh.textContent="Riposo lungo → 1 · Breve → 1 solo se a zero";
+  } else if (special) {
     const specialLabel = document.createElement("small");
     specialLabel.textContent = `Recupero speciale: +${special.amount} con riposo breve (liv. ${special.minClassLevel})`;
     copy.appendChild(specialLabel);
@@ -3462,7 +3465,7 @@ function buildManualVisualControls(feature) {
   const controls = document.createElement("div");
   controls.className = "class-feature-special-controls";
   const hint = featureVisualHint(feature.id);
-  if (hint && ![STORM_HEART,GUARDIAN_SPIRIT,UNICORN_SPIRIT].includes(feature.id)) {
+  if (hint && ![wizard.surge,STORM_HEART,GUARDIAN_SPIRIT,UNICORN_SPIRIT].includes(feature.id)) {
     const note = document.createElement("small");
     note.textContent = hint;
     controls.append(note);
@@ -4961,8 +4964,21 @@ function renderClassFeatures() {
             for (const box of boxes) box.addEventListener("change",refresh);
             appendFeatureControl(button);
           }
+        } else if (feature.id===wizard.shroud) {
+          const expectedTrigger=shroudTrigger(item.metadata?.[META_KEY],currentInitiativeTurnKey(featureTurn));
+          const sourceId=item.id;
+          if (isGM && expectedTrigger) appendFeatureControl(classFeatureButton("Applica danni",
+            "Seleziona da una a tre creature entro 18 m.",async()=>resolveDeflectingShroud({
+              sourceId,expectedTrigger,targetIds:await OBR.player.getSelection() || []}),"Sudario di Deviazione risolto."));
+        } else if (feature.id===wizard.surge) {
+          const sourceId=item.id,expectedTurn=currentInitiativeTurnKey(featureTurn);
+          const offer=powerSurgeOffer(item.metadata?.[META_KEY],expectedTurn);
+          if (isGM && offer) appendFeatureControl(classFeatureButton("Usa impulso",
+            "Seleziona il bersaglio danneggiato dal tuo incantesimo da Mago. Aggiungi "+offer.damage+" danni da forza.",
+            async()=>spendPowerSurge({sourceId,expectedTurn,targetIds:await OBR.player.getSelection() || []}),
+            "Impulso di Potere risolto."));
         } else if (feature.id===STORM_HEART) {
-          // The element selector and the damage action are rendered together below.
+          // These triggers use contextual controls, never a generic activation.
         } else if (feature.id===TRANSPOSITION || feature.id===IMPLOSION || feature.id===HIDDEN_PATHS || feature.id===SHADOW_WALK || feature.id===TEMPEST_FLIGHT) {
           // The map picker below handles these moves.
         } else if (feature.id===FAITHFUL_SUMMONS && !faithfulTrigger(item)) {
@@ -5486,7 +5502,7 @@ function renderClassFeatures() {
             appendFeatureControl(label);
           }
           // Clips on tokens the rules do not ask for (the copies of the Cleric).
-          const visualHint = feature.id===SPREAD || feature.id===FIRE_SPIRIT ? "" : activationVisualHint(feature, enabledList);
+          const visualHint = [SPREAD,FIRE_SPIRIT,ARCANE_DEFLECTION].includes(feature.id) ? "" : activationVisualHint(feature, enabledList);
           if (!automaticOath && visualHint && runtimeSupport.ready) {
             const note = document.createElement("small");
             note.textContent = visualHint;
@@ -8042,8 +8058,10 @@ function renderView() {
   $("hp").textContent = `${valueText(meta.hp)} / ${valueText(meta.hpMax)}`;
   // Trasformazioni (docs/PIANO_TRASFORMAZIONI.md, lotto W3b): in a form, the form's AC, the creature's own in the title.
   const armorClass = transformationArmorClassView(profile, meta);
-  $("armorClass").textContent = valueText(armorClass.armorClass);
-  $("armorClass").title = armorClass.title;
+  const durable = Number.isFinite(armorClass.armorClass) ? durableMagic(meta) : 0;
+  const song = Number.isFinite(armorClass.armorClass) ? bladesongBonus(meta) : 0;
+  $("armorClass").textContent = valueText(durable || song ? armorClass.armorClass + durable + song : armorClass.armorClass);
+  $("armorClass").title = [armorClass.title,durable && "Magia Durevole +2",song && "Melodia della Lama +"+song].filter(Boolean).join(" · ");
   $("passivePerception").textContent = valueText(profile.passivePerception);
   // Insight and Investigation, passive (docs/STUDIO_INFO_RAPIDE_PG.md, D5): shown only when written.
   for (const field of PASSIVE_SKILL_FIELDS) {
@@ -8078,7 +8096,7 @@ function renderView() {
     label.textContent = labels[key];
     const value = document.createElement("strong");
     const meta=item?.metadata?.[META_KEY];
-    value.textContent = signedText(protectedSave(meta,coverSave(meta,key,frostBonus(meta,key,companionSave(meta,key,stoneSave(meta,key,profile.savingThrows[key],profile))))));
+    value.textContent = signedText(defensiveSave(meta,coverSave(meta,key,frostBonus(meta,key,companionSave(meta,key,stoneSave(meta,key,profile.savingThrows[key],profile))))));
     row.append(label, value);
     return row;
   }));

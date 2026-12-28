@@ -93,6 +93,7 @@ export const reactionVisualTargetIds = (candidate, attackerId = "") => (guardsFe
   : candidate?.targetIds?.length ? [...candidate.targetIds] : [candidate?.protectedId || candidate?.reactorId].filter(Boolean));
 
 import { gloryAC } from "./gloriousDefense.js";
+import { wizardArmorClass } from "./wizardWarMagic.js";
 const defenseAC=(candidate,items)=>gloryAC(items.find(i=>i.id===candidate.reactorId),items.find(i=>i.id===candidate.protectedId),
   candidate.attackerId,candidate.ignoreCover);
 
@@ -106,7 +107,9 @@ export function reactionPromptEffectText(candidate, items = []) {
   const onAlly = candidate?.protectedId && candidate.protectedId !== candidate.reactorId ? ` su ${candidate.protectedName}` : "";
   if (effect.kind === "ac-bonus") {
     const glory=candidate.reactionId==="glorious-defense"?defenseAC(candidate,items):null;
-    const ac = glory?glory.ac:Math.floor(Number(cardOf(items, candidate.protectedId || candidate.reactorId).armorClass));
+    const defended=candidate.protectedId || candidate.reactorId;
+    const base=Number(cardOf(items,defended).armorClass);
+    const ac=glory ? glory.ac : base>0 ? wizardArmorClass(items.find(i=>i.id===defended)?.metadata?.[ID+"/meta"],Math.floor(base)) : null;
     // Defensive Duelist (lot F6-1 of docs/STUDIO_TALENTI.md): the reactor's proficiency bonus, from its level.
     const fixed = glory?glory.bonus:Number.isInteger(effect.amount) ? effect.amount : Number.isInteger(candidate?.amount) ? candidate.amount
       : effect.proficiency ? proficiencyBonusForLevel(totalCharacterLevel(cardOf(items, candidate.reactorId).characterBuild))

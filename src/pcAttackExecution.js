@@ -901,7 +901,7 @@ export function createPcAttackRuntime({
       });
       if(!scope.isCurrent()) throw new Error("Scena cambiata: riapri l'attacco.");
       const attackInstanceId=request.attackInstanceId || newId();
-      const decisionKey=JSON.stringify({kind:"area",sourceId,actionId,spellId:request.spellId || "",attackMode:request.attackMode || "",
+      const decisionKey=JSON.stringify({kind:"area",sourceId,actionId,monkMode:request.monkMode || "",spellId:request.spellId || "",attackMode:request.attackMode || "",
         members:wanted,componentAmounts:Object.entries(request.componentAmounts || {}).sort(([a],[b])=>a.localeCompare(b)),
         riders:request.riders ?? null,extras:request.extras ?? null,modeAmount:request.modeAmount ?? null,expectedDefenses:request.expectedDefenses ?? null,
         damageReactions:request.damageReactions ?? null});
@@ -915,7 +915,7 @@ export function createPcAttackRuntime({
         if(ids.some(id=>!nearby.includes(id))) throw new Error("Verifica i bersagli di Fulgore dell’Alba entro 9 m.");
       }
       if(!draft) {
-        const plan=buildPcAttackAreaMutation({action,spellId:request.spellId || "",attackMode:request.attackMode || "",sourceItem:scope.item,members,
+        const plan=buildPcAttackAreaMutation({action,monkMode:request.monkMode || "",spellId:request.spellId || "",attackMode:request.attackMode || "",sourceItem:scope.item,members,
           componentAmounts:request.componentAmounts || {},riders:request.riders || [],extras:request.extras || [],modeAmount:request.modeAmount ?? null,
           attackInstanceId,expectedDefenses:request.expectedDefenses || {},turnState:scope.turnState,
           damageReactions:Array.isArray(request.damageReactions)?request.damageReactions:[]});

@@ -493,6 +493,92 @@ Dal 14° [Maestro Trasmutatore](https://dnd5e.wikidot.com/wizard:transmutation) 
 
 [Prove di consumo, Panacea, ritorno in vita, riposi e Annulla](../../test/wizardMaster.test.js). Superate 61 prove mirate e 950 estese, con una saltata. Entrambe le build riuscite. Nel VTT 13 controlli prima e 21 dopo. Provati il Mago 14/Guerriero 6 e due altre schede, l'assegnazione al Mago, Panacea su un alleato, l'azione spesa, il blocco della nuova pietra e Annulla.
 
+## MG8a · Magia Durevole e Ingegno Tattico
+
+Per [Magia della Guerra](https://dnd5e.wikidot.com/wizard:war-magic), dal 10° livello da Mago la concentrazione su un incantesimo aggiunge 2 alla CA e ai sei tiri salvezza, incluso quello che mantiene la concentrazione. Scheda, gruppo, Attacchi e promemoria usano i valori correnti. La scheda salvata rimane invariata. Il bonus non si ripete con più riferimenti e si somma alla migliore Aura di Protezione.
+
+La concentrazione su un privilegio registrato come Nemico Prescelto non attiva il bonus. I vecchi riferimenti privi di identificatore vengono trattati come incantesimi. Metamorfosi sospende il beneficio. Ingegno Tattico rimane facoltativo nel suggerimento di iniziativa dal 2° livello.
+
+[Prove di soglia, multiclasse, esclusione, trasformazione e fine della concentrazione](../../test/wizardWarMagic.test.js). Superate 333 prove, una saltata. Entrambe le build riuscite. Nel VTT 12 controlli prima e 12 dopo. Con Volare, il Mago 10 / Guerriero 6 passa da CA 16 a 18. Contro un attacco con +6 servono 12 sul dado, poi di nuovo 10 quando termina la concentrazione. Verificate anche le schede del Guerriero e del Ladro 11 / Mago 9.
+
+## MG8b · Deviazione Arcana
+
+L'avviso sul colpo e il comando della scheda ora attivano la stessa [Deviazione Arcana](https://dnd5e.wikidot.com/wizard:war-magic). Il +2 vale solo per quell'attacco. L'avviso comprende Magia Durevole quando calcola l'intervallo in cui il colpo manca. Per un tiro salvezza fallito il giocatore attiva la reazione dalla scheda e aggiunge 4 al tiro fisico. Il tavolo conferma l'esito. Nessuna modifica permanente alla CA o ai TS.
+
+La stessa operazione impegna la reazione e limita i nuovi lanci ai trucchetti fino alla fine del prossimo turno del Mago. Il controllo si applica al pannello, ad Attacchi, alle azioni rapide, alla preparazione, alle reazioni magiche e ai lanci diretti delle capacità interessate. Non interrompe i lanci già in corso. Annulla ripristina insieme disponibilità e reazione.
+
+[Prove di attivazione, scadenza, avviso e Annulla](../../test/wizardDeflection.test.js). Superate 1.529 prove, una saltata. Entrambe le build riuscite. Nel VTT 15 controlli prima e 17 dopo. Provati la scheda del Mago 14 / Guerriero 6 e due altre schede, l'attivazione dopo un TS fallito e Annulla. La scheda mostra la regola e una sola indicazione per l'animazione.
+
+## MG8c · Sudario di Deviazione
+
+Dal 14° livello da [Mago della Guerra](https://dnd5e.wikidot.com/wizard:war-magic), subito dopo Deviazione Arcana il GM può selezionare fino a tre creature entro 18 m. Scheda e Attacchi offrono «Applica danni» per la reazione del turno in corso. Il tavolo decide se usare il Sudario al momento della deviazione. Il comando scompare dopo l'uso o al cambio di turno. Il vincolo sui lanci di Deviazione rimane fino al termine del turno successivo del Mago.
+
+Ogni bersaglio subisce danni da forza pari a metà del livello da Mago arrotondata per difetto. L'Interdizione assorbe prima delle difese personali e dei PF temporanei. Anche se tutte le creature sono immuni, l'uso è registrato. Annulla ripristina i bersagli e il comando del Sudario, lasciando la reazione spesa. Un altro Annulla ripristina la reazione.
+
+[Prove di turno, soglia, distanza, riserve, immunità, selezione nella console e Annulla](../../test/wizardShroud.test.js). Superate 576 prove, una saltata. Entrambe le build riuscite. Nel VTT 17 controlli prima e 21 dopo. Mago 14 / Guerriero 6 e due bersagli da 20 PF. Il primo ha 1 PF temporaneo. Dopo i 7 danni rimangono rispettivamente 14 e 13 PF. Provati i due annullamenti.
+
+## MG8d · Riserva di Impulso di Potere
+
+Dal 6° livello da [Mago della Guerra](https://dnd5e.wikidot.com/wizard:war-magic) la scheda mostra la riserva tra le risorse della classe. Per i personaggi esistenti senza un valore registrato si assume un impulso, come dopo il riposo lungo. Il massimo è il modificatore di Intelligenza, minimo uno. Se manca il modificatore rimane la correzione manuale del massimo già disponibile in scheda.
+
+Un riposo lungo riporta a uno anche una riserva superiore a uno. Il riposo breve restituisce un impulso esclusivamente se non ne rimangono. Queste regole valgono anche per il riposo di gruppo. Il ripristino manuale usa lo stesso valore del riposo lungo.
+
+[Prove di livello, multiclasse, disattivazione, correzioni, riposi e Annulla](../../test/wizardPowerSurge.test.js). Superate 783 prove, una saltata. Entrambe le build riuscite. Nel VTT 14 controlli prima e 20 dopo, con un Mago 14 / Guerriero 6 e due altre schede. Provati recupero, ripristino, consumo e Annulla sul contatore.
+
+## MG8e · Recupero con Controincantesimo e Dissolvi Magie
+
+Il [Mago della Guerra](https://dnd5e.wikidot.com/wizard:war-magic) guadagna un impulso con un Controincantesimo riuscito. Dissolvi Magie ne aggiunge uno per ogni incantesimo distinto terminato sul bersaglio. Gli effetti rimasti attivi e le prove fallite non contano. Il recupero si ferma al massimo e condivide la stessa voce della cronologia del lancio. Se la scheda non ha né Intelligenza né massimo impostato, il tavolo può correggere la riserva manualmente.
+
+[Prove di Controincantesimo](../../test/counterspellIntegration.test.js), [dissoluzione selettiva](../../test/cleanseSpells.test.js) e [ripristino degli effetti](../../test/wizardPowerSurge.test.js). Superate 301 prove, una saltata. Entrambe le build riuscite. Nel VTT 9 controlli prima e 9 dopo. Annullata Palla di Fuoco, il Mago passa da uno a due impulsi. Annulla restituisce entrambi gli slot, la reazione e la riserva iniziale. Con Dissolvi Magie, due effetti interrotti su tre portano la riserva da uno a tre. Annulla ripristina gli effetti dopo quello rimasto attivo, con i dati originali.
+
+## MG8f · Spesa di Impulso di Potere
+
+Il GM seleziona la creatura o l'oggetto già danneggiato da un incantesimo del [Mago della Guerra](https://dnd5e.wikidot.com/wizard:war-magic). «Usa impulso» nella scheda o in Attacchi conferma che il danno proviene da un incantesimo da Mago. Il tavolo verifica questa premessa per i tiri fisici. Il comando applica a un solo bersaglio danni da forza pari a metà del livello da Mago, arrotondato per difetto. L'Interdizione assorbe prima delle difese e dei PF temporanei. Per un oggetto privo di PF nel plugin si usa il contatore e si risolvono i danni al tavolo.
+
+La spesa vale una volta per turno, incluso quello altrui. Il limite richiede un turno tracciato, altrimenti resta al tavolo. Una sola operazione consuma la risorsa, segna l'uso e modifica i PF. Annulla ripristina i tre valori. Se la riserva è vuota o il Mago ha già speso l'impulso nel turno, il comando scompare.
+
+[Prove di soglia, selezione, ripetizione, resistenze, consumo e Annulla](../../test/wizardSurgeDamage.test.js). Superate 820 prove, una saltata. Entrambe le build riuscite. Nel VTT 14 controlli prima e 19 dopo. Il Mago 14 / Guerriero 6 passa da due impulsi a uno. Il bersaglio con 20 PF e un PF temporaneo rimane a 14 PF. Verificati la scomparsa del comando e Annulla.
+
+## MG8g · Impulso di Potere sul colpo
+
+Quando un incantesimo da [Mago della Guerra](https://dnd5e.wikidot.com/wizard:war-magic) danneggia un bersaglio con un colpo, la console propone l’impulso tra gli extra. Il bonus resta fisso anche sul critico. Se il bersaglio è immune al danno del dardo, l’impulso da solo non giustifica la spesa. Per un multiclasse senza origine esplicita, spuntare l’extra conferma il lancio da Mago. Per i tiri salvezza e per i danni risolti al tavolo si sceglie un solo bersaglio con «Usa impulso» di MG8f. I due comandi condividono la riserva e il limite per turno.
+
+[Trucchetti, origine, immunità e turno](../../test/pcAttackCantrips.test.js) e [Raggio Rovente, slot e Annulla](../../test/pcAttackExecutionIntegration.test.js). Superate 1.192 prove mirate, una saltata. Entrambe le build riuscite. Nel VTT 11 controlli su 11 prima e dopo. Dardo di Fuoco da 9 danni più 7 da forza lascia il bersaglio a 5 PF partendo da 20 PF e un PF temporaneo. Annulla ripristina anche la carica.
+
+## MG8h · Melodia della Lama
+
+[Regole di Tasha per il Canto della Lama](https://dnd5e.wikidot.com/wizard:bladesinging). Il comando «Attiva» usa l’azione bonus e una carica, con capienza pari alla competenza complessiva e ripristino al riposo lungo. Restano i 10 round e il passo aumentato di 3 m. L’effetto termina anche per incapacitazione o morte. La scheda, il gruppo, le reazioni e il calcolo del colpo usano la CA modificata. Il bonus di Intelligenza, minimo uno quando il modificatore è noto, vale anche per la concentrazione e non per gli altri TS su Costituzione.
+
+Il plugin esclude scudo e armatura pesante se espliciti nell’equipaggiamento del multiclasse. L’armatura generica non distingue media e leggera. Il tavolo verifica i casi incerti e termina l’effetto se cambia equipaggiamento o impugna un’arma con entrambe le mani per attaccare. Acrobazia rimane ai dadi fisici. Nessuna nuova configurazione dell’equipaggiamento.
+
+[Prove di attivazione, difese, interruzione, riposi e Annulla](../../test/wizardBlade.test.js). Superate 564 prove mirate, una saltata. Entrambe le build riuscite. Nel VTT 19 controlli su 19 prima e dopo. Sul Mago 14 / Guerriero 6 la CA passa da 16 a 20 e gli usi scendono da sei a cinque. Annulla ripristina i dati iniziali. Nessuna Melodia sugli altri due personaggi.
+
+## MG8i · Canzone di Vittoria
+
+Dal livello 14 da [Cantore](https://dnd5e.wikidot.com/wizard:bladesinging), durante Melodia della Lama gli extra del colpo in mischia con arma propongono il modificatore di Intelligenza, minimo uno. Il valore usa il tipo del danno principale dell’arma e rimane fisso sul critico. Il GM può togliere la spunta se ha già sommato il bonus. Non compare per i tiri con incantesimi, gli attacchi a distanza o senza Melodia. Se il modificatore non è compilato il tavolo lo include nel totale dell’arma.
+
+[Prove di livello, attivazione, revoca ed esito del colpo](../../test/wizardVictory.test.js). Superate 1.206 prove mirate, una saltata. Entrambe le build riuscite. Nel VTT 10 controlli su 10 prima e dopo. Con 9 danni dell’arma e Intelligenza +4 il bersaglio passa da 20 PF e un PF temporaneo a 8 PF. Annulla ripristina i valori iniziali.
+
+## MG8j · Attacco Extra e trucchetti
+
+Dal 6° livello da [Cantore](https://dnd5e.wikidot.com/wizard:bladesinging), per un trucchetto a bersaglio singolo il menu Turno consente di sostituire uno degli attacchi, anche senza Melodia. La sostituzione vale una volta per azione Attacco, anche se il colpo manca. L’Attacco di Azione Impetuosa ha un conteggio indipendente. Il lancio separato rimane disponibile. Il numero di attacchi continua a usare il massimo previsto dal multiclasse.
+
+[Prove di livello, turno, sostituzione, colpo mancato e Azione Impetuosa](../../test/pcAttackCantrips.test.js). Superate 1.211 prove mirate, una saltata. Entrambe le build riuscite. Nel VTT 11 controlli su 11 prima e dopo. Dardo di Fuoco conta come primo attacco dei due. Annulla ripristina sia i PF sia la possibilità di sostituzione.
+
+## MG8k · Trucchetti ad area
+
+Il [Cantore](https://dnd5e.wikidot.com/wizard:bladesinging) sceglie in Turno se il trucchetto ad area sostituisce un attacco. La scelta vale per l’intero lancio, indipendentemente dal numero di creature e dai rispettivi tiri salvezza. Un secondo trucchetto nella stessa azione è escluso. Annulla ripristina sia il danno sia la possibilità di sostituzione.
+
+[Prova di Turbine di Spade e Annulla](../../test/pcAttackExecutionIntegration.test.js). Superate 1.212 prove mirate, una saltata. Build Owlbear e VTT riuscite. Nel VTT 11 controlli prima e 11 dopo. A parità di danno e di bersaglio, Turno registra un solo attacco e lascia libero il secondo.
+
+## MG8l · Trucchetti con arma e Canzone di Difesa
+
+Per il [Canto della Lama di Tasha](https://dnd5e.wikidot.com/wizard:bladesinging), Lama Roboante e Lama Verdefiamma possono sostituire un attacco. La sostituzione si registra anche se il tiro manca. In questo caso non si applicano danni o salti ad altre creature. Il conteggio indica quale attacco viene sostituito. Le altre classi non acquisiscono questa eccezione.
+
+Canzone di Difesa verifica che la Melodia sia ancora attiva sul Cantore che subisce il danno. I menu di Attacchi, Boss e Incantesimi distinguono gli slot ordinari da quelli del Patto ed escludono gli slot esauriti. La reazione spende lo slot e riduce i danni di cinque punti per livello dello slot.
+
+[Trucchetti con arma](../../test/pcAttackWeaponCantrips.test.js), [reazioni](../../test/reactionCandidates.test.js) e [consumo e ripristino](../../test/damageReactionIntegration.test.js). Superate 461 prove mirate, una saltata. Build Owlbear e VTT riuscite. Nel VTT 18 controlli prima e 18 dopo. Provati il colpo con Lama Roboante contro resistenza al tuono, il mancato di Lama Verdefiamma e Annulla.
+
 ## Piano
 
 | Lotto | Consegna e criterio di verifica |
@@ -505,7 +591,7 @@ Dal 14° [Maestro Trasmutatore](https://dnd5e.wikidot.com/wizard:transmutation) 
 | MG5 | Invocazione ed Evocazione. MG5a copre Plasmare Incantesimi sui TS iniziali nel pannello. MG5b allinea Trucchetto Potente in Attacchi e Incantesimi. MG5c limita Invocazione Potente a un tiro per lancio. MG5d estende la protezione alle aree di Attacchi. MG5e introduce Saturazione Magica nei tiri ordinari di Incantesimi. MG5f estende Saturazione Magica agli attacchi con incantesimi. MG5g copre Dardo Incantato nel pannello. MG5h filtra i tiri da danno con Evocazione Focalizzata. MG5i assegna i PF temporanei di Evocazioni Perduranti. MG5j ricarica Trasposizione Benevola. MG5k integra salto e scambio sulla mappa. MG5l conserva Saturazione Magica per gli attacchi preparati. MG5m sposta bersagli ed esiti dell’azione preparata al rilascio. MG5n conserva Saturazione Magica nella preparazione del pannello Incantesimi. MG5o verifica le azioni successive con tiri ripetuti. MG5p collega Tocco del Vampiro alla concentrazione attiva. MG5q collega le zone alla scelta del lancio. Rivedere i limiti delle risoluzioni speciali in MG10. |
 | MG6 | Ammaliamento e Illusione. MG6a verifica incapacità e bersagli dello Sguardo. MG6b verifica mantenimento e riposo lungo. MG6c integra Fascino Istintivo. MG6d integra Sosia Illusorio. MG6e integra Ammaliamento Condiviso. MG6f integra Illusione Minore Migliorata e verifica i riferimenti delle due scuole. |
 | MG7 | Negromanzia e Trasmutazione. MG7a integra Raccolto Macabro. MG7b protegge i PF massimi con Impervio alla Non Morte. MG7c aggiunge Animare Morti al libro. MG7d integra il bersaglio aggiuntivo. MG7e collega i servitori. MG7f integra Comandare Non Morti. MG7g integra tutti gli otto benefici della Pietra. MG7h aggiunge Metamorfosi al libro. MG7i integra il lancio personale. MG7j completa Maestro Trasmutatore. Passare a MG8. |
-| MG8 | Magia della Guerra e Canto della Lama. Verificare reazioni, attacchi, concentrazione e fine dei benefici. |
+| MG8 | Magia della Guerra e Canto della Lama. MG8a integra Magia Durevole e verifica Ingegno Tattico. MG8b collega Deviazione Arcana al vincolo di lancio. MG8c integra Sudario di Deviazione. MG8d integra la riserva di Impulso di Potere e i riposi. MG8e integra il recupero con Controincantesimo e Dissolvi Magie. MG8f integra la spesa sul bersaglio selezionato. MG8g integra l’impulso sul colpo. MG8h integra Melodia della Lama. MG8i integra Canzone di Vittoria. MG8j integra Attacco Extra e i trucchetti singoli. MG8k integra i trucchetti ad area. MG8l integra trucchetti con arma e Canzone di Difesa. Proseguire con l’Ordine degli Scribi. |
 | MG9 | Ordine degli Scribi. Provare collegamenti con il libro, origine del lancio e risorse indipendenti. |
 | MG10 | Rivalutare tutte le capacità e le due opzioni. Ripetere i controlli su tre fonti, multiclassi, altre classi e versioni Owlbear e VTT. Riportare i dubbi nel registro comune. |
 

@@ -4,8 +4,8 @@ import { revisedCreatureType } from "./rangerRevised.js";
 import { currentInitiativeTurnKey } from "./turnBoundaryCore.js";
 import { majestyAttempt } from "./bardPresence.js";
 import { ID } from "./constants.js";
-import { wildCastBlock } from "./druidCasting.js";
-import { theftProfile, theftCastingBlock } from "./spellTheft.js";
+import { theftProfile } from "./spellTheft.js";
+import { spellCastingLimit } from "./spellCastingLimits.js";
 import { DAMAGE_TYPES, damageTypeLabel } from "./damageDefensesCore.js";
 import { hasReactionUsed, reactionBlocked } from "./reactionTrackerCore.js";
 import { spellbookGroupsForProfile } from "./spellbookCatalog.js";
@@ -80,7 +80,7 @@ export function creatureCastableSpellIds(item) {
   for (const feature of [...speciesFeaturesForProfile(card, totalCharacterLevel(card.characterBuild)), ...featFeaturesForProfile(card)]) {
     if (text(feature?.innateSpell?.spellId)) ids.add(text(feature.innateSpell.spellId));
   }
-  for (const id of ids) if (theftCastingBlock(metaOf(item),id) || wildCastBlock(metaOf(item),id)) ids.delete(id);
+  for (const id of ids) if (spellCastingLimit(metaOf(item),id)) ids.delete(id);
   return ids;
 }
 

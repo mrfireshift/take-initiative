@@ -16,6 +16,32 @@ const turnState = { round: 1, order: ["vex", "goblin", "imp"], current: 0 };
 const plan = (overrides = {}) => buildPcAttackMutation({ action: rapier, sourceItem: vex(), targetItem: goblin(), outcome: "hit", componentAmounts: { c1: 7 },
   attackInstanceId: "blade-1", turnState, ...overrides });
 
+test("MG8l · la lama usa il posto del trucchetto, ma i danni e gli effetti richiedono un colpo",()=>{
+  const sourceItem=vex(8);
+  const metadata=sourceItem.metadata[META];
+  metadata.initiativeCard.characterBuild=[{classId:"mago",subclassId:"mago-canto-della-lama",level:8}];
+  const spellId="tasha-lama-roboante";
+  const request={sourceItem,monkMode:"attack",weaponCantrip:{spellId,amount:5}};
+  const read=result=>result.options.metadataPatches.find(p=>p.id==="vex").fields.pcAttackState.value;
+  const hit=plan(request);
+  assert.equal(hit.change.afterHP,18);
+  assert.equal(read(hit).monkTurn.attacks,1);
+  assert.equal(read(hit).monkTurn.bladeCantrip,true);
+  const miss={...request,outcome:"miss",componentAmounts:{},weaponCantrip:{spellId}};
+  const failed=plan(miss);
+  assert.equal(failed.change,null);
+  assert.equal(failed.causality.weaponCantrip,undefined);
+  assert.equal(read(failed).monkTurn.bladeCantrip,true);
+  assert.throws(()=>plan({...miss,weaponCantrip:{spellId,amount:5}}));
+  assert.throws(()=>plan({...miss,weaponCantrip:{spellId:"fire-bolt"}}));
+  assert.throws(()=>plan({...request,useReaction:true}));
+  metadata.pcAttackState=read(failed);
+  assert.throws(()=>plan(request),/trucchetto/);
+  assert.throws(()=>plan({...request,action:knows(),spellId:"fire-bolt",weaponCantrip:null}),/trucchetto/);
+  assert.equal(read(plan({...request,weaponCantrip:null})).monkTurn.attacks,2);
+  assert.throws(()=>plan({...request,sourceItem:vex(8)}));
+});
+
 test("weapon cantrip dice by character level", () => {
   const booming = getPcAttackCantrip("tasha-lama-roboante"), green = getPcAttackCantrip("tasha-lama-verdefiamma");
   assert.deepEqual([1, 5, 11, 17].map((level) => pcAttackWeaponCantripDice(booming, level)),

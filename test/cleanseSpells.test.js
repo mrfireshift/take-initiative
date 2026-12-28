@@ -72,6 +72,31 @@ const healed = (result, id) => result.entries.find((entry) => entry.item.id === 
 const removed = (result) => result.effectOperations
   .filter((operation) => operation.type === "condition:remove-instances")
   .flatMap((operation) => operation.removals.map((removal) => removal.instanceId)).sort();
+test("MG8e · Dissolvi Magie accredita solo gli incantesimi terminati, fino al massimo",async()=>{
+  const pool="mago-magia-della-guerra-impulso-di-potere-usi";
+  const card={characterBuild:[{classId:"mago",subclassId:"mago-magia-della-guerra",level:7}],abilityModifiers:{int:4}};
+  const caster=token("caster",20,{initiativeCard:card});
+  const target=token("target",15);
+  const effects=[{spellId:"mage-armor",instanceId:"armor"},{spellId:"haste",instanceId:"speed"},
+    {spellId:"hold-monster",instanceId:"hold"},{spellId:"web",instanceId:"zone",castContext:{staticZoneOwner:true}}];
+  target.metadata[META_KEY][SPELLS]=effects;
+  const resolve=async(result,spell="dispel-magic")=>plan(command(spell,{slotLevel:3,targetContexts:{target:{"dispel:hold":result}}}),[caster,target]);
+  const credit=result=>result.effectOperations.filter(op=>op.pool?.id===pool);
+  let mixed=await resolve("failed");
+  assert.deepEqual(endedSpells(mixed),["armor","speed"]);
+  assert.equal(credit(mixed).length,1);
+  assert.equal(credit(mixed)[0].adjustment.delta,2);
+  assert.equal(credit(await resolve("passed"))[0].adjustment.delta,3);
+  caster.metadata[META_KEY].classFeatureState={resources:{[pool]:{current:3,maximum:4}}};
+  assert.equal(credit(await resolve("passed"))[0].adjustment.delta,1);
+  assert.deepEqual(credit(await resolve("passed","remove-curse")),[]);
+  target.metadata[META_KEY][SPELLS]=effects.slice(2);
+  assert.deepEqual(credit(await resolve("failed")),[]);
+  card.classFeaturesConfigured=true;
+  card.enabledClassFeatureIds=[];
+  assert.deepEqual(credit(await resolve("passed")),[]);
+});
+
 const endedSpells = (result) => result.effectOperations
   .filter((operation) => operation.type === "spell:remove-requested").map((operation) => operation.instanceId).sort();
 

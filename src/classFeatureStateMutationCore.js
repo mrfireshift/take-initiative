@@ -1,5 +1,5 @@
 import { spellSlotStatus } from "./spellSlotCore.js";
-import { TRANSPOSITION_POOL, hasTransposition, canOverchannel, overchannelPool, THIRD_EYE, WARD_HP, abjurerLevel } from "./wizardOptions.js";
+import { powerSurgeLevel, surgePool, TRANSPOSITION_POOL, hasTransposition, canOverchannel, overchannelPool, THIRD_EYE, WARD_HP, abjurerLevel } from "./wizardOptions.js";
 import { PREY } from "./rangerHorizon.js";
 import {
   CLASS_FEATURE_STATE_FIELD,
@@ -236,6 +236,13 @@ export function planClassFeatureStateMutations(
     if (operation.pool?.id===TRANSPOSITION_POOL && operation.expectedTransposition===0 &&
         (entry.state.resources[TRANSPOSITION_POOL]?.current!==0 || !hasTransposition(item.metadata?.[metadataKey]?.initiativeCard)))
       return {status:"conflict",conflicts:[operationConflict(operation,"transposition-changed")],patches:[],results:[]};
+    if (operation.pool?.id===surgePool.id && Object.hasOwn(operation,"expectedSurges")) {
+      const current=entry.state.resources[surgePool.id]?.current ?? 1;
+      const card=item.metadata?.[metadataKey]?.initiativeCard;
+      if (current!==operation.expectedSurges || !powerSurgeLevel(card) ||
+          card.abilityModifiers?.int!==operation.abilityModifiers?.int)
+        return {status:"conflict",conflicts:[operationConflict(operation,"power-surge-changed")],patches:[],results:[]};
+    }
     if (operation.pool?.id===overchannelPool.id) {
       const current=entry.state.resources[overchannelPool.id]?.current ?? 0;
       if (current!==operation.expectedUses || !canOverchannel(item.metadata?.[metadataKey]?.initiativeCard))

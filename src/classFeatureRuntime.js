@@ -21,8 +21,7 @@ import { faithfulTrigger } from "./druidFaithful.js";
 import { lockedTemporaryHpPill } from "./transformationHpCore.js";
 import { BLAZING_REVIVAL, revivalParent, enhancedBondSpirit, CAUTERIZING_FLAMES, FIRE_SPIRIT, FULL_OF_STARS, COSMIC_OMEN, STARRY, INFEST, SPREAD, SYMBIOSIS, FAITHFUL_SUMMONS, MIGHTY_SUMMONER, shepherdSummon, HAWK_SPIRIT, SPIRIT_TOTEM, HIDDEN_PATHS, SUMMER_BALM, summerBalmError, WILD_COMPANION, WILD_SHAPE, wildForm } from "./druidOptions.js";
 import { rageCastingBlock } from "./barbarianRage.js";
-import { wildCastBlock } from "./druidCasting.js";
-import { theftCastingBlock } from "./spellTheft.js";
+import { spellCastingLimit } from "./spellCastingLimits.js";
 import { CLERIC_HARNESS, INTERVENTION, automaticIntervention } from "./clericOptions.js";
 import { HARNESS, recoverableSlots } from "./paladinOptions.js";
 import { VIOLENT } from "./paladinRedemption.js";
@@ -78,7 +77,7 @@ import { calculateQuickHPChange, QUICK_HP_MODES, quickHPTempHpPatchField } from 
 import { getInitiativeCard, initiativeCardBaseExhaustion } from "./initiativeCards.js";
 import { PRIMAL_BEAST } from "./rangerCompanionLink.js";
 import { thrallLevel, thrallMark } from "./wizardThralls.js";
-import { stoneBlocker, transmutations, TRANSMUTER_STONE, THRALLS, harvestSpent, DURABLE_SUMMONS, ILLUSORY_SELF, PORTENT, THIRD_EYE, TRANSPOSITION } from "./wizardOptions.js";
+import { BLADESONG, bladeEquipmentBlocked, stoneBlocker, transmutations, TRANSMUTER_STONE, THRALLS, harvestSpent, DURABLE_SUMMONS, POWER_SURGE, surgePool, shroudTrigger, ARCANE_DEFLECTION, ILLUSORY_SELF, PORTENT, THIRD_EYE, TRANSPOSITION } from "./wizardOptions.js";
 import { PUSH_SWARM, STEP_SWARM, TIDE, DISPERSE } from "./rangerSwarm.js";
 import { TWIST, rangerSpellDC } from "./rangerHunterDefense.js";
 import { TIRELESS } from "./rangerOptions.js";
@@ -176,7 +175,8 @@ import { linkAnimal } from "./revisedBondPlan.js";
 import { linkCompanion } from "./rangerCompanionBond.js";
 import { COMPANION as RANGER_COMPANION, companionDodge, companionView, companionIdentity, companionOf, rememberedBeast } from "./rangerCompanion.js";
 import { abilityModifier, proficiencyBonusForLevel, totalCharacterLevel } from "./abilityModifiersCore.js";
-import { componentDamageAfterDefense, damageDefenseFor, damageDefensesForItem } from "./damageDefensesCore.js";
+import { powerSurgeOffer, powerSurgeCost } from "./wizardWarMagic.js";
+import { componentDamageAfterDefense, damageDefenseFor, damageDefensesForItem, withSpellDamageResistance } from "./damageDefensesCore.js";
 import { initiativeTurnCreatureId, isReactionClassFeature, planReactionSpend } from "./reactionTrackerCore.js";
 import {
   sanitizeTransformationForm,
@@ -3645,12 +3645,14 @@ function featureStateAfterDamage(operations,sourceId,state) {
   return planClassFeatureResourceAdjustment(state,op.pool,op.characterBuild,op.adjustment,op.abilityModifiers).state;
 }
 
-function wildDamage(item,roll,type,eventId,operations) {
+function wildDamage(item,roll,type,eventId,operations,spellDamage=false) {
   const meta=item.metadata?.[META_KEY];
   if (!Number.isFinite(meta?.hp) || !(meta.hpMax>0)) throw new Error("Verifica i PF di "+(item.name || item.id)+".");
   const ward=absorbWard(item,roll);
   if (ward) operations.push(ward.operation);
-  const value=componentDamageAfterDefense(ward?.remaining ?? roll,"full",damageDefenseFor(damageDefensesForItem(item,META_KEY),type));
+  const defenses=damageDefensesForItem(item,META_KEY);
+  const defense=damageDefenseFor(spellDamage ? withSpellDamageResistance(defenses,item,META_KEY) : defenses,type);
+  const value=componentDamageAfterDefense(ward?.remaining ?? roll,"full",defense);
   const change=calculateQuickHPChange({value,mode:"damage",hp:meta.hp,hpMax:meta.hpMax,tempHp:meta.tempHp,
     deathSaveDamage:takesDeathSaveDamage(meta)});
   return change.changed ? [{itemId:item.id,hp:change.afterHP,hpMax:change.hpMax,tempHp:change.afterTempHp,
@@ -4335,7 +4337,7 @@ export async function activateClassFeature({
   let { sourceItem, profile } = await loadEnabledClassFeatureSource(sourceId, feature);
   if (feature.id===WILD_COMPANION) {
     const meta=sourceItem.metadata[META_KEY];
-    const reason=rageCastingBlock(meta) || wildCastBlock(meta,"find-familiar") || theftCastingBlock(meta,"find-familiar");
+    const reason=rageCastingBlock(meta) || spellCastingLimit(meta,"find-familiar");
     if (reason) throw new Error(reason);
     const level=profile.characterBuild.find(c=>c.classId==="druido").level;
     feature={...feature,duration:{rounds:Math.floor(level/2)*600}};
@@ -4611,7 +4613,7 @@ export async function activateClassFeature({
     if (astralState(sourceItem).blocked) throw new Error("Non puoi agire mentre sei incapacitato.");
     if (choiceId==="life") {
       const meta=sourceItem.metadata[META_KEY];
-      const reason=rageCastingBlock(meta) || wildCastBlock(meta,"raise-dead") || theftCastingBlock(meta,"raise-dead");
+      const reason=rageCastingBlock(meta) || spellCastingLimit(meta,"raise-dead");
       if (reason) throw new Error(reason);
     }
     if (choiceId!=="object") {
@@ -5210,6 +5212,12 @@ export async function activateClassFeature({
   }
   const reaction = classFeatureReactionSpend(backlash ? getClassFeatureDefinition(UNSTABLE) : feature,
     currentById.get(sourceItem.id) || sourceItem, turnState.state, spendReaction);
+  if (feature.id===ARCANE_DEFLECTION) {
+    const {creatureCanReact}=await import("./reactionCandidatesCore.js");
+    if (expectedTurn!==undefined && turnState.turnKey!==expectedTurn) throw new Error("Turno cambiato. Ricontrolla la reazione.");
+    if (!spendReaction || !reaction.applies || reaction.alreadyUsed || !creatureCanReact(currentById.get(sourceId)))
+      throw new Error("Deviazione Arcana richiede una reazione disponibile.");
+  }
   if (feature.id===ILLUSORY_SELF) {
     const {creatureCanReact}=await import("./reactionCandidatesCore.js");
     if (!spendReaction || reaction.alreadyUsed || !creatureCanReact(currentById.get(sourceId)))
@@ -5444,7 +5452,8 @@ export async function activateClassFeature({
   }
   const monk = feature.id===EAGLE_SPIRIT ? null : monkBonusPlan(sourceItem, turnState.state, moonBonus ? WILD_SHAPE+"-bonus" : feature.id);
   if (monk?.reason) throw new Error(monk.reason);
-  if ([TRANCE,REVELATION,UMBRAL_FORM,DIVINE_WINGS,DRAGON_WINGS].includes(feature.id) && astralState(sourceItem).blocked)
+  if (feature.id===BLADESONG && bladeEquipmentBlocked(profile)) throw new Error("Non puoi attivare la Melodia con armatura pesante o scudo.");
+  if ([BLADESONG,TRANCE,REVELATION,UMBRAL_FORM,DIVINE_WINGS,DRAGON_WINGS].includes(feature.id) && astralState(sourceItem).blocked)
     throw new Error("Non puoi agire mentre sei incapacitato.");
   if (feature.id===DRAGON_WINGS) {
     const armored=profile.characterBuild.some(c=>c.classId==="monaco" && profile.monkEquipment==="armor" ||
@@ -6292,6 +6301,82 @@ async function clericReactionCost(source,state,eventId,featureId,protectedId) {
 
 // The table chooses which visible creatures are affected as casting begins.
 // This is separate from the spell: an interrupted cast still triggers the burst.
+// A physical roll or a spell already resolved at the table: the GM identifies its damaged target.
+export async function spendPowerSurge({sourceId,targetIds=[],expectedTurn}={}) {
+  const sceneEpoch=currentSceneEpoch();
+  if (await OBR.player.getRole()!=="GM") throw new Error("Comando riservato al GM.");
+  if (targetIds.length!==1) throw new Error("Seleziona un bersaglio danneggiato dal tuo incantesimo da Mago.");
+  const [targetId]=targetIds;
+  const [items,{state,turnKey}]=await Promise.all([OBR.scene.items.getItems([...new Set([sourceId,targetId])]),currentTurnState()]);
+  if (expectedTurn!==undefined && turnKey!==expectedTurn) throw new Error("Turno cambiato. Ricontrolla il bersaglio.");
+  const source=items.find(i=>i.id===sourceId),target=items.find(i=>i.id===targetId);
+  const meta=source?.metadata?.[META_KEY],offer=powerSurgeOffer(meta,turnKey);
+  if (!offer) throw new Error("Impulso di Potere non disponibile in questo turno.");
+  if (!target || target.attachedTo) throw new Error("Verifica il bersaglio.");
+  if (!isCurrentSceneEpoch(sceneEpoch)) throw new Error("Scena cambiata.");
+  const eventId=classFeatureStateOperationId("power-surge");
+  const operations=[powerSurgeCost(source,eventId)];
+  const updates=wildDamage(target,offer.damage,"force",eventId,operations,true);
+  if (updates.length) operations.push({type:"hp:set",updates});
+  const fields={initiativeCard:{mode:"assert",expected:metadataFieldExpectation(meta,"initiativeCard")},
+    conditions:{mode:"assert",expected:metadataFieldExpectation(meta,"conditions")}};
+  if (turnKey) {
+    const riderUses=(meta.pcAttackState?.riderUses || []).filter(r=>r.turnKey===turnKey);
+    fields.pcAttackState={mode:"set",expected:metadataFieldExpectation(meta,"pcAttackState"),
+      value:{...meta.pcAttackState,version:1,riderUses:[...riderUses,{turnKey,riderId:POWER_SURGE}]}};
+  }
+  const label="Impulso di Potere · "+offer.damage+" danni da forza";
+  requireAppliedEffectsMutation(await runEffectsMutation(operations,{
+    sceneEpoch,kind:"class-feature",label,sourceId,targetIds:[...new Set([sourceId,targetId])],commandId:eventId,correlationId:eventId,
+    metadataPatches:[{id:sourceId,fields}],
+    sceneMetadataPreconditions:turnKey ? ["round","current","order"].map(field=>({key:STATE_KEY,field,value:state[field]})) : []}));
+  if (isCurrentSceneEpoch(sceneEpoch)) {
+    await refreshConditionLabels([targetId]);
+    void emitMatchedClassFeatureVisual({featureId:POWER_SURGE,casterId:sourceId,targetIds:[targetId],eventId,sceneEpoch});
+  }
+  return label;
+}
+
+export async function resolveDeflectingShroud({sourceId,targetIds=[],expectedTrigger}={}) {
+  const sceneEpoch=currentSceneEpoch();
+  if (await OBR.player.getRole()!=="GM") throw new Error("Comando riservato al GM.");
+  const ids=[...new Set(targetIds.filter(id=>id && id!==sourceId))];
+  if (!ids.length || ids.length>3) throw new Error("Seleziona da una a tre creature entro 18 m.");
+  const [items,{state,turnKey},dpi,scale]=await Promise.all([
+    OBR.scene.items.getItems([sourceId,...ids]),currentTurnState(),OBR.scene.grid.getDpi(),OBR.scene.grid.getScale()]);
+  const source=items.find(i=>i.id===sourceId);
+  const meta=source?.metadata?.[META_KEY],card=source && getInitiativeCard(source);
+  const trigger=shroudTrigger(meta,turnKey);
+  if (!trigger || (expectedTrigger!==undefined && trigger!==expectedTrigger) ||
+      !getEnabledClassFeatures(card).some(f=>f.id===wizard.shroud))
+    throw new Error("Sudario di Deviazione non disponibile per questa reazione.");
+  const targets=ids.map(id=>items.find(i=>i.id===id));
+  const measure=reactionDistanceFunction({dpi,scale});
+  if (!(dpi>0 && scale?.parsed?.multiplier>0) || !source.position || targets.some(t=>
+      !t?.position || t.layer!=="CHARACTER" || t.attachedTo || (measure(source,t) ?? Infinity)>18))
+    throw new Error("Verifica le creature entro 18 m.");
+  if (!isCurrentSceneEpoch(sceneEpoch)) throw new Error("Scena cambiata.");
+  const damage=Math.floor(card.characterBuild.find(c=>c.classId==="mago").level/2);
+  const eventId=classFeatureStateOperationId("deflecting-shroud"),operations=[];
+  const updates=targets.flatMap(target=>wildDamage(target,damage,"force",eventId,operations));
+  if (updates.length) operations.push({type:"hp:set",updates});
+  const riderUses=(meta.pcAttackState?.riderUses || []).filter(r=>r.turnKey===turnKey);
+  const label="Sudario di Deviazione · "+damage+" danni da forza";
+  requireAppliedEffectsMutation(await runEffectsMutation(operations,{
+    sceneEpoch,kind:"class-feature",label,sourceId,targetIds:[sourceId,...ids],commandId:eventId,correlationId:eventId,
+    metadataPatches:[{id:sourceId,fields:{
+      initiativeCard:{mode:"assert",expected:metadataFieldExpectation(meta,"initiativeCard")},
+      conditions:{mode:"assert",expected:metadataFieldExpectation(meta,"conditions")},
+      pcAttackState:{mode:"set",expected:metadataFieldExpectation(meta,"pcAttackState"),
+        value:{...meta.pcAttackState,version:1,riderUses:[...riderUses,{turnKey,riderId:wizard.shroud}]}}}}],
+    sceneMetadataPreconditions:["round","current","order"].map(field=>({key:STATE_KEY,field,value:state[field]}))}));
+  if (isCurrentSceneEpoch(sceneEpoch)) {
+    await refreshConditionLabels(ids);
+    void emitMatchedClassFeatureVisual({featureId:wizard.shroud,casterId:sourceId,targetIds:ids,eventId,sceneEpoch});
+  }
+  return label;
+}
+
 export async function resolveStormHeart({sourceId,targetIds=[],element}={}) {
   const sceneEpoch=currentSceneEpoch();
   if (await OBR.player.getRole()!=="GM") throw new Error("Comando riservato al GM.");
@@ -6412,6 +6497,7 @@ export async function tempestWrath(sourceId,targetId,{element,save,roll,maximize
 
 export async function useClassFeatureReaction({ sourceId, featureId, visualTargetIds = null, element = "", protectedId,
   instanceId,trigger,choiceId,value,wildDice,attackerId,charmSave,expectedTurn,redirectId,charmReach } = {}) {
+  if (featureId===ARCANE_DEFLECTION) return activateClassFeature({sourceId,featureId,expectedTurn});
   if (featureId===UNSTABLE) return activateClassFeature({sourceId,featureId:WILD_SURGE,choiceId,value,wildDice,
     backlash:{instanceId,trigger}});
   const feature = getClassFeatureDefinition(featureId);
@@ -6632,6 +6718,7 @@ function characterResourcePools(sourceItem, profile) {
       if (poolId) poolIds.add(String(poolId));
     }
   }
+  if (!enabled.has(POWER_SURGE)) poolIds.delete(surgePool.id);
   // The quick actions' own counters: a spell's uses, a monster attack's uses a day and recharge.
   const quickActionPools = (Array.isArray(profile.quickActions) ? profile.quickActions : [])
     .flatMap(quickActionResourcePools);
@@ -6783,6 +6870,13 @@ function resetRageSave(item) {
 }
 
 // A level-20 sorcerer recovers only four points, never a full reset on a short rest.
+function restorePowerSurge(item,profile) {
+  if (getClassFeatureState(item).resources?.[surgePool.id]?.current!==0 ||
+      !getEnabledClassFeatures(profile).some(f=>f.id===POWER_SURGE)) return [];
+  return [{type:"class-feature:special-refresh",operationId:classFeatureStateOperationId("power-surge"),
+    sourceId:item.id,pool:surgePool,characterBuild:profile.characterBuild,abilityModifiers:profile.abilityModifiers,event:"riposo_breve"}];
+}
+
 function restoreSorcery(item,profile) {
   const pool=getClassFeatureResourcePool("stregone-punti-stregoneria");
   const current=getClassFeatureState(item).resources?.[pool.id]?.current;
@@ -6854,7 +6948,7 @@ async function resetCharacterResources(sourceId, { shortRest = false, meditated,
   const sceneItems=longRest ? await OBR.scene.items.getItems() : [];
   const blessing=longRest ? [...forgeEnding(sceneItems,sourceId),...bastionEnding(sceneItems,sourceId)] : [];
   const endSoul=[...blessing,...soulRest(sourceItem),...ending.operations,...(shortRest?tirelessRest(sourceItem,profile,metadataPatches):[])];
-  if (shortRest) endSoul.push(...restoreSorcery(sourceItem,profile),...recoverNaturalSlots(sourceItem,profile,naturalRecovery,metadataPatches,arcaneRecovery));
+  if (shortRest) endSoul.push(...restorePowerSurge(sourceItem,profile),...restoreSorcery(sourceItem,profile),...recoverNaturalSlots(sourceItem,profile,naturalRecovery,metadataPatches,arcaneRecovery));
   if (!reset && !metadataPatches.length && !endSoul.length) return null;
   const operationId = classFeatureStateOperationId(shortRest ? "short-rest" : "reset-resources");
   const mutation = await runEffectsMutation([...endSoul,...(reset ? [{
@@ -6899,7 +6993,7 @@ export async function takeGroupRest({ sourceIds = [], longRest = false, recovere
     wards.push(...soulRest(item),...ending.operations);
     if (longRest) wards.push(...forgeEnding(sceneItems,member.id),...bastionEnding(sceneItems,member.id));
     if (!longRest) {
-      resourceOperations.push(...restoreSorcery(item,profile));
+      resourceOperations.push(...restorePowerSurge(item,profile),...restoreSorcery(item,profile));
       wards.push(...tirelessRest(item,profile,metadataPatches));
       if (Object.hasOwn(naturalRecovery,member.id) || Object.hasOwn(arcaneRecovery,member.id))
         wards.push(...recoverNaturalSlots(item,profile,naturalRecovery[member.id],metadataPatches,arcaneRecovery[member.id]));

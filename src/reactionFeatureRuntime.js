@@ -7,7 +7,7 @@
 // - planReactionFeatureSpend (R3b, decision E3): the same reaction and resource as operations for the attack's own
 //   command, read again at the commit, so that one Undo gives back the damage, the reaction and the resource.
 import { sharedBond } from "./clericPeace.js";
-import { ILLUSORY_SELF } from "./wizardOptions.js";
+import { ARCANE_DEFLECTION, ILLUSORY_SELF } from "./wizardOptions.js";
 import { HAWK_SPIRIT } from "./druidOptions.js";
 import { GRAVE_SENTINEL, WARDING_FLARE, TEMPEST_WRATH } from "./clericOptions.js";
 import { classFeatureResourceStatus, getClassFeatureDefinition, getClassFeatureResourcePool, getEnabledClassFeatures } from "./classFeatureCatalog.js";
@@ -28,7 +28,7 @@ import { warlockPact } from "./warlockPact.js";
 import { signed } from "./warlockLinks.js";
 import { DISPERSE } from "./rangerSwarm.js";
 import { planReactionSpend, reactionAppliedAt } from "./reactionTrackerCore.js";
-import { spellSlotPoolId, spellSlotStatus } from "./spellSlotCore.js";
+import { songDefenseSlots } from "./wizardSongDefense.js";
 import { spellSlotSpendOperation } from "./spellSlotSpendCore.js";
 import { bastionReduction, bastionSpend } from "./bastionDamage.js";
 import { reactionTriggerEntry } from "./reactionTriggerCatalog.js";
@@ -77,6 +77,10 @@ export async function useReactionFeature({ sourceId = "", featureId = "", expect
   const api = runtime || await import("./classFeatureRuntime.js");
   const cost = (Array.isArray(feature.resourceCosts) ? feature.resourceCosts : []).find((entry) => text(entry?.poolId));
   try {
+    if (feature.id===ARCANE_DEFLECTION) {
+      await api.useClassFeatureReaction({sourceId,featureId,expectedTurn});
+      return {ok:true,feature,message:"Deviazione Arcana · +2 alla CA contro questo colpo."};
+    }
     if (feature.id===HAWK_SPIRIT) {
       if (!protectedId || !visualTargetIds?.[0]) throw new Error("Verifica attaccante e bersaglio.");
       await api.useClassFeatureReaction({sourceId,featureId,visualTargetIds,protectedId});
@@ -266,12 +270,17 @@ export function planReactionFeatureSpend({ spiritContext=null, damageRecords=nul
         expiry:appliedAt.actorId?{mode:"turn-end",actorId:appliedAt.actorId,actor:"source",remaining:1}:{mode:"manual"}}});
   }
   if (Number.isInteger(entry.effect?.perSlotLevel)) {
-    const poolId = spellSlotPoolId(reaction?.slotLevel);
-    const slot = spellSlotStatus(card.characterBuild, meta.classFeatureState?.resources).find((row) => !row.pact && row.poolId === poolId);
-    if (!poolId || !slot) return { ok: false, operations: [], message: `${name}: nessuno slot di quel livello.` };
-    if (slot.current < 1) return { ok: false, operations: [], message: `${name}: slot di ${reaction.slotLevel}° livello esauriti.` };
-    operations.push(spellSlotSpendOperation({ sourceId: reactorItem.id, poolId, characterBuild: card.characterBuild,
-      abilityModifiers: card.abilityModifiers || null, operationId: `${opId}:slot` }));
+    const id=reactorItem.id;
+    if (!creatureCanReact(reactorItem) || (reaction.targetId && reaction.targetId!==id) ||
+        (reaction.reactorId && reaction.reactorId!==id) || reactions.filter(r=>r.reactorId===id).length>1 ||
+        (damageRecords && !damageRecords.some(r=>r.id===id && r.reactorId===id && r.reactionId===entry.id && r.amount>0)))
+      return {ok:false,operations:[],message:"Canzone di Difesa protegge solo il Cantore che subisce danni."};
+    const slot=songDefenseSlots(reactorItem).find(s=>s.level===Number(reaction.slotLevel) && s.pact===(reaction.pact===true));
+    if (!slot) return {ok:false,operations:[],message:name+": verifica Melodia della Lama e slot disponibile."};
+    const operation=spellSlotSpendOperation({sourceId:id,poolId:slot.poolId,characterBuild:card.characterBuild,
+      abilityModifiers:card.abilityModifiers || null,operationId:opId+":slot"});
+    if (!operation) return {ok:false,operations:[],message:"Slot non disponibile."};
+    operations.push({...operation,requireAvailable:true});
     return { ok: true, operations, message: "" };
   }
   const cost = (Array.isArray(feature.resourceCosts) ? feature.resourceCosts : []).find((value) => text(value?.poolId));

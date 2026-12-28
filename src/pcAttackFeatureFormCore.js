@@ -1,4 +1,5 @@
-import { ARCANE_RECOVERY, ILLUSORY_SELF, TRANSMUTER_STONE, MASTER_TRANSMUTER, stoneBlocker, transmutations } from "./wizardOptions.js";
+import { powerSurgeOffer } from "./wizardWarMagic.js";
+import { POWER_SURGE, DEFLECTING_SHROUD, shroudTrigger, ARCANE_RECOVERY, ILLUSORY_SELF, TRANSMUTER_STONE, MASTER_TRANSMUTER, stoneBlocker, transmutations } from "./wizardOptions.js";
 import { COMBAT_SHAPE, NATURAL_RECOVERY, wildForm } from "./druidOptions.js";
 import { BALM } from "./clericOptions.js";
 import { balmForm, balmRequest } from "./clericBalm.js";
@@ -396,6 +397,24 @@ export function pcAttackFeatureForm(feature, state = {}, options = {}) {
       note:feature.description,disabledReason:reason,
       request:(_,sourceId,targetIds)=>targetIds.length ? {fn:"activateClassFeature",params:{sourceId,featureId:feature.id,targetIds}} :
         {error:"Seleziona le creature entro 9 m."}};
+  }
+  if (feature?.id===POWER_SURGE) {
+    const expectedTurn=currentInitiativeTurnKey(options.turnState);
+    const offer=powerSurgeOffer(options.item?.metadata?.[ID+"/meta"],expectedTurn);
+    if (!offer) return {kind:"reference",fields:[],label:""};
+    return {kind:"choice",label:"Usa impulso",selectionTargets:true,includeSource:true,targetLabel:"Bersaglio danneggiato",fields:[],
+      note:"Incantesimo da Mago · +"+offer.damage+" danni da forza · "+(offer.current===1?"1 impulso disponibile":offer.current+" impulsi disponibili"),
+      request:(_,sourceId,targetIds)=>targetIds.length===1 ?
+        {fn:"spendPowerSurge",params:{sourceId,targetIds,expectedTurn},done:"Impulso di Potere risolto."} :
+        {error:"Scegli un solo bersaglio danneggiato dall’incantesimo."}};
+  }
+  if (feature?.id===DEFLECTING_SHROUD) {
+    const expectedTrigger=shroudTrigger(options.item?.metadata?.[ID+"/meta"],currentInitiativeTurnKey(options.turnState));
+    if (!expectedTrigger) return {kind:"reference",fields:[],label:""};
+    return {kind:"choice",label:"Applica danni",selectionTargets:true,targetLabel:"Entro 18 m",fields:[],
+      note:feature.description,request:(_,sourceId,targetIds)=>targetIds.length && targetIds.length<=3 ?
+        {fn:"resolveDeflectingShroud",params:{sourceId,targetIds,expectedTrigger},done:"Sudario di Deviazione risolto."} :
+        {error:"Seleziona da una a tre creature entro 18 m."}};
   }
   if (feature?.id===STORM_HEART) return {kind:"choice",label:"Applica danni",selectionTargets:true,targetLabel:"Entro 3 m",
     fields:elementFields(feature),note:stormHeartNote(options.card),

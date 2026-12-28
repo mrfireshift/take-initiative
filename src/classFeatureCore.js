@@ -3,7 +3,7 @@ import { SPREAD } from "./druidOptions.js";
 import { ALACRITY, alacritySpeed } from "./paladinGlory.js";
 import { CREATE_ITEM, CRESCENDO } from "./bardOptions.js";
 import { SHADOW_HOUND } from "./sorcererOptions.js";
-import { PORTENT_DICE, WARD_HP } from "./wizardOptions.js";
+import { PORTENT_DICE, WARD_HP, surgePool } from "./wizardOptions.js";
 import { BULWARK } from "./psiWarrior.js";
 import { BRAMBLES } from "./classProgression.js";
 import { gridRangeDistance } from "./distance3dCore.js";
@@ -638,7 +638,7 @@ function resourceEntryForCost(state, pool, characterBuild, abilityModifiers = nu
       ? storedMaximum > 0 ? storedMaximum : null
       : storedMaximum
   );
-  const storedCurrent = finiteResourceValue(stored?.current);
+  const storedCurrent = finiteResourceValue(stored?.current) ?? (pool.id===surgePool.id ? 1 : null);
   return {
     // Spell slots may stand above their maximum: the slots created with Font of Magic, until a long rest.
     current: maximum === null
@@ -1238,6 +1238,11 @@ export function planClassFeatureSpecialRefresh(
       reason: "special-refresh-unavailable",
     };
   }
+  if (refresh.onlyWhenEmpty) {
+    const state=normalizeClassFeatureState(stateValue);
+    if (resourceEntryForCost(state,pool,characterBuild,abilityModifiers).current!==0)
+      return {state,changed:false,refresh};
+  }
   const result = planClassFeatureResourceAdjustment(
     stateValue,
     pool,
@@ -1474,7 +1479,7 @@ export function planClassFeatureResourceAdjustment(
   const nextCurrent = resolved.unlimited
     ? null
     : reset
-      ? nextMaximum
+      ? (pool.id===surgePool.id ? 1 : nextMaximum)
       : current === null
         ? Math.max(0, Math.min(
           ceiling,

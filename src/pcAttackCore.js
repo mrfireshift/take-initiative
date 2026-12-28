@@ -35,11 +35,12 @@ import { hunterModes, multiKey, volleyPoint } from "./rangerMultiattack.js";
 import { hunterDefenseOperations } from "./rangerHunterDefense.js";
 import { fungalCriticalGuard, FUNGAL_HIT } from "./druidFungalBody.js";
 import { sculptLimit, validSculpt } from "./wizardSculpt.js";
-import { EMPOWERED_EVOCATION } from "./wizardOptions.js";
+import { EMPOWERED_EVOCATION, POWER_SURGE, surgePool, SONG_VICTORY, bladesongBonus } from "./wizardOptions.js";
 import { maximum as maximumSpellDamage } from "./wildMagicCast.js";
 import { transpositionRecharge } from "./wizardConjuration.js";
 import { overchannelOffer, resolveOverchannel } from "./wizardOverchannel.js";
-import { empoweredEvocation } from "./wizardSpells.js";
+import { powerSurgeOffer } from "./wizardWarMagic.js";
+import { empoweredEvocation, wizardOrigin } from "./wizardSpells.js";
 import { AFFINITY, ancestryTypes, draconicElement } from "./sorcererOptions.js";
 import { ENHANCED_BOND, enhancedBondParent, STAR_ARROW, wildfireSource, fungalZombie, hasNatureWard, natureWardBlocks } from "./druidOptions.js";
 import { thrallDamage } from "./wizardThralls.js";
@@ -109,7 +110,8 @@ import { hasPurity, wardNote, wardBlocks, wardSource } from "./paladinWard.js";
 import { turnedActionBlock, extraplanarTypes, oathTargetType, paladinSpellDC } from "./paladinTurning.js";
 import { forgeBonus } from "./clericForge.js";
 import { sacredWeaponBenefit } from "./sacredWeapon.js";
-import { protectedSave, auraImmunities } from "./paladinAura.js";
+import { auraImmunities } from "./paladinAura.js";
+import { defensiveSave } from "./wizardWarMagic.js";
 import { stoneSave } from "./wizardStoneSave.js";
 import { frostBonus } from "./runeKnight.js";
 import { rageImmunities, hasEffectiveCondition } from "./conditionRulesCore.js";
@@ -117,7 +119,7 @@ import { INFECTION, infectionError } from "./beastOptions.js";
 import { HUNT, huntRollError, BITE, naturalAttack, beastAttack, biteHealing } from "./beastForm.js";
 import { rageActivityFields, rageCastingBlock } from "./barbarianRage.js";
 import { wildCastBlock } from "./druidCasting.js";
-import { theftCastingBlock } from "./spellTheft.js";
+import { spellCastingLimit } from "./spellCastingLimits.js";
 import { classActionTurn, suddenStrike, warMagicTurn, flurryTechnique, luckAvailable, attackFocus, kiActionTurn, monkAttackPlan, monkBonusPlan, monkStrike } from "./monkTurn.js";
 import { coverSave, STRIKE, ADEPT, withThrust } from "./psiWarrior.js";
 import { commandDamage, maneuverBlocker, pushingAttack } from "./battleMaster.js";
@@ -175,12 +177,12 @@ export function pcAttackTargetSaveBonus(item, ability) {
   // Trasformazioni, lotto W3b (G26): a creature in a form saves with the form's physical abilities.
   const card = transformedCardView(meta.initiativeCard || {}, activeTransformation(meta));
   if (animalStats(meta) && Number.isFinite(card.abilityModifiers?.[ability]))
-    return protectedSave(meta,coverSave(meta,ability,frostBonus(meta,ability,companionSave(meta,ability,null))));
+    return defensiveSave(meta,coverSave(meta,ability,frostBonus(meta,ability,companionSave(meta,ability,null))));
   const save = Number(card.savingThrows?.[ability]);
-  if (card.savingThrows?.[ability] !== null && card.savingThrows?.[ability] !== undefined && Number.isFinite(save)) return protectedSave(meta,coverSave(meta,ability,frostBonus(meta,ability,companionSave(meta,ability,stoneSave(meta,ability,Math.trunc(save),card)))));
+  if (card.savingThrows?.[ability] !== null && card.savingThrows?.[ability] !== undefined && Number.isFinite(save)) return defensiveSave(meta,coverSave(meta,ability,frostBonus(meta,ability,companionSave(meta,ability,stoneSave(meta,ability,Math.trunc(save),card)))));
   const modifier = Number(card.abilityModifiers?.[ability]);
   const npc = String(meta.attitude || "").trim().toLowerCase() !== "pc" && !!card[MONSTER_PROFILE_FIELD];
-  return npc && card.abilityModifiers?.[ability] !== null && card.abilityModifiers?.[ability] !== undefined && Number.isFinite(modifier) ? protectedSave(meta,coverSave(meta,ability,stoneSave(meta,ability,Math.trunc(modifier),card))) : null;
+  return npc && card.abilityModifiers?.[ability] !== null && card.abilityModifiers?.[ability] !== undefined && Number.isFinite(modifier) ? defensiveSave(meta,coverSave(meta,ability,stoneSave(meta,ability,Math.trunc(modifier),card))) : null;
 }
 
 // The conditions of a monster's action a target is immune to (its monster card's immunities, D3), and those of its species
@@ -585,6 +587,16 @@ export function pcAttackWeaponCantripIds(action, card = {}) {
   return PC_ATTACK_CANTRIPS.filter((cantrip) => cantrip.delivery === "weapon" && known.has(cantrip.spellId)).map((cantrip) => cantrip.spellId);
 }
 
+// Only the turn counter treats this strike as a cantrip. Weapon riders keep the real attack.
+function missedBlade(action,card,mode,woven) {
+  return ["attack","surge"].includes(mode) && !woven.secondary && woven.amount==null &&
+    pcAttackWeaponCantripIds(action,card).includes(woven.spellId);
+}
+
+function turnStrike(attack,weaponCantrip) {
+  return weaponCantrip ? {...attack,cantrip:{spellId:weaponCantrip.spellId}} : attack;
+}
+
 export function pcAttackWeaponCantripOptions(action, card = {}) {
   const level = totalCharacterLevel(card?.characterBuild);
   return pcAttackWeaponCantripIds(action, card).map((spellId) => {
@@ -755,7 +767,7 @@ export function pcAttackSpellCastPlan({ attack, sourceItem, targetItem = null, s
   // A readied spell going off (lot T6d): a new cast at the hold's slot, already spent; its next rays go on as any cast's.
   const release = continuing ? null : pcAttackReadiedRelease({ sourceItem, spellId: spell.spellId, turnState });
   if (!continuing && !release) {
-    const block=rageCastingBlock(sourceMeta) || theftCastingBlock(sourceMeta,spell.spellId) || wildCastBlock(sourceMeta,spell.spellId);
+    const block=rageCastingBlock(sourceMeta) || spellCastingLimit(sourceMeta,spell.spellId);
     if (block) return blocked(block);
   }
   const requested = Math.floor(Number(release ? Math.max(spell.level, release.slotLevel || spell.level) : spellCast?.slotLevel));
@@ -1118,9 +1130,34 @@ function affinityOption(attack,sourceItem,spellCast,turnState,card,weaponTypes) 
     ...(!type && !reason ? {warning:"Solo per il tipo di danno dell’antenato."} : {})};
 }
 function fixedBonusError(id) {
+  if (id===SONG_VICTORY) return "Verifica i danni di Canzone di Vittoria.";
+  if (id===POWER_SURGE) return "Verifica i danni di Impulso di Potere.";
   if (id===EMPOWERED_EVOCATION) return "Verifica il modificatore di Intelligenza.";
   if (id===AFFINITY) return "Verifica il modificatore di Carisma.";
   return id==="barbaro-ira" ? "Verifica il bonus dell’Ira." : "Verifica il modificatore di Saggezza.";
+}
+
+const victoryLabel="Canzone di Vittoria";
+function victoryOption(attack,meta,weaponTypes) {
+  if (attack.range!=="melee" || attack.spellAttack || attack.spell || attack.cantrip || attack.mode ||
+      pcAttackSave(attack) || !weaponTypes.length) return [];
+  const bonus=bladesongBonus(meta);
+  if (!bonus || !getEnabledClassFeatureIds(meta.initiativeCard).has(SONG_VICTORY)) return [];
+  return [{id:SONG_VICTORY,label:victoryLabel,dice:"+"+bonus,types:weaponTypes.slice(0,1),fixedAmount:bonus,
+    available:true,reason:"",auto:true,limit:null}];
+}
+
+const surgeDamageError="Impulso di Potere richiede danni dell’incantesimo.";
+function surgeOption(attack,meta,turn) {
+  const id=attack.cantrip?.spellId || attack.spell?.spellId;
+  if (!id || pcAttackSave(attack)) return [];
+  const offer=powerSurgeOffer(meta,turn?.turnKey);
+  if (!offer) return [];
+  const card=meta.initiativeCard,origin=wizardOrigin(card,id,attackSpellAbility(attack,card));
+  if (!origin) return [];
+  return [{id:POWER_SURGE,label:surgePool.name,dice:"+"+offer.damage,types:["force"],fixedAmount:offer.damage,
+    available:true,reason:"",limit:{per:"turn",scope:"attacker"},
+    ...(origin.uncertain ? {warning:"Spunta se lanci come Mago."} : {})}];
 }
 
 function bondOption(attack,sourceItem,spellCast,turnState) {
@@ -1181,7 +1218,7 @@ function riderOptionsFor(attack, { spellCast = null, favoredFoe = null, sourceIt
         : rider.auto ? { auto: true } : {}),
       ...(rider.limit && !turn ? { warning: "Fuori dal combattimento: il limite per turno non viene contato." } : {}),
     };
-  }).concat(spellOptions,bondOption(attack,sourceItem,spellCast,turnState),pcAttackOutcomesFor(attack).includes("miss")
+  }).concat(spellOptions,victoryOption(attack,sourceMeta,weaponTypes),surgeOption(attack,sourceMeta,turn),bondOption(attack,sourceItem,spellCast,turnState),pcAttackOutcomesFor(attack).includes("miss")
     ? foeOption(foeView(sourceItem,targetItem,turnState,favoredFoe),weaponTypes) : []);
 }
 
@@ -1684,7 +1721,7 @@ function attackComponents(attack, riders = [], extras = [], woven = null, activa
       const definition = getPcAttackRider(rider.id);
       return { id: `r:${rider.id}`, type: rider.type, source: definition?.spellId
         ? { kind: "spell", spellId: definition.spellId, name: definition.label }
-        : { kind: "class-feature", featureId: rider.id, name: definition?.label || rider.id } };
+        : { kind: "class-feature", featureId: rider.id, name: definition?.label || (rider.id===POWER_SURGE ? surgePool.name : rider.id===SONG_VICTORY ? victoryLabel : rider.id) } };
     }),
     ...activations.filter((activation) => activation.option?.damage).map((activation) => ({ id: `a:${activation.id}`, type: activation.type,
       source: { kind: "class-feature", featureId: activation.id, name: activation.option.label, activation: true } })),
@@ -1865,7 +1902,7 @@ export function pcAttackPreview({
   const foe=foeView(sourceItem,targetItem,turnState,favoredFoe);
   const foeRoll=pcAttackOutcomesFor(attack).includes("miss");
   const slayer=slayerPlan(foeSlayer,sourceItem,targetItem,turnState,outcome,foeRoll,foe.marking);
-  const monk=monkMode || sourceItem?.metadata?.[META_KEY]?.shadowHound || attack.id===STAR_ARROW || isBlade(attack.id) || wildfireSource(sourceItem?.metadata?.[META_KEY]) || fungalZombie(sourceItem?.metadata?.[META_KEY]) ? monkAttackPlan(sourceItem,turnState,attack,monkMode,weaponCantrip || attackMode,targetItem?.id,targetItem) : {};
+  const monk=monkMode || sourceItem?.metadata?.[META_KEY]?.shadowHound || attack.id===STAR_ARROW || isBlade(attack.id) || wildfireSource(sourceItem?.metadata?.[META_KEY]) || fungalZombie(sourceItem?.metadata?.[META_KEY]) ? monkAttackPlan(sourceItem,turnState,turnStrike(attack,weaponCantrip),monkMode,attackMode,targetItem?.id,targetItem) : {};
   const ambush=assassination(assassin,sourceItem,targetItem,turnState,action,spellId,outcome,pcAttackOutcomesFor(attack).includes("miss"));
   const reason = ambush.reason || (stroke?.legend?legendError(stroke,sourceItem,turnState,attack,targetItem,outcome)
     :strokeError(stroke,sourceItem,targetItem,action,spellId,ambush.record?"hit":outcome,pcAttackOutcomesFor(attack).includes("miss")))
@@ -1984,10 +2021,11 @@ export function pcAttackPreview({
     if (!option) return "Extra non disponibile per questo attaccante.";
     if (!option.available) return `${option.label}: ${option.reason}`;
     if (rider.id===ENHANCED_BOND) return bondError(rider,outcome);
-    if (rider.id===BLESSED_STRIKES) {
+    if (rider.id===BLESSED_STRIKES || rider.id===POWER_SURGE) {
       const base=components.filter(c=>c.source?.kind==="weapon" || c.source?.kind==="cantrip");
       if (!targetItem || !bossDefendedDamage(base,defendedAmounts,"hit",attackDefenses,appliedIgnored,false,false,damageReactions,targetItem,new Map()))
-        return blessedDamageError;
+        return rider.id===POWER_SURGE ? surgeDamageError : blessedDamageError;
+      if (rider.id===POWER_SURGE) return Number(rider.amount)===option.fixedAmount && rider.type==="force" ? "" : fixedBonusError(rider.id);
       return blessedRollError(rider.amount,outcome==="critical");
     }
     if (rider.id===SNEAK && validAmount(rider.amount) && sneakRollError(option,rider.amount,outcome))
@@ -2028,7 +2066,9 @@ export function pcAttackPreview({
     hp: Number.isFinite(secondaryMeta.hp) && Number.isFinite(secondaryMeta.hpMax)
       ? { before: secondaryMeta.hp, after: calculateQuickHPChange({ value: secondaryTotal, hp: secondaryMeta.hp, hpMax: secondaryMeta.hpMax, tempHp: secondaryMeta.tempHp }).afterHP, hpMax: secondaryMeta.hpMax }
       : null } : null;
-  const wovenBlocker = !weaponCantrip?.spellId || !extrasAllowed ? ""
+  const wovenBlocker = weaponCantrip && outcome==="miss" && !missedBlade(action,card,monkMode,weaponCantrip)
+    ? "Trucchetto con l'arma non disponibile sul mancato."
+    : !weaponCantrip?.spellId || !extrasAllowed ? ""
     : !wovenOption ? "Trucchetto con l'arma non disponibile per questo attacco."
     : woven && !validAmount(weaponCantrip.amount) ? `Inserisci il danno di ${wovenOption.name}.`
     : wovenSecondary && !validAmount(wovenSecondary.amount) ? "Inserisci il danno della seconda creatura."
@@ -2155,7 +2195,7 @@ export function buildPcAttackMutation({
     || (attack.cantrip || weaponCantrip) && (rageCastingBlock(sourceItem.metadata?.[META_KEY]) || wildCastBlock(sourceItem.metadata?.[META_KEY],attack.cantrip?.spellId || weaponCantrip?.spellId));
   if (castingBlock) throw new Error(castingBlock);
   if (monkAbility && attack === baseAttack) throw new Error("Arti Marziali non disponibili. Verifica equipaggiamento e modificatori.");
-  const monk = monkAttackPlan(sourceItem, turnState, attack, monkMode, (useReaction && !["retaliation","giant-killer","soul-vengeance","slayer-counter"].includes(monkMode)) || vigilant || weaponCantrip || attackMode,targetItem.id,targetItem);
+  const monk = monkAttackPlan(sourceItem, turnState, turnStrike(attack,weaponCantrip), monkMode, (useReaction && !["retaliation","giant-killer","soul-vengeance","slayer-counter"].includes(monkMode)) || vigilant || attackMode,targetItem.id,targetItem);
   if (monk.reason) throw new Error(monk.reason);
   if (monkMode==="volley" || monkMode==="volley-surge") {
     const group=monk.next[multiKey(monkMode)];
@@ -2218,7 +2258,8 @@ export function buildPcAttackMutation({
     (spellPlan?.firstOfCast && !spellPlan.fromActiveSpell && attack.spell?.spellId);
   if (castId && !readiedHold && !useReaction) {
     const war=warMagicTurn(sourceItem,turnState,getSpellDefinition(castId));
-    if (war) monk.next=war;
+    if (war) monk.next=(attack.cantrip || weaponCantrip) && ["attack","surge"].includes(monkMode) && monk.next
+      ? {...monk.next,...(war.warSpell ? {warSpell:war.warSpell} : {})} : war;
   }
   const rawFactor = pcAttackDamageFactor(attack, outcome, sourceItem.metadata?.[META_KEY]?.initiativeCard);
   const weakened = rawFactor==="full" && attack.id!==BOLT && weakenedWeapon(sourceItem,attack);
@@ -2279,7 +2320,7 @@ export function buildPcAttackMutation({
   });
   // A weapon cantrip (Booming Blade, Green-Flame Blade): only on a hit with a melee weapon the actor weaves it into.
   let woven = null;
-  if (weaponCantrip) {
+  if (weaponCantrip && !(outcome==="miss" && missedBlade(action,sourceMeta.initiativeCard,monkMode,weaponCantrip))) {
     if (!DAMAGING_OUTCOMES.has(outcome)) throw new Error("Il trucchetto con l'arma vale solo se l'attacco colpisce.");
     const option = pcAttackWeaponCantripOptions(action, sourceMeta.initiativeCard).find((entry) => entry.spellId === weaponCantrip.spellId);
     if (!option) throw new Error("Trucchetto con l'arma non disponibile per questo attacco: riapri l'attacco.");
@@ -2332,7 +2373,8 @@ export function buildPcAttackMutation({
   if (soulError) throw new Error(soulError);
   const guidedHit=!!aim.bladeRoll && focusOutcome==="hit";
   const planar=chosenRiders.some(r=>r.id===PLANAR) && planarBond(sourceMeta,targetItem.id,turn);
-  const featureStateChanged = !!recharge || !!boostCost || monkMode==="priest" || !!foe.marking || !!planar || guidedHit || !!duelist || (!!stroke && !stroke.legend) || activationPlan.stateChanged || monsterSpend.changed || kiCost > 0 || !!monk.markBonus;
+  const usedSurge=chosenRiders.some(r=>r.id===POWER_SURGE);
+  const featureStateChanged = usedSurge || !!recharge || !!boostCost || monkMode==="priest" || !!foe.marking || !!planar || guidedHit || !!duelist || (!!stroke && !stroke.legend) || activationPlan.stateChanged || monsterSpend.changed || kiCost > 0 || !!monk.markBonus;
   let featureState = monsterSpend.changed ? monsterSpend.state : activationPlan.state;
   if (kiCost) {
     const card = sourceMeta.initiativeCard;
@@ -2360,6 +2402,11 @@ export function buildPcAttackMutation({
   }
   if (foe.marking) featureState=spendFoe(featureState ?? sourceMeta[CLASS_FEATURE_STATE_FIELD],sourceMeta.initiativeCard);
   if (planar) featureState=planClassFeatureDeactivation(featureState ?? sourceMeta[CLASS_FEATURE_STATE_FIELD],planar.instanceId).state;
+  if (usedSurge) {
+    const card=sourceMeta.initiativeCard;
+    featureState=planClassFeatureResourceAdjustment(featureState ?? sourceMeta[CLASS_FEATURE_STATE_FIELD],surgePool,
+      card.characterBuild,{delta:-1},card.abilityModifiers).state;
+  }
   // Merge the use with the slot in the same guarded patch, including on a miss.
   for (const cost of [boostCost,recharge]) if (cost)
     featureState=planClassFeatureResourceAdjustment(featureState ?? sourceMeta[CLASS_FEATURE_STATE_FIELD],
@@ -2408,6 +2455,7 @@ export function buildPcAttackMutation({
   const hitPlan = pcAttackHitEffectPlan({ attack, outcome, hitEffect, targetItem, sourceItem, attackInstanceId, turnState, wards });
   if (hitPlan.blocker) throw new Error(hitPlan.blocker);
   damageComponents.push(...hitPlan.components);
+  if (usedSurge && !damageComponents.some(c=>c.source?.kind==="weapon" && c.amount>0)) throw new Error(surgeDamageError);
   if (chosenRiders.some(r=>r.id===BLESSED_STRIKES) &&
     !damageComponents.some(c=>["weapon","cantrip"].includes(c.source?.kind) && c.amount>0)) throw new Error(blessedDamageError);
   if (activationPlan.chosen.some(a=>a.id===ORDER_WRATH)) {
@@ -2867,7 +2915,7 @@ export function buildPcAttackMutation({
           ...((naturalAttack(attack.id) || stroke?.legend || spores.component) && !featureStateChanged ? {[CLASS_FEATURE_STATE_FIELD]:{mode:"assert",
             expected:bossMetadataSnapshot(sourceMeta, CLASS_FEATURE_STATE_FIELD)}} : {}),
           ...(spores.component ? {tempHpSource:{mode:"assert",expected:bossMetadataSnapshot(sourceMeta,"tempHpSource")}} : {}),
-          ...(usedBond || spores.component || activationPlan.follow || activationPlan.chosen.some(a=>a.id===SLASH) ? {conditions:{
+          ...(usedSurge || usedBond || chosenRiders.some(r=>r.id===SONG_VICTORY) || spores.component || activationPlan.follow || activationPlan.chosen.some(a=>a.id===SLASH) ? {conditions:{
             mode:"assert",expected:bossMetadataSnapshot(sourceMeta,"conditions")}} : {}),
           ...(activationPlan.phantomTrinkets ? {phantomTrinkets:{mode:"set",
             expected:bossMetadataSnapshot(sourceMeta,"phantomTrinkets"),value:activationPlan.phantomTrinkets}} : {}),
@@ -3350,7 +3398,15 @@ function areaProjection(member,list,reactions,attack,card,sharedComponents,bless
   });
 }
 
+function areaCantripTurn(sourceItem,turnState,attack,monkMode) {
+  if (!monkMode) return {};
+  if (!sourceItem || !attack?.cantrip || !["attack","surge"].includes(monkMode))
+    return {reason:"Solo un trucchetto può sostituire un attacco."};
+  return monkAttackPlan(sourceItem,turnState,attack,monkMode);
+}
+
 export function pcAttackAreaPreview({
+  monkMode = "",
   action, spellId = "", attackMode = "", sourceItem = null, members = [], amounts = {}, riders = [], extras = [], modeAmount = "", turnState = null,
   damageReactions = [],
 } = {}) {
@@ -3361,6 +3417,8 @@ export function pcAttackAreaPreview({
   if (!attack?.area) return { ready: false, blocker: "Non è un attacco ad area.", rows: [], total: 0 };
   const card = sourceItem?.metadata?.[META_KEY]?.initiativeCard || {};
   const chosen = (Array.isArray(members) ? members : []).filter((member) => member?.item);
+  const blade=areaCantripTurn(sourceItem,turnState,attack,monkMode);
+  if (blade.reason) return {ready:false,blocker:blade.reason,rows:[],total:0};
   const sculptError=areaSculptError(attack,sourceItem,chosen);
   if (sculptError) return {ready:false,blocker:sculptError,rows:[],total:0};
   const modeOption = attack.mode && sourceItem ? modeOptionFor(getPcAttackActivation(attack.mode.id), { sourceItem, turnState }) : null;
@@ -3441,6 +3499,7 @@ export function pcAttackAreaRowDamage(row) {
 }
 
 export function buildPcAttackAreaMutation({
+  monkMode = "",
   action, spellId = "", attackMode = "", sourceItem, members = [], componentAmounts = {}, riders = [], extras = [], modeAmount = null,
   attackInstanceId, expectedDefenses = {}, turnState = null,
   // Avvisi di reazione, lot R3b-4: the reactions to this damage, each with the creature it protects (targetId); the
@@ -3541,7 +3600,10 @@ export function buildPcAttackAreaMutation({
   const sunAction = attack.breath?.featureId === BURST && breathSpend.spent.length && kiActionTurn(sourceItem,turnState);
   const areaWar = attack.cantrip && warMagicTurn(sourceItem,turnState,getSpellDefinition(attack.cantrip.spellId));
   const dawnAction=attack.breath?.featureId===DAWN && classActionTurn(sourceItem,turnState,DAWN);
-  const areaTurn = dawnAction || sunAction || areaWar || sourceMeta.pcAttackState?.monkTurn;
+  const blade=areaCantripTurn(sourceItem,turnState,attack,monkMode);
+  if (blade.reason) throw new Error(blade.reason);
+  const bladeTurn=blade.next && {...blade.next,...(areaWar?.warSpell ? {warSpell:areaWar.warSpell} : {})};
+  const areaTurn = dawnAction || sunAction || bladeTurn || areaWar || sourceMeta.pcAttackState?.monkTurn;
   const markedArea=markTrigger(sourceItem,rows.filter(r=>r.change.requested>0).map(r=>r.item.id),turnState);
   const spentMarks = rows.filter(row=>["failed","passed"].includes(row.outcome)).flatMap(row=>{
     const ends=[...beguileEnds(row.item,sourceItem.id),...whisperEnds(row.item,sourceItem,{damaged:row.change.requested>0})];

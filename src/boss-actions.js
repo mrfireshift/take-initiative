@@ -52,6 +52,7 @@ import { wardingInputs } from "./wardingManeuver.js";
 import { bastionButtons, bastionFields, bastionInputs, bastionOffers } from "./bastionInputs.js";
 import { validBastionRoll } from "./bastionDamage.js";
 import { deflectInputs } from "./monkDefenseInputs.js";
+import { songDefenseInput } from "./wizardSongDefense.js";
 import { projectedCost, projectedInputs, damageReactionAppliesTo, isDamageRollReaction } from "./damageReactionCore.js";
 import { loadMonsterReactions, loadReactionSceneGrid } from "./reactionSceneContext.js";
 import { hasReactionUsed } from "./reactionTrackerCore.js";
@@ -439,7 +440,7 @@ export function bootBossActions(documentRef=document, overrides={}) {
   }
   const bossDamageReactionRequest=row=>({reactionId:row.reactionId,reactorId:row.reactorId,reactorName:row.reactorName,featureId:row.featureId,targetId:row.targetId,
     ...(row.die?{die:row.die}:{}),...(row.catchMissile?{catchMissile:true}:{}),
-    ...bastionFields(row),
+    ...bastionFields(row),...(row.pact===true?{pact:true}:{}),
     ...(row.amount!==""?{amount:Number(row.amount)}:{}),...(row.slotLevel!==""?{slotLevel:Number(row.slotLevel)}:{})});
   const bossDamageReactionMissing=row=>{
     const effect=reactionTriggerEntry(row.reactionId)?.effect || {};
@@ -483,13 +484,7 @@ export function bootBossActions(documentRef=document, overrides={}) {
       else if (effect.kind==="transfer") line.append(node("span",row.reactionId==="protective-bond"?"Teletrasporto entro 1,5 m · danni a "+row.reactorName:"danno al Paladino senza altre riduzioni","damage-reaction-effect"));
       else if (effect.kind==="resistance") line.append(node("span","resistenza a questo danno","damage-reaction-effect"));
       else if(Number.isInteger(effect.perSlotLevel)) {
-        const select=node("select");select.setAttribute("aria-label",`Slot speso per ${row.label}`);select.disabled=busy;
-        for(const [value,text] of [["","Slot"],...[1,2,3,4,5,6,7,8,9].map(level=>[String(level),`${level}° (−${level*effect.perSlotLevel})`])]) {
-          const option=node("option",text);option.value=value;select.appendChild(option);
-        }
-        select.value=row.slotLevel;
-        select.addEventListener("change",()=>{row.slotLevel=select.value;persistDraft();refreshBossDamageView();});
-        line.appendChild(select);
+        songDefenseInput(node,line,row,targetById(row.reactorId),busy,effect.perSlotLevel,()=>{persistDraft();refreshBossDamageView();});
       } else if(row.reactionId==="deflect-missiles" || row.reactionId==="deflect-energy" || row.reactionId==="interception" || row.reactionId==="protective-field" || row.reactionId==="spirit-shield") {
         deflectInputs(node,line,row,targetById(row.reactorId),busy,()=>{persistDraft();refreshBossDamageView();});
       } else {

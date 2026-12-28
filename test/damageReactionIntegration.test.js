@@ -270,6 +270,39 @@ async function undoLast() {
   assert.equal(normalizeHistoryUndoResult(result).outcome, HISTORY_UNDO_OUTCOME.COMMITTED, JSON.stringify(result));
 }
 
+const song="mago-canto-della-lama-melodia-della-lama";
+const defense={reactionId:"song-of-defense",featureId:"mago-canto-della-lama-canzone-di-difesa",reactorId:"vex",
+  targetId:"vex",reactorName:"Vex",slotLevel:2};
+const setupSong=()=>resetScene([token("goblin",7,7,{attitude:"enemy",initiativeCard:goblinCard}),
+  token("vex",30,30,{attitude:"pc",initiativeCard:{characterBuild:[
+    {classId:"mago",subclassId:"mago-canto-della-lama",level:10},{classId:"warlock",level:3}]},
+    conditions:{version:2,instances:[{id:"bladesong",type:"class-feature",effectId:song,sourceId:"vex",targetId:"vex",
+      condition:"Melodia della Lama",active:true}]},
+    classFeatureState:{resources:{"spell-slot-2":{current:3,maximum:3},"spell-slot-pact":{current:2,maximum:2}}}})]);
+for (const pact of [false,true]) test("MG8l · Canzone di Difesa, riduzione, reazione e Annulla con slot "+(pact?"del Patto":"ordinario"),async()=>{
+  await setupSong();
+  const values=()=>[meta("vex").hp,...["spell-slot-2","spell-slot-pact"].map(id=>meta("vex").classFeatureState.resources[id].current)];
+  await attack("vex",14,[{...defense,pact}]);
+  assert.deepEqual(values(),pact?[26,3,1]:[26,2,2]);
+  assert.ok(pills("vex").includes("Reazione usata"));
+  await assert.rejects(attack("vex",12,[defense]),/reazione/);
+  await undoLast();
+  assert.deepEqual(values(),[30,3,2]);
+  assert.deepEqual(pills("vex"),["Melodia della Lama"]);
+});
+
+test("MG8l · Canzone ricontrolla Melodia, bersaglio, livello effettivo e disponibilità del Patto",async()=>{
+  await setupSong();
+  await assert.rejects(attack("vex",11,[{...defense,pact:true,slotLevel:1}]),/slot/);
+  await assert.rejects(attack("vex",11,[{...defense,targetId:"goblin"}]),/Cantore/);
+  meta("vex").classFeatureState.resources["spell-slot-pact"].current=0;
+  await assert.rejects(attack("vex",11,[{...defense,pact:true}]),/slot/);
+  meta("vex").conditions.instances=[];
+  await assert.rejects(attack("vex",11,[defense]),/Melodia/);
+  assert.equal(meta("vex").hp,30);
+  assert.deepEqual(pills("vex"),[]);
+});
+
 const bastionId="stregone-anima-meccanica-bastione-della-legge";
 const bastionRow={reactionId:"bastion-law",featureId:bastionId,reactorId:"vex",targetId:"vex",reactorName:"vex",
   wardId:"ward-1",available:3,dice:2,amount:9};

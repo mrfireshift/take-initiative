@@ -27,8 +27,7 @@ import { swornEnemy } from "./paladinVengeance.js";
 import { giantSize } from "./rangerHunter.js";
 import { hasRagingSurge } from "./barbarianWild.js";
 import { rageCastingBlock } from "./barbarianRage.js";
-import { wildCastBlock } from "./druidCasting.js";
-import { theftCastingBlock } from "./spellTheft.js";
+import { spellCastingLimit } from "./spellCastingLimits.js";
 import { vigilantAvailable } from "./cavalier.js";
 import { hasReactionUsed, reactionBlocked } from "./reactionTrackerCore.js";
 import { charmBlock, charmTargets, charmReach, charmSaveLabel } from "./wizardCharm.js";
@@ -41,6 +40,7 @@ import { ABSORB_ELEMENTS_CHOICES, creatureCastableSpellIds } from "./attackReact
 import { classFeatureResourceStatus, getEnabledClassFeatures } from "./classFeatureCatalog.js";
 import { spellSlotChoices } from "./spellSlotSpendCore.js";
 import { spellSlotStatus } from "./spellSlotCore.js";
+import { songDefenseSlots } from "./wizardSongDefense.js";
 import { quickActionUsesLeft, sanitizeQuickAction } from "./quickActionsCore.js";
 import { playerMemoryKeyOfItem } from "./playerAssignmentMemoryCore.js";
 import { MONSTER_PROFILE_FIELD } from "./monsterProfileCore.js";
@@ -182,7 +182,7 @@ function hasActiveSpell(item, spellId) {
 // plugin (a monster, an innate spell: the GM knows). Only a creature whose slots are all spent is kept out.
 export function reactionSpellAvailable(item, spellId, slotLevel = 1) {
   const meta = metaOf(item);
-  if (rageCastingBlock(meta) || theftCastingBlock(meta,spellId) || wildCastBlock(meta,spellId)) return false;
+  if (rageCastingBlock(meta) || spellCastingLimit(meta,spellId)) return false;
   const card = meta.initiativeCard || {};
   const resources = meta[CLASS_FEATURE_STATE_FIELD]?.resources || {};
   const actions = (Array.isArray(card.quickActions) ? card.quickActions : []).map((action) => sanitizeQuickAction(action))
@@ -418,6 +418,7 @@ export function reactionCandidates(event, { items = [], state = null, options = 
       if (entry.id==="spirit-shield" && hasCondition(reactor,"Accecato")) continue;
       if (entry.id === "sun-shield" && hasCondition(reactor,"Scudo Solare spento")) continue;
       if (entry.requiresReactorCondition && !hasCondition(reactor, entry.requiresReactorCondition)) continue;
+      if (entry.id==="song-of-defense" && !songDefenseSlots(reactor).length) continue;
       if (entry.requiresAttackerCondition && !(attacker && hasCondition(attacker, entry.requiresAttackerCondition, reactor.id))) continue;
 
       let protectedList = [null],storm=null;

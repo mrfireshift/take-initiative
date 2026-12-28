@@ -6,10 +6,10 @@ import OBR from "@owlbear-rodeo/sdk";
 import { ID } from "./constants.js";
 import { endSurgeVeil } from "./wildMagicInvisibility.js";
 import { rageCastingBlock } from "./barbarianRage.js";
-import { wildCastBlock } from "./druidCasting.js";
-import { theftCastingBlock } from "./spellTheft.js";
+import { spellCastingLimit } from "./spellCastingLimits.js";
 import { getSpellDefinition } from "./spells-srd.js";
 import { sanitizeQuickActions } from "./quickActionsCore.js";
+import { gainPowerSurges } from "./wizardWarMagic.js";
 import { transpositionRecharge } from "./wizardConjuration.js";
 import { resolveWard } from "./wizardWard.js";
 import { resolveDivination } from "./wizardDivination.js";
@@ -114,7 +114,7 @@ export async function castCounterspell(selection = {}, { confirm = () => false }
   if (targetId && !target) return { status: "invalid", message: "Bersaglio non disponibile." };
   if (!caster) return { status: "invalid", message: "Il lanciatore non è più sulla scena." };
   const card = metaOf(caster).initiativeCard || {};
-  const block = rageCastingBlock(metaOf(caster)) || theftCastingBlock(metaOf(caster),COUNTERSPELL_SPELL_ID) || wildCastBlock(metaOf(caster),COUNTERSPELL_SPELL_ID);
+  const block = rageCastingBlock(metaOf(caster)) || spellCastingLimit(metaOf(caster),COUNTERSPELL_SPELL_ID);
   if (block) return { status:"invalid", message:block };
   const slot = selection.slot || { source: "none", level: COUNTERSPELL_BASE_LEVEL };
   const cost = planSpellCastCost({
@@ -204,7 +204,7 @@ export async function castCounterspell(selection = {}, { confirm = () => false }
     isCurrent: isCurrentSceneEpoch,
     sceneIdentity: sceneContext.sceneIdentity,
     commandId: sceneContext.commandId,
-    extraOperations: [...endSurgeVeil(caster), ...endSurgeVeil(target), ...(cost.operation ? [cost.operation] : []), ...reaction.operations, ...[ownWard.operation, targetWard.operation,
+    extraOperations: [...endSurgeVeil(caster), ...endSurgeVeil(target), ...(cost.operation ? [cost.operation] : []), ...reaction.operations, ...[ownWard.operation, targetWard.operation, countered && gainPowerSurges(caster,1),
       countered && target && transpositionRecharge(target,selection.spell), targetOperation, targetCost?.slotOperation, targetCost?.recovery, targetCost?.counterOperation].filter(Boolean)],
     castCost: cost.spent,
   });

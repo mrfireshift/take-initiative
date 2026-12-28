@@ -1,5 +1,5 @@
 import { HYPNOTIC_GAZE, INSTINCTIVE_CHARM } from "./wizardEnchantment.js";
-import { proficiencyBonusForLevel, totalCharacterLevel } from "./abilityModifiersCore.js";
+import { abilityModifier, proficiencyBonusForLevel, totalCharacterLevel } from "./abilityModifiersCore.js";
 
 export const MASTER_TRANSMUTER="mago-scuola-di-trasmutazione-maestro-trasmutatore";
 export const masterStonePool={
@@ -40,6 +40,51 @@ export const HARVEST="mago-scuola-di-negromanzia-raccolto-macabro";
 export const harvestSpent=(meta,key)=>!!key && !!meta?.pcAttackState?.riderUses?.some?.(r=>r.turnKey===key && r.riderId===HARVEST);
 
 export const IMPROVED_ILLUSION="mago-scuola-di-illusione-illusione-minore-migliorata";
+export const SONG_VICTORY="mago-canto-della-lama-canzone-di-vittoria";
+export const BLADESONG="mago-canto-della-lama-melodia-della-lama";
+export const bladePool=Object.freeze({
+  id:BLADESONG+"-usi",name:"Melodia della Lama",owner:{classId:"mago"},
+  capacity:{type:"formula",expression:"bonus_competenza"},refresh:[{event:"riposo_lungo",amount:"massimo"}],
+});
+
+export function bladeEquipmentBlocked(card) {
+  return card?.characterBuild?.some?.(c=>c.classId==="monaco" && card.monkEquipment==="shield" ||
+    (c.classId==="barbaro" || c.subclassId==="chierico-dominio-della-forgia") && ["heavy","shield"].includes(card.barbarianEquipment));
+}
+
+export function bladesongBonus(meta) {
+  const pills=meta?.conditions?.instances ?? meta?.conditions,card=meta?.initiativeCard;
+  if (!Array.isArray(pills) || !pills.some(c=>c?.effectId===BLADESONG && c.active!==false) || bladeEquipmentBlocked(card)) return 0;
+  if (!card?.characterBuild?.some?.(c=>c.classId==="mago" && c.subclassId==="mago-canto-della-lama" && c.level>=2) ||
+      (card.classFeaturesConfigured && !card.enabledClassFeatureIds?.includes(BLADESONG))) return 0;
+  const int=abilityModifier(card.abilityModifiers,"int");
+  return int===null ? 0 : Math.max(1,int);
+}
+
+export const POWER_SURGE="mago-magia-della-guerra-impulso-di-potere";
+export const surgePool=Object.freeze({
+  id:POWER_SURGE+"-usi",name:"Impulso di Potere",owner:{classId:"mago"},
+  capacity:{type:"formula",expression:"max(1, modificatore_intelligenza)"},
+  refresh:[{event:"riposo_lungo",amount:1}],
+  specialRefresh:[{event:"riposo_breve",minClassLevel:6,amount:1,onlyWhenEmpty:true}],
+});
+
+export function powerSurgeLevel(card) {
+  if (card?.classFeaturesConfigured && !card.enabledClassFeatureIds?.includes(POWER_SURGE)) return 0;
+  return card?.characterBuild?.find?.(c=>c.classId==="mago" && c.subclassId==="mago-magia-della-guerra" && c.level>=6)?.level || 0;
+}
+
+export const DEFLECTING_SHROUD="mago-magia-della-guerra-sudario-di-deviazione";
+
+export function shroudTrigger(meta,turnKey) {
+  const effects=meta?.conditions?.instances ?? meta?.conditions;
+  if (!turnKey || !Array.isArray(effects) || meta?.pcAttackState?.riderUses?.some?.(r=>
+    r.turnKey===turnKey && r.riderId===DEFLECTING_SHROUD)) return "";
+  return effects.find(e=>e?.effectId===ARCANE_DEFLECTION && e.active!==false &&
+    e.appliedAt?.turnKey===turnKey)?.parentEffectId || "";
+}
+
+export const ARCANE_DEFLECTION="mago-magia-della-guerra-deviazione-arcana";
 export const ILLUSORY_SELF="mago-scuola-di-illusione-sosia-illusorio";
 export const TRANSPOSITION="mago-scuola-di-evocazione-trasposizione-benevola";
 export const TRANSPOSITION_POOL=TRANSPOSITION+"-usi";
@@ -116,6 +161,10 @@ export const optionalWizardFeatures=[
 ];
 
 export function wizardFeature(feature) {
+  if (feature.id==="mago-magia-della-guerra-magia-durevole") return {...feature,
+    description:"Mentre mantieni la concentrazione su un incantesimo, ottieni +2 alla CA e a tutti i tiri salvezza."};
+  if (feature.id==="mago-magia-della-guerra-ingegno-tattico") return {...feature,
+    description:"Puoi aggiungere il tuo modificatore di Intelligenza all’iniziativa."};
   if (feature.id===MASTER_TRANSMUTER) return {...feature,quickActionEligible:true,
     description:"Con un’azione consumi la tua pietra per ottenere un beneficio. Puoi crearne un’altra solo dopo un riposo lungo.",
     choiceOptions:transmutations,trackingMode:"instant",duration:{rounds:null},
@@ -145,6 +194,26 @@ export function wizardFeature(feature) {
   if (feature.id==="mago-scuola-di-illusione-realta-illusoria") return {...feature,description:"Durante una tua illusione di 1° livello o superiore, con un’azione bonus puoi rendere reale per 1 minuto un oggetto inanimato e non magico dell’illusione. Non può infliggere danni né nuocere direttamente."};
   if (feature.id==="mago-scuola-di-ammaliamento-alterare-ricordi") return {...feature,description:"Quando affascini con un ammaliamento puoi nasconderlo a una delle creature affascinate. Una volta prima della fine, con un’azione puoi farle dimenticare parte di quel periodo se fallisce un TS su Intelligenza contro la tua CD da Mago. Il limite è 1 + modificatore di Carisma ore (minimo 1), entro la durata dell’incantesimo."};
   if (feature.id==="mago-scuola-di-ammaliamento-ammaliamento-condiviso") return {...feature,description:"Quando lanci un ammaliamento di 1° livello o superiore su una sola creatura puoi scegliere un secondo bersaglio."};
+  if (feature.id==="mago-canto-della-lama-arte-della-guerra-e-del-canto") return {...feature,
+    description:"Ottieni competenza nelle armature leggere, in un’arma da mischia a una mano a tua scelta e, se ti manca, in Intrattenere."};
+  if (feature.id==="mago-canto-della-lama-attacco-extra") return {...feature,
+    description:"Con l’azione Attacco nel tuo turno puoi attaccare due volte. Puoi sostituire uno dei due attacchi con un tuo trucchetto."};
+  if (feature.id==="mago-canto-della-lama-canzone-di-difesa") return {...feature,
+    description:"Mentre la Melodia è attiva, quando subisci danni puoi usare la reazione e spendere uno slot per ridurli di 5 per ogni livello dello slot."};
+  if (feature.id===SONG_VICTORY) return {...feature,quickActionEligible:false,
+    description:"Mentre la Melodia è attiva puoi aggiungere il tuo modificatore di Intelligenza (minimo +1) ai danni degli attacchi in mischia con arma."};
+  if (feature.id===BLADESONG) {
+    const detail="Per 1 minuto ottieni +3 m al passo, vantaggio ad Acrobazia e il modificatore di Intelligenza (minimo +1) alla CA e ai TS per mantenere la concentrazione.";
+    return {...feature,trackedResourcePoolIds:[bladePool.id],resourceCosts:[{poolId:bladePool.id,amount:1}],
+      description:detail+" Niente armature medie o pesanti né scudo. Termina se diventi incapacitato o attacchi con un’arma a due mani. Puoi interromperla liberamente.",
+      effectPlan:{...feature.effectPlan,detail}};
+  }
+  if (feature.id===POWER_SURGE) return {...feature,automationLevel:"assistita",trackedResourcePoolIds:[surgePool.id],
+    description:"Ottieni un impulso per ogni incantesimo che interrompi con Controincantesimo o Dissolvi Magie. Una volta per turno puoi spenderne uno per infliggere a un bersaglio danneggiato da un tuo incantesimo da Mago danni da forza aggiuntivi pari a metà del tuo livello da Mago."};
+  if (feature.id===DEFLECTING_SHROUD) return {...feature,automationLevel:"assistita",
+    description:"Quando usi Deviazione Arcana puoi colpire fino a tre creature entro 18 m. Ciascuna subisce danni da forza pari a metà del tuo livello da Mago."};
+  if (feature.id===ARCANE_DEFLECTION) return {...feature,
+    description:"Quando vieni colpito ottieni +2 alla CA contro quel colpo, oppure aggiungi +4 a un tiro salvezza fallito. Fino alla fine del tuo prossimo turno puoi lanciare solo trucchetti."};
   if (feature.id===ILLUSORY_SELF) return {...feature,description:"Quando una creatura tira per colpirti puoi interporre un duplicato illusorio. L’attacco ti manca e il duplicato scompare. Recuperi l’uso con un riposo breve o lungo."};
   if (feature.id===INSTINCTIVE_CHARM) return {...feature,description:"Prima del tiro contro di te, se vedi l’attaccante entro 9 m e c’è un altro bersaglio a portata, puoi deviare l’attacco. Se fallisce il TS attacca la creatura più vicina, esclusi te e lui. A parità sceglie lui. Se supera il TS è immune fino al tuo riposo lungo."};
   if (feature.id===HYPNOTIC_GAZE) return {...feature,quickActionEligible:false,description:"Con un’azione puoi affascinare una creatura fino alla fine del tuo prossimo turno. Se fallisce il TS è incapacitata e ha velocità 0. Puoi mantenerla così con un’azione a ogni turno. Termina se subisce danni, se ti allontani oltre 1,5 m o se non può più né vederti né sentirti. Dopo un successo o alla fine dell’effetto, attendi il riposo lungo per riprovare sulla stessa creatura."};

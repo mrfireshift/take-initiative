@@ -166,3 +166,58 @@ test("MG5c · Invocazione Potente richiede scuola e origine da Mago, minimo uno 
   assert.equal(multi("mago").fixedAmount,4);
   assert.equal(optionFor(caster([{...wizard,level:9}]),cantrips,"fire-bolt",id),undefined);
 });
+
+test("MG8g · Impulso di Potere solo con danni da Mago, fisso sul critico e condiviso con la scheda",()=>{
+  const id="mago-magia-della-guerra-impulso-di-potere";
+  const wizard={classId:"mago",subclassId:"mago-magia-della-guerra",level:11};
+  const sourceItem=caster([wizard],{abilityModifiers:{int:3}});
+  const offer=(source=sourceItem,spell="fire-bolt")=>optionFor(source,cantrips,spell,id);
+  assert.deepEqual([offer().fixedAmount,offer().types],[5,["force"]]);
+  for (const spell of ["eldritch-blast","poison-spray"]) assert.equal(offer(sourceItem,spell),undefined);
+  assert.equal(offer(caster([{...wizard,level:5}])),undefined);
+  const multi=origin=>offer(caster([wizard,{classId:"stregone",level:4}],
+    {spellbook:{spellIds:["fire-bolt"],classBySpell:{"fire-bolt":origin}}}));
+  assert.equal(multi("stregone"),undefined);
+  assert.match(multi("").warning,/Mago/);
+  assert.equal(multi("mago").fixedAmount,5);
+  const rider={id,amount:5,type:"force"};
+  const hit=overrides=>plan({sourceItem,outcome:"critical",riders:[rider],...overrides});
+  assert.equal(hit().change.afterHP,14);
+  assert.throws(()=>hit({riders:[{...rider,amount:10}]}),/Impulso/);
+  assert.throws(()=>hit({riders:[rider,rider]}),/due volte/);
+  assert.throws(()=>hit({outcome:"miss",componentAmounts:{}}));
+  const expectedDefenses={immunities:["fire"]};
+  assert.throws(()=>hit({expectedDefenses,targetItem:goblin({initiativeCard:{damageDefenses:expectedDefenses}})}),/Impulso/);
+  const meta=sourceItem.metadata[META];
+  meta.pcAttackState={version:1,riderUses:[{turnKey:"1:0:lyra",riderId:id}]};
+  assert.equal(offer(),undefined);
+  assert.throws(()=>hit(),/non disponibile/);
+  assert.equal(hit({turnState:{...turnState,current:1}}).change.afterHP,14);
+  meta.classFeatureState={resources:{[id+"-usi"]:{current:0,maximum:3}}};
+  assert.throws(()=>hit({turnState:{...turnState,current:1}}),/non disponibile/);
+});
+
+test("MG8j · un trucchetto in Attacco anche se manca, un altro con Azione Impetuosa",()=>{
+  const wizard={classId:"mago",subclassId:"mago-canto-della-lama",level:6};
+  const sourceItem=caster([wizard,{classId:"guerriero",level:2}]);
+  const strike=(overrides={})=>plan({sourceItem,monkMode:"attack",...overrides});
+  const read=result=>result.options.metadataPatches.find(p=>p.fields[PC_ATTACK_STATE_FIELD]).fields[PC_ATTACK_STATE_FIELD].value;
+  const first=read(strike({outcome:"miss",componentAmounts:{}}));
+  assert.equal(first.monkTurn.attacks,1);
+  assert.equal(first.monkTurn.bladeCantrip,true);
+  sourceItem.metadata[META][PC_ATTACK_STATE_FIELD]=first;
+  assert.throws(()=>strike(),/trucchetto/i);
+  assert.throws(()=>strike({monkMode:"surge"}),/Impetuosa/);
+  const sword={id:"blade",kind:"attack",label:"Spada",range:"melee",components:[{type:"slashing"}]};
+  const second=read(strike({action:sword,spellId:""}));
+  assert.equal(second.monkTurn.attacks,2);
+  sourceItem.metadata[META][PC_ATTACK_STATE_FIELD]={...second,monkTurn:{...second.monkTurn,surge:true,surgeAttacks:0}};
+  const third=read(strike({monkMode:"surge"}));
+  assert.equal(third.monkTurn.surgeAttacks,1);
+  assert.equal(third.monkTurn.attacks,2);
+  sourceItem.metadata[META][PC_ATTACK_STATE_FIELD]=third;
+  assert.throws(()=>strike({monkMode:"surge"}),/trucchetto/i);
+  assert.throws(()=>strike({turnState:{...turnState,current:1}}),/turno/);
+  for(const build of [[{...wizard,level:5}],[{classId:"guerriero",level:11}], [{...wizard,subclassId:"mago-magia-della-guerra"}]])
+    assert.throws(()=>strike({sourceItem:caster(build)}));
+});

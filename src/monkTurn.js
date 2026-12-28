@@ -31,6 +31,7 @@ import { PLANAR, ETHEREAL, PREY, DISTANT, HORIZON, distantMode, distantProgress,
 import { SCOUT, deepAttack, deepFeature, DREAD, GLOOM, STALKER, dreadMode, gloomAttack } from "./rangerGloom.js";
 import { hunterAttack, hunterModes } from "./rangerMultiattack.js";
 import { hunterId, HUNTER, HORDE, hordeAttack, GIANT_KILLER, giantSize } from "./rangerHunter.js";
+import { BLADESONG } from "./wizardOptions.js";
 import { TRANCE, REVELATION, TELEPATHIC_SPEECH, TEMPEST_FLIGHT, UMBRAL_FORM, SHADOW_WALK, SHADOW_HOUND, DRAGON_WINGS, DIVINE_WINGS, UNEARTHLY_RECOVERY } from "./sorcererOptions.js";
 import { GHOST_WALK } from "./phantom.js";
 import { ELEGANT, DETAILS } from "./rogueOptions.js";
@@ -68,6 +69,7 @@ BONUS.set(STARRY,"starry");
 BONUS.set(HIDDEN_PATHS,"hiddenPaths");
 BONUS.set(SUMMER_BALM,"summerBalm");
 BONUS.set("stregone-fonte-di-magia","sorcery");
+BONUS.set(BLADESONG,"bladesong");
 BONUS.set(DRAGON_WINGS,"dragonWings");
 BONUS.set(TRANCE,"trance");
 BONUS.set(REVELATION,"revelation");
@@ -426,6 +428,16 @@ export function monkAttackPlan(item, turnState, attack, mode, outside = false, t
   }
   if (!mode) return state.attacks || state.bonus ? {next:{...state,immediate:false}} : {};
   if (!own) return {reason:"Solo nel turno del personaggio."};
+  if (!outside && attack?.cantrip?.spellId && ["attack","surge"].includes(mode) && has(card,"mago-canto-della-lama-attacco-extra")) {
+    const surge=mode==="surge",counter=surge?"surgeAttacks":"attacks",flag=surge?"impetuousCantrip":"bladeCantrip";
+    if (surge && (!state.surge || !has(card,SURGE))) return {reason:"Usa prima Azione Impetuosa."};
+    if (state[flag]) return {reason:"Hai già sostituito un attacco con un trucchetto."};
+    const limit=monkAttackLimit(card,item),count=(state[counter]||0)+1;
+    if (count>limit || (surge ? state.surgeFeature : state.actionFeature || ["flurry","arc"].includes(state.bonus)))
+      return {reason:surge?"Azione Impetuosa conclusa.":"Azione Attacco conclusa."};
+    return {label:(surge?"Attacco aggiuntivo ":"Attacco ")+count+"/"+limit+" · trucchetto",
+      next:{...state,[counter]:count,[flag]:true,immediate:true}};
+  }
   if (outside || attack?.source || attack?.save || attack?.spell || attack?.cantrip || attack?.mode)
     return {reason:"Un incantesimo, una reazione o un attacco isolato non sono l’azione Attacco."};
   if (distantMode(mode)) {

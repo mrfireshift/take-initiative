@@ -42,6 +42,21 @@ const damageOn = (targetId, extra = {}) => ({ trigger: "damage", attackerId: "or
 const ids = (result) => result.candidates.map((candidate) => `${candidate.reactorId}:${candidate.reactionId}`);
 const run = (event, items, extra = {}) => reactionCandidates(event, { items, state: combat(...items.map((item) => item.id)), ...extra });
 
+test("MG8l · la Canzone compare solo durante la Melodia, con slot disponibili anche del Patto",async()=>{
+  const {songDefenseSlots}=await import("../src/wizardSongDefense.js");
+  const song="mago-canto-della-lama-melodia-della-lama";
+  const card=sheet([{classId:"mago",level:10,subclassId:"mago-canto-della-lama"},{classId:"warlock",level:3}],
+    [song,"mago-canto-della-lama-canzone-di-difesa"],{resources:Object.fromEntries([1,2,3,4,5].map(level=>["spell-slot-"+level,{current:0}]))});
+  const mage=creature("cantore",card);
+  const offered=()=>ids(run(damageOn("cantore"),[orc,mage])).includes("cantore:song-of-defense");
+  assert.equal(offered(),false);
+  Object.assign(mage.metadata[META],pills(pill("Melodia della Lama",{effectId:song})));
+  assert.equal(offered(),true);
+  assert.deepEqual(songDefenseSlots(mage).map(s=>s.poolId),["spell-slot-pact"]);
+  mage.metadata[META].classFeatureState.resources["spell-slot-pact"]={current:0};
+  assert.equal(offered(),false);
+});
+
 test("the catalog: ids, triggers, timings and flows are known; features and spells exist and are reactions", () => {
   const seen = new Set();
   for (const entry of REACTION_TRIGGER_CATALOG) {
