@@ -153,7 +153,7 @@ import "./popoverDrag.js";
 import { perfBootPage } from "./perfProbe.js";
 import { setIconContent } from "./iconGlyph.js";
 import { registerInPageMenu } from "./inPageMenus.js";
-import { attackKindOf, compactTurnPillLabel, hpDeltaBarState, hpRatioState, maneuverVsSides, resourcePipStates, slotGemStates, targetT4Model, turnPillCostKind } from "./pcAttackVisualCore.js";
+import { attackKindOf, compactSpellCostLabel, compactTurnPillLabel, hpDeltaBarState, hpRatioState, maneuverVsSides, parseSpellComponents, resourcePipStates, slotGemStates, spellSlotNextCount, targetT4Model, turnPillCostKind } from "./pcAttackVisualCore.js";
 import { createAttackBadge, createDeltaHpBar, createHoverTipController, createResourcePips, createSlotGems, createTargetHpBar, renderT4Pill, wrapAmountStepper } from "./pcAttackVisualDom.js";
 
 perfBootPage(OBR);
@@ -2225,11 +2225,82 @@ export function bootPcAttack(documentRef=document,overrides={}) {
   // orange, reaction purple); any other activation or casting time keeps the neutral colour.
   const COST_KINDS=Object.freeze({"azione":"action","azione bonus":"bonus","reazione":"reaction"});
   const costKind=label=>COST_KINDS[String(label || "").trim().toLocaleLowerCase("it")] || "";
-  function costTag(label,className="cost-tag") {
-    const tag=node("span",capitalized(String(label || "")),className);
-    const kind=costKind(label);
+  function costTag(label,className="cost-tag",{compact=false}={}) {
+    const raw=String(label || "");
+    const shown=compact?compactSpellCostLabel(raw):capitalized(raw);
+    const tag=node("span",shown,className);
+    const kind=costKind(raw);
     if(kind) tag.dataset.cost=kind;
+    if(compact && shown!==capitalized(raw)) tag.title=capitalized(raw);
     return tag;
+  }
+  // Optimistic pending spell-slot updates when the GM clicks a slot gem in the Magia tab.
+  const spellSlotPending=new Map();
+  let spellSlotWriting=false;
+  const effectiveSlotResources=meta=>{
+    const base=meta?.classFeatureState?.resources || {};
+    if(!spellSlotPending.size) return base;
+    const next={...base};
+    for(const [poolId,value] of spellSlotPending) next[poolId]={...(base[poolId] || {}),current:value};
+    return next;
+  };
+  async function flushSpellSlotWrites(actor,operation) {
+    if(spellSlotWriting) return;
+    spellSlotWriting=true;
+    const updated=[];
+    try {
+      const runtime=overrides.featureRuntime || await import("./classFeatureRuntime.js");
+      for(;;) {
+        const meta=presentation?.item?.metadata?.[META_KEY] || {};
+        const storedRows=spellSlotStatus(meta.initiativeCard?.characterBuild,meta.classFeatureState?.resources);
+        const pending=[...spellSlotPending].find(([poolId,value])=>{
+          const stored=storedRows.find(r=>r.poolId===poolId);
+          return stored && stored.current!==value;
+        });
+        if(!pending){spellSlotPending.clear();break;}
+        const [poolId,value]=pending;
+        await runtime.adjustClassFeatureResource(actor,poolId,{current:value});
+        if(!lifecycle.isCurrent(operation) || actor!==sourceId || invalidated) return;
+        const storedRow=storedRows.find(r=>r.poolId===poolId);
+        if(storedRow) updated.push(storedRow.pact?`Slot Patto ${storedRow.level}°: ${value}/${storedRow.maximum}`:`Slot ${storedRow.level}°: ${value}/${storedRow.maximum}`);
+        const [latest]=await api.scene.items.getItems([actor]);
+        if(!lifecycle.isCurrent(operation) || actor!==sourceId || invalidated) return;
+        if(latest && presentation?.item?.id===actor) presentation={...presentation,item:latest};
+        if(spellSlotPending.get(poolId)===value) spellSlotPending.delete(poolId);
+      }
+      if(updated.length) setStatus(`${updated[updated.length-1]}.`,"ok");
+    } catch(error) {
+      spellSlotPending.clear();
+      if(lifecycle.isCurrent(operation) && actor===sourceId && !invalidated) {
+        setStatus(String(error?.message || error || "Aggiornamento slot non riuscito."),"error");
+      }
+    } finally {
+      spellSlotWriting=false;
+      if(lifecycle.isCurrent(operation) && actor===sourceId && !invalidated) {
+        pickerSignature="";launchSignature="";
+        renderPicker();
+        if(launching()) renderLaunch();
+      }
+    }
+  }
+  async function pickSpellSlotGem(row,index) {
+    if(!row?.poolId || busy || launchBusy || invalidated || !sourceId) return;
+    const actor=sourceId,operation=lifecycle.capture();
+    const currentVal=spellSlotPending.has(row.poolId)?spellSlotPending.get(row.poolId):row.current;
+    const next=spellSlotNextCount(currentVal,index,row.maximum);
+    if(next===currentVal) return;
+    try {
+      if(await api.player.getRole()!=="GM") {
+        setStatus("Solo il GM può modificare gli slot.","warn");
+        return;
+      }
+    } catch {return;}
+    if(!lifecycle.isCurrent(operation) || actor!==sourceId || invalidated) return;
+    spellSlotPending.set(row.poolId,next);
+    pickerSignature="";launchSignature="";
+    renderPicker();
+    if(launching()) renderLaunch();
+    void flushSpellSlotWrites(actor,operation);
   }
   // The entry on screen: the spell card shown, else the attack in the form.
   function currentEntry() {
@@ -2346,7 +2417,8 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     const featureActive=entry=>!!featureState.active?.[entry.featureId]?.length;
     // The slots by level (the spells tab's level headers), and what a row can no longer be used with.
     const sourceMeta=presentation.item?.metadata?.[META_KEY] || {};
-    const slots=current.tab==="spells"?spellSlotStatus(sourceMeta.initiativeCard?.characterBuild,sourceMeta.classFeatureState?.resources).filter(row=>row.maximum>0):[];
+    const liveResources=effectiveSlotResources(sourceMeta);
+    const slots=current.tab==="spells"?spellSlotStatus(sourceMeta.initiativeCard?.characterBuild,liveResources).filter(row=>row.maximum>0):[];
     const exhausted=entry=>{
       if(entry.featureId) {
         const reuse=originReuseOffer(entry.featureId,sourceMeta);
@@ -2356,7 +2428,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       }
       return entry.tab==="spells" && Number.isInteger(entry.level) && entry.level>0 && slots.length>0 && !inProgress(entry)
         && !slots.some(row=>row.level>=entry.level && row.current>0)
-        && !wizardCastBenefit(sourceMeta.initiativeCard,entry.spellId,entry.level,sourceMeta.classFeatureState?.resources);
+        && !wizardCastBenefit(sourceMeta.initiativeCard,entry.spellId,entry.level,liveResources);
     };
     // A row's marks: its cost first (the activation, or the casting time), coloured, then the spell's marks or the uses
     // left (the number, last: on the right; its name in the tooltip), each explained in its tooltip. A favourite spell,
@@ -2365,13 +2437,15 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     const legendaryCost=text=>{const cost=String(text || "").match(/^leggendaria(?: \((\d+)\))?$/u);return cost?(cost[1]?`costo ${cost[1]}`:""):text;};
     const rowCost=entry=>entry.featureId===STORM_FURY && presentation.featureState?.active?.[STORM_AURA]?.[0]?.choiceId==="tundra"
       ?"all’attivazione":(entry.featureId || entry.tab==="features")?legendaryCost(entry.activation):entry.tab==="attacks"?(entry.spellId?castingTimeLabel(entry.spellId):(entry.activation || "azione")):castingTimeLabel(entry.spellId);
-    const rowParts=(entry,{inActiveGroup=false}={})=>(entry.featureId
+    const rowParts=(entry,{inActiveGroup=false,compactSpells=false}={})=>(entry.featureId
       ?[entry.spellSource?{text:entry.spellSource,title:`Fonte: ${entry.spellSource}`,source:true}:null,
         featureActive(entry) && !inActiveGroup?{text:"attiva",title:"Capacità attiva",active:true}:null,
         ...featureUses(entry).map(row=>({text:`${row.current}/${row.maximum}`,title:row.name,uses:true,zero:row.current===0,current:row.current,maximum:row.maximum}))]
       :[favourite(entry)?{text:entry.level===0?"Trucchetto":`${entry.level}°`,title:entry.level===0?"Trucchetto":`Incantesimo di ${entry.level}° livello`}:null,
-        entry.tab!=="attacks" && entry.mode==="attack"?{text:"Console",title:"Si risolve nella console"}:null,entry.concentration?{text:"Conc.",title:"Concentrazione"}:null,
-        entry.ritual?{text:"Rit.",title:"Rituale"}:null,inProgress(entry)?{text:"in corso",title:"Lancio in corso: raggi o dardi ancora da registrare"}:null]).filter(Boolean);
+        entry.tab!=="attacks" && entry.mode==="attack"?{text:"Console",title:"Si risolve nella console"}:null,
+        entry.concentration?{text:compactSpells?"C":"Conc.",title:"Concentrazione",micro:compactSpells?"conc":""}:null,
+        entry.ritual?{text:compactSpells?"R":"Rit.",title:"Rituale",micro:compactSpells?"ritual":""}:null,
+        inProgress(entry)?{text:"in corso",title:"Lancio in corso: raggi o dardi ancora da registrare"}:null]).filter(Boolean);
     const rowTags=entry=>[capitalized(rowCost(entry)),...rowParts(entry).map(part=>part.text),exhausted(entry)?"esaurita":""].filter(Boolean).join(" · ");
     // Split "Parent: Child" labels so the feature's own name stays prominent and its family sits as a subtle subtitle.
     const splitRowLabel=entry=>{
@@ -2382,11 +2456,12 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       return {primary:full.slice(sep+2).trim(),sub:full.slice(0,sep).trim(),full};
     };
     // The cells after the name, in a protected right container so badges never collapse the name.
-    const rowCells=(entry,{wrapRight=false,inActiveGroup=false}={})=>{
+    const rowCells=(entry,{wrapRight=false,inActiveGroup=false,compactSpells=false}={})=>{
       const costBox=node("span","","picker-row-cost"),marks=node("span","","picker-row-marks"),cost=rowCost(entry);
-      if(cost) costBox.append(costTag(cost));
-      rowParts(entry,{inActiveGroup}).forEach((part,index)=>{
-        if(index) marks.append(node("span","·","tag-sep"));
+      if(cost) costBox.append(costTag(cost,"cost-tag",{compact:compactSpells}));
+      const parts=rowParts(entry,{inActiveGroup,compactSpells});
+      parts.forEach((part,index)=>{
+        if(index && !part.micro && !parts[index-1]?.micro) marks.append(node("span","·","tag-sep"));
         if(part.uses && wrapRight) {
           const pipStates=resourcePipStates(part.current,part.maximum);
           if(pipStates) {
@@ -2394,7 +2469,9 @@ export function bootPcAttack(documentRef=document,overrides={}) {
             if(pips){pips.title=part.title || "";marks.append(pips);}
           }
         }
-        const span=node("span",part.text,part.uses?"uses-badge":part.source?"source-tag":part.active?"active-row-tag":"");
+        const cls=part.micro?"spell-micro-badge":part.uses?"uses-badge":part.source?"source-tag":part.active?"active-row-tag":"";
+        const span=node("span",part.text,cls);
+        if(part.micro) span.dataset.badge=part.micro;
         if(part.title) span.title=part.title;
         if(part.zero) span.dataset.zero="true";
         marks.append(span);
@@ -2432,13 +2509,12 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     const GROUP_ORDER=Object.freeze({pinned:-10,active:-4,proactive:-3,reactive:-2,utility:-1,usable:-2,granted:90,other:99});
     const groupRank=group=>Object.hasOwn(GROUP_ORDER,group)?GROUP_ORDER[group]:Number.isInteger(group)?group:50;
     const groups=[...new Set(inTab.map(groupOf))].sort((left,right)=>groupRank(left)-groupRank(right));
-    // A level header carries its slots (shown by the CSS from data-slots): "slot 2/3", the pact's "patto 1/2".
+    // A level header carries its slots (data-slots + interactive socketed gems for regular & Pact slots).
     const levelSlots=group=>{
       const rows=Number.isInteger(group) && group>0?slots.filter(row=>row.level===group):[];
       if(!rows.length) return null;
-      const single=rows.length===1 && !rows[0].pact?rows[0]:null;
-      const gemStates=single?slotGemStates(single.current,single.maximum):null;
-      return {text:rows.map(row=>`${row.pact?"patto":"slot"} ${row.current}/${row.maximum}`).join(" · "),zero:rows.every(row=>row.current===0),gemStates,gemLabel:single?`${single.current}/${single.maximum}`:""};
+      const gemGroups=rows.map(row=>({row,states:slotGemStates(row.current,row.maximum),label:`${row.current}/${row.maximum}`})).filter(item=>item.states);
+      return {text:rows.map(row=>`${row.pact?"patto":"slot"} ${row.current}/${row.maximum}`).join(" · "),zero:rows.every(row=>row.current===0),gemGroups};
     };
     // The features to read (passive, triggered, reference) fold under their header: open when the GM opens it, or when
     // the entry on screen is one of them.
@@ -2446,7 +2522,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     // Another tab starts its search and quick filter afresh.
     if(pickerQueryTab!==current.tab){pickerQueryTab=current.tab;pickerQuery="";pickerFilter="all";if(pickerSearch)pickerSearch.value="";}
     // Rebuilt only when the list changes: a live update never closes the select the GM has open, nor scrolls the list.
-    const signature=JSON.stringify([tabs.map(tab=>tab.id),current.tab,asList,otherShown,splitFeatures,inTab.map(entry=>[entry.key,label(entry),rowTags(entry),entryRange(entry),groupOf(entry)]),
+    const signature=JSON.stringify([tabs.map(tab=>tab.id),current.tab,asList,otherShown,splitFeatures,busy || launchBusy || invalidated,inTab.map(entry=>[entry.key,label(entry),rowTags(entry),entryRange(entry),groupOf(entry)]),
       slots.map(row=>[row.level,row.pact,row.current,row.maximum])]);
     if(signature!==pickerSignature) {
       pickerSignature=signature;
@@ -2471,15 +2547,26 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       })));
       // The spells by level (as in the 🪄 menu), the features by group: one row each, its marks on the right.
       const prevListScroll=pickerList?.scrollTop || 0;
+      const compactSpellList=current.tab==="spells";
       if(pickerList) pickerList.replaceChildren(...(!asList?[]:groups.flatMap(group=>[
         (()=>{
           const header=node("div",groupTitle(group),"picker-level"),count=levelSlots(group);header.dataset.group=String(group);
           if(count){
             header.dataset.slots=count.text;
             if(count.zero)header.dataset.slotsZero="true";
-            if(count.gemStates) {
-              const gems=createSlotGems(count.gemStates,count.gemLabel,documentRef);
-              if(gems){header.dataset.hasGems="true";header.append(gems);}
+            if(count.gemGroups.length) {
+              const host=count.gemGroups.length>1?node("span","","slot-gems-groups"):header;
+              for(const item of count.gemGroups) {
+                const levelLabel=item.row.pact?`Patto ${item.row.level}°`:`${item.row.level}° livello`;
+                const gems=createSlotGems(item.states,item.label,documentRef,{
+                  pact:!!item.row.pact,interactive:true,disabled:busy || launchBusy || invalidated,
+                  poolId:item.row.poolId,levelLabel,hoverTip,
+                  onPick:(idx)=>{void pickSpellSlotGem(item.row,idx);},
+                });
+                if(gems) host.append(gems);
+              }
+              if(host!==header) header.append(host);
+              header.dataset.hasGems="true";
             }
           }
           if(group==="other") {
@@ -2502,7 +2589,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
           const main=node("span","","picker-row-main");
           main.append(node("span",`${entry.pinned && !favourite(entry)?"★ ":""}${parts.primary}`,"picker-row-name"));
           if(parts.sub) main.append(node("span",parts.sub,"picker-row-sub"));
-          row.append(main,...rowCells(entry,{wrapRight:true,inActiveGroup:group==="active"}));
+          row.append(main,...rowCells(entry,{wrapRight:true,inActiveGroup:group==="active",compactSpells:compactSpellList}));
           row.addEventListener("click",()=>chooseEntry((presentation?.picker || []).find(item=>item.key===entry.key)));
           return row;
         })])));
@@ -2608,7 +2695,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     if(pickerList) {
       pickerList.hidden=!asList;
       pickerList.setAttribute("aria-label",current.tab==="features"?"Capacità":"Magia");
-      for(const row of pickerList.querySelectorAll("button")){row.setAttribute("aria-pressed",String(row.dataset.pickerKey===current.key));row.disabled=busy;}
+      for(const row of pickerList.querySelectorAll(".picker-row")){row.setAttribute("aria-pressed",String(row.dataset.pickerKey===current.key));row.disabled=busy;}
       filterPicker();
     }
   }
@@ -2622,7 +2709,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     const filtering=!!query || pickerFilter!=="all";
     const shown=new Set();
     let lines=0;
-    for(const row of pickerList.querySelectorAll("button")) {
+    for(const row of pickerList.querySelectorAll(".picker-row")) {
       const matchesQuery=!query || searchKey(row.dataset.name).includes(query);
       const matchesFilter=pickerFilter==="all"
         || (pickerFilter==="avail" && row.dataset.exhausted!=="true" && row.dataset.group!=="other")
@@ -3199,17 +3286,26 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     const missing=classFeatureMissingText(feature);
     return [text?rulesTextBlock(text,{document:documentRef,className:"spell-rules",paragraphClass:"spell-text"}):node("p",missing?privateTextMissingNote(missing):classFeatureDescriptionsLoaded()?"Testo non disponibile.":"Caricamento del testo…","launch-details")];
   }
-  // The spell's details under an accordion ("Dettagli"): casting time, range, components, duration, then the
-  // text of the spell and its higher levels. One open state for every accordion of the console: open stays open.
-  function spellDetailsNodes(spellId) {
+  // The spell's details under an accordion ("Dettagli"): in the Magia card the quick meta strip already shows casting
+  // time, range, duration and short components, so only material components + rules text appear inside Dettagli.
+  function spellDetailsNodes(spellId,{omitMetaLine=false}={}) {
     if(spellId && !spellbookSpellReferenceLoaded()) {
       // The Italian reference loads once, on the first spell shown.
       void loadSpellbookSpellReference().then(()=>{launchSignature="";if(launching())renderLaunch();else renderSpellDetails();}).catch(()=>{});
     }
     const details=spellId?spellbookSpellDetails(spellId):null;
     const nodes=[];
-    const line=details?[details.castingTime,details.range,details.components,details.duration].filter(Boolean).join(" · "):"";
-    if(line) nodes.push(node("p",line,"launch-details"));
+    if(omitMetaLine) {
+      const {material}=parseSpellComponents(details?.components);
+      if(material) {
+        const box=node("p","","spell-materials");
+        box.append(node("strong","Materiali: "),`${material.replace(/\.$/u,"")}.`);
+        nodes.push(box);
+      }
+    } else {
+      const line=details?[details.castingTime,details.range,details.components,details.duration].filter(Boolean).join(" · "):"";
+      if(line) nodes.push(node("p",line,"launch-details"));
+    }
     if(details?.description) nodes.push(rulesTextBlock(details.description,{document:documentRef,className:"spell-rules",paragraphClass:"spell-text"}));
     if(details?.missingText) nodes.push(node("p",privateTextMissingNote(details.missingText),"launch-details"));
     // The reference's text may already open with the same words (reference-modal.js strips them too).
@@ -3217,9 +3313,20 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     if(spellId && !details) nodes.push(node("p",spellbookSpellReferenceLoaded()?"Testo non disponibile.":"Caricamento del testo…","launch-details"));
     return nodes;
   }
-  function detailsAccordion(children) {
+  function detailsAccordion(children,{expandOnOpen=false,keepExpanded=false}={}) {
     const box=node("details","","spell-details");box.open=detailsOpen;
-    box.addEventListener("toggle",()=>{detailsOpen=!!box.open;});
+    box.addEventListener("toggle",()=>{
+      // Ignore Chromium's async initial toggle on a newly created open <details> or detached elements.
+      if(box.isConnected===false) return;
+      if(!!box.open===!!detailsOpen) return;
+      detailsOpen=!!box.open;
+      if(expandOnOpen) {
+        if(box.open) detailExpanded=true;
+        else if(!keepExpanded) detailExpanded=false;
+        if(form) form.dataset.detailExpanded=String(!!detailExpanded);
+        launchSignature="";renderLaunch();
+      }
+    });
     box.append(node("summary","Dettagli"),...children);
     return box;
   }
@@ -3402,19 +3509,33 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     if(fields.some(f=>f.type==="transformation-form")) return true;
     return fields.filter(f=>f.type!=="refresh").length>=2;
   };
-  const launchHead=(entry,words=[],{showExpand=false,pill=false}={})=>{
+  const launchHead=(entry,words=[],{showExpand=false,pill=false,spellBadges=[],rightCost="",closeDetailsOnCollapse=false}={})=>{
     const head=node("div","","launch-head");
     const full=plainLabel(entry.label);
     const sep=entry?.featureId?full.indexOf(": "):-1;
     const hasFamily=sep>0 && sep<full.length-2;
     if(hasFamily) head.append(node("span",full.slice(0,sep).trim(),"launch-overline"));
     head.append(node("strong",hasFamily?full.slice(sep+2).trim():full,"launch-title"));
-    if(words.length) head.append(node("span",words.join(" · "),pill?"launch-status-pill":"launch-words"));
+    if(spellBadges.length) {
+      for(const badge of spellBadges) {
+        const tag=node("span",badge.text,"launch-tag-pill");
+        if(badge.kind) tag.dataset.kind=badge.kind;
+        if(badge.title) tag.title=badge.title;
+        head.append(tag);
+      }
+    } else if(words.length) head.append(node("span",words.join(" · "),pill?"launch-status-pill":"launch-words"));
     if(showExpand) {
       const btn=node("button",detailExpanded?"← Elenco":"Espandi","launch-expand-btn");btn.type="button";
       btn.title=detailExpanded?"Torna all'elenco completo":"Espandi la scheda a tutta altezza";
-      btn.addEventListener("click",()=>{detailExpanded=!detailExpanded;launchSignature="";renderLaunch();});
+      btn.addEventListener("click",()=>{
+        if(detailExpanded && closeDetailsOnCollapse) detailsOpen=false;
+        detailExpanded=!detailExpanded;launchSignature="";renderLaunch();
+      });
       head.append(btn);
+    } else if(rightCost) {
+      const right=node("span","","launch-cost-right");
+      right.append(costTag(rightCost));
+      head.append(right);
     }
     return head;
   };
@@ -3424,7 +3545,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
   function launchSlotChoices(entry) {
     if(entry?.mode!=="launch" || !entry.level || entry.recharge) return [];
     const meta=presentation?.item?.metadata?.[META_KEY] || {};
-    const choices=spellLaunchSlotChoices({card:meta.initiativeCard,spellId:entry.spellId,characterBuild:meta.initiativeCard?.characterBuild,resources:meta.classFeatureState?.resources || {},spellLevel:entry.level});
+    const choices=spellLaunchSlotChoices({card:meta.initiativeCard,spellId:entry.spellId,characterBuild:meta.initiativeCard?.characterBuild,resources:effectiveSlotResources(meta),spellLevel:entry.level});
     return choices.length>1?choices:[];
   }
   function launchSlotLevel(entry) {
@@ -3435,39 +3556,18 @@ export function bootPcAttack(documentRef=document,overrides={}) {
   function launchSlotRow(entry) {
     const choices=launchSlotChoices(entry);
     const currentLevel=String(launchSlotLevel(entry));
-    const usePills=choices.length>=2 && choices.length<=4;
-    const row=node("div","",usePills?"form-row":"form-row");
-    const select=node("select","",usePills?"target-select visually-hidden-select":"target-select");
+    const currentChoice=choices.find(c=>String(c.level)===currentLevel);
+    const row=node("div","","form-row slot-select-row");
+    const select=node("select","","target-select");
     select.setAttribute("aria-label","Slot del lancio");
     select.replaceChildren(...choices.map(choice=>{const option=node("option",choice.label);option.value=String(choice.level);return option;}));
     select.value=currentLevel;select.disabled=busy || launchBusy || invalidated;
-    const updateSlot=nextLevel=>{
-      launchSlot={key:`${sourceId}:${entry.key}`,level:Number(nextLevel)};
-      select.value=String(nextLevel);
-      if(usePills) {
-        for(const btn of row.querySelectorAll(".slot-pill-btn")) btn.setAttribute("aria-pressed",String(btn.dataset.slotLevel===String(nextLevel)));
-        launchSignature="";renderLaunch();
-      }
-    };
-    select.addEventListener("change",()=>updateSlot(select.value));
-    if(usePills) {
-      const wrap=node("div","","slot-pills-wrap");
-      for(const choice of choices) {
-        const shortLabel=choice.benefit?choice.label:Number.isFinite(choice.current) && Number.isFinite(choice.maximum)
-          ?`${choice.level}° (${choice.current}/${choice.maximum})`:`${choice.level}°`;
-        const btn=node("button",shortLabel,"slot-pill-btn");
-        btn.type="button";btn.dataset.slotLevel=String(choice.level);
-        btn.setAttribute("aria-pressed",String(String(choice.level)===currentLevel));
-        btn.disabled=busy || launchBusy || invalidated;
-        btn.title=choice.label;
-        btn.addEventListener("click",()=>updateSlot(choice.level));
-        wrap.append(btn);
-      }
-      wrap.append(select);
-      row.append(node("span","Slot","form-label"),wrap);
-    } else {
-      row.append(node("span","Slot","form-label"),select);
-    }
+    if(currentChoice && !currentChoice.benefit && currentChoice.current===0) select.dataset.empty="true";
+    select.addEventListener("change",()=>{
+      launchSlot={key:`${sourceId}:${entry.key}`,level:Number(select.value)};
+      launchSignature="";renderLaunch();
+    });
+    row.append(node("span","Slot","form-label"),select);
     return row;
   }
   function renderLaunch() {
@@ -3495,14 +3595,15 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       ...(isFeature?[entry.species?"Tratto di specie":"Capacità di classe"]:[level===0?"Trucchetto":`Incantesimo di ${level}° livello`])].filter(Boolean).join(" · ");
     const others=concentrationNames().filter(name=>name.toLocaleLowerCase("it")!==String(entry?.label || "").toLocaleLowerCase("it"));
     const meta=presentation?.item?.metadata?.[META_KEY] || {};
+    const liveResources=effectiveSlotResources(meta);
     // No slots on the sheet (a monster without a class): the table counts them, there is nothing to warn about.
-    const slotRows=spellSlotStatus(meta.initiativeCard?.characterBuild,meta.classFeatureState?.resources);
+    const slotRows=spellSlotStatus(meta.initiativeCard?.characterBuild,liveResources);
     // A monster's innate spell with a recharge (the Vine Blight's Entangle): no slot, its recharge spent with the cast.
     const rechargeAction=entry?.recharge?(Array.isArray(meta.initiativeCard?.quickActions)?meta.initiativeCard.quickActions:[]).find(action=>action?.id===entry.actionId):null;
-    const recharge=rechargeAction?quickActionRechargeState(rechargeAction,meta.classFeatureState?.resources || {}):null;
+    const recharge=rechargeAction?quickActionRechargeState(rechargeAction,liveResources):null;
     const rechargeLabel=recharge?`Ricarica ${recharge.recharge===6?"6":`${recharge.recharge}–6`}`:"";
     const freeSlot=!!recharge || !level || !slotRows.length || slotRows.some(row=>row.level>=level && row.current>0)
-      || !!wizardCastBenefit(meta.initiativeCard,entry?.spellId,level,meta.classFeatureState?.resources);
+      || !!wizardCastBenefit(meta.initiativeCard,entry?.spellId,level,liveResources);
     if(isFeature) refreshDamageReview(entry,meta);
     const feature=isFeature?featureCard(entry):null;
     const complexForm=isFeature && isComplexLaunchForm(entry,feature?.form);
@@ -3554,34 +3655,58 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       else {
         const chosenLv=launchSlotLevel(entry);
         const slotInfo=chosenLv?launchSlotChoices(entry).find(c=>c.level===chosenLv)
-          :level>0?slotRows.find(r=>r.level===level && r.current>0) || slotRows.find(r=>r.level>=level && r.current>0):null;
+          :level>0?slotRows.find(r=>r.level===level && r.current>0) || slotRows.find(r=>r.level>=level && r.current>0) || slotRows.find(r=>r.level===level):null;
         if(level===0) {
           total.append(node("span","Trucchetto","total-primary"));
           if(cost) total.append(node("span",capitalized(cost),"total-secondary"));
         } else if(slotInfo) {
-          const primary=node("span",slotInfo.benefit?slotInfo.benefit.label:slotInfo.pact?`Slot Patto ${slotInfo.level}°`:`Slot ${slotInfo.level}°`,"total-primary");
-          total.append(primary);
-          const secParts=[slotInfo.benefit?"Senza slot":Number.isFinite(slotInfo.current)?`${slotInfo.current}/${slotInfo.maximum} disponibili`:"",cost?capitalized(cost):""].filter(Boolean);
-          if(secParts.length) total.append(node("span",secParts.join(" · "),"total-secondary"));
+          if(slotInfo.benefit) {
+            total.append(node("span",slotInfo.benefit.label,"total-primary"));
+            total.append(node("span",["Senza slot",cost?capitalized(cost):""].filter(Boolean).join(" · "),"total-secondary"));
+          } else if(Number.isFinite(slotInfo.current) && slotInfo.current>0) {
+            const primary=node("span",slotInfo.pact?`Spende 1 slot Patto ${slotInfo.level}°`:`Spende 1 slot di ${slotInfo.level}°`,"total-primary");
+            total.append(primary);
+            const secParts=[`Resteranno ${slotInfo.current-1}/${slotInfo.maximum}`,cost?capitalized(cost):""].filter(Boolean);
+            total.append(node("span",secParts.join(" · "),"total-secondary"));
+          } else {
+            const primary=node("span",slotInfo.pact?`Slot Patto ${slotInfo.level}° esauriti`:`Slot ${slotInfo.level}° esauriti`,"total-primary");
+            primary.dataset.warn="true";
+            total.append(primary);
+            const hint=detailExpanded?`${slotInfo.current}/${slotInfo.maximum} disponibili`:"clicca un castone per ripristinare";
+            const secParts=[cost?capitalized(cost):"",hint].filter(Boolean);
+            total.append(node("span",secParts.join(" · "),"total-secondary"));
+          }
         } else if(cost) {
           total.append(costTag(cost));
         }
       }
       total.title=isFeature?feature.detailText:details?[details.castingTime,details.range,spellCheckLabel].filter(Boolean).join(" · "):"";
     }
-    const tags=isFeature?feature.tags:entry?.ritual?[["Rituale",""]]:[];
-    // A feature keeps its tags and uses in view, its text in the accordion; a spell's quick metadata sits under its title (TIP-D5).
-    const body=isFeature?featureDetailsNodes(entry):entry?.spellId?spellDetailsNodes(entry.spellId):[];
+    const tags=isFeature?feature.tags:[];
     const durRaw=String(details?.duration || "").trim();
     const durHasConc=/^concentrazione\b/iu.test(durRaw);
     const durShort=durRaw.replace(/^concentrazione,\s*/iu,"").replace(/^fino a\s+/iu,"");
-    const spellMetaParts=!isFeature && details?[details.range,(entry?.concentration || durHasConc)?"Conc.":"",durShort && durShort!=="Istantanea"?durShort:"",spellCheckLabel].filter(Boolean):[];
+    const isSpellConc=!isFeature && (!!entry?.concentration || durHasConc);
+    const spellBadges=!isFeature?[
+      ...(entry?.ritual?[{text:"Rituale",kind:"ritual",title:"Può essere lanciato come rituale"}]:[]),
+      ...(isSpellConc?[{text:"Concentrazione",kind:"conc",title:"Richiede concentrazione"}]:[]),
+    ]:[];
+    const spellCost=!isFeature && details?castingTimeLabel(entry?.spellId):"";
+    const {short:compShort}=parseSpellComponents(details?.components);
+    const body=isFeature?featureDetailsNodes(entry):entry?.spellId?spellDetailsNodes(entry.spellId,{omitMetaLine:true}):[];
+    const spellMetaParts=!isFeature && details?[
+      ...(detailExpanded && spellCost?[{text:capitalized(spellCost),strong:true}]:[]),
+      ...(details.range?[{text:details.range,strong:true}]:[]),
+      ...(durShort && durShort!=="Istantanea"?[{text:durShort,strong:true}]:[]),
+      ...(compShort?[{text:compShort,strong:false}]:[]),
+      ...(spellCheckLabel?[{text:spellCheckLabel,strong:true}]:[]),
+    ]:[];
     // A feature's form follows its state and, for Purifying Touch, the creature selected and its spells.
     const formSignature=isFeature?[feature.form.kind,feature.form.label,feature.form.beastId,feature.form.showAttacks,(feature.form.fields || []).map(field=>[field.id,field.label,field.min,field.max,field.required || field.id==="grantSpell" || field.id==="weaponId"?field.options:field.options?.length]),
       (feature.form.fields || []).some(field=>field.type==="target-spell")?(()=>{const {item,spells}=purifyTarget();return [item?.id,spells.map(spell=>spell.instanceId || spell.name)];})():null]:null;
     const slotChoices=launchSlotChoices(entry);
-    const signature=JSON.stringify([entry?.key,slotChoices.map(choice=>choice.label),notes,isFeature?[tags,feature.detailText,!!feature.target]:null,formSignature,body.length,launchBusy,busy,
-      detailExpanded,complexForm,spellbookSpellReferenceLoaded(),classFeatureDescriptionsLoaded()]);
+    const signature=JSON.stringify([entry?.key,slotChoices.map(choice=>[choice.level,choice.label,choice.current]),launchSlotLevel(entry),notes,isFeature?[tags,feature.detailText,!!feature.target]:null,formSignature,body.length,launchBusy,busy,
+      detailExpanded,detailsOpen,complexForm,spellbookSpellReferenceLoaded(),classFeatureDescriptionsLoaded()]);
     // Who the feature reaches follows the map selection in place: the card (and a field being typed in) is not rebuilt.
     const syncTarget=()=>{
       const line=launchBox.querySelector("[data-feature-target]");
@@ -3594,9 +3719,22 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     if(signature===launchSignature){syncTarget();return;}
     launchSignature=signature;
     const children=[];
-    // The card's title: the entry on screen, with what can be said of it in a compact pill/word.
-    if(entry) children.push(launchHead(entry,tags.map(([text])=>text),{showExpand:inListTab && (detailExpanded || complexForm),pill:isFeature && tags.length>0}));
-    if(spellMetaParts.length) children.push(node("p",spellMetaParts.join(" · "),"launch-meta-strip"));
+    // The card's title: the entry on screen, with semantic pills and casting time (or ← Elenco when expanded).
+    if(entry) children.push(launchHead(entry,tags.map(([text])=>text),{
+      showExpand:inListTab && (detailExpanded || complexForm),
+      pill:isFeature && tags.length>0,
+      spellBadges,
+      rightCost:!isFeature && !detailExpanded?spellCost:"",
+      closeDetailsOnCollapse:!complexForm,
+    }));
+    if(spellMetaParts.length) {
+      const strip=node("p","","launch-meta-strip");
+      spellMetaParts.forEach((part,idx)=>{
+        if(idx) strip.append(node("span","·","launch-meta-sep"));
+        strip.append(node("span",part.text,part.strong?"launch-meta-val":""));
+      });
+      children.push(strip);
+    }
     if(isFeature && feature.target){const line=node("p","","feature-target");line.dataset.featureTarget="1";children.push(line);}
     // The uses left sit in the fixed row when the feature has a button; the reason it is off too.
     if(isFeature && feature.detailText && !canLaunch && !pickerNamesEntry) children.push(node("p",feature.detailText,"launch-details"));
@@ -3621,7 +3759,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       sheet.addEventListener("click",()=>openCharacterSheet());
       children.push(sheet);
     }
-    if(body.length) children.push(detailsAccordion(body));
+    if(body.length) children.push(detailsAccordion(body,{expandOnOpen:inListTab,keepExpanded:complexForm}));
     // Never an empty card.
     if(!children.length) children.push(node("p","Nessun dettaglio da mostrare.","launch-details"));
     launchBox.replaceChildren(...children);
@@ -6043,6 +6181,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     draftsByActor.set(sourceId,featureValues);
     featureValues=draftsByActor.get(next) || new Map();
     damageCheck=null;
+    spellSlotPending.clear();
     sourceId=next;actionId="";requestedSpellId="";launchKey="";launchSignature="";detailExpanded=false;detailExpandedForKey="";
     if(form) form.dataset.detailExpanded="false";
     presentation=null;draft=null;liveSignature="";useReaction=true;reactionSignature="";ownTurnSeen=false;reactionSpentBy="";
@@ -6151,7 +6290,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     if(event.key==="Escape" && moreOpen()){setMoreOpen(false,{focus:true});return;}
     const promptBox=$("pc-attack-reaction-prompt");
     if(event.key==="Escape" && promptBox && !promptBox.hidden){reactionPrompt.dismiss();return;}
-    if(event.key==="Escape" && detailExpanded){detailExpanded=false;launchSignature="";renderLaunch();return;}
+    if(event.key==="Escape" && detailExpanded){detailExpanded=false;detailsOpen=false;launchSignature="";renderLaunch();return;}
     if(event.key==="Escape") return requestClose();
     // Enter in a typed field (an amount, a feature's number) registers the attack, or runs the spell or feature, once
     // its summary is ready: the button it would press is enabled. Not in a field with suggestions (Spell Thief).

@@ -4,14 +4,17 @@ import { ID } from "../src/constants.js";
 import {
   attackKindOf,
   classifyTargetNotes,
+  compactSpellCostLabel,
   compactTurnPillLabel,
   formatNeedBadge,
   hpDeltaBarState,
   hpRatioState,
   maneuverVsSides,
+  parseSpellComponents,
   parseTheoreticalExtraAc,
   resourcePipStates,
   slotGemStates,
+  spellSlotNextCount,
   targetT4Model,
   turnPillCostKind,
 } from "../src/pcAttackVisualCore.js";
@@ -95,4 +98,24 @@ test("slotGemStates, resourcePipStates, classifyTargetNotes and maneuverVsSides 
     targetName: "Bruno",
     targetStat: "Atletica o Acrobazia",
   });
+});
+
+test("spellSlotNextCount, compactSpellCostLabel and parseSpellComponents handle Magia helpers", () => {
+  // 1-click fill/drain matching Character Sheet semantics
+  assert.equal(spellSlotNextCount(2, 2, 4), 3); // empty 3rd socket -> restore to 3
+  assert.equal(spellSlotNextCount(0, 3, 4), 4); // empty 4th socket -> restore all 4
+  assert.equal(spellSlotNextCount(2, 1, 4), 1); // filled 2nd gem -> spend down to 1
+  assert.equal(spellSlotNextCount(2, 0, 4), 0); // filled 1st gem -> spend down to 0
+  // Compact casting time labels
+  assert.equal(compactSpellCostLabel("azione bonus"), "Bonus");
+  assert.equal(compactSpellCostLabel("1 minuto"), "1 min");
+  assert.equal(compactSpellCostLabel("10 minuti"), "10 min");
+  assert.equal(compactSpellCostLabel("azione"), "Azione");
+  assert.equal(compactSpellCostLabel("1 ora"), "1 ora");
+  // Components splitting without duplicating parenthetical material description
+  assert.deepEqual(
+    parseSpellComponents("V, S, M (un campanellino e un pezzo di prezioso filo d'argento)"),
+    { short: "V, S, M", material: "un campanellino e un pezzo di prezioso filo d'argento" },
+  );
+  assert.deepEqual(parseSpellComponents("V, S"), { short: "V, S", material: "" });
 });

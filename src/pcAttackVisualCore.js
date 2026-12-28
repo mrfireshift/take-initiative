@@ -218,6 +218,39 @@ export function slotGemStates(current, maximum) {
   return Array.from({ length: max }, (_, i) => i < cur);
 }
 
+// 1-click slot gem rule (identical to Character Sheet): clicking a filled gem spends from it onward;
+// clicking an empty socket restores up to and including that socket.
+export function spellSlotNextCount(current, index, maximum = Infinity) {
+  const max = Number.isFinite(Number(maximum)) ? Math.max(0, Math.floor(Number(maximum))) : Infinity;
+  const cur = Math.max(0, Math.min(max, Math.floor(Number(current) || 0)));
+  const idx = Math.max(0, Math.floor(Number(index) || 0));
+  const next = idx < cur ? idx : idx + 1;
+  return Math.max(0, Math.min(max, next));
+}
+
+// Compact spell casting-time labels for the Magia picker rows (leaves Azione/Reazione intact).
+export function compactSpellCostLabel(rawCost) {
+  const s = text(rawCost);
+  if (!s) return "";
+  const lower = s.toLocaleLowerCase("it");
+  if (lower === "azione bonus") return "Bonus";
+  const mins = lower.match(/^(\d+)\s+minut[oi]$/u);
+  if (mins) return `${mins[1]} min`;
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
+
+// Split Italian spell components "V, S, M (un campanellino...)" into { short: "V, S, M", material: "un campanellino..." }.
+export function parseSpellComponents(rawComponents) {
+  const s = text(rawComponents);
+  if (!s) return { short: "", material: "" };
+  const open = s.indexOf("(");
+  if (open < 0) return { short: s, material: "" };
+  const close = s.lastIndexOf(")");
+  const short = s.slice(0, open).replace(/[,;\s]+$/u, "").trim();
+  const material = (close > open ? s.slice(open + 1, close) : s.slice(open + 1)).trim();
+  return { short, material };
+}
+
 export function resourcePipStates(current, maximum) {
   const max = Math.max(0, Math.floor(Number(maximum) || 0));
   const cur = Math.max(0, Math.min(max, Math.floor(Number(current) || 0)));

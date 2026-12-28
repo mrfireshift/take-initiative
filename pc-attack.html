@@ -172,12 +172,12 @@
     .damage-reactions-card .lead-remove { flex: 0 0 auto; width: 22px; height: 22px; padding: 0; border: 0; border-radius: var(--obrt-radius-md); background: transparent; color: rgba(233, 213, 255, .72); cursor: pointer; display: inline-grid; place-items: center; }
     .damage-reactions-card .damage-reaction-remove:hover,
     .damage-reactions-card .lead-remove:hover { background: rgba(192, 132, 252, .22); color: #fff; }
-    /* Hybrid detail mode (CA-D7): complex multi-field forms expand full height with a «← Elenco» return button, zero double scroll. */
+    /* Hybrid detail mode (CA-D7 & Magia D2): complex forms and expanded Dettagli expand full height with «← Elenco», zero double scroll. */
     #pc-attack-form[data-detail-expanded="true"] #pc-attack-picker > :not(#pc-attack-picker-tabs) { display: none !important; }
-    #pc-attack-form[data-detail-expanded="true"] #pc-attack-picker { flex: 0 0 auto; min-height: 0; }
+    #pc-attack-form[data-detail-expanded="true"] #pc-attack-picker { flex: 0 0 auto; min-height: 0; overflow: visible; }
     #pc-attack-form[data-detail-expanded="true"] #pc-attack-launch { flex: 1 1 auto; min-height: 0; }
-    .launch-expand-btn { flex: 0 0 auto; margin-left: auto; min-height: 22px; padding: 1px 7px; border: 1px solid var(--line); border-radius: var(--obrt-radius-md); background: transparent; color: var(--info-text); font-size: var(--obrt-type-caption); font-weight: var(--obrt-weight-semibold); cursor: pointer; white-space: nowrap; }
-    .launch-expand-btn:hover { background: var(--obrt-hover); color: #fff; }
+    .launch-expand-btn { flex: 0 0 auto; margin-left: auto; min-height: 22px; padding: 1px 8px; border: 1px solid rgba(var(--obrt-accent-light-rgb), .42); border-radius: 6px; background: rgba(var(--obrt-accent-rgb), .16); color: var(--info-text); font-size: var(--obrt-type-caption); font-weight: var(--obrt-weight-bold); cursor: pointer; white-space: nowrap; transition: background-color var(--obrt-motion-fast, 120ms) ease; }
+    .launch-expand-btn:hover { background: rgba(var(--obrt-accent-rgb), .32); color: #fff; }
     .segmented.mini.quick-actions-bar { width: 100%; display: grid; grid-auto-columns: minmax(0, 1fr); }
     .quick-actions-bar[hidden] { display: none; }
     /* The «Statblock» tab (30/11): while it shows, the form keeps only its tabs and the quick reference. */
@@ -210,33 +210,49 @@
     .target-fact.influence { color: var(--warn-text); font-size: var(--obrt-type-secondary); font-weight: var(--obrt-weight-medium); white-space: normal; }
     .target-fact.need { color: rgb(var(--obrt-accent-pale-rgb)); font-weight: var(--obrt-weight-semibold); white-space: normal; }
     .target-select { width: 100%; min-height: var(--obrt-h-control-md); padding: 0 10px; border: 1px solid var(--line); border-radius: var(--obrt-radius-md); background: var(--surface); }
+    .target-select[data-empty="true"] { border-color: rgba(251, 191, 36, .48); }
     /* The picker: weapon attacks, cantrips and attack spells of the actor, one tab each, then the entry. */
-    .picker { flex: 0 0 auto; display: flex; flex-direction: column; gap: 7px; }
-    /* A long list gives way first, down to its 128 px, never under the card below it: the tabs, the search and that much stay. */
-    .picker:has(> .picker-list:not([hidden]):not([data-short="true"])) { flex: 0 99 auto; min-height: calc(var(--obrt-hit-min) + 1px + 10px + 128px); }
-    .picker:has(> .picker-list:not([hidden]):not([data-short="true"])):has(> .picker-search:not([hidden])) { min-height: calc(var(--obrt-hit-min) * 2 + 1px + 20px + 128px); }
-    /* Only the list gives way: the tabs would otherwise shrink to nothing. */
+    .picker { flex: 0 0 auto; display: flex; flex-direction: column; gap: 6px; }
+    /* List tabs (Magia / Capacità): contain the scrolling list inside .picker so it can never bleed under .launch. */
+    .picker:has(> .picker-list:not([hidden])) { min-height: 0; overflow: hidden; }
+    .picker:has(> .picker-list:not([hidden]):not([data-short="true"])) { flex: 1 1 auto; min-height: 120px; }
+    .picker:has(> .picker-list:not([hidden]):not([data-short="true"])) > .picker-list { flex: 1 1 auto; min-height: 0; }
+    /* Only the list gives way: the tabs, search and filters keep their natural height. */
     .picker > :not(.picker-list) { flex: 0 0 auto; }
-    /* Slot gems (Magia), Concentration pill, 1-click upcast pills, and green resource pips (Capacità). */
-    .picker-level[data-has-gems="true"] { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    /* Interactive BG3-style socketed slot gems (Magia), Concentration pill, ludic C/R micro-badges, and green resource pips (Capacità). */
+    .picker-level[data-has-gems="true"] { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding-block: 2px; }
     .picker-level[data-has-gems="true"]::after { content: none; }
-    .slot-gems { display: inline-flex; align-items: center; gap: 3px; text-transform: none; letter-spacing: 0; }
-    .slot-gem { width: 7px; height: 7px; transform: rotate(45deg); border-radius: 1px; background: #38bdf8; box-shadow: 0 0 5px rgba(56, 189, 248, .55); }
-    .slot-gem.off { background: transparent; border: 1px solid var(--line); box-shadow: none; }
-    .slot-gems-num { margin-left: 4px; font-size: var(--obrt-type-caption); font-weight: var(--obrt-weight-semibold); font-variant-numeric: tabular-nums; color: var(--muted); }
+    .slot-gems-groups { display: inline-flex; align-items: center; gap: 8px; text-transform: none; letter-spacing: 0; }
+    .slot-gems { display: inline-flex; align-items: center; gap: 1px; text-transform: none; letter-spacing: 0; }
+    .slot-gem-btn { width: 17px; height: 18px; display: inline-grid; place-items: center; border-radius: 4px; cursor: pointer; transition: background-color var(--obrt-motion-fast, 120ms) ease; }
+    .slot-gem-btn[data-disabled="true"] { cursor: default; opacity: .55; }
+    .slot-gem-btn:not([data-disabled="true"]):hover,
+    .slot-gem-btn[data-preview="fill"] { background: rgba(var(--obrt-accent-light-rgb), .18); }
+    .slot-gem-btn[data-preview="drain"] { background: rgba(251, 191, 36, .16); }
+    .slot-gem-btn[data-pact="true"]:not([data-disabled="true"]):hover,
+    .slot-gem-btn[data-pact="true"][data-preview="fill"] { background: rgba(192, 132, 252, .20); }
+    .slot-gem-btn:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 0; }
+    .slot-gem { width: 8px; height: 8px; transform: rotate(45deg); border-radius: 1.5px; background: radial-gradient(circle at 30% 30%, #e0f2fe 0%, #38bdf8 50%, #0284c7 100%); border: 1px solid rgba(224, 242, 254, .88); box-shadow: 0 0 6px rgba(56, 189, 248, .60), inset 0 0 2px rgba(255, 255, 255, .45); transition: transform var(--obrt-motion-fast, 120ms) ease, opacity var(--obrt-motion-fast, 120ms) ease, background-color var(--obrt-motion-fast, 120ms) ease, border-color var(--obrt-motion-fast, 120ms) ease; }
+    .slot-gem.off { background: rgba(0, 0, 0, .42); border: 1.5px solid rgba(255, 255, 255, .36); box-shadow: inset 0 1px 2px rgba(0, 0, 0, .65); }
+    .slot-gem[data-pact="true"] { background: radial-gradient(circle at 30% 30%, #f5d0fe 0%, #c084fc 50%, #7e22ce 100%); border-color: rgba(245, 208, 254, .90); box-shadow: 0 0 6px rgba(192, 132, 252, .62); }
+    .slot-gem[data-pact="true"].off { background: rgba(0, 0, 0, .42); border: 1.5px solid rgba(192, 132, 252, .48); box-shadow: inset 0 1px 2px rgba(0, 0, 0, .65); }
+    .slot-gem-btn[data-preview="fill"] > .slot-gem.off { background: rgba(56, 189, 248, .48); border-color: #7dd3fc; box-shadow: 0 0 6px rgba(56, 189, 248, .55); }
+    .slot-gem-btn[data-pact="true"][data-preview="fill"] > .slot-gem.off { background: rgba(192, 132, 252, .48); border-color: #e9d5ff; box-shadow: 0 0 6px rgba(192, 132, 252, .55); }
+    .slot-gem-btn[data-preview="drain"] > .slot-gem { opacity: .42; border-color: #fde68a; box-shadow: none; }
+    .slot-gems-num { margin-left: 4px; min-width: 19px; text-align: right; font-size: var(--obrt-type-caption); font-weight: var(--obrt-weight-bold); font-variant-numeric: tabular-nums; color: var(--muted); }
+    .slot-gems-num[data-pact="true"] { color: #e9d5ff; }
     .picker-level[data-slots-zero="true"] .slot-gems-num { color: var(--warn-text); }
     .conc-pill { display: inline-flex; align-items: center; gap: 5px; padding: 1px 7px 1px 5px; border: 1px solid rgba(251, 191, 36, .38); border-radius: var(--obrt-radius-pill); background: rgba(161, 98, 7, .22); color: #fde68a; font-size: var(--obrt-type-caption); font-weight: var(--obrt-weight-semibold); }
     .conc-hex { display: inline-grid; place-items: center; width: 15px; height: 15px; border-radius: 4px; background: rgba(251, 191, 36, .28); color: #fff; font-size: var(--obrt-type-caption); font-weight: 800; }
     .conc-hex::before { content: "C"; }
-    .slot-pills-wrap { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
-    .slot-pill-btn { min-height: 24px; padding: 2px 9px; border: 1px solid var(--line); border-radius: var(--obrt-radius-pill); background: rgba(255, 255, 255, .04); color: var(--text); font-size: var(--obrt-type-caption); font-weight: var(--obrt-weight-semibold); font-variant-numeric: tabular-nums; cursor: pointer; }
-    .slot-pill-btn:hover:not(:disabled) { background: rgba(255, 255, 255, .09); border-color: rgba(56, 189, 248, .45); }
-    .slot-pill-btn[aria-pressed="true"] { border-color: rgba(56, 189, 248, .65); background: rgba(14, 165, 233, .26); color: #fff; }
-    .slot-pill-btn:disabled { opacity: .45; cursor: default; }
+    /* Compact ludic micro-badges in Magia list rows: C (amber), R (accent-cyan). */
+    .spell-micro-badge { display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 4px; font-size: var(--obrt-type-caption); font-weight: 800; line-height: 1; }
+    .spell-micro-badge[data-badge="conc"] { border: 1px solid rgba(251, 191, 36, .48); background: rgba(161, 98, 7, .28); color: #fde68a; }
+    .spell-micro-badge[data-badge="ritual"] { border: 1px solid rgba(var(--obrt-accent-light-rgb), .38); background: rgba(var(--obrt-accent-rgb), .18); color: var(--info-text); }
     .resource-pips { display: inline-flex; align-items: center; gap: 3px; margin-right: 5px; vertical-align: middle; }
     .resource-pip { width: 7px; height: 7px; border-radius: 50%; background: #4ade80; box-shadow: 0 0 4px rgba(74, 222, 128, .45); }
     .resource-pip.off { background: transparent; border: 1px solid var(--line); box-shadow: none; }
-    .picker-row-marks { display: inline-flex; align-items: center; }
+    .picker-row-marks { display: inline-flex; align-items: center; gap: 4px; }
     .active-row-tag { display: inline-flex; align-items: center; min-height: 17px; padding: 0 5px; border: 1px solid rgba(74, 222, 128, .42); border-radius: var(--obrt-radius-pill); background: rgba(22, 163, 74, .20); color: #86efac; font-size: var(--obrt-type-caption); font-weight: var(--obrt-weight-bold); white-space: nowrap; }
     .feature-target-box { position: relative; overflow: hidden; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 5px 8px 7px; border: 1px solid var(--line); border-radius: var(--obrt-radius-md); background: rgba(255, 255, 255, .03); }
     .feature-target-box[data-warning="true"] { border-color: rgba(251, 191, 36, .42); background: rgba(161, 98, 7, .14); }
@@ -244,17 +260,24 @@
     .component-uses:empty { display: none; }
     /* Cantrips and spells: the slots left and the concentration in progress; a spell the console does not resolve. */
     .caster-state { display: flex; flex-wrap: wrap; gap: 2px 10px; margin: 0; color: var(--muted); font-size: var(--obrt-type-secondary); font-variant-numeric: tabular-nums; }
-    /* A long text (Forma Selvatica's details) scrolls inside its card instead of covering the list above it. Closed, the card
-       keeps its height: Dettagli stays in sight, whatever the list. */
+    /* Opaque launch card with min-height: 0 so scrolling stays self-contained and never bleeds over the list above. */
     .launch:not(:has(> .spell-details[open])) { flex-shrink: 0; }
-    .launch { gap: var(--obrt-space-md); overflow-y: auto; align-content: start; padding: var(--obrt-space-lg) var(--obrt-space-xl); border: 1px solid var(--line); border-radius: var(--obrt-radius-md); background: var(--surface-soft); }
-    /* Its title: the entry chosen, with optional family overline (TIP-D6) and status/target pill. */
-    .launch-head { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; }
+    .launch { min-height: 0; gap: 7px; overflow-y: auto; align-content: start; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--obrt-radius-md); background: var(--surface); }
+    /* Its title: the entry chosen, with optional family overline (TIP-D6), semantic pills, and casting cost or ← Elenco on the right. */
+    .launch-head { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 6px; }
     .launch-overline { flex: 1 1 100%; color: rgb(var(--obrt-accent-pale-rgb)); font-size: var(--obrt-type-caption); font-weight: var(--obrt-weight-bold); letter-spacing: var(--obrt-tracking-wide); text-transform: uppercase; line-height: 1.2; }
     .launch-title { font-size: var(--obrt-type-card-title); font-weight: var(--obrt-weight-bold); letter-spacing: var(--obrt-tracking-tight); }
     .launch-words { color: var(--muted); font-size: var(--obrt-type-secondary); }
     .launch-status-pill { display: inline-flex; align-items: center; min-height: 18px; padding: 0 6px; border: 1px solid rgba(var(--obrt-accent-light-rgb), .38); border-radius: var(--obrt-radius-pill); background: rgba(var(--obrt-accent-rgb), .20); color: #fff; font-size: var(--obrt-type-caption); font-weight: var(--obrt-weight-semibold); white-space: nowrap; }
-    .launch-meta-strip { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; margin: -4px 0 0; color: var(--muted); font-size: var(--obrt-type-secondary); font-variant-numeric: tabular-nums; line-height: 1.3; }
+    .launch-tag-pill { display: inline-flex; align-items: center; min-height: 18px; padding: 0 6px; border: 1px solid rgba(var(--obrt-accent-light-rgb), .38); border-radius: var(--obrt-radius-pill); background: rgba(var(--obrt-accent-rgb), .18); color: var(--info-text); font-size: var(--obrt-type-caption); font-weight: var(--obrt-weight-semibold); white-space: nowrap; }
+    .launch-tag-pill[data-kind="conc"] { border-color: rgba(251, 191, 36, .42); background: rgba(161, 98, 7, .22); color: var(--warn-text); }
+    .launch-cost-right { margin-left: auto; font-size: var(--obrt-type-secondary); font-weight: var(--obrt-weight-semibold); color: var(--muted); white-space: nowrap; }
+    .launch-meta-strip { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 5px; margin: -3px 0 0; color: var(--muted); font-size: var(--obrt-type-secondary); font-variant-numeric: tabular-nums; line-height: 1.3; }
+    .launch-meta-val { color: rgba(255, 255, 255, .86); }
+    .launch-meta-sep { color: var(--dim); }
+    .spell-materials { margin: 0; padding: 4px 7px; border: 1px solid var(--line); border-radius: 5px; background: rgba(255, 255, 255, .03); color: var(--muted); font-size: var(--obrt-type-caption); line-height: 1.35; text-wrap: pretty; }
+    .spell-materials strong { color: rgba(255, 255, 255, .88); font-weight: var(--obrt-weight-semibold); }
+    .slot-select-row { grid-template-columns: 44px minmax(0, 1fr); }
     /* A feature's form (the character sheet's inputs): a label over its select or number. */
     .feature-field { display: grid; min-width: 0; grid-template-columns: minmax(0, 1fr); gap: 3px; }
     .feature-field .inline-select { min-width: 0; max-width: 100%; text-overflow: ellipsis; }
@@ -277,7 +300,8 @@
     .follow-bar .follow-ready { min-width: 0; min-height: var(--obrt-h-control-md); overflow: hidden; padding: 4px 12px; text-overflow: ellipsis; white-space: nowrap; }
     .launch-details { margin: 0; color: var(--muted); font-size: var(--obrt-type-secondary); line-height: 1.35; text-wrap: pretty; }
     .launch-note { overflow-wrap: anywhere; margin: 0; font-size: var(--obrt-type-secondary); line-height: 1.35; text-wrap: pretty; }
-    .launch-note.warning { color: var(--warn-text); }
+    .launch-note.warning { display: flex; align-items: center; gap: 6px; padding: 5px 8px; border: 1px solid rgba(251, 191, 36, .42); border-radius: 6px; background: rgba(161, 98, 7, .16); color: var(--warn-text); }
+    .launch-note.warning::before { content: "!"; flex: 0 0 auto; width: 14px; height: 14px; display: inline-grid; place-items: center; border-radius: 50%; border: 1px solid rgba(251, 191, 36, .62); background: rgba(251, 191, 36, .22); color: var(--warn-text); font-size: var(--obrt-type-caption); font-weight: 800; line-height: 1; }
     .launch .apply { justify-self: end; }
     /* The damage card (TIP-D2 Damage-First): primary damage first, then extras, then class modifiers & turn counter, then notes & details. */
     .cantrip-row { display: contents; }

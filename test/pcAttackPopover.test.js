@@ -1293,8 +1293,8 @@ test("a spell the console does not resolve shows its card instead of the form; t
   assert.deepEqual(list.querySelectorAll(".picker-level").map((header) => header.textContent), ["Trucchetti", "1° livello", "2° livello"], "non-attack cantrips and spells by level");
   assert.deepEqual(list.querySelectorAll(".picker-level").filter((header) => header.dataset.slots).map((header) => header.dataset.slots), ["slot 1/4", "slot 2/2"], "the slots by level");
   const rows = list.querySelectorAll("button");
-  assert.deepEqual(rows.map((row) => textOf(row).trim()), ["Luce Azione", "Benedizione Azione Conc.", "Scudo della fede Azione bonus Conc.", "Arma spirituale Azione bonus"],
-    "the casting time at a glance");
+  assert.deepEqual(rows.map((row) => textOf(row).trim()), ["Luce Azione", "Benedizione Azione C", "Scudo della fede Bonus C", "Arma spirituale Bonus"],
+    "the casting time and compact C/R micro-badges at a glance");
   await rows[1].click(); await tick();
   assert.match(textOf(f.$("pc-attack-picker-list").querySelector('[aria-pressed="true"]')), /Benedizione/);
   assert.match(textOf(f.$("pc-attack-launch")), /Concentrazione/);
@@ -1303,7 +1303,6 @@ test("a spell the console does not resolve shows its card instead of the form; t
   assert.equal(f.$("pc-attack-apply").hidden, true, "Registra gives way to it");
   const accordion = f.$("pc-attack-launch").querySelector("details");
   assert.equal(accordion.querySelector("summary").textContent, "Dettagli");
-  assert.match(textOf(accordion), /Concentrazione/, "the tags sit in the accordion");
   assert.ok(accordion.querySelectorAll(".spell-text").length > 0, "with the text of the spell");
   accordion.open = true; await accordion.emit("toggle");
   assert.equal(textOf(f.$("pc-attack-caster")).trim(), "Concentrazione: Benedizione", "only the concentration in progress");
@@ -3514,5 +3513,50 @@ test("F1 · cambiare l’unica arma vincolata aggiorna Richiama",async()=>{
   f.items[0].metadata[META].initiativeCard.quickActions=[{...sword,id:"altra",label:"Pugnale",bondedWeapon:true}];
   await f.itemsChanged();await tick();
   assert.equal(selected(),"altra");
+  f.controller.destroy();
+});
+
+test("Magia · dropdown Slot visibile, castoni cliccabili 1-clic e Focus automatico su Dettagli", async () => {
+  const adjusted = [];
+  const runtime = {
+    async adjustClassFeatureResource(actorId, poolId, patch) {
+      adjusted.push({ actorId, poolId, current: patch.current });
+      const meta = f.items[0].metadata[META];
+      meta.classFeatureState = meta.classFeatureState || { resources: {} };
+      meta.classFeatureState.resources = {
+        ...(meta.classFeatureState.resources || {}),
+        [poolId]: { ...(meta.classFeatureState.resources?.[poolId] || {}), current: patch.current },
+      };
+    },
+  };
+  const f = fixture({ card: clericCard, attacker: clericMeta, featureRuntime: runtime });
+  await f.controller.ready; await tick();
+  await pickerTabs(f)[1].click(); await tick();
+  await f.$("pc-attack-picker-list").querySelectorAll(".picker-row")[1].click(); await tick();
+  // 1. Slot dropdown is visible (no pills, no visually-hidden-select)
+  const slotSelect = f.$("pc-attack-launch").querySelector("select");
+  assert.ok(slotSelect, "Slot dropdown is rendered");
+  assert.equal(slotSelect.className, "target-select");
+  assert.equal(f.$("pc-attack-launch").querySelectorAll(".slot-pill-btn").length, 0);
+  // 2. Clickable slot gems on 1° livello (1/4 -> click 3rd empty socket -> 3/4, then click 1st filled gem -> 0/4)
+  const gems1 = f.$("pc-attack-picker-list").querySelectorAll(".slot-gem-btn").filter((el) => el.dataset.slotPool === "spell-slot-1");
+  assert.equal(gems1.length, 4);
+  assert.equal(gems1[0].dataset.available, "1");
+  assert.equal(gems1[2].dataset.available, "0");
+  await gems1[2].click(); await tick(); await tick();
+  assert.deepEqual(adjusted[0], { actorId: "aria", poolId: "spell-slot-1", current: 3 });
+  const gemsAfterRestore = f.$("pc-attack-picker-list").querySelectorAll(".slot-gem-btn").filter((el) => el.dataset.slotPool === "spell-slot-1");
+  assert.equal(gemsAfterRestore.filter((el) => el.dataset.available === "1").length, 3);
+  await gemsAfterRestore[0].click(); await tick(); await tick();
+  assert.deepEqual(adjusted[1], { actorId: "aria", poolId: "spell-slot-1", current: 0 });
+  // 3. Opening Dettagli auto-expands full-height focus with ← Elenco; clicking ← Elenco collapses back cleanly
+  const accordion = f.$("pc-attack-launch").querySelector("details");
+  accordion.open = true; await accordion.emit("toggle"); await tick();
+  assert.equal(f.$("pc-attack-form").dataset.detailExpanded, "true");
+  const backBtn = f.$("pc-attack-launch").querySelector(".launch-expand-btn");
+  assert.ok(backBtn && backBtn.textContent === "← Elenco");
+  await backBtn.click(); await tick();
+  assert.equal(f.$("pc-attack-form").dataset.detailExpanded, "false");
+  assert.equal(f.$("pc-attack-launch").querySelector("details").open, false);
   f.controller.destroy();
 });

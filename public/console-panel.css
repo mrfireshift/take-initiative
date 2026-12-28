@@ -210,6 +210,7 @@ body:not([data-minimized="true"]) #pc-attack-title {
 .total { flex: 1 1 0; min-width: 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; font-size: var(--obrt-type-secondary); }
 .total[data-kind="warning"] { color: var(--warn-text); }
 .total-primary { display: block; color: var(--text); font-size: var(--obrt-type-body); font-weight: var(--obrt-weight-semibold); line-height: 1.25; }
+.total-primary[data-warn="true"] { color: var(--warn-text); }
 .total-secondary { display: block; color: var(--muted); font-size: var(--obrt-type-caption); line-height: 1.25; }
 .apply.primary:not(:disabled) { background: var(--obrt-btn-primary-bg); }
 .apply.primary:hover:not(:disabled) { background: var(--obrt-btn-primary-bg-hover); }

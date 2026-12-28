@@ -298,19 +298,100 @@ export function createDeltaHpBar(deltaState, doc = globalThis.document) {
   return track;
 }
 
-export function createSlotGems(states, label, doc = globalThis.document) {
+export function createSlotGems(states, label, doc = globalThis.document, options = {}) {
   if (!Array.isArray(states) || !states.length) return null;
+  const { pact = false, interactive = false, disabled = false, poolId = "", levelLabel = "", onPick = null, hoverTip = null } = options || {};
   const wrap = doc.createElement("span");
   wrap.className = "slot-gems";
-  wrap.setAttribute?.("aria-hidden", "true");
-  for (const on of states) {
-    const gem = doc.createElement("i");
-    gem.className = on ? "slot-gem" : "slot-gem off";
-    wrap.append(gem);
+  if (pact) wrap.dataset.pact = "true";
+  if (interactive) {
+    wrap.dataset.interactive = "true";
+    wrap.setAttribute?.("role", "group");
+    wrap.setAttribute?.("aria-label", levelLabel ? `Slot ${levelLabel}: ${label || ""}`.trim() : "Slot incantesimo");
+  } else {
+    wrap.setAttribute?.("aria-hidden", "true");
+  }
+
+  const current = states.filter(Boolean).length;
+  const maximum = states.length;
+  const buttons = [];
+
+  const clearPreview = () => {
+    for (const btn of buttons) {
+      if (btn.dataset) delete btn.dataset.preview;
+    }
+  };
+  const applyPreview = (hoveredIndex) => {
+    clearPreview();
+    if (disabled) return;
+    const isFilled = hoveredIndex < current;
+    for (let j = 0; j < buttons.length; j += 1) {
+      if (isFilled && j >= hoveredIndex && j < current) {
+        buttons[j].dataset.preview = "drain";
+      } else if (!isFilled && j >= current && j <= hoveredIndex) {
+        buttons[j].dataset.preview = "fill";
+      }
+    }
+  };
+
+  for (let i = 0; i < states.length; i += 1) {
+    const on = states[i];
+    if (interactive) {
+      const btn = doc.createElement("span");
+      btn.className = "slot-gem-btn";
+      btn.setAttribute?.("role", "button");
+      btn.setAttribute?.("tabindex", disabled ? "-1" : "0");
+      btn.dataset.available = on ? "1" : "0";
+      btn.dataset.slotIndex = String(i);
+      if (poolId) btn.dataset.slotPool = poolId;
+      if (pact) btn.dataset.pact = "true";
+      if (disabled) btn.dataset.disabled = "true";
+      const next = on ? i : i + 1;
+      const actionLine = on ? `Spendi a ${next}/${maximum}` : `Ripristina a ${next}/${maximum}`;
+      const subLine = on ? "Clicca per spendere" : "Clicca per ripristinare";
+      btn.setAttribute?.("aria-label", `${levelLabel ? `${levelLabel} · ` : ""}${actionLine}`);
+      const gem = doc.createElement("i");
+      gem.className = on ? "slot-gem" : "slot-gem off";
+      if (pact) gem.dataset.pact = "true";
+      btn.append(gem);
+      const trigger = (event) => {
+        event?.stopPropagation?.();
+        if (disabled || typeof onPick !== "function") return;
+        hoverTip?.hide?.();
+        onPick(i, next);
+      };
+      btn.addEventListener?.("click", trigger);
+      btn.addEventListener?.("keydown", (event) => {
+        if (event?.key === "Enter" || event?.key === " ") {
+          event.preventDefault?.();
+          trigger(event);
+        }
+      });
+      btn.addEventListener?.("mouseenter", () => applyPreview(i));
+      btn.addEventListener?.("mouseleave", clearPreview);
+      btn.addEventListener?.("focus", () => applyPreview(i));
+      btn.addEventListener?.("blur", clearPreview);
+      if (hoverTip && !disabled) {
+        hoverTip.bind(btn, [
+          { text: levelLabel ? `${levelLabel} · ${actionLine}` : actionLine, bold: true },
+          { text: subLine, tone: "muted" },
+        ], on ? "warn" : "");
+      } else {
+        btn.title = `${actionLine} (${subLine.toLowerCase()})`;
+      }
+      buttons.push(btn);
+      wrap.append(btn);
+    } else {
+      const gem = doc.createElement("i");
+      gem.className = on ? "slot-gem" : "slot-gem off";
+      if (pact) gem.dataset.pact = "true";
+      wrap.append(gem);
+    }
   }
   if (label) {
     const num = doc.createElement("span");
     num.className = "slot-gems-num";
+    if (pact) num.dataset.pact = "true";
     num.textContent = label;
     wrap.append(num);
   }
