@@ -79,7 +79,8 @@ import { oathCapstone, fifthSlot } from "./paladinCapstone.js";
 import { VIGILANT, WATCHERS_WILL, willSelection } from "./paladinWatchers.js";
 import { GLORIOUS } from "./paladinGlory.js";
 import { GRAVE_SENTINEL, WARDING_FLARE, TEMPEST_WRATH } from "./clericOptions.js";
-import { isReactionClassFeature } from "./reactionTrackerCore.js";
+import { scribeLabel, scribeAction, MANIFEST_MIND, mindPool } from "./wizardScribe.js";
+import { isOffTurn, isReactionClassFeature } from "./reactionTrackerCore.js";
 import { transformationTemplateOf } from "./transformationFormsCore.js";
 import { PC_TURN_ACTION_VIAS, pcNoOpportunitySpec, pcTurnActionViaKinds, pcTurnActionViaNote } from "./pcAttackTurnActionViaCore.js";
 import { PC_HELP_MODES, PC_HELP_MODE_LABELS, pcTurnActionLabel } from "./pcAttackTurnActionCore.js";
@@ -397,6 +398,19 @@ export function pcAttackFeatureForm(feature, state = {}, options = {}) {
       note:feature.description,disabledReason:reason,
       request:(_,sourceId,targetIds)=>targetIds.length ? {fn:"activateClassFeature",params:{sourceId,featureId:feature.id,targetIds}} :
         {error:"Seleziona le creature entro 9 m."}};
+  }
+  if (scribeLabel(feature?.id)) {
+    const item=options.item,turn=options.turnState,meta=item?.metadata?.[ID+"/meta"] || options.meta;
+    const action=scribeAction(feature.id,meta?.classFeatureState,options.card || meta?.initiativeCard || {},{
+      bonusBlocked:!!item && !!monkBonusPlan(item,turn,MANIFEST_MIND)?.reason,offTurn:isOffTurn(turn,item?.id),
+      reactionBlocked:options.reaction?.used || options.reaction?.blocked,incapacitated:!!item && astralState(item).blocked});
+    if (!action) return {kind:"reference",fields:[],label:""};
+    const {choices,label,mode}=action;
+    const fields=choices.length && choices[0].poolId!==mindPool.id
+      ? [{id:"mindPayment",type:"select",label:"Slot",options:choices.map(o=>({value:o.poolId,label:o.label}))}] : [];
+    return {kind:"choice",label,fields,note:feature.description,
+      request:(values,sourceId)=>({fn:"activateClassFeature",params:{sourceId,featureId:feature.id,mode,
+        ...(choices.length?{mindPayment:values.mindPayment || choices[0].poolId}:{})}})};
   }
   if (feature?.id===POWER_SURGE) {
     const expectedTurn=currentInitiativeTurnKey(options.turnState);

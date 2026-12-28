@@ -77,6 +77,7 @@ import { calculateQuickHPChange, QUICK_HP_MODES, quickHPTempHpPatchField } from 
 import { getInitiativeCard, initiativeCardBaseExhaustion } from "./initiativeCards.js";
 import { PRIMAL_BEAST } from "./rangerCompanionLink.js";
 import { thrallLevel, thrallMark } from "./wizardThralls.js";
+import { manifestUse, liveMind } from "./wizardScribe.js";
 import { BLADESONG, bladeEquipmentBlocked, stoneBlocker, transmutations, TRANSMUTER_STONE, THRALLS, harvestSpent, DURABLE_SUMMONS, POWER_SURGE, surgePool, shroudTrigger, ARCANE_DEFLECTION, ILLUSORY_SELF, PORTENT, THIRD_EYE, TRANSPOSITION } from "./wizardOptions.js";
 import { PUSH_SWARM, STEP_SWARM, TIDE, DISPERSE } from "./rangerSwarm.js";
 import { TWIST, rangerSpellDC } from "./rangerHunterDefense.js";
@@ -4228,6 +4229,7 @@ export async function inspectUndead(sourceId,targetIds) {
 }
 
 export async function activateClassFeature({
+  mindPayment = "",
   askArmor,
   askPresence,
   askReplacement,
@@ -4335,6 +4337,13 @@ export async function activateClassFeature({
     };
   }
   let { sourceItem, profile } = await loadEnabledClassFeatureSource(sourceId, feature);
+  const manifest=feature.id===wizard.mind && mode==="manifest";
+  const projectMind=feature.id===wizard.mind && !manifest;
+  if (manifest) feature=manifestUse(feature,profile,getClassFeatureState(sourceItem),mindPayment);
+  if ((projectMind || feature.id===wizard.text) && !liveMind(getClassFeatureState(sourceItem)))
+    throw new Error("Serve una Mente Manifesta attiva.");
+  if (feature.id===wizard.mind && astralState(sourceItem).blocked)
+    throw new Error("Non puoi agire mentre sei incapacitato.");
   if (feature.id===WILD_COMPANION) {
     const meta=sourceItem.metadata[META_KEY];
     const reason=rageCastingBlock(meta) || spellCastingLimit(meta,"find-familiar");
@@ -4830,6 +4839,8 @@ export async function activateClassFeature({
   }
   const turnState = await currentTurnState();
   const round = turnState.round;
+  if (projectMind && turnState.turnKey && initiativeTurnCreatureId(turnState.state)!==sourceId)
+    throw new Error("Puoi lanciare dalla Mente solo nel tuo turno.");
   if (hypnotic && priorGaze && turnState.turnKey && priorGaze.startedTurnKey===turnState.turnKey)
     throw new Error("Puoi mantenere lo Sguardo dal prossimo turno.");
   if ((feature.id===PORTENT || hypnotic || commanding || consuming) && expectedTurn!==undefined && turnState.turnKey!==expectedTurn)
@@ -5039,7 +5050,8 @@ export async function activateClassFeature({
   }
   const before = usedDie || priorPresence || priorGaze || backlash || (restoreCompanionKey && feature.id===RANGER_COMPANION && renewInstanceId) ? planClassFeatureDeactivation(getClassFeatureState(sourceItem),renewInstanceId).state
     : renewalState(sourceItem.metadata?.[META_KEY]?.[CLASS_FEATURE_STATE_FIELD],feature.id,renewInstanceId);
-  const palm = consuming ? replaceUniqueEffect(before,TRANSMUTER_STONE)
+  const palm = feature.id===wizard.text ? replaceUniqueEffect(before,wizard.mind)
+    : consuming ? replaceUniqueEffect(before,TRANSMUTER_STONE)
     : feature.id===ANIMATE_ITEM ? replaceAnimatedItem(before)
     : [TELEPATHIC_SPEECH,TRICKSTER,PEACE_BOND,VIGILANT_BLESSING,SPREAD,STARRY,FIRE_SPIRIT,wizard.command,TRANSMUTER_STONE].includes(feature.id) ? replaceUniqueEffect(before,feature.id)
     : feature.id===PREY ? endRestFeatures(before,[PREY]) : studying && !studyFailed ? replaceStudy(before)
@@ -5212,6 +5224,11 @@ export async function activateClassFeature({
   }
   const reaction = classFeatureReactionSpend(backlash ? getClassFeatureDefinition(UNSTABLE) : feature,
     currentById.get(sourceItem.id) || sourceItem, turnState.state, spendReaction);
+  if (feature.id===wizard.text) {
+    const {creatureCanReact}=await import("./reactionCandidatesCore.js");
+    if (!spendReaction || reaction.alreadyUsed || !creatureCanReact(currentById.get(sourceId)))
+      throw new Error("Comunione con il Testo richiede una reazione disponibile.");
+  }
   if (feature.id===ARCANE_DEFLECTION) {
     const {creatureCanReact}=await import("./reactionCandidatesCore.js");
     if (expectedTurn!==undefined && turnState.turnKey!==expectedTurn) throw new Error("Turno cambiato. Ricontrolla la reazione.");
@@ -5450,7 +5467,7 @@ export async function activateClassFeature({
     const blocked=unsettlingBlocker(sourceItem,turnState.state);
     if (blocked) throw new Error(blocked);
   }
-  const monk = feature.id===EAGLE_SPIRIT ? null : monkBonusPlan(sourceItem, turnState.state, moonBonus ? WILD_SHAPE+"-bonus" : feature.id);
+  const monk = projectMind || feature.id===EAGLE_SPIRIT ? null : monkBonusPlan(sourceItem, turnState.state, moonBonus ? WILD_SHAPE+"-bonus" : feature.id);
   if (monk?.reason) throw new Error(monk.reason);
   if (feature.id===BLADESONG && bladeEquipmentBlocked(profile)) throw new Error("Non puoi attivare la Melodia con armatura pesante o scudo.");
   if ([BLADESONG,TRANCE,REVELATION,UMBRAL_FORM,DIVINE_WINGS,DRAGON_WINGS].includes(feature.id) && astralState(sourceItem).blocked)
@@ -5782,7 +5799,7 @@ export async function activateClassFeature({
       ...(endsCamouflage?{camouflageAction:{actor:sourceItem.id,pill:endsCamouflage.id}}:{}),
       ...(command?{sceneMetadataPreconditions:command.checks}:{}),
       ...(lastStand?{sceneMetadataPreconditions:lastStand.sceneMetadataPreconditions}:{}),
-      ...(((usedDie || feature.id===INFEST || rerollPlan?.next) && turnState.turnKey) || backlash || stone || reckless || presence || (captureShadow && turnState.turnKey) || actionPatch || ([TWIST,PORTENT].includes(feature.id) && turnState.turnKey) || ([FORM,HUNT].includes(feature.id) && turnState.turnKey) || (feature.id===PROTECTORS && turnState.turnKey) || (feature.id===WOLF_TRIP && monk) || (autoActivateParentFeatureId && turnState.turnKey) || ([TRANCE,REVELATION,TELEPATHIC_SPEECH,UNEARTHLY_RECOVERY,UMBRAL_FORM,DIVINE_WINGS,DRAGON_WINGS,SPREAD,SPIRIT_TOTEM,SUMMER_BALM,HARNESS,CLERIC_HARNESS,UNSETTLING,UNBREAKABLE,BARDIC_INSPIRATION_FEATURE_ID,"barbaro-ira",ZEALOUS,AIM,STUDY,ELEGANT,GHOST_WALK,PLANAR,ETHEREAL,PREY,TIDE].includes(feature.id) && monk) ? {sceneMetadataPreconditions:["round","current"].map(field=>({key:STATE_KEY,field,value:turnState.state[field]}))}:{}),
+      ...(((usedDie || feature.id===wizard.mind || feature.id===INFEST || rerollPlan?.next) && turnState.turnKey) || backlash || stone || reckless || presence || (captureShadow && turnState.turnKey) || actionPatch || ([TWIST,PORTENT].includes(feature.id) && turnState.turnKey) || ([FORM,HUNT].includes(feature.id) && turnState.turnKey) || (feature.id===PROTECTORS && turnState.turnKey) || (feature.id===WOLF_TRIP && monk) || (autoActivateParentFeatureId && turnState.turnKey) || ([TRANCE,REVELATION,TELEPATHIC_SPEECH,UNEARTHLY_RECOVERY,UMBRAL_FORM,DIVINE_WINGS,DRAGON_WINGS,SPREAD,SPIRIT_TOTEM,SUMMER_BALM,HARNESS,CLERIC_HARNESS,UNSETTLING,UNBREAKABLE,BARDIC_INSPIRATION_FEATURE_ID,"barbaro-ira",ZEALOUS,AIM,STUDY,ELEGANT,GHOST_WALK,PLANAR,ETHEREAL,PREY,TIDE].includes(feature.id) && monk) ? {sceneMetadataPreconditions:["round","current"].map(field=>({key:STATE_KEY,field,value:turnState.state[field]}))}:{}),
       ...(feature.id===SPELL_THIEF && deniedCast?.metamagic ? {sceneMetadataPreconditions:deniedCast.metamagic.checks} : {}),
       targetIds: arrival ? [...new Set([...itemIds,...arrival.ids])] : itemIds,
       metadataPatches,
@@ -5953,9 +5970,9 @@ export async function deactivateClassFeature(sourceId, instanceId, { automatic =
   let bonus = null, turn;
   if (voluntary) {
     const id=removedEntries.find(i=>i.instanceId===instanceId)?.featureId;
-    if (!wildForm(id) && !["barbaro-ira",GHOST_WALK,ETHEREAL,WHISPER_MANTLE,CORONA,SPREAD,UMBRAL_FORM,DIVINE_WINGS,DRAGON_WINGS].includes(id)) throw new Error("Capacità non attiva.");
+    if (!wildForm(id) && !["barbaro-ira",GHOST_WALK,ETHEREAL,WHISPER_MANTLE,CORONA,SPREAD,UMBRAL_FORM,DIVINE_WINGS,DRAGON_WINGS,wizard.mind].includes(id)) throw new Error("Capacità non attiva.");
     turn = (await currentTurnState()).state;
-    if ([SPREAD,UMBRAL_FORM,DIVINE_WINGS,DRAGON_WINGS].includes(id) && astralState(sourceItem).blocked) throw new Error("Non puoi agire mentre sei incapacitato.");
+    if ([SPREAD,UMBRAL_FORM,DIVINE_WINGS,DRAGON_WINGS,wizard.mind].includes(id) && astralState(sourceItem).blocked) throw new Error("Non puoi agire mentre sei incapacitato.");
     if (wildForm(id)) {
       if (astralState(sourceItem).blocked) throw new Error("Non puoi agire mentre sei incapacitato.");
       bonus=monkBonusPlan(sourceItem,turn,WILD_SHAPE+"-end");

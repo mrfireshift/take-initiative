@@ -40,6 +40,8 @@ import { maximum as maximumSpellDamage } from "./wildMagicCast.js";
 import { transpositionRecharge } from "./wizardConjuration.js";
 import { overchannelOffer, resolveOverchannel } from "./wizardOverchannel.js";
 import { powerSurgeOffer } from "./wizardWarMagic.js";
+import { wizardBookAttackOptions } from "./wizardBookDamage.js";
+import { planSpellSlotSpend } from "./spellSlotSpendCore.js";
 import { empoweredEvocation, wizardOrigin } from "./wizardSpells.js";
 import { AFFINITY, ancestryTypes, draconicElement } from "./sorcererOptions.js";
 import { ENHANCED_BOND, enhancedBondParent, STAR_ARROW, wildfireSource, fungalZombie, hasNatureWard, natureWardBlocks } from "./druidOptions.js";
@@ -686,9 +688,32 @@ export function pcAttackCantripDiceFor(attack, card = {}, targetItem = null) {
 }
 
 // Lotto L4: the damage type picked in the console for a spell with several (Chromatic Orb, Chaos Bolt's d8).
-export function pcAttackWithSpellType(attack, damageType = "") {
+export function pcAttackWithSpellType(attack, damageType = "", sourceItem, spellCast, turnState) {
+  if (attack?.spell && spellCast) {
+    const book=attackBookChoice(attack.spell.spellId,sourceItem,spellCast,turnState);
+    if (book) return {...attack,spell:{...attack.spell,types:undefined},components:[{...attack.components[0],type:book.type}]};
+  }
   if (!attack?.spell?.types?.includes(damageType)) return attack;
   return { ...attack, components: [{ ...attack.components[0], type: damageType }] };
+}
+
+// The first ray must really spend a slot. Later rays reuse that decision even when it was the last slot.
+export function pcAttackBookOptions(item,id,slotLevel,pact=false) {
+  const meta=item?.metadata?.[META_KEY],card=meta?.initiativeCard;
+  const spell=getPcAttackSpell(id);
+  if (!spell || !card?.characterBuild?.some(c=>c.subclassId==="mago-ordine-degli-scribi")) return [];
+  const {spend}=planSpellSlotSpend({card,spellId:id,characterBuild:card.characterBuild,
+    resources:meta.classFeatureState?.resources,spellLevel:spell.level,slotLevel,source:pact?"pact":""});
+  return spend?.level===slotLevel ? wizardBookAttackOptions(card,id,slotLevel) : [];
+}
+
+function attackBookChoice(spellId,sourceItem,spellCast,turnState) {
+  const open=pcAttackOpenSpellCast({sourceItem,spellId,turnState});
+  if (open && open.castId===spellCast?.castId) return open.bookDamage;
+  if (!spellCast?.bookChoice || pcAttackReadiedRelease({sourceItem,spellId,turnState})) return null;
+  const offer=pcAttackBookOptions(sourceItem,spellId,spellCast.slotLevel,spellCast.pact)
+    .find(o=>o.value===spellCast.bookChoice);
+  return offer && {value:offer.value,type:offer.transmutedType.bookTo};
 }
 
 const CONCENTRATION_FIELD = `${ID}/concentration`;
@@ -763,7 +788,10 @@ export function pcAttackSpellCastPlan({ attack, sourceItem, targetItem = null, s
   if (!spell) return null;
   const sourceMeta = sourceItem?.metadata?.[META_KEY] || {};
   const blocked = (reason) => ({ ok: false, reason, spell });
-  if (spell.types && !spell.types.includes(spellCast?.damageType)) return blocked("Scegli il tipo di danno.");
+  const book=attackBookChoice(spell.spellId,sourceItem,spellCast,turnState);
+  if (spellCast?.bookChoice && spellCast.bookChoice!==book?.value)
+    return blocked("Libro risvegliato non disponibile. Controlla il lancio e lo slot.");
+  if (!book && spell.types && !spell.types.includes(spellCast?.damageType)) return blocked("Scegli il tipo di danno.");
   if (spell.delivery === "auto" && targetItem && shieldedFrom(targetItem, spell.spellId))
     return blocked(`Il bersaglio è protetto da Scudo: ${spell.name} non lo colpisce.`);
   if (spell.fromActiveSpell) {
@@ -826,7 +854,7 @@ export function pcAttackSpellCastPlan({ attack, sourceItem, targetItem = null, s
   // DM1: the cast stays after its last dart or ray, marked complete, until another attack or another turn.
   const complete = !(index < total || leapPending || teleportPending);
   const next = { castId, spellId: spell.spellId, slotLevel, index, total, targetIds: [...targetIds, ...(targetItem ? [targetItem.id] : [])], turnKey,
-    ...(maximized ? {overchannel:true} : {}), leapPending, ...(pact ? { pact: true } : {}), ...(teleportPending ? { teleportPending: true } : {}), ...(complete ? { complete: true } : {}) };
+    ...(book ? {bookDamage:book} : {}), ...(maximized ? {overchannel:true} : {}), leapPending, ...(pact ? { pact: true } : {}), ...(teleportPending ? { teleportPending: true } : {}), ...(complete ? { complete: true } : {}) };
   return { ok: true, spell, slotLevel, dice: pcAttackSpellDice(spell, slotLevel), firstOfCast: !continuing, index, total,
     ...(maximized ? {maximum} : {}), ...(continuing && live.leapPending ? { leap: true } : {}), ...(pact ? { pact: true } : {}), leapPending, next,
     ...(release ? { readiedRelease: { instanceId: release.instanceId } } : {}) };
@@ -1117,7 +1145,7 @@ function riderBlocker(rider, { attack, sourceItem, targetItem, turn, uses, round
 export function pcAttackRiderOptions({ spellCast = null, favoredFoe = null, action, items = [], monkMode = "", distance = null, spellId = "", attackMode = "", monkAbility = "", sourceItem, targetItem = null, turnState = null } = {}) {
   const attack = pcAttackResolvedAction(action, spellId, attackMode);
   if (!attack || !sourceItem) return [];
-  const options=riderOptionsFor(monkStrike(pcAttackWithSpellType(attack,spellCast?.damageType),sourceItem.metadata?.[META_KEY]?.initiativeCard || {},monkAbility), { sourceItem, targetItem, turnState, monkMode, favoredFoe, spellCast });
+  const options=riderOptionsFor(monkStrike(pcAttackWithSpellType(attack,spellCast?.damageType,sourceItem,spellCast,turnState),sourceItem.metadata?.[META_KEY]?.initiativeCard || {},monkAbility), { sourceItem, targetItem, turnState, monkMode, favoredFoe, spellCast });
   const sneak=options.find(o=>o.id===SNEAK && o.available);
   if (sneak) {
     const creatures=Array.isArray(items)?items.filter(isBossActionCreature):[];
@@ -1898,7 +1926,7 @@ export function pcAttackPreview({
   if (outcome==="critical" && fungalCriticalGuard(targetItem))
     return {ready:false,blocker:FUNGAL_HIT,defenses:[],profileDefenses:{},total:0,hp:null};
   // A leveled spell (lotto L4): the type picked, and the cast this registration opens or continues.
-  const baseAttack = companionStrike(withPactMagic(pcAttackWithSpellType(resolved, spellCast?.damageType), sourceItem, turnState?.round),sourceItem);
+  const baseAttack = companionStrike(withPactMagic(pcAttackWithSpellType(resolved, spellCast?.damageType,sourceItem,spellCast,turnState), sourceItem, turnState?.round),sourceItem);
   if (animalMulti(sourceItem?.metadata?.[META_KEY],baseAttack)) return {ready:false,blocker:"Il compagno UA perde Multiattacco.",defenses:[],profileDefenses:{},total:0,hp:null};
   const grabBlock=bindingStrikeBlocked(baseAttack,sourceItem,targetItem,linkItems);
   if (grabBlock) return {ready:false,blocker:grabBlock,defenses:[],profileDefenses:{},total:0,hp:null};
@@ -2203,7 +2231,7 @@ export function buildPcAttackMutation({
   const resolved = pcAttackResolvedAction(action, spellId, attackMode);
   if (!resolved) throw new Error(attackMode ? "Freccia non disponibile per questo attacco."
     : pcAttackAction(action).source?.kind === "spell" ? "Incantesimo non disponibile per questa azione." : "Trucchetto non disponibile per questa azione.");
-  const baseAttack = companionStrike(withPactMagic(pcAttackWithSpellType(resolved, spellCast?.damageType), sourceItem, turnState?.round),sourceItem);
+  const baseAttack = companionStrike(withPactMagic(pcAttackWithSpellType(resolved, spellCast?.damageType,sourceItem,spellCast,turnState), sourceItem, turnState?.round),sourceItem);
   const grabBlock=bindingStrikeBlocked(baseAttack,sourceItem,targetItem,linkItems);
   if (animalMulti(sourceItem.metadata?.[META_KEY],baseAttack)) throw new Error("Il compagno UA perde Multiattacco.");
   if (grabBlock) throw new Error(grabBlock);

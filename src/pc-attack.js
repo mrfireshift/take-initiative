@@ -64,7 +64,7 @@ import { DODGE_SAVE_NOTE, dodgeSaveAdvantage, SHIELD_MASTER_SAVE_NOTE, shieldMas
 import { PC_ATTACK_OUTCOME_LABELS, MAX_PC_ATTACK_EXTRAS, pcAttackPreview, pcAttackRiderOptions, pcAttackSelectionHint, pcAttackActivationOptions,
   pcAttackCantripDiceFor, pcAttackCantripIds, pcAttackResolvedAction, pcAttackOutcomesFor, pcAttackSaveLabel, pcAttackDamageFactor,
   pcAttackCantripPillLabels, pcAttackWeaponCantripOptions, pcAttackActionWeaponCantripIds, pcAttackQuiveringPalm,
-  pcAttackModeOptions, pcAttackAreaPreview, pcAttackAreaRowDamage, pcAttackActionPanelCantripIds, pcAttackSpellIds, pcAttackOverchannel, pcAttackWithSpellType, pcAttackOpenSpellCast, pcAttackReadiedRelease,
+  pcAttackModeOptions, pcAttackAreaPreview, pcAttackAreaRowDamage, pcAttackActionPanelCantripIds, pcAttackSpellIds, pcAttackOverchannel, pcAttackBookOptions, pcAttackWithSpellType, pcAttackOpenSpellCast, pcAttackReadiedRelease,
   pcAttackMonsterAreaNote, pcAttackMonsterTags, pcAttackSpellBonusTags, pcAttackWeaponBonusTags, pcAttackMagicToggleable, pcAttackMagicHint, pcAttackPactHint, pcAttackPactWeapon, shepherdWeapon, pcAttackMagicArrow, pcAttackKiWeapon, fireSnakeStrike, pcAttackDefenseText,
   pcAttackRollBonus, pcAttackSaveDC } from "./pcAttackCore.js";
 import { STRIKE } from "./psiWarrior.js";
@@ -200,7 +200,7 @@ export function defaultCantripId(action,sourceItem,pickerEntries=[]) {
 }
 // Protect unsaved decisions when leaving the attack. Changing its target keeps the draft.
 // A bare outcome click with empty amounts/extras is lightweight and does not block switching or closing (CA-D6).
-const draftLocked=draft=>!!draft.spell?.overchannel || !!draft.duelist || !!draft.redirected || Object.values(draft.amounts).some(value=>value!=="")
+const draftLocked=draft=>!!draft.spell?.bookChoice || !!draft.spell?.overchannel || !!draft.duelist || !!draft.redirected || Object.values(draft.amounts).some(value=>value!=="")
   || Object.values(draft.riders).some(rider=>rider.on && !rider.auto) || Object.values(draft.activations || {}).some(activation=>activation.on) || draft.extras.length>0
   || (draft.damageReactions || []).length>0
   // An area attack's saves (Immune is the console's own, not the GM's).
@@ -664,10 +664,11 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     const spell=currentDraft.spell;
     return {castId:spell.castId,...(Number.isInteger(spell.slotLevel)?{slotLevel:spell.slotLevel}:{}),...(spell.pact?{pact:true}:{}),
       ...(spell.overchannel?{overchannel:spell.overchannel}:{}),
+      ...(spell.bookChoice?{bookChoice:spell.bookChoice}:{}),
       ...(spell.damageType?{damageType:spell.damageType}:{}),...(spell.doubles?{doubles:true}:{})};
   }
   const typedAttack=()=>{
-    const attack=pcAttackWithSpellType(resolved(),draft?.spell?.damageType);
+    const attack=pcAttackWithSpellType(resolved(),draft?.spell?.damageType,presentation?.item,chosenSpellCast(),presentation?.turnState);
     if (!attack?.components || !draft?.riders?.[PLANAR] || !riderOptions().some(r=>r.id===PLANAR && r.mandatory)) return attack;
     return {...attack,components:planarComponents(attack.components,[{id:PLANAR}])};
   };
@@ -1238,8 +1239,32 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       slot.addEventListener("change",()=>{
         const choice=choices.find(entry=>(entry.pact?"pact":String(entry.level))===slot.value);
         delete draft.spell.overchannel;
-        draft.spell.slotLevel=choice?.level ?? Number(slot.value);draft.spell.pact=!!choice?.pact;renderSpell();updateDamageMeta();renderState();});
+        if(draft.spell.bookChoice) {
+          delete draft.spell.bookChoice;
+          draft.ignored=[];draft.reapplied=[];
+        }
+        draft.spell.slotLevel=choice?.level ?? Number(slot.value);draft.spell.pact=!!choice?.pact;renderSpell();renderDamage();updateDamageMeta();renderState();});
       controls.push(slot);
+      const optionsBook=!open && !release ? pcAttackBookOptions(presentation.item,draft.spellId,draft.spell.slotLevel,draft.spell.pact) : [];
+      if(!optionsBook.some(o=>o.value===draft.spell.bookChoice)) delete draft.spell.bookChoice;
+      if(optionsBook.length) {
+        const select=node("select","","inline-select");
+        select.setAttribute("aria-label","Libro risvegliato");
+        select.disabled=busy;
+        const normal=node("option","Danno originale");normal.value="";
+        select.replaceChildren(normal,...optionsBook.map(o=>{
+          const option=node("option","Libro · "+damageTypeLabel(o.transmutedType.bookTo));
+          option.value=o.value;option.title=o.label;return option;
+        }));
+        select.value=draft.spell.bookChoice || "";
+        select.title=optionsBook.find(o=>o.value===select.value)?.label || "Libro risvegliato";
+        select.addEventListener("change",()=>{
+          draft.spell.bookChoice=select.value;
+          draft.ignored=[];draft.reapplied=[];
+          renderSpell();renderDamage();updateRiders();updateActivations();renderState();
+        });
+        controls.push(select);
+      }
       const offer=!open && !release && pcAttackOverchannel(presentation.item,draft.spellId,draft.spell.slotLevel);
       if(!offer) delete draft.spell.overchannel;
       else {
@@ -1257,11 +1282,11 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       }
       if(open) {
         const fresh=node("button","Nuovo lancio","mini-button");fresh.type="button";fresh.disabled=busy;
-        fresh.addEventListener("click",()=>{draft.spell={castId:newCastId(),slotLevel:null,pact:false,damageType:"",doubles:false,fresh:true};renderSpell();updateDamageMeta();renderState();});
+        fresh.addEventListener("click",()=>{draft.spell={castId:newCastId(),slotLevel:null,pact:false,damageType:"",doubles:false,fresh:true};renderSpell();renderDamage();updateDamageMeta();renderState();});
         controls.push(fresh);
       }
     }
-    if(spell?.types) {
+    if(spell?.types && !draft.spell.bookChoice && !open?.bookDamage) {
       const type=typeSelect(spell.types,draft.spell.damageType,{placeholder:"— Tipo di danno —",className:"inline-select"});type.setAttribute("aria-label","Tipo di danno");
       type.disabled=busy;
       type.addEventListener("change",()=>{draft.spell.damageType=type.value;renderDamage();renderState();});
@@ -1290,7 +1315,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       // A readied spell's release (lot T6d): no slot, the hold ends with this attack; its rays go on as a cast's.
       :release?`Rilascio dell'incantesimo preparato: ${special?"costo già risolto":"slot di "+slotLevel+"° già speso alla preparazione"}; questo attacco chiude la presa.${spell.count?` ${spell.count.noun || (spell.spellId==="magic-missile"?"Dardi":"Raggi")}: ${spell.count.base+spell.count.perSlot*Math.max(0,(slotLevel || spell.level)-spell.level)}.`:""}`
       :spell?.count?`${spell.count.noun || (spell.spellId==="magic-missile"?"Dardi":"Raggi")}: ${spell.count.base+spell.count.perSlot*Math.max(0,(slotLevel || spell.level)-spell.level)} ${special?"a questo livello.":"con questo slot; il primo spende lo slot."}`:"";
-    const notes=[...(progress?[progress.trim()]:[]),...(open?.overchannel && !open.complete?["Saturazione Magica."]:[]),...(spell?.ruleNote?[spell.ruleNote]:[]),
+    const notes=[...(open?.bookDamage?["Libro · "+damageTypeLabel(open.bookDamage.type)+"."]:[]),...(progress?[progress.trim()]:[]),...(open?.overchannel && !open.complete?["Saturazione Magica."]:[]),...(spell?.ruleNote?[spell.ruleNote]:[]),
       ...(pills.length?[`Al colpo: etichetta ${pills.map(label=>`«${label}»`).join(", ")}.`]:[]),
       ...(spell?.casterHealRatio?["Il caster recupera metà dei danni necrotici inflitti"+(lifeDomain(presentation.item?.metadata?.[META_KEY]?.initiativeCard)?.disciple?" più il bonus di Discepolo della Vita.":".")]:[])];
     cantripNote.textContent=notes.join(" ");cantripNote.hidden=!notes.length;

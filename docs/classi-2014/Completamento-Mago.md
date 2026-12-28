@@ -587,6 +587,24 @@ Il [lancio di un incantesimo](https://www.dndbeyond.com/sources/dnd/basic-rules-
 
 [Prove di risoluzione e turno](../../test/pcAttackCantrips.test.js) e [controlli della console](../../test/pcAttackPopover.test.js). Superate 1.413 prove mirate, una saltata. Entrambe le build riuscite. Nel VTT 18 verifiche prima e 18 dopo, comprese riapertura, scelta di un altro bersaglio, Annulla e Dardo di Fuoco del Guerriero Stregone.
 
+## MG9a · Ordine degli Scribi
+
+Per l’[Ordine degli Scribi](https://dnd5e.wikidot.com/wizard:order-of-scribes) il libro distingue l’uso giornaliero del rituale rapido dai rituali ordinari. Il giocatore registra l’abbreviazione quando la sceglie. La prima manifestazione della Mente è gratuita, quelle successive richiedono uno slot disponibile. Il limite dei lanci dalla Mente dipende dal bonus di competenza e usa una riserva distinta. Comunione con il Testo richiede la Mente attiva e la reazione. Il sacrificio congeda la Mente.
+
+Il tavolo indica l’origine effettiva del lancio, verifica la pergamena dello Scrivano, annulla il danno di Comunione e sceglie le formule da sospendere. Il Calamo resta descrittivo. [Prove delle risorse e dei riposi](../../test/wizardScribe.test.js).
+
+## MG9b · Libro risvegliato nel pannello Incantesimi
+
+Per un lancio da Mago con slot, il pannello propone i tipi di danno riconosciuti in altre formule del libro di livello pari allo slot impiegato. La formula che offre il nuovo tipo può essere impreparata. Le difese si applicano al tipo scelto per ciascun bersaglio. [Prove sul libro e sul livello dello slot](../../test/wizardBookDamage.test.js).
+
+## MG9c · Libro risvegliato in Attacchi
+
+Per i raggi e i dardi il primo tiro fissa il nuovo tipo di danno per l’intero lancio. La scelta resta valida dopo la spesa dell’ultimo slot. Annullare il secondo raggio conserva il primo e lo slot speso. Annullare il primo restituisce lo slot. Globo Cromatico mantiene i tipi nativi e il libro offre solo quelli aggiuntivi. [Prove sui lanci in Attacchi](../../test/wizardBookAttacks.test.js).
+
+Il riconoscimento delle formule donatrici dipende dai tipi codificati. Nel pannello Incantesimi la scelta è disponibile per 27 formule immediate a danno singolo. Restano al tavolo le zone persistenti, le combinazioni di tipi, i rilasci preparati, Tocco del Vampiro e il percorso speciale di Dardo Incantato nel pannello Incantesimi.
+
+Superate 792 prove mirate, una saltata. Dopo il ritocco delle etichette ripetute 192 prove, tutte superate. Entrambe le build riuscite. Nel VTT 28 controlli sulla scheda e sulle risorse della tradizione, 15 sul pannello con Palla di Fuoco e 18 sulla console con Raggio Rovente. Provati bersagli con resistenze opposte, spesa dell’ultimo slot e Annulla.
+
 ## Piano
 
 | Lotto | Consegna e criterio di verifica |
@@ -599,8 +617,8 @@ Il [lancio di un incantesimo](https://www.dndbeyond.com/sources/dnd/basic-rules-
 | MG5 | Invocazione ed Evocazione. MG5a copre Plasmare Incantesimi sui TS iniziali nel pannello. MG5b allinea Trucchetto Potente in Attacchi e Incantesimi. MG5c limita Invocazione Potente a un tiro per lancio. MG5d estende la protezione alle aree di Attacchi. MG5e introduce Saturazione Magica nei tiri ordinari di Incantesimi. MG5f estende Saturazione Magica agli attacchi con incantesimi. MG5g copre Dardo Incantato nel pannello. MG5h filtra i tiri da danno con Evocazione Focalizzata. MG5i assegna i PF temporanei di Evocazioni Perduranti. MG5j ricarica Trasposizione Benevola. MG5k integra salto e scambio sulla mappa. MG5l conserva Saturazione Magica per gli attacchi preparati. MG5m sposta bersagli ed esiti dell’azione preparata al rilascio. MG5n conserva Saturazione Magica nella preparazione del pannello Incantesimi. MG5o verifica le azioni successive con tiri ripetuti. MG5p collega Tocco del Vampiro alla concentrazione attiva. MG5q collega le zone alla scelta del lancio. Rivedere i limiti delle risoluzioni speciali in MG10. |
 | MG6 | Ammaliamento e Illusione. MG6a verifica incapacità e bersagli dello Sguardo. MG6b verifica mantenimento e riposo lungo. MG6c integra Fascino Istintivo. MG6d integra Sosia Illusorio. MG6e integra Ammaliamento Condiviso. MG6f integra Illusione Minore Migliorata e verifica i riferimenti delle due scuole. |
 | MG7 | Negromanzia e Trasmutazione. MG7a integra Raccolto Macabro. MG7b protegge i PF massimi con Impervio alla Non Morte. MG7c aggiunge Animare Morti al libro. MG7d integra il bersaglio aggiuntivo. MG7e collega i servitori. MG7f integra Comandare Non Morti. MG7g integra tutti gli otto benefici della Pietra. MG7h aggiunge Metamorfosi al libro. MG7i integra il lancio personale. MG7j completa Maestro Trasmutatore. Passare a MG8. |
-| MG8 | Magia della Guerra e Canto della Lama. MG8a integra Magia Durevole e verifica Ingegno Tattico. MG8b collega Deviazione Arcana al vincolo di lancio. MG8c integra Sudario di Deviazione. MG8d integra la riserva di Impulso di Potere e i riposi. MG8e integra il recupero con Controincantesimo e Dissolvi Magie. MG8f integra la spesa sul bersaglio selezionato. MG8g integra l’impulso sul colpo. MG8h integra Melodia della Lama. MG8i integra Canzone di Vittoria. MG8j integra Attacco Extra e i trucchetti singoli. MG8k integra i trucchetti ad area. MG8l integra trucchetti con arma e Canzone di Difesa. Proseguire con l’Ordine degli Scribi. |
-| MG9 | Ordine degli Scribi. Provare collegamenti con il libro, origine del lancio e risorse indipendenti. |
+| MG8 | Magia della Guerra e Canto della Lama. MG8a integra Magia Durevole e verifica Ingegno Tattico. MG8b collega Deviazione Arcana al vincolo di lancio. MG8c integra Sudario di Deviazione. MG8d integra la riserva di Impulso di Potere e i riposi. MG8e integra il recupero con Controincantesimo e Dissolvi Magie. MG8f integra la spesa sul bersaglio selezionato. MG8g integra l’impulso sul colpo. MG8h integra Melodia della Lama. MG8i integra Canzone di Vittoria. MG8j integra Attacco Extra e i trucchetti singoli. MG8k integra i trucchetti ad area. MG8l integra trucchetti con arma e Canzone di Difesa. Verificata anche la distinzione tra attacchi e raggi. |
+| MG9 | Ordine degli Scribi. MG9a distingue le risorse. MG9b collega il libro al pannello Incantesimi. MG9c estende la scelta ad Attacchi. |
 | MG10 | Rivalutare tutte le capacità e le due opzioni. Ripetere i controlli su tre fonti, multiclassi, altre classi e versioni Owlbear e VTT. Riportare i dubbi nel registro comune. |
 
 ### Come ripetere la verifica iniziale

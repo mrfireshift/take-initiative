@@ -90,6 +90,13 @@ export function renderWorkflowContextBar(documentRef, model, callbacks = {}) {
     grid.append(createField(documentRef,{id:input.id,label:"1 minuto senza concentrazione",control:input,
       hint:"Rinforzi Fatati · nessun componente materiale anche usando uno slot."}));
   }
+  if (context.bookDamage) {
+    const {value,options,disabled}=context.bookDamage;
+    const input=createSelect(documentRef,{id:"spell-book-damage",value,disabled,
+      options:[{value:"",label:"Danno originale"},...options]});
+    input.addEventListener("change",()=>callbacks.onBookDamage?.(input.value));
+    grid.append(createField(documentRef,{id:input.id,label:"Libro risvegliato",control:input}));
+  }
   if (context.metamagic) {
     const {value,options,disabled}=context.metamagic;
     const input=createSelect(documentRef,{id:"spell-metamagic",value,disabled,

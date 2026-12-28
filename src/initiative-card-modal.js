@@ -231,6 +231,8 @@ import { VINES } from "./paladinAncients.js";
 import { DESTROY_UNDEAD } from "./clericOptions.js";
 import { turningNote, paladinSpellDC } from "./paladinTurning.js";
 import { TABLE_WEAPON, sacredWeaponOptions } from "./sacredWeapon.js";
+import { scribeLabel, scribeAction, MANIFEST_MIND, mindPool } from "./wizardScribe.js";
+import { isOffTurn } from "./reactionTrackerCore.js";
 import { bladesongBonus } from "./wizardOptions.js";
 import { defensiveSave, durableMagic, powerSurgeOffer } from "./wizardWarMagic.js";
 import { COLOSSUS, STORM, STONE, GIANT, FIRE, runeActive, frostBonus } from "./runeKnight.js";
@@ -4256,6 +4258,9 @@ function renderClassFeatures() {
         if (isGM && feature?.id===WHISPER_MANTLE)
           row.append(classFeatureButton("Termina · bonus","Termina il travestimento nel tuo turno",
             ()=>deactivateClassFeature(item.id,instance.instanceId,{voluntary:true}),"Travestimento terminato."));
+        if (isGM && feature?.id===MANIFEST_MIND && !monkBonusPlan(item,featureTurn,MANIFEST_MIND)?.reason && !astralState(item).blocked)
+          row.append(classFeatureButton("Congeda","Azione bonus",
+            ()=>deactivateClassFeature(item.id,instance.instanceId,{voluntary:true}),"Mente congedata."));
         if (isGM && wildForm(feature?.id))
           row.append(classFeatureButton("Ritorna · bonus","Riprendi la forma normale nel tuo turno",
             ()=>deactivateClassFeature(item.id,instance.instanceId,{voluntary:true}),"Forma normale ripristinata."));
@@ -4418,7 +4423,7 @@ function renderClassFeatures() {
           end.type = "button";
           end.className = "class-feature-end";
           setIconContent(end, "close.svg");
-          end.title = feature?.id===PRIMAL_BEAST?"Congeda la bestia e rimuovi il token evocato":[ETHEREAL,CORONA].includes(feature?.id)?"Rimuovi come GM senza usare l’azione":[GHOST_WALK,SPREAD,UMBRAL_FORM,DRAGON_WINGS,DIVINE_WINGS].includes(feature?.id) || wildForm(feature?.id)?"Rimuovi come GM senza usare il bonus":`Termina ${feature?.name || "capacità"}`;
+          end.title = feature?.id===PRIMAL_BEAST?"Congeda la bestia e rimuovi il token evocato":[ETHEREAL,CORONA].includes(feature?.id)?"Rimuovi come GM senza usare l’azione":[GHOST_WALK,SPREAD,UMBRAL_FORM,DRAGON_WINGS,DIVINE_WINGS,MANIFEST_MIND].includes(feature?.id) || wildForm(feature?.id)?"Rimuovi come GM senza usare il bonus":`Termina ${feature?.name || "capacità"}`;
           end.setAttribute("aria-label", end.title);
           end.disabled = classFeatureMutating;
           end.addEventListener("click", () => void runClassFeatureMutation(
@@ -5451,6 +5456,22 @@ function renderClassFeatures() {
                   if (sourceId!==item?.id) throw new Error("Ranger cambiato.");
                   await summonPrimal({sourceId,form:form.value,name:name.value,replaceId});
                   summonDraft=null;},"Compagno evocato."));
+            }
+          } else if (scribeLabel(feature.id)) {
+            const action=scribeAction(feature.id,state,profile,{
+              bonusBlocked:!!monkBonusPlan(item,featureTurn,MANIFEST_MIND)?.reason,
+              offTurn:isOffTurn(featureTurn,item.id),reactionBlocked:!creatureCanReact(item),incapacitated:astralState(item).blocked});
+            if (action) {
+              const {choices,label,mode}=action;
+              const payment=document.createElement("select");
+              if (choices.length && choices[0].poolId!==mindPool.id) {
+                payment.setAttribute("aria-label","Slot per la Mente");
+                for (const option of choices) payment.add(new Option(option.label,option.poolId));
+                appendFeatureControl(payment);
+              }
+              const sourceId=item.id;
+              appendFeatureControl(classFeatureButton(label,feature.description,()=>activateClassFeature({
+                sourceId,featureId:feature.id,mode,mindPayment:payment.value || choices[0]?.poolId}),feature.name+" registrata."));
             }
           } else if (adapter === "resource-only") {
             if (feature.id===MAGICAL_GUIDANCE) {

@@ -38,6 +38,7 @@ import { FEATS, FEATS_FIELD, FEAT_FEATURES, FEAT_RESOURCE_POOLS, FEAT_THEME, fea
 import { SPELL_SLOT_RESOURCE_POOLS } from "./spellSlotCore.js";
 import { LAND_CHOICE, LAND_CIRCLE, landSpellsByLevel } from "./landCircleSpells.js";
 import { cavalcadePool, trancePool, implosionPool, windSoulPool, ANCESTOR, ancestryTypes, draconicElement, optionalSorcererFeatures, sorcererFeature } from "./sorcererOptions.js";
+import { mindPool, scrollPool, scribePool, scribeFeature } from "./wizardScribe.js";
 import { bladePool, surgePool, overchannelPool, wardPool, wizardFeature, optionalWizardFeatures, masterStonePool, shapechangerPool, signaturePools } from "./wizardOptions.js";
 import { druidFeature, optionalDruidFeatures, starMapPool } from "./druidOptions.js";
 import { clericReplacement, optionalClericFeatures, clericHarnessPool, clericFeature, interventionPool, warPriestPool, wrathPool, graveEyesPool, sentinelPool, flarePool } from "./clericOptions.js";
@@ -68,7 +69,7 @@ const CLASS_FEATURE_ENDS_ON_ATTACK = Object.freeze({
   "ladro-lama-spirituale-velo-psichico": "damage-or-save",
 });
 export const CLASS_FEATURES = Object.freeze(
-  [...catalog.features, ...OPTIONAL_WARLOCK_FEATURES, ...optionalMonkFeatures, ...optionalBarbarianFeatures, optionalAim, ...optionalRangerFeatures, ...optionalPaladinFeatures, ...optionalBardFeatures, ...optionalClericFeatures, ...optionalDruidFeatures, ...optionalSorcererFeatures, ...optionalWizardFeatures, ...ironChoices, ...additionalManeuvers, ...optionalFighterFeatures].map(withWarlockRules).map(withMonkRules).map(withFighterRules).map(withRuneRules).map(withPsiRules).map(withBeastRules).map(withWildRules).map(withRogueRules).map(withPrimevalAwareness).map(withCompanionRules).map(withGloomRules).map(withHunterSense).map(withFeyMagic).map(withSwarmRules).map(withDivineSense).map(withPaladinHealth).map(withTurning).map(withAncients).map(withConquest).map(withRedemption).map(withGlory).map(withWatchers).map(withBardSongs).map(swordFeature).map(whisperFeature).map(creationFeature).map(clericFeature).map(druidFeature).map(sorcererFeature).map(wizardFeature).map((feature) => Object.freeze(
+  [...catalog.features, ...OPTIONAL_WARLOCK_FEATURES, ...optionalMonkFeatures, ...optionalBarbarianFeatures, optionalAim, ...optionalRangerFeatures, ...optionalPaladinFeatures, ...optionalBardFeatures, ...optionalClericFeatures, ...optionalDruidFeatures, ...optionalSorcererFeatures, ...optionalWizardFeatures, ...ironChoices, ...additionalManeuvers, ...optionalFighterFeatures].map(withWarlockRules).map(withMonkRules).map(withFighterRules).map(withRuneRules).map(withPsiRules).map(withBeastRules).map(withWildRules).map(withRogueRules).map(withPrimevalAwareness).map(withCompanionRules).map(withGloomRules).map(withHunterSense).map(withFeyMagic).map(withSwarmRules).map(withDivineSense).map(withPaladinHealth).map(withTurning).map(withAncients).map(withConquest).map(withRedemption).map(withGlory).map(withWatchers).map(withBardSongs).map(swordFeature).map(whisperFeature).map(creationFeature).map(clericFeature).map(druidFeature).map(sorcererFeature).map(wizardFeature).map(scribeFeature).map((feature) => Object.freeze(
     Object.hasOwn(CLASS_FEATURE_ENDS_ON_ATTACK, feature?.id) ? { ...feature, endsOnAttack: CLASS_FEATURE_ENDS_ON_ATTACK[feature.id] } : feature))
 );
 const ancestor=CLASS_FEATURES.find(f=>f.id===ANCESTOR);
@@ -84,7 +85,7 @@ export const CLASS_FEATURE_SUBCLASSES = Object.freeze(
   (Array.isArray(catalog.subclasses) ? catalog.subclasses : []).map(Object.freeze)
 );
 export const CLASS_FEATURE_RESOURCE_POOLS = Object.freeze(
-  [...catalog.resourcePools.filter(pool=>pool.id!==STORM+"-usi").map(rogueRecovery).map(bardRecovery).map(wardPool), cavalcadePool, trancePool, implosionPool, windSoulPool, shadowPool, majestyPool, ...runePools(CLASS_FEATURES), ...psiPools, huntPool, bolsterRecipientPool, eyePool, ghostPool, hunterPool, tidePool, dispersePool, harnessPool, clericHarnessPool, interventionPool, warPriestPool, wrathPool, graveEyesPool, sentinelPool, flarePool, tirelessPool, veilPool, foePool, ...primalPools, starMapPool, soulRecoveryPool, ...cavalierPools, techniquePool, ...monkPools, ...warlockPools(CLASS_FEATURES)].map(Object.freeze)
+  [...catalog.resourcePools.filter(pool=>pool.id!==STORM+"-usi").map(rogueRecovery).map(bardRecovery).map(wardPool).map(scribePool), cavalcadePool, trancePool, implosionPool, windSoulPool, shadowPool, majestyPool, ...runePools(CLASS_FEATURES), ...psiPools, huntPool, bolsterRecipientPool, eyePool, ghostPool, hunterPool, tidePool, dispersePool, harnessPool, clericHarnessPool, interventionPool, warPriestPool, wrathPool, graveEyesPool, sentinelPool, flarePool, tirelessPool, veilPool, foePool, ...primalPools, starMapPool, soulRecoveryPool, ...cavalierPools, techniquePool, ...monkPools, ...warlockPools(CLASS_FEATURES)].map(Object.freeze)
 );
 
 // Lot F9 of docs/STUDIO_TALENTI.md: the options a feat borrows from a class (a fighting style, an invocation), each a
@@ -218,7 +219,7 @@ function featOptionFeaturesForProfile(profile) {
 // Spell slot pools resolve by id too, for the state operations and the resource reset; like the species
 // and feat pools they stay out of CLASS_FEATURE_RESOURCE_POOLS and its audits.
 export const CLASS_FEATURE_RESOURCE_POOL_BY_ID = new Map(
-  [...CLASS_FEATURE_RESOURCE_POOLS, ...SPECIES_RESOURCE_POOLS, ...FEAT_RESOURCE_POOLS, ...SPELL_SLOT_RESOURCE_POOLS, ...signaturePools, bladePool, surgePool, masterStonePool, shapechangerPool, overchannelPool].map((pool) => [pool.id, pool])
+  [...CLASS_FEATURE_RESOURCE_POOLS, ...SPECIES_RESOURCE_POOLS, ...FEAT_RESOURCE_POOLS, ...SPELL_SLOT_RESOURCE_POOLS, ...signaturePools, mindPool, scrollPool, bladePool, surgePool, masterStonePool, shapechangerPool, overchannelPool].map((pool) => [pool.id, pool])
 );
 
 export function getClassFeatureDefinition(featureId) {

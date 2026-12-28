@@ -62,6 +62,7 @@ import { resolveWard } from "./wizardWard.js";
 import { overchannelZoneMaximum } from "./zoneTriggerNoticeCore.js";
 import { currentReadiedCast, hasActiveSpellDamage, overchannelOffer, planOverchannel } from "./wizardOverchannel.js";
 import { resolveDivination } from "./wizardDivination.js";
+import { wizardBookDamageOptions } from "./wizardBookDamage.js";
 import { planSpellCastCost, spellSlotChoices } from "./spellSlotSpendCore.js";
 import { SHAPECHANGER } from "./wizardOptions.js";
 import { DREAM_WALKER, STAR_MAP, THOUSAND_FORMS } from "./druidOptions.js";
@@ -639,6 +640,7 @@ export function bootSpellUnifiedPanel(
   // ritual, a free cast). Hidden for a caster without slots.
   let sharedBond=null;
   let elderChoice="";
+  let bookChoice="";
   let metamagicChoice="", metamagicState=null, seeking=null, empowered=null;
   const canShortenSummon = card => state.contract?.spell?.id==="tasha-evoca-folletto" &&
     slotSpendApplies() && getEnabledClassFeatures(card || {}).some(f=>f.id===REINFORCEMENTS);
@@ -680,6 +682,30 @@ export function bootSpellUnifiedPanel(
     return metamagicOffers(caster,getSpellDefinition(state.contract?.spell?.id),metamagicState,
       state.session,metamagicTargets()).find(o=>o.value===metamagicChoice);
   };
+  const bookOffers = (caster,spell,cost) => {
+    const meta=caster?.metadata?.[ID+"/meta"];
+    const card=meta?.initiativeCard;
+    if (!card?.characterBuild?.some(c=>c.subclassId==="mago-ordine-degli-scribi") ||
+        !slotSpendApplies() || !spell?.level || state.session.phase==="resolve" || state.session.phase==="prepare" ||
+        state.session.castContext?.ritual || state.session.castContext?.readied || speciesCastFor(caster,spell.id) ||
+        ["shadow","psionic","none"].includes(state.slotSource)) return [];
+    const payment=cost ?? planSpellCastCost({card,spellId:spell.id,sourceId:caster.id,
+      action:card.quickActions?.find(a=>a.id===route?.quickActionId && a.spellId===spell.id),
+      characterBuild:card.characterBuild,resources:meta.classFeatureState?.resources,
+      spellLevel:spell.level,slotLevel:state.session.slotLevel,source:state.slotSource,phase:state.session.phase});
+    return payment.operation ? wizardBookDamageOptions(card,spell,payment.slotLevel) : [];
+  };
+  const damageChoice=()=>{
+    if (!bookChoice) return selectedMetamagic()?.transmutedType;
+    const caster=state.casters.find(c=>c.id===state.session?.casterId);
+    return bookOffers(caster,getSpellDefinition(state.contract?.spell?.id)).find(o=>o.value===bookChoice)?.transmutedType;
+  };
+  const setBookChoice=value=>{
+    if (bookChoice===value) return;
+    bookChoice=value;
+    castDamageReactions=[];
+    state.session={...state.session,ignoredDefenses:{}};
+  };
   const twinRolls=new Map();
   const usingTwinAttacks=()=>selectedMetamagic()?.id===TWINNED && state.contract?.presentation?.outcomes?.mode==="attack";
   const usingTwinSaves=()=>selectedMetamagic()?.id===TWINNED && attackWithSaveRows(state.contract?.spell?.id);
@@ -711,6 +737,7 @@ export function bootSpellUnifiedPanel(
       model.context.slot={...slot,visible:false};
       model.context.slotSpend={visible:false};
       metamagicChoice="";
+      setBookChoice("");
       elderChoice="";
       sharedBond=null;
       return;
@@ -727,6 +754,10 @@ export function bootSpellUnifiedPanel(
       .filter(o=>state.slotSource!=="psionic" || o.id!=="stregone-metamagia-incantesimo-celato");
     if (!options.some(o=>o.value===metamagicChoice)) metamagicChoice="";
     if (options.length && !elderChoice) model.context.metamagic={options,value:metamagicChoice,disabled:state.committing || state.session.placement?.state==="pending",quickened:options.some(o=>o.value===metamagicChoice && o.id.endsWith("-rapido"))};
+    const bookOptions=selectedMetamagic()?.transmutedType ? [] : bookOffers(caster,candidateSpell);
+    if (!bookOptions.some(o=>o.value===bookChoice)) setBookChoice("");
+    if (bookOptions.length) model.context.bookDamage={options:bookOptions,value:bookChoice,
+      disabled:state.committing || state.session.placement?.state==="pending"};
     const swift = slotSpendApplies() && surgeSwift(caster,candidateSpell,state.session);
     if (swift && model.context.caster?.visible) model.context.caster={...model.context.caster,
       label:model.context.caster.label+" · Azione bonus"};
@@ -914,6 +945,12 @@ export function bootSpellUnifiedPanel(
       patchSession({ feedback: { state: "error", message: cost.message || (speciesCast.feature.innateSpell.rangerFreeCast || speciesCast.feature.id===CONSULT ? "Lancia su te stesso." : Number.isInteger(speciesCast.feature.innateSpell.ki) ? "Questa capacità ha effetto solo sul Monaco." : "Questa capacità ha effetto solo su chi la usa.") } }, { clearFeedback: false });
       return null;
     }
+    const book=bookChoice && bookOffers(caster,spell,cost).find(o=>o.value===bookChoice);
+    if (bookChoice && !book) {
+      setBookChoice("");
+      patchSession({feedback:{state:"error",message:"Controlla il libro e lo slot scelto prima di cambiare il tipo di danno."}},{clearFeedback:false});
+      return null;
+    }
     if (cost.exhausted && !await askCast(operation, {
       title: cost.message, action: /slot/i.test(cost.message) ? "Lancia senza slot" : "Lancia comunque",
     })) {
@@ -1048,7 +1085,8 @@ export function bootSpellUnifiedPanel(
         phase:state.session.phase,actionId:quickActionId,innate:!!speciesCast,
         readied:state.session.castContext?.readied,ritual:state.session.castContext?.ritual || (state.slotSource==="none" && spell?.level>0),
       }),
-      spellCost: [cost.spent,elderCast?.spent,elderChoice && "azione bonus",overchannel && "Saturazione Magica"].filter(Boolean).join(" · "),
+      ...(book ? {bookDamage:book.transmutedType} : {}),
+      spellCost: [cost.spent,book?.label,elderCast?.spent,elderChoice && "azione bonus",overchannel && "Saturazione Magica"].filter(Boolean).join(" · "),
       slotLevel: cost.slotLevel,
       ...(overchannel && state.session.castContext?.readied
         ? {castContext:{...cost.castContext,overchannel:true}}
@@ -1096,7 +1134,7 @@ export function bootSpellUnifiedPanel(
     if(slotSpend?.elderCast?.twinned && (state.contract?.presentation?.outcomes?.mode==="attack" ||
       attackWithSaveRows(state.contract?.spell?.id)))
       session=twinAttackSession(session,twinRolls,state.contract.spell.id);
-    session=withTransmutation(session,slotSpend?.elderCast?.transmutedType);
+    session=withTransmutation(session,slotSpend?.bookDamage ?? slotSpend?.elderCast?.transmutedType);
     // The action on a later turn belongs to this cast, including a released hold.
     const boost=overchannel || heldBoost;
     if (boost && hasActiveSpellDamage(boost.id))
@@ -1231,7 +1269,7 @@ export function bootSpellUnifiedPanel(
     const displaySession=paired ? twinAttackSession(state.session,twinRolls,state.contract.spell.id) : state.session;
     const model = buildUnifiedPanelViewModel({
       contract: contractWithCasterRange(),
-      session: sessionWithDamageReactions(withTransmutation(withDartDamage(withProtection(displaySession)),selectedMetamagic()?.transmutedType)),
+      session: sessionWithDamageReactions(withTransmutation(withDartDamage(withProtection(displaySession)),damageChoice())),
       assumedSaveOutcome,
       catalogEntries: state.catalogEntries,
       catalogState: {
@@ -2858,7 +2896,7 @@ export function bootSpellUnifiedPanel(
         || result.status === SPELL_UNIFIED_AREA_STATUS.NOOP;
       if (success) {
         state.session=reconcileSavePicks(state.session,null,sculptPicks);
-        sharedBond=null; elderChoice=""; metamagicChoice=""; seeking=null; empowered=null; overchannel=null;
+        sharedBond=null; elderChoice=""; bookChoice=""; metamagicChoice=""; seeking=null; empowered=null; overchannel=null;
         if (usesPrimarySecondarySelection()) provider.clearTargetingReference?.();
         const hasUndo = result.undoAvailable === true && !!result.historyEntryId;
         state.session = updateSpellPanelSession(state.session, {
@@ -4166,7 +4204,7 @@ export function bootSpellUnifiedPanel(
     if (!targets.length) return [];
     const base = { trigger: "damage", attackerId: state.session?.casterId || "", range: "",
       damageTypes: spellPanelDamageTypes(state.contract?.spell?.id, state.session?.triggerRuntime,
-        selectedMetamagic()?.transmutedType ?? state.session?.castContext?.transmutedType) };
+        damageChoice() ?? state.session?.castContext?.transmutedType) };
     if (!usingTwinSaves() && !["attack", "attack-and-save"].includes(state.model?.targets?.outcomes?.mode)) {
       return [{ ...base, targetIds: targets.map((target) => target.id), attackRoll: false, critical: false }];
     }
@@ -4504,7 +4542,7 @@ export function bootSpellUnifiedPanel(
     if (!sceneLifecycle.isCurrent(operation)) return;
     state.committing = false;
     if (result.status === SPELL_UNIFIED_LIFECYCLE_STATUS.COMMITTED) {
-      sharedBond=null; elderChoice=""; metamagicChoice=""; seeking=null; empowered=null; overchannel=null;
+      sharedBond=null; elderChoice=""; bookChoice=""; metamagicChoice=""; seeking=null; empowered=null; overchannel=null;
       const hasUndo = result.undoAvailable === true && !!result.historyEntryId;
       state.session = updateSpellPanelSession(state.session, {
         commitState: {
@@ -4652,6 +4690,7 @@ export function bootSpellUnifiedPanel(
     },
     onCasterChange: async (casterId) => {
       if (grantId && casterId !== grantOwner) return;
+      if (casterId!==state.session.casterId) setBookChoice("");
       if (["shadow","psionic"].includes(state.slotSource) && casterId!==state.session.casterId) state.slotSource="";
       if (state.session.monsterActionContext && casterId !== state.session.casterId) {
         patchSession({ feedback: { state: "info", message: "Questa azione appartiene al token reale del boss." } }, { clearFeedback: false });
@@ -4707,6 +4746,12 @@ export function bootSpellUnifiedPanel(
     onFeyMinute: checked => {
       if (!state.committing && !commitPreparing && state.contract?.spell?.id==="tasha-evoca-folletto") setFeyMinute(checked);
     },
+    onBookDamage: value=>{
+      if (state.committing || commitPreparing || state.session.placement?.state==="pending") return;
+      setBookChoice(value);
+      state.revision+=1;
+      render();
+    },
     onMetamagic: value=>{
       if (state.committing || commitPreparing || elderChoice) return;
       if (state.session.placement?.state==="pending") return;
@@ -4716,6 +4761,7 @@ export function bootSpellUnifiedPanel(
       twinRolls.clear();
       seeking=null; empowered=null;
       metamagicChoice=value;
+      if (selectedMetamagic()?.transmutedType) setBookChoice("");
       if (selectedMetamagic()?.id===TWINNED) state.session={...state.session,ignoreTargetLimit:false};
       if (previous?.transmutedType!==selectedMetamagic()?.transmutedType) {
         castDamageReactions=[];
@@ -4752,11 +4798,13 @@ export function bootSpellUnifiedPanel(
       render();
     },
     onSlotSourceChange: (value) => {
+      setBookChoice("");
       state.slotSource = ["pact", "none", "shadow", "psionic", "standard"].includes(value) ? value : "";
       state.revision += 1;
       render();
     },
     onSlotChange: (value) => {
+      setBookChoice("");
       const slotLevel = numeric(value);
       if (state.slotSource==="psionic" && slotLevel!==state.session.slotLevel) state.slotSource="";
       const nextContract = buildContract(state.contract.spell.id, {

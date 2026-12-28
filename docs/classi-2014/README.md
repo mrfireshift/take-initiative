@@ -15,7 +15,7 @@ Le istruzioni di interfaccia nei resoconti precedenti descrivono le prove di que
 
 [Prove di regressione della scheda](../../test/classSheetChoices.test.js)
 
-## Mago · MG0–MG8l
+## Mago · MG0–MG9c
 
 [Audit e piano MG0–MG10](Completamento-Mago.md) · [Prove sulle tradizioni](../../test/wizardInventory.test.js)
 
@@ -31,6 +31,8 @@ Il catalogo comprende 61 voci dello Stregone. Sono 24 del PHB 2014, 21 di Xanath
 - ST4–ST5 verificano Discendenza Draconica e Magia Selvaggia, inclusi i 50 esiti della tabella.
 - ST6–ST8 riguardano Anima Divina, Magia delle Ombre e Stregoneria della Tempesta.
 - ST9–ST10 verificano le due origini di Tasha, i costi successivi al primo uso, il cambio di origine e i testi disponibili senza pacchetti privati.
+
+L’Ordine degli Scribi distingue l’uso del rituale rapido, la manifestazione della Mente, i lanci dalla sua posizione e la pergamena. Il Libro risvegliato offre le sostituzioni di danno riconosciute per gli incantesimi compatibili.
 
 ## Risultato dopo Recupero Arcano · MG1
 

@@ -1,8 +1,11 @@
-import { damageTypeLabel } from "./damageTypes.js";
+import { DAMAGE_TYPES, damageTypeLabel } from "./damageTypes.js";
 
 export const TRANSMUTABLE_TYPES = Object.freeze(["acid", "cold", "fire", "lightning", "poison", "thunder"]);
 
 export function castDamageType(type, transmutedType) {
+  // A verified book substitution is scoped to one original type. Metamagic still accepts only its six elements.
+  if (type && transmutedType?.bookFrom===type && DAMAGE_TYPES.some(t=>t.id===transmutedType.bookTo))
+    return transmutedType.bookTo;
   return TRANSMUTABLE_TYPES.includes(type) && TRANSMUTABLE_TYPES.includes(transmutedType) ? transmutedType : type;
 }
 

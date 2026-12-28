@@ -31,6 +31,7 @@ import { PLANAR, ETHEREAL, PREY, DISTANT, HORIZON, distantMode, distantProgress,
 import { SCOUT, deepAttack, deepFeature, DREAD, GLOOM, STALKER, dreadMode, gloomAttack } from "./rangerGloom.js";
 import { hunterAttack, hunterModes } from "./rangerMultiattack.js";
 import { hunterId, HUNTER, HORDE, hordeAttack, GIANT_KILLER, giantSize } from "./rangerHunter.js";
+import { MANIFEST_MIND } from "./wizardScribe.js";
 import { BLADESONG } from "./wizardOptions.js";
 import { TRANCE, REVELATION, TELEPATHIC_SPEECH, TEMPEST_FLIGHT, UMBRAL_FORM, SHADOW_WALK, SHADOW_HOUND, DRAGON_WINGS, DIVINE_WINGS, UNEARTHLY_RECOVERY } from "./sorcererOptions.js";
 import { GHOST_WALK } from "./phantom.js";
@@ -69,6 +70,7 @@ BONUS.set(STARRY,"starry");
 BONUS.set(HIDDEN_PATHS,"hiddenPaths");
 BONUS.set(SUMMER_BALM,"summerBalm");
 BONUS.set("stregone-fonte-di-magia","sorcery");
+BONUS.set(MANIFEST_MIND,"manifestMind");
 BONUS.set(BLADESONG,"bladesong");
 BONUS.set(DRAGON_WINGS,"dragonWings");
 BONUS.set(TRANCE,"trance");
