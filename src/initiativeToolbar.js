@@ -184,13 +184,13 @@ export function applyToolbarLayoutPresentation(
     height: "auto",
     minHeight: "48px",
     // Compact left column (Centra + Selezione = 48px) beside four strictly equal tool buttons.
-    gridTemplateColumns: "74px minmax(0, 1fr)",
+    gridTemplateColumns: "68px minmax(0, 1fr)",
     gridAutoRows: "auto",
     alignItems: "stretch",
     justifyItems: "stretch",
     alignContent: "normal",
     justifyContent: "stretch",
-    gap: "5px",
+    gap: "4px",
     padding: "0",
     overflow: "hidden",
     boxSizing: "border-box",
@@ -252,7 +252,7 @@ export function applyToolbarLayoutPresentation(
       : "minmax(0, .92fr) minmax(0, 1.08fr)",
     alignItems: "center",
     justifyContent: classic ? "center" : "stretch",
-    gap: classic ? "4px" : "4px",
+    gap: classic ? "3px" : "4px",
     padding: classic ? "0" : "5px 0 0",
     boxSizing: "border-box",
     borderLeft: "none",
@@ -304,12 +304,14 @@ export function applyToolbarLayoutPresentation(
     if (caption) {
       caption.style.display = "block";
       caption.style.fontSize = "var(--obrt-type-micro, 10px)";
-      caption.style.fontWeight = "600";
+      caption.style.fontWeight = "500";
       caption.style.lineHeight = "1";
-      caption.style.letterSpacing = "-.04em";
+      caption.style.letterSpacing = "-.03em";
       caption.style.margin = "0";
-      caption.style.width = "100%";
-      caption.style.maxWidth = "100%";
+      caption.style.width = classic ? "111%" : "100%";
+      caption.style.maxWidth = classic ? "none" : "100%";
+      caption.style.transform = classic ? "scale(.9)" : "none";
+      caption.style.transformOrigin = "center";
       caption.style.whiteSpace = "nowrap";
       caption.style.overflow = "hidden";
       caption.style.textOverflow = "ellipsis";

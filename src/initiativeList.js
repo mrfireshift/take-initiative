@@ -3929,11 +3929,13 @@ function applyEffectsDisplayModeControlPresentation(compact) {
   effectsDisplayModeIcon.style.display = "none";
   effectsDisplayModeIcon.style.fontSize = "var(--obrt-fixed-md, 16px)";
   effectsDisplayModeValue.style.display = "inline";
+  effectsDisplayModeValue.style.fontWeight = "500";
+  effectsDisplayModeValue.style.letterSpacing = "-.02em";
   for (const button of [effectsDisplayModePreviousButton, effectsDisplayModeNextButton]) {
     Object.assign(button.style, {
       display: "block",
-      flex: "0 0 13px",
-      width: "13px",
+      flex: "0 0 11px",
+      width: "11px",
       height: "18px",
       fontSize: "var(--obrt-fixed-md, 16px)",
       lineHeight: "16px",
@@ -4544,9 +4546,9 @@ function applyTrackerLayout() {
     });
     Object.assign(topRow.style, {
       flex: "0 0 auto",
-      width: "calc(100% - 12px)",
+      width: "calc(100% - 8px)",
       gap: "7px",
-      padding: "6px 7px 7px",
+      padding: "6px 5px 7px",
       paddingBottom: "7px",
       boxSizing: "border-box",
       border: "1px solid rgba(255,255,255,.10)",
