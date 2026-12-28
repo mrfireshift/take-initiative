@@ -88,7 +88,7 @@ import { getPcAttackSpell, pcAttackSpellDice } from "./pcAttackSpellCatalog.js";
 import { spellTeleportDestinationPosition } from "./spellTeleportCore.js";
 import { resolveWard } from "./wizardWard.js";
 import { resolveDivination } from "./wizardDivination.js";
-import { PORTENT, portentSpent } from "./wizardOptions.js";
+import { PORTENT, portentSpent, abjurerSave, SPELL_SAVE_NOTE } from "./wizardOptions.js";
 import { wizardCastBenefit, wizardBookChoice } from "./wizardSpellUse.js";
 import { planSpellCastCost, spellLaunchSlotChoices, spellSlotChoices } from "./spellSlotSpendCore.js";
 import { pcAttackHasPotentCantrip } from "./pcAttackRiderCatalog.js";
@@ -5007,6 +5007,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       row.querySelector('[data-area-field="amount"]').textContent=damage?.amount || "";
       // Shield Master (lot F8-1): on a Dexterity save of a damage, no damage with its reaction if it succeeds.
       const hint=[pcAttackSave(attack) && bondHint(item,[presentation.item,...presentation.targets],reactionDistance),
+        pcAttackSave(attack) && (attack.cantrip || attack.spell) && abjurerSave(item.metadata?.[META_KEY]?.initiativeCard) && SPELL_SAVE_NOTE,
         pcAttackSave(attack) && elderMagicNote(item,presentation.item,attack.spell?.spellId || attack.cantrip?.spellId),
         pcAttackSave(attack) && (attack.cantrip || attack.spell) && coronaNote(inCorona(item?.metadata?.[META_KEY]),attack.components.map(c=>c.type)),
         (attack.cantrip || attack.spell) && nimbusSaveNote(item,presentation.item),pcAttackSave(attack) && greaterSaveNote(item,presentation.item),pcAttackSave(attack) && preySaveNote(item,sourceId),classSaveNote(item,pcAttackSave(attack),[presentation.item,...presentation.targets]),fearHint(item,attack.monster?.onFail)].filter(Boolean).join(" · ");

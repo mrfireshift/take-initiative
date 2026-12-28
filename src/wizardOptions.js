@@ -12,6 +12,9 @@ export function abjurerLevel(card,feature=ARCANE_WARD) {
   return Number(card?.characterBuild?.find(c=>c.classId==="mago" && c.subclassId==="mago-scuola-di-abiurazione")?.level) || 0;
 }
 
+export const SPELL_RESISTANCE="mago-scuola-di-abiurazione-resistenza-agli-incantesimi";
+export const SPELL_SAVE_NOTE="TS con vantaggio · Abiurazione";
+export const abjurerSave=card=>abjurerLevel(card,SPELL_RESISTANCE)>=14;
 export const IMPROVED_ABJURATION="mago-scuola-di-abiurazione-abiurazione-migliorata";
 export function improvedAbjuration(card) {
   if (abjurerLevel(card,IMPROVED_ABJURATION)<10) return 0;
@@ -55,6 +58,7 @@ export function wizardFeature(feature) {
   if (feature.id===PROJECTED_WARD) return {...feature,description:"Quando una creatura che vedi entro 9 m subisce danni, puoi usare la reazione per farli assorbire dalla tua Interdizione Arcana. La creatura subisce solo i danni in eccesso."};
   if (feature.id===ARCANE_WARD) return {...feature,trackedResourcePoolIds:[WARD_HP],
     description:"Quando lanci un’abiurazione di almeno 1° livello puoi creare una protezione con PF pari al doppio del livello da Mago più il modificatore di Intelligenza. Assorbe i danni prima di te. Ogni successiva abiurazione di almeno 1° le restituisce il doppio del livello dell’incantesimo in PF. Anche a zero resta fino al riposo lungo."};
+  if (feature.id===SPELL_RESISTANCE) return {...feature,description:"Hai vantaggio ai tiri salvezza contro gli incantesimi e resistenza ai danni che infliggono."};
   if (feature.id===IMPROVED_ABJURATION) return {...feature,description:"Quando un incantesimo di abiurazione richiede una tua prova di caratteristica, aggiungi il bonus di competenza al tiro. Vale anche per Controincantesimo e Dissolvi Magie."};
   if (feature.id===EXPERT_DIVINATION) return {...feature,description:"Quando lanci una divinazione con uno slot di 2° o superiore, recuperi uno slot speso di livello inferiore, al massimo di 5°."};
   if (feature.id===PORTENT) return {...feature,description:"Al termine del riposo lungo tira e annota due d20, tre dal 14° livello. Prima di un tiro per colpire, di una prova o di un tiro salvezza tuo o di una creatura che vedi, puoi sostituire il d20 con uno dei risultati. Ogni risultato vale una volta, al massimo uno per turno."};

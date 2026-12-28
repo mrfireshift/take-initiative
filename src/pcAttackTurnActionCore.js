@@ -21,6 +21,7 @@ import { preySaveNote } from "./rangerSlayerDefense.js";
 //   menu. What and when stay at the table. It goes off with the reaction: the card's «Innesca con un attacco» opens this
 //   console off turn, and the attack registered with the reaction removes it (pcAttackExecution.js).
 // Pure: no SDK, DOM or runtime state.
+import { abjurerSave, SPELL_SAVE_NOTE } from "./wizardOptions.js";
 import { explorerAdvantage, explorerHint, greaterSaveNote } from "./rangerRevised.js";
 import { assassinView } from "./rogueAssassin.js";
 import { dancingDodgeActive } from "./bardOptions.js";
@@ -436,6 +437,7 @@ export function pcAttackTargetNotes({ distance = null, attack = null, targetItem
   if (save) {
     const notes = save === "dex" && hasActiveCondition(targetItem, DODGE_CONDITION) ? ["Schivata: vantaggio al TS su Destrezza."] : [];
     if (plane) notes.push(plane);
+    if ((attack.cantrip || attack.spell) && abjurerSave(targetItem.metadata?.[META_KEY]?.initiativeCard)) notes.push(SPELL_SAVE_NOTE);
     if ((attack.cantrip || attack.spell) && ambushSources(targetItem).includes(sourceItem?.id)) notes.push(AMBUSH_NOTE);
     const fear=fearHint(targetItem,attack.monster?.onFail) ||
       (psychicDefenses(targetItem.metadata?.[META_KEY]) && psychicSpellHint(attack.spell?.spellId || attack.cantrip?.spellId)) ||

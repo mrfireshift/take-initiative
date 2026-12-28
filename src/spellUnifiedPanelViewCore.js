@@ -29,6 +29,7 @@ import {
 import { getSpellAttackResolution } from "./spellAttackResolutionCore.js";
 import { GRAVE_VULNERABILITY, mergeDamageDefenses, SPELL_DAMAGE_RESISTANCE, evasionFactor, RESISTANCE_VULNERABILITY, withResistanceBypass } from "./damageDefensesCore.js";
 import { PREY_NOTE } from "./rangerSlayerDefense.js";
+import { SPELL_SAVE_NOTE } from "./wizardOptions.js";
 import { explorerHint, greaterSaveHint } from "./rangerRevised.js";
 import { natureWardSource } from "./druidOptions.js";
 import { psychicSpellHint, fearSpellHint, beguilingSpellHint, countercharmSpellHint } from "./rangerHunterDefense.js";
@@ -349,6 +350,7 @@ function normalizeTargetCandidates(
       ...(candidate?.damageDefenses ? { damageDefenses: clone(candidate.damageDefenses) } : {}),
       ...(candidate?.evasion === true ? { evasion: true } : {}),
       ...(candidate?.uaFirst?{uaFirst:candidate.uaFirst}:{}),
+      ...(candidate?.abjurerSave?{abjurerSave:true}:{}),
       ...(candidate?.uaGreater?{uaGreater:candidate.uaGreater}:{}),
       ...(Array.isArray(candidate?.houndCasters) ? {houndCasters:candidate.houndCasters} : {}),
       ...(candidate?.preyId ? {preyId:candidate.preyId} : {}),
@@ -1519,6 +1521,7 @@ export function buildUnifiedPanelViewModel({
     const saveNotes = [
       ...(["attack","attack-and-save"].includes(outcomeMode) && candidate.uaFirst &&
         candidate.uaFirst===session?.casterId?[explorerHint]:[]),
+      ...(saveDescriptor?.ability && ["save","attack-and-save"].includes(outcomeMode) && candidate.abjurerSave ? [SPELL_SAVE_NOTE] : []),
       ...(saveDescriptor?.ability && ["save","attack-and-save"].includes(outcomeMode) && candidate.uaGreater &&
         candidate.uaGreater===casterCandidate?.uaType?[greaterSaveHint]:[]),
       ...(saveDescriptor?.ability && ["save","attack-and-save"].includes(outcomeMode) && candidate.houndCasters?.includes(session?.casterId)

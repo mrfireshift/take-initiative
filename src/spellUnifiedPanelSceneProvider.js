@@ -1,5 +1,5 @@
 import { dispelSpells } from "./cleanseSpellRules.js";
-import { improvedAbjuration } from "./wizardOptions.js";
+import { improvedAbjuration, abjurerSave } from "./wizardOptions.js";
 import { bastionWard } from "./bastionDamage.js";
 import { SHADOW_HOUND } from "./sorcererOptions.js";
 import { ID } from "./constants.js";
@@ -301,6 +301,7 @@ function targetCandidate(item, dpi = 150, spirits=[]) {
     ...(bastion?{bastion}:{}),
     ...(affinity?{draconicAffinity:affinity}:{}),
     ...(hasBombardment(meta.initiativeCard)?{bombardment:true}:{}),
+    ...(abjurerSave(meta.initiativeCard)?{abjurerSave:true}:{}),
     ...(uaGreater?{uaGreater}:{}),
     ...(uaType?{uaType}:{}),
     ...(hasNatureWard(meta.initiativeCard)?{natureWard:true}:{}),

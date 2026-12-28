@@ -21,6 +21,20 @@ const creature = (id, initiativeCard = {}, extra = {}) => ({ id, name: id, type:
   metadata: { [META]: { hp: 60, hpMax: 60, attitude: "pc", inInitiative: true, initiativeCard, ...extra } } });
 const abjurer = (level = 14, card = {}) => creature("abjurer", { characterBuild: [{ classId: "mago", level, subclassId: "mago-scuola-di-abiurazione" }], ...card });
 
+test("MG4c · solo le salvezze contro incantesimi concedono vantaggio all’abiuratore dal 14°",async()=>{
+  const {pcAttackTargetNotes}=await import("../src/pcAttackTurnActionCore.js");
+  const check=(targetItem,attack)=>pcAttackTargetNotes({attack,targetItem,sourceItem:creature("caster")})
+    .some(t=>t.includes("TS con vantaggio · Abiurazione"));
+  const cantrip={cantrip:{spellId:"sacred-flame",save:"dex"}};
+  assert.ok(check(abjurer(),cantrip));
+  assert.ok(check(abjurer(),{spell:{spellId:"blight"},save:"con"}));
+  assert.ok(!check(abjurer(13),cantrip));
+  assert.ok(!check(abjurer(14,{classFeaturesConfigured:true,enabledClassFeatureIds:[]}),cantrip));
+  assert.ok(!check(abjurer(),{save:"dex",breath:{}}));
+  assert.ok(!check(abjurer(),{spell:{spellId:"guiding-bolt"},range:"ranged"}));
+  assert.ok(!check(creature("plain"),cantrip));
+});
+
 test("the Abjurer's Spell Resistance: every type against a spell, nothing against a weapon", () => {
   const wizard = abjurer();
   assert.equal(spellDamageResistanceForItem(wizard, META), true);

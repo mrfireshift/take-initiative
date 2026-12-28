@@ -765,6 +765,19 @@ test("il controller reale usa adapter e provider senza importare executor o rego
 
 // Avvisi di reazione, lot R3b-5: the reactions to the damage beside the session, on their creature only, as the
 // commit counts them (spellAreaResolutionExecutor.js); immune and the others as before.
+test("MG4c · vantaggio solo sulla riga del Mago e solo nei TS degli incantesimi",()=>{
+  for (const [id,save] of [["fireball",true],["xanathar-coltello-di-ghiaccio",true],["guiding-bolt",false]]) {
+    const currentContract=contract(id);
+    const targetIds=["mage","other"];
+    const session=createSpellPanelSession({contract:currentContract,casterId:"caster-a",targetIds});
+    const view=buildUnifiedPanelViewModel({contract:currentContract,session,
+      targetCandidates:targetIds.map(key=>({key,label:key,hp:20,hpMax:20,abjurerSave:key==="mage"}))});
+    const rows=view.targets.candidates;
+    assert.equal(rows.some(t=>t.key==="mage" && t.saveNote?.includes("TS con vantaggio · Abiurazione")),save,id);
+    assert.ok(!rows.find(t=>t.key==="other")?.saveNote);
+  }
+});
+
 test("MG4b19 · la Palla di Fuoco mostra i PF residui del Mago dopo aver protetto l’altro bersaglio",()=>{
   const currentContract=contract("fireball");
   for (const targetIds of [["mage","other"],["other","mage"]]) {

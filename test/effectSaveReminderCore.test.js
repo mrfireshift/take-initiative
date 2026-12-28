@@ -63,6 +63,15 @@ function state(current, round = 1) {
   return { order, current, round };
 }
 
+test("MG4c · la salvezza ripetuta distingue l’incantesimo dalla capacità",()=>{
+  const item=target("first",[{...condition("spell","turn-start"),spellId:"hold-person"},condition("other","turn-start")]);
+  item.metadata[META_KEY].initiativeCard={characterBuild:[{classId:"mago",subclassId:"mago-scuola-di-abiurazione",level:14}]};
+  const notes=planEffectSaveReminderNotices({items:[caster(),item],previousInitiativeState:state(0),initiativeState:state(1)});
+  assert.equal(notes.length,2);
+  assert.match(notes.find(n=>n.spellId)?.instruction,/TS con vantaggio · Abiurazione/);
+  assert.doesNotMatch(notes.find(n=>!n.spellId)?.instruction,/TS con vantaggio · Abiurazione/);
+});
+
 test("normalizza il contratto dichiarativo senza interpretare il testo della condizione", () => {
   assert.deepEqual(normalizeEffectSaveReminder({
     ability: "Saggezza",
