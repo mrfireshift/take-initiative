@@ -1,6 +1,7 @@
 import OBR from "@owlbear-rodeo/sdk";
 import { ID } from "./constants.js";
-import { fallPending, itemCompassAvailable } from "#platform";
+import { fallPending, fixedWindowSize, itemCompassAvailable } from "#platform";
+import { openTrackedPopover } from "./popoverDragHost.js";
 import { offerCompass } from "./tokenButtons.js";
 import { currentSceneEpoch, isCurrentSceneEpoch, subscribeSceneEpoch } from "./sceneEpoch.js";
 import { subscribeSceneItemChanges } from "./sceneItemEvents.js";
@@ -113,7 +114,8 @@ export async function mountSpellPush() {
     current={queue,row,grid,epoch,token};
     state={token,ring,free,busy:pending,status,spell:pushTitle(push),name:item.name || "Token",
       count:queue.length,ordinal:push.total>1 ? (push.index+1)+" di "+push.total : "",
-      remaining:meters(push.remaining),last:push.last,
+      remaining:meters(push.remaining),last:push.last,wind:push.spellId==="gust-of-wind",
+      fraction:push.remaining/(push.spellId==="gust-of-wind" ? 4.5 : 3),
       choices:choices.map(({icon,glyph,title,suggested,disabled})=>({icon,glyph,title,suggested,disabled:pending||disabled}))};
     if (ring) offerCompass({item:item.id,
       buttons:state.choices.map(b=>({...b,item:item.id,id:"push-"+b.icon,title:state.remaining+" · "+b.title})),
@@ -122,11 +124,11 @@ export async function mountSpellPush() {
     if (!opened) {
       opened=true;
       try {
-        const width=330;
+        const width=352;
         const left=Math.max(8,((await OBR.viewport.getWidth())-width)/2);
         if (!opened || !isCurrentSceneEpoch(epoch)) return;
-        await OBR.popover.open({id:PUSH_CHANNEL,url:"/spell-push.html?channel="+encodeURIComponent(channel),
-          width,height:ring ? 126 : 242,hidePaper:true,disableClickAway:true,marginThreshold:8,
+        await openTrackedPopover({id:PUSH_CHANNEL,url:"/spell-push.html?channel="+encodeURIComponent(channel),
+          width,height:ring ? 148 : 268,...fixedWindowSize(),hidePaper:true,disableClickAway:true,marginThreshold:8,
           anchorReference:"POSITION",anchorPosition:{left,top:58},
           anchorOrigin:{horizontal:"LEFT",vertical:"TOP"},transformOrigin:{horizontal:"LEFT",vertical:"TOP"}});
       } catch(error) {opened=false;throw error;}

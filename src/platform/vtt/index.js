@@ -387,6 +387,11 @@ export function windowView(view) {
   return { view };
 }
 
+// Keep the requested size even if the user resized an earlier version of this page.
+export function fixedWindowSize() {
+  return { resizable: false };
+}
+
 // GG-19 of the VTT's docs/STUDIO_GESTIONE_GIOCATORI.md (GG-D23 (a), contract 1.46, capability fitWindows): the
 // tracker's window takes any size the user gives it, down to the smallest its view fills, and its page gets that size;
 // fitTrackerPage switches the tracker's own rules on (trackerFit.js). Without the capability, nothing changes.

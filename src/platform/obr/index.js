@@ -188,6 +188,11 @@ export function windowView() {
   return {};
 }
 
+// Owlbear already uses the size requested by the page.
+export function fixedWindowSize() {
+  return {};
+}
+
 // GG-19 of the VTT (contract 1.46): Owlbear's popovers have the size Take Initiative asks; the tracker keeps its fixed
 // layout there.
 export function windowFit() {
