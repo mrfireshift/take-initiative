@@ -245,10 +245,20 @@
     .conc-pill { display: inline-flex; align-items: center; gap: 5px; padding: 1px 7px 1px 5px; border: 1px solid rgba(251, 191, 36, .38); border-radius: var(--obrt-radius-pill); background: rgba(161, 98, 7, .22); color: #fde68a; font-size: var(--obrt-type-caption); font-weight: var(--obrt-weight-semibold); }
     .conc-hex { display: inline-grid; place-items: center; width: 15px; height: 15px; border-radius: 4px; background: rgba(251, 191, 36, .28); color: #fff; font-size: var(--obrt-type-caption); font-weight: 800; }
     .conc-hex::before { content: "C"; }
-    /* Compact ludic micro-badges in Magia list rows: C (amber), R (accent-cyan). */
-    .spell-micro-badge { display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 4px; font-size: var(--obrt-type-caption); font-weight: 800; line-height: 1; }
+    /* Compact circular ludic micro-badges in Magia list rows (Nome | [C][R] | Costo). */
+    .spell-micro-badge { display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; font-size: var(--obrt-type-caption); font-weight: 800; line-height: 1; }
     .spell-micro-badge[data-badge="conc"] { border: 1px solid rgba(251, 191, 36, .48); background: rgba(161, 98, 7, .28); color: #fde68a; }
     .spell-micro-badge[data-badge="ritual"] { border: 1px solid rgba(var(--obrt-accent-light-rgb), .38); background: rgba(var(--obrt-accent-rgb), .18); color: var(--info-text); }
+    .picker-list:not(#boss-action-rows) > .picker-row[data-spell-cols] { display: grid; grid-template-columns: minmax(0, 1fr) 64px; align-items: center; column-gap: 8px; }
+    .picker-list:not(#boss-action-rows) > .picker-row[data-spell-cols="cr"] { grid-template-columns: minmax(0, 1fr) 35px 64px; }
+    .picker-list:not(#boss-action-rows) > .picker-row[data-spell-cols="c"],
+    .picker-list:not(#boss-action-rows) > .picker-row[data-spell-cols="r"] { grid-template-columns: minmax(0, 1fr) 16px 64px; }
+    .picker-row[data-spell-cols] .picker-row-main { flex-direction: row; align-items: baseline; }
+    .spell-row-extra { flex: 0 0 auto; margin-left: 5px; color: var(--muted); font-size: var(--obrt-type-caption); white-space: nowrap; }
+    .spell-flag-cols { display: grid; grid-auto-flow: column; grid-auto-columns: 16px; gap: 3px; align-items: center; }
+    .spell-flag-empty { width: 16px; height: 16px; display: block; }
+    .spell-cost-col { justify-self: start; min-width: 0; color: var(--muted); font-size: var(--obrt-type-secondary); white-space: nowrap; }
+    .spell-cost-col > :not([data-cost]) { padding-left: 11px; }
     .resource-pips { display: inline-flex; align-items: center; gap: 3px; margin-right: 5px; vertical-align: middle; }
     .resource-pip { width: 7px; height: 7px; border-radius: 50%; background: #4ade80; box-shadow: 0 0 4px rgba(74, 222, 128, .45); }
     .resource-pip.off { background: transparent; border: 1px solid var(--line); box-shadow: none; }

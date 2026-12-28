@@ -1293,8 +1293,8 @@ test("a spell the console does not resolve shows its card instead of the form; t
   assert.deepEqual(list.querySelectorAll(".picker-level").map((header) => header.textContent), ["Trucchetti", "1° livello", "2° livello"], "non-attack cantrips and spells by level");
   assert.deepEqual(list.querySelectorAll(".picker-level").filter((header) => header.dataset.slots).map((header) => header.dataset.slots), ["slot 1/4", "slot 2/2"], "the slots by level");
   const rows = list.querySelectorAll("button");
-  assert.deepEqual(rows.map((row) => textOf(row).trim()), ["Luce Azione", "Benedizione Azione C", "Scudo della fede Bonus C", "Arma spirituale Bonus"],
-    "the casting time and compact C/R micro-badges at a glance");
+  assert.deepEqual(rows.map((row) => textOf(row).trim()), ["Luce Azione", "Benedizione C Azione", "Scudo della fede C Bonus", "Arma spirituale Bonus"],
+    "the casting time and aligned circular C/R micro-badges at a glance");
   await rows[1].click(); await tick();
   assert.match(textOf(f.$("pc-attack-picker-list").querySelector('[aria-pressed="true"]')), /Benedizione/);
   assert.match(textOf(f.$("pc-attack-launch")), /Concentrazione/);
