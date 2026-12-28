@@ -19,6 +19,8 @@ import { rangerTrainingView, terrains } from "./rangerTraining.js";
 import { totalField, choiceForm, endForm, invalid, oneTarget, reactionBlock, selectChoice, spentPool } from "./pcAttackChoiceFields.js";
 import { HYPNOTIC_GAZE, INSTINCTIVE_CHARM } from "./wizardEnchantment.js";
 import { charmSaveLabel } from "./wizardCharm.js";
+import { wizard } from "./wizardScores.js";
+import { commandSave } from "./wizardThralls.js";
 import { gazeSave } from "./wizardGaze.js";
 import { abilitySaveDC, classSpellDC } from "./abilityModifiersCore.js";
 import { currentInitiativeTurnKey } from "./turnBoundaryCore.js";
@@ -188,9 +190,9 @@ export function featureChoices(feature,state,context) {
         done:mode==="failed"?"Attacco sulla creatura più vicina.":"Attaccante immune fino al riposo lungo."},
       {selectionTargets:true,targetLabel:"Attaccante",resetOnTarget:["mode"],resetOnTurn:["mode"],disabledReason:blocked});
   }
-  if(id===HYPNOTIC_GAZE) {
+  if(id===HYPNOTIC_GAZE || id===wizard.command) {
     const expectedTurn=currentInitiativeTurnKey(turnState);
-    return choiceForm("Conferma TS",[save("mode")],gazeSave(card),
+    return choiceForm("Conferma TS",[save("mode")],id===wizard.command?commandSave(card):gazeSave(card),
       ({mode},actor,ids)=>ids.length!==1 ? invalid(oneTarget) : activate(actor,{mode,targetIds:ids,expectedTurn}),
       {selectionTargets:true,resetOnTarget:["mode"],resetOnTurn:["mode"],ownTurn:true});
   }

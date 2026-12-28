@@ -7,6 +7,7 @@ import { theftGrants } from "./spellTheft.js";
 import { PC_ATTACK_CANTRIPS } from "./pcAttackCantripCatalog.js";
 import { PC_ATTACK_SPELLS, getPcAttackSpell } from "./pcAttackSpellCatalog.js";
 import { QUICK_ACTION_VERSION, sanitizeQuickAction } from "./quickActionsCore.js";
+import { SHAPECHANGER, THRALLS } from "./wizardOptions.js";
 import { sanitizeSpellbook, spellbookAttackActionId, spellbookQuickActionId } from "./spellbookCore.js";
 import { activeBardBook } from "./bardSpells.js";
 import { wizardBookChoice } from "./wizardSpellUse.js";
@@ -251,16 +252,32 @@ function totemRituals(profile) {
   });
 }
 
+// A school can add a spell to the book without preparing it. Derive a
+// missing entry on read. Saving the preparation writes an ordinary spell.
+export function wizardSchoolBook(profile,book=profile?.spellbook) {
+  const wizard=profile?.characterBuild?.find?.(c=>c.classId==="mago");
+  const school=wizard?.subclassId;
+  const grant=school==="mago-scuola-di-negromanzia" && wizard.level>=6 ? THRALLS
+    : school==="mago-scuola-di-trasmutazione" && wizard.level>=10 ? SHAPECHANGER : null;
+  if (!grant) return book;
+  const id=grant===THRALLS ? "animate-dead" : "polymorph";
+  if (book?.spellIds?.includes(id) || !getEnabledClassFeatures(profile).some(f=>f.id===grant)) return book;
+  const clean=sanitizeSpellbook(book);
+  return sanitizeSpellbook({...clean,spellIds:[...clean.spellIds,id],unpreparedIds:[...(clean.unpreparedIds || []),id],
+    classBySpell:{...clean.classBySpell,[id]:"mago"}});
+}
+
 // The book of a profile, with its prepared spells when the character prepares them.
 export function spellbookGroupsForProfile(profile) {
   const casters=spellbookCasters(profile?.characterBuild);
   const preparing=spellPreparationClasses(profile?.characterBuild);
-  const groups=spellbookGroups(activeBardBook(profile), {
+  const book=wizardSchoolBook(profile,activeBardBook(profile));
+  const groups=spellbookGroups(book, {
     preparing: preparing.length>0,
     // The subclass's spells, and those a feat lets cast with the slots too (Fey Touched's Misty Step: lot F3a).
     granted: [...theftGrants(profile), ...subclassGrantedSpells(profile), ...featGrantedSpells(profile), ...pactSpells(profile, spellbookSpell), ...totemRituals(profile)],
   });
-  const origins=profile?.spellbook?.classBySpell;
+  const origins=book?.classBySpell;
   if (origins) for (const {spells} of groups) for (const spell of spells) {
     const origin=origins[spell.id];
     if (spell.granted || !casters.includes(origin)) continue;

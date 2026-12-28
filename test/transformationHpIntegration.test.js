@@ -515,17 +515,19 @@ test("W5e, G38: il riposo breve parte dai PF del druido, anche senza PF recupera
 const OGRE_FORM = { name: "Ogre", type: "giant", cr: "2", size: "large", hitPoints: { average: 59, formula: "7d10+21" },
   armorClass: 11, speeds: { walk: 12 }, actions: [] };
 import {twinContract} from "../src/metamagicTwinned.js";
-async function castForm(spellId, slotLevel, targetIds, forms, { outcomes, status = "applied", twinned=false } = {}) {
+async function castForm(spellId, slotLevel, targetIds, forms, { outcomes, status = "applied", twinned=false, benefit } = {}) {
   const base = buildSpellUnifiedPanelContract({ spellId, phase: "cast", castContext: { slotLevel } });
   const contract = twinned ? twinContract(base) : base;
   const command = buildSpellAreaResolutionCommand({
     contract, spellId, phase: "cast", casterId: CASTER, slotLevel, targetIds,
+    ...(benefit ? {castContext:benefit.castContext} : {}),
     ...(outcomes ? { outcomes } : {}),
     targetContexts: Object.fromEntries(Object.entries(forms).map(([id, form]) => [id, { form }])),
     validateSpatial: false,
   });
   assert.equal(command.valid, true, JSON.stringify(command.errors));
   const result = await executeSpellAreaResolution(command, {
+    ...(benefit ? {extraOperations:[benefit.operation]} : {}),
     getItems: sdkStub.scene.items.getItems,
     updateItems: sdkStub.scene.items.updateItems,
     deleteItems: sdkStub.scene.items.deleteItems,
@@ -542,6 +544,29 @@ async function castForm(spellId, slotLevel, targetIds, forms, { outcomes, status
   return result;
 }
 const spellPill = (id, label) => instances(id).find((entry) => entry.condition === label && entry.active !== false);
+
+test("MG7i · Mutaforma rifiuta GS 2 prima della spesa. Uso, PF e concentrazione si annullano insieme",async()=>{
+  const {pcAttackFeatureSpellRequest}=await import("../src/pcAttackFeatureSpellCore.js");
+  const {planSpeciesSpellCost}=await import("../src/speciesInnateSpellCore.js");
+  const card={characterBuild:[{classId:"mago",subclassId:"mago-scuola-di-trasmutazione",level:14}],abilityModifiers:{int:4}};
+  await resetScene([token(CASTER,19,40,{attitude:"pc",initiativeCard:card})]);
+  const {cast}=pcAttackFeatureSpellRequest({featureId:"mago-scuola-di-trasmutazione-mutaforma",sourceId:CASTER,card,spellId:"polymorph"});
+  const benefit=planSpeciesSpellCost({cast,sourceId:CASTER,card});
+  const uses=()=>meta(CASTER).classFeatureState?.resources?.[benefit.operation.pool.id]?.current ?? 1;
+  const attempt=(form,status)=>castForm("polymorph",4,[CASTER],{[CASTER]:form},{outcomes:{[CASTER]:"failed"},benefit,status});
+  const bad=await attempt({...WOLF,cr:"2"},"rejected");
+  assert.match(JSON.stringify(bad.errors),/GS 2/);
+  assert.equal(uses(),1);
+  assert.deepEqual(hpOf(CASTER),[19,40]);
+  await attempt(WOLF,"applied");
+  assert.equal(uses(),0);
+  assert.deepEqual(hpOf(CASTER),[11,11]);
+  assert.equal(Object.keys(meta(CASTER)[CONCENTRATION_KEY]).length,1);
+  await undoLast();
+  assert.equal(uses(),1);
+  assert.deepEqual(hpOf(CASTER),[19,40]);
+  assert.equal(Object.keys(meta(CASTER)[CONCENTRATION_KEY] || {}).length,0);
+});
 
 test("ST3i7 · Metamorfosi conserva due riserve originali sotto una sola concentrazione", async()=>{
   await resetScene([token(CASTER,30,30),token("wolf",9,18),token("bear",16,29)]);

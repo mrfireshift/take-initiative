@@ -1,3 +1,4 @@
+import { TRANSMUTER_STONE } from "./wizardOptions.js";
 import { exhaustionLevelFromInstances } from "./exhaustionCore.js";
 import { SPEED_CHECK_METERS_PER_CELL } from "./speedCheckCore.js";
 
@@ -410,6 +411,10 @@ function resolveMode({
   if (flags.hypnoticPattern) pushUnique(blockedReasons, "Trama Ipnotica");
 
   let speed = Math.max(0, sourceMeters + addMeters);
+  if (flags.stoneSpeed) {
+    speed += 3;
+    pushUnique(reasons, "Pietra del Trasmutatore (+3m)");
+  }
   if (flags.longstrider) {
     speed += 3;
     pushUnique(reasons, "Passo Veloce (+3m)");
@@ -477,6 +482,8 @@ export function resolveMovementProfile(
   const rules = movementRules(instances);
   const spellKeys = activeSpellKeys(spells);
   const flags = spellFlags(spellKeys);
+  flags.stoneSpeed = Array.isArray(instances) && instances.some(i=>i?.active!==false &&
+    i?.effectId===TRANSMUTER_STONE && i.choiceId==="speed");
   const exhaustionLevel = exhaustionLevelFromInstances(instances);
   const prone = names.has("prono");
   const sources = baseModeSources(baseSpeed, rules);

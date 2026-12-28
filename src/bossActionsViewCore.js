@@ -386,7 +386,7 @@ export function bossActionResultSummary(result = {}) {
   if (result.markRule) parts.push("marchio: Resistenza al freddo ignorata");
   if (result.evasion) parts.push("Elusione");
   if (result.markConsumed) parts.push("marchio rimosso");
-  if (result.drain) parts.push(`boss +${result.drain.healed} PF`, `PF massimi del bersaglio −${result.drain.maxHpReduction.amount}: a mano`);
+  if (result.drain) parts.push(`boss +${result.drain.healed} PF`, result.drain.maxHpReduction.manual===false ? "PF massimi protetti" : `PF massimi del bersaglio −${result.drain.maxHpReduction.amount}: a mano`);
   if (result.throw) parts.push(`${result.throw.distance} ft`, result.throw.landing === "edge" ? `oltre il bordo: TS DES CD ${result.throw.edge?.save?.dc} nel promemoria` : "Prono",
     ...(result.throw.releasedConditions?.length ? ["presa terminata"] : []),
     ...(result.throw.collision ? [`contro ${result.throw.collision.name || result.throw.collision.targetId}: TS ${result.throw.collision.outcome === "failed" ? `fallito, ${result.throw.collision.requestedDamage} danni e Prono` : "superato"}`] : []));

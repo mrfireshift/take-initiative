@@ -5,6 +5,7 @@
 import { coverSave } from "./psiWarrior.js";
 import { companionSave } from "./rangerCompanion.js";
 import { protectedSave } from "./paladinAura.js";
+import { stoneSave, stoneProficiency } from "./wizardStoneSave.js";
 import { frostBonus } from "./runeKnight.js";
 import { tokenPortraitUrl } from "./tokenPortraitCore.js";
 import { ID } from "./constants.js";
@@ -130,6 +131,7 @@ export function partyGlanceRows(items = [], { profileOf = () => ({}), bareCharac
     const transformation = activeTransformation(meta);
     const card = transformation ? transformedCardView(own, transformation) : own;
     const proficient = proficientSaves(own);
+    if (stoneProficiency(meta)) proficient.add("con");
     const estimates = {};
     const passives = {};
     for (const [field, ability] of PASSIVES) {
@@ -147,7 +149,7 @@ export function partyGlanceRows(items = [], { profileOf = () => ({}), bareCharac
       spellSaveDC: finite(own.spellSaveDC),
       speed: finite(own.speed),
       saves: PARTY_GLANCE_SAVES.map(([key, label]) => ({
-        key, label, value: protectedSave(meta,coverSave(meta,key,frostBonus(meta,key,companionSave(meta,key,finite(card.savingThrows?.[key]))))), proficient: proficient.has(key),
+        key, label, value: protectedSave(meta,coverSave(meta,key,frostBonus(meta,key,companionSave(meta,key,stoneSave(meta,key,finite(card.savingThrows?.[key]),card))))), proficient: proficient.has(key),
       })),
       tracked: member.tracked,
       hp: member.hp,

@@ -214,6 +214,30 @@ test("Detonation of the Mark: only on a marked creature, the mark rule on its co
   assert.equal(named("dars", "Trattenuto").length, 0);
 });
 
+test("MG7b · il boss recupera il danno necrotico anche se i PF massimi sono protetti",async()=>{
+  const {bossActionResultSummary}=await import("../src/bossActionsViewCore.js");
+  for (const [level,disabled] of [[9,false],[10,true],[10,false]]) {
+    const initiativeCard={characterBuild:[{classId:"mago",subclassId:"mago-scuola-di-negromanzia",level}],
+      ...(disabled?{classFeaturesConfigured:true,enabledClassFeatureIds:[]}:{})};
+    await setup(p2,{dars:{initiativeCard}},{bossHp:500});
+    const result=await drain();
+    const protectedMax=level===10&&!disabled;
+    const necrotic=protectedMax?9:18;
+    assert.equal(meta("dars").hp,60-7-necrotic);
+    assert.equal(meta("dars").hpMax,60);
+    assert.equal(meta("auril").hp,500+necrotic);
+    assert.equal(result.drain.maxHpReduction.amount,protectedMax?0:18);
+    assert.equal(result.drain.maxHpReduction.manual,!protectedMax);
+    const [entry]=await monsterEntries();
+    assert.equal(/Riduci a mano/.test(entry.payload.manualRemainder||""),!protectedMax);
+    assert.equal(/Riduci a mano/.test(result.manualText||""),!protectedMax);
+    assert.equal(/PF massimi protetti/.test(bossActionResultSummary(result)),protectedMax);
+    await undoLast();
+    assert.equal(meta("auril").hp,500);
+    assert.equal(meta("dars").hp,60);
+  }
+});
+
 test("Frostmaiden's Kiss: the boss regains the necrotic damage taken; maximum HP is a manual step", async () => {
   await setup(p2, {}, { bossHp: 500 });
   const result = await drain();

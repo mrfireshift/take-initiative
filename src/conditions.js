@@ -1,6 +1,7 @@
 // src/conditions.js
 import OBR, { buildLabel } from "@owlbear-rodeo/sdk";
 import { ID } from "./constants.js";
+import { TRANSMUTER_STONE } from "./wizardOptions.js";
 import { effectsDiagnostics } from "./effectsDiagnostics.js";
 import { conditionLabelNeedsUpdate } from "./effectsReconcilerCore.js";
 import {
@@ -231,6 +232,10 @@ function __normalizeConditionInstance(value, fallbackId) {
   }
   if (value.magical === true) instance.magical = true;
   if (value.resourceDie) instance.resourceDie = String(value.resourceDie).trim();
+  // A transfer or a new benefit can be undone after the previous stone was removed.
+  if (value.effectId===TRANSMUTER_STONE &&
+      ["acid","cold","fire","lightning","thunder","darkvision","speed","constitution"].includes(value.choiceId))
+    instance.choiceId=value.choiceId;
   // The chosen constellation must survive the condition snapshot used by Undo.
   if (value.effectId==="druido-circolo-delle-stelle-forma-siderale" && ["arciere","calice","drago"].includes(value.choiceId))
     instance.choiceId=value.choiceId;

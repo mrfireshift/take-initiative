@@ -68,7 +68,7 @@ import {
   spellbookAttackWaitsForCast,
   spellbookGroups,
   spellbookGroupsForProfile,
-  spellbookPreparation,
+  spellbookPreparation, wizardSchoolBook,
   spellbookQuickAction,
   spellbookRitualCastable,
   spellbookSearchOptions,
@@ -168,7 +168,8 @@ import { NIGHT_STEPS, BALM, ORDER_DEMAND, orderSave, GRAVE_SOUL, GRAVE_EYES, FOR
 import { currentInitiativeTurnKey } from "./turnBoundaryCore.js";
 import { faithfulTrigger } from "./druidFaithful.js";
 import { BLAZING_REVIVAL, revivalParent, CAUTERIZING_FLAMES, FIRE_SPIRIT, FULL_OF_STARS, COSMIC_OMEN, STARRY, INFEST, SPREAD, FAITHFUL_SUMMONS, GUARDIAN_SPIRIT, UNICORN_SPIRIT, MIGHTY_SUMMONER, SPIRIT_TOTEM, DREAM_WALKER, dreamScrying, HIDDEN_PATHS, NATURAL_RECOVERY, SUMMER_BALM, STAR_MAP, THOUSAND_FORMS, wildForm } from "./druidOptions.js";
-import { ARCANE_RECOVERY, ARCANE_WARD, DURABLE_SUMMONS, PORTENT, TRANSPOSITION, portentSpent } from "./wizardOptions.js";
+import { stoneSave } from "./wizardStoneSave.js";
+import { stoneBlocker, transmutations, SHAPECHANGER, TRANSMUTER_STONE, THRALLS, harvestSpent, ARCANE_RECOVERY, ARCANE_WARD, DURABLE_SUMMONS, PORTENT, TRANSPOSITION, portentSpent } from "./wizardOptions.js";
 import { unearthlyRecovery, empoweredHealing } from "./sorcererDivine.js";
 import { CAVALCADE, cavalcadeOffer, TRANCE, tranceOffer, BASTION, bastionOptions, BALANCE, IMPLOSION, implosionOffer, REVELATION, revelationBenefits, TELEPATHIC_SPEECH, WIND_SOUL, STORM_HEART, stormHeartNote, TEMPEST_FLIGHT, UMBRAL_FORM, SHADOW_WALK, SHADOW_HOUND, GRAVE_STRENGTH, BEND_LUCK, EMPOWERED_HEALING, FAVORED, UNEARTHLY_RECOVERY, MAGICAL_GUIDANCE, DIVINE_WINGS, DRAGON_WINGS, DRAGON_PRESENCE, ANCESTOR, AFFINITY, ancestryTypes, draconicElement } from "./sorcererOptions.js";
 import { sorcerySlotOptions } from "./sorcererFont.js";
@@ -208,6 +209,7 @@ import { companionOrdersFor, autonomousCompanion } from "./rangerCommands.js";
 import { companionSave, COMPANION as RANGER_COMPANION, TRAINING as BEAST_TRAINING, FURY as BEAST_FURY } from "./rangerCompanion.js";
 import { HYPNOTIC_GAZE, INSTINCTIVE_CHARM } from "./wizardEnchantment.js";
 import { charmSaveLabel } from "./wizardCharm.js";
+import { commandSave } from "./wizardThralls.js";
 import { canMaintainGaze, gazeSave } from "./wizardGaze.js";
 import { classActionTurn, wildfireOrderPlan, dancingOrderPlan, monkBonusPlan } from "./monkTurn.js";
 import { bendLuckBlocker, creatureCanReact } from "./reactionCandidatesCore.js";
@@ -276,7 +278,7 @@ import {
   moveDuplicate, commandNature, commandCompanion, commandWildfire, commandDancingItem, applyDancingSpeed,
   magicSchoolsNearby,
   infuseWildWeapon,
-  markShepherdSummons,
+  markWizardThralls, markShepherdSummons,
   protectWizardSummons,
   useClassFeatureReaction,
   resolvePactIntervention,
@@ -309,7 +311,7 @@ import {
   resetClassFeatureResources,
   chooseRestRecovery,
   shortRestClassFeatureResources,
-  keepGraveSoul, resolveStormHeart, showClassFeatureVisual,
+  harvestSpellKill, keepGraveSoul, resolveStormHeart, showClassFeatureVisual,
   placeClassFeatureVisual,
   useWizardTransposition,
   keepClassFeatureVisual,
@@ -1624,7 +1626,7 @@ function renderSpellPreparation(preparation) {
       const prepare = button("Prepara", "Scegli gli incantesimi preparati oggi", () => {
         spellPreparationReminder = false;
         preparationCantrip = null;
-        spellPreparationDraft = new Set(sanitizeSpellbook(profile?.[SPELLBOOK_FIELD]).unpreparedIds || []);
+        spellPreparationDraft = new Set(sanitizeSpellbook(wizardSchoolBook(profile)).unpreparedIds || []);
         renderSpellbook();
       });
       if (spellPreparationReminder) prepare.dataset.attention = "1";
@@ -1647,7 +1649,7 @@ async function saveSpellPreparation() {
     status.dataset.tone="error";
     return;
   }
-  const next=sanitizeSpellbook({...book,unpreparedIds:[...spellPreparationDraft]});
+  const next=sanitizeSpellbook({...wizardSchoolBook(profile,book),unpreparedIds:[...spellPreparationDraft]});
   try {
     const ownerSceneContext = await getEffectsMutationSceneContext({ commandId: operation.operationId });
     if (!sceneLifecycle.isCurrent(operation)) return;
@@ -1729,7 +1731,7 @@ function renderSpellbook() {
   const changed=spellPreparationDraft && preparationCantrip
     ? changeWizardCantrip(profile,preparationCantrip.from,preparationCantrip.to) : null;
   const shownProfile = spellPreparationDraft
-    ? { ...profile, [SPELLBOOK_FIELD]: { ...(changed || spellbook), unpreparedIds: [...spellPreparationDraft] } }
+    ? { ...profile, [SPELLBOOK_FIELD]: { ...wizardSchoolBook(profile,changed || spellbook), unpreparedIds: [...spellPreparationDraft] } }
     : profile;
   renderSpellPreparation(spellbookPreparation(shownProfile));
   const list = $("spellbookList");
@@ -3135,7 +3137,7 @@ function buildSpeciesSpellControls(feature, state) {
     note.textContent=spellbookSpell(feature.innateSpell.spellId).label+" · Saggezza · senza slot né materiali.";
   } else if (feature.id===STAR_MAP) {
     note.textContent="Dardo Tracciante · senza slot";
-  } else if (feature.id===THOUSAND_FORMS) {
+  } else if (feature.id===THOUSAND_FORMS || feature.id===SHAPECHANGER) {
     note.hidden=true;
   } else if (isWarlockSpell(feature)) {
     const spell = spellbookSpell(feature.innateSpell.spellId);
@@ -3146,7 +3148,7 @@ function buildSpeciesSpellControls(feature, state) {
   button.type = "button";
   button.textContent = "Lancia";
   button.title = `Apri il pannello incantesimi · ${slot}`;
-  button.disabled = classFeatureMutating || ((feature.innateSpell.rangerFreeCast || feature.id===STAR_MAP || feature.id===CONSULT || cast?.psiCost || ki > 0) && !(cast?.uses?.current >= (ki || 1)));
+  button.disabled = classFeatureMutating || ((feature.innateSpell.rangerFreeCast || feature.id===SHAPECHANGER || feature.id===STAR_MAP || feature.id===CONSULT || cast?.psiCost || ki > 0) && !(cast?.uses?.current >= (ki || 1)));
   button.addEventListener("click", async () => {
     if (!item) return;
     await openSpeciesSpell(feature);
@@ -3553,16 +3555,18 @@ function buildTurnCreaturesControls(feature, { legacyTurnUndead = false } = {}) 
 
   const note = document.createElement("small");
   note.textContent = turningNote(feature.id,profile) || "Seleziona le creature che hanno fallito il TS Saggezza.";
-  if (feature.id===HYPNOTIC_GAZE) {
-    note.textContent=gazeSave(profile);
+  if (feature.id===HYPNOTIC_GAZE || feature.id===wizard.command) {
+    const command=feature.id===wizard.command;
+    note.textContent=command ? commandSave(profile) : gazeSave(profile);
     controls.append(note);
-    if (!getClassFeatureState(item).instances.some(i=>i.featureId===HYPNOTIC_GAZE)) {
+    if (command || !getClassFeatureState(item).instances.some(i=>i.featureId===HYPNOTIC_GAZE)) {
       const expectedTurn=currentInitiativeTurnKey(featureTurn);
       for (const [mode,label] of [["failed","TS fallito"],["passed","TS superato"]]) {
         controls.append(classFeatureButton(label,"Registra il tiro del bersaglio",async()=>{
           const targetIds=await classFeatureSelectionTargetIds(feature);
           return activateClassFeature({sourceId:item.id,featureId:feature.id,targetIds,mode,expectedTurn});
-        },mode==="failed"?"Sguardo attivo.":"Bersaglio immune fino al riposo lungo."));
+        },command ? (mode==="failed"?"Non morto comandato.":"Ha resistito al comando.") :
+          mode==="failed"?"Sguardo attivo.":"Bersaglio immune fino al riposo lungo."));
       }
     }
     return controls;
@@ -4838,6 +4842,33 @@ function renderClassFeatures() {
           };
           appendFeatureControl(scan);
           appendFeatureControl(report);
+        } else if (feature.id===wizard.stone || (feature.id===TRANSMUTER_STONE && stoneBlocker(item.metadata[META_KEY],item.id,false))) {
+          let blocked=stoneBlocker(item.metadata[META_KEY],item.id,feature.id===wizard.stone);
+          if (!blocked) {
+            try { classActionTurn(item,featureTurn,feature.id); } catch(error) { blocked=error.message; }
+            if (astralState(item).blocked) blocked="Sei incapacitato.";
+          }
+          if (blocked && feature.id===TRANSMUTER_STONE) appendFeatureControl(Object.assign(document.createElement("small"),{textContent:blocked}));
+          if (isGM && !blocked) {
+            const select=classFeatureChoiceControl(feature);
+            select.setAttribute("aria-label","Beneficio della pietra");
+            select.add(new Option("Scegli beneficio…",""),0);
+            select.value="";
+            const note=document.createElement("small");
+            const expectedTurn=currentInitiativeTurnKey(featureTurn);
+            const consume=classFeatureButton("Consuma pietra","Consuma la Pietra del Trasmutatore",
+              ()=>activateClassFeature({sourceId:item.id,featureId:feature.id,choiceId:select.value,expectedTurn}),"Pietra consumata.");
+            const refresh=()=>{
+              note.textContent=transmutations.find(o=>o.id===select.value)?.note || "";
+              note.hidden=!note.textContent;
+              consume.disabled=classFeatureMutating || !select.value;
+            };
+            select.addEventListener("change",refresh);
+            refresh();
+            appendFeatureControl(select);
+            appendFeatureControl(consume);
+            appendFeatureControl(note);
+          }
         } else if (isGM && (feature.id===CREATE_ITEM || feature.id===ANIMATE_ITEM)) {
           const animate=feature.id===ANIMATE_ITEM;
           const label=animate?"Anima":"Crea";
@@ -4938,6 +4969,9 @@ function renderClassFeatures() {
           // The onset and its involuntary nature are confirmed at the table.
         } else if (feature.id===GUARDIAN_SPIRIT) {
           // The end-of-turn heal follows the summon linked by the Shepherd.
+        } else if (isGM && feature.id===THRALLS) {
+          appendFeatureControl(classFeatureButton("Collega servitori","Seleziona i non morti appena creati con un incantesimo di Negromanzia.",
+            ()=>markWizardThralls(item.id),"Servitori collegati."));
         } else if (isGM && feature.id===DURABLE_SUMMONS) {
           appendFeatureControl(classFeatureButton("Proteggi evocazioni","Assegna i PF temporanei alle creature selezionate sulla mappa.",
             ()=>protectWizardSummons(item.id),"PF temporanei assegnati."));
@@ -5076,7 +5110,7 @@ function renderClassFeatures() {
             appendFeatureControl(buildUnsettlingWordsControls(feature));
           } else if (adapter === "turn-undead") {
             appendFeatureControl(buildTurnUndeadControls(feature));
-          } else if (adapter === "turn-creatures" || [CONQUERING,PERFORMANCE,TERROR,SHADOW_LORE,READ_THOUGHTS,HYPNOTIC_GAZE,CHARM_NATURE,ORDER_DEMAND].includes(feature.id)) {
+          } else if (adapter === "turn-creatures" || [CONQUERING,PERFORMANCE,TERROR,SHADOW_LORE,READ_THOUGHTS,HYPNOTIC_GAZE,wizard.command,CHARM_NATURE,ORDER_DEMAND].includes(feature.id)) {
             appendFeatureControl(buildTurnCreaturesControls(feature));
           } else if (adapter === "universal-speech") {
             appendFeatureControl(buildUniversalSpeechControls(feature));
@@ -5494,7 +5528,9 @@ function renderClassFeatures() {
               appendFeatureControl(change);
             }
           }
-          const alreadyActive = Boolean(activeInstance) && feature.id!==TELEPATHIC_SPEECH && feature.id!==BULWARK && feature.id!==TWIST && feature.id!==SPREAD && feature.id!==INFEST && feature.id!==STARRY && feature.id!==FIRE_SPIRIT && feature.id!==SHADOW_HOUND;
+          if (feature.id===TRANSMUTER_STONE && activeInstance?.choiceId && choiceControl)
+            choiceControl.value=activeInstance.choiceId;
+          const alreadyActive = Boolean(activeInstance) && feature.id!==TRANSMUTER_STONE && feature.id!==TELEPATHIC_SPEECH && feature.id!==BULWARK && feature.id!==TWIST && feature.id!==SPREAD && feature.id!==INFEST && feature.id!==STARRY && feature.id!==FIRE_SPIRIT && feature.id!==SHADOW_HOUND;
           const canGrantInspiration = adapter === "bardic-inspiration";
           activate.textContent = !runtimeSupport.ready
             ? "Non disponibile"
@@ -5506,6 +5542,7 @@ function renderClassFeatures() {
           if (runtimeSupport.ready && feature.id===FIRE_SPIRIT) activate.textContent=activeInstance?"Sostituisci · azione":"Evoca · azione";
           if (runtimeSupport.ready && [DRAGON_WINGS,DIVINE_WINGS].includes(feature.id)) activate.textContent="Spiega le ali";
           if (runtimeSupport.ready && feature.id===TELEPATHIC_SPEECH) activate.textContent=activeInstance?"Cambia interlocutore":"Collega";
+          if (runtimeSupport.ready && feature.id===TRANSMUTER_STONE) activate.textContent=activeInstance?"Aggiorna pietra":"Assegna pietra";
           if (runtimeSupport.ready && feature.id===WIND_SOUL) activate.textContent="Condividi volo";
           if (runtimeSupport.ready && feature.id===UMBRAL_FORM) activate.textContent="Trasformati";
           if (runtimeSupport.ready && feature.id===SHADOW_HOUND) activate.textContent="Evoca Segugio";
@@ -5631,7 +5668,12 @@ function renderClassFeatures() {
             appendFeatureControl(activate);
           }
         }
-        if (isGM && feature.id===GRAVE_SOUL) {
+        if (isGM && feature.id===wizard.reap) {
+          const hp=item.metadata?.[META_KEY];
+          if (hp?.hp<hp?.hpMax && !harvestSpent(hp,currentInitiativeTurnKey(featureTurn)))
+            appendFeatureControl(classFeatureButton("Recupera PF","Seleziona la creatura uccisa dal tuo incantesimo.",
+              ()=>harvestSpellKill(item.id,askValue),"Cura applicata."));
+        } else if (isGM && feature.id===GRAVE_SOUL) {
           const spent=soulSpent(item.metadata?.[META_KEY],item.id,featureTurn);
           if (!spent && !astralState(item).blocked) appendFeatureControl(classFeatureButton("Cura","Conferma la morte e applica i PF",
             ()=>keepGraveSoul(item.id,askValue),"Cura applicata."));
@@ -5646,7 +5688,7 @@ function renderClassFeatures() {
           appendFeatureControl(button);
         }
         // Additional confirmed outcomes are visual only. Leave the feature action and resource controls intact.
-        const moments = isGM && feature.id!==TRANSPOSITION && visualButtons(feature.id);
+        const moments = isGM && feature.id!==wizard.stone && feature.id!==TRANSPOSITION && visualButtons(feature.id);
         if (moments) {
           const controls = document.createElement("div");
           controls.className = "class-feature-special-controls";
@@ -5771,7 +5813,7 @@ function setSpellbookEditStatus(message = "", tone = "") {
 }
 
 function buildSpellbookEditor() {
-  draftSpellbook = sanitizeSpellbook(profile?.[SPELLBOOK_FIELD]);
+  draftSpellbook = sanitizeSpellbook(wizardSchoolBook(profile));
   $("spellbookSearch").value = "";
   setSpellbookEditStatus();
   renderSpellbookEditor();
@@ -8036,7 +8078,7 @@ function renderView() {
     label.textContent = labels[key];
     const value = document.createElement("strong");
     const meta=item?.metadata?.[META_KEY];
-    value.textContent = signedText(protectedSave(meta,coverSave(meta,key,frostBonus(meta,key,companionSave(meta,key,profile.savingThrows[key])))));
+    value.textContent = signedText(protectedSave(meta,coverSave(meta,key,frostBonus(meta,key,companionSave(meta,key,stoneSave(meta,key,profile.savingThrows[key],profile))))));
     row.append(label, value);
     return row;
   }));
@@ -8906,7 +8948,7 @@ function subscribeToSceneStateChanges() {
       (dancingOrderPlan(item,featureTurn)?.next.turnKey!==dancingOrderPlan(item,next)?.next.turnKey ||
         inspirationBlocker(item,featureTurn)!==inspirationBlocker(item,next) ||
         countercharmBlocker(item,featureTurn)!==countercharmBlocker(item,next));
-    const pathChanged=item && profile?.characterBuild?.some(row=>["mago-scuola-di-ammaliamento","mago-scuola-di-divinazione","mago-scuola-di-evocazione","druido-circolo-dei-sogni","druido-circolo-del-pastore","druido-circolo-delle-stelle","druido-circolo-della-fiamma"].includes(row.subclassId)) &&
+    const pathChanged=item && profile?.characterBuild?.some(row=>["mago-scuola-di-negromanzia","mago-scuola-di-ammaliamento","mago-scuola-di-divinazione","mago-scuola-di-evocazione","druido-circolo-dei-sogni","druido-circolo-del-pastore","druido-circolo-delle-stelle","druido-circolo-della-fiamma"].includes(row.subclassId)) &&
       currentInitiativeTurnKey(featureTurn)!==currentInitiativeTurnKey(next);
     const readingChanged=item && getClassFeatureState(item).instances.some(i=>i.featureId===READ_THOUGHTS) &&
       canSuggest(item,featureTurn)!==canSuggest(item,next);

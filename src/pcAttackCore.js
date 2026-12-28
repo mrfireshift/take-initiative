@@ -42,6 +42,7 @@ import { overchannelOffer, resolveOverchannel } from "./wizardOverchannel.js";
 import { empoweredEvocation } from "./wizardSpells.js";
 import { AFFINITY, ancestryTypes, draconicElement } from "./sorcererOptions.js";
 import { ENHANCED_BOND, enhancedBondParent, STAR_ARROW, wildfireSource, fungalZombie, hasNatureWard, natureWardBlocks } from "./druidOptions.js";
+import { thrallDamage } from "./wizardThralls.js";
 import { revisedCreatureType, revisedWeaponBonus } from "./rangerRevised.js";
 import { slayerPlan } from "./rangerSlayer.js";
 import { duelistError, spendDuelist, strokeError, spendStroke } from "./rogueLuck.js";
@@ -109,6 +110,7 @@ import { turnedActionBlock, extraplanarTypes, oathTargetType, paladinSpellDC } f
 import { forgeBonus } from "./clericForge.js";
 import { sacredWeaponBenefit } from "./sacredWeapon.js";
 import { protectedSave, auraImmunities } from "./paladinAura.js";
+import { stoneSave } from "./wizardStoneSave.js";
 import { frostBonus } from "./runeKnight.js";
 import { rageImmunities, hasEffectiveCondition } from "./conditionRulesCore.js";
 import { INFECTION, infectionError } from "./beastOptions.js";
@@ -175,10 +177,10 @@ export function pcAttackTargetSaveBonus(item, ability) {
   if (animalStats(meta) && Number.isFinite(card.abilityModifiers?.[ability]))
     return protectedSave(meta,coverSave(meta,ability,frostBonus(meta,ability,companionSave(meta,ability,null))));
   const save = Number(card.savingThrows?.[ability]);
-  if (card.savingThrows?.[ability] !== null && card.savingThrows?.[ability] !== undefined && Number.isFinite(save)) return protectedSave(meta,coverSave(meta,ability,frostBonus(meta,ability,companionSave(meta,ability,Math.trunc(save)))));
+  if (card.savingThrows?.[ability] !== null && card.savingThrows?.[ability] !== undefined && Number.isFinite(save)) return protectedSave(meta,coverSave(meta,ability,frostBonus(meta,ability,companionSave(meta,ability,stoneSave(meta,ability,Math.trunc(save),card)))));
   const modifier = Number(card.abilityModifiers?.[ability]);
   const npc = String(meta.attitude || "").trim().toLowerCase() !== "pc" && !!card[MONSTER_PROFILE_FIELD];
-  return npc && card.abilityModifiers?.[ability] !== null && card.abilityModifiers?.[ability] !== undefined && Number.isFinite(modifier) ? protectedSave(meta,coverSave(meta,ability,Math.trunc(modifier))) : null;
+  return npc && card.abilityModifiers?.[ability] !== null && card.abilityModifiers?.[ability] !== undefined && Number.isFinite(modifier) ? protectedSave(meta,coverSave(meta,ability,stoneSave(meta,ability,Math.trunc(modifier),card))) : null;
 }
 
 // The conditions of a monster's action a target is immune to (its monster card's immunities, D3), and those of its species
@@ -1912,9 +1914,10 @@ export function pcAttackPreview({
     ...Object.fromEntries(chosenExtras.map((extra, index) => [`x${index + 1}`, extra.amount])),
   };
   const weaponId = attack.components[0]?.id;
+  const thrallBonus=thrallDamage(sourceItem,attack);
   const revisedBonus=revisedWeaponBonus(sourceItem,targetItem,attack);
-  if (!miss && (forge || revisedBonus || attack.companionBonus || slayer.added || monk.markBonus || command.added || style.bonus || kensei.added || kensei.bonus) && validAmount(allAmounts[weaponId])) {
-    allAmounts[weaponId] = Math.max(0,Number(allAmounts[weaponId]) + revisedBonus + (monk.markBonus || 0) + (command.added || 0) + kensei.added + kensei.bonus + forge + style.bonus + (slayer.added || 0) + (attack.companionBonus || 0));
+  if (!miss && (forge || revisedBonus || thrallBonus || attack.companionBonus || slayer.added || monk.markBonus || command.added || style.bonus || kensei.added || kensei.bonus) && validAmount(allAmounts[weaponId])) {
+    allAmounts[weaponId] = Math.max(0,Number(allAmounts[weaponId]) + revisedBonus + thrallBonus + (monk.markBonus || 0) + (command.added || 0) + kensei.added + kensei.bonus + forge + style.bonus + (slayer.added || 0) + (attack.companionBonus || 0));
   }
   if (ambush.double) doubleHit(allAmounts);
   const profileDefenses = targetItem ? damageDefensesForItem(targetItem, META_KEY) : {};
@@ -2381,10 +2384,11 @@ export function buildPcAttackMutation({
     ...chosenExtras.map((extra, index) => [`x${index + 1}`, extra.amount]),
   ]);
   // A monster's hit effect (fase 5, lotto 4): its save's damage joins the attack's, its conditions the attack's command.
+  const thrallBonus=thrallDamage(sourceItem,attack);
   const revisedBonus=revisedWeaponBonus(sourceItem,targetItem,attack);
-  if (!miss && (forge || revisedBonus || attack.companionBonus || slayer.added || monk.markBonus || command.added || style.bonus || kensei.added || kensei.bonus)) {
+  if (!miss && (forge || revisedBonus || thrallBonus || attack.companionBonus || slayer.added || monk.markBonus || command.added || style.bonus || kensei.added || kensei.bonus)) {
     const id=attack.components[0].id;
-    inputs[id]=Math.max(0,Number(inputs[id]) + revisedBonus + (monk.markBonus || 0) + (command.added || 0) + kensei.added + kensei.bonus + forge + style.bonus + (slayer.added || 0) + (attack.companionBonus || 0));
+    inputs[id]=Math.max(0,Number(inputs[id]) + revisedBonus + thrallBonus + (monk.markBonus || 0) + (command.added || 0) + kensei.added + kensei.bonus + forge + style.bonus + (slayer.added || 0) + (attack.companionBonus || 0));
   }
   if (ambush.double) doubleHit(inputs);
   const wards=new Map();
@@ -2554,6 +2558,7 @@ export function buildPcAttackMutation({
       ...(attack.spell ? { spellId: attack.spell.spellId, spellName: attack.spell.name, slotLevel: spellPlan.slotLevel } : {}) },
     action: { id: attack.id, label: actionName, ...(pcAttackSave(attack) ? {} : { attackOutcome: outcome }) },
     ...(foe.marking?{favoredFoe:targetItem.id}:{}),
+    ...(!miss && thrallBonus?{thrallBonus}:{}),
     ...(!miss && revisedBonus?{revisedEnemy:revisedBonus}:{}),
     ...(slayer.record?{foeSlayer:slayer.record}:{}),
     ...(command.instanceId?{commandRoll:command.added}:{}),

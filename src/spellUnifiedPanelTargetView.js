@@ -343,7 +343,7 @@ export function renderTargetMatrix(documentRef, model, callbacks = {}) {
     button.addEventListener("click", () => callbacks.onTargetFactionToggle?.(faction.value));
     filterBar.append(button);
   }
-  section.append(filterBar);
+  if (!targets.fixedSelf) section.append(filterBar);
 
   const spatialLabel = String(targets.spatialLabel || "").trim();
   if (spatialLabel) {
@@ -561,7 +561,7 @@ export function renderTargetMatrix(documentRef, model, callbacks = {}) {
       text: targets.emptyLabel,
     }));
   }
-  section.append(list);
+  if (!targets.fixedSelf) section.append(list);
 
   if (targets.primary.visible && targets.selection?.mode !== "primary-then-secondary") {
     const options = targets.candidates

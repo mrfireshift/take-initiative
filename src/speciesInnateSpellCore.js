@@ -11,6 +11,7 @@ import { planSpellCastCost } from "./spellSlotSpendCore.js";
 import { getSpellDefinition } from "./spells-srd.js";
 // Class sources share the grant route with innate spells.
 import { TELEKINETIC_MASTER, DICE } from "./psiWarrior.js";
+import { SHAPECHANGER } from "./wizardOptions.js";
 import { DREAM_WALKER, dreamScrying, STAR_MAP, THOUSAND_FORMS } from "./druidOptions.js";
 import { CONSULT, consultation } from "./ancestralGuardian.js";
 import { ARC, EMPTY_BODY, SHADOW_ARTS, monkSpellFeature } from "./monkOptions.js";
@@ -109,7 +110,7 @@ export function speciesSpellCast({ actionId = "", card = {}, resources = {}, spe
   const psi=feature.id===TELEKINETIC_MASTER;
   const ranger=feature.innateSpell.rangerFreeCast;
   const druid=feature.id===STAR_MAP || feature.id===THOUSAND_FORMS || feature.id===DREAM_WALKER;
-  const available = druid || ranger || invocation || monk || psi || spirits ? getEnabledClassFeatures(card)
+  const available = feature.id===SHAPECHANGER || druid || ranger || invocation || monk || psi || spirits ? getEnabledClassFeatures(card)
     : feature.featId ? featFeaturesForProfile(card) : speciesFeaturesForProfile(card, level);
   if (!available.some((entry) => entry.id === feature.id)) return null;
   const ability = speciesSpellAbility(feature, card);
@@ -117,7 +118,7 @@ export function speciesSpellCast({ actionId = "", card = {}, resources = {}, spe
   let uses = speciesSpellUses(feature, card, resources);
   if (psi && !uses?.current) uses=speciesSpellUses({resourceCosts:[{poolId:DICE,amount:1}]},card,resources);
   const total = arcanum ? speciesSpellUses(origin, card, resources) : null;
-  const kind = druid ? "Druido" : ranger ? "Ranger" : spirits ? "Barbaro" : psi ? "Guerriero" : monk ? "Monaco" : arcanum ? "Arcano" : invocation ? "Supplica" : feature.featId ? "Incantesimo di talento" : "Incantesimo di specie";
+  const kind = feature.id===SHAPECHANGER ? "Mago" : druid ? "Druido" : ranger ? "Ranger" : spirits ? "Barbaro" : psi ? "Guerriero" : monk ? "Monaco" : arcanum ? "Arcano" : invocation ? "Supplica" : feature.featId ? "Incantesimo di talento" : "Incantesimo di specie";
   const usesText = uses && !uses.unlimited && uses.current !== null && uses.maximum !== null ? ` · usi ${uses.current}/${uses.maximum}` : "";
   return {
     feature,
@@ -149,11 +150,11 @@ export function planSpeciesSpellCost({ cast, sourceId = "", card = {}, resources
     if (!live) return {...nothing,exhausted:true,message:"Mille Forme non disponibile."};
     return {...nothing,slotLevel:live.slotLevel,castContext:{sourceFeatureId:THOUSAND_FORMS,spellcastingAbility:"wis"}};
   }
-  if (spell.rangerFreeCast || cast.feature.id===STAR_MAP) {
+  if (spell.rangerFreeCast || cast.feature.id===STAR_MAP || cast.feature.id===SHAPECHANGER) {
     const live=speciesSpellCast({actionId:speciesSpellActionId(cast.feature.id),card,resources,spellId:cast.spellId});
     if (!live?.uses?.current || !cast.uses?.current) return {...nothing,exhausted:true,
       message:"Uso gratuito non disponibile. Per spendere uno slot, lancia l’incantesimo dal libro."};
-    return {...nothing,slotLevel:live.slotLevel,spent:live.feature.name,castContext:{sourceFeatureId:live.feature.id,spellcastingAbility:"wis"},
+    return {...nothing,slotLevel:live.slotLevel,spent:live.feature.name,castContext:{sourceFeatureId:live.feature.id,spellcastingAbility:live.feature.id===SHAPECHANGER?"int":"wis"},
       operation:{type:"class-feature:adjust-resource",sourceId,operationId:"primal:"+live.feature.id+":"+Date.now().toString(36),
         abilityModifiers:card.abilityModifiers,
         pool:live.uses.pool,characterBuild:card.characterBuild,adjustment:{delta:-1},requireAvailable:true}};

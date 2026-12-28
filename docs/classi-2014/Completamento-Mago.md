@@ -419,6 +419,80 @@ Il tavolo decide suono, immagine e cambiamenti con Illusioni Duttili. Per Realt�
 
 [Prove di progressione, origini e sostituzione](../../test/wizardIllusion.test.js). Superate 10 prove mirate e 547 estese, con una saltata. Entrambe le build riuscite. Nel VTT 15 controlli prima e 16 dopo. Confrontati Illusionista, Illusionista/Stregone e Abiuratore. Nessun duplicato, nessuna modifica al libro salvato e nessuno scorrimento orizzontale.
 
+## MG7a · Raccolto Macabro
+
+Dal 2° livello la scheda del Negromante consente di [recuperare PF](https://dnd5e.wikidot.com/wizard:necromancy) una volta per turno, anche in un turno altrui. Il DM seleziona la vittima a 0 PF e conferma che la morte è dovuta all’incantesimo del Mago. Sceglie livello del lancio e scuola in un unico menu. La cura vale il doppio del livello, il triplo per Negromanzia, entro i PF massimi. I PF temporanei non cambiano. Costrutti e non morti riconosciuti sono esclusi. In assenza di tipo, il DM verifica l’esclusione.
+
+La scheda non deduce una morte dallo zero, che può anche indicare una creatura svenuta. Ricontrolla selezione, permessi, PF e turno alla conferma. Annulla ripristina insieme cura e disponibilità. Senza iniziativa il tavolo gestisce il limite per turno. Se la vittima è già stata rimossa dalla mappa si registrano i PF a mano.
+
+[Prove di cura e annullamento](../../test/wizardHarvest.test.js). Superate 6 prove mirate e 634 estese, con una saltata. Entrambe le build riuscite. Nel VTT 15 controlli prima e 22 dopo. Un incantesimo di Negromanzia di 3° porta Alessia da 4 a 13 PF e conserva i 5 PF temporanei. Il comando torna nel turno successivo. Verificati anche Abiuratore e Stregone/Ladro.
+
+## MG7b · Impervio alla Non Morte
+
+Dal 10° livello [Impervio alla Non Morte](https://dnd5e.wikidot.com/wizard:necromancy) protegge anche i PF massimi. La resistenza ai danni necrotici era già disponibile. Ferire su TS fallito infligge i danni effettivi senza creare la riduzione del massimo. Nella console Boss il Bacio della Vergine del Gelo cura ancora il boss dei danni necrotici subiti dalla vittima. Il promemoria e la cronologia non chiedono più di ridurre il massimo protetto. Se si cambia bersaglio, l’indicazione segue la nuova creatura. La protezione non impedisce di correggere la scheda o di terminare un aumento provvisorio.
+
+[Ferire](../../test/maxHpIntegration.test.js) e [attacco del boss](../../test/bossActionTranche6Integration.test.js) con livello inferiore, privilegio disattivato, danni, cura e Annulla. Superate 40 prove mirate e 751 estese, con una saltata. Entrambe le build riuscite. Nel VTT 10 controlli prima e 10 dopo per Ferire, 15 prima e 15 dopo per il boss. Da 80/100 PF con 49 danni necrotici il Mago passa a 56/100 anziché 56/76. Con il boss subisce 9 danni necrotici e 7 da freddo, il boss recupera 9 PF.
+
+## MG7c · Servitori Non Morti nel libro
+
+Dal 6° livello [Servitori Non Morti](https://dnd5e.wikidot.com/wizard:necromancy) mette Animare Morti nel libro se manca. La scheda lo mostra di 3° livello, da preparare. Prepararlo occupa un posto salvo la normale eccezione degli Incantesimi Personali. Se era già presente, il libro conserva fonte, preferiti e preparazione. La sola apertura non scrive sulla scheda.
+
+[Prove di libro, multiclasse e Incantesimi Personali](../../test/wizardThralls.test.js). Superate 15 prove mirate e 603 estese, con una saltata. Entrambe le build riuscite. Nel VTT 13 controlli prima e 17 dopo. Il Negromante passa da 0 a 1 preparato su 10 e mantiene le altre scelte. Verificati anche Negromante/Chierico con la magia già presente e Abiuratore senza il privilegio.
+
+## MG7d · Servitori Non Morti al lancio
+
+Per [Animare Morti](https://www.dndbeyond.com/spells/1996-animate-dead) il pannello usa il limite di creazione. [Servitori Non Morti](https://dnd5e.wikidot.com/wizard:necromancy) consente di selezionare un cadavere o un cumulo di ossa in più. Il Negromante può quindi scegliere fino a due bersagli al 3° livello, quattro al 4°, sei al 5° e così via. Il controllo si applica al lancio, compresi quelli del multiclasse. Creare Non Morti resta invariato.
+
+Il pannello registra il lancio. Il tavolo verifica che i resti siano idonei e dispone le pedine. Il rinnovo del controllo sulle creature già animate segue il suo limite ordinario, quattro al 3° più due per livello superiore. Non si aggiunge il beneficio di creazione. Per registrare un rinnovo più ampio della selezione di creazione si usa la deroga ai bersagli già presente.
+
+[Prove di selezione e registrazione dal 3° al 9°](../../test/wizardThrallTargets.test.js). Superate 12 prove mirate e 434 estese, con una saltata. Entrambe le build riuscite. Nel VTT 9 controlli prima e 9 dopo. Il limite cambia da uno a due senza attivare la deroga. Il lancio usa un solo slot e Annulla lo restituisce.
+
+## MG7e · Servitori Non Morti sulla mappa
+
+Con [Servitori Non Morti](https://dnd5e.wikidot.com/wizard:necromancy) il DM seleziona le pedine appena create dal Negromante con un incantesimo di necromanzia e usa «Collega servitori». Il gioco controlla il tipo quando disponibile, evita i duplicati e registra una condizione rimovibile. Il massimo dei PF cresce del livello da Mago. Una pedina a pieni PF resta a pieni PF. Su una pedina ferita si alza solo il massimo per evitare una cura involontaria.
+
+Il bonus di competenza del creatore al momento del collegamento si somma una sola volta al danno dell'arma, prima delle resistenze. Il critico non lo raddoppia. Il tavolo verifica chi ha creato le creature e applica il bonus sui tiri risolti fuori dalla console.
+
+[Prove di collegamento, danno e annullamento](../../test/wizardThrallBonus.test.js). Superate 13 prove mirate e 1.537 estese, con una saltata. Entrambe le build riuscite. Nel VTT 14 controlli prima e 19 dopo sulle schede, 9 prima e 9 dopo in Attacchi. Un Mago 6/Guerriero 4 porta due pedine da 20 a 26 PF massimi. Un colpo da 13 passa a 17 e poi a 8 per la resistenza. Verificato Annulla in entrambi i flussi.
+
+## MG7f · Comandare Non Morti
+
+Dal 14° [Comandare Non Morti](https://dnd5e.wikidot.com/wizard:necromancy) richiede una creatura visibile entro 18 m. Scheda e Attacchi mostrano la CD di Carisma e raccolgono l'esito del tiro fisico. Il gioco verifica il tipo se noto, la portata, la capacità di agire e il turno. La linea di vista effettiva e il tipo sconosciuto spettano al tavolo. L'immunità al fascino da sola non esclude il bersaglio.
+
+Ogni nuovo tentativo valido spende l'azione e libera il precedente servitore, anche se il nuovo bersaglio resiste. Un successo iniziale lo esclude per questo Mago anche dopo i riposi. Si usa l'identità del personaggio se presente, altrimenti quella della pedina. Con INT almeno 8 il tiro ha vantaggio. Con INT almeno 12 la creatura può ripetere il tiro ogni ora. Il DM termina il comando se si libera. Trattiamo questo esito come fine del controllo. La preclusione permanente si applica al successo iniziale. Il tavolo gestisce il comportamento amichevole senza sovrascrivere la fazione del token.
+
+[Prove di selezione, nuovo uso, riposi, archivio e Annulla](../../test/wizardCommand.test.js). Superate 11 prove mirate e 763 estese, con una saltata. Entrambe le build riuscite. Nel VTT 5 controlli prima e 11 dopo in Attacchi, 14 prima e 19 dopo sulle schede. Provati fallimento e successo, spesa dell'azione, nessun comando estraneo e Annulla.
+
+## MG7g · Pietra del Trasmutatore
+
+La [Pietra del Trasmutatore](https://dnd5e.wikidot.com/wizard:transmutation) mantiene le cinque resistenze e offre altri tre benefici nello stesso menu. Scurovisione arriva a 18 m senza accorciare una vista migliore. Velocità aggiunge 3 m prima dei moltiplicatori e rispetta le condizioni che impediscono il movimento. La competenza nei TS Costituzione si applica al portatore nelle schede, nella vista gruppo, in Attacchi e nei promemoria di concentrazione. Si usa il suo livello, o il GS del mostro se noto e il tiro corrisponde al modificatore senza competenza. Non si riscrive la scheda.
+
+«Assegna pietra» e «Aggiorna pietra» selezionano un solo portatore per Mago. Il cambio conserva la scelta corrente e rimuove il beneficio precedente. Annulla ripristina anche la variante della condizione, comprese le resistenze. Il tavolo verifica le 8 ore di creazione, il possesso della pietra e l'eventuale lancio di Trasmutazione di 1° o superiore per cambiarne l'effetto. Applica la velocità solo senza ingombro. Senza livello, GS o dati sufficienti il DM gestisce il bonus del tiro.
+
+[Prove di portatore, difese, movimento e TS](../../test/wizardStone.test.js). Superate 41 prove mirate e 901 estese, con una saltata. Entrambe le build riuscite. Nel VTT 12 controlli prima e 19 dopo, incluse altre due schede. Verificati otto benefici, scurovisione su un alleato, passaggio al Mago e ripristino sull'alleato.
+
+## MG7h · Mutaforma nel libro
+
+Dal 10° livello da [Trasmutatore](https://dnd5e.wikidot.com/wizard:transmutation), Metamorfosi compare nel libro se manca. La preparazione per il lancio ordinario è una scelta del Mago. Il libro conserva una copia già presente, anche se ottenuta da un'altra classe. L'uso personale senza slot è separato.
+
+[Prove di livello, multiclasse, origine, preparazione e assenza di duplicati](../../test/wizardShapechanger.test.js). Superate 9 prove mirate e 626 estese, con una saltata. Entrambe le build riuscite. Nel VTT 13 controlli prima e 17 dopo. Il Trasmutatore prepara Metamorfosi passando da 0 a 1 incantesimo su 14. Controllati anche un Mago/Bardo con Metamorfosi già nota e un Abiuratore.
+
+## MG7i · Lancio personale di Mutaforma
+
+Il [Trasmutatore](https://dnd5e.wikidot.com/wizard:transmutation) può aprire Metamorfosi dal privilegio anche se non l'ha preparata. L'uso personale è di 4° livello senza slot e torna al riposo breve o lungo. Il pannello parte dal Mago e mostra il limite della bestia. La verifica del bersaglio e del GS massimo di 1 si ripete alla risoluzione. Il lancio ordinario dal libro mantiene i suoi limiti.
+
+[Prove di accesso, risorsa e scelta della forma](../../test/wizardShapechangerCast.test.js) e [lancio, PF, concentrazione e Annulla](../../test/transformationHpIntegration.test.js). Superate 17 prove iniziali, 946 estese con una saltata e 197 mirate dopo le correzioni al pannello. Verificato il rifiuto di una bestia di GS 2 senza spendere l'uso. La forma valida porta il personaggio da 19/40 a 11/11 PF. Annulla ripristina insieme PF, uso e concentrazione. Entrambe le build riuscite. Nel VTT 12 controlli prima e 16 dopo. Verificati l'apertura dalla scheda, il bersaglio personale, il livello fisso e l'assenza del comando su due altre schede.
+
+## MG7j · Maestro Trasmutatore
+
+Dal 14° [Maestro Trasmutatore](https://dnd5e.wikidot.com/wizard:transmutation) richiede la propria pietra in mano. La scheda e Attacchi offrono quattro benefici. Il comando usa l'azione, rimuove la pietra e impedisce di crearne un'altra prima del riposo lungo. Il riposo permette di ricrearla, senza assegnarla automaticamente. Una scelta rifiutata lascia intatti pietra e azione.
+
+- Panacea cura fino al massimo ripristinato, rimuove malattie, veleni e gli incantesimi riconosciuti da Rimuovi Maledizione. Si conservano i PF temporanei e gli effetti estranei. Il tavolo verifica maledizioni e altri effetti non registrati.
+- Ripristinare la vita applica le regole del plugin per Rianimare Morti senza slot né incantesimo nel libro. Il tavolo conferma la possibilità del ritorno e i componenti prima di procedere. Si ripristina 1 PF e si applica la penalità di ritorno.
+- Trasformazione maggiore e Ripristinare la giovinezza consumano la pietra. Manipolazione dell'oggetto, consenso e variazione dell'età apparente si risolvono al tavolo. Anche Alchimia Minore e i costi di trascrizione di Trasmutatore Sapiente restano al tavolo.
+
+[Prove di consumo, Panacea, ritorno in vita, riposi e Annulla](../../test/wizardMaster.test.js). Superate 61 prove mirate e 950 estese, con una saltata. Entrambe le build riuscite. Nel VTT 13 controlli prima e 21 dopo. Provati il Mago 14/Guerriero 6 e due altre schede, l'assegnazione al Mago, Panacea su un alleato, l'azione spesa, il blocco della nuova pietra e Annulla.
+
 ## Piano
 
 | Lotto | Consegna e criterio di verifica |
@@ -430,7 +504,7 @@ Il tavolo decide suono, immagine e cambiamenti con Illusioni Duttili. Per Realt�
 | MG4 | Abiurazione Migliorata verificata in MG4a. Creazione, ricarica e riposo verificati in MG4b. Assorbimento nella console Effetti verificato in MG4b2. Attacchi singoli e aree della console Attacchi verificati in MG4b3. Console Boss verificata in MG4b4. Dardo Incantato verificato in MG4b5. Danni ordinari del pannello verificati in MG4b6. Colpo ed esplosione verificati in MG4b7. Spruzzo Prismatico verificato in MG4b8. Muro Prismatico verificato in MG4b9. Attacchi ripetuti, azioni degli incantesimi attivi e punizioni verificati in MG4b10. Vincolo di Interdizione verificato in MG4b11. Reazioni di trasferimento verificate in MG4b12. Ritorsioni verificate in MG4b13. Promemoria di turno e di zona verificati in MG4b14. Danni diretti e ritorsioni manuali verificati in MG4b15. Danni su più creature e spese simultanee verificati in MG4b16. Scheda di Abiurazione verificata in MG4b17. Spore e Spirito della Fiamma verificati in MG4b18. Interdizione Proiettata verificata in MG4b19 sui danni con reazione. Resistenza agli Incantesimi verificata in MG4c. Restano le risoluzioni speciali e gli altri effetti successivi. Provare assorbimento, eccedenza, alleato, concentrazione e annullamento senza alterare la sincronizzazione dei PF. |
 | MG5 | Invocazione ed Evocazione. MG5a copre Plasmare Incantesimi sui TS iniziali nel pannello. MG5b allinea Trucchetto Potente in Attacchi e Incantesimi. MG5c limita Invocazione Potente a un tiro per lancio. MG5d estende la protezione alle aree di Attacchi. MG5e introduce Saturazione Magica nei tiri ordinari di Incantesimi. MG5f estende Saturazione Magica agli attacchi con incantesimi. MG5g copre Dardo Incantato nel pannello. MG5h filtra i tiri da danno con Evocazione Focalizzata. MG5i assegna i PF temporanei di Evocazioni Perduranti. MG5j ricarica Trasposizione Benevola. MG5k integra salto e scambio sulla mappa. MG5l conserva Saturazione Magica per gli attacchi preparati. MG5m sposta bersagli ed esiti dell’azione preparata al rilascio. MG5n conserva Saturazione Magica nella preparazione del pannello Incantesimi. MG5o verifica le azioni successive con tiri ripetuti. MG5p collega Tocco del Vampiro alla concentrazione attiva. MG5q collega le zone alla scelta del lancio. Rivedere i limiti delle risoluzioni speciali in MG10. |
 | MG6 | Ammaliamento e Illusione. MG6a verifica incapacità e bersagli dello Sguardo. MG6b verifica mantenimento e riposo lungo. MG6c integra Fascino Istintivo. MG6d integra Sosia Illusorio. MG6e integra Ammaliamento Condiviso. MG6f integra Illusione Minore Migliorata e verifica i riferimenti delle due scuole. |
-| MG7 | Negromanzia e Trasmutazione. Verificare limiti per turno, creature e portatore della pietra. |
+| MG7 | Negromanzia e Trasmutazione. MG7a integra Raccolto Macabro. MG7b protegge i PF massimi con Impervio alla Non Morte. MG7c aggiunge Animare Morti al libro. MG7d integra il bersaglio aggiuntivo. MG7e collega i servitori. MG7f integra Comandare Non Morti. MG7g integra tutti gli otto benefici della Pietra. MG7h aggiunge Metamorfosi al libro. MG7i integra il lancio personale. MG7j completa Maestro Trasmutatore. Passare a MG8. |
 | MG8 | Magia della Guerra e Canto della Lama. Verificare reazioni, attacchi, concentrazione e fine dei benefici. |
 | MG9 | Ordine degli Scribi. Provare collegamenti con il libro, origine del lancio e risorse indipendenti. |
 | MG10 | Rivalutare tutte le capacità e le due opzioni. Ripetere i controlli su tre fonti, multiclassi, altre classi e versioni Owlbear e VTT. Riportare i dubbi nel registro comune. |

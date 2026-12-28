@@ -401,6 +401,20 @@ async function castOn(spellId, slotLevel, targetId, { amount, outcome, targetCon
 
 const harmOf = (id) => pillOf(id, "Ferire");
 
+test("MG7b · Ferire infligge danni ma non riduce il massimo del Negromante dal 10°", async()=>{
+  for (const [level,disabled] of [[9,false],[10,true],[10,false]]) {
+    const initiativeCard={characterBuild:[{classId:"mago",subclassId:"mago-scuola-di-negromanzia",level},
+      {classId:"guerriero",level:5}],...(disabled?{classFeaturesConfigured:true,enabledClassFeatureIds:[]}:{})};
+    await resetScene([token(CASTER,60,60),token("orc",80,100,{attitude:"enemy",initiativeCard})]);
+    await castOn("harm",6,"orc",{amount:49,outcome:"failed"});
+    const protectedMax=level===10&&!disabled;
+    assert.deepEqual(hpOf("orc"),protectedMax?[56,100]:[31,51]);
+    assert.equal(!!harmOf("orc"),!protectedMax);
+    await undoLast();
+    assert.deepEqual(hpOf("orc"),[80,100]);
+  }
+});
+
 test("X2: Ferire fallito: 49 necrotici e massimo ridotto di 49 nello stesso lancio; un solo Annulla", async () => {
   await resetScene([token(CASTER, 60, 60), token("orc", 80, 100, { attitude: "enemy" })]);
   await castOn("harm", 6, "orc", { amount: 49, outcome: "failed" });

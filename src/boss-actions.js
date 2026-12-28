@@ -35,6 +35,7 @@ import { attackDefensesFor, damageDefensesForItem, markNonmagicalDefenses, relev
 import { bossActionAreaRuleId,bossAreaShapeLabel,bossGroupRequiresConfirmation,bossTargetImmune,bossGrappledIds,bossGrappleBlocker,bossEffectSummaryParts,
   bossMarkApplies,bossMarkReady,bossTargetMarked,bossMarkBlocker,bossMarkedDefenses,bossTriggerMet,bossActiveEffects,bossThrowDistances,
   bossSeamRuleId,BOSS_SEAM_ITEM_KEY,bossSeamSegments,bossSeamSegmentLabel } from "./bossActionExecutionCore.js";
+import { inuredToUndeath } from "./wizardOptions.js";
 import { requestSpellAreaPlacement, cancelSpellAreaPlacementRequest, createSpellAreaPlacementRequestId } from "./spellAreaPlacementClient.js";
 import { spellTeleportDestinationPosition } from "./spellTeleportCore.js";
 import { bossSeamDrawingIds,bossSeamPortalSpecs,bossSeamChainPortalSpecs,BOSS_SEAM_PORTAL_ASSET,BOSS_SEAM_PORTAL_PIXELS,BOSS_SEAM_PORTAL_CELLS } from "./bossSeamPortalCore.js";
@@ -1421,6 +1422,12 @@ export function bootBossActions(documentRef=document, overrides={}) {
       const ward=wards.get(draft.targetId);
       clear(total);total.append(node("strong",String(amount))," danni",noDamageOutcome()?"":draft.outcome==="passed"?" (metà)":draft.outcome==="miss"?" (mancato)":"",hpChangeText(draft.targetId,amount));
       if(ward)total.append(" · Interdizione −"+ward.absorbed);
+      if(draft.action.execution.drain) {
+        const note=$("boss-drain-rules")?.querySelector("pre");
+        if(note) note.textContent=inuredToUndeath(targetById(draft.targetId)?.metadata?.[META_KEY]?.initiativeCard)
+          ? "Impervio alla Non Morte · PF massimi protetti. L’attacco origina dalla Proiezione Fatata."
+          : "A mano: "+draft.action.manualText;
+      }
       if(draft.action.execution.drain && draft.outcome==="hit" && draft.targetId) {
         const necrotic=bossDefendedDamage(bossActionDamageComponents(draft.action).filter(component=>component.id===draft.action.execution.drain.component),
           ward?.inputs??draft.amounts,"hit",hitDefenses(draft.targetId),ignoredFor(draft.targetId));
@@ -1676,7 +1683,9 @@ export function bootBossActions(documentRef=document, overrides={}) {
       card.appendChild(node("p",`Totale stampato ${execution.printedTotalAverage}; medie calcolate ${components.map(c=>c.defaultAmount).join(" + ")} = ${components.reduce((sum,c)=>sum+Number(c.defaultAmount || 0),0)}. Nessuna ripartizione automatica del resto.`,"note"));
     }
     if(execution.drain && String(action.manualText || "").trim()) {
-      card.appendChild(manualRulesBlock("A mano: "+action.manualText));
+      const rules=manualRulesBlock("A mano: "+action.manualText);
+      rules.id="boss-drain-rules";
+      card.appendChild(rules);
     }
     if(manualPrerequisite(action)) {
       const step=node("div","","manual-step");const label=node("label");

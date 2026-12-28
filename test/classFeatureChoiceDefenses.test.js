@@ -35,7 +35,8 @@ test("each type is a variant of the pill, and the chosen one is the defense", ()
   for (const [featureId, build, types] of CASES) {
     const feature = CLASS_FEATURE_BY_ID.get(featureId);
     assert.equal(feature.runtimeSupport.status, "implemented", featureId);
-    assert.deepEqual(classFeatureChoiceOptions(feature).map((option) => option.id), types, featureId);
+    const expected=featureId===STONE ? [...types,"darkvision","speed","constitution"] : types;
+    assert.deepEqual(classFeatureChoiceOptions(feature).map((option) => option.id), expected, featureId);
     for (const type of types) {
       const [pill] = pillsOf(featureId, build, type);
       assert.equal(pill.choiceId, type);

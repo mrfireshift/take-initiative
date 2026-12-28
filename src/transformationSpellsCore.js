@@ -6,6 +6,7 @@
 // Each target the spell takes gets a pill of the spell's instance with the form of its row («Forma»): the pill ends with
 // the caster's concentration, and the coordinator swaps the hit points (lotto W5). Pure: the area panel's executor puts
 // these applications among the resolution's own.
+import { SHAPECHANGER } from "./wizardOptions.js";
 import { ID } from "./constants.js";
 import { ANIMATE_ITEM } from "./bardOptions.js";
 import {
@@ -42,7 +43,8 @@ const DETAIL = Object.freeze({
  * level (a character's, from its card) or its challenge rating, which a monster's card does not keep, so the table checks
  * it (crUnknown); Shapechange reads the caster's level.
  */
-export function transformationSpellContext({ spellId = "", target = null, caster = null } = {}) {
+export function transformationSpellContext({ spellId = "", target = null, caster = null, sourceFeatureId = "" } = {}) {
+  if (spellId==="polymorph" && sourceFeatureId===SHAPECHANGER) return {kind:"polymorph",targetCr:1};
   const template = transformationSpellTemplate(spellId);
   if (!template) return null;
   const shapechange = template.kind === "shapechange";
@@ -56,7 +58,7 @@ export function transformationSpellContext({ spellId = "", target = null, caster
  * the applications as saveSpellResolutionOperations reads them (one target each), the errors in Italian.
  */
 export function transformationSpellApplications({
-  spellId = "", takenIds = [], targetContexts = {}, items = [], caster = null,
+  spellId = "", takenIds = [], targetContexts = {}, items = [], caster = null, sourceFeatureId = "",
 } = {}) {
   const template = transformationSpellTemplate(spellId);
   if (!template) return { applications: [], errors: [] };
@@ -66,6 +68,10 @@ export function transformationSpellApplications({
   for (const id of [...new Set((Array.isArray(takenIds) ? takenIds : []).map(String))]) {
     const item = byId.get(id);
     const name = String(item?.name || "Il bersaglio").trim();
+    if (spellId==="polymorph" && sourceFeatureId===SHAPECHANGER && id!==caster?.id) {
+      errors.push("Mutaforma ha effetto solo su chi lo usa.");
+      continue;
+    }
     if (template.kind === "shapechange" && caster?.id && id !== caster.id) {
       errors.push(`${template.conditionName}: il bersaglio è chi lancia, non ${name}.`);
       continue;
@@ -85,7 +91,7 @@ export function transformationSpellApplications({
       errors.push(`${name}: scegli la forma.`);
       continue;
     }
-    const check = transformationFormAllowed(form, transformationSpellContext({ spellId, target: item, caster }));
+    const check = transformationFormAllowed(form, transformationSpellContext({ spellId, target: item, caster, sourceFeatureId }));
     if (!check.allowed) {
       errors.push(`${name}: forma non ammessa. ${check.reasons.join(" ")}`);
       continue;
@@ -106,7 +112,9 @@ export function transformationSpellApplications({
 
 // The same context from levels already read (the spell panel's candidates carry the target's level, characterLevel):
 // what the «Forma» field of a row checks while the GM chooses.
-export function transformationSpellFieldContext({ spellId = "", targetLevel = 0, casterLevel = 0 } = {}) {
+export function transformationSpellFieldContext({ spellId = "", targetLevel = 0, casterLevel = 0, sourceFeatureId = "" } = {}) {
+  if (spellId==="polymorph" && sourceFeatureId===SHAPECHANGER)
+    return transformationSpellContext({spellId,sourceFeatureId});
   const template = transformationSpellTemplate(spellId);
   if (!template) return null;
   return template.kind === "shapechange"

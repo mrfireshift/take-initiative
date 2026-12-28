@@ -1,3 +1,4 @@
+import { inuredToUndeath } from "./wizardOptions.js";
 import { wardedDamage, wardOperations, wardRecords } from "./wizardWardDamage.js";
 import { majestyAttempt } from "./bardPresence.js";
 import { ID } from "./constants.js";
@@ -428,7 +429,8 @@ export function buildBossActionMutation({
   }
   const use=buildBossActionUse({profile,action,sourceItem,actionInstanceId,round});
   recordMarkUses(use.runtimeState,marked?[targetItem.id]:[],round);
-  const manualText = hitChoice?.id === "pull"
+  const protectedMax=execution.drain && inuredToUndeath(targetMeta.initiativeCard);
+  const manualText = execution.drain && (miss || protectedMax) ? "" : hitChoice?.id === "pull"
     ? `Trascina ${targetItem.name || "il bersaglio"} di ${hitChoice.distance} ft. verso ${sourceItem.name || profile.name} sulla mappa (se ${hitChoice.maxSize} o più piccolo).`
     : hitChoice?.id === "grab" ? `Afferrato (CD ${hitChoice.escapeDC} per sfuggire): verifica che sia ${hitChoice.maxSize} o più piccolo.`
     : attack ? action.manualText || "" : outcome === "failed" ? action.manualText || "" : "";
@@ -438,7 +440,7 @@ export function buildBossActionMutation({
     const necrotic = damageComponents.find((component) => component.id === execution.drain.component)?.amount || 0;
     const healing = calculateQuickHPChange({mode:QUICK_HP_MODES.HEAL,value:necrotic,hp:sourceMeta.hp,hpMax:sourceMeta.hpMax,tempHp:sourceMeta.tempHp});
     drain = {component:execution.drain.component,amount:necrotic,healing,
-      maxHpReduction:{targetId:targetItem.id,amount:necrotic,manual:true}};
+      maxHpReduction:{targetId:targetItem.id,amount:protectedMax?0:necrotic,manual:!protectedMax}};
   }
   // Detonation of the Mark: the mark ends on the target whatever the outcome.
   const secrets=whisperEnds(targetItem,sourceItem,{attackRoll:attack,damaged:change?.requested>0});

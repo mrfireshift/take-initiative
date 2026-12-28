@@ -2,7 +2,7 @@ import { getSpellDefinition } from "./spells-srd.js";
 import { getEnabledClassFeatures } from "./classFeatureCatalog.js";
 import { spellPreparationClasses } from "./spellPreparationCore.js";
 import { spellbookCasters } from "./spellSlotCore.js";
-import { spellbookGroupsForProfile } from "./spellbookCatalog.js";
+import { spellbookGroupsForProfile, wizardSchoolBook } from "./spellbookCatalog.js";
 import { wizardOptions, extraWizardSpells } from "./wizardSpellList.js";
 import { sanitizeSpellbook } from "./spellbookCore.js";
 import { wizardBookChoice } from "./wizardSpellUse.js";
@@ -100,6 +100,7 @@ export function wizardSpellStatus(profile) {
 }
 
 export function wizardBookFields(profile) {
+  profile={...profile,spellbook:wizardSchoolBook(profile)};
   const spells=spellbookGroupsForProfile(profile).flatMap(g=>g.spells)
     .filter(s=>!s.granted && wizardBookChoice(profile,s.id,s.level));
   const fields=[];

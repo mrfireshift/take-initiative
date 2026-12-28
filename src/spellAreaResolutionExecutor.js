@@ -1881,6 +1881,7 @@ async function buildPlan(command, runtime) {
   // of the spell's instance; the coordinator swaps the hit points (lotto W5).
   if (transformationSpellTemplate(spell.id) && !zoneTriggerResolution) {
     const shaped = transformationSpellApplications({ spellId: spell.id, takenIds: resolution.failedIds || [], targetContexts,
+      sourceFeatureId:command?.spell?.castContext?.sourceFeatureId,
       items: [...liveItems, ...(caster ? [caster] : [])], caster });
     if (shaped.errors.length) {
       return { valid: false, errors: shaped.errors.map((message) => ({ code: "transformation-form", message })) };

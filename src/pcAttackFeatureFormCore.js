@@ -1,4 +1,4 @@
-import { ARCANE_RECOVERY, ILLUSORY_SELF } from "./wizardOptions.js";
+import { ARCANE_RECOVERY, ILLUSORY_SELF, TRANSMUTER_STONE, MASTER_TRANSMUTER, stoneBlocker, transmutations } from "./wizardOptions.js";
 import { COMBAT_SHAPE, NATURAL_RECOVERY, wildForm } from "./druidOptions.js";
 import { BALM } from "./clericOptions.js";
 import { balmForm, balmRequest } from "./clericBalm.js";
@@ -31,7 +31,7 @@ import { INSPIRATION, unsettlingBlocker, inspirationBlocker, countercharmBlocker
 import { initiativeFeature } from "./pcAttackInitiativeCore.js";
 import { eventChoices, pactField } from "./pcAttackEventChoices.js";
 import { hpChoices } from "./pcAttackHpChoices.js";
-import { choiceRequest, missingChoice } from "./pcAttackChoiceFields.js";
+import { choiceRequest, missingChoice, choiceForm, selectChoice } from "./pcAttackChoiceFields.js";
 import { weaponForm } from "./pcAttackFeatureWeaponCore.js";
 import { ANIMAL } from "./revisedBond.js";
 import { camouflageLabel, revisedLabel } from "./rangerCamouflage.js";
@@ -297,6 +297,23 @@ function sheetFeature(feature,options) {
 
 export function pcAttackFeatureForm(feature, state = {}, options = {}) {
   if (restRecovery(feature)) return { kind:"reference", fields:[], label:"" };
+  if (feature?.id===TRANSMUTER_STONE && stoneBlocker(options.item?.metadata?.[ID+"/meta"],options.sourceId,false))
+    return {kind:"manual",fields:[],label:"",note:stoneBlocker(options.item.metadata[ID+"/meta"],options.sourceId,false)};
+  if (feature?.id===MASTER_TRANSMUTER) {
+    const source=options.item;
+    let blocked=stoneBlocker(source?.metadata?.[ID+"/meta"],source?.id);
+    if (!blocked) {
+      try { classActionTurn(source,options.turnState,feature.id); } catch(error) { blocked=error.message; }
+      if (astralState(source).blocked) blocked="Sei incapacitato.";
+    }
+    const selected=transmutations.find(o=>o.id===options.values?.choice);
+    const expectedTurn=currentInitiativeTurnKey(options.turnState);
+    return choiceForm("Consuma pietra",[selectChoice("choice","Beneficio",transmutations.map(o=>[o.id,o.label]))],
+      selected?.note || feature.description,({choice},actor,ids)=>choice!=="object" && ids.length!==1 ?
+        {error:"Scegli una sola creatura a contatto."} : {fn:"activateClassFeature",
+          params:{sourceId:actor,featureId:feature.id,choiceId:choice,targetIds:choice==="object"?[]:ids,expectedTurn}},
+      {selectionTargets:!!selected && selected.id!=="object",includeSource:true,ownTurn:true,disabledReason:blocked});
+  }
   if (feature?.id===CAVALCADE) {
     let blocked="";
     if (options.item) {
@@ -672,7 +689,7 @@ function baseFeatureForm(feature, state, { canCamouflage=false, characterBuild =
   }
   // The generic path: the variant to choose, the automatic outcomes of the features it activates, an aura that toggles.
   const aura = targeting.mode === "aura" && feature.trackingMode !== "instant";
-  const repeatable = adapter === BARDIC_INSPIRATION_ADAPTER || feature.id===INFEST;
+  const repeatable = adapter === BARDIC_INSPIRATION_ADAPTER || feature.id===INFEST || feature.id===TRANSMUTER_STONE;
   if (active.length && aura) {
     return { kind: "toggle", label: "Disattiva", fields: [], instanceId: active[0].instanceId, auraMeters: targeting.rangeMeters ?? null };
   }
@@ -685,6 +702,10 @@ function baseFeatureForm(feature, state, { canCamouflage=false, characterBuild =
   ].filter(Boolean))];
   const missing = required.find((id) => !(state.activeFeatureIds || []).includes(id)) || "";
   const fields = [choiceField(feature, enabledIds)].filter(Boolean);
+  if (feature.id===TRANSMUTER_STONE && fields.length) {
+    fields[0].label="Beneficio";
+    if (active[0]?.choiceId) fields[0].value=active[0].choiceId;
+  }
   if (feature.id===WILD_SURGE) fields.push({id:"wildTemp",type:"number",label:"1d12 PF temporanei",min:1,max:12,
     value:"",showWhen:{field:"choice",value:"1"}});
   if (enabledIds.includes(CONTROLLED) && (feature.id===WILD_SURGE
@@ -711,6 +732,7 @@ function baseFeatureForm(feature, state, { canCamouflage=false, characterBuild =
     kind: aura ? "toggle" : "activate",
     label: aura ? "Attiva" : feature.trackingMode === "instant" ? "Usa" : "Attiva",
     call: "activateClassFeature", fields, selectionTargets,
+    ...(feature.id===TRANSMUTER_STONE?{label:active.length?"Aggiorna pietra":"Assegna pietra",includeSource:true}:{}),
     ...(feature.id===SPIRIT_TOTEM?{totem:true,selectionTargets:true,includeSource:true}:{}),
     ...(aura ? { auraMeters: targeting.rangeMeters ?? null } : {}),
     ...(feature.id===WATCHERS_WILL ? {note:willSelection}

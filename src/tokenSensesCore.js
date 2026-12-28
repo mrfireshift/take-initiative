@@ -9,6 +9,7 @@
 // - the GM's correction in the actor profile (`senses` on the card): a range given there replaces the worked one, 0
 //   takes it away.
 // Pure: no SDK, no DOM, no writes.
+import { TRANSMUTER_STONE } from "./wizardOptions.js";
 import { ID } from "./constants.js";
 import { SHADOW_EYES } from "./sorcererOptions.js";
 import { NIGHT_EYES } from "./clericOptions.js";
@@ -155,6 +156,7 @@ export function effectSenses(item) {
   const spellOf = new Map(spells.map((spell) => [String(spell?.instanceId || ""), String(spell?.spellId || "")]));
   const senses = {};
   for (const instance of active) {
+    if (instance.effectId===TRANSMUTER_STONE && instance.choiceId==="darkvision") join(senses,{darkvision:18});
     if (instance.effectId===NIGHT_EYES) join(senses,{darkvision:90});
     join(senses, SPELL_SENSES[spellOf.get(String(instance.parentEffectId || "")) || ""]);
     join(senses, CONDITION_SENSES[String(instance.condition || "").trim().toLocaleLowerCase("it")]);

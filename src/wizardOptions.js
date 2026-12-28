@@ -1,6 +1,44 @@
 import { HYPNOTIC_GAZE, INSTINCTIVE_CHARM } from "./wizardEnchantment.js";
 import { proficiencyBonusForLevel, totalCharacterLevel } from "./abilityModifiersCore.js";
 
+export const MASTER_TRANSMUTER="mago-scuola-di-trasmutazione-maestro-trasmutatore";
+export const masterStonePool={
+  id:MASTER_TRANSMUTER+"-usi",name:"Maestro Trasmutatore",owner:{classId:"mago"},
+  capacity:{type:"fixed",value:1},maximumByClassLevel:{"14":1},
+  refresh:[{event:"riposo_lungo",amount:"massimo"}],
+};
+export const transmutations=[
+  {id:"object",label:"Trasformazione maggiore",note:"Manipola l’oggetto per 10 minuti. Risolvi la trasformazione al tavolo."},
+  {id:"heal",label:"Panacea",note:"Seleziona chi tocchi per curare tutti i PF, le maledizioni, le malattie e i veleni."},
+  {id:"life",label:"Ripristinare la vita",note:"Seleziona il morto che tocchi. Rianimare Morti senza slot. Verifica requisiti e componenti al tavolo."},
+  {id:"youth",label:"Ripristinare la giovinezza",note:"Seleziona una creatura consenziente a contatto. Riduci l’età apparente di 3d10 anni, fino a un minimo di 13."},
+];
+export function stoneBlocker(meta,sourceId,requireStone=true) {
+  const state=meta?.classFeatureState;
+  if (state?.resources?.[masterStonePool.id]?.current===0) return "Pietra consumata. Puoi ricrearla dopo un riposo lungo.";
+  if (!requireStone) return "";
+  const active=state?.instances?.find(i=>i.featureId===TRANSMUTER_STONE && i.targetIds?.includes(sourceId));
+  const effects=meta?.conditions?.instances ?? meta?.conditions;
+  return active && Array.isArray(effects) && effects.some(c=>c?.active!==false && c?.effectId===TRANSMUTER_STONE &&
+    c.sourceId===sourceId && c.parentEffectId===active.instanceId) ? "" : "Devi avere con te la tua Pietra del Trasmutatore.";
+}
+export const TRANSMUTER_STONE="mago-scuola-di-trasmutazione-pietra-del-trasmutatore";
+export const SHAPECHANGER="mago-scuola-di-trasmutazione-mutaforma";
+export const shapechangerPool={
+  id:SHAPECHANGER+"-usi",name:"Mutaforma",owner:{classId:"mago"},
+  capacity:{type:"fixed",value:1},maximumByClassLevel:{"10":1},
+  refresh:["riposo_breve","riposo_lungo"].map(event=>({event,amount:"massimo"})),
+};
+export const THRALLS="mago-scuola-di-negromanzia-servitori-non-morti";
+export const INURED="mago-scuola-di-negromanzia-impervio-alla-non-morte";
+export function inuredToUndeath(card) {
+  return !!card?.characterBuild?.some?.(c=>c.classId==="mago" && c.subclassId==="mago-scuola-di-negromanzia" && c.level>=10)
+    && (!card.classFeaturesConfigured || !!card.enabledClassFeatureIds?.includes(INURED));
+}
+
+export const HARVEST="mago-scuola-di-negromanzia-raccolto-macabro";
+export const harvestSpent=(meta,key)=>!!key && !!meta?.pcAttackState?.riderUses?.some?.(r=>r.turnKey===key && r.riderId===HARVEST);
+
 export const IMPROVED_ILLUSION="mago-scuola-di-illusione-illusione-minore-migliorata";
 export const ILLUSORY_SELF="mago-scuola-di-illusione-sosia-illusorio";
 export const TRANSPOSITION="mago-scuola-di-evocazione-trasposizione-benevola";
@@ -78,6 +116,30 @@ export const optionalWizardFeatures=[
 ];
 
 export function wizardFeature(feature) {
+  if (feature.id===MASTER_TRANSMUTER) return {...feature,quickActionEligible:true,
+    description:"Con un’azione consumi la tua pietra per ottenere un beneficio. Puoi crearne un’altra solo dopo un riposo lungo.",
+    choiceOptions:transmutations,trackingMode:"instant",duration:{rounds:null},
+    runtimeSupport:{status:"implemented",adapter:"resource-only"},missingForExecution:[],
+    trackedResourcePoolIds:[masterStonePool.id],resourceCosts:[{poolId:masterStonePool.id,amount:1}]};
+  if (feature.id==="mago-scuola-di-negromanzia-comandare-non-morti") return {...feature,
+    description:"Se fallisce il tiro, il non morto ti obbedisce fino al prossimo uso del comando. Se lo supera, non puoi più usare il comando su di lui."};
+  if (feature.id===TRANSMUTER_STONE) return {...feature,
+    description:"Impieghi 8 ore per creare una pietra, sostituendo la precedente. Scegli il beneficio per chi la porta. Se la porti tu, puoi cambiarlo quando lanci una Trasmutazione di 1° livello o superiore.",
+    choiceOptions:[...feature.choiceOptions,...[
+      ["darkvision","Scurovisione","Scurovisione entro 18 m."],
+      ["speed","Velocità","Velocità aumentata di 3 m se non sei ingombrato."],
+      ["constitution","TS Costituzione","Competenza nei tiri salvezza su Costituzione."],
+    ].map(([id,label,detail])=>({id,label,effectPlan:{kind:"condition",conditionName:feature.name,
+      displayLabel:feature.name+" · "+label,detail}}))]};
+  if (feature.id===SHAPECHANGER) return {...feature,
+    innateSpell:{spellId:"polymorph",slotLevel:4,self:true,ability:"int"},
+    activation:{primary:"azione"},quickActionEligible:true,trackingMode:"instant",automationLevel:"assistita",
+    runtimeSupport:{status:"implemented",adapter:"resource-only"},missingForExecution:[],
+    trackedResourcePoolIds:[shapechangerPool.id],resourceCosts:[{poolId:shapechangerPool.id,amount:1}],
+    description:"Aggiungi Metamorfosi al libro se manca. Una volta per riposo breve o lungo puoi lanciarla senza slot solo su di te, scegliendo una bestia di GS 1 o inferiore."};
+  if (feature.id===THRALLS) return {...feature,description:"Aggiungi Animare Morti al libro se manca. Quando lo lanci puoi animare un cadavere o un cumulo di ossa in più. I non morti creati con la tua Negromanzia aumentano i PF massimi del tuo livello da Mago e aggiungono il tuo bonus di competenza ai danni delle armi."};
+  if (feature.id===INURED) return {...feature,description:"Hai resistenza ai danni necrotici e il tuo massimo di punti ferita non può essere ridotto."};
+  if (feature.id===HARVEST) return {...feature,quickActionEligible:false,description:"Una volta per turno, se uccidi con un incantesimo di 1° livello o superiore, seleziona la vittima. Recuperi PF pari al doppio del livello del lancio, o al triplo per Negromanzia. Sono esclusi costrutti e non morti."};
   if (feature.id===IMPROVED_ILLUSION) return {...feature,description:"Impari Illusione Minore o, se la conosci già, un altro trucchetto da Mago a scelta, in aggiunta a quelli normali. Con Illusione Minore puoi creare insieme un suono e un’immagine."};
   if (feature.id==="mago-scuola-di-illusione-illusioni-duttili") return {...feature,description:"Se vedi una tua illusione di durata pari o superiore a 1 minuto, puoi usare un’azione per cambiarla entro i limiti dell’incantesimo."};
   if (feature.id==="mago-scuola-di-illusione-realta-illusoria") return {...feature,description:"Durante una tua illusione di 1° livello o superiore, con un’azione bonus puoi rendere reale per 1 minuto un oggetto inanimato e non magico dell’illusione. Non può infliggere danni né nuocere direttamente."};

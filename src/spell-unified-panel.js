@@ -63,6 +63,7 @@ import { overchannelZoneMaximum } from "./zoneTriggerNoticeCore.js";
 import { currentReadiedCast, hasActiveSpellDamage, overchannelOffer, planOverchannel } from "./wizardOverchannel.js";
 import { resolveDivination } from "./wizardDivination.js";
 import { planSpellCastCost, spellSlotChoices } from "./spellSlotSpendCore.js";
+import { SHAPECHANGER } from "./wizardOptions.js";
 import { DREAM_WALKER, STAR_MAP, THOUSAND_FORMS } from "./druidOptions.js";
 import { planSpeciesSpellCost, speciesSpellCast, speciesSpellFeatureId } from "./speciesInnateSpellCore.js";
 import { CONSULT } from "./ancestralGuardian.js";
@@ -88,6 +89,7 @@ import { ORDER_LAW } from "./clericOptions.js";
 import { chainCastRule } from "./chainLightningTargetingCore.js";
 import { TWINNED, attackWithSaveRows, twinContract, twinAttackSession } from "./metamagicTwinned.js";
 import { extendedTargetRange } from "./metamagicRange.js";
+import { thrallTargets } from "./wizardThralls.js";
 import { splitEnchantmentContract } from "./wizardSplit.js";
 import { sculptLimit } from "./wizardSculpt.js";
 import { castSaveAvailable, reconcileSavePicks, PHYSICAL_SAVE } from "./metamagicSaves.js";
@@ -744,6 +746,16 @@ export function bootSpellUnifiedPanel(
         ? ` · usi ${speciesCast.uses.current}/${speciesCast.uses.maximum}` : "";
       const dc = speciesCast.dc !== null ? ` · CD ${speciesCast.dc} (${speciesCast.abilityLabel})` : "";
       const ki = speciesCast.feature.innateSpell.ki;
+      if (speciesCast.feature.id===SHAPECHANGER && model.targets) {
+        model.targets.countLabel="Solo su di te";
+        const selected=state.session.targetIds || [];
+        if (selected.length===1 && selected[0]===caster?.id && model.targets.context?.visible) {
+          model.targets.fixedSelf=true;
+          model.targets.spatialLabel="Scegli una bestia di GS 1 o inferiore.";
+          model.targets.outcomes={...model.targets.outcomes,save:null};
+        }
+        model.targets.limit={...model.targets.limit,maximum:1,effectiveMaximum:1,bypassable:false};
+      }
       if (Number.isInteger(ki) && speciesCast.self && model.targets) {
         const ids = state.session.targetIds || [];
         model.targets.countLabel = ids.length === 1 && ids[0] === caster?.id ? "Solo il Monaco" : "Seleziona solo il Monaco";
@@ -756,7 +768,7 @@ export function bootSpellUnifiedPanel(
       if (levels) {
         slot.options = levels.map(entry=>({value:String(entry.slotLevel),label:entry.slotLevel+"° · "+entry.ki+" ki"}));
         slot.value = String(speciesCast.slotLevel);
-      } else if (speciesCast.feature.speciesId || speciesCast.feature.featId || speciesCast.feature.innateSpell.rangerFreeCast || speciesCast.feature.id===CONSULT || speciesCast.feature.id===DREAM_WALKER || speciesCast.psiCost || invocation || Number.isInteger(ki)) {
+      } else if (speciesCast.feature.id===SHAPECHANGER || speciesCast.feature.speciesId || speciesCast.feature.featId || speciesCast.feature.innateSpell.rangerFreeCast || speciesCast.feature.id===CONSULT || speciesCast.feature.id===DREAM_WALKER || speciesCast.psiCost || invocation || Number.isInteger(ki)) {
         slot.options = [{ value: String(speciesCast.slotLevel), label: `${speciesCast.slotLevel}°` }];
         slot.value = String(speciesCast.slotLevel);
       }
@@ -767,6 +779,7 @@ export function bootSpellUnifiedPanel(
         options: [{ value: "species", label: speciesCast.psiCost ? speciesCast.psiCost + uses + " · prova di Intelligenza" : Number.isInteger(ki)
           ? speciesCast.feature.name + " · " + (ki ? ki + " ki" : "gratis") + (speciesCast.self ? " · personale" : dc)
           : speciesCast.feature.innateSpell.rangerFreeCast ? speciesCast.feature.innateSpell.rangerFreeCast+" · senza slot"+uses
+          : speciesCast.feature.id===SHAPECHANGER ? "Mutaforma"+uses
           : speciesCast.feature.id===STAR_MAP ? "Carta Celeste · senza slot"+uses
           : speciesCast.feature.id===DREAM_WALKER ? "Viandante dei Sogni · senza slot"+uses
           : speciesCast.feature.id===THOUSAND_FORMS ? "Mille Forme · senza slot"
@@ -895,7 +908,7 @@ export function bootSpellUnifiedPanel(
         phase: state.session.phase,
       });
     if (speciesCast && (cost.exhausted ||
-      (speciesCast.feature.id === EMPTY_BODY && state.session.targetIds.length !== 1) ||
+      ([EMPTY_BODY,SHAPECHANGER].includes(speciesCast.feature.id) && state.session.targetIds.length !== 1) ||
       (speciesCast.self && state.session.targetIds.some(id => id !== caster.id)))) {
       patchSession({ feedback: { state: "error", message: cost.message || (speciesCast.feature.innateSpell.rangerFreeCast || speciesCast.feature.id===CONSULT ? "Lancia su te stesso." : Number.isInteger(speciesCast.feature.innateSpell.ki) ? "Questa capacità ha effetto solo sul Monaco." : "Questa capacità ha effetto solo su chi la usa.") } }, { clearFeedback: false });
       return null;
@@ -1134,8 +1147,12 @@ export function bootSpellUnifiedPanel(
   const mockeryKey = () => state.contract?.spell?.id === "vicious-mockery"
     && state.contract.execution?.recordOnly && state.session.targetIds?.length === 1
     ? JSON.stringify([state.session.casterId, state.session.targetIds[0]]) : "";
-  const targetsForCast = (session,twinned) => twinned ? twinContract(state.contract) :
-    splitEnchantmentContract(state.contract,state.casters.find(c=>c.id===session?.casterId),session);
+  const targetsForCast = (session,twinned) => {
+    if (twinned) return twinContract(state.contract);
+    const caster=state.casters.find(c=>c.id===session?.casterId);
+    return state.contract?.spell?.id==="animate-dead" ? thrallTargets(state.contract,caster,session)
+      : splitEnchantmentContract(state.contract,caster,session);
+  };
   const contractWithCasterRange = () => {
     const contract = targetsForCast(state.session,selectedMetamagic()?.id===TWINNED);
     const targeting = contract?.presentation?.targeting;
@@ -5083,6 +5100,7 @@ export function bootSpellUnifiedPanel(
     // «Altra forma…» from a monster's token in the room: the scene's creatures, as the caster's list has them.
     transformationCreatures: () => state.casters,
     transformationContext: (targetId) => transformationSpellFieldContext({
+      sourceFeatureId:grantId,
       spellId: state.contract?.spell?.id,
       targetLevel: state.targetCandidates.find((candidate) => candidate?.key === targetId)?.characterLevel,
       casterLevel: characterTotalLevel(state.casters.find((item) => item.id === state.session?.casterId)

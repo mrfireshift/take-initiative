@@ -108,6 +108,7 @@ import { escapeHorde, fearHint } from "./rangerHunterDefense.js";
 import { multiKey } from "./rangerMultiattack.js";
 import { FOE } from "./rangerOptions.js";
 import { foeView } from "./rangerFoe.js";
+import { thrallDamage } from "./wizardThralls.js";
 import { greaterSaveNote, revisedWeaponBonus } from "./rangerRevised.js";
 import { slayerPlan, slayerView } from "./rangerSlayer.js";
 import { canCamouflage, camouflageLabel, revisedHide, revisedLabel } from "./rangerCamouflage.js";
@@ -4702,6 +4703,8 @@ export function bootPcAttack(documentRef=document,overrides={}) {
         roll.addEventListener("input",()=>{draft.commandRoll=roll.value;renderState();});
         body.append(node("span",label,"component-meta"),roll);
       }
+      const thrallBonus=index===0 && thrallDamage(presentation.item,attack);
+      if (thrallBonus) body.append(node("div","Servitori Non Morti · +"+thrallBonus+" ai danni. Inserisci il danno senza questo bonus.","component-meta"));
       const revisedBonus=index===0 && revisedWeaponBonus(presentation.item,targetById(draft.targetId),attack);
       if (revisedBonus) body.append(node("div","Nemico Prescelto UA · +"+revisedBonus+" ai danni. Inserisci il danno senza questo bonus.","component-meta"));
       if (index===0 && attack.companionBonus) {

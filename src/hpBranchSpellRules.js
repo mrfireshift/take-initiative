@@ -1,3 +1,4 @@
+import { inuredToUndeath } from "./wizardOptions.js";
 import { ID } from "./constants.js";
 import { MAX_HP_SUMMARY_PART_SUFFIX, maxHpModifiersOf, maxHpSummaryLabel } from "./maxHpModifierCore.js";
 
@@ -120,6 +121,7 @@ export const HARM_REDUCTION_EFFECT_ID = "harm-reduction";
 
 export function harmReductionAmount({ damage = 0, item = null } = {}) {
   const value = meta(item);
+  if (inuredToUndeath(value?.initiativeCard)) return 0;
   const hpMax = Math.floor(Number(value?.hpMax));
   if (!Number.isFinite(hpMax) || hpMax <= 0) return 0;
   const earlier = maxHpModifiersOf(value).find((modifier) => modifier.stack === "harm");
