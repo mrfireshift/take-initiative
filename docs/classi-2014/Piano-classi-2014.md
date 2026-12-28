@@ -4,7 +4,7 @@
 
 ## Consegna dopo il Mago
 
-1. Completare il [Mago fino a MG10](Completamento-Mago.md), mantenendo le prove di ogni lotto e i controlli sulle interazioni modificate.
+1. [Mago completato fino a MG10](Completamento-Mago.md). Verificate 63 voci sulle tre fonti e 220 profili. Il [riepilogo del PHB](README.md#risultato-dopo-il-mago--mg10) registra per le dodici classi 355 meccaniche, 47 ausili e 38 scelte. I valori storici più sotto restano quelli dell’audit iniziale.
 2. Integrare in `main` tutto il lavoro sulle classi. Verificare i commit, eseguire il push e controllare il riferimento remoto. Verificare la build di sviluppo e quella di produzione dell’app desktop sulla stessa revisione del plugin. Seguire la [procedura di consegna](Prompt-revisione-persistente.md#consegna-e-punto-di-arresto).
 3. Chiudere qui questa fase. Dopo gli interventi indipendenti dell’autore sulla console Attacchi, riprendere in un’attività successiva la verifica trasversale e la revisione UX/UI sulla nuova interfaccia. Conservare i dubbi nel [registro](Registro-revisione.md). Il censimento VFX resta separato.
 

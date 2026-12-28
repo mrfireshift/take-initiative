@@ -4,6 +4,7 @@ import {existsSync,readFileSync} from "node:fs";
 import {CLASS_FEATURES,CLASS_FEATURE_SUBCLASSES,classFeatureRuntimeSupport,getAvailableClassFeatures,
   getClassFeatureResourcePool} from "../src/classFeatureCatalog.js";
 import {phbCoverage} from "../src/phbCoverage.js";
+import {wizardCoverage} from "../src/wizardCoverage.js";
 import {sorcererCoverage} from "../src/sorcererCoverage.js";
 import {druidCoverage} from "../src/druidCoverage.js";
 import {clericCoverage} from "../src/clericCoverage.js";
@@ -35,7 +36,7 @@ export async function auditClass(classId) {
   const subs=CLASS_FEATURE_SUBCLASSES.filter(s=>s.classId===classId && sources.includes(s.source));
   if (!base.length || !subs.length) throw new Error("Classe assente dal catalogo: "+classId);
   const rows=base.map(f=>{
-    const checked=classId==="stregone" ? sorcererCoverage(f) : classId==="druido" ? druidCoverage(f) : classId==="chierico" ? clericCoverage(f) : phbCoverage(f)||expansion[classId]?.(f);
+    const checked=classId==="mago" ? wizardCoverage(f) : classId==="stregone" ? sorcererCoverage(f) : classId==="druido" ? druidCoverage(f) : classId==="chierico" ? clericCoverage(f) : phbCoverage(f)||expansion[classId]?.(f);
     const support=classFeatureRuntimeSupport(f);
     const pools=[...new Set([...(f.trackedResourcePoolIds||[]),...(f.resourceCosts||[]).map(c=>c.poolId)])];
     const spell=f.innateSpell?.spellId;

@@ -1,5 +1,18 @@
 # Mago 2014 · audit e piano MG0–MG10
 
+## Risultato dopo MG10
+
+Sono state valutate le 61 voci importate e le due opzioni generali di Tasha. Il [riscontro per privilegio](../../src/wizardCoverage.js) rimanda ai file che applicano la regola o forniscono un aiuto al tavolo. La classificazione riguarda il comportamento osservabile nel plugin. Non misura quanta parte del testo sia automatizzata.
+
+| Fonte | Voci | Meccanica | Ausilio | Scelta |
+| --- | ---: | ---: | ---: | ---: |
+| PHB 2014 | 46 | 31 | 13 | 2 |
+| Xanathar | 5 | 5 | 0 | 0 |
+| Tasha, comprese le due opzioni | 12 | 9 | 2 | 1 |
+| **Totale** | **63** | **45** | **15** | **3** |
+
+Il riepilogo iniziale e le prove intermedie qui sotto descrivono lo stato di ciascun passaggio.
+
 ## MG0 · inventario verificato
 
 Il catalogo propone tutte le undici tradizioni previste e i cinque privilegi di ognuna ai livelli corretti. Le lacune più visibili sono nel passaggio dalla scheda al gioco. Per esempio, un Abiuratore può mostrare il sigillo ma i danni non ne consumano la riserva. Un Divinatore può segnare un uso di Portento senza poter rileggere il risultato da sostituire.
@@ -605,6 +618,19 @@ Il riconoscimento delle formule donatrici dipende dai tipi codificati. Nel panne
 
 Superate 792 prove mirate, una saltata. Dopo il ritocco delle etichette ripetute 192 prove, tutte superate. Entrambe le build riuscite. Nel VTT 28 controlli sulla scheda e sulle risorse della tradizione, 15 sul pannello con Palla di Fuoco e 18 sulla console con Raggio Rovente. Provati bersagli con resistenze opposte, spesa dell’ultimo slot e Annulla.
 
+## MG10 · Verifica delle undici tradizioni
+
+[Inventario e progressione](../../test/wizardInventory.test.js) verificano i livelli da 1 a 20 per le undici tradizioni, anche con livelli da Guerriero. Il controllo distingue le due opzioni del Mago da quelle importate con gli incantesimi. Comandi ripetibili dalla radice del plugin.
+
+```sh
+node scripts/audit-class2014.mjs mago
+node scripts/audit-phb2014.mjs
+```
+
+Per le risoluzioni speciali contano i singoli eventi di danno. L’Interdizione si consuma in sequenza sui dardi e sui colpi distinti. Saturazione Magica si decide al lancio. Nei percorsi privi di un tiro strutturato il GM inserisce il totale corretto. Per gli Scribi il pannello speciale di Dardo Incantato lascia al tavolo la conversione che Attacchi gestisce sul singolo dardo. Le altre scelte rimaste aperte sono nel [registro](Registro-revisione.md#dubbi-da-risolvere-insieme-a-fine-revisione).
+
+Il confronto sul PHB ha effettuato 4.297 verifiche senza discrepanze. Superate 760 prove mirate, una saltata. Build Owlbear e VTT riuscite. Nel VTT 39 controlli prima e 50 dopo su undici Maghi multiclasse di 14° con sei livelli da Guerriero e un Guerriero di controllo. Il confronto delle dodici schermate conferma la sola semplificazione della dicitura «Passiva» per quattro privilegi di Magia della Guerra e Canto della Lama.
+
 ## Piano
 
 | Lotto | Consegna e criterio di verifica |
@@ -614,12 +640,12 @@ Superate 792 prove mirate, una saltata. Dopo il ritocco delle etichette ripetute
 | MG2 | Libro e rituali verificati in MG2a, Formule per Trucchetti in MG2b, Maestria e Incantesimi Personali in MG2c, compresi multiclasse, reazioni e riposi. |
 | MG3 | Portento, Portento Superiore e Terzo Occhio verificati in MG3a. Divinazione Esperta verificata in MG3b. |
 | MG4 | Abiurazione Migliorata verificata in MG4a. Creazione, ricarica e riposo verificati in MG4b. Assorbimento nella console Effetti verificato in MG4b2. Attacchi singoli e aree della console Attacchi verificati in MG4b3. Console Boss verificata in MG4b4. Dardo Incantato verificato in MG4b5. Danni ordinari del pannello verificati in MG4b6. Colpo ed esplosione verificati in MG4b7. Spruzzo Prismatico verificato in MG4b8. Muro Prismatico verificato in MG4b9. Attacchi ripetuti, azioni degli incantesimi attivi e punizioni verificati in MG4b10. Vincolo di Interdizione verificato in MG4b11. Reazioni di trasferimento verificate in MG4b12. Ritorsioni verificate in MG4b13. Promemoria di turno e di zona verificati in MG4b14. Danni diretti e ritorsioni manuali verificati in MG4b15. Danni su più creature e spese simultanee verificati in MG4b16. Scheda di Abiurazione verificata in MG4b17. Spore e Spirito della Fiamma verificati in MG4b18. Interdizione Proiettata verificata in MG4b19 sui danni con reazione. Resistenza agli Incantesimi verificata in MG4c. Restano le risoluzioni speciali e gli altri effetti successivi. Provare assorbimento, eccedenza, alleato, concentrazione e annullamento senza alterare la sincronizzazione dei PF. |
-| MG5 | Invocazione ed Evocazione. MG5a copre Plasmare Incantesimi sui TS iniziali nel pannello. MG5b allinea Trucchetto Potente in Attacchi e Incantesimi. MG5c limita Invocazione Potente a un tiro per lancio. MG5d estende la protezione alle aree di Attacchi. MG5e introduce Saturazione Magica nei tiri ordinari di Incantesimi. MG5f estende Saturazione Magica agli attacchi con incantesimi. MG5g copre Dardo Incantato nel pannello. MG5h filtra i tiri da danno con Evocazione Focalizzata. MG5i assegna i PF temporanei di Evocazioni Perduranti. MG5j ricarica Trasposizione Benevola. MG5k integra salto e scambio sulla mappa. MG5l conserva Saturazione Magica per gli attacchi preparati. MG5m sposta bersagli ed esiti dell’azione preparata al rilascio. MG5n conserva Saturazione Magica nella preparazione del pannello Incantesimi. MG5o verifica le azioni successive con tiri ripetuti. MG5p collega Tocco del Vampiro alla concentrazione attiva. MG5q collega le zone alla scelta del lancio. Rivedere i limiti delle risoluzioni speciali in MG10. |
+| MG5 | Invocazione ed Evocazione. MG5a copre Plasmare Incantesimi sui TS iniziali nel pannello. MG5b allinea Trucchetto Potente in Attacchi e Incantesimi. MG5c limita Invocazione Potente a un tiro per lancio. MG5d estende la protezione alle aree di Attacchi. MG5e introduce Saturazione Magica nei tiri ordinari di Incantesimi. MG5f estende Saturazione Magica agli attacchi con incantesimi. MG5g copre Dardo Incantato nel pannello. MG5h filtra i tiri da danno con Evocazione Focalizzata. MG5i assegna i PF temporanei di Evocazioni Perduranti. MG5j ricarica Trasposizione Benevola. MG5k integra salto e scambio sulla mappa. MG5l conserva Saturazione Magica per gli attacchi preparati. MG5m sposta bersagli ed esiti dell’azione preparata al rilascio. MG5n conserva Saturazione Magica nella preparazione del pannello Incantesimi. MG5o verifica le azioni successive con tiri ripetuti. MG5p collega Tocco del Vampiro alla concentrazione attiva. MG5q collega le zone alla scelta del lancio. Limiti delle risoluzioni speciali riportati in MG10. |
 | MG6 | Ammaliamento e Illusione. MG6a verifica incapacità e bersagli dello Sguardo. MG6b verifica mantenimento e riposo lungo. MG6c integra Fascino Istintivo. MG6d integra Sosia Illusorio. MG6e integra Ammaliamento Condiviso. MG6f integra Illusione Minore Migliorata e verifica i riferimenti delle due scuole. |
-| MG7 | Negromanzia e Trasmutazione. MG7a integra Raccolto Macabro. MG7b protegge i PF massimi con Impervio alla Non Morte. MG7c aggiunge Animare Morti al libro. MG7d integra il bersaglio aggiuntivo. MG7e collega i servitori. MG7f integra Comandare Non Morti. MG7g integra tutti gli otto benefici della Pietra. MG7h aggiunge Metamorfosi al libro. MG7i integra il lancio personale. MG7j completa Maestro Trasmutatore. Passare a MG8. |
+| MG7 | Negromanzia e Trasmutazione. MG7a integra Raccolto Macabro. MG7b protegge i PF massimi con Impervio alla Non Morte. MG7c aggiunge Animare Morti al libro. MG7d integra il bersaglio aggiuntivo. MG7e collega i servitori. MG7f integra Comandare Non Morti. MG7g integra tutti gli otto benefici della Pietra. MG7h aggiunge Metamorfosi al libro. MG7i integra il lancio personale. MG7j completa Maestro Trasmutatore. |
 | MG8 | Magia della Guerra e Canto della Lama. MG8a integra Magia Durevole e verifica Ingegno Tattico. MG8b collega Deviazione Arcana al vincolo di lancio. MG8c integra Sudario di Deviazione. MG8d integra la riserva di Impulso di Potere e i riposi. MG8e integra il recupero con Controincantesimo e Dissolvi Magie. MG8f integra la spesa sul bersaglio selezionato. MG8g integra l’impulso sul colpo. MG8h integra Melodia della Lama. MG8i integra Canzone di Vittoria. MG8j integra Attacco Extra e i trucchetti singoli. MG8k integra i trucchetti ad area. MG8l integra trucchetti con arma e Canzone di Difesa. Verificata anche la distinzione tra attacchi e raggi. |
 | MG9 | Ordine degli Scribi. MG9a distingue le risorse. MG9b collega il libro al pannello Incantesimi. MG9c estende la scelta ad Attacchi. |
-| MG10 | Rivalutare tutte le capacità e le due opzioni. Ripetere i controlli su tre fonti, multiclassi, altre classi e versioni Owlbear e VTT. Riportare i dubbi nel registro comune. |
+| MG10 | Verificate 63 voci e 220 profili. Conservati nel registro comune i dubbi per la revisione successiva. |
 
 ### Come ripetere la verifica iniziale
 

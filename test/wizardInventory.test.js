@@ -28,6 +28,20 @@ test("MG0 · le undici tradizioni del Mago corrispondono alle tre fonti",async()
   }
 });
 
+test("MG10 · fonti, opzioni e valutazioni distinte per tutte le tradizioni del Mago",async()=>{
+  const report=await auditClass("mago");
+  assert.deepEqual(report.problems,[]);
+  assert.equal(report.rows.length,63);
+  assert.deepEqual(report.sources.map(source=>[source.source,source.catalog]),[["phb2014",46],["xanathar",5],["tasha",12]]);
+  assert.deepEqual(report.sources.flatMap(source=>source.additional).sort(),["mago-formule-per-trucchetti","mago-incantesimi-aggiuntivi"]);
+  for (const row of report.rows) {
+    assert.ok(["Meccanica","Scelta","Ausilio"].includes(row.coverage),row.id);
+    assert.ok(row.files.length>0 && row.notes.trim(),row.id);
+  }
+  for(const id of ["mago-ordine-degli-scribi-calamo-incantato","mago-canto-della-lama-arte-della-guerra-e-del-canto"])
+    assert.equal(report.rows.find(r=>r.id===id).coverage,"Ausilio");
+});
+
 test("MG0 · il livello di classe determina Portento, Maestria e Incantesimi Personali",()=>{
   const diviner="mago-scuola-di-divinazione";
   const pool=getClassFeatureResourcePool("mago-portento-dadi");

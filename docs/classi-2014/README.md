@@ -15,7 +15,7 @@ Le istruzioni di interfaccia nei resoconti precedenti descrivono le prove di que
 
 [Prove di regressione della scheda](../../test/classSheetChoices.test.js)
 
-## Mago · MG0–MG9c
+## Mago · MG0–MG10
 
 [Audit e piano MG0–MG10](Completamento-Mago.md) · [Prove sulle tradizioni](../../test/wizardInventory.test.js)
 
@@ -34,16 +34,18 @@ Il catalogo comprende 61 voci dello Stregone. Sono 24 del PHB 2014, 21 di Xanath
 
 L’Ordine degli Scribi distingue l’uso del rituale rapido, la manifestazione della Mente, i lanci dalla sua posizione e la pergamena. Il Libro risvegliato offre le sostituzioni di danno riconosciute per gli incantesimi compatibili.
 
-## Risultato dopo Recupero Arcano · MG1
+Il [controllo MG10](../../src/wizardCoverage.js) distingue 45 meccaniche, 15 ausili e 3 scelte sulle tre fonti. Le due opzioni aggiuntive sono incluse nel conteggio delle 63 voci del Mago. La tabella seguente riguarda il solo Manuale del Giocatore.
+
+## Risultato dopo il Mago · MG10
 
 | Perimetro PHB 2014 | Voci | Meccanica | Ausilio | Scelta | Solo scheda |
 |---|---:|---:|---:|---:|---:|
-| Tutte le classi | 440 | 336 | 39 | 37 | 28 |
+| Tutte le classi | 440 | 355 | 47 | 38 | 0 |
 | Barbaro e due cammini | 32 | 26 | 2 | 4 | 0 |
 | Bardo e due collegi | 19 | 13 | 3 | 3 | 0 |
 | Chierico e sette domini | 47 | 39 | 6 | 2 | 0 |
 | Druido e due circoli | 27 | 23 | 2 | 2 | 0 |
-| Mago e otto scuole | 46 | 12 | 5 | 1 | 28 |
+| Mago e otto scuole | 46 | 31 | 13 | 2 | 0 |
 | Stregone e due origini | 24 | 20 | 0 | 4 | 0 |
 | Guerriero e tre archetipi | 46 | 41 | 1 | 4 | 0 |
 | Ladro e tre archetipi | 28 | 22 | 5 | 1 | 0 |

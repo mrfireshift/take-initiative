@@ -1961,6 +1961,8 @@ async function launchSpellbookSpell(spellId, launchMode, { cost = "slot" } = {})
 }
 
 function classFeatureActivationLabel(feature) {
+  if (feature.classId==="mago" && feature.activation?.primary==="passiva_o_non_specificata")
+    return "Passiva";
   if (feature.id===STORM_FURY && stormEnvironment(getEnabledClassFeatures(profile || {}))==="tundra")
     return "Attivazione dell’aura";
   const labelsById = {
