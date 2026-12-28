@@ -111,7 +111,7 @@ import { monsterLegendarySummary, planMonsterLegendary, setMonsterLegendary } fr
 import { PC_ATTACK_MONSTER_GROUP_TITLES, legendaryActionCost, pcAttackMonsterTraitEntries } from "./pcAttackMonsterTraitsCore.js";
 import { createLocalOptionsStore } from "./options/localOptionsStore.js";
 import { hasCanonicalHitPoints, monsterHitPointsSummary, monsterNamesakes } from "./monsterHitPointsImportCore.js";
-import { openPcAttackConsoleOnEntry, openPcAttackPopover } from "./pcAttackLauncher.js";
+import { openPcAttackConsoleOnEntry, openActorAttacks, openCompanionConsole, openPcAttackPopover } from "./pcAttackLauncher.js";
 import { pcAttackBreathActionId } from "./pcAttackBreathId.js";
 import { PC_ATTACK_CANTRIPS } from "./pcAttackCantripCatalog.js";
 import { PC_ATTACK_SPELLS } from "./pcAttackSpellCatalog.js";
@@ -155,7 +155,7 @@ import { rangerReplacedIds, TIRELESS as RANGER_TIRELESS } from "./rangerOptions.
 import { rangerEditor } from "./rangerTrainingControls.js";
 import { knackControls, explorerInitiative } from "./classExpertiseControls.js";
 import { defenseAC, fightingStyles, styleOptions } from "./fightingStyle.js";
-import { ANIMAL } from "./revisedBond.js";
+import { ANIMAL, animalLink } from "./revisedBond.js";
 import { animalEditor } from "./revisedBondEditor.js";
 import { starChangeTurn } from "./druidStars.js";
 import { changeConstellation, syncRangerCompanion } from "./classFeatureRuntime.js";
@@ -205,8 +205,8 @@ import { PRIMAL_BEAST } from "./rangerCompanionLink.js";
 import { hasEffectiveCondition } from "./conditionRulesCore.js";
 import { primalForms } from "./rangerPrimalBeast.js";
 import { primalDead } from "./rangerPrimalDeath.js";
-import { companionOrdersFor, autonomousCompanion } from "./rangerCommands.js";
-import { companionSave, COMPANION as RANGER_COMPANION, TRAINING as BEAST_TRAINING, FURY as BEAST_FURY } from "./rangerCompanion.js";
+import { companionLinkValid } from "./rangerCommands.js";
+import { companionSave, COMPANION as RANGER_COMPANION } from "./rangerCompanion.js";
 import { HYPNOTIC_GAZE, INSTINCTIVE_CHARM } from "./wizardEnchantment.js";
 import { charmSaveLabel } from "./wizardCharm.js";
 import { commandSave } from "./wizardThralls.js";
@@ -278,7 +278,7 @@ import {
   activateClassFeature,
   divineSenseReport,
   primevalReport,
-  moveDuplicate, commandNature, commandCompanion, commandWildfire, commandDancingItem, applyDancingSpeed,
+  moveDuplicate, commandNature, commandWildfire, commandDancingItem, applyDancingSpeed,
   magicSchoolsNearby,
   infuseWildWeapon,
   markWizardThralls, markShepherdSummons,
@@ -428,7 +428,7 @@ let featureTurn = null;
 let draftBlessed=[];
 let rangerDraft=null;
 let summonDraft=null;
-let beastOrderDraft=null;
+
 let draftEnabledFeatureIds = new Set();
 let draftKnownAvailableFeatureIds = new Set();
 let requestedFeature = initiativeCardSearchParams.get("feature") || "";
@@ -1107,7 +1107,7 @@ async function launchQuickAction(action, choiceId = "", autoChoiceIds = {}, surf
   try {
     if (action.kind === "attack") {
       if (!isGM) throw new Error("Solo il GM può registrare un attacco.");
-      await openPcAttackPopover(item.id, action.id, action.launchSpellId || "");
+      await openActorAttacks(item, action.id, action.launchSpellId || "");
       if (!sceneStillCurrent()) return;
       closeInitiativeCardPopover();
       return;
@@ -2250,6 +2250,7 @@ function buildClassFeatureResourceRow(entry) {
 
 function classFeatureButton(label, title, operation, message, disabled = false) {
   const button = document.createElement("button");
+  button.className = "feature-command";
   button.type = "button";
   button.textContent = label;
   button.title = title;
@@ -2331,104 +2332,24 @@ function primalRevivalControls(ranger,instance) {
   return box;
 }
 
-function companionOrders(ranger,instance,enabled) {
-  const box=document.createElement("details"),title=document.createElement("summary");
-  const primal=instance.featureId===PRIMAL_BEAST;
-  const meta=ranger.metadata[META_KEY];
-  const autonomous=autonomousCompanion(ranger,primal);
-  title.textContent=autonomous?"Azioni autonome del compagno":"Ordini al compagno";
-  const note=document.createElement("small");
-  const extra=enabled.some(f=>f.id.endsWith("-attacco-extra"));
-  const fury=enabled.some(f=>f.id===BEAST_FURY);
-  note.textContent="Muovi la bestia liberamente. Senza ordini Schiva. Reazioni indipendenti. "+
-    (fury?(primal?"Due attacchi. ":"Due attacchi o Multiattacco. "):"Un attacco. ")+
-    (autonomous?"Il Ranger è incapacitato. ":primal?"Per l’ordine di Attacco puoi cedere un tuo attacco al posto del bonus. ":
-      extra?"Con l’ordine di Attacco puoi attaccare anche tu una volta. ":"")+
-    "Per Aiutare seleziona un alleato per la prova o un nemico entro 1,5 m per l’attacco.";
-  const list=document.createElement("select"),cost=document.createElement("select");
-  list.setAttribute("aria-label","Ordine del Ranger");
-  cost.setAttribute("aria-label","Costo dell’ordine");
-  for (const [kind,label] of companionOrdersFor(primal,fury)) list.add(new Option(label,kind));
-  const count=document.createElement("input");
-  count.type="number"; count.min="1"; count.placeholder="Numero di attacchi";
-  count.setAttribute("aria-label","Numero di attacchi del Multiattacco");
-  const stealth=document.createElement("input");
-  stealth.type="number"; stealth.min="0"; stealth.placeholder="Totale di Furtività";
-  stealth.setAttribute("aria-label","Furtività della bestia");
-  if (primal) {
-    if (autonomous) cost.add(new Option("Azione autonoma","free"));
-    else {
-      cost.add(new Option("Azione bonus","bonus"));
-      cost.add(new Option("Cedi un attacco","attack"));
-    }
-  } else {
-    cost.add(new Option("Azione","action"));
-  }
-  const training=enabled.some(f=>f.id===BEAST_TRAINING);
-  if (!primal && training) cost.add(new Option("Azione bonus","bonus"));
-  const syncCost=()=>{
-    count.hidden=list.value!=="attack-multi";
-    stealth.hidden=list.value!=="hide";
-    if (primal) {
-      cost.disabled=autonomous || list.value!=="attack";
-      if (cost.disabled) cost.value=autonomous?"free":"bonus";
-      return;
-    }
-    cost.disabled=!training || list.value.startsWith("attack");
-    if (cost.disabled) cost.value="action";
-  };
-  const orderKey=JSON.stringify([ranger.id,instance.instanceId,autonomous,training,fury]);
-  if (beastOrderDraft?.key===orderKey) {
-    list.value=beastOrderDraft.kind;
-    cost.value=beastOrderDraft.cost;
-    count.value=beastOrderDraft.count;
-    stealth.value=beastOrderDraft.stealth;
-    box.open=true;
-  }
-  list.addEventListener("change",syncCost);
-  syncCost();
-  const rememberOrder=()=>{beastOrderDraft={key:orderKey,kind:list.value,cost:cost.value,count:count.value,stealth:stealth.value};};
-  list.addEventListener("change",rememberOrder);
-  cost.addEventListener("change",rememberOrder);
-  count.addEventListener("input",rememberOrder);
-  stealth.addEventListener("input",rememberOrder);
-  box.addEventListener("toggle",()=>{if (!box.open && box.isConnected && beastOrderDraft?.key===orderKey) beastOrderDraft=null;});
-  const order=classFeatureButton(autonomous?"Registra azione":"Dai ordine",autonomous?"La bestia agisce da sola.":"Registra anche la spesa del Ranger.",async()=>{
-    const [kind,mode]=list.value.split("-");
-    let targetId;
-    if (kind==="help" || kind==="stabilize") {
-      const ids=await OBR.player.getSelection();
-      if (ids?.length!==1) throw new Error("Seleziona un solo bersaglio sulla mappa.");
-      targetId=ids[0];
-    }
-    await commandCompanion(ranger.id,{instanceId:instance.instanceId,kind,mode,targetId,
-      sacrifice:cost.value==="attack",stealth:kind==="hide" && stealth.value?Number(stealth.value):null,
-      ...(mode==="multi"?{multiattack:Number(count.value)}:{}),bonus:cost.value==="bonus"});
-    beastOrderDraft=null;
-  },"Ordine registrato.");
-  const open=classFeatureButton("Attacchi della bestia","Apri la console del compagno.",
-    async()=>{
-      const [beast]=await OBR.scene.items.getItems(instance.targetIds);
-      const entry=beast?.metadata?.[META_KEY]?.initiativeCard?.quickActions?.find(a=>a.kind==="attack" && !a.save && !a.source);
-      if (!entry) throw new Error("Aggiungi un attacco alla scheda del compagno.");
-      await openPcAttackConsoleOnEntry(beast.id,entry.id);
-    },"Console del compagno aperta.");
-  box.append(title,note);
-  const form=meta.rangerCompanion?.form;
-  if (primal && Object.hasOwn(primalForms,form)) {
-    const shape=primalForms[form];
-    const label={walk:"Passo",swim:"Nuoto",fly:"Volo",climb:"Scalata"};
-    for (const [mode,speed] of Object.entries({walk:shape.speed,...shape.speeds})) {
-      const text=label[mode]+" · "+speed.toLocaleString("it")+" m";
-      box.append(classFeatureButton(text,"Cambia movimento della bestia. I metri già percorsi restano conteggiati.",
-        async()=>{
-          const {setPrimalMovement}=await import("./rangerPrimalSummon.js");
-          await setPrimalMovement(ranger.id,instance.instanceId,mode);
-        },"Movimento della bestia · "+text+(mode==="fly"?" · Sorvolo attivo.":".")));
-    }
-  }
-  box.append(list,count,stealth,cost,order,open);
-  return box;
+function companionShortcut(ranger,instance) {
+  const row=document.createElement("div");
+  row.className="companion-shortcut";
+  const saved=ranger.metadata[META_KEY].rangerCompanion;
+  const name=document.createElement("span");
+  name.textContent=instance.featureId===ANIMAL?"Compagno animale":
+    saved?.name || primalForms[saved?.form]?.name || "Compagno del Ranger";
+  const open=classFeatureButton("Apri Attacchi","Apri la console dedicata della bestia.",async()=>{
+    const [beast]=await OBR.scene.items.getItems(instance.targetIds || []);
+    const link=animalLink(beast?.metadata?.[META_KEY]);
+    const valid=instance.featureId===ANIMAL
+      ? link?.sourceId===ranger.id && link.parentEffectId===instance.instanceId
+      : companionLinkValid(ranger,beast,instance);
+    if (!valid) throw new Error("Verifica il legame con la bestia sulla mappa.");
+    await openCompanionConsole(beast.id);
+  },"Console del compagno aperta.");
+  row.append(name,open);
+  return row;
 }
 
 function appendTrinketControls(item,profile,append) {
@@ -4043,6 +3964,26 @@ function buildAdditionalSpellsSummary({ subclass, entries }) {
   return box;
 }
 
+// Preserve the cost next to its command even when multiple actions share a card.
+function separateFeatureCosts(container) {
+  const costs=new Map([["azione","Azione"],["azione bonus","Azione bonus"],["bonus","Azione bonus"],["reazione","Reazione"]]);
+  for (const button of container.querySelectorAll("button.feature-command")) {
+    const parts=button.textContent.split(" · ");
+    if (parts.length!==2) continue;
+    const cost=parts.map(part=>costs.get(part.toLowerCase()) || (/^\d+ ki$/i.test(part)?part:""));
+    if (!cost.some(Boolean)) continue;
+    const caption=parts.filter((_,index)=>!cost[index]).join(" ") || "Usa";
+    const note=document.createElement("small");
+    note.textContent=cost.filter(Boolean).join(" · ");
+    const group=document.createElement("span");
+    group.className="feature-command-group";
+    button.textContent=caption;
+    button.setAttribute("aria-label",caption+", "+note.textContent);
+    button.replaceWith(group);
+    group.append(note,button);
+  }
+}
+
 function renderClassFeatures() {
   if (!profile || !item) return;
   const enabled = getEnabledClassFeatures(profile);
@@ -4313,7 +4254,8 @@ function renderClassFeatures() {
         if (isGM && feature?.id===WILD_SURGE && ["1","8"].includes(instance.choiceId)
           && !(instance.choiceId==="1" && instance.wildResolved))
           copy.append(wildSaveControl(item.id,instance,classFeatureButton));
-        if (isGM && (feature?.id===RANGER_COMPANION || feature?.id===PRIMAL_BEAST)) copy.append(companionOrders(item,instance,enabled));
+        if (isGM && [RANGER_COMPANION,PRIMAL_BEAST,ANIMAL].includes(feature?.id))
+          copy.append(companionShortcut(item,instance));
         if (isGM && feature?.id===PRIMAL_BEAST) copy.append(primalRevivalControls(item,instance));
         if (isGM && [DIVINE_SENSE,GRAVE_EYES].includes(feature?.id)) {
           const grave=feature.id===GRAVE_EYES;
@@ -5576,6 +5518,7 @@ function renderClassFeatures() {
             appendFeatureControl(note);
           }
           const activate = document.createElement("button");
+          activate.className = "feature-command";
           activate.type = "button";
           if (feature.id===STARRY && activeInstance && choiceControl) {
             const sourceId=item.id,instanceId=activeInstance.instanceId;
@@ -5809,6 +5752,7 @@ function renderClassFeatures() {
           : "Configura classe e livello in Modifica."
       )]
   ));
+  separateFeatureCosts($("classFeaturesView"));
   renderMonsterTraits(resources.length > 0);
 }
 

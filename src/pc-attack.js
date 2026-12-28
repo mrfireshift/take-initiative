@@ -97,7 +97,8 @@ import { totalCharacterLevel } from "./abilityModifiersCore.js";
 import { pcAttackCriticalDice } from "./pcAttackRiderCatalog.js";
 import { bossActionTargets, bossSelectionTarget, bossTargetLabel, bossTargetParts } from "./bossActionsViewCore.js";
 import { DAMAGE_TYPES, damageDefenseCount, damageTypeLabel, damageDefensesForItem, HEAVY_ARMOR_DEFENSE } from "./damageDefensesCore.js";
-import { PC_ATTACK_CONSOLE_CHANNEL, PC_ATTACK_HEIGHT, PC_ATTACK_POPOVER_ID, PC_ATTACK_SPELL_LAUNCH_CHANNEL, PC_ATTACK_WIDTH } from "./pcAttackLauncher.js";
+import { companionPopoverId, openCompanionConsole, openPcAttackConsoleForActor, PC_ATTACK_CONSOLE_CHANNEL, PC_ATTACK_HEIGHT, PC_ATTACK_POPOVER_ID, PC_ATTACK_SPELL_LAUNCH_CHANNEL, PC_ATTACK_WIDTH } from "./pcAttackLauncher.js";
+import { companionPanel } from "./companionConsole.js";
 import { loadSpellbookSpellReference, spellbookGroupsForProfile, spellbookSpellDetails, spellbookSpellReferenceLoaded } from "./spellbookCatalog.js";
 import { spellbookQuickActionId } from "./spellbookCore.js";
 import { rulesTextBlock } from "./rulesTextView.js";
@@ -389,8 +390,10 @@ export function bootPcAttack(documentRef=document,overrides={}) {
   const counter=params.get("counter") && params.get("requestId") ? {
     targetId:params.get("counter"),sourceId:params.get("source"),requestId:params.get("requestId"),turn:params.get("turn"),glory:params.get("glory")==="1"
   } : null;
-  const popoverId=counter ? PC_ATTACK_POPOVER_ID+"/"+counter.requestId : PC_ATTACK_POPOVER_ID;
-  if (counter) {
+  const dedicated=!counter && params.get("companion")==="1" && params.get("source");
+  const popoverId=counter ? PC_ATTACK_POPOVER_ID+"/"+counter.requestId :
+    dedicated ? companionPopoverId(dedicated) : PC_ATTACK_POPOVER_ID;
+  if (counter || dedicated) {
     const shell=documentRef.querySelector?.("[data-popover-id]");
     if (shell) shell.dataset.popoverId=popoverId;
   }
@@ -3064,8 +3067,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
           actor!==sourceId || entry.key!==currentEntry()?.key || launchBusy || busy) return;
       if (!bond || !companionLinkValid(owner,pet,bond) || !getEnabledClassFeatures(meta.initiativeCard).some(f=>f.id===entry.featureId))
         throw new Error("Legame cambiato.");
-      if (draft && draftLocked(draft) || palmDraft.outcome || maneuverDraft.outcome) throw new Error("Concludi prima l’azione in corso.");
-      switchActor(pet.id,pet.name,{offTurn:true});
+      await openCompanionConsole(pet.id);
     } catch (error) {if (actor===sourceId) setStatus(error.message,"error");}
   }
   async function openCharacterSheet(featureId) {
@@ -3767,7 +3769,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     if(isFeature && feature.detailText && !canLaunch && !pickerNamesEntry) children.push(node("p",feature.detailText,"launch-details"));
     if(isFeature && feature.form.fields?.length) children.push(...featureFields(entry,feature.form,feature.blocked));
     if(isFeature && feature.form.showAttacks) {
-      const open=node("button","Attacchi della bestia","small");
+      const open=node("button","Console della bestia","small");
       open.type="button";open.disabled=launchBusy || busy || invalidated;
       open.addEventListener("click",()=>openBeast(entry,feature.form));
       children.push(open);
@@ -4342,7 +4344,16 @@ export function bootPcAttack(documentRef=document,overrides={}) {
   const plainLabel=text=>String(text || "").replace(/[\p{Extended_Pictographic}\uFE0E\uFE0F\u200D]+/gu,"").replace(/\s{2,}/g," ").replace(/:\s+/g,": ").trim();
   // Beside the actor's name, when it acts on another's turn: its own turn is the normal case, and needs no word.
   const turnBadge=$("pc-attack-turn");
+  const updateCompanion=dedicated?companionPanel($("companion-controls"),documentRef,
+    work=>perform(async operation=>{
+      const message=await work();
+      if (!lifecycle.isCurrent(operation)) return;
+      await refresh(operation);
+      if (lifecycle.isCurrent(operation)) setStatus(message,"ok");
+    }),()=>api.player.getSelection()):null;
+
   function renderTurnBadge() {
+    updateCompanion?.(presentation,busy || launchBusy || invalidated);
     if(!turnBadge) return;
     const order=Array.isArray(presentation?.turnState?.order)?presentation.turnState.order.filter(Boolean):[];
     turnBadge.hidden=!presentation || !order.length || samuraiExtraTurn(presentation.item,presentation.turnState) || !isOffTurn(presentation.turnState,sourceId);
@@ -5648,6 +5659,8 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     loadReactionMonsters();
     const asked=actionId,askedSource=sourceId;
     const loaded=await runtime.getPcAttackPresentation(askedSource,asked);
+    const owner=dedicated && companionOf(loaded.item?.metadata?.[META_KEY])?.sourceId;
+    if (owner) [loaded.companionOwner]=await api.scene.items.getItems([owner]);
     const traits=await monsterTraitEntries(loaded?.item);
     // A load for an action the picker has already left, or for the actor before the turn moved on, is stale.
     if(!lifecycle.isCurrent(operation) || asked!==actionId || askedSource!==sourceId) return;
@@ -5729,6 +5742,8 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       }) : null,
       source.rangerCompanion,source.rangerCompanion?.key?companionSceneItems(items,source).filter(i=>i.id!==sourceId)
         .map(i=>[i.id,i.name,i.layer,i.attachedTo,i.metadata?.[META_KEY]]):null,
+      dedicated?[source.speedCheckMovement?.activeMode,
+        items.find(i=>i.id===companionOf(source)?.sourceId)?.metadata?.[META_KEY]]:null,
       source.phantomTrinkets,source.speedCheckMovement?.turnKey,source.speedCheckMovement?.totalMeters,
       source.hp ?? null,source.tempHp,source.hpMax,source.rageSaveDC,source.deathSaves,source[`${ID}/concentration`] ?? null,
       companionOf(source)?.mechanics?.companion?.form==="land"?
@@ -6195,6 +6210,10 @@ export function bootPcAttack(documentRef=document,overrides={}) {
   }
   // A new actor in place: a fresh attack (no target, no undo of the previous actor's entry: History keeps it).
   function switchActor(next,name="",{offTurn=false,retaliation="",giantKiller="",vengeance=""}={}) {
+    if (dedicated) {
+      if (next!==sourceId) void openPcAttackConsoleForActor(next,retaliation,giantKiller,vengeance);
+      return;
+    }
     swornTarget=vengeance;
     giantTarget=giantKiller;
     retaliationTarget=retaliation;
@@ -6253,6 +6272,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
   }
   function renderFollow() {
     if(!followBar) return;
+    if(dedicated){followBar.hidden=true;return;}
     const away=!pendingFollow && presentation?(()=>{const actor=turnActor();return actor && actor.id!==sourceId?actor:null;})():null;
     followBar.hidden=!pendingFollow && !away;
     if(followBar.hidden){followBar.replaceChildren();followSignature="";return;}
@@ -6291,7 +6311,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     if(!useSelectedButton) return;
     const target=selection.status==="single"?selection.target:null;
     // One button for one destination: not when the bar's own already leads to the creature selected.
-    const show=!!presentation && !!target && target.id!==sourceId && hasEntries(target)
+    const show=!dedicated && !!presentation && !!target && target.id!==sourceId && hasEntries(target)
       && (pendingFollow?pendingFollow.sourceId:turnActor()?.id)!==target.id;
     useSelectedButton.hidden=!show;
     if(useSelectedRow) useSelectedRow.hidden=!show;
@@ -6337,7 +6357,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     button.click();
   });
   // The turn controller (pcAttackTurnController.js) asks whether a console is open: an open one is never reloaded.
-  if(!counter && typeof api.broadcast?.onMessage==="function") offPing=api.broadcast.onMessage(PC_ATTACK_CONSOLE_CHANNEL,event=>{
+  if(!counter && !dedicated && typeof api.broadcast?.onMessage==="function") offPing=api.broadcast.onMessage(PC_ATTACK_CONSOLE_CHANNEL,event=>{
     if(event?.data?.type==="follow"){followTurn(String(event.data.sourceId || ""),String(event.data.name || ""));return;}
     // An entry asked from elsewhere (openPcAttackConsoleOnEntry: the sheet's Wild Shape): another actor follows as a turn
     // does, and its remembered entry is that one; the same actor moves to it, unless the GM is in the middle of something.
@@ -6355,7 +6375,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
   // one for characters and allies (PG), one for monsters and bosses (Mostri, following PG until touched).
   const offAutoOpens=[];
   const bindAutoOpen=(box,override,monsters,who)=>{
-    if(!box) return;
+    if(!box || dedicated) return;
     const option=override?Promise.resolve(override)
       :import("./pcAttackAutoOpenOption.js").then(module=>module.createPcAttackAutoOpenOption(undefined,{monsters}));
     void option.then(async value=>{

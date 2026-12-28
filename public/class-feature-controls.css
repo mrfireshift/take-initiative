@@ -1,0 +1,111 @@
+/* Sheet and attack console. The native arrow and menu palette come from ui-typography. */
+#classFeaturesView, #companion-controls, #pc-attack-form .feature-field {
+  --control-accent: var(--faction-rgb, var(--obrt-accent-rgb, 96, 165, 250));
+  --control-edge: rgba(var(--control-accent), .38);
+  --control-radius: var(--obrt-radius-md, 8px);
+}
+#classFeaturesView :is(select:not([multiple]), input:is([type="number"],[type="text"],:not([type]))),
+#companion-controls :is(select,input), #pc-attack-form .feature-field :is(select,input[type="number"]) {
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 30px;
+  padding: 4px 9px;
+  border: 1px solid var(--control-edge);
+  border-radius: var(--control-radius);
+  background-color: rgba(var(--obrt-ground-rgb, 7,12,19), .45);
+  color: var(--obrt-text, #fff);
+  font: inherit;
+  font-size: var(--obrt-type-secondary);
+  text-overflow: ellipsis;
+}
+#classFeaturesView :is(select,button):enabled, #companion-controls :is(select,button):enabled { cursor: pointer; }
+#classFeaturesView :is(.feature-command, .class-feature-controls button, .class-feature-active-copy button, #classFeatureTasks button):not(.class-feature-end,.icon-button),
+#companion-controls button {
+  min-height: 30px;
+  max-width: 100%;
+  padding: 4px 10px;
+  border: 1px solid var(--control-edge);
+  border-radius: var(--control-radius);
+  background: rgba(var(--control-accent), .14);
+  color: var(--obrt-text, #fff);
+  font-family: inherit;
+  font-size: var(--obrt-type-secondary);
+  font-weight: var(--obrt-weight-semibold, 600);
+  line-height: 1.3;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+#classFeaturesView :is(.feature-command,.class-feature-controls button):enabled:hover,
+#companion-controls button:enabled:hover, #companion-controls button[aria-pressed="true"] {
+  border-color: rgba(var(--control-accent), .75);
+  background: rgba(var(--control-accent), .3);
+}
+:is(#classFeaturesView, #companion-controls) :is(button,input,select):focus-visible {
+  outline: 2px solid rgb(var(--control-accent));
+  outline-offset: 2px;
+}
+:is(#classFeaturesView, #companion-controls) :is(button,input,select):disabled { opacity: .56; cursor: default; }
+#classFeaturesView .feature-command-group {
+  display: inline-grid;
+  justify-items: start;
+  gap: 3px;
+  min-width: 0;
+  max-width: 100%;
+}
+#classFeaturesView .feature-command-group:has(button[hidden]) { display: none; }
+#classFeaturesView .feature-command-group small {
+  color: rgba(255,255,255,.7);
+  font-size: var(--obrt-type-caption);
+  line-height: 1.3;
+}
+#classFeaturesView .class-feature-active-row { align-items: flex-start; flex-wrap: wrap; }
+#classFeaturesView .class-feature-active-copy { flex: 1 1 min(180px, 70%); gap: 5px; }
+#classFeaturesView .class-feature-active-copy > button { justify-self: start; }
+#classFeaturesView .class-feature-active-copy details > summary {
+  cursor: pointer;
+  padding-block: 4px;
+  color: var(--obrt-text, #fff);
+  font-size: var(--obrt-type-secondary);
+  font-weight: var(--obrt-weight-semibold, 600);
+}
+#classFeaturesView :is(.class-feature-controls,.class-feature-special-controls,.companion-shortcut),
+#classFeaturesView .class-feature-active-copy :is(details > div,div:not([class])):has(> :is(button,select)),
+#companion-controls :is(.companion-movement,.companion-order) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  line-height: 1.4;
+}
+#classFeaturesView .class-feature-controls, #classFeaturesView .class-feature-special-controls,
+#companion-controls .companion-order { align-items: flex-end; }
+#classFeaturesView .companion-shortcut {
+  justify-content: space-between;
+  padding-block: 5px;
+  border-block: 1px solid rgba(var(--control-accent), .2);
+  font-size: var(--obrt-type-secondary);
+  overflow-wrap: anywhere;
+}
+#classFeaturesView .companion-shortcut span { flex: 1 1 110px; min-width: 0; }
+#classFeaturesView .class-feature-active-copy details > div { font-size: var(--obrt-type-secondary); }
+#classFeaturesView :is(.class-feature-controls,.class-feature-active-copy) label { max-width: 100%; }
+#companion-controls:not([hidden]) {
+  display: grid;
+  gap: 6px;
+  margin-bottom: 8px;
+  padding: 8px;
+  border: 1px solid var(--control-edge);
+  border-radius: var(--control-radius);
+  background: rgba(var(--control-accent), .06);
+}
+#companion-controls :is(label,small) {
+  color: var(--muted);
+  font-size: var(--obrt-type-secondary);
+  line-height: 1.35;
+}
+#companion-controls label { display: grid; flex: 1 1 108px; min-width: 0; gap: 3px; }
+#companion-controls label :is(select,input) { width: 100%; }
+#companion-controls .companion-movement button { flex: 1; }
+#companion-controls .companion-movement button[aria-pressed="false"] { background: transparent; color: var(--muted); }

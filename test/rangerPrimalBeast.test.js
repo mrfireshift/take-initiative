@@ -94,6 +94,40 @@ const makeImage=(image,grid)=>{
 };
 const summon=(form="land")=>summonPrimal({sourceId:"r",form,name:"Luna",makeImage});
 const bond=()=>meta("r").classFeatureState?.instances?.find(i=>i.featureId===primal);
+const {rangerTrackerCompanions,rangerTrackerChanged}=await import("../src/rangerCompanionTracker.js");
+const {companionPanelModel}=await import("../src/companionConsole.js");
+const {choiceRequest}=await import("../src/pcAttackChoiceFields.js");
+for (const [form,mode,strike] of [["land","climb","Dilaniare"],["sea","swim","Colpo Vincolante"],["sky","fly","Artigli"]]) {
+  test("Tracker e console della bestia · "+form,async()=>{
+    await scene();
+    await summon(form);
+    const id=bond().targetIds[0],item=items.find(i=>i.id===id);
+    const rows=rangerTrackerCompanions(items,{isGM:true});
+    const row=rows.get("r");
+    assert.equal(row.itemId,id);
+    assert.equal(row.label,"Luna");
+    assert.ok(row.actorActions && row.actorCard);
+    assert.equal(row.hp,meta(id).hp);
+    assert.notEqual(meta(id).inInitiative,true);
+    assert.deepEqual(meta(id).initiativeCard.quickActions.map(a=>a.label),
+      form==="sea"?[strike+" · perforanti",strike+" · contundenti"]:[strike]);
+    const view={item,companionOwner:items.find(i=>i.id==="r"),turnState:{round:2,order:["r","t"],current:0}};
+    const values={order:"attack",orderCost:"bonus"};
+    const panel=companionPanelModel(view,values);
+    assert.deepEqual(panel.modes.map(([key])=>key),["walk",mode]);
+    const request=choiceRequest(panel.form,values,"r");
+    assert.equal(request.args[1].beastId,id);
+    await runtime.commandCompanion(...request.args);
+    assert.equal(meta("r").pcAttackState.monkTurn.bonus,primal);
+    assert.equal(meta(id).pcAttackState.monkTurn.beastOrder.limit,1);
+    const now=items.find(i=>i.id===id);
+    const hidden={...now,visible:false};
+    assert.equal(rangerTrackerCompanions([view.companionOwner,hidden]).size,0);
+    assert.ok(rangerTrackerChanged({changedRecords:[{before:now,after:hidden}]}));
+    assert.equal(rangerTrackerChanged({changedRecords:[{before:now,after:{...now,position:{x:200,y:200}}}]}),false);
+    assert.equal(rangerTrackerCompanions(items.filter(i=>i.id!==id)).size,0);
+  });
+}
 test("R10a · evoca accanto al Ranger senza sovrapposizioni e annulla insieme il legame e il token",async()=>{
   await scene();
   await summon();

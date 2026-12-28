@@ -1,5 +1,7 @@
 import OBR from "@owlbear-rodeo/sdk";
 import { ID } from "./constants.js";
+import { companionOf } from "./rangerCompanionLink.js";
+import { animalStats } from "./revisedBond.js";
 import { openTrackedPopover } from "./popoverDragHost.js";
 
 export const PC_ATTACK_POPOVER_ID = `${ID}/pc-attack`;
@@ -43,9 +45,25 @@ export async function openCounterAttack({sourceId,targetId,requestId,turn,glory=
     PC_ATTACK_POPOVER_ID+"/"+requestId);
 }
 
+export function openActorAttacks(item,actionId="",spellId="") {
+  const meta=item?.metadata?.[ID+"/meta"];
+  if (companionOf(meta) || animalStats(meta)) return openCompanionConsole(item.id,actionId);
+  return actionId?openPcAttackPopover(item.id,actionId,spellId):openPcAttackConsoleForActor(item?.id);
+}
+
+// A companion stays on its own token while the main console follows initiative.
+export const companionPopoverId=sourceId=>PC_ATTACK_POPOVER_ID+"/companion/"+encodeURIComponent(sourceId);
+
+export async function openCompanionConsole(sourceId,actionId="") {
+  if(!sourceId || String(sourceId).startsWith("__") || String(sourceId).includes("::")) return;
+  if(await OBR.player.getRole()!=="GM") return;
+  const query=new URLSearchParams({source:sourceId,companion:"1",...(actionId?{action:actionId}:{})});
+  await openPcAttackQuery(query,companionPopoverId(sourceId));
+}
+
 async function openPcAttackQuery(query,id=PC_ATTACK_POPOVER_ID) {
   await openTrackedPopover({id,url:`/pc-attack.html?${query}`,
-    width:PC_ATTACK_WIDTH,height:PC_ATTACK_HEIGHT,anchorReference:"POSITION",anchorPosition:{left:80,top:60},
+    width:PC_ATTACK_WIDTH,height:PC_ATTACK_HEIGHT,anchorReference:"POSITION",anchorPosition:{left:query.has("companion")?80+PC_ATTACK_WIDTH+12:80,top:60},
     anchorOrigin:{horizontal:"LEFT",vertical:"TOP"},transformOrigin:{horizontal:"LEFT",vertical:"TOP"},disableClickAway:true,
-    marginThreshold:12,hidePaper:true});
+    marginThreshold:12,hidePaper:true},query.has("companion")?{beside:PC_ATTACK_POPOVER_ID}:{});
 }

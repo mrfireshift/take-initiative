@@ -522,6 +522,7 @@
     .reaction-toggle input { width: 15px; height: 15px; margin: 0; accent-color: var(--obrt-accent); cursor: pointer; }
     .reaction-warning { color: var(--warn-text); }
   </style>
+  <link rel="stylesheet" href="/class-feature-controls.css">
 </head>
 <body>
   <div class="glass-shell" data-glass-popover="1" data-popover-id="com.thebigpicture.initiative/pc-attack">
@@ -543,6 +544,7 @@
       <div class="follow-bar" id="pc-attack-follow" role="status" hidden></div>
     </div>
     <main class="panel">
+      <section id="companion-controls" aria-label="Compagno del Ranger" hidden></section>
       <section class="view" id="pc-attack-form" aria-label="Attacco" hidden>
         <div id="pc-attack-hp-options" aria-live="polite" hidden></div>
         <section class="picker" id="pc-attack-picker" aria-label="Scelta dell'attacco" hidden>

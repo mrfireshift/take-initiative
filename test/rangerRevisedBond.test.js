@@ -13,6 +13,14 @@ const bite={id:"bite",label:"Morso",kind:"attack",range:"melee",attackBonus:4,co
 const card=level=>({characterBuild:[{classId:"ranger-revised",level,subclassId:UA_BEAST}],rangerTraining:{revised:[{type:"undead"},{type:"fiend"}]}});
 const bond=(animalConfig=config,sourceId="r")=>runtime.activateClassFeature({featureId:ANIMAL,sourceId,targetIds:["b"],animalConfig});
 const item=id=>items.find(i=>i.id===id);
+test("Il compagno Revised conserva la sua iniziativa e non riceve ordini PHB",async()=>{
+  await scene();
+  await bond();
+  const {rangerTrackerCompanions}=await import("../src/rangerCompanionTracker.js");
+  const {companionPanelModel}=await import("../src/companionConsole.js");
+  assert.equal(rangerTrackerCompanions(items,{isGM:true}).size,0);
+  assert.equal(companionPanelModel({item:item("b"),companionOwner:item("r")},{}),null);
+});
 async function scene(level=6,hp=6) {
   await reset([token("r",{attitude:"pc",initiativeCard:card(level)}),token("s",{initiativeCard:card(level)}),
     token("b",{attitude:"ally",hp,hpMax:11,creatureType:"bestia",initiativeCard:{armorClass:13,quickActions:[bite],

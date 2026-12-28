@@ -352,6 +352,19 @@ async function setBossMode(ids, target) {
       },
     });
 
+    OBR.contextMenu.create({
+      id: `${ID}/actor-attacks`, group: MENU_GROUP,
+      icons: [{ icon: ASSET("attacks.svg"), label: "Attacchi", filter: { roles: ["GM"], every: [
+        isCharacter(), { key: "type", value: "IMAGE" },
+        { key: ["metadata", META_KEY, "initiativeCard", "quickActions"], operator: "!=", value: undefined },
+      ] } }],
+      onClick: async ({ items }) => {
+        if (items?.length !== 1 || await OBR.player.getRole() !== "GM") return;
+        const { openActorAttacks } = await import("./pcAttackLauncher.js");
+        await openActorAttacks(items[0]);
+      },
+    });
+
     // SB-2 of the VTT (docs/STUDIO_STATBLOCK_CLIC_CENTRALE.md, SB-D5 (b)): a monster's stat block popout from its token,
     // in both versions (in the VTT the middle click opens it too). A monster's card with a stat block reference, not a
     // PC: the sheet's rule (pcAttackHasStatblock), checked again on the click.

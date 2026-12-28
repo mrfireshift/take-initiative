@@ -264,7 +264,9 @@ export function buildSpellBoardTokenCompanionCard(
     card.dataset.spellBoardTokenId = companion.itemId;
     card.dataset.spellBoardTokenCasterId = companion.casterId;
   }
-  card.title = companion.sharedHp ? `${companion.label} · PF condivisi` : `${companion.label} nel turno del caster`;
+  const actorTitle = companion.rangerBeast ? `${companion.label} nel turno del Ranger` :
+    companion.sharedHp ? `${companion.label} · PF condivisi` : `${companion.label} nel turno del caster`;
+  card.title = actorTitle;
   card.setAttribute("aria-label", card.title);
   const portrait = companionPortraitDimensions(compact);
   Object.assign(card.style, {
@@ -396,11 +398,11 @@ export function buildSpellBoardTokenCompanionCard(
     const actions = documentRef.createElement("button");
     actions.type = "button";
     actions.dataset.spellBoardTokenActions = "1";
-    actions.title = `Azioni di ${companion.label}`;
+    actions.title = companion.rangerBeast ? `Attacchi di ${companion.label}` : `Azioni di ${companion.label}`;
     actions.setAttribute("aria-label", actions.title);
     styleCardIconButton(actions, "sheet");
     Object.assign(actions.style, { flex: "0 0 auto", pointerEvents: "auto", cursor: "pointer" });
-    actions.appendChild(buildCardIconGlyph("spells.svg", 9, documentRef));
+    actions.appendChild(buildCardIconGlyph(companion.rangerBeast ? "attacks.svg" : "spells.svg", 9, documentRef));
     actions.addEventListener?.("pointerdown", (event) => event?.stopPropagation?.());
     actions.addEventListener?.("click", (event) => {
       event?.stopPropagation?.();
@@ -436,7 +438,7 @@ export function buildSpellBoardTokenCompanionCard(
     for (const detail of Array.from(content.children).slice(1)) detail.style.display = collapsed ? "none" : "";
     card.style.padding = collapsed ? "2px 24px 2px 7px" : originalPadding;
     card.title = summary || originalTitle;
-    card.setAttribute("aria-label", summary || (companion.sharedHp ? `${companion.label} · PF condivisi` : `${companion.label} nel turno del caster`));
+    card.setAttribute("aria-label", summary || actorTitle);
   };
   return card;
 }

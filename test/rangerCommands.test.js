@@ -30,6 +30,22 @@ async function scene(level=7) {
 const bite={id:"bite",label:"Morso",kind:"attack",range:"melee",attackBonus:4,components:[{type:"piercing",formula:"2d4+2"}]};
 const roll=(id,mode,extra={})=>({sourceItem:get(id),targetItem:get("t"),turnState:turn,monkMode:mode,
   attackInstanceId:"hit-"+id+"-"+(state(id)?.attacks || 0),outcome:"hit",action:bite,amounts:{c1:3},componentAmounts:{c1:3},...extra});
+test("La riga PHB usa il compagno legato e addebita al Ranger l’azione, senza aggiungere un turno",async()=>{
+  await scene();
+  const {rangerTrackerCompanions}=await import("../src/rangerCompanionTracker.js");
+  const {companionPanelModel}=await import("../src/companionConsole.js");
+  const {choiceRequest}=await import("../src/pcAttackChoiceFields.js");
+  assert.equal(rangerTrackerCompanions(items,{isGM:true}).get("r").itemId,"b");
+  assert.equal(rangerTrackerCompanions(items).get("r").actorActions,false);
+  const values={order:"attack"};
+  const model=companionPanelModel({item:get("b"),companionOwner:get("r"),turnState:turn},values);
+  assert.deepEqual(model.modes,[]);
+  const request=choiceRequest(model.form,values,"r");
+  assert.equal(request.args[1].bonus,false);
+  await runtime.commandCompanion(...request.args);
+  assert.equal(state("r").rangerOrder.beastId,"b");
+  assert.equal(state("b").beastOrder.ownerId,"r");
+});
 async function attack(id,mode) {
   const request=roll(id,mode);
   const preview=pcAttackPreview(request);

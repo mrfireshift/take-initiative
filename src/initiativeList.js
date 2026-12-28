@@ -2,7 +2,9 @@ import { tokenPortraitUrl } from "./tokenPortraitCore.js";
 import { paintIcon, setIconContent } from "./iconGlyph.js";
 import OBR, { buildLabel } from "@owlbear-rodeo/sdk";
 import { openBossActionsPopover } from "./bossActionsLauncher.js";
-import { openPcAttackConsoleForActor, openPcAttackPopover, PC_ATTACK_SPELL_LAUNCH_CHANNEL } from "./pcAttackLauncher.js";
+import { openCompanionConsole, openPcAttackConsoleForActor, openPcAttackPopover, PC_ATTACK_SPELL_LAUNCH_CHANNEL } from "./pcAttackLauncher.js";
+import { rangerTrackerCompanions, rangerTrackerChanged } from "./rangerCompanionTracker.js";
+import { animalStats } from "./revisedBond.js";
 import { pcAttackBreathActionId } from "./pcAttackBreathId.js";
 import { speciesSpellOpenRequest } from "./speciesInnateSpellCore.js";
 import { pcAttackFeatureSpellRequest } from "./pcAttackFeatureSpellCore.js";
@@ -5797,6 +5799,7 @@ function entryFromSceneItem(it, characterBuildBySourceId = null, dancingOwner = 
     spellbookMenu: IS_GM ? spellbookMenuSections(initiativeCard) : [],
     // The card's attack console launcher (🗡️): the GM's, when the console has something to show.
     pcAttackConsole: IS_GM ? trackerHasConsoleEntries(initiativeCard) : false,
+    dedicatedCompanion: IS_GM && !!animalStats(meta),
     classFeatures: IS_GM
       ? buildClassFeatureContextEntries(
         initiativeCard,
@@ -5850,6 +5853,8 @@ async function readEntries(items = null) {
       .filter((item) => item?.id)
       .map((item) => [item.id, getInitiativeCard(item).characterBuild])
   );
+  const beasts = rangerTrackerCompanions(sourceItems, { isGM: IS_GM });
+  const linkedIds = new Set(Array.from(beasts.values(), row => row.itemId));
   const sharedHpCounts = new Map();
   for (const item of sourceItems) {
     const sourceId = item.metadata?.[META_KEY]?.sharedHpSourceId;
@@ -5863,6 +5868,8 @@ async function readEntries(items = null) {
     const owner=bard && {id:bard.id,initiative:bard.metadata[META_KEY].epic?LAIR_INITIATIVE:Number(bard.metadata[META_KEY].initiative)||0};
     const entry = entryFromSceneItem(it, characterBuildBySourceId, owner);
     if (!entry) continue;
+    if (linkedIds.has(it.id)) continue;
+    if (beasts.has(it.id)) entry.rangerBeast = beasts.get(it.id);
     const sharedHpMemberCount = sharedHpCounts.get(it.id) || 0;
     if (sharedHpMemberCount) {
       entry.sharedHpMemberCount = sharedHpMemberCount;
@@ -5938,6 +5945,7 @@ function __selectSpellBoardTokenCompanion(companion, event) {
 async function __openSpellBoardTokenCompanionActions(companion) {
   const itemId = String(companion?.itemId || "").trim();
   if (!itemId || !IS_GM) return;
+  if (companion.rangerBeast) return openCompanionConsole(itemId);
   await OBR.broadcast.sendMessage(SPELL_TURN_PROMPT_ACTION_CHANNEL,
     { type: "open-board-token-actions", zoneItemId: itemId }, { destination: "LOCAL" }).catch((error) => {
     console.warn("[spell-board-token-actions] open:", error?.message || error);
@@ -5947,6 +5955,7 @@ async function __openSpellBoardTokenCompanionActions(companion) {
 async function __openSpellBoardTokenCompanionCard(companion) {
   const itemId = String(companion?.itemId || "").trim();
   if (!itemId) return;
+  if (companion.rangerBeast) return openInitiativeCardPopup({ id: itemId, attitude: companion.attitude });
   const popupId = `${ID}/spell-board-token-card`;
   if (!await beginTrackerPopoverToggle(popupId)) return;
   const anchorPosition = await getTrackerPopoverAnchor();
@@ -7986,13 +7995,13 @@ function bindSpellBoardTokenHPEditor(pill, boardToken, spell) {
 
 function bindSpellBoardTokenCompanionHPEditor(pill, companion) {
   if (!IS_GM || !pill || !companion?.itemId) return;
-  if (companion.sharedHp) {
+  if (companion.sharedHp || companion.rangerBeast) {
     bindHPEditorForEntry(pill, null, () => {}, {
       id: companion.itemId, name: companion.label, hp: companion.hp, hpMax: companion.hpMax,
     }, {
       seedGroupHP: false,
       editableHPMax: false,
-      readOnlyHPMaxTitle: "Il massimo segue i PF massimi del token principale",
+      readOnlyHPMaxTitle: companion.rangerBeast ? "Il massimo segue la scheda della bestia" : "Il massimo segue i PF massimi del token principale",
       formatHP: (hp, hpMax) => `PF ${Math.max(0, Math.floor(Number(hp) || 0))} / ${Math.max(0, Math.floor(Number(hpMax) || 0))}`,
       commitAndOpenNeighbor: async ({ commit }) => { await commit(); __suspendRenders = false; },
     });
@@ -8002,9 +8011,11 @@ function bindSpellBoardTokenCompanionHPEditor(pill, companion) {
 }
 
 function __trackerCompanionsForEntry(entry, companionMap) {
-  const summons = spellBoardTokenCompanionsForEntry(entry, companionMap);
+  const summons = [...spellBoardTokenCompanionsForEntry(entry, companionMap)];
   // A player sees a summon's hit points only where the card shows its caster's exact ones (an enemy's are hidden),
   // as for the shared-HP children, which the projection already hides.
+  if (entry?.rangerBeast && !entry.__groupCollapsed && !(Number(entry.__paragonIndex) > 0))
+    summons.push(entry.rangerBeast);
   const companions = IS_GM || (entry?.hpDisclosure?.mode || "exact") === "exact"
     ? summons
     : summons.map((companion) => ({ ...companion, hp: undefined, hpMax: undefined }));
@@ -9501,7 +9512,8 @@ async function __runTrackerQuickAction(sourceEntry, action, { fromConsole = fals
   }
   if (action?.kind === "attack") {
     if (!IS_GM) throw new Error("Solo il GM può registrare un attacco.");
-    await openPcAttackPopover(sourceId, action.id);
+    if (sourceEntry.dedicatedCompanion) await openCompanionConsole(sourceId, action.id);
+    else await openPcAttackPopover(sourceId, action.id);
     return { mode: "review", route: "pc-attack" };
   }
   // A cantrip (or a leveled attack spell, lotto L4) of the spellbook recorded in the attack console: the 🪄 menu opens
@@ -9623,7 +9635,8 @@ function __mountTrackerQuickActions(card, sourceEntry, { compact = false, anchor
       compact,
       belowCorner,
       onOpen: () => {
-        void openPcAttackConsoleForActor(sourceId).catch((error) => console.warn("[pc-attack] console:", error?.message || error));
+        const pending = sourceEntry.dedicatedCompanion ? openCompanionConsole(sourceId) : openPcAttackConsoleForActor(sourceId);
+        void pending.catch((error) => console.warn("[pc-attack] console:", error?.message || error));
       },
     });
     if (consoleLauncher) {
@@ -10426,6 +10439,7 @@ function __copyTrackerCardOuterState(liveCard, nextCard) {
 function __entryMatchesTrackerItemIds(entry, itemIds) {
   if (!(itemIds instanceof Set) || itemIds.size === 0) return true;
   if (entry?.epicBossId && itemIds.has(entry.epicBossId)) return true;
+  if (entry?.rangerBeast && itemIds.has(entry.rangerBeast.itemId)) return true;
   if (entry?.sharedHpChildren?.some(child => itemIds.has(child.itemId))) return true;
   return __selectionIdsForEntry(entry).some((id) => itemIds.has(id));
 }
@@ -10524,6 +10538,7 @@ function __trackerEntryListenerSignature(entry) {
     return JSON.stringify([
       entry?.id, entry?.name, entry?.initiative, entry?.hp, entry?.hpMax,
       entry?.quickActions || null, entry?.spellbookMenu || null, entry?.classFeatures || null,
+      entry?.rangerBeast, entry?.dedicatedCompanion,
     ]);
   } catch {
     return "";
@@ -12148,6 +12163,8 @@ function __cachedEntriesForIncrementalItems(items, state) {
       nextById.get(item.id),
     );
     if (!entry) return null;
+    const previousBeast = nextById.get(item.id)?.rangerBeast;
+    if (previousBeast) entry.rangerBeast = previousBeast;
     const baseId = entry.id;
     const expanded = expandParagonEntries([entry], state);
     const expectedIds = expanded.map((candidate) => candidate.id);
@@ -13209,7 +13226,7 @@ OBR.scene.onMetadataChange((meta) => {
       console.warn("[initiative] spell board token render:", error?.message || error);
     });
   }, {
-    filter: (event) => hasSpellBoardTokenChange(event),
+    filter: (event) => hasSpellBoardTokenChange(event) || rangerTrackerChanged(event),
   });
 
   subscribeSceneItemChanges(async (event) => {
