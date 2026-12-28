@@ -23,6 +23,10 @@
 .cost-tag[data-cost="bonus"]::before { width: 8px; clip-path: polygon(50% 0, 100% 100%, 0 100%); }
 .cost-tag[data-cost="reaction"] { color: var(--cost-reaction); }
 .cost-tag[data-cost="reaction"]::before { width: 6px; height: 6px; transform: rotate(45deg); }
+/* Compact Turn pill dot in pc-attack.html: reuses the same BG3 action cost tokens. */
+.turn-pill-dot { flex: 0 0 auto; width: 7px; height: 7px; background: var(--cost-action); border-radius: 50%; }
+.turn-pill-dot[data-cost="bonus"] { width: 8px; height: 7px; background: var(--cost-bonus); border-radius: 0; clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+.turn-pill-dot[data-cost="reaction"] { width: 6px; height: 6px; background: var(--cost-reaction); border-radius: 1px; transform: rotate(45deg); }
 .glass-shell { position: relative; }
 /* The header says who acts, on one line: what it does is under the picker. Its grip stands apart from the name, and both
    off the window's edge. */

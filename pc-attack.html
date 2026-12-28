@@ -13,6 +13,12 @@
   <link rel="stylesheet" href="/ui-icons.css" />
   <style>
     .turn-badge { flex: 0 0 auto; padding: 1px 6px; border: 1px solid rgba(253, 230, 138, .42); border-radius: var(--obrt-radius-pill); background: rgba(161, 98, 7, .30); color: var(--warn-text); font-size: var(--obrt-type-caption); font-weight: var(--obrt-weight-semibold); }
+    .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); border: 0; white-space: nowrap; }
+    /* Compact vertical rhythm scoped to PC Attack Console (keeps Boss console untouched). */
+    .panel { padding: 8px 12px 10px; }
+    .view { gap: 8px; }
+    .card { gap: 6px; }
+    .apply-row { padding: 8px 12px; gap: 4px 8px; }
     /* Under the header, only when there is somewhere to go: back to the turn's creature, on to the one selected on the map.
        One line: a long name is cut, and the button's tooltip says it in full. Only the bar of a turn that moved takes a line of its own. */
     .switch-row { flex: 0 0 auto; display: flex; align-items: center; justify-content: flex-end; gap: 6px; padding: 6px var(--obrt-space-xl); border-bottom: 1px solid var(--line); }
@@ -36,30 +42,136 @@
     .feature-field.follow-direct { position: relative; }
     .segmented.mini.follow-actions { width: 100%; display: grid; grid-auto-columns: minmax(0, 1fr); }
     .segmented.mini.follow-actions button { width: 100%; }
-    /* Compact weapon identity strip when there is a single attack (TIP-D1). */
-    .action-facts[data-weapon-strip="true"] { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding: 2px 2px 0; }
-    .weapon-strip-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); font-size: var(--obrt-type-card-title); font-weight: var(--obrt-weight-bold); letter-spacing: var(--obrt-tracking-tight); }
-    .weapon-strip-meta { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 5px; color: var(--muted); font-size: var(--obrt-type-body); font-variant-numeric: tabular-nums; white-space: nowrap; }
+    /* Weapon identity strip (single weapon) + compact Turn pill on the right. */
+    .weapon-strip-wrap { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
+    .weapon-strip-wrap:not(:has(> :not([hidden]):not(:empty))) { display: none; }
+    .action-facts[data-weapon-strip="true"] { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 7px; padding: 1px 0; }
+    .weapon-strip-body { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 0; }
+    .weapon-strip-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); font-size: var(--obrt-type-card-title); font-weight: var(--obrt-weight-bold); letter-spacing: var(--obrt-tracking-tight); line-height: 1.2; }
+    .weapon-strip-meta { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 5px; color: var(--muted); font-size: var(--obrt-type-caption); font-variant-numeric: tabular-nums; white-space: nowrap; line-height: 1.2; }
     .weapon-strip-bonus { color: rgb(var(--obrt-accent-pale-rgb)); font-weight: var(--obrt-weight-bold); }
-    .picker:not([hidden]) + .action-facts:not([data-weapon-strip="true"]) { margin-top: -6px; }
-    /* Under the menu it describes, level with its text: not in the labels' column. */
-    .picker:has(.picker-dropdown:not([hidden])) + .action-facts:not([data-weapon-strip="true"]), .picker:has(.picker-dropdown:not([hidden])) ~ .caster-state { padding-left: calc(var(--form-label) + var(--obrt-space-md) + 11px); }
+    /* Dynamic attack icon medallion (melee / ranged / magic). */
+    .atk-badge-ic { flex: 0 0 auto; width: 22px; height: 22px; border-radius: 6px; display: inline-grid; place-items: center; border: 1px solid rgba(255, 255, 255, .14); background: rgba(255, 255, 255, .06); }
+    .atk-badge-ic[data-kind="melee"] { border-color: rgba(196, 181, 253, .36); background: rgba(139, 92, 246, .20); color: #e9d5ff; }
+    .atk-badge-ic[data-kind="ranged"] { border-color: rgba(125, 211, 252, .40); background: rgba(14, 165, 233, .20); color: #bae6fd; }
+    .atk-badge-ic[data-kind="magic"] { border-color: rgba(240, 171, 252, .42); background: rgba(192, 38, 211, .22); color: #f5d0fe; }
+    .ti-atk-svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; display: block; }
+    .picker-menu .atk-badge-ic { width: 20px; height: 20px; border-radius: 5px; }
+    .picker-menu .ti-atk-svg { width: 12px; height: 12px; }
+    /* Full-width attack picker row + compact Turn pill on the right (no 58px left label column). */
+    .picker-attack-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 6px; }
+    .picker-attack-row:not(:has(> :not(.form-label):not([hidden]))) { display: none; }
+    .picker-attack-row > .picker-dropdown,
+    .picker-attack-row > .target-select { grid-column: 1; min-width: 0; }
+    .picker-attack-row:not(:has(> .turn-pill:not([hidden]))) > .picker-dropdown,
+    .picker-attack-row:not(:has(> .turn-pill:not([hidden]))) > .target-select { grid-column: 1 / -1; }
+    .picker-attack-row .picker-dropdown-button { min-height: 32px; padding: 2px 8px 2px 6px; gap: 6px; }
+    .picker-attack-row .picker-dropdown-button .picker-row-name:not(.placeholder) { font-size: var(--obrt-type-body); font-weight: var(--obrt-weight-bold); color: var(--text); }
+    .picker-attack-row .picker-dropdown-button .picker-row-name.placeholder { font-weight: var(--obrt-weight-regular); color: var(--muted); }
+    .picker-attack-row:has(> .turn-pill:not([hidden])) .picker-dropdown-button .picker-row-cost { display: none; }
+    .picker-attack-row .picker-dropdown-button .picker-row-bonus { padding: 1px 6px; border-radius: var(--obrt-radius-pill); background: rgba(var(--obrt-accent-rgb), .24); border: 1px solid rgba(var(--obrt-accent-light-rgb), .36); font-size: var(--obrt-type-caption); }
+    /* Compact Turn pill beside the weapon (real #monk-mode <select> overlaid transparently). */
+    .turn-pill { position: relative; flex: 0 0 auto; display: inline-flex; align-items: center; gap: 5px; min-height: 26px; max-width: 118px; padding: 0 8px; border: 1px solid var(--line); border-radius: var(--obrt-radius-pill); background: rgba(255, 255, 255, .05); color: var(--text); font-size: var(--obrt-type-caption); font-weight: var(--obrt-weight-semibold); white-space: nowrap; cursor: pointer; transition: background-color var(--obrt-motion-fast, 120ms) ease, border-color var(--obrt-motion-fast, 120ms) ease; }
+    .turn-pill[hidden] { display: none; }
+    .turn-pill:hover { background: rgba(255, 255, 255, .09); border-color: rgba(var(--obrt-accent-light-rgb), .42); }
+    .turn-pill:focus-within { outline: 2px solid rgb(var(--obrt-accent-light-rgb)); outline-offset: 1px; }
+    .turn-pill-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+    .turn-pill-caret { flex: 0 0 auto; width: 9px; height: 6px; background: var(--obrt-select-caret-image) no-repeat center / 9px 6px; opacity: .75; }
+    .turn-pill-select { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+    .picker:not([hidden]) + .weapon-strip-wrap .action-facts:not([data-weapon-strip="true"]) { margin-top: -2px; }
     /* At the head of the attack's card (30/11): no longer pulled up under the attack selector. */
     #pc-attack-multiattack { line-height: 1.3; text-wrap: pretty; }
     /* Sections: the attack and the target are a form on the panel, what follows them is what gets filled in: in a box. */
-    .card { display: grid; gap: var(--obrt-space-md); }
-    #pc-attack-attack-view:not([data-area="true"]) > .card:not(.target-card) { display: flex; flex-direction: column; padding: var(--obrt-space-lg) var(--obrt-space-xl); border: 1px solid var(--line); border-radius: var(--obrt-radius-md); background: var(--surface-soft); }
+    .card { display: grid; gap: 6px; }
+    #pc-attack-attack-view:not([data-area="true"]) > .card:not(.target-card) { display: flex; flex-direction: column; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--obrt-radius-md); background: var(--surface-soft); }
     #pc-attack-attack-view[data-area="true"] .area-list { padding: var(--obrt-space-md) var(--obrt-space-sm); border: 1px solid var(--line); border-radius: var(--obrt-radius-md); background: var(--surface-soft); }
     .card-note { color: var(--muted); font-size: var(--obrt-type-secondary); line-height: 1.3; text-wrap: pretty; }
-    .block { display: grid; gap: 6px; }
-    /* The target card: the same two columns; «Creature colpite», the area, the hint and Quivering Palm below, full width. */
-    .target-card { grid-template-columns: var(--form-label) minmax(0, 1fr); align-items: center; column-gap: var(--obrt-space-md); }
-    .target-card > :not(.form-label):not(.picker-dropdown):not(.target-select) { grid-column: 1 / -1; }
-    /* What the roll has to beat (docs/STUDIO_INFO_RAPIDE_PG.md) and contextual target notes: aligned under the target selector. */
+    .block { display: grid; gap: 5px; }
+    /* Target card: full-width target selector + inline T4 [Shield | d20] pill on the right. Zero chips below target. */
+    .target-card { grid-template-columns: minmax(0, 1fr); align-items: stretch; gap: 5px; }
+    .target-t4-row { display: flex; align-items: center; gap: 6px; min-width: 0; }
+    .target-t4-row:not(:has(> :not([hidden]))) { display: none; }
+    .target-dropdown-t4 { flex: 1 1 auto; min-width: 0; }
+    .target-btn-t4 { position: relative; overflow: hidden; min-height: 32px; padding: 0 9px 2px; gap: 6px; }
+    .target-btn-t4 .picker-row-name { font-weight: var(--obrt-weight-semibold); color: var(--text); }
+    .picker-row-hp[data-tone="ok"] { color: #86efac; font-weight: var(--obrt-weight-semibold); }
+    .picker-row-hp[data-tone="mid"] { color: #fde047; font-weight: var(--obrt-weight-semibold); }
+    .picker-row-hp[data-tone="low"] { color: #fca5a5; font-weight: var(--obrt-weight-bold); }
+    .target-hp-bar { position: absolute; left: 0; right: 0; bottom: 0; height: 2.5px; background: rgba(255, 255, 255, .08); pointer-events: none; }
+    .target-hp-bar > i { display: block; height: 100%; transition: width var(--obrt-motion-base, 180ms) ease; }
+    .target-hp-bar > i[data-tone="ok"] { background: #22c55e; }
+    .target-hp-bar > i[data-tone="mid"] { background: #eab308; }
+    .target-hp-bar > i[data-tone="low"] { background: #ef4444; }
+    /* T4 Combo Pill: [ Shield CA+x | d20 need ] */
+    .t4-pill { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 5px; height: 32px; padding: 0 7px 0 6px; border: 1px solid rgba(255, 255, 255, .12); border-radius: var(--obrt-radius-md); background: var(--surface-soft); }
+    .t4-pill[hidden] { display: none; }
+    .t4-sep { width: 1px; height: 18px; background: rgba(255, 255, 255, .12); }
+    .t4-shield, .t4-d20 { position: relative; display: inline-grid; place-items: center; cursor: help; outline: none; color: rgba(255, 255, 255, .78); }
+    .t4-shield { width: 25px; height: 27px; }
+    .t4-d20 { width: 29px; height: 27px; }
+    .t4-d20.is-mini { width: 26px; height: 24px; }
+    .t4-shield > svg, .t4-d20 > svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+    .t4-shield-val, .t4-d20-val { position: relative; z-index: 1; font-variant-numeric: tabular-nums; line-height: 1; pointer-events: none; }
+    .t4-shield-val { color: #fff; font-size: var(--obrt-type-secondary); font-weight: 800; margin-top: -1px; text-shadow: 0 1px 2px rgba(0, 0, 0, .75); }
+    .t4-d20-val { color: #fff; font-size: var(--obrt-type-caption); font-weight: 800; letter-spacing: -0.02em; text-shadow: 0 1px 2px rgba(0, 0, 0, .75); }
+    .t4-d20.is-nat20 .t4-d20-val { color: #fde68a; }
+    .t4-shield-sup { position: absolute; top: -5px; right: -7px; z-index: 2; min-width: 15px; height: 14px; padding: 0 3px; border-radius: 999px; border: 1px solid #fbbf24; background: var(--surface); color: #fde68a; font-style: normal; font-size: var(--obrt-type-caption); font-weight: 800; line-height: 12px; text-align: center; font-variant-numeric: tabular-nums; box-shadow: 0 1px 4px rgba(0, 0, 0, .6); }
+    .t4-d20-sup { position: absolute; top: -4px; right: -5px; z-index: 2; width: 13px; height: 13px; border-radius: 50%; display: grid; place-items: center; font-style: normal; background: var(--surface); border: 1px solid currentColor; box-shadow: 0 1px 4px rgba(0, 0, 0, .6); }
+    .t4-d20-sup::before { content: ""; width: 6px; height: 5px; background: currentColor; }
+    .t4-d20-sup.is-adv { color: #4ade80; }
+    .t4-d20-sup.is-adv::before { clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+    .t4-d20-sup.is-dis { color: #f87171; }
+    .t4-d20-sup.is-dis::before { clip-path: polygon(0 0, 100% 0, 50% 100%); }
+    .t4-shield:focus-visible, .t4-d20:focus-visible, .t4-save-wrap:focus-visible { outline: 2px solid rgb(var(--obrt-accent-light-rgb)); outline-offset: 1px; border-radius: 4px; }
+    .t4-save-wrap { display: inline-flex; align-items: center; gap: 4px; cursor: help; font-size: var(--obrt-type-secondary); font-variant-numeric: tabular-nums; }
+    .t4-save-ab { color: var(--muted); font-weight: 700; font-size: var(--obrt-type-caption); letter-spacing: .03em; }
+    .t4-save-bonus { color: #fff; font-weight: 800; }
+    .t4-save-dot { color: rgba(255, 255, 255, .35); }
+    /* When T4 is active, facts & hover-delegated notes stay in DOM for tests/a11y without cluttering the UI. */
+    .target-card[data-t4="true"] > #pc-attack-target-facts { display: none; }
+    .target-card[data-t4="true"] > #pc-attack-target-note[data-in-hover="true"] { display: none; }
     .target-card > #pc-attack-target-facts,
     .target-card > #pc-attack-target-hint,
-    .target-card > #pc-attack-target-note { grid-column: 2 / -1; padding-left: 10px; }
-    .target-card > #pc-attack-target-note { margin-top: -2px; }
+    .target-card > #pc-attack-target-note { padding-left: 2px; }
+    /* Fast custom hover popover for Shield & d20. */
+    .t4-hover-tip { position: fixed; z-index: 60; max-width: 260px; display: flex; flex-direction: column; gap: 2px; padding: 6px 9px; border: 1px solid rgba(var(--obrt-accent-light-rgb), .42); border-radius: 8px; background: var(--surface); box-shadow: 0 10px 26px rgba(0, 0, 0, .62); pointer-events: none; font-size: var(--obrt-type-caption); line-height: 1.32; color: var(--text); }
+    .t4-hover-tip[hidden] { display: none; }
+    .t4-hover-tip[data-tone="warn"] { border-color: rgba(251, 191, 36, .52); }
+    .t4-hover-tip[data-tone="adv"] { border-color: rgba(74, 222, 128, .48); }
+    .t4-hover-tip[data-tone="dis"] { border-color: rgba(248, 113, 113, .48); }
+    .t4-tip-line { display: block; }
+    .t4-tip-line.bold { font-weight: var(--obrt-weight-bold); color: #fff; }
+    .t4-tip-line.tone-warn { color: var(--warn-text); }
+    .t4-tip-line.tone-adv { color: #86efac; }
+    .t4-tip-line.tone-dis { color: #fca5a5; }
+    .t4-tip-line.tone-muted { color: var(--muted); }
+    /* Stacked micro-rows for pre-damage reactions (Scudo, Interdizione, Santuario...). */
+    .attack-reactions { display: flex; flex-direction: column; gap: 3px; }
+    .attack-reaction { display: flex; align-items: center; gap: 6px; min-height: 26px; padding: 2px 6px 2px 8px; border: 1px solid rgba(192, 132, 252, .26); border-radius: var(--obrt-radius-md); background: rgba(147, 51, 234, .10); }
+    .attack-reaction::before { content: ""; flex: 0 0 auto; width: 6px; height: 6px; background: var(--cost-reaction); transform: rotate(45deg); }
+    .attack-reaction-note { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--obrt-type-caption); color: #f3e8ff; }
+    .attack-reaction .mini-button { height: 22px; padding: 0 7px; font-size: var(--obrt-type-caption); border-color: rgba(192, 132, 252, .42); background: rgba(147, 51, 234, .22); color: #f5d0fe; }
+    .attack-reaction .mini-button:hover:not(:disabled) { background: rgba(147, 51, 234, .38); color: #fff; }
+    /* Dedicated sister box for Damage Reactions (same geometry as DANNO, purple reaction background, NO box-in-box). */
+    .damage-reactions-card { display: flex; flex-direction: column; gap: 4px; padding: 8px 10px; border: 1px solid rgba(192, 132, 252, .36) !important; border-radius: var(--obrt-radius-md); background: rgba(147, 51, 234, .11) !important; }
+    .damage-reactions-card[hidden] { display: none !important; }
+    .damage-reactions-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-height: 16px; }
+    .damage-reactions-title { display: inline-flex; align-items: center; gap: 6px; color: #e9d5ff; font-size: var(--obrt-type-caption); font-weight: var(--obrt-weight-bold); letter-spacing: var(--obrt-tracking-wide); text-transform: uppercase; }
+    .damage-reactions-title::before { content: ""; flex: 0 0 auto; width: 6px; height: 6px; background: var(--cost-reaction); transform: rotate(45deg); }
+    .damage-reactions-sub { color: rgba(233, 213, 255, .68); font-size: var(--obrt-type-caption); }
+    .damage-reactions-card .damage-reaction { display: flex; align-items: center; gap: 6px; min-height: 26px; padding: 3px 0; border-top: 1px solid rgba(192, 132, 252, .18); }
+    .damage-reactions-card .damage-reaction-label,
+    .damage-reactions-card .damage-reaction-note { margin: 0; flex: 1 1 auto; min-width: 0; font-size: var(--obrt-type-secondary); color: var(--text); line-height: 1.28; }
+    .damage-reactions-card .damage-reaction-amount,
+    .damage-reactions-card input[type="number"] { flex: 0 0 56px; width: 56px; min-height: 24px; padding: 2px 4px; border: 1px solid rgba(192, 132, 252, .38); border-radius: var(--obrt-radius-md); background: var(--surface); color: #fff; text-align: center; font-weight: var(--obrt-weight-bold); }
+    .damage-reactions-card .damage-reaction-effect,
+    .damage-reactions-card .damage-reaction-detail { flex: 0 0 auto; color: #e9d5ff; font-size: var(--obrt-type-caption); font-weight: var(--obrt-weight-semibold); font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .damage-reactions-card .mini-button { height: 22px; padding: 0 7px; font-size: var(--obrt-type-caption); border-color: rgba(192, 132, 252, .42); background: rgba(147, 51, 234, .22); color: #f5d0fe; }
+    .damage-reactions-card .mini-button:hover:not(:disabled) { background: rgba(147, 51, 234, .38); color: #fff; }
+    .damage-reactions-card .damage-reaction-remove,
+    .damage-reactions-card .lead-remove { flex: 0 0 auto; width: 22px; height: 22px; padding: 0; border: 0; border-radius: var(--obrt-radius-md); background: transparent; color: rgba(233, 213, 255, .72); cursor: pointer; display: inline-grid; place-items: center; }
+    .damage-reactions-card .damage-reaction-remove:hover,
+    .damage-reactions-card .lead-remove:hover { background: rgba(192, 132, 252, .22); color: #fff; }
     /* Hybrid detail mode (CA-D7): complex multi-field forms expand full height with a «← Elenco» return button, zero double scroll. */
     #pc-attack-form[data-detail-expanded="true"] #pc-attack-picker > :not(#pc-attack-picker-tabs) { display: none !important; }
     #pc-attack-form[data-detail-expanded="true"] #pc-attack-picker { flex: 0 0 auto; min-height: 0; }
@@ -99,12 +211,35 @@
     .target-fact.need { color: rgb(var(--obrt-accent-pale-rgb)); font-weight: var(--obrt-weight-semibold); white-space: normal; }
     .target-select { width: 100%; min-height: var(--obrt-h-control-md); padding: 0 10px; border: 1px solid var(--line); border-radius: var(--obrt-radius-md); background: var(--surface); }
     /* The picker: weapon attacks, cantrips and attack spells of the actor, one tab each, then the entry. */
-    .picker { flex: 0 0 auto; display: flex; flex-direction: column; gap: var(--obrt-space-lg); }
+    .picker { flex: 0 0 auto; display: flex; flex-direction: column; gap: 7px; }
     /* A long list gives way first, down to its 128 px, never under the card below it: the tabs, the search and that much stay. */
     .picker:has(> .picker-list:not([hidden]):not([data-short="true"])) { flex: 0 99 auto; min-height: calc(var(--obrt-hit-min) + 1px + 10px + 128px); }
     .picker:has(> .picker-list:not([hidden]):not([data-short="true"])):has(> .picker-search:not([hidden])) { min-height: calc(var(--obrt-hit-min) * 2 + 1px + 20px + 128px); }
     /* Only the list gives way: the tabs would otherwise shrink to nothing. */
     .picker > :not(.picker-list) { flex: 0 0 auto; }
+    /* Slot gems (Magia), Concentration pill, 1-click upcast pills, and green resource pips (Capacità). */
+    .picker-level[data-has-gems="true"] { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .picker-level[data-has-gems="true"]::after { content: none; }
+    .slot-gems { display: inline-flex; align-items: center; gap: 3px; text-transform: none; letter-spacing: 0; }
+    .slot-gem { width: 7px; height: 7px; transform: rotate(45deg); border-radius: 1px; background: #38bdf8; box-shadow: 0 0 5px rgba(56, 189, 248, .55); }
+    .slot-gem.off { background: transparent; border: 1px solid var(--line); box-shadow: none; }
+    .slot-gems-num { margin-left: 4px; font-size: var(--obrt-type-caption); font-weight: var(--obrt-weight-semibold); font-variant-numeric: tabular-nums; color: var(--muted); }
+    .picker-level[data-slots-zero="true"] .slot-gems-num { color: var(--warn-text); }
+    .conc-pill { display: inline-flex; align-items: center; gap: 5px; padding: 1px 7px 1px 5px; border: 1px solid rgba(251, 191, 36, .38); border-radius: var(--obrt-radius-pill); background: rgba(161, 98, 7, .22); color: #fde68a; font-size: var(--obrt-type-caption); font-weight: var(--obrt-weight-semibold); }
+    .conc-hex { display: inline-grid; place-items: center; width: 15px; height: 15px; border-radius: 4px; background: rgba(251, 191, 36, .28); color: #fff; font-size: var(--obrt-type-caption); font-weight: 800; }
+    .conc-hex::before { content: "C"; }
+    .slot-pills-wrap { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
+    .slot-pill-btn { min-height: 24px; padding: 2px 9px; border: 1px solid var(--line); border-radius: var(--obrt-radius-pill); background: rgba(255, 255, 255, .04); color: var(--text); font-size: var(--obrt-type-caption); font-weight: var(--obrt-weight-semibold); font-variant-numeric: tabular-nums; cursor: pointer; }
+    .slot-pill-btn:hover:not(:disabled) { background: rgba(255, 255, 255, .09); border-color: rgba(56, 189, 248, .45); }
+    .slot-pill-btn[aria-pressed="true"] { border-color: rgba(56, 189, 248, .65); background: rgba(14, 165, 233, .26); color: #fff; }
+    .slot-pill-btn:disabled { opacity: .45; cursor: default; }
+    .resource-pips { display: inline-flex; align-items: center; gap: 3px; margin-right: 5px; vertical-align: middle; }
+    .resource-pip { width: 7px; height: 7px; border-radius: 50%; background: #4ade80; box-shadow: 0 0 4px rgba(74, 222, 128, .45); }
+    .resource-pip.off { background: transparent; border: 1px solid var(--line); box-shadow: none; }
+    .picker-row-marks { display: inline-flex; align-items: center; }
+    .active-row-tag { display: inline-flex; align-items: center; min-height: 17px; padding: 0 5px; border: 1px solid rgba(74, 222, 128, .42); border-radius: var(--obrt-radius-pill); background: rgba(22, 163, 74, .20); color: #86efac; font-size: var(--obrt-type-caption); font-weight: var(--obrt-weight-bold); white-space: nowrap; }
+    .feature-target-box { position: relative; overflow: hidden; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 5px 8px 7px; border: 1px solid var(--line); border-radius: var(--obrt-radius-md); background: rgba(255, 255, 255, .03); }
+    .feature-target-box[data-warning="true"] { border-color: rgba(251, 191, 36, .42); background: rgba(161, 98, 7, .14); }
     .component-uses { margin-left: auto; font-size: var(--obrt-type-secondary); }
     .component-uses:empty { display: none; }
     /* Cantrips and spells: the slots left and the concentration in progress; a spell the console does not resolve. */
@@ -180,14 +315,33 @@
     .hit-effect { display: grid; gap: 4px; margin-top: 2px; }
     .hit-effect > .segmented { justify-self: start; }
     .spell-controls { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    /* Clean numeric stepper (− N +) hiding native browser white spinner buttons. */
+    input.amount::-webkit-outer-spin-button,
+    input.amount::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+    input.amount[type=number] { -moz-appearance: textfield; appearance: textfield; }
+    .amount-stepper { display: inline-grid; grid-template-columns: 20px minmax(0, 1fr) 20px; align-items: stretch; width: 78px; height: 28px; border: 1px solid rgba(var(--obrt-neutral-rgb, 148, 163, 184), .30); border-radius: var(--obrt-radius-md); background: var(--surface); overflow: hidden; }
+    .amount-stepper:focus-within { border-color: rgba(var(--obrt-accent-light-rgb), .75); box-shadow: 0 0 0 2px rgba(var(--obrt-accent-rgb), .22); }
+    .amount-stepper > .amount { width: 100%; height: 100%; padding: 0; border: 0; border-radius: 0; background: transparent; font-size: var(--obrt-type-body); font-weight: var(--obrt-weight-bold); }
+    .amount-stepper > .amount:focus { border: 0; }
+    .stepper-btn { display: grid; place-items: center; padding: 0; border: 0; background: rgba(255, 255, 255, .03); color: var(--muted); cursor: pointer; user-select: none; }
+    .stepper-btn .ti-icon { width: 11px; height: 11px; }
+    .stepper-btn:hover { background: rgba(255, 255, 255, .10); color: #fff; }
+    .stepper-btn:active { background: rgba(var(--obrt-accent-rgb), .32); color: #fff; }
+    .amount-stepper:has(> .amount:disabled) { opacity: .45; }
+    .amount-stepper:has(> .amount:disabled) .stepper-btn { pointer-events: none; }
     /* One grid for every damage row (weapon, rider, added component): a lead column only with a checkbox or a remove, the
-       name with its dice on the same line, the amount always in the same right column, which gives way when it is hidden. */
-    .component-list { display: grid; gap: var(--obrt-space-xs); }
+       name with its dice on the same line, the amount stepper always in the same right column. */
+    .component-list { display: grid; gap: 5px; }
     .component-list:empty { display: none; }
-    .component-row { display: grid; grid-template-columns: var(--lead) minmax(0, 1fr) 72px; column-gap: 6px; align-items: start; }
-    .component-row:has(> .component-lead:empty) { grid-template-columns: minmax(0, 1fr) 72px; }
-    .component-row:has(> .amount[hidden]) { grid-template-columns: var(--lead) minmax(0, 1fr); }
-    .component-row:has(> .component-lead:empty):has(> .amount[hidden]) { grid-template-columns: minmax(0, 1fr); }
+    .component-row { display: grid; grid-template-columns: var(--lead) minmax(0, 1fr) 78px; column-gap: 6px; align-items: center; }
+    .component-row:has(> .component-lead:empty) { grid-template-columns: minmax(0, 1fr) 78px; }
+    .component-row:has(> .amount[hidden]),
+    .component-row:has(> .amount-stepper[hidden]),
+    .component-row:has(> .amount-stepper > .amount[hidden]) { grid-template-columns: var(--lead) minmax(0, 1fr); }
+    .component-row:has(> .component-lead:empty):has(> .amount[hidden]),
+    .component-row:has(> .component-lead:empty):has(> .amount-stepper[hidden]),
+    .component-row:has(> .component-lead:empty):has(> .amount-stepper > .amount[hidden]) { grid-template-columns: minmax(0, 1fr); }
+    .component-row > .amount-stepper:has(> .amount[hidden]) { display: none; }
     .component-lead:empty { display: none; }
     /* A 24 px target in the 16 px column: the box sits on the panel's edge, the rest runs into the gutter. */
     .component-lead { width: var(--obrt-hit-min); height: var(--obrt-hit-min); margin-inline: calc((var(--lead) - var(--obrt-hit-min)) / 2); display: flex; align-items: center; justify-content: center; border-radius: var(--obrt-radius-md); }
@@ -221,8 +375,9 @@
     .component-row[data-chip-grouped="true"]:not([data-selected="true"]) { display: none; }
     .component-row[data-chip-grouped="true"][data-selected="true"] { margin-top: 4px; padding: 7px 9px; border: 1px solid rgba(var(--obrt-accent-light-rgb), .35); border-radius: var(--obrt-radius-md); background: rgba(var(--obrt-accent-rgb), .10); }
     .component-row[data-chip-grouped="true"][data-selected="true"] > .component-lead { display: none; }
-    .component-row[data-chip-grouped="true"][data-selected="true"] { grid-template-columns: minmax(0, 1fr) 72px; }
-    .component-row[data-chip-grouped="true"][data-selected="true"]:has(> .amount[hidden]) { grid-template-columns: minmax(0, 1fr); }
+    .component-row[data-chip-grouped="true"][data-selected="true"] { grid-template-columns: minmax(0, 1fr) 78px; }
+    .component-row[data-chip-grouped="true"][data-selected="true"]:has(> .amount[hidden]),
+    .component-row[data-chip-grouped="true"][data-selected="true"]:has(> .amount-stepper > .amount[hidden]) { grid-template-columns: minmax(0, 1fr); }
     .subcaption-uses-pill { display: inline-flex; align-items: center; min-height: 18px; padding: 0 6px; border: 1px solid rgba(var(--obrt-accent-light-rgb), .38); border-radius: var(--obrt-radius-pill); background: rgba(var(--obrt-accent-rgb), .20); color: #fff; font-size: var(--obrt-type-caption); font-weight: var(--obrt-weight-semibold); font-variant-numeric: tabular-nums; }
     /* Collapsed drawer for weapon/attack-incompatible riders and activations. */
     .unavailable-extras { margin-top: 2px; }
@@ -284,14 +439,36 @@
     .palm-title { font-weight: var(--obrt-weight-semibold); }
     .palm-row { display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
     /* Grapple and Shove: the contest's card in place of the attack form; the grapples in progress above it. */
-    .maneuver { display: grid; gap: var(--obrt-space-xl); }
+    .maneuver { display: grid; gap: 8px; }
     .maneuver[hidden] { display: none; }
+    .maneuver > .form-row { grid-template-columns: minmax(0, 1fr); }
+    .maneuver > .form-row > .form-label { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); border: 0; white-space: nowrap; }
+    .maneuver-vs { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 6px; padding: 6px 8px; border: 1px solid var(--line); border-radius: var(--obrt-radius-md); background: var(--surface); }
+    .maneuver-vs[hidden] { display: none; }
+    .maneuver-side { min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+    .maneuver-side.right { text-align: right; }
+    .maneuver-side-name { font-size: var(--obrt-type-secondary); font-weight: var(--obrt-weight-bold); color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .maneuver-side-stat { font-size: var(--obrt-type-caption); color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .maneuver-vs-badge { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; border: 1px solid rgba(var(--obrt-accent-light-rgb), .42); background: rgba(var(--obrt-accent-rgb), .24); color: #fff; font-size: var(--obrt-type-caption); font-weight: 800; letter-spacing: .04em; }
     /* Help's mode and creature, Hide's Stealth total: rows of the form above the action's card. */
-    .turn-action { gap: var(--obrt-space-lg); }
+    .turn-action { gap: 7px; }
     .turn-action .amount { justify-self: start; }
     #pc-attack-ready-slot-row .option-check { grid-column: 2; justify-self: start; margin-top: var(--obrt-space-sm); }
     /* The title on its line, the note under it. */
-    .maneuver-box { display: grid; gap: var(--obrt-space-md); padding: var(--obrt-space-lg) var(--obrt-space-xl); border: 1px solid var(--line); border-radius: var(--obrt-radius-md); background: var(--surface-soft); }
+    .maneuver-box { display: grid; gap: 7px; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--obrt-radius-md); background: var(--surface-soft); }
+    /* Footer Style 2: target + damage + mini HP bar + HP delta; Style 1 defense pill with shield ::before. */
+    .total-hp-row { display: inline-flex; align-items: center; gap: 5px; flex-wrap: wrap; max-width: 100%; }
+    .total .total-dmg { color: #fca5a5; font-weight: 800; font-variant-numeric: tabular-nums; }
+    .total .total-dmg[data-neg="true"]::before { content: "−"; }
+    .hp-mini-track { display: inline-flex; width: 46px; height: 5px; border-radius: 999px; background: rgba(255, 255, 255, .10); overflow: hidden; vertical-align: middle; }
+    .hp-mini-keep { display: block; height: 100%; }
+    .hp-mini-keep[data-tone="ok"] { background: #22c55e; }
+    .hp-mini-keep[data-tone="mid"] { background: #eab308; }
+    .hp-mini-keep[data-tone="low"] { background: #ef4444; }
+    .hp-mini-loss { display: block; height: 100%; background: rgba(239, 68, 68, .55); }
+    .total-hp-delta { color: var(--muted); font-size: var(--obrt-type-caption); font-variant-numeric: tabular-nums; }
+    .defense-chip { display: inline-flex; align-items: center; gap: 4px; min-height: 22px; padding: 0 7px; border-radius: var(--obrt-radius-pill); font-size: var(--obrt-type-caption); font-weight: var(--obrt-weight-semibold); }
+    .defense-chip::before { content: ""; flex: 0 0 auto; width: 10px; height: 11px; background: currentColor; clip-path: polygon(50% 0, 100% 18%, 100% 56%, 50% 100%, 0 56%, 0 18%); opacity: .82; }
     .maneuver-head { display: grid; gap: 2px; }
     .grapple { display: grid; gap: 4px; }
     .grapple[hidden] { display: none; }
@@ -340,20 +517,28 @@
         <section class="picker" id="pc-attack-picker" aria-label="Scelta dell'attacco" hidden>
           <div class="segmented picker-tabs" id="pc-attack-picker-tabs" role="group" aria-label="Tipo di attacco"></div>
           <div class="quick-actions-bar segmented mini" id="pc-attack-quick-actions" role="group" aria-label="Azioni rapide" hidden></div>
-          <div class="form-row">
-            <span class="form-label" id="pc-attack-picker-caption">Attacco</span>
+          <div class="form-row picker-attack-row" id="pc-attack-picker-row">
+            <span class="form-label sr-only" id="pc-attack-picker-caption">Attacco</span>
             <div class="picker-dropdown" id="pc-attack-picker-dropdown" hidden>
               <button class="picker-dropdown-button" id="pc-attack-picker-dropdown-button" type="button" aria-haspopup="true" aria-expanded="false" aria-label="Attacco"></button>
               <div class="picker-menu" id="pc-attack-picker-menu" role="group" aria-label="Attacchi" hidden></div>
             </div>
             <select class="target-select" id="pc-attack-picker-select" aria-label="Attacco"></select>
+            <div class="turn-pill" id="pc-attack-turn-pill" hidden>
+              <span class="turn-pill-dot" id="pc-attack-turn-pill-dot" data-cost="action" aria-hidden="true"></span>
+              <span class="turn-pill-label" id="pc-attack-turn-pill-label">Isolato</span>
+              <span class="turn-pill-caret" aria-hidden="true"></span>
+              <select class="turn-pill-select" id="monk-mode" aria-label="Conteggio degli attacchi"></select>
+            </div>
           </div>
           <input class="picker-search" id="pc-attack-picker-search" type="search" autocomplete="off" spellcheck="false" aria-label="Cerca nell'elenco" hidden />
           <div class="picker-filters" id="pc-attack-picker-filters" role="group" aria-label="Filtri rapidi" hidden></div>
           <div class="picker-list" id="pc-attack-picker-list" role="group" aria-label="Magia" hidden></div>
         </section>
         <section class="statblock-view" id="pc-attack-statblock" aria-label="Statblock" hidden></section>
-        <p class="action-facts" id="pc-attack-subtitle"></p>
+        <div class="weapon-strip-wrap" id="pc-attack-weapon-strip-wrap">
+          <p class="action-facts" id="pc-attack-subtitle"></p>
+        </div>
         <p class="caster-state" id="pc-attack-caster" hidden></p>
         <section class="grapple" id="pc-attack-grapple" aria-label="Presa" hidden></section>
         <section class="card turn-action" id="pc-attack-turn-action" aria-label="Scelte dell'azione" hidden>
@@ -408,20 +593,24 @@
           <p class="hint" id="pc-attack-maneuver-hint" hidden></p>
           <div class="segmented" id="pc-attack-maneuver-effects" role="group" aria-label="Effetto della spinta" hidden></div>
           <div class="maneuver-box">
-            <div class="maneuver-head"><span class="caption">Prova contrapposta</span><span class="card-note" id="pc-attack-maneuver-contest"></span></div>
+            <div class="maneuver-head"><span class="caption">Prova contrapposta</span><span class="card-note sr-only" id="pc-attack-maneuver-contest"></span></div>
+            <div class="maneuver-vs" id="pc-attack-maneuver-vs" hidden></div>
             <div class="segmented" id="pc-attack-maneuver-outcomes" role="group" aria-label="Esito della prova contrapposta"></div>
             <p class="launch-note" id="pc-attack-maneuver-note"></p>
           </div>
         </section>
         <div class="view" id="pc-attack-attack-view">
         <div class="form-row"><span class="form-label" id="pc-attack-mode-caption" hidden>Tiro</span><select class="target-select" id="pc-attack-mode" aria-label="Tiro" hidden></select></div>
-        <section class="card target-card" aria-label="Bersaglio">
-          <span class="form-label" id="pc-attack-target-caption">Bersaglio</span>
-          <div class="picker-dropdown" id="pc-attack-target-dropdown">
-            <button class="picker-dropdown-button" id="pc-attack-target-button" type="button" aria-haspopup="true" aria-expanded="false" aria-label="Bersaglio"></button>
-            <div class="picker-menu" id="pc-attack-target-menu" role="group" aria-label="Bersagli" hidden></div>
+        <section class="card target-card" id="pc-attack-target-card" aria-label="Bersaglio">
+          <span class="form-label sr-only" id="pc-attack-target-caption">Bersaglio</span>
+          <div class="target-t4-row" id="pc-attack-target-row">
+            <div class="picker-dropdown target-dropdown-t4" id="pc-attack-target-dropdown">
+              <button class="picker-dropdown-button target-btn-t4" id="pc-attack-target-button" type="button" aria-haspopup="true" aria-expanded="false" aria-label="Bersaglio"></button>
+              <div class="picker-menu" id="pc-attack-target-menu" role="group" aria-label="Bersagli" hidden></div>
+            </div>
+            <select class="target-select" id="pc-attack-target" aria-label="Bersaglio" hidden></select>
+            <div class="t4-pill" id="pc-attack-t4-pill" hidden></div>
           </div>
-          <select class="target-select" id="pc-attack-target" aria-label="Bersaglio" hidden></select>
           <p class="target-facts" id="pc-attack-target-facts" hidden></p>
           <div class="area" id="pc-attack-area" hidden>
             <div class="section-head">
@@ -523,8 +712,7 @@
           </div>
           <div class="class-mod-block" id="monk-options" hidden>
             <div class="class-mod-row">
-              <span class="form-label" id="monk-mode-label">Turno</span>
-              <select class="inline-select" id="monk-mode" aria-label="Conteggio degli attacchi"></select>
+              <span class="form-label" id="monk-mode-label">Arti Marziali</span>
               <select class="inline-select" id="monk-ability" aria-label="Arti Marziali"></select>
             </div>
             <p class="card-note" id="monk-note" hidden></p>
@@ -532,12 +720,11 @@
           </div>
           <p class="action-facts" id="pc-attack-facts"></p>
           <details class="spell-details" id="pc-attack-statblock-text" hidden><summary>Testo dello statblock</summary><p class="spell-details-body" id="pc-attack-statblock-text-body"></p></details>
-          <div class="damage-head" id="pc-attack-damage-head"><span class="caption">Danno</span></div>
+          <div class="damage-head" id="pc-attack-damage-head"><span class="caption">Danno</span><button class="add-extra" id="pc-attack-add-extra" type="button" title="Aggiungi danno extra" aria-label="Aggiungi danno extra">+ Extra</button></div>
           <div class="component-list" id="pc-attack-damage"></div>
-          <div class="damage-reactions" id="pc-attack-damage-reactions" hidden></div>
           <p class="monster-note" id="pc-attack-monster-note" hidden></p>
           <div class="extras-section" id="pc-attack-extras-section" hidden>
-            <div class="section-head"><span class="caption" id="pc-attack-extras-caption">Extra al colpo</span><span class="subcaption-uses-pill" id="pc-attack-extras-uses" hidden></span><button class="add-extra" id="pc-attack-add-extra" type="button">+ Danno extra</button></div>
+            <div class="section-head"><span class="caption" id="pc-attack-extras-caption">Extra al colpo</span><span class="subcaption-uses-pill" id="pc-attack-extras-uses" hidden></span></div>
             <div class="component-list" id="pc-attack-woven"></div>
             <div class="component-list" id="pc-attack-riders"></div>
             <span class="subcaption" id="pc-attack-activations-caption" hidden>Attivazioni</span>
@@ -546,6 +733,7 @@
             <details class="unavailable-extras" id="pc-attack-unavailable-extras" hidden><summary id="pc-attack-unavailable-summary">Non applicabili</summary><div class="unavailable-extras-body" id="pc-attack-unavailable-body"></div></details>
           </div>
         </section>
+        <section class="card damage-reactions-card" id="pc-attack-damage-reactions" aria-label="Reazioni al danno" hidden></section>
         </div>
       </section>
     </main>
@@ -553,6 +741,7 @@
     <div class="reaction-row" id="pc-attack-reaction" hidden></div>
     <footer class="status-bar"><p class="status" id="pc-attack-status" role="status" aria-live="polite"></p><button class="small" id="pc-attack-undo" type="button" hidden>Annulla</button></footer>
     <div class="apply-row" id="pc-attack-apply-row" hidden><div class="defense-chips" id="pc-attack-defenses"></div><span class="total" id="pc-attack-total"></span><button class="apply" id="pc-attack-apply" type="button">Registra</button><button class="apply primary" id="pc-attack-launch-button" type="button" hidden>Lancia</button></div>
+    <div class="t4-hover-tip" id="pc-attack-hover-tip" role="tooltip" hidden></div>
   </div>
   <script type="module" src="/src/pc-attack.js"></script>
   <script type="module" src="/src/cardPeekShortcut.js"></script>

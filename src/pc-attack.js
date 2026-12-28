@@ -153,6 +153,8 @@ import "./popoverDrag.js";
 import { perfBootPage } from "./perfProbe.js";
 import { setIconContent } from "./iconGlyph.js";
 import { registerInPageMenu } from "./inPageMenus.js";
+import { attackKindOf, compactTurnPillLabel, hpDeltaBarState, hpRatioState, maneuverVsSides, resourcePipStates, slotGemStates, targetT4Model, turnPillCostKind } from "./pcAttackVisualCore.js";
+import { createAttackBadge, createDeltaHpBar, createHoverTipController, createResourcePips, createSlotGems, createTargetHpBar, renderT4Pill, wrapAmountStepper } from "./pcAttackVisualDom.js";
 
 perfBootPage(OBR);
 
@@ -422,6 +424,12 @@ export function bootPcAttack(documentRef=document,overrides={}) {
   });
   const $=id=>documentRef.getElementById(id);
   const form=$("pc-attack-form"),status=$("pc-attack-status"),targetSelect=$("pc-attack-target"),hint=$("pc-attack-target-hint");
+  const targetCard=$("pc-attack-target-card"),t4Pill=$("pc-attack-t4-pill");
+  const hoverTip=createHoverTipController($("pc-attack-hover-tip"),documentRef);
+  const pickerRow=$("pc-attack-picker-row"),weaponStripWrap=$("pc-attack-weapon-strip-wrap");
+  const turnPill=$("pc-attack-turn-pill"),turnPillDot=$("pc-attack-turn-pill-dot"),turnPillLabel=$("pc-attack-turn-pill-label");
+  const maneuverVs=$("pc-attack-maneuver-vs");
+  let lastTargetNotes=[];
   const targetNote=$("pc-attack-target-note");
   // What the roll has to beat, under the target (docs/STUDIO_INFO_RAPIDE_PG.md): the AC or the save, the d20 it needs.
   const targetFacts=$("pc-attack-target-facts");
@@ -449,6 +457,14 @@ export function bootPcAttack(documentRef=document,overrides={}) {
   const helpTargetRow=$("pc-attack-help-target-row"),helpCaption=$("pc-attack-help-caption"),hideRow=$("pc-attack-hide-row"),hideStealth=$("pc-attack-hide-stealth");
   // Dwarven Fortitude (lot F8-3 of docs/STUDIO_TALENTI.md): its roll with the Dodge.
   const fortitudeRow=$("pc-attack-fortitude-row"),fortitudeInput=$("pc-attack-fortitude");
+  const attachStaticStepper=input=>{
+    if(!input?.parentNode || typeof input.parentNode.insertBefore!=="function") return;
+    if(input.parentNode.className?.includes?.("amount-stepper")) return;
+    const parent=input.parentNode,next=input.nextSibling || null;
+    parent.insertBefore(wrapAmountStepper(input,documentRef),next);
+  };
+  attachStaticStepper(hideStealth);
+  attachStaticStepper(fortitudeInput);
   const stabilizeRow=$("pc-attack-stabilize-row"),stabilizeOutcomes=$("pc-attack-stabilize-outcomes");
   // Ready (Preparare, lots T3 and T6b): an action (the pill), or a spell of the book, prepared in the spell panel.
   const readyModeRow=$("pc-attack-ready-mode-row"),readyModes=$("pc-attack-ready-modes"),readySpellRow=$("pc-attack-ready-spell-row"),readySpell=$("pc-attack-ready-spell");
@@ -1119,7 +1135,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     box.hidden=!!counter?.glory || !draft || !action || action.id===STAR_ARROW ||
       (!bladeCast && !!(action.source || action.save || action.mode || action.spell || casting))
       || !(beast || canCountAttacks(card) || beastHas(item?.metadata?.[META_KEY],COORDINATED) || beastHas(item?.metadata?.[META_KEY],STORM_UA));
-    if(box.hidden)return;
+    if(box.hidden){if(turnPill)turnPill.hidden=true;return;}
     const monk=card.characterBuild?.some(c=>c.classId==="monaco");
     const choices=isMissileReturn(action.id) ? [] :
       monkAttackChoices(item,turn,woven?{...action,cantrip:woven}:action,targetById(draft.targetId));
@@ -1140,7 +1156,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       draft.monkMode="retaliation";
       retaliationTarget="";
     }
-    if ((bladeCast || (action.spellAttack && action.id!==BOLT)) && !choices.length && !draft.monkMode) {box.hidden=true;return;}
+    if ((bladeCast || (action.spellAttack && action.id!==BOLT)) && !choices.length && !draft.monkMode) {box.hidden=true;if(turnPill)turnPill.hidden=true;return;}
     const abilities=bladeCast?[]:["str","dex"].flatMap(id=>{
       const strike=monkStrike(action,card,id);
       return strike===action?[]:[{id,label:(id==="str"?"For":"Des")+" · tiro "+(strike.attackBonus>=0?"+":"")
@@ -1161,8 +1177,22 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     monkMode.setAttribute("aria-label",casting?"Lancio del trucchetto":"Conteggio degli attacchi");
     list(monkMode,choices,casting?"Lancio separato":isBlade(action.id)?"Scegli l’azione":"Attacco isolato",draft.monkMode);
     list(monkAbility,abilities,action.id===ARMS?"Braccia · Saggezza":"Usa i valori della scheda",draft.monkAbility);
+    if(turnPill) {
+      const showPill=!monkMode.hidden && !statblockShown && !launching();
+      turnPill.hidden=!showPill;
+      if(showPill) {
+        const selectedOpt=(monkMode.options?monkMode.options[monkMode.selectedIndex]:null)
+          || [...(monkMode.children || [])].find(o=>o.value===monkMode.value) || monkMode.children?.[0];
+        const fullLabel=selectedOpt?.textContent || "Attacco isolato";
+        if(turnPillLabel) turnPillLabel.textContent=compactTurnPillLabel(fullLabel);
+        if(turnPillDot) turnPillDot.dataset.cost=turnPillCostKind(fullLabel,monkMode.value);
+        turnPill.title=fullLabel;
+        const targetHost=(pickerDropdown && !pickerDropdown.hidden) || (pickerSelect && !pickerSelect.hidden)?pickerRow:weaponStripWrap;
+        if(targetHost && turnPill.parentNode!==targetHost) targetHost.append(turnPill);
+      }
+    }
     const modeLabel=$("monk-mode-label");
-    if(modeLabel) modeLabel.hidden=monkMode.hidden;
+    if(modeLabel) modeLabel.hidden=turnPill?monkAbility.hidden:monkMode.hidden;
     const record=item?.metadata?.[META_KEY]?.pcAttackState?.monkTurn;
     const progress=record?.turnKey===currentInitiativeTurnKey(turn) ? record : null;
     const operationalNotes=casting?[]:[
@@ -1193,7 +1223,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     monkNoteEl.textContent=[...operationalNotes,...setupNotes].join(" ");
     monkNoteEl.className=operationalNotes.length?"card-note":"card-note monk-setup-note";
     monkNoteEl.hidden=!monkNoteEl.textContent;
-    box.hidden=monkMode.hidden && monkAbility.hidden && monkNoteEl.hidden;
+    box.hidden=(turnPill?true:monkMode.hidden) && monkAbility.hidden && monkNoteEl.hidden;
   }
   const characterLevel=()=>totalCharacterLevel(presentation?.item?.metadata?.[META_KEY]?.initiativeCard?.characterBuild);
   // Booming Blade and Green-Flame Blade are cast with a melee weapon attack: the cantrip console points there (or
@@ -1363,11 +1393,12 @@ export function bootPcAttack(documentRef=document,overrides={}) {
   };
   // The formula is already shown clearly beside the damage type (TIP-08): the empty input uses a quiet neutral prompt.
   const amountHint=formula=>String(formula || "").trim()?"Tot.":"";
-  // Every damage row shares one grid: lead (checkbox, remove or nothing), name with its dice, amount.
+  // Every damage row shares one grid: lead (checkbox, remove or nothing), name with its dice, amount stepper.
   const componentRow=(lead,body,amount)=>{
     const row=node("div","","component-row");
     const leadCell=node(lead?.type==="checkbox"?"label":"div","","component-lead");if(lead)leadCell.append(lead);
-    row.append(leadCell,body,amount);return row;
+    const amountEl=amount && amount.className?.includes?.("amount")?wrapAmountStepper(amount,documentRef):amount;
+    row.append(leadCell,body,amountEl);return row;
   };
   // One row per rider of this attacker. Availability, reason and dice change in place (updateRiders),
   // so a selection or turn change never steals the caret from an amount field.
@@ -2156,6 +2187,11 @@ export function bootPcAttack(documentRef=document,overrides={}) {
   // The kind of attack beside the name, on the menu's button: the line above the damage then leaves it out.
   let pickerNamesRange=false;
   let pickerNamesBonus=false;
+  const entryAttackKind=entry=>{
+    if(!entry || entry.tab!=="attacks") return "";
+    const action=(attackerCard().quickActions || []).find(item=>item?.id===entry.actionId) || (entry.actionId===actionId?rawAttack():null);
+    return attackKindOf(entry,action);
+  };
   const entryRange=entry=>{
     if(entry?.mode==="maneuver") return RANGE_LABELS.melee;
     if(entry?.cantrip || (entry?.tab==="attacks" && entry?.spellId)) {
@@ -2331,8 +2367,8 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       ?"all’attivazione":(entry.featureId || entry.tab==="features")?legendaryCost(entry.activation):entry.tab==="attacks"?(entry.spellId?castingTimeLabel(entry.spellId):(entry.activation || "azione")):castingTimeLabel(entry.spellId);
     const rowParts=(entry,{inActiveGroup=false}={})=>(entry.featureId
       ?[entry.spellSource?{text:entry.spellSource,title:`Fonte: ${entry.spellSource}`,source:true}:null,
-        featureActive(entry) && !inActiveGroup?{text:"attiva",title:"Capacità attiva"}:null,
-        ...featureUses(entry).map(row=>({text:`${row.current}/${row.maximum}`,title:row.name,uses:true,zero:row.current===0}))]
+        featureActive(entry) && !inActiveGroup?{text:"attiva",title:"Capacità attiva",active:true}:null,
+        ...featureUses(entry).map(row=>({text:`${row.current}/${row.maximum}`,title:row.name,uses:true,zero:row.current===0,current:row.current,maximum:row.maximum}))]
       :[favourite(entry)?{text:entry.level===0?"Trucchetto":`${entry.level}°`,title:entry.level===0?"Trucchetto":`Incantesimo di ${entry.level}° livello`}:null,
         entry.tab!=="attacks" && entry.mode==="attack"?{text:"Console",title:"Si risolve nella console"}:null,entry.concentration?{text:"Conc.",title:"Concentrazione"}:null,
         entry.ritual?{text:"Rit.",title:"Rituale"}:null,inProgress(entry)?{text:"in corso",title:"Lancio in corso: raggi o dardi ancora da registrare"}:null]).filter(Boolean);
@@ -2350,10 +2386,17 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       const costBox=node("span","","picker-row-cost"),marks=node("span","","picker-row-marks"),cost=rowCost(entry);
       if(cost) costBox.append(costTag(cost));
       rowParts(entry,{inActiveGroup}).forEach((part,index)=>{
-        const span=node("span",part.text,part.uses?"uses-badge":part.source?"source-tag":"");
+        if(index) marks.append(node("span","·","tag-sep"));
+        if(part.uses && wrapRight) {
+          const pipStates=resourcePipStates(part.current,part.maximum);
+          if(pipStates) {
+            const pips=createResourcePips(pipStates,documentRef);
+            if(pips){pips.title=part.title || "";marks.append(pips);}
+          }
+        }
+        const span=node("span",part.text,part.uses?"uses-badge":part.source?"source-tag":part.active?"active-row-tag":"");
         if(part.title) span.title=part.title;
         if(part.zero) span.dataset.zero="true";
-        if(index) marks.append(node("span","·","tag-sep"));
         marks.append(span);
       });
       if(!wrapRight) return [costBox,marks];
@@ -2392,7 +2435,10 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     // A level header carries its slots (shown by the CSS from data-slots): "slot 2/3", the pact's "patto 1/2".
     const levelSlots=group=>{
       const rows=Number.isInteger(group) && group>0?slots.filter(row=>row.level===group):[];
-      return rows.length?{text:rows.map(row=>`${row.pact?"patto":"slot"} ${row.current}/${row.maximum}`).join(" · "),zero:rows.every(row=>row.current===0)}:null;
+      if(!rows.length) return null;
+      const single=rows.length===1 && !rows[0].pact?rows[0]:null;
+      const gemStates=single?slotGemStates(single.current,single.maximum):null;
+      return {text:rows.map(row=>`${row.pact?"patto":"slot"} ${row.current}/${row.maximum}`).join(" · "),zero:rows.every(row=>row.current===0),gemStates,gemLabel:single?`${single.current}/${single.maximum}`:""};
     };
     // The features to read (passive, triggered, reference) fold under their header: open when the GM opens it, or when
     // the entry on screen is one of them.
@@ -2418,7 +2464,8 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       // The menu's entries, the list's rows: the name on the left, the cost and marks on the right.
       if(pickerMenu) pickerMenu.replaceChildren(...(asList?[]:inTab.map(entry=>{
         const row=node("button","","picker-row");row.type="button";row.dataset.pickerKey=entry.key;row.title=label(entry);
-        row.append(node("span",`${entry.pinned?"★ ":""}${entryName(entry)}`,"picker-row-name"),...rowCells(entry,{wrapRight:true}));
+        const atkKind=entryAttackKind(entry);
+        row.append(...(atkKind?[createAttackBadge(atkKind,documentRef)]:[]),node("span",`${entry.pinned?"★ ":""}${entryName(entry)}`,"picker-row-name"),...rowCells(entry,{wrapRight:true}));
         row.addEventListener("click",()=>{setMenuOpen(false,{focus:true});chooseEntry((presentation?.picker || []).find(item=>item.key===entry.key));});
         return row;
       })));
@@ -2427,7 +2474,14 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       if(pickerList) pickerList.replaceChildren(...(!asList?[]:groups.flatMap(group=>[
         (()=>{
           const header=node("div",groupTitle(group),"picker-level"),count=levelSlots(group);header.dataset.group=String(group);
-          if(count){header.dataset.slots=count.text;if(count.zero)header.dataset.slotsZero="true";}
+          if(count){
+            header.dataset.slots=count.text;
+            if(count.zero)header.dataset.slotsZero="true";
+            if(count.gemStates) {
+              const gems=createSlotGems(count.gemStates,count.gemLabel,documentRef);
+              if(gems){header.dataset.hasGems="true";header.append(gems);}
+            }
+          }
           if(group==="other") {
             // A header that opens and closes its group, with the number of entries it holds.
             header.dataset.count=String(inTab.filter(entry=>groupOf(entry)==="other").length);header.dataset.open=String(otherShown);
@@ -2496,7 +2550,9 @@ export function bootPcAttack(documentRef=document,overrides={}) {
           dropdownButton.replaceChildren(node("span","Aiuto, Lotta, Nascondersi, Preparare…","picker-row-name placeholder"),node("span","","picker-dropdown-caret"));
           dropdownButton.title="Altre azioni di turno e manovre";
         } else {
-          dropdownButton.replaceChildren(node("span",`${current.pinned?"★ ":""}${entryName(current)}`,"picker-row-name"),
+          const atkKind=entryAttackKind(current);
+          dropdownButton.replaceChildren(...(atkKind?[createAttackBadge(atkKind,documentRef)]:[]),
+            node("span",`${current.pinned?"★ ":""}${entryName(current)}`,"picker-row-name"),
             ...(bonusText?[node("span",bonusText,"picker-row-bonus")]:[]),
             node("span",entryRange(current),"picker-row-range"),...rowCells(current),node("span","","picker-dropdown-caret"));
           dropdownButton.title=label(current);
@@ -2644,7 +2700,11 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     const names=tab==="spells"?concentrationNames():[];
     casterLine.hidden=!names.length;
     if(casterLine.hidden) return;
-    casterLine.replaceChildren(node("span",`Concentrazione: ${names.join(", ")}`,"concentrating"));
+    const pill=node("span","","conc-pill");
+    const hex=node("span","","conc-hex");hex.setAttribute?.("aria-hidden","true");
+    pill.append(hex,node("span","Concentrazione: ","sr-only"),node("span",names.join(", ")));
+    pill.title=`Concentrazione attiva: ${names.join(", ")}`;
+    casterLine.replaceChildren(pill);
   }
   // A feature of the Capacità tab: the form the character sheet shows for it (pcAttackFeatureFormCore.js), run by the
   // console itself; its activation, target, uses left and whether it is active (presentation.featureState).
@@ -2710,10 +2770,15 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     if(entry.featureId===HANDS || !form.selectionTargets || form.call==="purifyClassFeatureSpell") return null;
     const fresh=item=>item.id===presentation?.item?.id?presentation.item:targetById(item.id) || item;
     const picked=selectedItems.filter(item=>form.includeSource || item.id!==sourceId).map(fresh);
-    if(picked.length) return {text:picked.map(item=>item.id===presentation?.item?.id?`${item.name || item.id} (sé)`:bossTargetLabel(item)).join(", "),warning:false};
+    if(picked.length) {
+      const single=picked.length===1?picked[0]:null;
+      const singleMeta=single?.metadata?.[META_KEY] || {};
+      const hpState=single?hpRatioState(singleMeta.hp,singleMeta.hpMax,singleMeta.tempHp):null;
+      return {text:picked.map(item=>item.id===presentation?.item?.id?`${item.name || item.id} (sé)`:bossTargetLabel(item)).join(", "),warning:false,hpState};
+    }
     const targeting=classFeatureTargeting(definition,presentation?.item?.metadata?.[META_KEY]?.initiativeCard?.characterBuild || []);
-    return (form.kind==="choice"?!form.selfFallback:targeting.excludeSource)?{text:"seleziona sulla mappa",warning:true}
-      :{text:`nessuna selezione: su ${presentation?.item?.name || "l'attore"}`,warning:false};
+    return (form.kind==="choice"?!form.selfFallback:targeting.excludeSource)?{text:"seleziona sulla mappa",warning:true,hpState:null}
+      :{text:`nessuna selezione: su ${presentation?.item?.name || "l'attore"}`,warning:false,hpState:null};
   }
   function featureCard(entry) {
     const form=featureForm(entry);
@@ -2860,8 +2925,10 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       }
       control.disabled=control.disabled || busy || launchBusy || invalidated || (blocked && field.id!=="grantSpell" && form.kind!=="choice");
       // The number already there (Lay on Hands' 1) is replaced by typing.
-      if(field.type==="number") control.addEventListener("focus",()=>{control.select?.();});
-      if(field.type!=="checkbox") row.append(control);
+      if(field.type==="number") {
+        control.addEventListener("focus",()=>{control.select?.();});
+        row.append(wrapAmountStepper(control,documentRef));
+      } else if(field.type!=="checkbox") row.append(control);
       if(field.showWhen) row.__showWhen=field.showWhen;
       rows.push(row);
       return row;
@@ -3211,6 +3278,18 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       maneuverEffects.replaceChildren(...(kind==="shove"?PC_SHOVE_EFFECTS.map(effect=>choiceButton(PC_SHOVE_EFFECT_LABELS[effect],maneuverDraft.effect===effect,
         ()=>{maneuverDraft.effect=effect;renderManeuver(entry);},{effect})):[]));
       maneuverContest.textContent=[PC_MANEUVER_CONTEST,strength].filter(Boolean).join(". ");
+      if(maneuverVs) {
+        const targetItem=targetById(maneuverDraft.targetId);
+        const actorNote=athleticsNote(presentation.item?.metadata?.[META_KEY]?.initiativeCard);
+        const targetNoteText=athleticsNote(targetItem?.metadata?.[META_KEY]?.initiativeCard);
+        const vs=maneuverVsSides(presentation.item?.name || presentation.item?.id,targetItem?.name || "Bersaglio",actorNote,targetNoteText);
+        const left=node("div","","maneuver-side");
+        left.append(node("span",vs.actorName,"maneuver-side-name"),node("span",vs.actorStat,"maneuver-side-stat"));
+        const right=node("div","","maneuver-side right");
+        right.append(node("span",vs.targetName,"maneuver-side-name"),node("span",vs.targetStat,"maneuver-side-stat"));
+        maneuverVs.replaceChildren(left,node("span","VS","maneuver-vs-badge"),right);
+        maneuverVs.hidden=false;
+      }
       maneuverOutcomes.replaceChildren(...PC_MANEUVER_OUTCOMES.map(outcome=>choiceButton(PC_MANEUVER_OUTCOME_LABELS[outcome],maneuverDraft.outcome===outcome,
         ()=>{maneuverDraft.outcome=outcome;renderManeuver(entry);},{outcome})));
       maneuverNote.textContent=PC_MANEUVER_NOTES[kind] || "";
@@ -3354,16 +3433,47 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     return (chosen || choices.find(choice=>choice.benefit || choice.current>0) || choices[0])?.level ?? null;
   }
   function launchSlotRow(entry) {
-    const row=node("div","","form-row"),select=node("select","","target-select");
+    const choices=launchSlotChoices(entry);
+    const currentLevel=String(launchSlotLevel(entry));
+    const usePills=choices.length>=2 && choices.length<=4;
+    const row=node("div","",usePills?"form-row":"form-row");
+    const select=node("select","",usePills?"target-select visually-hidden-select":"target-select");
     select.setAttribute("aria-label","Slot del lancio");
-    select.replaceChildren(...launchSlotChoices(entry).map(choice=>{const option=node("option",choice.label);option.value=String(choice.level);return option;}));
-    select.value=String(launchSlotLevel(entry));select.disabled=busy || launchBusy || invalidated;
-    select.addEventListener("change",()=>{launchSlot={key:`${sourceId}:${entry.key}`,level:Number(select.value)};});
-    row.append(node("span","Slot","form-label"),select);
+    select.replaceChildren(...choices.map(choice=>{const option=node("option",choice.label);option.value=String(choice.level);return option;}));
+    select.value=currentLevel;select.disabled=busy || launchBusy || invalidated;
+    const updateSlot=nextLevel=>{
+      launchSlot={key:`${sourceId}:${entry.key}`,level:Number(nextLevel)};
+      select.value=String(nextLevel);
+      if(usePills) {
+        for(const btn of row.querySelectorAll(".slot-pill-btn")) btn.setAttribute("aria-pressed",String(btn.dataset.slotLevel===String(nextLevel)));
+        launchSignature="";renderLaunch();
+      }
+    };
+    select.addEventListener("change",()=>updateSlot(select.value));
+    if(usePills) {
+      const wrap=node("div","","slot-pills-wrap");
+      for(const choice of choices) {
+        const shortLabel=choice.benefit?choice.label:Number.isFinite(choice.current) && Number.isFinite(choice.maximum)
+          ?`${choice.level}° (${choice.current}/${choice.maximum})`:`${choice.level}°`;
+        const btn=node("button",shortLabel,"slot-pill-btn");
+        btn.type="button";btn.dataset.slotLevel=String(choice.level);
+        btn.setAttribute("aria-pressed",String(String(choice.level)===currentLevel));
+        btn.disabled=busy || launchBusy || invalidated;
+        btn.title=choice.label;
+        btn.addEventListener("click",()=>updateSlot(choice.level));
+        wrap.append(btn);
+      }
+      wrap.append(select);
+      row.append(node("span","Slot","form-label"),wrap);
+    } else {
+      row.append(node("span","Slot","form-label"),select);
+    }
     return row;
   }
   function renderLaunch() {
     if(!launchBox) return;
+    if(turnPill) turnPill.hidden=true;
+    hoverTip.hide();
     // The fixed row is shared with the attacks: their defenses do not follow here.
     defensesBox.replaceChildren();
     if(attackView) attackView.hidden=true;
@@ -3477,7 +3587,9 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       const line=launchBox.querySelector("[data-feature-target]");
       if(!line || !feature?.target) return;
       line.dataset.warning=String(feature.target.warning);
-      line.replaceChildren(node("span","Su","caption"),node("span",capitalized(feature.target.text),"feature-target-text"));
+      line.className=feature.target.hpState || feature.target.warning?"feature-target feature-target-box":"feature-target";
+      const bar=createTargetHpBar(feature.target.hpState,documentRef);
+      line.replaceChildren(node("span","Su","caption"),node("span",capitalized(feature.target.text),"feature-target-text"),...(bar?[bar]:[]));
     };
     if(signature===launchSignature){syncTarget();return;}
     launchSignature=signature;
@@ -4112,6 +4224,8 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     const isSingleWeaponStrip=!pickerNamesEntry && !attack?.cantrip && !attack?.spell && !attack?.area && !!action;
     if(isSingleWeaponStrip) {
       subtitleEl.dataset.weaponStrip="true";
+      const badge=createAttackBadge(attackKindOf(currentEntry(),attack),documentRef);
+      const stripBody=node("span","","weapon-strip-body");
       const meta=node("span","","weapon-strip-meta");
       const rangeWord=RANGE_LABELS[attack?.range] || "";
       if(rangeWord) meta.append(node("span",rangeWord));
@@ -4119,7 +4233,8 @@ export function bootPcAttack(documentRef=document,overrides={}) {
         if(rangeWord) meta.append(node("span","·"));
         meta.append(node("span",`${weaponRollBonus>=0?"+":"−"}${Math.abs(weaponRollBonus)} al tiro`,"weapon-strip-bonus"));
       }
-      subtitleEl.replaceChildren(node("span",plainLabel(action.label),"weapon-strip-name"),...(meta.children.length?[meta]:[]));
+      stripBody.append(node("span",plainLabel(action.label),"weapon-strip-name"),...(meta.children.length?[meta]:[]));
+      subtitleEl.replaceChildren(badge,stripBody);
     } else {
       delete subtitleEl.dataset.weaponStrip;
       subtitleEl.textContent=pickerNamesEntry?"":line([named || action?.label,...(attack?.cantrip?["Trucchetto"]:[]),...(attack?.spell?[`Incantesimo di ${attack.spell.level}° livello`]:[])]);
@@ -4322,7 +4437,9 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       targetId:candidate.protectedId || draft.targetId,protectedName:candidate.protectedName || "",amount:candidate.reactionId==="projected-ward"?candidate.amount:"",slotLevel:""});
     damageReactionsSignature="";renderState();
     const row=draft.damageReactions.find(entry=>entry.key===candidate.key);
-    if (!candidate.wardId) setStatus(`${candidate.label} di ${candidate.reactorName}: ${damageReactionMissing(row)?"scrivi la riduzione sotto il danno; ":""}Registra spende la reazione.`,"ok");
+    if (!candidate.wardId && (!damageReactionsBox || damageReactionMissing(row))) {
+      setStatus(`${candidate.label} di ${candidate.reactorName}: ${damageReactionMissing(row)?"scrivi la riduzione sotto il danno; ":""}Registra spende la reazione.`,"ok");
+    }
     damageReactionsBox?.querySelector?.("input,select")?.focus?.();
   }
   // Lot R3b, Tomb of Levistus (decision E6): the feature's own activation, before Registra (its temporary hit points and
@@ -4491,12 +4608,13 @@ export function bootPcAttack(documentRef=document,overrides={}) {
   function renderTargetMenu(control,button,menu,value,disabled,choose) {
     if(!button || !menu) return;
     // Each creature's AC beside its hit points (a form's while it lasts), so the menu compares the targets.
-    const choices=[{id:"",name:"—",hp:"",title:""},...presentation.targets.map(item=>{
+    const choices=[{id:"",name:"—",hp:"",buttonHp:"",hpState:null,title:""},...presentation.targets.map(item=>{
       const parts=bossTargetParts(item);
-      const ac=transformationArmorClassView(item?.metadata?.[META_KEY]?.initiativeCard || {},item?.metadata?.[META_KEY] || {}).armorClass;
-      // The open menu compares the targets' AC; the closed button shows only the hit points (30/11): the chosen target's
-      // value is in the pills under it.
-      return {id:item.id,...parts,hp:[Number.isFinite(ac)?`CA ${ac}`:"",parts.hp].filter(Boolean).join(" · "),buttonHp:parts.hp,title:bossTargetLabel(item)};
+      const meta=item?.metadata?.[META_KEY] || {};
+      const ac=transformationArmorClassView(meta.initiativeCard || {},meta).armorClass;
+      const hpState=hpRatioState(meta.hp,meta.hpMax,meta.tempHp);
+      // The open menu compares the targets' AC; the closed button shows only the hit points (30/11) with color and thin bottom HP bar.
+      return {id:item.id,...parts,hp:[Number.isFinite(ac)?`CA ${ac}`:"",parts.hp].filter(Boolean).join(" · "),buttonHp:parts.hp,hpState,title:bossTargetLabel(item)};
     })];
     const signature=JSON.stringify(choices);
     if(menu.dataset.signature!==signature) {
@@ -4504,7 +4622,9 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       menu.dataset.signature=signature;
       menu.replaceChildren(...choices.map(choice=>{
         const row=node("button","","picker-row");row.type="button";row.dataset.targetId=choice.id;row.title=choice.title;
-        row.append(node("span",choice.name,"picker-row-name"),...(choice.hp?[node("span",choice.hp,"picker-row-hp")]:[]));
+        const hpEl=choice.hp?node("span",choice.hp,"picker-row-hp"):null;
+        if(hpEl && choice.hpState) hpEl.dataset.tone=choice.hpState.tone;
+        row.append(node("span",choice.name,"picker-row-name"),...(hpEl?[hpEl]:[]));
         row.addEventListener("click",()=>{control.setOpen(false,{focus:true});choose(choice.id);});
         return row;
       }));
@@ -4515,7 +4635,10 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     if(button.dataset.signature!==JSON.stringify(chosen)) {
       button.dataset.signature=JSON.stringify(chosen);
       const buttonHp=chosen.buttonHp ?? chosen.hp;
-      button.replaceChildren(node("span",chosen.name,"picker-row-name"),...(buttonHp?[node("span",buttonHp,"picker-row-hp")]:[]),node("span","","picker-dropdown-caret"));
+      const hpEl=buttonHp?node("span",buttonHp,"picker-row-hp"):null;
+      if(hpEl && chosen.hpState) hpEl.dataset.tone=chosen.hpState.tone;
+      const bar=createTargetHpBar(chosen.hpState,documentRef);
+      button.replaceChildren(node("span",chosen.name,"picker-row-name"),...(hpEl?[hpEl]:[]),node("span","","picker-dropdown-caret"),...(bar?[bar]:[]));
       button.title=chosen.title;
     }
     button.disabled=disabled;
@@ -4529,7 +4652,12 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     if(targetCaption) targetCaption.hidden=area;
     targetSelect.hidden=area || !!targetDropdown;
     if(targetDropdown) targetDropdown.hidden=area;
-    if(area) targetControl.setOpen(false);
+    if(area) {
+      targetControl.setOpen(false);
+      lastTargetNotes=[];
+      if(t4Pill) renderT4Pill(t4Pill,null,hoverTip,documentRef);
+      if(targetCard) targetCard.dataset.t4="false";
+    }
     renderArea();
     renderMirrorImage();
     renderTargetReactions();
@@ -4543,14 +4671,14 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     // Nothing selected is the normal start: the fixed row asks for the target. A hint only says what is wrong with the selection.
     const message=draft.targetId || selection.status==="none"?"":pcAttackSelectionHint(selection.status);
     hint.textContent=message;hint.hidden=!message;
-    // What the target's state means for this attack (a creature in Dodge): a reminder, the dice stay the table's.
+    // What the target's state means for this attack (a creature in Dodge, cover): kept in DOM for tests/a11y and delegated to T4 hover.
+    const map=draft.targetId && presentation.item?.id && hasCapability("spatialQueries")
+      ?{cover:spatial.cover(presentation.item.id,draft.targetId).grade,...spatial.canSee(presentation.item.id,draft.targetId),
+        ...(deepFeature(attackerCard(),SCOUT) || gloomFeature(attackerCard(),UMBRAL)?{reverse:spatial.canSee(draft.targetId,presentation.item.id)}:{})}:null;
+    const notes=pcAttackTargetNotes({distance:reactionDistance,attack:resolved(),targetItem:targetById(draft.targetId),sourceItem:presentation.item,
+      items:[presentation.item,...presentation.targets],map,turnState:presentation.turnState});
+    lastTargetNotes=notes;
     if(targetNote) {
-      // FV-10b of the VTT: the cover and the sight the map proposes (nothing on Owlbear).
-      const map=draft.targetId && presentation.item?.id && hasCapability("spatialQueries")
-        ?{cover:spatial.cover(presentation.item.id,draft.targetId).grade,...spatial.canSee(presentation.item.id,draft.targetId),
-          ...(deepFeature(attackerCard(),SCOUT) || gloomFeature(attackerCard(),UMBRAL)?{reverse:spatial.canSee(draft.targetId,presentation.item.id)}:{})}:null;
-      const notes=pcAttackTargetNotes({distance:reactionDistance,attack:resolved(),targetItem:targetById(draft.targetId),sourceItem:presentation.item,
-        items:[presentation.item,...presentation.targets],map,turnState:presentation.turnState});
       targetNote.textContent=notes.join(" ");targetNote.hidden=!notes.length;
     }
     renderTargetFacts();
@@ -4562,6 +4690,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     const shown=statblockShown && pcAttackHasStatblock(presentation?.item);
     if(form) form.dataset.statblock=String(shown);
     statblockBox.hidden=!shown;
+    if(shown){if(turnPill)turnPill.hidden=true;hoverTip.hide();}
     if(!shown) return;
     const lines=pcAttackStatblockLines(monsterView);
     const skills=companionChecks(monsterView,presentation?.item?.metadata?.[META_KEY]);
@@ -4643,40 +4772,75 @@ export function bootPcAttack(documentRef=document,overrides={}) {
         $("natural-note").textContent="";
       }
     }
-    if(!presentation || !draft?.targetId){targetFacts.hidden=true;return;}
+    if(!presentation || !draft?.targetId){
+      targetFacts.hidden=true;
+      if(t4Pill) renderT4Pill(t4Pill,null,hoverTip,documentRef);
+      if(targetCard) targetCard.dataset.t4="false";
+      return;
+    }
     const attack=resolved(),attackerCard=presentation?.item?.metadata?.[META_KEY]?.initiativeCard || {};
     const ability=pcAttackSave(attack);
-    const facts=isArea() || !draft?.targetId?null:pcAttackTargetFacts({attackerId:sourceId,targetItem:targetById(draft.targetId),
-      critical:criticalRange(),ignoreCover:ignoresAttackCover(attack,presentation.item),rollsToHit:pcAttackOutcomesFor(attack).includes("miss"),attackBonus:bolsteredTotal(pcAttackRollBonus(attack,attackerCard),optionalDie()),
-      save:ability?{ability,dc:pcAttackSaveDC(attack,attackerCard)}:null});
+    const rollsToHit=pcAttackOutcomesFor(attack).includes("miss");
+    const attackBonus=bolsteredTotal(pcAttackRollBonus(attack,attackerCard),optionalDie());
+    const save=ability?{ability,dc:pcAttackSaveDC(attack,attackerCard)}:null;
+    const ignoreCover=ignoresAttackCover(attack,presentation.item);
+    const targetItem=targetById(draft.targetId);
+    const facts=isArea() || !draft?.targetId?null:pcAttackTargetFacts({attackerId:sourceId,targetItem,
+      critical:criticalRange(),ignoreCover,rollsToHit,attackBonus,save});
     targetFacts.hidden=!facts;
-    if(!facts) return;
-    // Compact single-line target facts (TIP-D3): «CA 15 · Serve 8+», then «(Influenzata da Scudo della Fede, +2)».
+    if(!facts) {
+      if(t4Pill) renderT4Pill(t4Pill,null,hoverTip,documentRef);
+      if(targetCard) targetCard.dataset.t4="false";
+      return;
+    }
+    // Compact single-line target facts (kept in DOM for tests/a11y; hidden visually when T4 pill is active).
     const first=node("span","","target-facts-line");
     first.append(node("span",facts.main,"target-fact"),...(facts.need?[documentRef.createTextNode(" · "),node("span",facts.need,"target-fact need")]:[]));
     targetFacts.replaceChildren(first,...(facts.influence?[node("span",`(${facts.influence})`,"target-facts-line target-fact influence")]:[]));
     const pending=draft,id=draft.targetId;
-    if (ability && !draft.outcome && counterTarget(targetById(id))===sourceId) {
+    const hasCounterBtn=ability && !draft.outcome && counterTarget(targetItem)===sourceId;
+    if (hasCounterBtn) {
       targetFacts.append(counterButton(documentRef,id,sourceId,
         ()=>pending===draft && draft.targetId===id && !draft.outcome && !invalidated && !busy,
         ()=>outcomes.querySelector('[data-outcome="passed"]')?.click()));
     }
-    const markNote=!ability && pcAttackOutcomesFor(attack).includes("miss")
-      && markDisadvantage(presentation.item,targetById(draft.targetId),presentation.targets || [],reactionDistance);
-    if(!ability && pcAttackOutcomesFor(attack).includes("miss"))
-      for(const note of totemAttackNotes(presentation.item,targetById(draft.targetId),attack.range,presentation.targets,{includeElusive:false}))
+    const extraAttackNotes=[];
+    if(rollsToHit && !attackAdvantageBlock(targetItem) && aimReady(presentation?.item,currentInitiativeTurnKey(presentation?.turnState)))
+      extraAttackNotes.push("Vantaggio · Mira Stabile");
+    if(attack?.range==="melee" && !ability && !attack?.area && !attackAdvantageBlock(targetItem)
+      && presentation?.item?.metadata?.[META_KEY]?.conditions?.instances?.some(c=>c.active!==false && c.effectId===SHADOW_STEP))
+      extraAttackNotes.push("Vantaggio · Passo dell’Ombra");
+    const markNote=!ability && rollsToHit
+      && markDisadvantage(presentation.item,targetItem,presentation.targets || [],reactionDistance);
+    if(!ability && rollsToHit)
+      for(const note of totemAttackNotes(presentation.item,targetItem,attack.range,presentation.targets,{includeElusive:false})) {
+        extraAttackNotes.push(note);
         targetFacts.append(node("span",note,"target-facts-line target-fact influence"));
-    const spirit=!attackAdvantageBlock(targetById(draft.targetId)) && spiritAdvantage(presentation.item,attack,draft.monkMode);
-    if(spirit)targetFacts.append(node("span",spirit,"target-facts-line target-fact influence"));
-    if(presentation.packAdvantage && attack.id==="shadow-hound-bite")
+      }
+    const spirit=!attackAdvantageBlock(targetItem) && spiritAdvantage(presentation.item,attack,draft.monkMode);
+    if(spirit){extraAttackNotes.push(spirit);targetFacts.append(node("span",spirit,"target-facts-line target-fact influence"));}
+    if(presentation.packAdvantage && attack.id==="shadow-hound-bite") {
+      extraAttackNotes.push("Vantaggio · Tattiche di Branco");
       targetFacts.append(node("span","Vantaggio · Tattiche di Branco","target-facts-line target-fact influence"));
-    if(markNote)targetFacts.append(node("span",markNote,"target-facts-line target-fact influence"));
+    }
+    if(markNote){extraAttackNotes.push(markNote);targetFacts.append(node("span",markNote,"target-facts-line target-fact influence"));}
     if (ability && (attack.cantrip || (attack.spell && !attack.spell.fromActiveSpell))
-      && eldritchMarks(targetById(draft.targetId)).some(i=>i.sourceId===presentation.item.id))
+      && eldritchMarks(targetItem).some(i=>i.sourceId===presentation.item.id)) {
+      extraAttackNotes.push(STRIKE_NOTE);
       targetFacts.append(node("span",STRIKE_NOTE,"target-facts-line target-fact influence"));
-    if (ability && (attack.cantrip || attack.spell) && majestySources(targetById(draft.targetId)).includes(presentation.item.id))
+    }
+    if (ability && (attack.cantrip || attack.spell) && majestySources(targetItem).includes(presentation.item.id)) {
+      extraAttackNotes.push(MAJESTY_NOTE);
       targetFacts.append(node("span",MAJESTY_NOTE,"target-facts-line target-fact influence"));
+    }
     targetFacts.title=facts.title;
+    if(t4Pill) {
+      const model=hasCounterBtn?null:targetT4Model({targetItem,facts,targetNotes:lastTargetNotes,extraAttackNotes,
+        rollsToHit,attackBonus,critical:criticalRange(),save,ignoreCover,attackerId:sourceId});
+      renderT4Pill(t4Pill,model,hoverTip,documentRef);
+      if(targetCard) targetCard.dataset.t4=String(Boolean(model));
+      if(targetNote) targetNote.dataset.inHover=String(Boolean(model) && !(model?.blockingNotes?.length));
+    }
   }
   // The focus follows the GM's own click to what is typed next, never a live update: after an outcome that deals
   // damage, the first damage field still empty; after ticking an extra, its amount.
@@ -5020,7 +5184,9 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       return line;
     });
     const caption=rows.some(row=>row.wardId) ? "Riduzioni al danno" : "Reazioni al danno";
-    damageReactionsBox.replaceChildren(...(lines.length?[node("span",caption,"damage-reactions-caption")]:[]),...lines,
+    const head=node("div","","damage-reactions-head");
+    head.append(node("span",caption,"damage-reactions-title"),node("span",lines.length?"spese con Registra":"disponibili","damage-reactions-sub"));
+    damageReactionsBox.replaceChildren(...(lines.length || offers.length?[head]:[]),...lines,
       ...bastionButtons(node,offers,busy,addDamageReaction));
   }
   function renderState() {
@@ -5099,10 +5265,23 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     }),...(view.hitEffectCounts || []).map(row=>node("small",damageDefenseCount(row),"defense-note")));
     total.replaceChildren();total.title=view.ready?"":view.blocker;total.dataset.kind="";
     if(view.ready) {
-      const targetName=targetById(draft.targetId)?.name || "";
-      if(targetName) total.append(node("span",targetName,"total-target"),node("span"," · "));
-      const strong=node("strong",String(draft.outcome==="miss"?0:view.total));
-      total.append(strong,node("span",draft.outcome==="miss"?" danni":` danni · PF ${view.hp.before} → ${view.hp.after}${view.hp.formReturn?` · ${view.hp.formReturn.text}`:""}`));
+      const targetItem=targetById(draft.targetId);
+      const targetName=targetItem?.name || "";
+      if(draft.outcome==="miss" || !view.hp) {
+        if(targetName) total.append(node("span",targetName,"total-target"),node("span"," · "));
+        total.append(node("strong",String(draft.outcome==="miss"?0:view.total)),node("span"," danni"));
+      } else {
+        const row=node("span","","total-hp-row");
+        if(targetName) row.append(node("span",targetName,"total-target"),node("span"," · ","sr-only"));
+        const strong=node("strong",String(view.total),"total-dmg");
+        if(view.total>0) strong.dataset.neg="true";
+        row.append(strong,node("span"," danni · PF ","sr-only"));
+        const hpMax=targetItem?.metadata?.[META_KEY]?.hpMax;
+        const deltaBar=createDeltaHpBar(hpDeltaBarState(view.hp.before,view.hp.after,hpMax),documentRef);
+        if(deltaBar) row.append(deltaBar);
+        row.append(node("span",`${view.hp.before} → ${view.hp.after}${view.hp.formReturn?` · ${view.hp.formReturn.text}`:""}`,"total-hp-delta"));
+        total.append(row);
+      }
       if(view.wardAbsorbed) total.append(node("span"," · Interdizione −"+view.wardAbsorbed));
       if(view.weakened) total.append(node("span"," · Freccia Indebolente, danni dimezzati"));
       const secondaryCounts=(view.secondary?.defenseCounts || []).map(row=>damageDefenseCount(row)).join(", ");
@@ -5464,6 +5643,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
   }
   function unmountLiveUpdates() {unsubscribers.splice(0).forEach(unsubscribe=>{try{unsubscribe();}catch{}});}
   function destroy() {
+    hoverTip.hide();
     unmountLiveUpdates();
     for(const off of menuRegistrations.splice(0))off();
     reactionPrompt.destroy();

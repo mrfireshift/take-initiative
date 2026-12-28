@@ -16,7 +16,7 @@ test("L20: l'aggiornamento live della console attacchi ridisegna anche l'intesta
     "the header reads the uses and recharge from the live resources");
   // The weapon strip rebuilds just the read-only subtitle. No live editor may be replaced.
   assert.match(header, /const subtitleEl=\$\("pc-attack-subtitle"\);/);
-  const editors = header.replace('subtitleEl.replaceChildren(node("span",plainLabel(action.label),"weapon-strip-name"),...(meta.children.length?[meta]:[]));', "");
+  const editors = header.replace(/subtitleEl\.replaceChildren\([^;]+\);/, "");
   assert.doesNotMatch(editors, /\.value\s*=|replaceChildren|node\("(?:input|select|textarea)"/,
     "the header must leave the fields the GM is typing in alone");
 });
