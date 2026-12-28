@@ -1,4 +1,6 @@
 import { dispelSpells } from "./cleanseSpellRules.js";
+import { floors } from "#platform";
+import { sameFloor } from "./classPlacementFloor.js";
 import { pcAttackHasPotentCantrip } from "./pcAttackRiderCatalog.js";
 import { empoweredEvocation } from "./wizardSpells.js";
 import { improvedAbjuration, abjurerSave } from "./wizardOptions.js";
@@ -410,7 +412,9 @@ export async function getSpellTeleportPassengerCandidateIds(
   // scene cannot expose the caster footprint, fail closed so the panel never
   // offers a passenger whose eligibility has not been measured.
   if (!casterGeometry) return [];
+  const snapshot=floors();
   return passengerCandidates
+    .filter(candidate=>sameFloor(snapshot,normalizedCasterId,candidate.key))
     .filter((candidate) => spellTeleportGeometriesAdjacent(
       casterGeometry,
       geometry.byId.get(candidate.key),
@@ -764,7 +768,7 @@ export async function getSpellAreaSpatialValidation(
         ? distanceBetween(casterId, passengerId, geometry)
         : null;
       if (passengerId && teleportRule?.passenger?.adjacency === "grid-adjacent") {
-        passengerAdjacent = spellTeleportGeometriesAdjacent(
+        passengerAdjacent = sameFloor(floors(),casterId,passengerId) && spellTeleportGeometriesAdjacent(
           casterGeometry,
           passengerGeometry,
           geometry.dpi,

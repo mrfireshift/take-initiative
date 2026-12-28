@@ -1,5 +1,6 @@
 import OBR from "@owlbear-rodeo/sdk";
 import { companionOf } from "./rangerCompanionLink.js";
+import { placementFloor } from "./classPlacementFloor.js";
 import { etherealReturns } from "./rangerHorizon.js";
 import { camouflageChanges } from "./rangerCamouflage.js";
 import { emissaryExclusions } from "./redemptionEmissary.js";
@@ -4908,6 +4909,7 @@ async function applyPreparedSideEffect(sideEffect, isCurrent) {
       throw new Error("spell-board-token-create-conflict");
     }
     if (!isCurrent()) throw new Error("stale-before-spell-board-token-create");
+    if (sideEffect.referenceId) placementFloor(sideEffect.referenceId,sideEffect.floorId);
     await OBR.scene.items.addItems([clone(item)]);
     return [{ id: item.id, type: "item", before: null, after: clone(item) }];
   }

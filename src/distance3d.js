@@ -33,8 +33,15 @@ export function readElevation(item) {
 const floorHeights = createFloorHeights({ read: floors, listen: onFloorsChange });
 bindSceneFloors(floorHeights);
 
+// A transient geometry probe keeps its own ID for collision checks. The
+// reference token remains an obstacle. Never write the probe to the scene.
+const referenceFloor = Symbol("referenceFloor");
+export function projectOnFloor(item, referenceId) {
+  return { ...item, [referenceFloor]: referenceId };
+}
+
 export function readAbsoluteElevation(item) {
-  return normalizeElevation(floorHeights.baseOf(item?.id) + readElevation(item));
+  return normalizeElevation(floorHeights.baseOf(item?.[referenceFloor] ?? item?.id) + readElevation(item));
 }
 
 export function readClimbing(item) {

@@ -3,7 +3,8 @@ import { monsterTokenImage } from "#platform";
 import { ID } from "./constants.js";
 import { SHADOW_HOUND } from "./sorcererOptions.js";
 import { sanitizeInitiativeCard } from "./initiativeCards.js";
-import { readAbsoluteElevation, readElevation } from "./distance3d.js";
+import { projectOnFloor, readAbsoluteElevation, readElevation } from "./distance3d.js";
+import { placementFloor } from "./classPlacementFloor.js";
 import { reactionDistanceFunction } from "./reactionSceneContext.js";
 import { endsInside } from "./ghostTerrain.js";
 
@@ -34,7 +35,7 @@ export function houndToken(source,profile,target,pill,position,makeImage=buildIm
   const item=makeImage(image,{dpi:Math.max(image.width,image.height),offset:{x:image.width/2,y:image.height/2}})
     .id(id).name(label).plainText(label).position({x:position.x,y:position.y}).layer("CHARACTER")
     .visible(source.visible!==false).metadata({[key]:data}).build();
-  return {type:"hound:create",sourceId:source.id,targetId:target.id,item};
+  return {type:"hound:create",sourceId:source.id,targetId:target.id,item,floorId:placementFloor(target.id)};
 }
 
 // Recheck the link and both distances against the current scene before spending the bonus action.
@@ -51,7 +52,7 @@ export async function prepareHounds(plan,descriptors) {
       prepared.push({type:"hound:remove",item});
     }
   }
-  for (const {sourceId,targetId,item} of descriptors.filter(d=>d?.type==="hound:create")) {
+  for (const {sourceId,targetId,item,floorId} of descriptors.filter(d=>d?.type==="hound:create")) {
     const source=items.find(i=>i.id===sourceId),target=items.find(i=>i.id===targetId);
     const change=plan.changes.find(c=>c.id===targetId);
     const pill=change?.after?.conditions?.find(c=>c.effectId===SHADOW_HOUND && c.sourceId===sourceId &&
@@ -62,10 +63,13 @@ export async function prepareHounds(plan,descriptors) {
         instance.sourceId!==sourceId || !instance.targetIds?.includes(targetId) || items.some(i=>i.id===item.id))
       throw new Error("Evocazione del Segugio non più valida.");
     const [dpi,scale]=await Promise.all([OBR.scene.grid.getDpi(),OBR.scene.grid.getScale()]);
-    const distance=reactionDistanceFunction({dpi,scale}),range=distance(source,target),gap=distance(target,item);
-    if (!Number.isFinite(range) || range>36 || !Number.isFinite(gap) || gap>9 || endsInside(items,item,dpi,readAbsoluteElevation))
+    placementFloor(targetId,floorId);
+    const probe=projectOnFloor(item,targetId);
+    const distance=reactionDistanceFunction({dpi,scale}),range=distance(source,target),gap=distance(target,probe);
+    if (readElevation(item)!==readElevation(target) || !Number.isFinite(range) || range>36 ||
+        !Number.isFinite(gap) || gap>9 || endsInside(items,probe,dpi,readAbsoluteElevation))
       throw new Error("Scegli una preda entro 36 m e uno spazio libero entro 9 m da lei.");
-    prepared.push({type:"hound:create",item});
+    prepared.push({type:"hound:create",item,floorId,referenceId:targetId});
   }
   return prepared;
 }

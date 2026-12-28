@@ -11,7 +11,8 @@ import { absorbWard } from "./wizardWardDamage.js";
 import { wardState } from "./wizardWard.js";
 import { componentDamageAfterDefense, damageDefenseFor, damageDefensesForItem } from "./damageDefensesCore.js";
 import { classSpellDC, abilityModifier, proficiencyBonusForLevel, totalCharacterLevel } from "./abilityModifiersCore.js";
-import { readAbsoluteElevation, readElevation } from "./distance3d.js";
+import { projectOnFloor, readAbsoluteElevation, readElevation } from "./distance3d.js";
+import { placementFloor } from "./classPlacementFloor.js";
 import { reactionDistanceFunction } from "./reactionSceneContext.js";
 import { endsInside } from "./ghostTerrain.js";
 
@@ -70,19 +71,20 @@ export function wildfireToken(source,profile,pill,position,makeImage=buildImage)
   const item=makeImage(image,{dpi:Math.max(image.width,image.height),offset:{x:image.width/2,y:image.height/2}})
     .id(id).name(label).plainText(label).position({x:position.x,y:position.y}).layer("CHARACTER")
     .visible(source.visible!==false).metadata({[key]:data}).build();
-  return {type:"wildfire:create",sourceId:source.id,item};
+  return {type:"wildfire:create",sourceId:source.id,item,floorId:placementFloor(source.id)};
 }
 
 
 // The roll belongs to the table. Preserve the affected group across the question
 // and recheck it in the coordinator while the previous spirit is still present.
 function arrivalTargets(items,sourceId,spirit,grid) {
+  const probe=projectOnFloor(spirit,sourceId);
   const distance=reactionDistanceFunction(grid);
   const source=items.find(i=>i.id===sourceId);
   const previous=meta(source)?.conditions?.instances?.find(c=>c.effectId===FIRE_SPIRIT && c.active!==false &&
     c.sourceId===sourceId)?.mechanics?.wildfireId;
   return items.filter(i=>i.id!==sourceId && i.id!==previous && i.type==="IMAGE" && i.layer==="CHARACTER" &&
-    !i.attachedTo && i.position && meta(i) && (distance(spirit,i)??Infinity)<=3);
+    !i.attachedTo && i.position && meta(i) && (distance(probe,i)??Infinity)<=3);
 }
 
 const guard=targets=>targets.map(item=>{
@@ -148,7 +150,7 @@ export async function prepareWildfire(plan,descriptors) {
       prepared.push({type:"wildfire:remove",item});
     }
   }
-  for (const {sourceId,item,arrival} of descriptors.filter(d=>d?.type==="wildfire:create")) {
+  for (const {sourceId,item,arrival,floorId} of descriptors.filter(d=>d?.type==="wildfire:create")) {
     const source=items.find(i=>i.id===sourceId);
     const change=plan.changes.find(c=>c.id===sourceId);
     const pill=change?.after?.conditions?.find(c=>c.effectId===FIRE_SPIRIT && c.sourceId===sourceId && c.active!==false && owns(item,c));
@@ -156,12 +158,15 @@ export async function prepareWildfire(plan,descriptors) {
     if (!source || !pill || !item?.id || instance?.featureId!==FIRE_SPIRIT || instance.sourceId!==sourceId ||
         items.some(i=>i.id===item.id)) throw new Error("Evocazione dello spirito non più valida.");
     const [dpi,scale]=await Promise.all([OBR.scene.grid.getDpi(),OBR.scene.grid.getScale()]);
-    const distance=reactionDistanceFunction({dpi,scale})(source,item);
-    if (!Number.isFinite(distance) || distance>9 || endsInside(items.filter(i=>!removed.has(i.id)),item,dpi,readAbsoluteElevation))
+    placementFloor(sourceId,floorId);
+    const probe=projectOnFloor(item,sourceId);
+    const distance=reactionDistanceFunction({dpi,scale})(source,probe);
+    if (readElevation(item)!==readElevation(source) || !Number.isFinite(distance) || distance>9 ||
+        endsInside(items.filter(i=>!removed.has(i.id)),probe,dpi,readAbsoluteElevation))
       throw new Error("Scegli uno spazio libero entro 9 m.");
     if (JSON.stringify(arrival)!==JSON.stringify(guard(arrivalTargets(items,sourceId,item,{dpi,scale}))))
       throw new Error("Bersagli dello spirito cambiati. Riprova.");
-    prepared.push({type:"wildfire:create",item});
+    prepared.push({type:"wildfire:create",item,floorId,referenceId:sourceId});
   }
   return prepared;
 }

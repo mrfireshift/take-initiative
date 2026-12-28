@@ -1,4 +1,6 @@
 import { GAZE, renewalState, pushAway } from "./warlockCombat.js";
+import { floors } from "#platform";
+import { sameFloor } from "./classPlacementFloor.js";
 import { warlockPact } from "./warlockPact.js";
 import { STROKE, strokeCheck } from "./rogueLuck.js";
 import { absorbWard, wardAbsorptionText } from "./wizardWardDamage.js";
@@ -1093,11 +1095,13 @@ const placePace = ({ hide, move, show }, since, later = 0) => {
 };
 const PLACED = new Set(["leap", "push", "step"]);
 const wildLeap=WILD_SURGE+"-risultato-2", wildWisp=WILD_SURGE+"-risultato-3";
-async function nearSpirit(point) {
+async function nearSpirit(point,floorId) {
   const [dpi,scale,items]=await Promise.all([OBR.scene.grid.getDpi(),OBR.scene.grid.getScale(),
     OBR.scene.items.getItems(i=>i.layer==="CHARACTER" && !i.attachedTo)]);
   const cells=spellAreaGridCells({value:1.5,unit:"m"},scale.parsed);
+  const snapshot=floors();
   const rows=await Promise.all(items.map(async item=>{
+    if (floorId && snapshot && (snapshot.items?.[item.id] ?? snapshot.ground)!==floorId) return null;
     const bounds=await OBR.scene.items.getItemBounds([item.id]).catch(()=>null);
     const geometry=bounds ? gridGeometryFromBounds(bounds,dpi) : {position:item.position,size:gridFootprintSize(item,dpi)};
     return classFeatureTargetWithinRange({position:point,size:1},geometry,cells,dpi) ? item : null;
@@ -1187,6 +1191,8 @@ async function hiddenPathPlacement(source,carried,point,other,expectedTurn,event
 
 async function wildPlacement(source,featureId,point,targetIds) {
   const leap=featureId===wildLeap;
+  const snapshot=leap?null:floors();
+  const floorId=snapshot?.current ?? snapshot?.ground;
   const meta=source.metadata[META_KEY];
   const surge=getClassFeatureState(source).instances.find(i=>i.featureId===WILD_SURGE);
   const [turn,dpi,scale]=await Promise.all([currentTurnState(),OBR.scene.grid.getDpi(),OBR.scene.grid.getScale()]);
@@ -1200,17 +1206,17 @@ async function wildPlacement(source,featureId,point,targetIds) {
       throw new Error("Teletrasporto fino a 9 m.");
   } else {
     if (meta.wildSpirit) throw new Error("Prima risolvi lo spirito già evocato.");
-    const candidates=await nearSpirit(point);
+    const candidates=await nearSpirit(point,floorId);
     const ids=await idsWithinMetersOf(source.id,candidates.map(t=>t.id),9,true);
     if (!ids.length) throw new Error("Scegli un punto entro 1,5 m da una creatura visibile entro 9 m.");
   }
-  return {fields:use.fields,dc:use.dc,turnKey:turn.turnKey,
+  return {fields:use.fields,dc:use.dc,turnKey:turn.turnKey,floorId,
     sceneMetadataPreconditions:["round","current"].map(field=>({key:STATE_KEY,field,value:turn.state[field]}))};
 }
 
 // Capture positions at the end of the turn, not when the GM later confirms the saves.
 async function burstWildSpirit(item,placed,sceneEpoch) {
-  const targets=(await nearSpirit(placed.point)).map(t=>({id:t.id,name:t.name || "Pedina"}));
+  const targets=(await nearSpirit(placed.point,placed.floorId)).map(t=>({id:t.id,name:t.name || "Pedina"}));
   if (!isCurrentSceneEpoch(sceneEpoch)) return false;
   let changed=false;
   await OBR.scene.items.updateItems([item.id],drafts=>{
@@ -1321,6 +1327,7 @@ export async function placeClassFeatureVisual({ sourceId, featureId, position, a
   const carried = !trackOnly && score.place === "push" ? otherItem : sourceItem;
   if (!carried) throw new Error(score.placeHint);
   const ally = score.place === "leap" ? otherItem : null;
+  if (ally && !sameFloor(floors(),sourceId,ally.id)) throw new Error("Scegli un passeggero sullo stesso piano.");
   const pathOther=featureId===HIDDEN_PATHS+"-alleato";
   const shadow=featureId===SHADOW_WALK;
   const flight=featureId===TEMPEST_FLIGHT;
@@ -1448,7 +1455,8 @@ export async function placeClassFeatureVisual({ sourceId, featureId, position, a
     return shown;
   }
   if (wild) {
-    const placed={instanceId:eventId,featureId,point:destination,turnKey:wild.turnKey,dc:wild.dc};
+    const placed={instanceId:eventId,featureId,point:destination,turnKey:wild.turnKey,dc:wild.dc,
+      ...(wild.floorId?{floorId:wild.floorId}:{})};
     const label="Evoca Spirito Esplosivo";
     requireAppliedEffectsMutation(await runEffectsMutation([],{kind:"class-feature",label,sceneEpoch,targetIds:[sourceId],
       sceneMetadataPreconditions:wild.sceneMetadataPreconditions,metadataPatches:[{id:sourceId,fields:{...wild.fields,

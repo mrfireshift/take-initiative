@@ -9,7 +9,8 @@ import { bossMetadataSnapshot } from "./bossActionExecutionCore.js";
 import { maxHpEffectiveValuesWithin } from "./maxHpModifierCore.js";
 import { currentInitiativeTurnKey } from "./turnBoundaryCore.js";
 import { reactionDistanceFunction } from "./reactionSceneContext.js";
-import { readAbsoluteElevation,readElevation } from "./distance3d.js";
+import { projectOnFloor,readAbsoluteElevation,readElevation } from "./distance3d.js";
+import { placementFloor } from "./classPlacementFloor.js";
 import { gridFootprintSize } from "./distance3dCore.js";
 import { endsInside } from "./ghostTerrain.js";
 import { primalDead } from "./rangerPrimalDeath.js";
@@ -27,8 +28,9 @@ const bondOf=(ranger,id)=>meta(ranger)?.classFeatureState?.instances?.find(i=>i.
 
 function nearby(ranger,pet,items,dpi,scale) {
   const distance=reactionDistanceFunction({dpi,scale,squares:true});
-  const meters=distance(ranger,pet);
-  return Number.isFinite(meters) && meters<=1.5 && !endsInside(items,pet,dpi,readAbsoluteElevation);
+  const probe=projectOnFloor(pet,ranger.id);
+  const meters=distance(ranger,probe);
+  return Number.isFinite(meters) && meters<=1.5 && !endsInside(items,probe,dpi,readAbsoluteElevation);
 }
 
 export async function summonPrimal({sourceId,form,name,replaceId="",makeImage=buildImage,sceneEpoch=currentSceneEpoch()}) {
@@ -66,6 +68,7 @@ export async function summonPrimal({sourceId,form,name,replaceId="",makeImage=bu
   const pet=makeImage(image,{dpi:Math.max(image.width,image.height),offset:{x:image.width/2,y:image.height/2}})
     .id(petId).name(label).plainText(label).position(ranger.position).layer("CHARACTER")
     .visible(ranger.visible!==false).metadata({[key]:generated}).build();
+  const floorId=placementFloor(sourceId);
   const size=gridFootprintSize(ranger,dpi);
   const spot=[[1,0],[0,1],[-1,0],[0,-1],[1,1],[-1,1],[-1,-1],[1,-1]]
     .map(([dx,dy])=>({x:ranger.position.x+dx*(size.width+dpi)/2,y:ranger.position.y+dy*(size.height+dpi)/2}))
@@ -79,7 +82,7 @@ export async function summonPrimal({sourceId,form,name,replaceId="",makeImage=bu
       initiativeCard:assertField(ranger,"initiativeCard"),conditions:assertField(ranger,"conditions"),hp:assertField(ranger,"hp"),
       classFeatureState:field(ranger,"classFeatureState",plan.state),
       rangerCompanion:field(ranger,"rangerCompanion",{key:instanceId,name:label,form,actorProfileId:""}),
-    }}],sideEffects:[{type:"ranger-beast:create",sourceId,instanceId,item:{...pet,position:spot}},
+    }}],sideEffects:[{type:"ranger-beast:create",sourceId,instanceId,floorId,item:{...pet,position:spot}},
       ...(previous?[{type:"ranger-beast:remove",sourceId,instanceId:replaceId}]:[])]});
   requireAppliedEffectsMutation(result);
   return plan;
@@ -127,7 +130,9 @@ export async function preparePrimalChange(descriptor,plan) {
     throw new Error("Identità del compagno non verificata.");
   if (creation) {
     const [dpi,scale]=await Promise.all([OBR.scene.grid.getDpi(),OBR.scene.grid.getScale()]);
-    if (existing || !nearby(ranger,item,items,dpi,scale)) throw new Error("Spazio occupato.");
+    const floorId=placementFloor(sourceId,descriptor.floorId);
+    if (existing || readElevation(item)!==readElevation(ranger) || !nearby(ranger,item,items,dpi,scale)) throw new Error("Spazio occupato.");
+    return {type,item,floorId,referenceId:sourceId};
   }
   return {type,item};
 }
