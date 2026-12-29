@@ -21,10 +21,11 @@ export function recordedAttackPanel(doc,root) {
     if (!plan) return;
     selected=key;
     const name=id=>state.model?.targets?.candidates?.find(t=>t.key===id)?.label || "Bersaglio "+(plan.ids.indexOf(id)+1);
+    const blast=plan.spellId==="eldritch-blast";
     const block=createNode(doc,plan.n>1 ? "details" : "div");
     if (plan.n>1) {
       block.open=expanded;
-      block.append(createNode(doc,"summary",{text:"Esiti dei "+plan.n+" attacchi · solo VFX"}));
+      block.append(createNode(doc,"summary",{text:"Esiti dei "+plan.n+" attacchi"+(blast?"":" · solo VFX")}));
       block.addEventListener("toggle",()=>{if (selected===key && block.isConnected) expanded=block.open});
     }
     for(let i=0;i<plan.n;i++){
@@ -39,8 +40,8 @@ export function recordedAttackPanel(doc,root) {
         else picks.delete(i);
       });
       const beam=plan.spellId==="eldritch-blast"||plan.spellId==="scorching-ray";
-      block.append(createField(doc,{id:code,control,label:plan.n===1 ? "Attacco · solo VFX" : (beam?"Raggio ":"Attacco ")+(i+1),
-        hint:!i?"Facoltativo. Indica solo gli esiti risolti al tavolo. Nessun cambio a PF o posizione.":""}));
+      block.append(createField(doc,{id:code,control,label:plan.n===1 ? (blast?"Raggio":"Attacco · solo VFX") : (beam?"Raggio ":"Attacco ")+(i+1),
+        hint:!i && blast?"Con Deflagrazione Respingente puoi spingere con le frecce a ogni colpo. Termina per rinunciare.":!i?"Facoltativo. Indica solo gli esiti risolti al tavolo. Nessun cambio a PF o posizione.":""}));
     }
     root.querySelector(".unified-target-filters")?.after(block);
   }

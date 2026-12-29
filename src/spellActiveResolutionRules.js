@@ -1203,7 +1203,7 @@ export const SPELL_ACTIVE_RESOLUTION_ACTIONS = freeze({
       id: "grasping-vine-lash",
       label: "Frusta · trascina 6 m",
       buttonLabel: "Frusta",
-      detail: "Al lancio e poi come azione bonus: una creatura entro 9 m dal rampicante effettua un TS Destrezza. Se fallisce viene trascinata di 6 m in linea retta verso il rampicante: il token lo sposti tu.",
+      detail: "Al lancio e poi come azione bonus: una creatura entro 9 m dal rampicante effettua un TS Destrezza. Se fallisce viene trascinata di 6 m in linea retta verso il rampicante. Usa le frecce sul token.",
       economy: "bonus-action",
       resolutionKind: "single-save",
       subjectMode: "none",
@@ -1217,7 +1217,7 @@ export const SPELL_ACTIVE_RESOLUTION_ACTIONS = freeze({
       range: { value: 9, unit: "m" },
       maxTargets: 1,
       save: { ability: "dex", onSuccess: "none" },
-      failureNotice: "Trascinala di 6 m in linea retta verso il rampicante: il token lo sposti tu.",
+      failureNotice: "Trascinala di 6 m in linea retta verso il rampicante con le frecce sul token.",
     },
   ],
   // CAP-ORIGIN, lotto O2. Segugio fedele (PHB 2014): at the start of each of the caster's turns, from the next one, the

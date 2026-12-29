@@ -1534,9 +1534,9 @@ function renderSave() {
         const push = document.createElement("select");
         push.dataset.gustPush = item.id;
         push.setAttribute("aria-label","Spinta di " + displayName(item) + " · solo ritratto");
-        push.title = "Solo VFX · conferma la spinta dal centro del cubo. La pedina resta nella sua casella.";
+        push.title = "Anteprima sul ritratto. Usa le frecce sul token per il movimento sulla mappa.";
         push.style.gridColumn = "1 / -1";
-        for (const [i,label] of ["Nessuna spinta","Spinta di 1,5 m","Spinta di 3 m"].entries())
+        for (const [i,label] of ["Senza anteprima","Anteprima · 1,5 m","Anteprima · 3 m"].entries())
           push.add(new Option(label,String(i)));
         push.value = String(gustPushes.get(item.id) || 0);
         push.disabled = busy || !sceneLifecycle.isReady();

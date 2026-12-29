@@ -91,6 +91,63 @@ test("W11 · un raggio di Deflagrazione Respingente, movimento e danno annullabi
   assert.deepEqual([meta("b").hp,items[2].position.x],[9,300]);
 });
 
+test("Deflagrazione Respingente · una richiesta per raggio confermato, Undo per singolo colpo",async()=>{
+  const {createPcAttackRuntime}=await import("../src/pcAttackExecution.js");
+  const feature=INVOCATIONS+"-deflagrazione-respingente";
+  await scene(feature,"del-tomo","protected","b");
+  meta("w").initiativeCard.quickActions=[{id:"ray",label:"Trucchetto",kind:"attack",source:{kind:"cantrip",spellIds:["eldritch-blast"]}}];
+  meta("w").initiativeCard.spellbook.spellIds=["eldritch-blast"];
+  const runtime=createPcAttackRuntime({api:sdk,postDamage:async()=>[],refreshLabels:async()=>{},
+    emitVisual:async()=>({sent:false}),emitFeature:async()=>({sent:false})});
+  const ray=(attackInstanceId,outcome,activations)=>runtime.executePcAttack({sourceId:"w",targetId:"b",actionId:"ray",
+    attackInstanceId,spellId:"eldritch-blast",outcome,componentAmounts:{c1:1},activations});
+  await ray("plain","hit",[]);
+  assert.equal(meta("b").pendingSpellPushes,undefined);
+  await ray("a","hit",[{id:feature}]);
+  await ray("b","critical",[{id:feature}]);
+  assert.deepEqual(meta("b").pendingSpellPushes.map(p=>[p.mode,p.remaining]),[["straight",3],["straight",3]]);
+  assert.equal(items[2].position.x,300);
+  await undo();
+  assert.equal(meta("b").pendingSpellPushes.length,1);
+  await undo();
+  assert.equal(meta("b").pendingSpellPushes,undefined);
+});
+
+test("Stretta di Hadar · attrazione una volta nel proprio turno, Undo restituisce l’uso",async()=>{
+  const {createPcAttackRuntime}=await import("../src/pcAttackExecution.js");
+  const feature=INVOCATIONS+"-stretta-di-hadar";
+  await scene(feature,"del-tomo","protected","b");
+  meta("w").initiativeCard.quickActions=[{id:"ray",label:"Trucchetto",kind:"attack",source:{kind:"cantrip",spellIds:["eldritch-blast"]}}];
+  meta("w").initiativeCard.spellbook.spellIds=["eldritch-blast"];
+  const runtime=createPcAttackRuntime({api:sdk,postDamage:async()=>[],refreshLabels:async()=>{},
+    emitVisual:async()=>({sent:false}),emitFeature:async()=>({sent:false})});
+  const ray=attackInstanceId=>runtime.executePcAttack({sourceId:"w",targetId:"b",actionId:"ray",
+    attackInstanceId,spellId:"eldritch-blast",outcome:"hit",componentAmounts:{c1:1},activations:[{id:feature}]});
+  await assert.rejects(ray("fuori-turno"));
+  await sdk.scene.setMetadata({"com.thebigpicture.initiative/state":{order:["b","w","a"],current:1,round:2}});
+  await ray("prima");
+  assert.deepEqual(meta("b").pendingSpellPushes.map(p=>[p.mode,p.remaining]),[["pull",3]]);
+  await assert.rejects(ray("seconda"));
+  await undo();
+  assert.equal(meta("b").pendingSpellPushes,undefined);
+  await ray("ripetuta");
+  assert.equal(meta("b").pendingSpellPushes.length,1);
+});
+
+test("Grimorio · solo i raggi a segno con supplica abilitata, un solo Undo per il lancio",async()=>{
+  const {executeSpellCastRecord}=await import("../src/spellCastRecord.js");
+  const feature=INVOCATIONS+"-deflagrazione-respingente";
+  await scene(feature,"del-tomo","protected","b");
+  meta("w").initiativeCard.spellbook.spellIds=["eldritch-blast"];
+  const spellId="eldritch-blast",casterId="w",ids=["b","a"];
+  await executeSpellCastRecord({spell:{id:spellId},casterId,targetIds:ids,commandId:"multi",
+    castContext:{attackVisual:{spellId,casterId,ids,n:3,picks:{0:"hit-0",1:"miss-1",2:"hit-0"}}}});
+  assert.equal(meta("a").pendingSpellPushes,undefined);
+  assert.deepEqual(meta("b").pendingSpellPushes.map(p=>p.event),["multi:0","multi:2"]);
+  await undo();
+  assert.equal(meta("b").pendingSpellPushes,undefined);
+});
+
 import { reactionCandidates } from "../src/reactionCandidatesCore.js";
 import { pcAttackFeatureEntries } from "../src/pcAttackPickerCore.js";
 import { pcAttackFeatureForm,pcAttackFeatureRequest } from "../src/pcAttackFeatureFormCore.js";

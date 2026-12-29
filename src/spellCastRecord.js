@@ -20,6 +20,9 @@ import {
 import { mockeryFacts } from "./mockeryFacts.js";
 import { recordedGust } from "./catalogueTerrainFacts.js";
 import { recordedCantrip } from "./catalogueCantripBranches.js";
+import { getEnabledClassFeatures } from "./classFeatureCatalog.js";
+import { REPELLING } from "./warlockCombat.js";
+import { appendPush, pushPatches } from "./spellPushCore.js";
 import { recordedThorn } from "./catalogueThornFacts.js";
 import { recordedAttacks } from "./catalogueRecordedAttacks.js";
 import { ID } from "./constants.js";
@@ -88,9 +91,28 @@ export async function executeSpellCastRecord({
   });
   const operations = (Array.isArray(extraOperations) ? extraOperations : []).filter(Boolean);
   let result, confirmed = true;
-  if (operations.length || elderCast) {
+  const source=items.find(t=>t.id===caster);
+  const card=source?.metadata?.[ID+"/meta"]?.initiativeCard;
+  const attack=recordedAttacks({spellId:spell?.id,casterId:caster,ids:targets,slotLevel:castContext?.slotLevel,
+    card,choice:castContext?.attackVisual,outcomes:saveOutcomes,attackOutcome});
+  const recorded=recordedThorn({spellId:spell?.id,casterId:caster,ids:targets,items,after:items,
+    choice:castContext?.thornVisual,native:saveOutcomes,attack:attackOutcome});
+  const pushes=pushPatches({spellId:spell?.id,caster:items.find(i=>i.id===caster),items,
+    eventId:commandId || createSpellInstanceId(),
+    failedIds:targets.filter(id=>["failed","hit","critical"].includes((gust || recorded)?.outcomes?.[id])),
+    directionsById:Object.fromEntries(Object.entries(recorded?.thornSteps || {}).map(([id,d])=>[id,typeof d==="string"?d[0]:null])),
+  });
+  if (spell?.id==="eldritch-blast" && card && getEnabledClassFeatures(card).some(f=>f.id===REPELLING)) {
+    const event=commandId || createSpellInstanceId();
+    const hits=attack.shots.filter(shot=>["hit","critical"].includes(shot.outcome));
+    for (const {targetId,index} of hits) appendPush(pushes,{item:items.find(t=>t.id===targetId),
+      origin:source.position,event:event+":"+index,spellId:REPELLING,mode:"straight",distance:3,
+      title:"Deflagrazione respingente",optional:true,index,total:attack.shots.length});
+  }
+  if (operations.length || elderCast || pushes.length) {
     const mutation = await runEffectsMutation(operations, {
-      ...(elderCast?{metadataPatches:[elderCast.patch],sceneMetadataPreconditions:elderCast.checks}:{}),
+      metadataPatches:[...pushes,...(elderCast?[elderCast.patch]:[])],
+      ...(elderCast?{sceneMetadataPreconditions:elderCast.checks}:{}),
       kind: "spell",
       label,
       targetIds: uniqueIds([caster, ...targets]),
@@ -117,9 +139,6 @@ export async function executeSpellCastRecord({
   if (stale()) return result;
   const thorn=recordedThorn({spellId:spell?.id,casterId:caster,ids:targets,items,after,choice,
     native:saveOutcomes,attack:attackOutcome});
-  const attack=recordedAttacks({spellId:spell?.id,casterId:caster,ids:targets,slotLevel:castContext?.slotLevel,
-    card:items.find(t=>t.id===caster)?.metadata?.[ID+"/meta"]?.initiativeCard,
-    choice:castContext?.attackVisual,outcomes:saveOutcomes,attackOutcome});
   if (attack && !attack.shots.length) return result;
   // Only the one-shot layers of its animation: a recorded cast leaves no pill for a loop to last with.
   const eventId = createSpellInstanceId();

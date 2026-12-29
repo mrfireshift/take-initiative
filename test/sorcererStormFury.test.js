@@ -39,14 +39,27 @@ test("ST8c · resistenza, spinta scelta in linea retta e Annulla di spinta, dann
   const result=await strike("6");
   assert.ok(result.ok,result.message);
   assert.equal(meta("e").hp,23);
+  assert.equal(items[1].position.x,150);
+  const {pushChoices,pushQueue}=await import("../src/spellPushCore.js");
+  const {commitPush}=await import("../src/spellPush.js");
+  const grid={dpi:150,type:"SQUARE",multiplier:5,unit:"ft",measurement:"CHEBYSHEV"};
+  const first=(await history.getHistoryEntries()).at(-1).id;
+  for (const remaining of [6,4.5,3,1.5]) {
+    const [row]=pushQueue(items);
+    assert.equal(row.push.remaining,remaining);
+    assert.deepEqual(pushChoices(row,grid).filter(c=>!c.disabled).map(c=>c.icon),["e"]);
+    await commitPush(row,"e",grid,false,currentSceneEpoch());
+  }
   assert.equal(items[1].position.x,750);
+  assert.deepEqual(pushQueue(items),[]);
   const channel=ID+"/history-control";
   const off=sdk.broadcast.onMessage(channel,({data})=>{
     if (data.type==="suppress-history-undo" && data.requestId)
       return sdk.broadcast.sendMessage(channel+"-ack",{type:"suppress-history-undo-ack",requestId:data.requestId});
   });
-  await history.undoHistoryThrough((await history.getHistoryEntries()).at(-1).id,{sceneEpoch:currentSceneEpoch()});
+  await history.undoHistoryThrough(first,{sceneEpoch:currentSceneEpoch()});
   off();
+  assert.deepEqual(pushQueue(items),[]);
   assert.equal(items[1].position.x,150);
   assert.equal(meta("e").hp,30);
   assert.equal(offers().length,1);

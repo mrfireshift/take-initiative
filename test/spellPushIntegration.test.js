@@ -32,6 +32,28 @@ const undo=async()=>{
   const result=await history.undoHistoryThrough(entry.id);
   assert.equal(result.status,"applied",JSON.stringify(result));
 };
+test("Folata e Frusta di spine · il lancio registrato ha una sola coda e il proprio Undo",async()=>{
+  const {executeSpellCastRecord}=await import("../src/spellCastRecord.js");
+  for (const [id,castContext,mode] of [
+    ["xanathar-folata",{gustVisual:{casterId:"a",targetId:"c",outcome:"failed"}},"away"],
+    ["phb2014-frusta-di-spine",{thornVisual:{spellId:"phb2014-frusta-di-spine",casterId:"a",ids:["c"],picks:{0:"hit"}}},"closer"],
+  ]) {
+    await setup();
+    const request={spell:{id},casterId:"a",targetIds:["c"],commandId:"cast-"+id,castContext};
+    await executeSpellCastRecord(request);
+    const [row]=pushQueue(items);
+    assert.equal(row.push.mode,mode);
+    assert.equal(meta("c")[PUSH_FIELD].length,1);
+    assert.equal(meta("c").hp,30);
+    await commitPush(row,mode==="away"?"e":"w",grid,false,currentSceneEpoch());
+    assert.equal(items[2].position.x,mode==="away"?450:150);
+    await undo();
+    assert.equal(items[2].position.x,300);
+    await undo();
+    assert.deepEqual(pushQueue(items),[]);
+  }
+});
+
 test("Onda tonante: lancio reale, TS misti, scrittura rifiutata, due passi, tre Undo",async()=>{
   await setup();
   const spellId="thunderwave",targetIds=["b","c"],epoch=currentSceneEpoch();

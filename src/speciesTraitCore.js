@@ -601,7 +601,7 @@ function chromaticWarding(ancestryValue) {
 }
 
 // The metallic breath (Fizban): a 4.5 m cone without damage; each option puts its condition on the creatures that fail
-// (the push of the repulsion breath stays a note: the GM moves the token).
+// (a failed repulsion save also queues movement in the attack executor).
 const METALLIC_BREATH = Object.freeze({
   shape: "cone", lengthFeet: 15, save: "", damageType: "", dice: null, dc: "con", half: false,
   variants: Object.freeze({
@@ -609,7 +609,7 @@ const METALLIC_BREATH = Object.freeze({
       expiry: Object.freeze({ mode: "turn-start", actor: "source", remaining: 1, anchor: "next-turn" }),
       when: "fino all'inizio del prossimo turno del dragonide" }),
     repulsivo: Object.freeze({ label: "Soffio repulsivo", save: "str", condition: "Prono",
-      note: "Spinto di 6 m lontano dal dragonide: sposta il token a mano." }),
+      note: "Spinto di 6 m lontano dal dragonide · usa le frecce sul token." }),
   }),
 });
 

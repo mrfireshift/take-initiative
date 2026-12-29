@@ -17,6 +17,8 @@ function render(state) {
   get("wave").toggleAttribute("hidden",state.wind);
   get("name").textContent=state.name;
   get("name").title=state.name;
+  get("stop").lastChild.textContent=state.optional ? "Termina" : "Ostacolo";
+  get("stop").title=state.optional ? "Termina qui il movimento facoltativo" : "Ferma il movimento per un ostacolo";
   get("distance").textContent=state.remaining;
   get("progress").style.transform="scaleX("+state.fraction+")";
   get("next").hidden=state.count<2;

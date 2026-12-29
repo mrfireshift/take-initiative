@@ -104,5 +104,5 @@ test("the metallic breath: one action per option, a cone without damage, the con
   const repulsion = buildPcAttackAreaMutation({ action: pcAttackBreathAction(gold, pcAttackBreathActionId(METALLIC, "repulsivo")), sourceItem: source,
     members: [{ item: creature("orc", "Orco"), outcome: "failed" }], attackInstanceId: "metal-2" });
   assert.deepEqual([repulsion.operations[0].conditionName, repulsion.operations[0].options.expiry], ["Prono", { mode: "manual" }]);
-  assert.ok(logLines(repulsion).includes("Da fare: Spinto di 6 m lontano dal dragonide: sposta il token a mano."));
+  assert.ok(logLines(repulsion).includes("Da fare: Spinto di 6 m lontano dal dragonide · usa le frecce sul token."));
 });

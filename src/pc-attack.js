@@ -67,10 +67,9 @@ import { PC_ATTACK_OUTCOME_LABELS, MAX_PC_ATTACK_EXTRAS, pcAttackPreview, pcAtta
   pcAttackModeOptions, pcAttackAreaPreview, pcAttackAreaRowDamage, pcAttackActionPanelCantripIds, pcAttackSpellIds, pcAttackOverchannel, pcAttackBookOptions, pcAttackWithSpellType, pcAttackOpenSpellCast, pcAttackReadiedRelease,
   pcAttackMonsterAreaNote, pcAttackMonsterTags, pcAttackSpellBonusTags, pcAttackWeaponBonusTags, pcAttackMagicToggleable, pcAttackMagicHint, pcAttackPactHint, pcAttackPactWeapon, shepherdWeapon, pcAttackMagicArrow, pcAttackKiWeapon, fireSnakeStrike, pcAttackDefenseText,
   pcAttackRollBonus, pcAttackSaveDC } from "./pcAttackCore.js";
-import { STRIKE } from "./psiWarrior.js";
 import { initiativeFeature } from "./pcAttackInitiativeCore.js";
 import { speciesTeleportRuleId } from "./speciesTeleportCore.js";
-import { commandStrike, pushingAttack, adjustedRoll } from "./battleMaster.js";
+import { commandStrike, adjustedRoll } from "./battleMaster.js";
 import { weaponCritical } from "./fighterCore.js";
 import { bolstered, bolsteredTotal } from "./barbarianWild.js";
 import { naturalOutcome, pcAttackTargetFacts } from "./pcAttackTargetFactsCore.js";
@@ -223,24 +222,21 @@ export function chosenRiders(draft) {
 // Activations (maneuvers, Arcane Shot, Stunning Strike…): only with an attack roll. On a miss the console keeps only
 // those used on the roll itself (Precision Attack, Guided Strike): the others are unticked as unavailable.
 import { inCorona, coronaNote, DAWN } from "./clericOptions.js";
-import { ARMS, BOLT, HARM, BURST, FOCUS, OPEN_HAND, SHADOW_STEP } from "./monkOptions.js";
+import { ARMS, BOLT, HARM, BURST, FOCUS, SHADOW_STEP } from "./monkOptions.js";
 import { monkSummary } from "./monkCore.js";
-import { MOBILE_BLADE, SLASH, mobileDistances } from "./bardSwords.js";
+import { MOBILE_BLADE, SLASH } from "./bardSwords.js";
 import { WAILS, wailsInRange } from "./phantom.js";
-import { REPELLING } from "./warlockCombat.js";
 export function chosenActivations(draft) {
   if(!["hit","critical","miss"].includes(draft?.outcome)) return [];
   return Object.entries(draft.activations || {}).filter(([,activation])=>activation.on).map(([id,activation])=>({id,
     ...(id===MORTAL_BULWARK && activation.nativePlane ? {nativePlane:true} : {}),
     ...(activation.type?{type:activation.type,amount:activation.amount}:{}),...(activation.saveOutcome?{saveOutcome:activation.saveOutcome}:{}),
     ...(id===MOBILE_BLADE && activation.follow ? {follow:true} : {}),
-    ...(id===MOBILE_BLADE && activation.pushMeters ? {pushMeters:activation.pushMeters} : {}),
     ...(activation.masterDie ? {masterDie:true} : {}),
     ...(id===WAILS && activation.trinketId?{trinketId:activation.trinketId}:{}),
     ...(id===WAILS && activation.alsoFirst?{alsoFirst:true}:{}),
     ...(activation.secondaryTargetId?{secondaryTargetId:activation.secondaryTargetId}:{}),...(activation.choice?{choice:activation.choice}:{}),
     ...(activation.allyId?{allyId:activation.allyId}:{}),
-    ...((id===REPELLING || ((pushingAttack(id) || id===OPEN_HAND && activation.choice==="push") && activation.saveOutcome==="failed")) && activation.pushMeters ? {pushMeters:activation.pushMeters} : {}),
     ...(Array.isArray(activation.tempHp)?{amount:activation.amount,tempHp:activation.tempHp.map(entry=>({targetId:entry.targetId,amount:entry.amount}))}:{}),
     ...(activation.burst?{burstTargetIds:[...activation.burst.ids]}:{})}));
 }
@@ -1565,16 +1561,12 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       body.append(title,meta,uses,reason);
       const extra=node("div","","component-options");extra.dataset.activationField="options";
       if(option.id===MOBILE_BLADE){
-        const distance=node("select","","inline-select");
-        distance.dataset.activationField="distance";
-        distance.setAttribute("aria-label","Spinta del Virtuosismo");
-        distance.addEventListener("change",()=>{state.pushMeters=Number(distance.value);renderState();});
         const label=node("label","Segui · reazione");
         label.dataset.activationField="follow";
         const follow=node("input");follow.type="checkbox";
         follow.addEventListener("change",()=>{state.follow=follow.checked;renderState();});
         label.prepend(follow);
-        extra.append(distance,label);
+        extra.append(label);
       }
       if(option.master) {
         state.masterDie ??= true;
@@ -1609,22 +1601,6 @@ export function bootPcAttack(documentRef=document,overrides={}) {
         die.addEventListener("input",recalculate);
         recalculate();
         extra.append(base,...(dice?[die]:[]),helper);
-      }
-      if(option.id===REPELLING || option.id===OPEN_HAND || pushingAttack(option.id)) {
-        const hand=option.id!==REPELLING;
-        const push=node("select","","inline-select");
-        push.setAttribute("aria-label",pushingAttack(option.id)?"Spinta lontano dall’attaccante":hand?"Spinta lontano dal monaco":"Spinta lontano dal warlock");
-        for(const meters of (hand?[0,1.5,3,4.5]:[0,1.5,3])){
-          const entry=node("option",meters?"Sposta di "+meters.toLocaleString("it-IT")+" m":"Sposta a mano");
-          entry.value=String(meters);
-          push.append(entry);
-        }
-        push.value=String(state.pushMeters || 0);
-        push.addEventListener("change",()=>{state.pushMeters=Number(push.value);renderState();});
-        const container=node("span");
-        container.dataset.activationField="push";
-        container.append(push,node("span","Verifica il percorso libero sulla mappa.","effect-hint"));
-        extra.append(container);
       }
       // Open Hand Technique: the effect, each with its own save.
       if(option.choices) {
@@ -1756,13 +1732,6 @@ export function bootPcAttack(documentRef=document,overrides={}) {
         || (option.damageOnFailedSave && state.saveOutcome==="passed");field("amount").disabled=busy;
       field("amount").placeholder=option.tempHp?"":amountHint(option.noCriticalDouble?option.dice:critical(option.dice)?.split(" · critico ").at(-1));
       if(option.id===MOBILE_BLADE){
-        const distance=field("distance"),steps=mobileDistances(Number(state.amount));
-        if(!steps.includes(state.pushMeters)) state.pushMeters=0;
-        distance.replaceChildren(...[0,...steps].map(m=>{
-          const el=node("option",m?"Spingi di "+m.toLocaleString("it-IT")+" m":"Nessuna spinta automatica");
-          el.value=String(m);return el;
-        }));
-        distance.value=String(state.pushMeters);distance.hidden=!steps.length;distance.disabled=busy;
         const label=field("follow");
         if(!option.canFollow) state.follow=false;
         label.hidden=!option.canFollow;
@@ -1774,7 +1743,6 @@ export function bootPcAttack(documentRef=document,overrides={}) {
         if(!state.amount)field("amount").value="";
       }
       if(field("choice")){field("choice").value=state.choice;field("choice").disabled=busy;}
-      if(field("push")) field("push").hidden=pushingAttack(option.id)?state.saveOutcome!=="failed":option.id===OPEN_HAND && (state.choice!=="push" || state.saveOutcome!=="failed");
       if(field("save")) field("save").hidden=!save;
       if(field("temp-hp")){field("temp-hp").hidden=!state.on;updateTempHp(field("temp-hp"),option,state);}
       if(field("burst")) updateBurst(field("burst"),option,state);
@@ -3166,6 +3134,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       }
       if(request.params?.cavalcade) request.params.sceneEpoch=operation.epoch;
       if(request.fn==="changeTrinket") Object.assign(request.args[1],{expectedTurn:turn,sceneEpoch:operation.epoch});
+      if(["applyMonkDiscipline","resolvePactIntervention"].includes(request.fn)) request.params.guided=true;
       if(request.fn==="resolvePactIntervention") Object.assign(request.params,{expectedTurn:turn,sceneEpoch:operation.epoch});
       if(request.cell) {
         const position=await chooseFeatureCell(actor,request.cell,current);
@@ -4574,7 +4543,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
         if(candidate.flow==="trinket") await runtime.changeTrinket(candidate.reactorId,{
           action:"capture",targetId:candidate.protectedId,attackerId:candidate.attackerId,attackInstanceId:candidate.attackInstanceId,sceneEpoch:operation.epoch,expectedTurn});
         else await runtime.resolvePactIntervention({sourceId:candidate.reactorId,featureId:candidate.featureId,
-          targetId:candidate.targetIds[0],linkedId:candidate.protectedId,meters:candidate.meters,
+          targetId:candidate.targetIds[0],linkedId:candidate.protectedId,guided:true,meters:candidate.meters,
           attackerId:candidate.attackerId,attackInstanceId:candidate.attackInstanceId,sceneEpoch:operation.epoch,expectedTurn});
         if(lifecycle.isCurrent(operation)) {setStatus(candidate.label+" · confermato.","ok");scheduleRefresh();}
       } catch(error) {
@@ -5627,7 +5596,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       if(onHit.grapple) children.push(node("p",`Afferrato (fuga CD ${onHit.grapple.escapeDC})${onHit.grapple.restrained?" e trattenuto finché dura la presa":""}.`,"launch-details"));
       if(onHit.prone) children.push(node("p","Prono.","launch-details"));
       if(onHit.apply) children.push(node("p",`${pcAttackMonsterFailureText(onHit.apply).replace(/^./,letter=>letter.toUpperCase())}.`,"launch-details"));
-      if(onHit.pushFeet) children.push(node("p",`Spinto di ${pcAttackFeetLabel(onHit.pushFeet)}: sposta il token a mano.`,"launch-details"));
+      if(onHit.pushFeet) children.push(node("p",`Spinto di ${pcAttackFeetLabel(onHit.pushFeet)} · usa le frecce sul token.`,"launch-details"));
       hitBox.replaceChildren(...children);
     }
     for(const button of hitBox.querySelectorAll("[data-hit-outcome]")) {
@@ -6092,25 +6061,6 @@ export function bootPcAttack(documentRef=document,overrides={}) {
         } finally {
           if (drawing===requestId) {drawing="";renderMinimized();await foldConsole(false,height);}
         }
-      }
-    }
-    const thrust=request.activations?.find(a=>a.id===STRIKE && a.choice==="push" && a.saveOutcome==="failed");
-    if (thrust && !request.activations.some(a=>a.pushMeters)) {
-      const requestId=createSpellAreaPlacementRequestId();
-      drawing=requestId;renderMinimized();
-      setStatus("Spinta Telecinetica · scegli la destinazione entro 3 m. Esc annulla l’attacco.");
-      const height=await foldConsole(true);
-      try {
-        const picked=await placeArea({ruleId:speciesTeleportRuleId({speciesTeleport:{rangeFeet:10}}),
-          casterId:request.targetId,requestId,context:{phase:"pc-attack",pointSelection:true,autoConfirmPoint:true,directPointSelection:true}});
-        if (!lifecycle.isCurrent(operation) || drawing!==requestId) return;
-        thrust.position=picked?.status==="confirmed"?spellTeleportDestinationPosition(picked.preview):null;
-        if (!thrust.position) {
-          setStatus(picked?.error || "Spinta annullata. Attacco non registrato.","warn");
-          return;
-        }
-      } finally {
-        if (drawing===requestId) {drawing="";renderMinimized();await foldConsole(false,height);}
       }
     }
     const missVisual=draft.missVisual,gloryCounter=draft.gloryCounter;

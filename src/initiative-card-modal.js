@@ -183,7 +183,7 @@ import { thirdCasterStatus } from "./thirdCaster.js";
 import { MIGHTY, PUSH_SWARM, STEP_SWARM, DISPERSE } from "./rangerSwarm.js";
 import { MISTY_WANDERER } from "./rangerFeyMagic.js";
 import { TWIST, rangerSpellDC } from "./rangerHunterDefense.js";
-import { coverSave, BULWARK, POWER, MIND, LEAP, MOVING, leapRange } from "./psiWarrior.js";
+import { coverSave, BULWARK, POWER, MIND, LEAP, MOVING, THRUST, leapRange } from "./psiWarrior.js";
 import { initiativeCheck } from "./classInitiative.js";
 import { rageSavePending } from "./hpConditionRulesCore.js";
 import { rageSaveDC, RELENTLESS_RAGE_FEATURE_ID } from "./classFeatureReminderCore.js";
@@ -2864,6 +2864,11 @@ function buildRepeatedVisualControls(score, { over = false } = {}) {
       if (area) await runClassFeatureMutation(() => placeClassFeatureVisual({ sourceId, featureId: score.id, area, targetIds }), `${score.name}: fatto.`);
       return;
     }
+    if ([PUSH_SWARM,THRUST,MOVING].includes(score.id)) {
+      await runClassFeatureMutation(()=>placeClassFeatureVisual({sourceId,featureId:score.id,targetIds,
+        prone:knockDown,expectedTurn}),"Scegli il percorso con le frecce.");
+      return;
+    }
     const position = await pickFeatureCell(score.place === "push" ? targetIds[0] : sourceId, speciesTeleportRuleId({ speciesTeleport: { rangeFeet } }), { cancelled: `${score.name}: annullato.`,spiritOrigin:previous?.point,flame:score.id===CAUTERIZING_FLAMES });
     if (transpose) {
       if (position && item?.id===sourceId && sceneLifecycle.isCurrent(placement))
@@ -3053,7 +3058,7 @@ function buildDisciplineControls(feature, state) {
   update();
   box.append(classFeatureButton("Risolvi",feature.name,()=>applyMonkDiscipline({
     sourceId:item.id,featureId:feature.id,ki:Number(cost.value),roll:Number(roll.value),outcome:save.value,
-    prone:prone.checked,meters:move.disabled?0:Number(move.value),
+    guided:true,prone:prone.checked,meters:move.disabled?0:Number(move.value),
   }),feature.name + " · risolta.",monk.current<2 || !monk.dc));
   return box;
 }
@@ -4570,7 +4575,7 @@ function renderClassFeatures() {
               ? ["Reazione · Applica metà danno al famiglio","Seleziona il famiglio prima di registrare il danno. Non cumulare resistenze."]
               : ["Reazione · Punisci chi ha colpito il portatore","Seleziona l’attaccante. Conferma visibilità e percorso libero per la spinta."];
           appendFeatureControl(classFeatureButton(label,hint,
-            () => resolvePactIntervention({sourceId:item.id,featureId:pactId,damage:Number(damage.value),meters:Number(meters.value)}),
+            () => resolvePactIntervention({sourceId:item.id,featureId:pactId,damage:Number(damage.value),guided:true,meters:Number(meters.value)}),
             feature.name + " · risolto."));
         }
         if (isGM && (feature.sourceFeatureId || feature.id)===UNARMED_STYLE) {

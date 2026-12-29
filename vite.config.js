@@ -117,6 +117,7 @@ export default defineConfig(({ mode }) => {
         ctxAdd:  path.resolve(process.cwd(), "ctx-add.html"),
         ctxMark: path.resolve(process.cwd(), "ctx-mark.html"),
         ctxList: path.resolve(process.cwd(), "ctx-list.html"),
+        ctxPush: path.resolve(process.cwd(), "ctx-push.html"),
         ctxElevation: path.resolve(process.cwd(), "ctx-elevation.html"),
         spellPush: path.resolve(process.cwd(), "spell-push.html"),
         ctxSpells: path.resolve(process.cwd(), "ctx-spells.html"),

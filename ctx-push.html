@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="/ui-typography.css">
+  <style>
+    *{box-sizing:border-box}
+    body{margin:0;padding:6px;color:#eef2ff;font:var(--obrt-type-secondary,12px) var(--obrt-font-ui,sans-serif)}
+    form,label{display:grid;min-width:0;gap:4px}form{gap:8px}
+    label{color:#bdc7dc}select,input,button{width:100%;min-width:0;font:inherit;border:1px solid #ffffff30;color:#f8fafc;background:#202638;border-radius:8px;height:30px;padding:0 7px}
+    button{cursor:pointer;background:#235474;border-color:#5eb3e9;font-weight:650}button:hover{background:#30698d}
+    button:disabled,select:disabled{opacity:.55}output{color:#ffda8b}
+    .row{display:grid;grid-template-columns:1fr 85px;gap:7px;min-width:0}
+  </style>
+</head>
+<body>
+  <form>
+    <label>Effetto<select id="rule"></select></label>
+    <div class="row">
+      <label>Direzione<select id="mode">
+        <option value="free">Libera</option><option value="away">Lontano</option>
+        <option value="straight">Lontano in linea retta</option><option value="closer">Verso</option>
+        <option value="pull">Verso in linea retta</option><option value="cardinal">Cardinale</option>
+      </select></label>
+      <label>Metri<input id="meters" type="number" step="any" min="0.01" value="1.5" required></label>
+    </div>
+    <label>Origine<select id="source"></select></label>
+    <button disabled>Mostra frecce</button>
+    <output role="status"></output>
+  </form>
+  <script type="module" src="/src/ctx-push.js"></script>
+  <script type="module" src="/src/cardPeekShortcut.js"></script>
+</body></html>

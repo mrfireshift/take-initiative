@@ -97,6 +97,8 @@ import {
   buildStaticSpellStructureBarItems,
   requestStaticSpellZoneReconcile,
 } from "./spellStaticZone.js";
+import { pushOrigin, pushPatches } from "./spellPushCore.js";
+import { spellcastingModifierFromProfile } from "./abilityModifiersCore.js";
 import { SPELL_STATIC_ZONE_META_KEY, translatedZoneArea } from "./spellStaticZoneCore.js";
 import { planWallOfLightShortening } from "./wallOfLightActiveCore.js";
 import {
@@ -1443,6 +1445,9 @@ async function executeTelekinesisContestResolution({
       outcomes,
     };
   const telekinesisMutation = await runEffectsMutation(operations, {
+    metadataPatches:pushPatches({spellId:"telekinesis",actionId:"contest",items,eventId:commandId ||
+      payload.activationId || telekinesisActivationId(instanceId,payload.actionId,payload.turnKey),
+      failedIds:outcome==="passed"?[targetId]:[]}),
     kind: "spell-active-resolution",
     label,
     targetIds: uniqueIds([casterId, liveState.targetId, targetId]),
@@ -2558,6 +2563,17 @@ export async function executeSpellActiveResolution({
         : undefined,
     }),
   };
+  if (["arcane-hand-forceful","grasping-vine-lash","wind-investiture-gust"].includes(payload.actionId)) {
+    const source=sharedHpSceneItems.find(i=>i.id===payload.casterId);
+    const zone=sharedHpSceneItems.find(i=>i.id===payload.zoneItemId);
+    const modifier=spellcastingModifierFromProfile(source?.metadata?.[ID+"/meta"]?.initiativeCard);
+    metadataPatches.push(...pushPatches({spellId:payload.spellId,actionId:payload.actionId,
+      eventId:commandId || payload.activationId || `${payload.instanceId}:${payload.actionId}:${Date.now()}`,items:sharedHpSceneItems,
+      origin:payload.actionId==="wind-investiture-gust" ? pushOrigin(null,placement) : pushOrigin(zone),
+      distance:payload.actionId==="arcane-hand-forceful" && modifier!==null ? 1.5*(1+modifier) : undefined,
+      failedIds:ids.filter(id=>activeResolutionOutcome(normalizedPayload,id,attackOutcome)==="failed"),
+    }));
+  }
   if (rollPayment) metadataPatches.push(rollPayment.patch);
   if (foe) {
     operations.push(...foe.operations);
@@ -3155,11 +3171,26 @@ export async function executeSpellApplication({
       selectors: [{ casterId }],
     });
   }
+  const castPushes=[];
+  const phase=applicationPlan.phasePlan?.phase;
+  const control=spell.id===TELEKINESIS_SPELL_ID;
+  if (control || (phase==="resolve" && spell.id==="phb2014-punizione-tonante" && ["hit","critical"].includes(intent.attackOutcome))
+    || ["tasha-lenza-elettrizzante","xanathar-infestazione","phb2014-frusta-di-spine"].includes(spell.id)) {
+    const subjects=control ? intent.subjects : targetIds;
+    const tokens=await OBR.scene.items.getItems(uniqueIds([casterId,...subjects]));
+    if (typeof isCurrent==="function" && sceneEpoch!=null && !isCurrent(sceneEpoch))
+      throw new Error("scene-epoch-stale-before-spell-application");
+    castPushes.push(...pushPatches({spellId:spell.id,caster:tokens.find(i=>i.id===casterId),items:tokens,
+      eventId:commandId || instanceId,actionId:control?"contest":undefined,
+      failedIds:subjects.filter(id=>spell.id==="phb2014-frusta-di-spine" ? ["hit","critical"].includes(intent.attackOutcome)
+        : intent.saveOutcomes?.[id]===(control?"passed":"failed")),
+    }));
+  }
   const mutation = await runEffectsMutation([...applicationOperations, ...castHealing.operations], {
     kind: "spell",
     label: applicationPlan.historyLabel,
     targetIds: [casterId, ...targetIds],
-    metadataPatches: [...initialDamageMutation.metadataPatches, ...castTemporaryHp.metadataPatches, ...(elderCast?[elderCast.patch]:[])],
+    metadataPatches: [...castPushes, ...initialDamageMutation.metadataPatches, ...castTemporaryHp.metadataPatches, ...(elderCast?[elderCast.patch]:[])],
     ...(elderCast?{sceneMetadataPreconditions:elderCast.checks}:{}),
     sideEffects,
     history: {

@@ -42,8 +42,8 @@ export function thornPanel(doc,root,vtt=false) {
         }else origins.delete(id);
         if(origins.size===1&&origins.has(plan.casterId))origins.clear();
       });
-      controls.push(createField(doc,{id:code,control,label:name+" · "+(plan.spellId===whip?"Attacco":"TS Costituzione")+" · solo VFX",
-        hint:!i?"Facoltativo. Indica l’esito già risolto al tavolo. Nessun cambio a PF o posizione.":""}));
+      controls.push(createField(doc,{id:code,control,label:name+" · "+(plan.spellId===whip?"Attacco":"TS Costituzione"),
+        hint:!i?"Facoltativo. Indica l’esito già risolto al tavolo. Usa le frecce per il movimento. I PF restano invariati.":""}));
     }
     if(controls.length)root.querySelector(".unified-target-filters")?.after(...controls);
   }

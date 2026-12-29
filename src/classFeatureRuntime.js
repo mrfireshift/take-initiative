@@ -71,6 +71,8 @@ import { GHOST_WALK, ghostPayment, COMPANION, TRINKETS, soulTrinkets, updateTrin
 import { ELEGANT, EYE } from "./rogueOptions.js";
 import { STUDY, studyContest, replaceStudy } from "./rogueInquisitive.js";
 import { ID } from "./constants.js";
+import { appendPush } from "./spellPushCore.js";
+import { WHIP } from "./monkOptions.js";
 import { SPELL_THIEF, theftLimit } from "./spellTheft.js";
 import {
   gridFootprintSize,
@@ -1283,9 +1285,10 @@ export async function placeClassFeatureVisual({ sourceId, featureId, position, a
   if (!score?.place) throw new Error("Questa capacità non ha un punto da scegliere.");
   const cube = score.place === "cube" ? cubePreview(area || {}) : null;
   if (score.place === "cube" && !cube) throw new Error("Scegli il cubo sulla mappa.");
+  const guided=!position && !trackOnly && [PUSH_SWARM,THRUST,MOVING].includes(featureId);
   const point = cube ? cube.destination : { x: Number(position?.x), y: Number(position?.y) };
   if (trackOnly && ![LEAP,MOVING,PUSH_SWARM].includes(featureId)) throw new Error("Serve una destinazione.");
-  if (!trackOnly && ![point.x, point.y].every(Number.isFinite)) throw new Error("Scegli il punto sulla mappa.");
+  if (!guided && !trackOnly && ![point.x, point.y].every(Number.isFinite)) throw new Error("Scegli il punto sulla mappa.");
   const sceneEpoch = currentSceneEpoch();
   const [sourceItem] = await OBR.scene.items.getItems([sourceId]);
   if (!sourceItem) throw classFeatureError("source-not-found");
@@ -1338,6 +1341,10 @@ export async function placeClassFeatureVisual({ sourceId, featureId, position, a
   const [otherItem] = targetIds.length ? await OBR.scene.items.getItems([targetIds[0]]) : [];
   const carried = !trackOnly && score.place === "push" ? otherItem : sourceItem;
   if (!carried) throw new Error(score.placeHint);
+  if (guided) {
+    if (targetIds.length!==1 || !carried.position || carried.attachedTo) throw new Error(score.placeHint);
+    Object.assign(point,carried.position);
+  }
   const ally = score.place === "leap" ? otherItem : null;
   if (ally && !sameFloor(floors(),sourceId,ally.id)) throw new Error("Scegli un passeggero sullo stesso piano.");
   const pathOther=featureId===HIDDEN_PATHS+"-alleato";
@@ -1436,19 +1443,23 @@ export async function placeClassFeatureVisual({ sourceId, featureId, position, a
       moves[0].wildfireOrigin=sourceItem.position;
       moves.push(...burst.moves);
     }
+    const pushes=[];
+    if (guided) appendPush(pushes,{item:carried,event:eventId,spellId:featureId,title:name,
+      distance:score.placeMeters,mode:"free",optional:true});
     const mutation = await runEffectsMutation(operations, { kind: "class-feature", label,
+      metadataPatches:pushes,
       targetIds: [...new Set([...(burst?.ids || []),...(operations.length || path?[sourceId]:[]),...(nemesis?.ids || []),...moves.map(move=>move.targetId)])], sceneEpoch,
-      sideEffects: trackOnly || nemesis?.blocked?[]:moves,
+      sideEffects: guided || trackOnly || nemesis?.blocked?[]:moves,
       ...travel,
       ...(wild ? {sceneMetadataPreconditions:wild.sceneMetadataPreconditions,metadataPatches:[{id:sourceId,fields:wild.fields}]} : {}),
       ...(featureId===DISPERSE ? {metadataPatches:[{id:sourceId,fields:{
         conditions:{mode:"assert",expected:metadataFieldExpectation(sourceItem.metadata[META_KEY],"conditions")},
         initiativeCard:{mode:"assert",expected:metadataFieldExpectation(sourceItem.metadata[META_KEY],"initiativeCard")}}}]} : {}),
       ...(swarmState ? {sceneMetadataPreconditions:["round","current"].map(field=>({key:STATE_KEY,field,value:swarmTurn[field]})),
-        metadataPatches:[{id:sourceId,fields:{pcAttackState:{mode:"set",value:swarmState,
+        metadataPatches:[...pushes,{id:sourceId,fields:{pcAttackState:{mode:"set",value:swarmState,
           expected:metadataFieldExpectation(sourceItem.metadata[META_KEY],"pcAttackState")}}}]} : {}),
       ...(distantTurn ? {sceneMetadataPreconditions:["round","current"].map(field=>({key:STATE_KEY,field,value:distantTurn[field]}))} : {}),
-      ...(charge ? {metadataPatches:[{id:sourceId,fields:{pcAttackState:{mode:"set",
+      ...(charge ? {metadataPatches:[...pushes,{id:sourceId,fields:{pcAttackState:{mode:"set",
         expected:metadataFieldExpectation(sourceItem.metadata[META_KEY],"pcAttackState"),
         value:{...sourceItem.metadata[META_KEY].pcAttackState,version:1,monkTurn:charge}}}}]} : {}),
       history: { kind: "class-feature", label, payload: {} } });
@@ -3876,7 +3887,7 @@ export async function resolveMonkPrivilege(sourceId,featureId,instanceId,expecte
   await refreshConditionLabels([sourceId]);
 }
 
-export async function applyMonkDiscipline({sourceId,featureId,targetId,ki,roll,outcome,prone,meters}={}) {
+export async function applyMonkDiscipline({sourceId,featureId,targetId,ki,roll,outcome,prone,meters,guided=false}={}) {
   const sceneEpoch = currentSceneEpoch();
   const {planMonkDiscipline} = await import("./monkElementCore.js");
   const ids = await OBR.player.getSelection();
@@ -3889,6 +3900,11 @@ export async function applyMonkDiscipline({sourceId,featureId,targetId,ki,roll,o
   if (!target || !isCurrentSceneEpoch(sceneEpoch)) throw new Error("Verifica scena e bersaglio.");
   const eventId = classFeatureStateOperationId("discipline");
   const plan = planMonkDiscipline({feature,source,target,profile,dpi,scale,turnState:turn.state,eventId,ki,roll,outcome,prone,meters});
+  if (guided && meters && outcome==="failed") {
+    delete plan.options.sideEffects;
+    appendPush(plan.options.metadataPatches,{item:target,origin:source.position,event:eventId,spellId:featureId,
+      title:feature.name,distance:meters,mode:featureId===WHIP?"closer":"away",optional:true});
+  }
   plan.operations.unshift({type:"class-feature:adjust-resource",sourceId,operationId:eventId,
     pool:CLASS_FEATURE_RESOURCE_POOL_BY_ID.get(KI_POOL),characterBuild:profile.characterBuild,
     adjustment:{delta:-ki},kiAction:true,requireAvailable:true});
@@ -4197,7 +4213,7 @@ async function triggeringAttack(attackerId,attackInstanceId,targetId) {
   return [{id:attackerId,fields:{pcAttackState:{mode:"assert",expected:metadataFieldExpectation(meta,"pcAttackState")}}}];
 }
 
-export async function resolvePactIntervention({ sourceId, featureId, damage, meters, targetId, linkedId, expectedTurn,attackerId,
+export async function resolvePactIntervention({ sourceId, featureId, damage, meters, guided=false, targetId, linkedId, expectedTurn,attackerId,
   sceneEpoch=currentSceneEpoch(), attackInstanceId }) {
   if(!targetId) {
     const ids = await OBR.player.getSelection();
@@ -4236,13 +4252,14 @@ export async function resolvePactIntervention({ sourceId, featureId, damage, met
   if (featureId === PROTECT && sourceMeta[CLASS_FEATURE_STATE_FIELD]?.resources?.[feature.resourceCosts[0].poolId]?.current === 0) {
     throw new Error("Dono del Protettore già usato. Occorre un riposo lungo.");
   }
-  let distance, move;
+  let distance, move, pushOrigin;
   if (featureId === REBUKE) {
     const wearerId = pact.data.links?.find(l => l.field === "wearer")?.id;
     const [wearer] = wearerId ? await OBR.scene.items.getItems([wearerId]) : [];
     if ((linkedId && linkedId!==wearerId) || wearer?.layer!=="CHARACTER" || wearer.attachedTo || wearerId === targetId || sourceId === targetId) throw new Error("Verifica portatore e attaccante nella scena.");
     const [dpi,scale] = await Promise.all([OBR.scene.grid.getDpi(),OBR.scene.grid.getScale()]);
     if (dpi > 0 && scale?.parsed?.multiplier > 0) distance = reactionDistanceFunction({ dpi,scale })(source,target);
+    pushOrigin=wearer.position;
     if (meters) move = pushAway({ source:wearer,target,meters,dpi,scale });
   }
   const ward=absorbWard(target,featureId===REBUKE ? pact.limit : featureId===INVEST && Number.isSafeInteger(damage) ? damage : 0);
@@ -4275,12 +4292,18 @@ export async function resolvePactIntervention({ sourceId, featureId, damage, met
   }
   if (!isCurrentSceneEpoch(sceneEpoch)) throw new Error("Scena cambiata. Riapri la scheda.");
   if (!operations.length && !move) return;
+  const pushes=[];
+  if (guided && move) {
+    appendPush(pushes,{item:target,origin:pushOrigin,event:eventId,spellId:featureId,title:feature.name,
+      mode:"away",distance:meters,optional:true});
+    move=null;
+  }
   const mutation = await runEffectsMutation(operations, {
     kind:"class-feature", label:feature.name+wardAbsorptionText(ward), targetIds:itemIds, sceneEpoch, commandId:eventId,
     metadataPatches:[{id:sourceId,fields:{
       initiativeCard:{mode:"assert",expected:metadataFieldExpectation(sourceMeta,"initiativeCard")},
       conditions:{mode:"assert",expected:metadataFieldExpectation(sourceMeta,"conditions")}}},
-      ...await triggeringAttack(attackerId,attackInstanceId,linkedId),
+      ...pushes,...await triggeringAttack(attackerId,attackInstanceId,linkedId),
       ...(amount?[{id:targetId,fields:{tempHp:{mode:"assert",expected:metadataFieldExpectation(meta,"tempHp")}}}]:[])],
     ...(turn.turnKey?{sceneMetadataPreconditions:["round","current"].map(field=>({key:STATE_KEY,field,value:turn.state[field]}))}:{}),
     ...(move ? { sideEffects:[{...move,operationId:eventId}] } : {}),
@@ -6561,11 +6584,9 @@ export async function resolveTempestFury(sourceId,targetId,save) {
   if (!spend.applies || spend.alreadyUsed || !creatureCanReact(source)) throw new Error("Serve una reazione disponibile.");
   const meters=save==="passed"?0:Number(save);
   const eventId=classFeatureStateOperationId("tempest-fury");
-  const sideEffects=[];
-  if (meters) {
-    const [dpi,scale]=await Promise.all([OBR.scene.grid.getDpi(),OBR.scene.grid.getScale()]);
-    sideEffects.push({...pushAway({source,target,meters,dpi,scale},6),operationId:eventId});
-  }
+  const pushes=[];
+  if (meters) appendPush(pushes,{item:target,origin:source.position,event:eventId,spellId:TEMPEST_FURY,
+    title:"Furia della Tempesta",mode:"straight",distance:meters,optional:true});
   if (!isCurrentSceneEpoch(sceneEpoch)) throw new Error("Scena cambiata.");
   const operations=[...spend.operations];
   const updates=wildDamage(target,level,"lightning",eventId,operations);
@@ -6574,7 +6595,7 @@ export async function resolveTempestFury(sourceId,targetId,save) {
     (meters?" · spinta di "+String(meters).replace(".",",")+" m":"");
   const result=requireAppliedEffectsMutation(await runEffectsMutation(operations,{
     sceneEpoch,kind:"class-feature",label,sourceId,targetIds:[sourceId,targetId],commandId:eventId,correlationId:eventId,
-    sideEffects,metadataPatches:[{id:sourceId,fields:{
+    metadataPatches:[...pushes,{id:sourceId,fields:{
       initiativeCard:{mode:"assert",expected:metadataFieldExpectation(meta,"initiativeCard")},
       conditions:{mode:"assert",expected:metadataFieldExpectation(meta,"conditions")}}}],
     sceneMetadataPreconditions:["round","current","order"].map(field=>({key:STATE_KEY,field,value:state[field]}))}));

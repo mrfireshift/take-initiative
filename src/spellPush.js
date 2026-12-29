@@ -7,7 +7,7 @@ import { currentSceneEpoch, isCurrentSceneEpoch, subscribeSceneEpoch } from "./s
 import { subscribeSceneItemChanges } from "./sceneItemEvents.js";
 import { suppressMovementHistory, withItemMetaHistory } from "./history.js";
 import { requestStaticSpellZoneReconcile } from "./spellStaticZone.js";
-import { PUSH_CHANNEL, PUSH_FIELD, meters, pushChoices, pushQueue, pushTitle, pushTransition, samePlace } from "./spellPushCore.js";
+import { PUSH_CHANNEL, PUSH_FIELD, meters, pushChoices, pushQueue, pushHint, pushTitle, pushTransition, samePlace } from "./spellPushCore.js";
 
 const key = ID + "/meta";
 const hasPush = item => !!item?.metadata?.[key]?.[PUSH_FIELD]?.length;
@@ -33,7 +33,7 @@ export async function commitPush(row,action,grid,free,sceneEpoch) {
   const remaining=next?.remaining || 0;
   const direction=pushChoices(row,grid,free).find(c=>c.icon===action);
   const detail=move ? direction.glyph+" "+meters(push.remaining-remaining)+(remaining ? " · restano "+meters(remaining) : " · completata")
-    : (action==="stop" ? "Ostacolo" : "Risoluzione manuale")+" · residuo "+meters(push.remaining);
+    : (action==="stop" ? (push.optional ? "Movimento terminato" : "Ostacolo") : "Risoluzione manuale")+" · residuo "+meters(push.remaining);
   const label=pushTitle(push)+" · "+(item.name || "Token")+" · "+detail;
   const valid = () => isCurrentSceneEpoch(sceneEpoch) && !fallPending(id);
   await withItemMetaHistory({
@@ -68,6 +68,13 @@ let mounted=false;
 export async function mountSpellPush() {
   if (mounted || await OBR.player.getRole()!=="GM") return;
   mounted=true;
+  // Owned by the persistent background so the GM can start a movement with the tracker closed.
+  void OBR.contextMenu.create({
+    id:ID+"/forced-movement",group:ID+"/initiative-manage",
+    icons:[{icon:"/forced-movement.svg",label:"Movimento forzato…",
+      filter:{roles:["GM"],every:[{key:"layer",value:"CHARACTER"},{key:"type",value:"IMAGE"}]}}],
+    embed:{url:"/ctx-push.html",height:230},
+  }).catch(error=>console.warn("[spinta] menu",error));
   const channel=PUSH_CHANNEL+"/"+nonce();
   let selected="", free=false, busy=false, opened=false, revision=0, timer, state=null, current=null;
   const send=()=>OBR.broadcast.sendMessage(channel,{type:"state",state},local).catch(()=>{});
@@ -109,13 +116,13 @@ export async function mountSpellPush() {
     const moved=!samePlace(item.position,push.position);
     const ring=itemCompassAvailable();
     const status=pending ? "Risolvi la caduta" : moved ? "Posizione cambiata · verifica al tavolo"
-      : choices.every(b=>b.disabled) ? "Nessun passo intero consentito" : "";
+      : choices.every(b=>b.disabled) ? "Nessun passo intero consentito" : pushHint(push);
     const token=nonce();
     current={queue,row,grid,epoch,token};
     state={token,ring,free,busy:pending,status,spell:pushTitle(push),name:item.name || "Token",
       count:queue.length,ordinal:push.total>1 ? (push.index+1)+" di "+push.total : "",
       remaining:meters(push.remaining),last:push.last,wind:push.spellId==="gust-of-wind",
-      fraction:push.remaining/(push.spellId==="gust-of-wind" ? 4.5 : 3),
+      optional:!!push.optional,fraction:push.remaining/(push.initial || (push.spellId==="gust-of-wind" ? 4.5 : 3)),
       choices:choices.map(({icon,glyph,title,suggested,disabled})=>({icon,glyph,title,suggested,disabled:pending||disabled}))};
     if (ring) offerCompass({item:item.id,
       buttons:state.choices.map(b=>({...b,item:item.id,id:"push-"+b.icon,title:state.remaining+" · "+b.title})),

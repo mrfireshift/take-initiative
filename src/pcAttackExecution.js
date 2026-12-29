@@ -31,6 +31,8 @@ import { ARMS, BOLT, OPEN_HAND, BURST, PALM, HARM, FANGS } from "./monkOptions.j
 import { monkStrikes } from "./monkVisuals.js";
 import { pushingAttack } from "./battleMaster.js";
 import { getPcAttackActivation } from "./pcAttackActivationCatalog.js";
+import { tokenCells } from "./tokenCellsCore.js";
+import { appendPush, pushPatches } from "./spellPushCore.js";
 import { REPELLING, repellingMove, pushAway } from "./warlockCombat.js";
 import { hostClock } from "#platform";
 import { PREPARE_AHEAD_MS } from "./animationClockCore.js";
@@ -579,7 +581,7 @@ export function createPcAttackRuntime({
           if (!scope.isCurrent()) throw new Error("Scena cambiata. Riapri l’attacco.");
           const distance=reactionDistanceFunction({dpi,scale})(scope.item,targetItem);
           if (!Number.isFinite(distance) || distance>9) throw new Error("Colpo Psionico richiede un bersaglio entro 9 m.");
-          if (strike.choice==="push" && strike.saveOutcome==="failed" && !request.activations.some(a=>a.pushMeters)) {
+          if (strike.position && strike.choice==="push" && strike.saveOutcome==="failed" && !request.activations.some(a=>a.pushMeters)) {
             const {x,y}=strike.position||{};
             const cells=spellAreaGridCells({value:3,unit:"m"},scale.parsed);
             if (![x,y].every(Number.isFinite) || !classFeatureTargetWithinRange(
@@ -605,6 +607,37 @@ export function createPcAttackRuntime({
               plan.secondPush={sourceId,targetId,origin:move.position,turn:currentInitiativeTurnKey(scope.turnState)};
             }
           }
+        }
+        // Use the validated activation of this ray, never the mere presence of an invocation on the sheet.
+        const hit=["hit","critical"].includes(request.outcome);
+        const spellId=plan.causality.cantrip?.spellId || plan.causality.spell?.spellId;
+        const patches=plan.options.metadataPatches ??= [];
+        if (hit || request.outcome==="failed") {
+          const whip=spellId==="phb2014-frusta-di-spine";
+          if (whip ? hit : request.outcome==="failed")
+            patches.push(...pushPatches({spellId,caster:scope.item,items:[targetItem],failedIds:[targetId],eventId:attackInstanceId}));
+        }
+        if (hit) {
+          const enqueue=(id,title,distance,mode,optional=true,maxCells)=>appendPush(patches,{
+            item:targetItem,origin:scope.item.position,event:attackInstanceId+":"+id,spellId:id,title,distance,mode,optional,maxCells,
+          });
+          for (const {featureId:id,name,effect,save,choice,inputAmount} of plan.causality.activations || []) {
+            const selected=request.activations?.find(a=>a.id===id);
+            if (!selected || selected.pushMeters || effect?.applied===false) continue;
+            const failed=save?.outcome==="failed";
+            const push=failed && choice?.id==="push";
+            if (id==="talento-martello-vivente") enqueue(id,name,1.5,"free",true,(tokenCells(scope.item)||1)+1);
+            if (id==="chierico-dominio-della-tempesta-colpo-del-tuono-e-del-fulmine" &&
+              plan.causality.targets?.find(row=>row.id===targetId)?.damageComponents?.some(c=>c.type==="lightning" && c.amount>0))
+              enqueue(id,name,3,"away",true,2);
+            if (id===REPELLING && spellId==="eldritch-blast") enqueue(id,name,3,"straight");
+            if (id==="warlock-suppliche-occulte-stretta-di-hadar" && spellId==="eldritch-blast") enqueue(id,name,3,"pull",false);
+            if ((pushingAttack(id) && failed) || (id===OPEN_HAND && push)) enqueue(id,name,4.5,"away",true,2);
+            if (id===STRIKE && push && !selected.position && !plan.secondPush) enqueue(id,name,3,"free");
+            if (id===MOBILE_BLADE) enqueue(id,name,mobileDistances(Number(inputAmount ?? selected.amount)).at(-1),"away");
+          }
+          if (action.onHit?.pushFeet && (!action.onHit.save || plan.causality.onHit?.save?.outcome==="failed"))
+            enqueue(action.id,action.label || "Spinta",action.onHit.pushFeet*.3,"away",false);
         }
         spendSmiteSlots(scope.item,plan,request.castWithoutSlot===true);
         spendSpellCastSlot(scope.item,plan,request.castWithoutSlot===true);
@@ -1009,6 +1042,11 @@ export function createPcAttackRuntime({
           componentAmounts:request.componentAmounts || {},riders:request.riders || [],extras:request.extras || [],modeAmount:request.modeAmount ?? null,
           attackInstanceId,expectedDefenses:request.expectedDefenses || {},turnState:scope.turnState,
           damageReactions:Array.isArray(request.damageReactions)?request.damageReactions:[]});
+        if (action.id.endsWith(":repulsivo") && action.id.startsWith(PC_ATTACK_BREATH_PREFIX)) {
+          const failed=members.filter(m=>m.outcome==="failed");
+          failed.forEach(({item},index)=>appendPush(plan.options.metadataPatches,{item,index,total:failed.length,
+            origin:scope.item.position,event:attackInstanceId,spellId:action.id,title:"Soffio repulsivo",distance:6,mode:"away"}));
+        }
         // Lot R3b-4: the reactors' reaction and resource in the attack's own command, read again now.
         if(Array.isArray(request.damageReactions) && request.damageReactions.length) await spendDamageReactions(request.damageReactions,plan,scope);
         draft={decisionKey,plan,options:{...plan.options,...(bossLinkResisted.length?{bossLinkResisted}:{}),
@@ -1185,8 +1223,12 @@ export function createPcAttackRuntime({
       async(scope,attackInstanceId)=>{
         const [targetItem]=targetId?await api.scene.items.getItems([targetId]):[];
         if(!targetItem) throw new Error("Il bersaglio non è più presente nella scena.");
-        return buildPcManeuverMutation({kind:request.kind,sourceItem:scope.item,targetItem,outcome:request.outcome,effect:request.effect,
+        const plan=buildPcManeuverMutation({kind:request.kind,sourceItem:scope.item,targetItem,outcome:request.outcome,effect:request.effect,
           attackInstanceId,turnState:scope.turnState});
+        if (request.kind==="shove" && request.effect==="push" && request.outcome==="success")
+          appendPush(plan.options.metadataPatches,{item:targetItem,origin:scope.item.position,event:attackInstanceId,
+            spellId:"shove",title:"Spingere",distance:1.5,mode:"away"});
+        return plan;
       });
   }
   // Dash, Disengage, Dodge, Help or Hide of the creature whose turn it is (Azioni tab): one command, as a Grapple, with its

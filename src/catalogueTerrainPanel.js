@@ -26,8 +26,8 @@ export function gustPanel(documentRef, root) {
       selected = current;
       outcome = control.value;
     });
-    const field = createField(documentRef,{ id,control,label:"Folata sulla creatura · solo effetto visivo",
-      hint:"Facoltativo. Indica l’esito risolto al tavolo. La pedina resta nella sua casella." });
+    const field = createField(documentRef,{ id,control,label:"Folata sulla creatura",
+      hint:"Facoltativo. Indica l’esito risolto al tavolo. Con un fallimento usa le frecce per la spinta." });
     root.querySelector(".unified-target-filters")?.after(field);
   }
   function consume(state) {

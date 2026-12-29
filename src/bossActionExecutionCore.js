@@ -1,3 +1,4 @@
+import { appendPush } from "./spellPushCore.js";
 import { inuredToUndeath } from "./wizardOptions.js";
 import { wardedDamage, wardOperations, wardRecords } from "./wizardWardDamage.js";
 import { majestyAttempt } from "./bardPresence.js";
@@ -350,6 +351,16 @@ export function bossGrappleBlocker(action, targetId, grappledIds = []) {
 import { fungalCriticalGuard, FUNGAL_HIT } from "./druidFungalBody.js";
 import { wrathDamage } from "./clericWrath.js";
 import { whisperEnds } from "./bardWhispers.js";
+// Compiled boss profiles predating the compass keep these clauses in manualText.
+function bossMovement(patches,action,source,item,event,{pull,thrown}={}) {
+  const push=String(action.manualText || "").match(/(?:il bersaglio viene spinto fino a|the target is pushed(?: up to)?) (\d+) (?:ft\.|feet) (in linea retta|perpendicolarmente|away)/iu);
+  if (!pull && !thrown && !push) return;
+  const mode=pull ? "closer" : thrown || push[2]==="perpendicolarmente" ? "free"
+    : push[2]==="in linea retta" ? "straight" : "away";
+  appendPush(patches,{item,event,origin:source.position,spellId:action.id,title:action.name,mode,
+    optional:!!push && /fino a|up to/i.test(push[0]),distance:Number(pull || thrown || push[1])*.3});
+}
+
 export function buildBossActionMutation({
   profile, action, sourceItem, targetItem, mode = "", outcome = "",
   componentAmounts = {}, orderRoll = null, actionInstanceId, round, manualConfirmed=false, ignoredDefenses = [], expectedDefenses,
@@ -428,6 +439,8 @@ export function buildBossActionMutation({
     change = calculateQuickHPChange({value:requestedDamage,hp:targetMeta.hp,hpMax:targetMeta.hpMax,tempHp:targetMeta.tempHp,deathSaveDamage:takesDeathSaveDamage(targetMeta)});
   }
   const use=buildBossActionUse({profile,action,sourceItem,actionInstanceId,round});
+  if (hitChoice?.id==="pull" || outcome==="failed")
+    bossMovement(use.metadataPatches,action,sourceItem,targetItem,actionInstanceId,{pull:hitChoice?.id==="pull" && hitChoice.distance});
   recordMarkUses(use.runtimeState,marked?[targetItem.id]:[],round);
   const protectedMax=execution.drain && inuredToUndeath(targetMeta.initiativeCard);
   const manualText = execution.drain && (miss || protectedMax) ? "" : hitChoice?.id === "pull"
@@ -754,6 +767,7 @@ export function buildBossActionGroupMutation({
     const conditions = outcome === "failed" && !immune ? failedConditions.map((entry) => ({condition:entry.condition,
       instanceId:bossGroupConditionInstanceId(actionInstanceId,entry.condition,target.id),
       expiry:conditionExpiry(entry),...(entry.saveReminder?{saveReminder:clone(entry.saveReminder)}:{})})) : [];
+    if (outcome==="failed" && !immune) bossMovement(use.metadataPatches,action,sourceItem,target,actionInstanceId);
     if (failedEffect && outcome === "failed") conditions.push({condition:action.name,effect:true,
       instanceId:bossGroupConditionInstanceId(actionInstanceId,"effect",target.id),expiry:clone(failedEffect.expiry)});
     // A creature already marked keeps its single mark.
@@ -1112,6 +1126,7 @@ export function buildBossThrowMutation({
   Object.assign(use.runtimeState.lastAction, { targetId: targetItem.id, distance: stepped ? Number(distance) : Number(execution.distance.max), landing,
     ...(collision ? { collisionTargetId: collisionItem.id, collisionOutcome } : {}) });
   const label = `${sourceName}: ${action.name} → ${targetItem.name || targetItem.id}${stepped ? ` (${distance} ft, ${landing === "edge" ? "oltre il bordo" : "sulla piattaforma"})` : ""}${collision ? ` · contro ${collisionItem.name || collisionItem.id}` : ""}`;
+  bossMovement(use.metadataPatches,action,sourceItem,targetItem,actionInstanceId,{thrown:causality.throw.distance});
   const manualRemainder = landing === "edge"
     ? `Oltre il bordo: TS DES CD ${execution.edge.save.dc} dal promemoria. Direzione e punto d'arrivo sulla mappa.`
     : "Direzione e punto d'arrivo sulla mappa.";
