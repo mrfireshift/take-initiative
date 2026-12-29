@@ -170,7 +170,9 @@
         overflow: auto;
         padding: 10px;
         border-radius: 10px;
-        background: rgba(var(--obrt-ground-rgb, 10, 14, 24), .9);
+        background: var(--obrt-popover-glass, rgba(var(--obrt-raised-rgb, 42, 47, 64), var(--obrt-popover-glass-alpha, .62)));
+        backdrop-filter: var(--obrt-popover-backdrop, blur(18px) saturate(125%));
+        -webkit-backdrop-filter: var(--obrt-popover-backdrop, blur(18px) saturate(125%));
         scrollbar-width: thin;
       }
       .overlay h2 {
@@ -245,10 +247,11 @@
         margin: 0 auto;
         box-sizing: border-box;
         padding: 6px 14px 7px;
-        border: 1px solid rgba(255, 255, 255, .16);
+        border: 1px solid var(--obrt-popover-border, rgba(255, 255, 255, .16));
         border-radius: 12px;
-        background: rgba(var(--obrt-ground-rgb, 10, 14, 24), .78);
-        backdrop-filter: blur(8px);
+        background: var(--obrt-popover-glass, rgba(var(--obrt-raised-rgb, 42, 47, 64), var(--obrt-popover-glass-alpha, .62)));
+        backdrop-filter: var(--obrt-popover-backdrop, blur(18px) saturate(125%));
+        -webkit-backdrop-filter: var(--obrt-popover-backdrop, blur(18px) saturate(125%));
         box-shadow: 0 6px 18px rgba(0, 0, 0, .35);
         text-align: center;
         pointer-events: none;
@@ -278,10 +281,11 @@
         align-items: center;
         gap: 5px;
         padding: 4px 11px 4px 9px;
-        border: 1px solid rgba(255, 255, 255, .18);
+        border: 1px solid var(--obrt-popover-border, rgba(255, 255, 255, .16));
         border-radius: 999px;
-        background: rgba(var(--obrt-ground-rgb, 10, 14, 24), .74);
-        backdrop-filter: blur(8px);
+        background: var(--obrt-popover-glass, rgba(var(--obrt-raised-rgb, 42, 47, 64), var(--obrt-popover-glass-alpha, .62)));
+        backdrop-filter: var(--obrt-popover-backdrop, blur(18px) saturate(125%));
+        -webkit-backdrop-filter: var(--obrt-popover-backdrop, blur(18px) saturate(125%));
         color: rgba(255, 255, 255, .9);
         font-size: var(--obrt-type-secondary, 11px);
         font-weight: var(--obrt-weight-semibold, 600);

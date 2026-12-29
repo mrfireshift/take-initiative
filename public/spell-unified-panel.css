@@ -1560,8 +1560,9 @@ select:disabled {
   margin: 0;
   padding: 9px 12px 12px;
   border-top: 1px solid var(--obrt-footer-border, rgba(var(--obrt-neutral-rgb, 148, 163, 184), .20));
-  background: rgba(var(--obrt-surface-rgb, 15, 23, 42), .95);
-  backdrop-filter: blur(12px);
+  background: var(--obrt-popover-glass, rgba(var(--obrt-raised-rgb, 42, 47, 64), var(--obrt-popover-glass-alpha, .62)));
+  backdrop-filter: var(--obrt-popover-backdrop, blur(18px) saturate(125%));
+  -webkit-backdrop-filter: var(--obrt-popover-backdrop, blur(18px) saturate(125%));
 }
 
 .unified-review-footer.has-effect-inputs {

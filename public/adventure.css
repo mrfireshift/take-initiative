@@ -39,7 +39,6 @@ button.saved, .saved svg, .entry .row svg {color:var(--note)}
 .row,header,#bar,.tabs,.alternatives {display:flex;align-items:center;gap:6px}
 .row,.tabs {flex-wrap:wrap}
 .notebook {height:100%;display:flex;flex-direction:column;position:relative;isolation:isolate;color-scheme:dark}
-.notebook::before {content:"";position:absolute;inset:0;z-index:-1;background:rgba(var(--obrt-ground-rgb,10,14,24),.83)}
 header {padding:8px 10px 6px 14px;cursor:move;user-select:none;gap:8px}
 .ti-icon-adventure {--ti-icon:url("/adventure.svg");width:20px;height:20px;opacity:.9}
 header #sources {min-height:26px}
@@ -50,7 +49,7 @@ header #sources {min-height:26px}
 .lookup svg {position:absolute;left:8px;color:var(--muted)}
 .lookup input {padding-left:30px}
 #workspace {flex:1;display:flex;position:relative;min-height:0}
-#index {display:flex;flex-direction:column;min-width:0;width:clamp(182px,29%,248px);background:rgba(var(--obrt-surface-rgb,15,23,42),.63);gap:6px;padding:5px 8px 0;border-right:1px solid var(--edge)}
+#index {display:flex;flex-direction:column;min-width:0;width:clamp(182px,29%,248px);background:rgba(var(--obrt-surface-rgb,15,23,42),.28);gap:6px;padding:5px 8px 0;border-right:1px solid var(--edge)}
 #count {padding-left:6px;color:var(--muted)}
 .results {overflow:auto;padding:0 0 12px;overscroll-behavior:contain}
 .results .group {padding:12px 5px 5px;color:var(--bright);overflow-wrap:anywhere}
@@ -75,7 +74,7 @@ header #sources {min-height:26px}
   background:var(--soft);border-radius:8px;max-height:52vh;overflow:auto;tab-size:2;margin:0}
 .crumbs {font-size:var(--obrt-type-secondary);color:var(--muted)}
 .tabs {padding:8px 0;gap:4px;margin-bottom:4px;position:sticky;top:-9px;z-index:2;
-  background:linear-gradient(to bottom,var(--paper) 0%,color-mix(in srgb,var(--paper) 97%,transparent) 92%,transparent)}
+  background:linear-gradient(to bottom,rgba(var(--obrt-raised-rgb,42,47,64),.86) 0%,rgba(var(--obrt-raised-rgb,42,47,64),.72) 86%,transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
 .tabs button {padding:4px 7px;font-size:var(--obrt-type-secondary)}
 .tabs button svg {width:14px;height:14px}
 .suggest,.choice {background:rgba(var(--obrt-accent-rgb,124,92,214),.1);margin-bottom:8px}

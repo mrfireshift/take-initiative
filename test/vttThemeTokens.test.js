@@ -134,3 +134,10 @@ test("the roles' wrong fields are left out", () => {
 test("only the VTT build adds the live theme to every page", () => {
   assert.match(viteConfig, /<script type="module" src="\/src\/platform\/vtt\/themeLive\.js"><\/script>/);
 });
+
+test("glassOpacity drives --obrt-popover-glass-alpha within range and stays unset at default", () => {
+  assert.equal(themeVariables(SHELL)["--obrt-popover-glass-alpha"], undefined);
+  assert.equal(themeVariables({ ...SHELL, glassOpacity: 0.5 })["--obrt-popover-glass-alpha"], "0.5");
+  assert.equal(themeVariables({ ...SHELL, glassOpacity: 0.1 })["--obrt-popover-glass-alpha"], undefined);
+  assert.ok(THEME_VARIABLES.includes("--obrt-popover-glass-alpha"));
+});

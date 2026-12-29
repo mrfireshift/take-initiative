@@ -72,6 +72,8 @@ export function themeVariables(theme) {
     "--obrt-neutral-light-rgb": triplet(mix(paper, text, 0.85)),
     "--obrt-neutral-pale-rgb": triplet(mix(paper, text, 0.93)),
   };
+  const glassOpacity = finiteIn(theme.glassOpacity, 0.35, 0.96);
+  if (glassOpacity !== null) vars["--obrt-popover-glass-alpha"] = String(Math.round(glassOpacity * 100) / 100);
   const family = cssFamily(theme.titleFont);
   vars["--obrt-font-title"] = family ? `${family}, var(--obrt-font-ui)` : "var(--obrt-font-ui)";
   // TE-14 (contract 1.15): the text's family before the interface's own; the titles without a family of their own
@@ -98,6 +100,7 @@ export const THEME_VARIABLES = Object.freeze([
   "--obrt-accent-light-rgb", "--obrt-accent-pale-rgb", "--obrt-accent-text-rgb",
   "--obrt-ground-rgb", "--obrt-surface-rgb", "--obrt-raised-rgb", "--obrt-raised-strong-rgb", "--obrt-raised-max-rgb",
   "--obrt-neutral-rgb", "--obrt-neutral-light-rgb", "--obrt-neutral-pale-rgb",
+  "--obrt-popover-glass-alpha",
   "--obrt-font-title", "--obrt-panel-texture", "--obrt-panel-texture-size", "--obrt-panel-texture-repeat",
   "--obrt-font-ui", "--obrt-title-weight", "--obrt-weight-regular",
   "--obrt-type-display", "--obrt-type-panel-title", "--obrt-type-card-title", "--obrt-type-body", "--obrt-type-secondary",

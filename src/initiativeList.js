@@ -4334,9 +4334,11 @@ function applyTrackerLayout() {
       boxSizing: "border-box",
       border: "1px solid var(--obrt-popover-border, rgba(255,255,255,.16))",
       borderRadius: "16px",
-      backgroundColor: "var(--obrt-popover-glass, rgba(var(--obrt-raised-rgb, 42, 47, 64), .62))",
-      backgroundImage: "var(--obrt-tracker-frost-image, none)",
-      boxShadow: "0 8px 20px rgba(0,0,0,.22), inset 0 1px 0 rgba(255,255,255,.05)",
+      backgroundColor: "var(--obrt-popover-glass, rgba(var(--obrt-raised-rgb, 42, 47, 64), var(--obrt-popover-glass-alpha, .62)))",
+      backgroundImage: "var(--obrt-panel-texture, none)",
+      backdropFilter: "var(--obrt-popover-backdrop, blur(18px) saturate(125%))",
+      WebkitBackdropFilter: "var(--obrt-popover-backdrop, blur(18px) saturate(125%))",
+      boxShadow: "0 16px 42px rgba(0,0,0,.46), inset 0 1px 0 rgba(255,255,255,.07)",
     });
     Object.assign(topRow.style, {
       flex: "0 0 auto",
@@ -4367,8 +4369,8 @@ function applyTrackerLayout() {
       border: "1px solid rgba(var(--obrt-neutral-rgb, 148, 163, 184), .28)",
       borderBottom: "",
       borderRadius: "11px",
-      background: "linear-gradient(180deg, rgba(39,48,61,.92), rgba(22,29,40,.92))",
-      boxShadow: "0 8px 22px rgba(0,0,0,.24), inset 0 1px 0 rgba(255,255,255,.05)",
+      background: "rgba(var(--obrt-surface-rgb, 15, 23, 42), .34)",
+      boxShadow: "inset 0 1px 0 rgba(255,255,255,.05)",
     });
     Object.assign(compactRoundControls.style, {
       width: "100%",
@@ -4406,10 +4408,12 @@ function applyTrackerLayout() {
       gap: "5px",
       padding: "7px",
       boxSizing: "border-box",
-      border: "1px solid rgba(var(--obrt-neutral-rgb, 148, 163, 184), .32)",
+      border: "1px solid var(--obrt-popover-border, rgba(255,255,255,.16))",
       borderRadius: "12px",
-      background: "rgba(var(--obrt-surface-rgb, 13, 18, 27), .98)",
-      boxShadow: "0 12px 30px rgba(0,0,0,.48), inset 0 1px 0 rgba(255,255,255,.07)",
+      background: "var(--obrt-popover-glass, rgba(var(--obrt-raised-rgb, 42, 47, 64), var(--obrt-popover-glass-alpha, .62)))",
+      backdropFilter: "var(--obrt-popover-backdrop, blur(18px) saturate(125%))",
+      WebkitBackdropFilter: "var(--obrt-popover-backdrop, blur(18px) saturate(125%))",
+      boxShadow: "0 16px 42px rgba(0,0,0,.46), inset 0 1px 0 rgba(255,255,255,.07)",
     });
     Object.assign(movementReadout.style, {
       position: "absolute",
@@ -4553,10 +4557,10 @@ function applyTrackerLayout() {
       padding: "6px 5px 7px",
       paddingBottom: "7px",
       boxSizing: "border-box",
-      border: "1px solid rgba(255,255,255,.10)",
+      border: "1px solid rgba(var(--obrt-neutral-rgb, 148, 163, 184), .16)",
       borderRadius: "14px",
-      background: "linear-gradient(180deg, rgba(25,25,27,.88), rgba(13,15,20,.84))",
-      boxShadow: "0 14px 34px rgba(0,0,0,.32), inset 0 1px 0 rgba(255,255,255,.06)",
+      background: "rgba(var(--obrt-surface-rgb, 15, 23, 42), .28)",
+      boxShadow: "inset 0 1px 0 rgba(255,255,255,.06)",
     });
     Object.assign(roundPill.style, {
       position: "relative",
@@ -4607,7 +4611,7 @@ function applyTrackerLayout() {
       boxSizing: "border-box",
       border: "1px solid rgba(var(--obrt-neutral-rgb, 148, 163, 184), .20)",
       borderRadius: "10px",
-      background: "rgba(9,13,21,.44)",
+      background: "rgba(var(--obrt-surface-rgb, 15, 23, 42), .34)",
     });
     // Only the turn buttons: the drag handle is the grab strip above the header; the players have no row.
     classicNavigationRow.style.display = IS_GM ? "grid" : "none";
