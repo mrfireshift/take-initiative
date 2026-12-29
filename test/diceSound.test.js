@@ -61,3 +61,11 @@ test("i suoni si spengono in questo browser e il vassoio li suona agli urti", ()
   const notice = readFileSync(new URL("../src/dice-notice.js", import.meta.url), "utf8");
   assert.match(notice, /soundsOn \? import\("\.\/diceSound\.js"\)/);
 });
+
+test("V0c: la plancia aperta segue la spunta locale del vassoio anche tra due impatti", () => {
+  const board = readFileSync(new URL("../src/dice-board.js", import.meta.url), "utf8");
+  assert.match(board, /runtimeOptionsService\.subscribe\(selectDiceSoundsEnabled,/);
+  assert.match(board, /sound\?\.dispose\(\);\s+sound = null;/);
+  assert.match(board, /sound \|\|= soundModule\.createDiceSound\(/);
+  assert.match(board, /onImpact: \(impact\) => void sound\?\.play\(impact\)/);
+});

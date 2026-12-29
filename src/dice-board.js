@@ -180,7 +180,7 @@ function idleCheck() {
   }, IDLE_CLOSE_MS);
 }
 
-const soundHooks = () => (sound ? { onPrepare: (sounds) => sound.prepare(sounds), onImpact: (impact) => void sound.play(impact) } : {});
+const soundHooks = () => (sound ? { onPrepare: (sounds) => sound?.prepare(sounds), onImpact: (impact) => void sound?.play(impact) } : {});
 
 // A throw: its dice roll at once from where they were let go; the values come from the server meanwhile (or are in
 // the record already, for the others' rolls).
@@ -302,15 +302,20 @@ OBR.onReady(async () => {
   if (!host) return;
   try {
     await startRuntimeOptions().catch(() => {});
-    let soundsOn = true;
-    try { soundsOn = runtimeOptionsService.get(selectDiceSoundsEnabled) !== false; } catch {}
     const [{ createDiceBoard }, soundModule] = await Promise.all([
       import("./diceScene.js"),
-      // The browser may keep this window quiet: nobody clicks in it.
-      soundsOn ? import("./diceSound.js") : null,
+      import("./diceSound.js").catch(() => null),
     ]);
-    sound = soundModule ? soundModule.createDiceSound({ base: import.meta.env.BASE_URL || "/" }) : null;
-    sound?.unlock();
+    // The tray can mute or re-enable impacts while this same board stays open.
+    if (soundModule) runtimeOptionsService.subscribe(selectDiceSoundsEnabled, (enabled) => {
+      if (enabled === false) {
+        sound?.dispose();
+        sound = null;
+        return;
+      }
+      sound ||= soundModule.createDiceSound({ base: import.meta.env.BASE_URL || "/" });
+      sound.unlock();
+    });
     const created = await createDiceBoard({
       canvas,
       base: import.meta.env.BASE_URL || "/",
