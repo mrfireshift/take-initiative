@@ -111,14 +111,23 @@ body[data-notice="focus"] .warning-single .row { flex-wrap: nowrap; gap: 6px; }
 body[data-notice="focus"] .identity { flex: 1; min-width: 0; }
 body[data-notice="focus"] .spell-name { color: rgba(255,255,255,.78); min-width: 0; text-overflow: ellipsis; }
 body[data-notice="focus"] :is(.resolution, .damage) { flex-shrink: 0; }
-body[data-notice="death"] #card { animation: none; }
+body[data-notice="death"] #card {
+  background:
+    radial-gradient(ellipse 80% 52% at 50% 0%, rgba(220,38,38,.36), transparent 68%),
+    radial-gradient(ellipse 90% 45% at 50% 100%, rgba(127,29,29,.28), transparent 72%),
+    var(--notice-wash);
+  border-radius: 14px;
+}
 body[data-notice="death"] #card[data-result="stable"] { border-color: var(--life); }
 body[data-notice="death"] #card[data-result="revived"] { border-color: #facc15; }
-body[data-notice="death"] #card[data-result="dead"] { border-color: #000; }
-body[data-notice="death"] .name { font-size: var(--obrt-type-panel-title); }
-body[data-notice="death"] .header { padding-right: 21px; }
-body[data-notice="death"] .header > div:last-child { min-width: 0; }
-body[data-notice="death"] .tally { border-block: 1px solid rgba(255,255,255,.14); padding-block: 8px; }
+body[data-notice="death"] #card[data-result="dead"] { border-color: rgba(127,29,29,.85); }
+body[data-notice="death"] .name {
+  font-family: "Vollkorn", var(--obrt-font-display, Georgia, serif);
+  font-size: 22px;
+  text-shadow: 0 2px 10px rgba(220,38,38,.42);
+}
+body[data-notice="death"] .eyebrow { letter-spacing: .14em; text-transform: uppercase; }
+body[data-notice="death"] .tally { border-block: 1px solid rgba(248,113,113,.20); padding-block: 10px; }
 body[data-notice="reaction"] .reaction-prompt-why { color: rgba(255,255,255,.84); }
 body[data-notice="reaction"] .reaction-prompt-head { border-color: rgba(255,255,255,.15); }
 body[data-notice="reaction"] .reaction-prompt-mute { color: rgba(255,255,255,.76); }

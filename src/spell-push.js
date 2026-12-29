@@ -59,6 +59,7 @@ OBR.onReady(async()=>{
   root.dataset.popoverId=PUSH_CHANNEL;
   initializePopoverDrag(root);
   for (const id of ["next","override","stop","manual","accept"]) get(id).onclick=()=>act(id);
+  get("close").onclick=()=>act(current?.decision ? "stop" : "manual");
   get("repeat").onclick=()=>act(current?.last);
   const stop=OBR.broadcast.onMessage(channel,event=>{
     if(event?.data?.type==="state") render(event.data.state);

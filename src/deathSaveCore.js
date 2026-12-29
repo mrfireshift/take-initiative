@@ -279,3 +279,51 @@ export function planDeathSaveRoll({ meta = {}, instances = [], outcome = "" } = 
     message,
   };
 }
+
+// Display state for the Death Save popup on GM and Table/Player screens:
+// when the GM hides the outcome, players see veiled marks and no result leakage,
+// except on a natural 20 (revived / back above 0 HP), which always reveals on the table.
+export function deathSaveDisplayState({
+  role = "PLAYER",
+  hideOutcome = false,
+  successes = 0,
+  failures = 0,
+  dead = false,
+  stable = false,
+  revived = false,
+  deferred = false,
+  resolved = false,
+  carryingTrinket = false,
+} = {}) {
+  const isGm = role === "GM";
+  const safeSuccesses = count(successes);
+  const safeFailures = count(failures);
+  const rawResult = dead ? "dead" : stable ? "stable" : revived ? "revived" : deferred ? "deferred" : "";
+  const veiled = !isGm && hideOutcome === true && !revived;
+  const shouldAutoClose = Boolean(resolved || rawResult);
+  if (veiled) {
+    return {
+      veiled: true,
+      shownSuccesses: 0,
+      shownFailures: 0,
+      cardResult: "",
+      statusText: "Esito nascosto dal GM",
+      shouldAutoClose,
+    };
+  }
+  const statusText = dead ? "Tre fallimenti · morto"
+    : stable ? "Tre successi · stabile"
+    : deferred ? "Ira Imperitura · recupera PF prima della fine dell’Ira"
+    : revived ? "20 naturale · torna cosciente a 1 PF"
+    : resolved ? `Successi ${safeSuccesses}/3 · Fallimenti ${safeFailures}/3`
+    : carryingTrinket ? "Pegni dei Defunti · vantaggio"
+    : "";
+  return {
+    veiled: false,
+    shownSuccesses: stable || revived ? LIMIT : safeSuccesses,
+    shownFailures: dead ? LIMIT : safeFailures,
+    cardResult: rawResult,
+    statusText,
+    shouldAutoClose,
+  };
+}

@@ -7,72 +7,207 @@
   <link rel="stylesheet" href="/ui-typography.css" />
   <link rel="stylesheet" href="/ui-icons.css" />
   <style>
-    :root { --blood:#ef4444; --blood-deep:#7f1d1d; --life:#4ade80; --ink:#f8fafc; background:transparent !important; }
+    :root { --blood:#ef4444; --blood-deep:#7f1d1d; --life:#4ade80; --gold:#facc15; --ink:#f8fafc; background:transparent !important; }
     * { box-sizing:border-box; }
+    [hidden] { display:none !important; }
     html,body { margin:0; width:100%; height:100%; overflow:hidden; color:var(--ink); background:transparent !important; font-size:var(--obrt-type-body); }
     .card {
-      position:relative; margin:6px; padding:14px 16px 12px; border-radius:14px; overflow:hidden;
-      border:1px solid rgba(239,68,68,.55);
+      position:relative; margin:6px; padding:16px 18px 14px; border-radius:14px; overflow:hidden;
+      border:1px solid rgba(239,68,68,.58);
       background:
-        radial-gradient(circle at 50% -20%, rgba(239,68,68,.35), transparent 60%),
-        linear-gradient(160deg, rgba(40,8,12,.97), rgba(10,10,16,.97));
-      box-shadow:0 10px 30px rgba(0,0,0,.6), inset 0 0 40px rgba(127,29,29,.35);
-      animation:pulse 2.6s ease-in-out infinite;
+        radial-gradient(ellipse 80% 52% at 50% 0%, rgba(220,38,38,.36), transparent 68%),
+        radial-gradient(ellipse 90% 45% at 50% 100%, rgba(127,29,29,.28), transparent 72%),
+        linear-gradient(175deg, rgba(36,9,14,.97) 0%, rgba(15,10,16,.98) 100%);
+      box-shadow:0 12px 32px rgba(0,0,0,.62), inset 0 0 42px rgba(127,29,29,.38);
+      animation:altar-pulse 2.8s ease-in-out infinite;
     }
-    @keyframes pulse { 50% { box-shadow:0 10px 30px rgba(0,0,0,.6), inset 0 0 55px rgba(185,28,28,.5); } }
-    .close { position:absolute; top:8px; right:8px; width:26px; height:26px; border:0; border-radius:8px; color:#fff; background:transparent; font-size:18px; cursor:pointer; }
-    .close:hover { background:rgba(255,255,255,.08); }
-    .header { display:flex; align-items:center; gap:12px; }
-    .portrait { flex:0 0 54px; width:54px; height:54px; border-radius:50%; overflow:hidden; border:2px solid #0b0b10;
-      box-shadow:0 0 0 2px var(--blood), 0 0 16px rgba(239,68,68,.55); background:#1c0b0e; filter:grayscale(.55) brightness(.85); }
+    .card::after {
+      content:""; position:absolute; inset:5px; border-radius:10px; pointer-events:none;
+      border:1px solid rgba(248,113,113,.22);
+    }
+    @keyframes altar-pulse {
+      50% { box-shadow:0 12px 34px rgba(0,0,0,.64), inset 0 0 60px rgba(185,28,28,.54); }
+    }
+    .close {
+      position:absolute; top:10px; right:10px; z-index:2; width:26px; height:26px; padding:0;
+      display:grid; place-items:center; border:0; border-radius:8px; color:rgba(255,255,255,.78);
+      background:transparent; font-size:18px; cursor:pointer;
+      transition:background var(--obrt-motion-fast, 120ms) ease, color var(--obrt-motion-fast, 120ms) ease;
+    }
+    .close:hover { background:rgba(255,255,255,.10); color:#fff; }
+    .hero { display:flex; flex-direction:column; align-items:center; text-align:center; gap:7px; position:relative; z-index:1; }
+    .eyebrow {
+      color:#fca5a5; font-size:var(--obrt-type-caption); font-weight:var(--obrt-weight-bold);
+      letter-spacing:.14em; text-transform:uppercase;
+    }
+    .portrait {
+      width:62px; height:62px; border-radius:50%; overflow:hidden; flex:none;
+      border:2px solid #0d080c;
+      box-shadow:0 0 0 2px rgba(239,68,68,.92), 0 0 20px rgba(239,68,68,.50);
+      background:#1c0b0e; filter:grayscale(.32) contrast(1.06);
+    }
     .portrait img { width:100%; height:100%; object-fit:cover; display:block; }
-    .eyebrow { color:#fca5a5; font-size:var(--obrt-type-caption); font-weight:var(--obrt-weight-bold); letter-spacing:.09em; text-transform:uppercase; }
-    .name { margin-top:2px; font-size:var(--obrt-type-display); font-weight:var(--obrt-weight-bold); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:250px; }
-    .tally { display:grid; grid-template-columns:1fr auto 1fr; align-items:center; gap:10px; margin:14px 0 10px; }
-    .track { display:flex; flex-direction:column; align-items:center; gap:5px; }
-    .track span { color:rgba(255,255,255,.7); font-size:var(--obrt-type-caption); font-weight:var(--obrt-weight-bold); letter-spacing:.08em; text-transform:uppercase; }
-    .marks { display:flex; gap:6px; }
-    .mark { width:22px; height:22px; border-radius:50%; display:grid; place-items:center; font-size: var(--obrt-type-card-title); line-height:1;
-      border:2px solid rgba(255,255,255,.25); color:transparent; transition:all .3s; }
-    .success.on { border-color:var(--life); background:radial-gradient(circle, #86efac, #16a34a); box-shadow:0 0 10px rgba(74,222,128,.7); }
-    .failure { border-radius:6px; }
-    .failure.on { border-color:var(--blood); background:radial-gradient(circle, #fca5a5, #b91c1c); color:#1a0505; box-shadow:0 0 10px rgba(239,68,68,.8); }
-    .d20 { width:58px; height:58px; display:grid; place-items:center; font-size:20px; font-weight:800; color:#fff;
-      background:linear-gradient(160deg, #b91c1c, #450a0a); clip-path:polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
-      text-shadow:0 1px 2px #000; }
-    .rule { text-align:center; color:rgba(255,255,255,.72); font-size:var(--obrt-type-secondary); line-height:1.35; }
-    .outcomes { display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-top:10px; }
-    .outcomes button { min-height:34px; padding:5px 8px; border-radius:10px; color:#fff; cursor:pointer; font:inherit; font-weight:var(--obrt-weight-bold);
-      border:1px solid rgba(255,255,255,.18); background:rgba(255,255,255,.07); }
-    .outcomes button small { display:block; font-weight:400; font-size:var(--obrt-type-caption); opacity:.75; }
-    .outcomes button[data-outcome="death-success"] { border-color:rgba(74,222,128,.55); background:rgba(22,163,74,.22); }
-    .outcomes button[data-outcome="death-nat20"] { border-color:rgba(250,204,21,.6); background:rgba(202,138,4,.22); }
-    .outcomes button[data-outcome="death-failure"] { border-color:rgba(239,68,68,.55); background:rgba(185,28,28,.25); }
-    .outcomes button[data-outcome="death-nat1"] { border-color:rgba(239,68,68,.8); background:rgba(127,29,29,.45); }
-    .outcomes button:disabled { opacity:.5; cursor:default; }
-    .status { min-height:16px; margin-top:8px; text-align:center; font-size:var(--obrt-type-body); color:#fecaca; }
-    .card[data-result="stable"] { border-color:rgba(74,222,128,.6); animation:none; }
-    .card[data-result="revived"] { border-color:rgba(250,204,21,.7); animation:none; }
-    .card[data-result="dead"] { border-color:#000; animation:none; filter:saturate(.6); }
+    .name {
+      margin:0; font-family:"Vollkorn", var(--obrt-font-display, Georgia, serif);
+      font-size:22px; font-weight:700; line-height:1.1; color:#fff;
+      text-shadow:0 2px 10px rgba(220,38,38,.42);
+      overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:316px;
+    }
+    .tally {
+      position:relative; z-index:1;
+      display:grid; grid-template-columns:1fr auto 1fr; align-items:center; gap:10px;
+      margin:12px 0 10px; padding:10px 0;
+      border-block:1px solid rgba(248,113,113,.20);
+    }
+    .track { display:flex; flex-direction:column; align-items:center; gap:6px; }
+    .track-label {
+      color:rgba(255,255,255,.72); font-size:var(--obrt-type-caption);
+      font-weight:var(--obrt-weight-bold); letter-spacing:.10em; text-transform:uppercase;
+    }
+    .marks { display:flex; gap:7px; }
+    .mark {
+      width:24px; height:24px; border-radius:50%; display:grid; place-items:center;
+      border:1.5px solid rgba(255,255,255,.24); background:rgba(0,0,0,.32); color:transparent;
+      transition:transform var(--obrt-motion-base, 180ms) ease, border-color var(--obrt-motion-base, 180ms) ease,
+        background var(--obrt-motion-base, 180ms) ease, box-shadow var(--obrt-motion-base, 180ms) ease;
+    }
+    .mark svg { width:13px; height:13px; display:block; }
+    .mark.success.on {
+      border-color:var(--life);
+      background:radial-gradient(circle at 35% 30%, #bbf7d0 0%, #22c55e 56%, #14532d 100%);
+      box-shadow:0 0 11px rgba(74,222,128,.72), inset 0 1px 2px rgba(255,255,255,.45);
+    }
+    .mark.failure { border-radius:7px; }
+    .mark.failure.on {
+      border-color:var(--blood);
+      background:radial-gradient(circle at 35% 30%, #fca5a5 0%, #dc2626 58%, #450a0a 100%);
+      color:#1f0507; box-shadow:0 0 11px rgba(239,68,68,.78);
+    }
+    .mark.veiled {
+      border-color:rgba(248,113,113,.38); border-style:dashed;
+      background:radial-gradient(circle, rgba(127,29,29,.42), rgba(20,8,12,.72));
+      color:rgba(252,165,165,.78); font-size:var(--obrt-type-secondary); font-weight:800;
+    }
+    .d20 {
+      position:relative; width:54px; height:54px; display:grid; place-items:center;
+      filter:drop-shadow(0 3px 10px rgba(220,38,38,.45));
+    }
+    .d20 svg { width:54px; height:54px; display:block; }
+    .d20-label {
+      position:absolute; inset:0; display:grid; place-items:center;
+      font-size:var(--obrt-type-card-title); font-weight:800; letter-spacing:.02em; color:#fff;
+      text-shadow:0 1px 3px rgba(0,0,0,.85); pointer-events:none;
+    }
+    .card[data-result="revived"] .d20 { filter:drop-shadow(0 0 14px rgba(250,204,21,.75)); }
+    .card[data-result="revived"] .d20 .d20-poly { fill:url(#d20-gold); stroke:#fef08a; }
+    .card[data-result="revived"] .d20-label { color:#1c1104; text-shadow:0 1px 0 rgba(255,255,255,.45); }
+    .card[data-veiled="true"] .d20 .d20-poly { fill:url(#d20-veiled); stroke:rgba(248,113,113,.45); }
+    .card[data-veiled="true"] .d20-label { color:#fca5a5; }
+    .hide-row {
+      position:relative; z-index:1; display:flex; align-items:center; justify-content:center;
+      margin:0 0 9px;
+    }
+    .hide-toggle {
+      display:inline-flex; align-items:center; gap:7px; padding:3px 9px; border-radius:8px;
+      color:rgba(255,255,255,.82); font-size:var(--obrt-type-secondary); font-weight:600;
+      cursor:pointer; user-select:none;
+      transition:background var(--obrt-motion-fast, 120ms) ease;
+    }
+    .hide-toggle:hover { background:rgba(255,255,255,.06); }
+    .hide-toggle input {
+      appearance:none; -webkit-appearance:none; width:15px; height:15px; margin:0; flex:none;
+      border-radius:4px; border:1.5px solid rgba(248,113,113,.50); background:rgba(12,8,14,.85);
+      display:grid; place-items:center; cursor:pointer;
+      transition:background var(--obrt-motion-fast, 120ms) ease, border-color var(--obrt-motion-fast, 120ms) ease;
+    }
+    .hide-toggle input:checked {
+      border-color:#f87171; background:#b91c1c;
+    }
+    .hide-toggle input:checked::after {
+      content:""; width:8px; height:5px; border-left:2px solid #fff; border-bottom:2px solid #fff;
+      transform:rotate(-45deg) translate(0.5px, -0.5px);
+    }
+    .hide-toggle input:focus-visible { outline:2px solid #fca5a5; outline-offset:2px; }
+    .outcomes { position:relative; z-index:1; display:grid; grid-template-columns:1fr 1fr; gap:6px; }
+    .outcomes button {
+      min-height:34px; padding:6px 10px; border-radius:9px; color:#fff; cursor:pointer;
+      font:inherit; font-weight:var(--obrt-weight-bold);
+      border:1px solid rgba(255,255,255,.18); background:rgba(255,255,255,.07);
+      transition:background var(--obrt-motion-fast, 120ms) ease, border-color var(--obrt-motion-fast, 120ms) ease,
+        transform var(--obrt-motion-fast, 120ms) ease;
+    }
+    .outcomes button:hover:not(:disabled) { filter:brightness(1.16); }
+    .outcomes button:active:not(:disabled) { transform:scale(.98); }
+    .outcomes button[data-outcome="death-success"] { border-color:rgba(74,222,128,.55); background:rgba(22,163,74,.24); }
+    .outcomes button[data-outcome="death-nat20"] { border-color:rgba(250,204,21,.62); background:rgba(202,138,4,.26); }
+    .outcomes button[data-outcome="death-failure"] { border-color:rgba(239,68,68,.55); background:rgba(185,28,28,.26); }
+    .outcomes button[data-outcome="death-nat1"] { border-color:rgba(239,68,68,.82); background:rgba(127,29,29,.48); }
+    .outcomes button:disabled { opacity:.48; cursor:default; }
+    .status {
+      position:relative; z-index:1; min-height:17px; margin-top:8px; text-align:center;
+      font-size:var(--obrt-type-secondary); font-weight:600; color:#fecaca;
+    }
+    .status:empty { margin-top:0; min-height:0; }
+    .card[data-veiled="true"] .status { color:rgba(252,165,165,.82); }
+    .card[data-result="stable"] { border-color:rgba(74,222,128,.70); animation:none; }
+    .card[data-result="stable"]::after { border-color:rgba(74,222,128,.24); }
+    .card[data-result="stable"] .status { color:#bbf7d0; }
+    .card[data-result="revived"] { border-color:rgba(250,204,21,.82); animation:none; }
+    .card[data-result="revived"]::after { border-color:rgba(250,204,21,.34); }
+    .card[data-result="revived"] .portrait { box-shadow:0 0 0 2px #facc15, 0 0 22px rgba(250,204,21,.58); filter:none; }
+    .card[data-result="revived"] .status { color:#fef08a; }
+    .card[data-result="dead"] { border-color:rgba(127,29,29,.85); animation:none; filter:saturate(.52); }
+    @media (prefers-reduced-motion:reduce) {
+      .card, .mark, .close, .outcomes button { animation:none !important; transition:none !important; }
+    }
   </style>
   <link rel="stylesheet" href="/game-notice.css" />
 </head>
 <body data-notice="death">
   <section class="card" id="card" aria-live="polite">
-    <button class="close" id="close" type="button" aria-label="Chiudi" title="Chiudi"><span class="ti-icon ti-icon-close" aria-hidden="true"></span></button>
-    <div class="header">
+    <button class="close" id="close" type="button" aria-label="Chiudi" title="Chiudi" hidden><span class="ti-icon ti-icon-close" aria-hidden="true"></span></button>
+    <div class="hero">
+      <div class="eyebrow">TS contro la morte</div>
       <div class="portrait"><img id="portrait" alt="" /></div>
-      <div>
-        <div class="eyebrow">TS contro la morte · Inizio turno</div>
-        <div class="name" id="name">—</div>
-      </div>
+      <h1 class="name" id="name">—</h1>
     </div>
     <div class="tally">
-      <div class="track"><span>Successi</span><div class="marks" id="successes"></div></div>
-      <div class="d20" aria-hidden="true">d20</div>
-      <div class="track"><span>Fallimenti</span><div class="marks" id="failures"></div></div>
+      <div class="track"><span class="track-label">Successi</span><div class="marks" id="successes"></div></div>
+      <div class="d20" id="d20" aria-hidden="true">
+        <svg viewBox="0 0 64 64">
+          <defs>
+            <linearGradient id="d20-crimson" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#dc2626" />
+              <stop offset="55%" stop-color="#991b1b" />
+              <stop offset="100%" stop-color="#450a0a" />
+            </linearGradient>
+            <linearGradient id="d20-gold" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#fef08a" />
+              <stop offset="55%" stop-color="#eab308" />
+              <stop offset="100%" stop-color="#a16207" />
+            </linearGradient>
+            <linearGradient id="d20-veiled" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#4c111b" />
+              <stop offset="100%" stop-color="#1a090e" />
+            </linearGradient>
+          </defs>
+          <polygon class="d20-poly" points="32,3 58,18 58,46 32,61 6,46 6,18" fill="url(#d20-crimson)" stroke="rgba(252,165,165,.55)" stroke-width="1.6" stroke-linejoin="round" />
+          <polygon points="32,12 49,43 15,43" fill="none" stroke="rgba(255,255,255,.24)" stroke-width="1.1" stroke-linejoin="round" />
+          <line x1="32" y1="3" x2="32" y2="12" stroke="rgba(255,255,255,.22)" stroke-width="1" />
+          <line x1="58" y1="18" x2="32" y2="12" stroke="rgba(255,255,255,.16)" stroke-width="1" />
+          <line x1="6" y1="18" x2="32" y2="12" stroke="rgba(255,255,255,.16)" stroke-width="1" />
+          <line x1="58" y1="46" x2="49" y2="43" stroke="rgba(255,255,255,.20)" stroke-width="1" />
+          <line x1="6" y1="46" x2="15" y2="43" stroke="rgba(255,255,255,.20)" stroke-width="1" />
+          <line x1="32" y1="61" x2="49" y2="43" stroke="rgba(255,255,255,.18)" stroke-width="1" />
+          <line x1="32" y1="61" x2="15" y2="43" stroke="rgba(255,255,255,.18)" stroke-width="1" />
+        </svg>
+        <span class="d20-label" id="d20Label">d20</span>
+      </div>
+      <div class="track"><span class="track-label">Fallimenti</span><div class="marks" id="failures"></div></div>
     </div>
-    <div class="rule" id="rule">10 o più: successo · sotto 10: fallimento · 1: due fallimenti · 20: torna a 1 PF</div>
+    <div class="hide-row" id="hideRow" hidden>
+      <label class="hide-toggle"><input type="checkbox" id="hideOutcome" /><span>Nascondi esito ai giocatori</span></label>
+    </div>
     <div class="outcomes" id="outcomes" hidden></div>
     <div class="status" id="status"></div>
   </section>

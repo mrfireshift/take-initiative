@@ -1837,8 +1837,8 @@ async function openStyleSettings() {
   await openTrackedPopover({
     id: AOE_SETTINGS_POPOVER_ID,
     url: "/aoe-settings.html",
-    width: 312,
-    height: 264,
+    width: 304,
+    height: 244,
     anchorReference: "POSITION",
     anchorPosition: { left: Math.max(12, viewportWidth - 390), top: 88 },
     anchorOrigin: { horizontal: "LEFT", vertical: "TOP" },

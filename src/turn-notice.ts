@@ -1600,7 +1600,19 @@ function renderSaveReminderBatch(batch: any) {
   const detail = document.createElement("div");
   detail.className = "zone-detail";
   detail.dataset.multiple = presentation.rows.length > 1 ? "true" : "false";
-  for (const row of presentation.rows) {
+  const actionableRows = presentation.rows.filter(reminderRowRequiresResponse);
+  const informationalRows = presentation.rows.filter((row: any) => !reminderRowRequiresResponse(row));
+  const hasMixedGroups = actionableRows.length > 0 && informationalRows.length > 0;
+  const orderedRows = hasMixedGroups ? [...actionableRows, ...informationalRows] : presentation.rows;
+  let insertedExpiryHeader = false;
+  for (const row of orderedRows) {
+    if (hasMixedGroups && !insertedExpiryHeader && !reminderRowRequiresResponse(row)) {
+      insertedExpiryHeader = true;
+      const sectionHead = document.createElement("div");
+      sectionHead.className = "zone-detail-section";
+      sectionHead.textContent = "In scadenza";
+      detail.append(sectionHead);
+    }
     const line = document.createElement("div");
     line.className = "zone-detail-row";
     line.dataset.activationId = row.activationId;

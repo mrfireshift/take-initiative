@@ -15,6 +15,7 @@ mock.module("@owlbear-rodeo/sdk", {
 });
 const { receiveDeathSaveNotices, splitDeathSaveNotices, withdrawHistoryReplayDeathSaves } = await import("../src/deathSaveNoticeHost.js");
 const { projectReminderNotice } = await import("../src/options/optionsProjection.js");
+const { deathSaveDisplayState } = await import("../src/deathSaveCore.js");
 
 const deathSave = (id = "aria:death-save:2:0:aria") => ({
   activationId: id, effectName: "TS contro la morte", saveLabel: "Successi ○○○ · Fallimenti ○○○",
@@ -63,4 +64,30 @@ test("the next Undo closes the death save the previous Undo reopened, unless it 
   closed.length = 0;
   await undo([]);
   assert.equal(closed.length, 0, "nothing left to close");
+});
+
+test("hidden death save veils tally and outcome on table/player, stays visible on GM, and reveals on natural 20", () => {
+  const gmHidden = deathSaveDisplayState({ role: "GM", hideOutcome: true, successes: 2, failures: 1, resolved: true });
+  assert.equal(gmHidden.veiled, false);
+  assert.equal(gmHidden.shownSuccesses, 2);
+  assert.equal(gmHidden.shownFailures, 1);
+
+  const playerHidden = deathSaveDisplayState({ role: "PLAYER", hideOutcome: true, successes: 2, failures: 1, resolved: true });
+  assert.equal(playerHidden.veiled, true);
+  assert.equal(playerHidden.shownSuccesses, 0);
+  assert.equal(playerHidden.shownFailures, 0);
+  assert.equal(playerHidden.cardResult, "");
+  assert.equal(playerHidden.statusText, "Esito nascosto dal GM");
+  assert.equal(playerHidden.shouldAutoClose, true);
+
+  const playerDeadHidden = deathSaveDisplayState({ role: "PLAYER", hideOutcome: true, failures: 3, dead: true });
+  assert.equal(playerDeadHidden.veiled, true);
+  assert.equal(playerDeadHidden.cardResult, "", "dead border never leaks while hidden");
+  assert.equal(playerDeadHidden.statusText, "Esito nascosto dal GM");
+
+  const playerNat20 = deathSaveDisplayState({ role: "PLAYER", hideOutcome: true, revived: true });
+  assert.equal(playerNat20.veiled, false, "natural 20 always reveals on the table");
+  assert.equal(playerNat20.cardResult, "revived");
+  assert.equal(playerNat20.shownSuccesses, 3);
+  assert.match(playerNat20.statusText, /20 naturale/);
 });

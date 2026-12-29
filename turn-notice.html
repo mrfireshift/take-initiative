@@ -386,6 +386,20 @@
         border-top: 1px solid rgba(255,255,255,.12);
         padding-top: 3px;
       }
+      .zone-detail-section {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        margin-top: 4px;
+        padding-top: 5px;
+        border-top: 1px solid rgba(255,255,255,.18);
+        color: rgba(255,255,255,.56);
+        font-family: var(--obrt-font-ui, "Helvetica Neue", Helvetica, Arial, sans-serif);
+        font-size: var(--obrt-type-caption, 10px);
+        font-weight: 700;
+        letter-spacing: .08em;
+        text-transform: uppercase;
+      }
       .zone-detail-row {
         display: flex;
         flex-wrap: wrap;
@@ -482,10 +496,20 @@
       }
       .fall-controls .fall-options:not([hidden]) { display: flex; flex-wrap: wrap; gap: 4px; }
       .fall-controls button[hidden] { display: none; }
-      .fall-controls button.fall-roll, .fall-controls button[data-outcome="confirmed"],
+      .fall-controls button.fall-roll,
       .fall-controls button[aria-pressed="true"]:not(.zone-resolution-defense) {
         border-color: var(--accent);
         background: color-mix(in srgb, var(--accent) 23%, rgb(var(--obrt-ground-rgb, 4, 8, 13)));
+      }
+      .fall-controls button[data-outcome="confirmed"] {
+        border-color: rgba(248, 113, 113, .65);
+        background: #b91c1c;
+        color: #fff;
+        font-weight: 700;
+      }
+      .fall-controls button[data-outcome="confirmed"]:hover:not(:disabled) {
+        border-color: #fca5a5;
+        background: #dc2626;
       }
       .fall-controls .fall-roll::before {
         content: "";
@@ -565,9 +589,17 @@
         font-weight: 700;
       }
       .zone-resolution-damage input {
-        width: 42px;
-        padding: 2px 4px;
+        width: 46px;
+        padding: 2px 6px;
         text-align: center;
+        font-variant-numeric: tabular-nums;
+        appearance: textfield;
+        -moz-appearance: textfield;
+      }
+      .zone-resolution-damage input::-webkit-outer-spin-button,
+      .zone-resolution-damage input::-webkit-inner-spin-button {
+        -webkit-appearance: none;
+        margin: 0;
       }
       [data-resolution-status] {
         display: block;

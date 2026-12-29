@@ -15,11 +15,12 @@ body {
    corners, cut square by the iframe. */
 .aoe-style-shell {
   color-scheme: dark;
+  border-radius: 14px;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, .07);
   display: grid;
-  gap: 12px;
+  gap: 10px;
   min-height: 100vh;
-  padding: 14px;
+  padding: 12px 14px 13px;
 }
 
 header,
@@ -28,29 +29,40 @@ header,
   align-items: center;
 }
 
-header { justify-content: space-between; }
+header {
+  justify-content: space-between;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--obrt-line, rgba(var(--obrt-neutral-rgb, 148, 163, 184), .20));
+}
 
 h1 {
   margin: 0;
   font-size: var(--obrt-type-panel-title);
-  line-height: 1;
+  line-height: 1.1;
 }
 
 header p {
-  margin: 4px 0 0;
+  margin: 3px 0 0;
   color: rgb(var(--obrt-neutral-rgb, 148, 163, 184));
   font-size: var(--obrt-type-caption);
   font-weight: 600;
 }
 
 button,
-input { accent-color: #38bdf8; }
+input { accent-color: rgb(var(--obrt-accent-light-rgb)); }
 
 button {
   color: inherit;
   border: 1px solid rgba(255, 255, 255, .14);
   background: rgba(var(--obrt-surface-rgb, 15, 23, 42), .62);
   cursor: pointer;
+  transition: background var(--obrt-motion-fast, 120ms) ease, border-color var(--obrt-motion-fast, 120ms) ease;
+}
+
+button:focus-visible,
+input:focus-visible {
+  outline: 2px solid rgb(var(--obrt-accent-light-rgb));
+  outline-offset: 2px;
 }
 
 .icon-button {
@@ -72,21 +84,32 @@ button {
 }
 
 .setting-row {
-  min-height: 38px;
+  min-height: 34px;
   gap: 10px;
 }
 
 .setting-label {
-  flex: 0 0 66px;
+  flex: 0 0 64px;
   color: rgb(var(--obrt-neutral-light-rgb, 203, 213, 225));
-  font-size: var(--obrt-type-secondary);
+  font-size: var(--obrt-type-caption);
   font-weight: 700;
-  letter-spacing: .04em;
+  letter-spacing: .05em;
   text-transform: uppercase;
 }
 
-.setting-row--range input { min-width: 0; flex: 1; }
-.setting-row--range output { width: 38px; color: rgb(var(--obrt-neutral-pale-rgb, 226, 232, 240)); font-size: var(--obrt-type-body); text-align: right; }
+.setting-row--range input {
+  min-width: 0;
+  flex: 1;
+  cursor: pointer;
+}
+
+.setting-row--range output {
+  width: 40px;
+  color: rgb(var(--obrt-neutral-pale-rgb, 226, 232, 240));
+  font-size: var(--obrt-type-body);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
 
 .setting-row--color .color-copy {
   flex: 1;
@@ -95,10 +118,11 @@ button {
 }
 
 .setting-row--color input {
-  width: 42px;
-  height: 30px;
+  width: 40px;
+  height: 28px;
   padding: 2px;
-  border: 1px solid rgba(255, 255, 255, .18);
-  border-radius: 9px;
-  background: rgba(var(--obrt-surface-rgb, 15, 23, 42), .62);
+  border: 1px solid rgba(var(--obrt-neutral-rgb, 148, 163, 184), .32);
+  border-radius: 8px;
+  background: rgba(var(--obrt-surface-rgb, 15, 23, 42), .72);
+  cursor: pointer;
 }

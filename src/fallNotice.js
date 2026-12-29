@@ -61,7 +61,8 @@ export function mountFallControls({ line, controls, input, row, draft, resize, b
   expand.setAttribute("aria-expanded", "false");
   expand.hidden = true;
   let target, rolling = false, rollButton, revision = 0, rolls = "";
-  apply.hidden = true;
+  apply.hidden = false;
+  apply.disabled = true;
   const current = () => controls.isConnected && !busy();
   function preview() {
     if (!current()) return;
@@ -71,7 +72,7 @@ export function mountFallControls({ line, controls, input, row, draft, resize, b
       notice: row, items: [target], outcome: "confirmed", damageRoll: input.value,
       ignoredDefenses: draft.ignoredDefenses, slowFall: draft.slowFall,
     }) : null;
-    apply.hidden = !plan;
+    apply.hidden = false;
     apply.disabled = plan?.status !== "ready";
     input.disabled = rolling || safe;
     if (rollButton) rollButton.disabled = rolling || safe;
@@ -82,6 +83,7 @@ export function mountFallControls({ line, controls, input, row, draft, resize, b
       info.textContent = (safe ? "Caduta morbida · " : rolls ? rolls + " · " : "") + result;
       apply.textContent = plan.damage.amount ? "Applica " + plan.damage.amount : "Conferma";
     } else {
+      apply.textContent = "Applica";
       info.textContent = rolling ? "Tiro in corso…" : plan?.message || (input.value && !valid
         ? "Inserisci un numero intero positivo o zero." : "Prono se subisce danni.");
     }

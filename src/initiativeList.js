@@ -10130,8 +10130,8 @@ function __openEffectDurationPopover(sourceEntry, pill, event) {
     await OBR.popover.open({
       id: EFFECT_DURATION_POPOVER_ID,
       url: `/effect-duration.html?${query.toString()}`,
-      width: 236,
-      height: 150,
+      width: 256,
+      height: 162,
       anchorReference: "POSITION",
       anchorPosition: placement.anchorPosition,
       anchorOrigin: placement.anchorOrigin,

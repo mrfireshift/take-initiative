@@ -6,11 +6,12 @@
     <title>Azioni rapide</title>
     <link rel="stylesheet" href="/ui-typography.css" />
     <link rel="stylesheet" href="/popover-glass.css" />
+    <link rel="stylesheet" href="/ui-icons.css" />
     <style>
       html,body { margin:0; width:100%; height:auto; min-height:0; overflow:hidden; background:transparent!important; }
       body { box-sizing:border-box; color:#fff; font-family:var(--obrt-font-ui,"Helvetica Neue",Helvetica,Arial,sans-serif); font-size:var(--obrt-type-body); }
       .glass-shell {
-        box-sizing:border-box; width:100%; height:auto; min-height:0!important; overflow:hidden; outline:none;
+        box-sizing:border-box; width:100%; height:auto; min-height:0!important; overflow:hidden; outline:none; border-radius:14px;
         opacity:0; transform:translateY(-4px) scale(.985); transform-origin:top center;
         transition:opacity var(--obrt-motion-fast, 120ms) ease-out,transform var(--obrt-motion-fast, 120ms) cubic-bezier(.2,.8,.2,1);
         will-change:opacity,transform;
@@ -18,10 +19,23 @@
       .glass-shell.is-open { opacity:1; transform:translateY(0) scale(1); }
       .glass-shell.is-closing { opacity:0; transform:translateY(-2px) scale(.99); pointer-events:none; transition-duration:90ms; }
       #menu { box-sizing:border-box; width:100%; max-height:none; padding:5px; overflow-y:auto; scrollbar-width:thin; }
-      .title { padding:6px 8px 8px; margin-bottom:3px; overflow:hidden; border-bottom:1px solid rgba(253,224,71,.22); color:#fef08a; font-weight:750; text-overflow:ellipsis; white-space:nowrap; }
+      .head {
+        display:flex; align-items:center; justify-content:space-between; gap:6px;
+        padding:4px 4px 6px 8px; margin-bottom:4px;
+        border-bottom:1px solid rgba(253,224,71,.22);
+      }
+      .title {
+        flex:1 1 auto; min-width:0; overflow:hidden; color:#fef08a; font-weight:750;
+        text-overflow:ellipsis; white-space:nowrap;
+      }
+      .head .close {
+        flex:none; width:24px; min-height:24px; height:24px; padding:0; display:grid; place-items:center;
+        grid-template-columns:none; border:0; border-radius:6px; background:transparent; color:rgba(255,255,255,.72);
+      }
+      .head .close:hover { background:rgba(255,255,255,.10); color:#fff; }
       button {
         box-sizing:border-box; width:100%; min-height:38px; padding:6px 8px; display:grid;
-        grid-template-columns:22px minmax(0,1fr); align-items:center; gap:7px;
+        grid-template-columns:22px minmax(0,1fr) auto; align-items:center; gap:7px;
         border:0; border-radius:8px; background:transparent; color:#fff; font:inherit; text-align:left; cursor:pointer;
         transition:background-color 90ms ease,transform 90ms ease;
       }
@@ -30,18 +44,32 @@
       button:disabled { cursor:not-allowed; opacity:.45; }
       button:disabled:hover { background:transparent; }
       button:focus-visible { outline:2px solid rgba(253,224,71,.82); outline-offset:-2px; }
-      .icon { width:22px; height:22px; display:grid; place-items:center; border-radius:7px; background:rgba(253,224,71,.13); color:#fde047; font-weight:800; }
+      .icon {
+        width:22px; height:22px; display:grid; place-items:center; border-radius:7px;
+        background:rgba(253,224,71,.13); color:#fde047;
+      }
       .copy { min-width:0; display:grid; gap:2px; }
       .label,.detail { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
       .label { font-size:var(--obrt-type-secondary); font-weight:700; }
-      .detail { color:rgba(255,255,255,.58); font-size: var(--obrt-type-caption); font-weight:500; }
+      .detail { color:rgba(255,255,255,.58); font-size:var(--obrt-type-caption); font-weight:500; }
+      .kind-tag {
+        display:inline-flex; align-items:center; gap:4px; padding:1px 6px; border-radius:999px;
+        border:1px solid rgba(255,255,255,.14); background:rgba(255,255,255,.06);
+        color:rgba(255,255,255,.78); font-size:var(--obrt-type-caption); font-weight:600; white-space:nowrap;
+      }
+      .kind-tag::before { content:""; width:6px; height:6px; border-radius:50%; background:#4ade80; flex:none; }
+      .kind-tag[data-kind="condition"]::before { background:#fbbf24; }
+      .kind-tag[data-kind="feature"]::before { background:#fb923c; border-radius:1px; transform:rotate(45deg); }
+      .kind-tag[data-kind="spell"]::before { background:#c084fc; }
+      .kind-tag[data-kind="attack"]::before { background:#f87171; }
       /* The 🪄 menu: favourites, then one submenu per spell level; violet like its launcher. */
-      .section-title { padding:7px 8px 3px; color:rgba(255,255,255,.52); font-size: var(--obrt-type-caption); font-weight:750; letter-spacing:.06em; text-transform:uppercase; }
+      .section-title { padding:7px 8px 3px; color:rgba(255,255,255,.52); font-size:var(--obrt-type-caption); font-weight:750; letter-spacing:.06em; text-transform:uppercase; }
       button.submenu { min-height:32px; grid-template-columns:minmax(0,1fr) auto auto; }
       .count { color:rgba(255,255,255,.55); font-size:var(--obrt-type-caption); font-variant-numeric:tabular-nums; }
-      .chevron { color:rgba(255,255,255,.62); font-size: var(--obrt-type-card-title); line-height:1; }
+      .chevron { color:rgba(255,255,255,.62); font-size:var(--obrt-type-card-title); line-height:1; }
       button.back { min-height:30px; margin-bottom:3px; grid-template-columns:22px minmax(0,1fr); border-bottom:1px solid rgba(255,255,255,.08); border-radius:8px 8px 0 0; font-weight:750; }
-      body[data-tone="spells"] .title { color:#ddd6fe; border-bottom-color:rgba(167,139,250,.28); }
+      body[data-tone="spells"] .head { border-bottom-color:rgba(167,139,250,.28); }
+      body[data-tone="spells"] .title { color:#ddd6fe; }
       body[data-tone="spells"] button:hover { background:rgba(167,139,250,.14); }
       body[data-tone="spells"] button:focus-visible { outline-color:rgba(167,139,250,.82); }
       body[data-tone="spells"] .icon { background:rgba(167,139,250,.16); color:#c4b5fd; }

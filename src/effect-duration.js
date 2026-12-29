@@ -33,6 +33,15 @@ function syncManual() {
   const manual = $("manual").checked;
   $("amount").disabled = manual;
   $("unit").disabled = manual;
+  $("stepDown").disabled = manual;
+  $("stepUp").disabled = manual;
+}
+
+function stepAmount(delta) {
+  if ($("manual").checked) return;
+  const current = Math.floor(Number($("amount").value)) || 1;
+  const next = Math.max(1, current + delta);
+  $("amount").value = String(next);
 }
 
 async function load() {
@@ -98,6 +107,9 @@ async function apply() {
 }
 
 $("manual").addEventListener("change", syncManual);
+$("stepDown").addEventListener("click", () => stepAmount(-1));
+$("stepUp").addEventListener("click", () => stepAmount(1));
+$("close").addEventListener("click", close);
 $("cancel").addEventListener("click", close);
 $("apply").addEventListener("click", () => { void apply(); });
 document.addEventListener("keydown", (event) => {

@@ -187,7 +187,7 @@ export async function mountSpellPush() {
         const left=Math.max(8,((await OBR.viewport.getWidth())-width)/2);
         if (!opened || !isCurrentSceneEpoch(epoch)) return;
         await openTrackedPopover({id:PUSH_CHANNEL,url:"/spell-push.html?channel="+encodeURIComponent(channel),
-          width,height:ring ? 148 : 268,...fixedWindowSize(),hidePaper:true,disableClickAway:true,marginThreshold:8,
+          width,height:ring ? 132 : 244,...fixedWindowSize(),hidePaper:true,disableClickAway:true,marginThreshold:8,
           anchorReference:"POSITION",anchorPosition:{left,top:58},
           anchorOrigin:{horizontal:"LEFT",vertical:"TOP"},transformOrigin:{horizontal:"LEFT",vertical:"TOP"}});
       } catch(error) {opened=false;throw error;}

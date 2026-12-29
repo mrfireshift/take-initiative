@@ -123,17 +123,34 @@ function render(payload, openSection = null) {
       showMenu(null);
     });
     root.appendChild(back);
-    for (const action of actionsOf(openSection)) root.appendChild(actionButton(action, disabledActionIds));
+    for (const action of actionsOf(openSection)) root.appendChild(actionButton(action, disabledActionIds, true));
     back.focus({ preventScroll: true });
     return;
   }
 
+  const head = document.createElement("div");
+  head.className = "head";
   const title = document.createElement("div");
   title.className = "title";
   title.textContent = payload?.title || "Azioni rapide";
-  root.appendChild(title);
+  const closeButton = document.createElement("button");
+  closeButton.type = "button";
+  closeButton.className = "close";
+  closeButton.title = "Chiudi";
+  closeButton.setAttribute("aria-label", "Chiudi");
+  const closeIcon = document.createElement("span");
+  closeIcon.className = "ti-icon ti-icon-close";
+  closeIcon.setAttribute("aria-hidden", "true");
+  closeButton.append(closeIcon);
+  closeButton.addEventListener("click", (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    sendAfterExit("close");
+  });
+  head.append(title, closeButton);
+  root.appendChild(head);
   if (!sections.length) {
-    for (const action of actions) root.appendChild(actionButton(action, disabledActionIds));
+    for (const action of actions) root.appendChild(actionButton(action, disabledActionIds, false));
     return;
   }
   for (const section of sections) {
@@ -142,7 +159,7 @@ function render(payload, openSection = null) {
       heading.className = "section-title";
       heading.textContent = section.title;
       root.appendChild(heading);
-      for (const action of actionsOf(section)) root.appendChild(actionButton(action, disabledActionIds));
+      for (const action of actionsOf(section)) root.appendChild(actionButton(action, disabledActionIds, true));
       continue;
     }
     const button = document.createElement("button");
@@ -171,7 +188,7 @@ function render(payload, openSection = null) {
 }
 
 // One action of the menu: its icon, name and summary; a click runs it on the card.
-function actionButton(action, disabledActionIds) {
+function actionButton(action, disabledActionIds, inSpellbook = false) {
   const button = document.createElement("button");
   const disabled = disabledActionIds.has(action.id);
   button.type = "button";
@@ -184,13 +201,14 @@ function actionButton(action, disabledActionIds) {
 
   const icon = document.createElement("span");
   icon.className = "icon";
-  icon.textContent = action.kind === "condition"
-    ? "C"
+  const iconName = action.kind === "condition"
+    ? "conditions.svg"
     : action.kind === "feature"
-      ? "◆"
+      ? "class-feature.svg"
       : action.kind === "attack"
-        ? (action.source?.kind === "cantrip" ? "✧" : action.source?.kind === "spell" ? "✶" : "⚔")
-        : "✦";
+        ? (action.source?.kind === "cantrip" || action.source?.kind === "spell" ? "spells.svg" : "attacks.svg")
+        : "spells.svg";
+  setIconContent(icon, iconName);
   const copy = document.createElement("span");
   copy.className = "copy";
   const label = document.createElement("span");
@@ -201,6 +219,19 @@ function actionButton(action, disabledActionIds) {
   detail.textContent = trackerQuickActionSummary(action);
   copy.append(label, detail);
   button.append(icon, copy);
+  if (!inSpellbook) {
+    const tag = document.createElement("span");
+    tag.className = "kind-tag";
+    tag.dataset.kind = action.kind || "spell";
+    tag.textContent = action.kind === "condition"
+      ? "Effetto"
+      : action.kind === "feature"
+        ? "Capacità"
+        : action.kind === "attack"
+          ? "Attacco"
+          : "Incantesimo";
+    button.append(tag);
+  }
   button.addEventListener("click", (event) => {
     event.preventDefault();
     event.stopPropagation();

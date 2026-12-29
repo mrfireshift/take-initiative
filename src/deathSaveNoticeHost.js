@@ -8,7 +8,8 @@ import { historyReminderReplayWithdrawal } from "./historyReminderReplayCore.js"
 // (reminderProjectionBroadcast.js): this host only routes them, one PC at a time, the latest turn first.
 export const DEATH_SAVE_NOTICE_POPOVER_ID = `${ID}/death-save-notice`;
 const POPOVER_WIDTH = 380;
-const POPOVER_HEIGHT = 300;
+const POPOVER_HEIGHT_GM = 406;
+const POPOVER_HEIGHT_TABLE = 284;
 
 const shownActivationIds = new Set();
 let hostQueue = Promise.resolve();
@@ -34,14 +35,17 @@ async function openDeathSavePopover(notice) {
   ]);
   const viewportWidth = Number(reportedWidth) || 1200;
   const viewportHeight = Number(reportedHeight) || 800;
+  const height = notice?.resolution ? POPOVER_HEIGHT_GM : POPOVER_HEIGHT_TABLE;
+  const preferredTop = Math.max(12, Math.round(viewportHeight * 0.09)) + 122 + 12;
+  const top = Math.max(12, Math.min(preferredTop, viewportHeight - height - 12));
   await OBR.popover.open({
     id: DEATH_SAVE_NOTICE_POPOVER_ID,
     url: `/death-save-notice.html?payload=${encodeURIComponent(JSON.stringify({ notice }))}`,
     width: POPOVER_WIDTH,
-    height: POPOVER_HEIGHT,
+    height,
     anchorReference: "POSITION",
     // Below the turn notice that opens with it (9% from the top, 122 px tall: turnNoticeHost.js), not under it (lot L20).
-    anchorPosition: { left: viewportWidth / 2, top: Math.max(12, Math.round(viewportHeight * 0.09)) + 122 + 12 },
+    anchorPosition: { left: viewportWidth / 2, top },
     anchorOrigin: { horizontal: "CENTER", vertical: "TOP" },
     transformOrigin: { horizontal: "CENTER", vertical: "TOP" },
     hidePaper: true,
