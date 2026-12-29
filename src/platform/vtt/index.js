@@ -472,6 +472,26 @@ export function reportGameEvent(event) {
   }
 }
 
+// A7 (1.63). Only this GM's optional desk, never a room message. Recheck the host on delivery.
+export function stageDesk() {
+  try {
+    const host = findHost();
+    if (!host || hostContractError(host) || typeof host.clock !== "function" || typeof host.reportStageCue !== "function") return null;
+    return (cue, anchors) => {
+      try {
+        if (findHost() !== host || typeof host.reportStageCue !== "function") return false;
+        if (cue.kind === "vfx" && anchors) host.reportStageCue(cue, anchors);
+        else host.reportStageCue(cue);
+        return true;
+      } catch {
+        return false;
+      }
+    };
+  } catch {
+    return null;
+  }
+}
+
 // L6-0 of the VTT (docs/PIANO_FASE_5.md, F5-D27 (a), contract 1.34): what a part of Take Initiative draws on the tokens
 // of this window, given whole each time, by source ("hp", "turn", "effects"…): [{ id, attachedTo, type: "LABEL" |
 // "SHAPE" | "TEXT", offset: { x, y } from the token's position, …the fields of the item it builds on Owlbear }], or null

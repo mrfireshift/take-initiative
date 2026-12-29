@@ -261,6 +261,11 @@ export function reportGameEvent() {
   return false;
 }
 
+// AU-D4 / EV-D11: the sound desk belongs to the VTT. No cue buttons, audio or new broadcasts on Owlbear.
+export function stageDesk() {
+  return null;
+}
+
 // SB-4 of the VTT: the same difference, for the preview held under the middle button (SB-D7).
 export function offerItemPeek() {
   return false;

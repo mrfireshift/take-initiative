@@ -6,6 +6,9 @@ import { preySaveNote } from "./rangerSlayerDefense.js";
 import { askGame } from "./gameQuestion.js";
 import { askValue } from "./pluginDialog.js";
 import OBR, { buildImage } from "@owlbear-rodeo/sdk";
+import { stageDesk } from "#platform";
+import { manualStageCue } from "./stageCue.js";
+import { publicToken } from "./visualAudience.js";
 import { ID } from "./constants.js";
 import { GHOST_NOTE, ghostWalking } from "./phantom.js";
 import { PANACHE_NOTE, panacheAgainst } from "./roguePanache.js";
@@ -584,6 +587,16 @@ export function bootBossActions(documentRef=document, overrides={}) {
     if(!presentation?.binding){abilities.appendChild(node("p","Nessun profilo collegato a questo token. Usa «Gestisci profilo» per importarlo e collegarlo.","muted"));return;}
     if(!presentation.profile){abilities.appendChild(node("p","Definizione non presente su questo browser: importa il profilo JSON della stessa revisione da «Gestisci profilo».","muted"));return;}
     abilities.appendChild(selectionLine());
+    if(stageDesk() && publicToken(presentation.item)) {
+      const cue=button("Audio di fase","small");cue.id="boss-phase-cue";
+      cue.title="Segnala il cambio di fase · Attiva «Suggerisci» per Fase del boss in Regia";
+      cue.addEventListener("click",async()=>{
+        if(busy || invalidated || !presentation?.profile) return;
+        const [item]=await OBR.scene.items.getItems([sourceId]).catch(()=>[]);
+        if(!busy && !invalidated && item?.id===sourceId && publicToken(item)) manualStageCue("boss");
+      });
+      abilities.appendChild(cue);
+    }
     const stale=presentation.usageSummary?.futureRounds || [];
     if(stale.length) {
       // Uses after the current round can only come from an earlier combat or a round reset.

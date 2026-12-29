@@ -14,7 +14,7 @@ import {
   markSceneEpochReady,
 } from "../src/sceneEpoch.js";
 import {
-  buildMatchedVisualEvent,
+  buildMatchedVisualEvent, EMBERS_MATCHED_VISUAL_CHANNEL,
 } from "../src/embersMatchedVisualCore.js";
 
 globalThis.indexedDB = createVersionedIndexedDB();
@@ -252,12 +252,47 @@ const {
 const { EMBERS_ZONE_VISUAL_KEY } = await import("../src/embersVisualRehydrationCore.js");
 const { SPELL_STATIC_ZONE_META_KEY } = await import("../src/spellStaticZoneCore.js");
 const { ANIMATION_META_KEY, PREPARE_AHEAD_MS } = await import("../src/animationClockCore.js");
-const { FIREBALL_EXPLOSION_DELAY_MS } = await import("../src/fireballVisualCore.js");
+const { FIREBALL_EXPLOSION_DELAY_MS, FIREBALL_VISUAL_CHANNEL } = await import("../src/fireballVisualCore.js");
 
 function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 const timingOf = (item) => item?.metadata?.[ANIMATION_META_KEY];
+
+test("A7: only a complete public broadcast returns a local impact time, never an audio field on the wire", async t => {
+  const messages = [];
+  t.mock.method(sdkStub.broadcast, "sendMessage", async (channel, event, { destination }) => {
+    if ([FIREBALL_VISUAL_CHANNEL, EMBERS_MATCHED_VISUAL_CHANNEL].includes(channel)) messages.push({ event: clone(event), destination });
+  });
+  t.after(() => {
+    delete sceneItemsState[0].visible;
+    delete sceneItemsState[1].visible;
+  });
+  const matched = () => emitMatchedSpellVisual({ spellId: "hold-person", casterId: "caster-1", targetIds: ["target-1"],
+    impactIds: ["target-1"], facts: { outcomes: { "target-1": "failed" } }, sceneEpoch: currentSceneEpoch() });
+  const preview = { start: { x: 500, y: 500 }, end: { x: 500, y: 500 }, radius: 600, dpi: 150 };
+  let burst;
+  const fireball = () => emitFireballVisual({ preview, casterId: "caster-1", sceneEpoch: currentSceneEpoch(),
+    onExplosion: (_url, at, accent) => { burst = at + accent; } });
+  const cast = await matched();
+  assert.ok(cast.publicImpactAt >= cast.startAt);
+  const armour = await emitMatchedSpellVisual({ spellId: "phb2014-armatura-di-agathys", casterId: "caster-1",
+    targetIds: ["caster-1"], impactIds: [], sceneEpoch: currentSceneEpoch() });
+  assert.equal(armour.publicActorsOnly, true);
+  const area = await fireball();
+  assert.equal(area.publicImpactAt, burst);
+  assert.equal(area.publicActorsOnly, undefined);
+  assert.ok(Number.isFinite(burst));
+  sceneItemsState[1].visible = false;
+  assert.equal((await matched()).publicImpactAt, undefined);
+  sceneItemsState[0].visible = false;
+  assert.equal((await fireball()).publicImpactAt, undefined);
+  assert.deepEqual(messages.map(message => message.destination), ["ALL", "ALL", "ALL", "LOCAL", "LOCAL"]);
+  for (const { event } of messages) {
+    assert.equal("publicImpactAt" in event, false);
+    assert.equal("publicActorsOnly" in event, false);
+  }
+});
 
 test("console: no clip required, one hit per target including the caster, manual HP writes are silent", async () => {
   resetLocal();

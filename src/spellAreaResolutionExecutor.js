@@ -1,4 +1,5 @@
 import { gainPowerSurges } from "./wizardWarMagic.js";
+import { watchCastCue } from "./stageCue.js";
 import { spellMovementOffers } from "./spellMovementOffers.js";
 import { PUSH_FIELD, pushPatches } from "./spellPushCore.js";
 import { wardState, wardAdjustment } from "./wizardWard.js";
@@ -3987,6 +3988,7 @@ export async function executeSpellAreaResolution(
       onExplosion: (url, playAt, accentMs) => { explosion = { url, playAt, accentMs }; } }).catch((error) => {
       warnings.push(normalizedError(error, "fireball-visual"));
     });
+    if (canonicalCommitted) watchCastCue(plan.spell.id, command.commandId || runtime.operationId || plan.spellInstanceId, fireball);
   }
   let healing, healingStart;
   if (!suppressMatchedVisual && !coordinatedMutation?.duplicate) {
@@ -4033,6 +4035,7 @@ export async function executeSpellAreaResolution(
       }).catch((error) => {
         warnings.push(normalizedError(error, "matched-spell-visual"));
       });
+      if (canonicalCommitted) watchCastCue(plan.spell.id, command.commandId || runtime.operationId || plan.spellInstanceId, pending);
       if (healing?.length) healingStart = pending;
       // The resolution popup can be disposed as soon as the command returns.
       // Let the new field reach the clients first. This waits for dispatch

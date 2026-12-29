@@ -1,4 +1,5 @@
 import { wardedSpellHit, wardOperations, wardRecords } from "./wizardWardDamage.js";
+import { watchCastCue } from "./stageCue.js";
 import { wardState, wardAdjustment } from "./wizardWard.js";
 import { emissaryReturn } from "./emissaryDamage.js";
 import { handAction } from "./catalogueHandRuntime.js";
@@ -3396,6 +3397,10 @@ export async function executeSpellApplication({
     }).catch((error) => {
       console.warn("[spell] matched visual:", error?.message || error);
     });
+    if (!mutation.stale && !mutation.postCommitPending && applicationPlan.phasePlan?.phase !== "prepare"
+      && !intent.persistedCastContext?.readied && intent.attackOutcome !== "miss") {
+      watchCastCue(spell.id, commandId || instanceId, healingStart, [casterId, ...(attempt ? targetIds || [] : visualTargetIds)]);
+    }
   }
   if (healing.length) sendClassHealing(emitMatchedClassFeatureVisual, healing, healingStart, directionFor(spell?.id));
   await refreshConditionLabels(changedIds);

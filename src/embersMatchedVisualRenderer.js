@@ -1804,6 +1804,18 @@ async function buildSceneVisualEvent({
   return { event };
 }
 
+// A7: an ALL broadcast alone does not establish group vision. Only certify a direct cast if
+// the caster and named targets cover the entire drawing. Ground shapes and paths require confirmation.
+function actorVisual(event, casterId, targetIds) {
+  const actors = new Set([casterId, ...targetIds]);
+  return visualAnchors(event).every(id => actors.has(id)) && event.layers.every(layer => {
+    if (animationClipArea(layer, event.spellId) || layer.flight || layer.slide || layer.reel ||
+        (layer.struck != null && (!Array.isArray(layer.struck) || layer.struck.some(id => !actors.has(id))))) return false;
+    if (layer.kind === "target") return !layer.anchor && actors.has(layer.targetId);
+    return layer.kind === "circle" && (layer.anchor === "caster" || (layer.anchor === "target" && actors.has(layer.targetId)));
+  });
+}
+
 async function emitVisual({
   stepStartAt,
   facts,
@@ -1909,6 +1921,7 @@ async function emitVisual({
   }
   try {
     // A hidden caster or target: only the GM sees the animation (lot L16).
+    let publicCast = false;
     if (spellId === "spiritual-weapon" && zoneId) targetIds = [...(targetIds || []), zoneId];
     if (spellId.startsWith("ladro-")) {
       await sendRogueVisual(EMBERS_MATCHED_VISUAL_CHANNEL, event, directionFor(spellId)?.localGeometry);
@@ -1926,6 +1939,7 @@ async function emitVisual({
       const full = publicView && publicView.targetIds.length === event.targetIds.length &&
         publicView.layers.length === event.layers.length;
       await OBR.broadcast.sendMessage(EMBERS_MATCHED_VISUAL_CHANNEL, full ? publicView : event, { destination:full ? "ALL" : "LOCAL" });
+      publicCast = full && !reservedVisual(directionFor(spellId), event);
       if (publicView && !full) await OBR.broadcast.sendMessage(EMBERS_MATCHED_VISUAL_CHANNEL, publicView, { destination:"REMOTE" });
     } else if (reservedVisual(directionFor(spellId), event)) {
       await sendReservedVisual(EMBERS_MATCHED_VISUAL_CHANNEL, event);
@@ -1936,6 +1950,7 @@ async function emitVisual({
         event,
         { destination },
       );
+      publicCast = destination === "ALL";
     }
     ownMatchedVisual(event);
     // ALL reaches this client's background renderer. A popover (spell panel, attack console) drawing its own copy
@@ -1951,7 +1966,18 @@ async function emitVisual({
       ? event.layers.filter((l) => l.targetId && !l.persistent && l.effect?.accentMs && (!score?.eachLands || l.kind === "circle"))
         .map((l) => [l.targetId, l.delay + l.effect.accentMs]) : [];
     const last = blows.length && (!score?.eachLands || score.phases.some((phase) => phase.shot)) ? Math.max(...blows.map(([, ms]) => ms)) : null;
+    // A7: one local receipt per fully public cast. No cue on loops, endings, private or split views.
+    let publicImpactAt;
+    if (publicCast && casterId && mode === "start" && !partial && timings && Number.isFinite(castAt)) {
+      const clips = event.layers.filter(layer => !layer.persistent);
+      if (clips.length) publicImpactAt = timings.length
+        ? Math.min(...timings.map(hit => hit.at))
+        : castAt + Math.min(...clips.map(layer => Math.max(0, layer.delay || 0) + (layer.effect?.accentMs || 0)));
+    }
     return { sent: true, eventId: event.eventId, sceneEpoch: originEpoch, ...(castAt !== null ? { startAt: castAt } : {}),
+      ...(Number.isFinite(publicImpactAt) ? { publicImpactAt } : {}),
+      ...(Number.isFinite(publicImpactAt) && !preview && !zoneId && Array.isArray(targetIds)
+        && actorVisual(event, casterId, targetIds) ? { publicActorsOnly: true } : {}),
       ...(last !== null ? { contactMs: last } : {}), ...(score?.eachLands && blows.length ? { contacts: Object.fromEntries(blows) } : {}) };
   } catch (error) {
     const scheduleEvent = hasOneShotLayers(event) ? scheduleIndependent : schedule;

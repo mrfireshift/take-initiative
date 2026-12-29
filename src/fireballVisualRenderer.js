@@ -567,11 +567,15 @@ export async function emitFireballVisual({
     const visualEvent = { ...event, embersExistingItemIds, sceneEpoch: originEpoch };
     // AN-1: the instant of the cast on the host's common clock, for every window (none on Owlbear).
     const castAt = clockNow();
+    let impactAt;
     if (castAt !== null) {
       visualEvent.startAt = castAt + FIREBALL_PREPARE_MS;
       if (onExplosion) {
         const plan = fireballVideoPlan(visualEvent);
-        if (plan) onExplosion(plan.explosion.url, visualEvent.startAt + plan.explosionDelay, FIREBALL_EXPLOSION_ACCENT_MS);
+        if (plan) {
+          onExplosion(plan.explosion.url, visualEvent.startAt + plan.explosionDelay, FIREBALL_EXPLOSION_ACCENT_MS);
+          impactAt = visualEvent.startAt + plan.explosionDelay + FIREBALL_EXPLOSION_ACCENT_MS;
+        }
       }
     }
     // A hidden caster: only the GM sees the ray (lot L16).
@@ -586,7 +590,8 @@ export async function emitFireballVisual({
     // drawing its own copy put a second clip on the GM's screen and left its cleanup to the popover's timers: closed
     // with the popover, the explosion looped on. Only the page with the renderer mounted draws, as the matched visuals.
     if (unsubscribe) scheduleLocalFireballRender(visualEvent);
-    return { sent: true, renderer: "embers-or-local", sceneEpoch: originEpoch };
+    return { sent: true, renderer: "embers-or-local", sceneEpoch: originEpoch,
+      ...(destination === "ALL" && casterId && Number.isFinite(impactAt) ? { publicImpactAt: impactAt } : {}) };
   } catch (error) {
     scheduleLocalFireballRender({ ...event, embersExistingItemIds, sceneEpoch: originEpoch });
     console.warn("[fireball] local visual broadcast:", error?.message || error);

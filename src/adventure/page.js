@@ -1,5 +1,6 @@
 import OBR from "@owlbear-rodeo/sdk";
-import { adventureArchive, platformName } from "#platform";
+import { adventureArchive, platformName, stageDesk } from "#platform";
+import { manualStageCue } from "../stageCue.js";
 import { ADVENTURE_ID } from "./open.js";
 import { decision, openNotebook, search, agendaStop, readyReadings } from "./workspace.js";
 import { topicIndex, followText } from "./topics.js";
@@ -138,6 +139,7 @@ function mount(ws) {
         }
         if (readyReadings(ws,r)) actions.append(tool("voice","Solo da leggere · "+label,()=>navigate(r,"voice"),"quick-read"));
         if (card.plan) actions.append(tool("swords","Incontro · "+label,()=>app.encounter(r)));
+        if (stageDesk()) actions.append(tool("music","Segnale narrativo · "+label+" · Attiva «Suggerisci» per Avventura in Regia",()=>manualStageCue("story"),"story-cue"));
         if (actions.childElementCount) box.insertBefore(actions,box.lastChild);
         const marks=highlights(ws,r);
         if (marks.length) {
