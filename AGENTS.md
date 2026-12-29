@@ -54,6 +54,10 @@ Map HP bars are scene attachment items. Do not update, delete, or recreate attac
 
 Spell ticking and round-change logic may exist in more than one nearby path. Inspect both paths before changing spell or round behavior.
 
+## Dice at the table and online
+
+In the Tavolo profile, rolls are always physical. Ask for the result, without an electronic roll button or automatic roll. Only the Online profile may offer or perform electronic rolls. Check the active room profile, independently of whether the plugin runs in the VTT or Owlbear.
+
 ## HP rules
 
 Canonical HP fields are:

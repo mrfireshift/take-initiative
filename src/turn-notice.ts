@@ -65,7 +65,8 @@ import { subscribeSceneItemChanges } from "./sceneItemEvents.js";
 import { isTurnNoticeForScene } from "./turnNotice.js";
 import { projectReminderNotices } from "./options/optionsProjection.js";
 import { runtimeOptionsService, startRuntimeOptions } from "./options/optionsRuntime.js";
-import { selectReminderProjectionPolicy } from "./options/optionsSelectors.js";
+import { selectOnlineRoomProfile, selectReminderProjectionPolicy } from "./options/optionsSelectors.js";
+import { fallData, mountFallControls } from "./fallNotice.js";
 import { SPELL_AURA_META_KEY } from "./spellAuraCore.js";
 import { CUSTOM_AURA_META_KEY } from "./customAuraCore.js";
 import { perfBootPage } from "./perfProbe.js";
@@ -194,6 +195,7 @@ let reminderProjectionPolicy = {
   directResolution: "assisted",
 };
 let unsubscribeOptions: (() => void) | null = null;
+let unsubscribeFallProfile: (() => void) | null = null;
 let lastNoticeLayoutKey = "";
 let noticeLayoutRevision = 0;
 const resolutionDrafts = new Map<string, {
@@ -818,6 +820,7 @@ function buildResolutionControls(line: HTMLElement, row: any) {
     ? row.resolution?.activation?.resolutionData?.suggestedAmount : undefined;
   if (Number.isInteger(suggestedAmount) && !draft.outcome && draft.damageRoll === "") draft.damageRoll = String(suggestedAmount);
   const manualDamage = row.resolution?.mode === "manual-damage";
+  const fall = fallData(row);
   const turbine = row.resolution?.activation?.resolutionData?.turbine === true;
   const controls = document.createElement("div");
   controls.dataset.resolutionControls = "1";
@@ -983,7 +986,7 @@ function buildResolutionControls(line: HTMLElement, row: any) {
     void OBR.scene.items.getItems([defenseTargetId]).then((items) => {
       defenseTarget = items?.[0] || null;
       reduction = manualDamage ? slowFallReduction(defenseTarget, row.resolution?.effect?.instanceId) : 0;
-      if (reduction) {
+      if (reduction && !fall) {
         const label = document.createElement("label");
         const box = document.createElement("input");
         box.type = "checkbox";
@@ -991,7 +994,7 @@ function buildResolutionControls(line: HTMLElement, row: any) {
         box.addEventListener("change", () => { draft.slowFall = box.checked; renderDefenseChips(); });
         label.append(box, " Caduta Lenta · −" + reduction + " · reazione");
         controls.insertBefore(label, defenseBox);
-      } else draft.slowFall = false;
+      } else if (!reduction) draft.slowFall = false;
       renderDefenseChips();
     }).catch(() => {});
   }
@@ -1147,7 +1150,7 @@ function buildResolutionControls(line: HTMLElement, row: any) {
         ...(windTarget && draft.outcome === "passed" ? { windBearing:readWind(controls,windTarget) } : {}),
         damageRoll: draft.damageRoll,
         ...(draft.empoweredChoice ? {empoweredChoice:draft.empoweredChoice} : {}),
-        ...(draft.slowFall ? { slowFall: true } : {}),
+        ...(draft.slowFall && outcome !== "ignore" ? { slowFall: true } : {}),
         ...(draft.legendReroll ? {legendReroll:true} : {}),
         ...(draft.indomitable ? { indomitable:true } : {}),
         ...(draft.diamondSoul ? { diamondSoul:true } : {}),
@@ -1202,6 +1205,8 @@ function buildResolutionControls(line: HTMLElement, row: any) {
   // Death saving throw: the four results of the d20 the player rolls at the table.
   const outcomeOptions = row.resolution?.mode === DEATH_SAVE_RESOLUTION_MODE
     ? Object.entries(DEATH_SAVE_OUTCOME_LABELS).map(([value, label]) => ({ value, label }))
+    : fall
+    ? [{ value: "confirmed", label: "Applica" }, { value: "ignore", label: "Ignora" }]
     : manualDamage
     ? [{ value: "confirmed", label: "Conferma" }]
     : manualHeal
@@ -1258,6 +1263,11 @@ function buildResolutionControls(line: HTMLElement, row: any) {
     }).catch(() => {});
   }
   controls.append(outcomes);
+  if (fall && damageInput) mountFallControls({
+    line,
+    controls, input: damageInput, row, draft, resize: () => announceNoticeLayout(),
+    busy: () => resolvingActivations.has(activationId),
+  });
   if (turbine) controls.append(turbineStrengthGroup);
   updateTurbineControls();
   line.appendChild(controls);
@@ -1480,6 +1490,8 @@ function renderSaveReminderBatch(batch: any) {
   const presentation = saveReminderNoticeBatchPresentation(batch);
   if (!app || !presentation) return false;
   const primary = presentation.primaryTarget;
+  const onlyFalls = presentation.rows.every(fallData);
+  const singleFall = presentation.rows.length === 1 && fallData(presentation.rows[0]);
   const isMultiTarget = Array.isArray(batch.targets) && batch.targets.length > 1;
   const panel = document.createElement("section");
   panel.className = "zone-notice";
@@ -1517,7 +1529,7 @@ function renderSaveReminderBatch(batch: any) {
   eyebrow.className = "zone-eyebrow";
   const eventText = presentation.eventType || presentation.eyebrow.split(" · ")[0] || "Effetto";
   const timingText = presentation.timing || (presentation.eyebrow.includes(" · ") ? presentation.eyebrow.split(" · ")[1] : "");
-  eyebrow.textContent = eventText;
+  eyebrow.textContent = onlyFalls ? "Danno da caduta" : eventText;
   if (timingText) {
     const timingSpan = document.createElement("span");
     timingSpan.className = "zone-eyebrow-timing";
@@ -1545,10 +1557,22 @@ function renderSaveReminderBatch(batch: any) {
       title.appendChild(badge);
     }
   }
+  if (singleFall) {
+    const height = String(presentation.spellName || "").replace(/^Caduta da /, "");
+    if (height) title.append(" · " + height);
+  }
   copy.appendChild(title);
 
   // Spell e Caster / Source separati come sottotitolo con semantica "da [Caster]"
-  if (presentation.spellName) {
+  if (singleFall) {
+    const change = singleFall.manualFall;
+    if (change) {
+      const subtitle = document.createElement("div");
+      subtitle.className = "zone-subtitle";
+      subtitle.textContent = "Quota manuale · " + change.from + " → " + change.to;
+      copy.appendChild(subtitle);
+    }
+  } else if (presentation.spellName) {
     const subtitle = document.createElement("div");
     subtitle.className = "zone-subtitle";
     const spellSpan = document.createElement("span");
@@ -1619,7 +1643,7 @@ function renderSaveReminderBatch(batch: any) {
 
     const instruction = document.createElement("span");
     instruction.className = "zone-instruction";
-    instruction.textContent = cleanText || (!rowPills.length ? row.detail : "");
+    instruction.textContent = fallData(row) ? "" : cleanText || (!rowPills.length ? row.detail : "");
     if (!instruction.textContent) {
       instruction.hidden = true;
     }
@@ -1852,6 +1876,8 @@ async function syncPendingZoneNotices() {
   const items = await OBR.scene.items.getItems();
   if (!isCurrentSceneEpoch(sceneEpoch)) return;
   const itemsById = new Map(items.map((item) => [item.id, item]));
+  currentZonePanel?.querySelectorAll(".fall-controls").forEach(node =>
+    node.dispatchEvent(new CustomEvent("fall-refresh", { detail: items })));
   const notices = pendingSpellZoneTriggerActivations(items)
     .flatMap((activation) => zoneTriggerNoticesFromActivation(
       activation,
@@ -1997,6 +2023,14 @@ function requestPendingZoneNoticeSync() {
 
 document.addEventListener("keydown", (event) => {
   if (event.key === "Escape") {
+    const controls = (event.target as Element)?.closest?.(".fall-controls") || currentZonePanel?.querySelector(".fall-controls");
+    const ignore = controls?.querySelector<HTMLButtonElement>('button[data-outcome="ignore"]');
+    if (noticeRole === "GM" && ignore) {
+      event.preventDefault();
+      event.stopPropagation();
+      if (!event.repeat && !ignore.disabled) ignore.click();
+      return;
+    }
     hideCurrent();
     clearZoneNotice();
   }
@@ -2047,6 +2081,9 @@ OBR.onReady(async () => {
       .catch(() => "PLAYER"),
   ]);
   noticeRole = role;
+  unsubscribeFallProfile = runtimeOptionsService.subscribe(selectOnlineRoomProfile, () => {
+    currentZonePanel?.querySelectorAll(".fall-controls").forEach(node => node.dispatchEvent(new Event("fall-profile")));
+  }, { emitCurrent: false });
   if (noticeRole === "GM" && currentSaveReminderBatch) {
     renderSaveReminderBatch(currentSaveReminderBatch);
   }
@@ -2129,4 +2166,5 @@ window.addEventListener("beforeunload", () => {
   unsubscribeRuntimeCacheCleanup?.();
   unsubscribeHistoryUndoReminders?.();
   unsubscribeOptions?.();
+  unsubscribeFallProfile?.();
 });

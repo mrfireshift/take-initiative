@@ -21,6 +21,7 @@ import { gridScaleParts } from "./distance3dCore.js";
 import { runEffectsMutation } from "./effectsMutations.js";
 import { tokenHasFlyingSpeed } from "./speedCheck.js";
 import { subscribeSceneItemChanges } from "./sceneItemEvents.js";
+import { currentSceneEpoch, isCurrentSceneEpoch, subscribeSceneEpoch } from "./sceneEpoch.js";
 
 const META_KEY = ID + "/meta";
 const STATE_KEY = ID + "/state";
@@ -120,7 +121,7 @@ async function answerFall(query) {
   const tokenId = Array.isArray(query?.items) ? String(query.items[0] || "") : "";
   const [items, units] = await Promise.all([tokenId ? OBR.scene.items.getItems([tokenId]).catch(() => []) : [], gridUnits()]);
   const item = items[0];
-  const flies = item ? await tokenHasFlyingSpeed(item).catch(() => false) : false;
+  const flies = item ? await tokenHasFlyingSpeed(item, { checkSupport: true }) : false;
   return answerFloorFall(query, { flies, meta: item?.metadata?.[META_KEY] || null, metaKey: META_KEY, ...units });
 }
 
@@ -128,8 +129,9 @@ async function answerFall(query) {
 async function fallen(event) {
   const rid = String(event?.rid || "");
   if (!rid || logged.has(rid)) return;
+  const epoch = currentSceneEpoch();
   const operation = floorFallOperation(event, await gridUnits());
-  if (!operation) return;
+  if (!operation || logged.has(rid) || !isCurrentSceneEpoch(epoch)) return;
   logged.add(rid);
   if (logged.size > 200) logged.delete(logged.values().next().value);
   await runEffectsMutation([operation], { kind: "floor-fall", label: operation.conditionName, targetIds: operation.targetIds });
@@ -138,17 +140,27 @@ async function fallen(event) {
 // ME-7: the tokens with nothing under them at their height, and whether they flew when last seen; one that stops flying
 // is proposed to fall (the host asks again, and the GM decides).
 const flying = new Map();
+const tokensInFlight = new Map();
 async function watchFlights(event) {
+  const epoch = currentSceneEpoch();
   const ids = Array.isArray(event?.changedIds) ? event.changedIds : null;
-  const items = await OBR.scene.items.getItems(ids || undefined).catch(() => []);
-  for (const item of items) {
-    if (item?.layer !== "CHARACTER" && item?.layer !== "MOUNT") continue;
+  const records = new Map((event?.changedRecords || []).map(record => [record.after?.item?.id, record]));
+  const items = await OBR.scene.items.getItems(ids || undefined);
+  if (!isCurrentSceneEpoch(epoch)) return;
+  await Promise.all(items.map(async item => {
+    if (item?.attachedTo || (item?.layer !== "CHARACTER" && item?.layer !== "MOUNT")) return;
     const below = supportBelow(item.id);
-    if (!below || !(below.drop > 0)) { flying.delete(item.id); continue; }
-    const now = await tokenHasFlyingSpeed(item).catch(() => false);
-    if (flightEnded(flying.get(item.id), now)) proposeFall(item.id);
+    if (!below || !(below.drop > 0)) { flying.delete(item.id); tokensInFlight.delete(item.id); return; }
+    const key = {};
+    tokensInFlight.set(item.id, key);
+    const previous = records.get(item.id)?.before?.item;
+    const before = flying.get(item.id) ?? (previous && await tokenHasFlyingSpeed(previous, { checkSupport: true }));
+    const now = await tokenHasFlyingSpeed(item, { checkSupport: true });
+    if (!isCurrentSceneEpoch(epoch) || tokensInFlight.get(item.id) !== key) return;
+    tokensInFlight.delete(item.id);
+    if (flightEnded(before, now)) proposeFall(item.id);
     flying.set(item.id, now);
-  }
+  }));
 }
 
 // ME-8: the flights between floors, from the records of the change (before and after Take Initiative's write).
@@ -182,12 +194,14 @@ export async function mountFloorTransfer() {
     if (event?.reason === "fall") void fallen(event).catch(() => {});
     else void logTransfer(event).catch(() => {});
   });
+  const clearFlightState = subscribeSceneEpoch(() => { flying.clear(); tokensInFlight.clear(); });
   stopFlights = subscribeSceneItemChanges((event) => {
     try { watchFloorFlights(event); } catch { /* the next change asks again */ }
-    void watchFlights(event).catch(() => {});
+    void watchFlights(event).catch(error => console.warn("[caduta] volo", error));
   });
   // The page going away takes its answer with it: the host waits for the next one, then asks the GM.
   globalThis.addEventListener?.("pagehide", () => {
+    clearFlightState();
     provide("transfer", null);
     provide("fall", null);
     if (typeof stopSnapshots === "function") stopSnapshots();

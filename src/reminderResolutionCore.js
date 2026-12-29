@@ -723,6 +723,9 @@ export function buildDeferredEffectResolution({
     ...(sourceId && !explicit.source ? { source: { id: sourceId } } : {}),
     activation: {
       kind: "deferred-effect",
+      ...(instance.effectId === ZONE_FALL_EFFECT_ID ? {
+        resolutionData: { fall: true, manualFall: instance.mechanics?.manualFall || null },
+      } : {}),
       activationId: text(activationId, "", 300),
       turnKey: text(turnKey, "", 300),
     },
@@ -1103,7 +1106,7 @@ export function buildZoneTriggerReminderResolution({
 function reminderResolutionDamageFactor(resolution, outcome, evasion = false) {
   const damage = resolution?.damage;
   if (!damage) return "zero";
-  if (resolution?.mode === "manual-damage") return "full";
+  if (resolution?.mode === "manual-damage") return outcome === "ignore" ? "zero" : "full";
   const normalizedOutcome = String(outcome || "").trim().toLowerCase();
   const factor = normalizedOutcome === REMINDER_OUTCOMES.FAILED
     ? damage.onFailed
@@ -1188,6 +1191,11 @@ function findCondition(item, instanceId) {
     String(instance?.id || "") === wanted
     && instance?.active !== false,
   ) || null;
+}
+
+export function activeFeatherFall(item) {
+  return spellInstances(item).find(spell => spell?.spellId === "feather-fall"
+    && spell.active !== false && spell.castContext?.phase !== "prepare" && spell.instanceId);
 }
 
 function actionTargetId(action, targetId) {
@@ -1832,7 +1840,7 @@ export function buildReminderResolutionPlan({
     : manualHeal
     ? ["apply", "ignore"].includes(normalizedOutcome) || !!removalName
     : manualDamage
-      ? normalizedOutcome === "confirmed"
+      ? normalizedOutcome === "confirmed" || (normalizedOutcome === "ignore" && resolutionData.fall === true)
       : manualCondition
         ? [REMINDER_OUTCOMES.PASSED, REMINDER_OUTCOMES.FAILED].includes(normalizedOutcome)
       : consumeOnly || OUTCOME_KEYS.includes(normalizedOutcome);
@@ -1947,7 +1955,14 @@ export function buildReminderResolutionPlan({
     }
   }
 
-  const normalizedDamageRoll = resolution.damage
+  const fall = manualDamage && activationKind === "deferred-effect"
+    && findCondition(target, effectInstanceId)?.effectId === ZONE_FALL_EFFECT_ID;
+  if (manualDamage && normalizedOutcome === "ignore" && !fall) {
+    return { status: "invalid", message: "Questo danno non può essere ignorato." };
+  }
+  const feather = fall && normalizedOutcome === "confirmed" && activeFeatherFall(target);
+  if (feather && slowFall) return { status: "unsupported", message: "Caduta morbida è già attiva." };
+  const normalizedDamageRoll = feather || (fall && normalizedOutcome === "ignore") ? 0 : resolution.damage
     ? (damageRoll === "" || damageRoll === null || damageRoll === undefined
       ? null
       : Number(damageRoll))
@@ -1956,6 +1971,7 @@ export function buildReminderResolutionPlan({
   if (
     reminderResolutionOutcomeNeedsDamage(resolution, normalizedOutcome, evasion)
     && (normalizedDamageRoll === null
+      || (fall && !Number.isSafeInteger(normalizedDamageRoll))
       || !Number.isFinite(normalizedDamageRoll)
       || normalizedDamageRoll < 0)
   ) {
@@ -2188,6 +2204,9 @@ export function buildReminderResolutionPlan({
     });
   }
 
+  if (feather?.instanceId) {
+    operations.push({ type: "spell:remove-instance", instanceId: feather.instanceId, targetIds: [targetId] });
+  }
   if (hpChange && !manualHeal) {
     if (hpChange.after < hpChange.before || hpChange.afterTempHp < hpChange.beforeTempHp) {
       const damageEndsRemovalIds = resolveDamageEndsConditionRemovals(conditionInstances(target));

@@ -119,6 +119,12 @@ function start() {
   active = true;
   stopListeners = [
     diceService.onRoll(receiveRoll),
+    // A private Online roll outside the tray has no scene of its own.
+    OBR.broadcast.onMessage(ID + "/local-dice-replay", event => {
+      const record = normalizeDiceRollRecord(event?.data);
+      if (!active || !record?.hidden) return;
+      if (!replayOnBoard(record)) showNotice(record);
+    }),
     OBR.broadcast.onMessage(DICE_NOTICE_DONE_CHANNEL, (event) => {
       if (event?.data?.id && event.data.id === showing) void closeNotice().then(showNext);
     }),

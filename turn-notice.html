@@ -469,6 +469,34 @@
       .zone-resolution-outcomes[hidden] {
         display: none !important;
       }
+      .zone-resolution.fall-controls {
+        width: 100%;
+        gap: 6px;
+      }
+      .fall-controls .zone-resolution-outcomes { margin-left: auto; gap: 6px; }
+      .fall-controls .fall-preview, .fall-controls .fall-options {
+        flex-basis: 100%;
+        color: rgba(255,255,255,.82);
+        font: 600 var(--obrt-type-secondary)/1.35 var(--obrt-font-ui);
+        overflow-wrap: anywhere;
+      }
+      .fall-controls .fall-options:not([hidden]) { display: flex; flex-wrap: wrap; gap: 4px; }
+      .fall-controls button[hidden] { display: none; }
+      .fall-controls button.fall-roll, .fall-controls button[data-outcome="confirmed"],
+      .fall-controls button[aria-pressed="true"]:not(.zone-resolution-defense) {
+        border-color: var(--accent);
+        background: color-mix(in srgb, var(--accent) 23%, rgb(var(--obrt-ground-rgb, 4, 8, 13)));
+      }
+      .fall-controls .fall-roll::before {
+        content: "";
+        display: inline-block;
+        vertical-align: middle;
+        margin-right: 4px;
+        width: 14px;
+        height: 14px;
+        background: currentColor;
+        mask: url("/dice-tool.svg") center / contain no-repeat;
+      }
       .zone-resolution button,
       .zone-resolution input {
         pointer-events: auto;

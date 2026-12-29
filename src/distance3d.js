@@ -2,6 +2,7 @@ import OBR from "@owlbear-rodeo/sdk";
 import { ID } from "./constants.js";
 import {
   normalizeElevation,
+  gridScaleParts,
   gridFootprintSize,
   gridGeometryFromBounds,
   gridPlanarDistance,
@@ -73,10 +74,14 @@ export async function writeElevationForItems(itemIds, elevation, climbing, { isC
   const ids = Array.from(new Set((itemIds || []).filter(Boolean)));
   const value = keepElevation ? null : normalizeElevation(elevation);
   if (!ids.length || (keepElevation && typeof climbing !== "boolean")) return value;
+  const descents = new Map();
   if (!isCurrent()) return value;
   await OBR.scene.items.updateItems(ids, (items) => {
     for (const item of items) {
       const tokenMeta = { ...(item.metadata?.[TOKEN_META_KEY] || {}) };
+      if (!keepElevation && item.layer === "CHARACTER" && !item.attachedTo && readElevation(item) > value) {
+        descents.set(item.id, readElevation(item));
+      }
       if (!keepElevation) tokenMeta[ELEVATION_FIELD] = value;
       if (typeof climbing === "boolean") tokenMeta[CLIMBING_FIELD] = climbing;
       item.metadata = {
@@ -86,6 +91,25 @@ export async function writeElevationForItems(itemIds, elevation, climbing, { isC
     }
   });
   if (!isCurrent()) return value;
+  if (descents.size) {
+    try {
+      const { multiplier, unit } = gridScaleParts(await OBR.scene.grid.getScale());
+      const { manualFallOperation } = await import("./floorFallCore.js");
+      const operations = Array.from(descents, ([id, before]) =>
+        manualFallOperation(id, before, value, { perSquare: multiplier || 1.5, unit: unit || "m" })).filter(Boolean);
+      if (operations.length && isCurrent()) {
+        const { runEffectsMutation, requireAppliedEffectsMutation } = await import("./effectsMutations.js");
+        if (!isCurrent()) return value;
+        const result = await runEffectsMutation(operations, {
+          kind: "manual-fall", label: "Caduta · quota manuale", targetIds: operations.flatMap(op => op.targetIds),
+        });
+        requireAppliedEffectsMutation(result);
+      }
+    } catch (error) {
+      console.warn("[caduta] quota salvata", error);
+      if (isCurrent()) await OBR.notification.show("Quota salvata. Verifica i danni da caduta manualmente.", "WARNING").catch(() => {});
+    }
+  }
   return value;
 }
 

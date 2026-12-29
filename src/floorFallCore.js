@@ -23,6 +23,37 @@ export function floorFallDice(drop, perSquare) {
   return zoneFallDice((Number(drop) || 0) / square);
 }
 
+// Only an explicit edit of a creature's height. A floor rebase, a zone landing
+// and Undo also change elevation, but never come through this command.
+export function manualFallOperation(id, before, after, { perSquare = 1.5, unit = "m" } = {}) {
+  const drop = before - after;
+  const operation = zoneFallConditionOperation({
+    targetId: id, heightText: fallHeightText(drop, unit), dice: floorFallDice(drop, perSquare),
+  });
+  if (operation) {
+    const format = value => String(value).replace(".", ",") + " " + unit;
+    operation.options.mechanics = { manualFall: { from: format(before), to: format(after) } };
+  }
+  return operation;
+}
+
+// Keep possession of a flying speed separate from the ability to stay aloft.
+// In particular a zero-speed debuff is not itself magical support.
+export function staysAloft(resolved, card, instances) {
+  const active = instances.filter(entry => entry?.active !== false);
+  if (active.some(entry => entry.mechanics?.landing)) return true;
+  const fly = resolved?.movementModes?.find(mode => mode.id === "fly");
+  if (!fly || !(fly.baseSpeedMeters > 0)) return false;
+  if (card?.monster?.hover === true || card?.hover === true) return true;
+  if (active.some(entry => {
+    const movement = entry.mechanics?.movement;
+    const grant = movement?.modes?.fly;
+    return (entry.type === "spell" || movement?.magical || entry.effectId === "flying-speed-18")
+      && (grant?.grantMeters > 0 || grant?.copyFrom || grant?.copy || grant?.atLeastWalkingSpeed || grant?.twiceWalkingSpeed);
+  })) return true;
+  return !resolved.prone && !fly.blocked && fly.speedMeters > 0;
+}
+
 // The answer to the host's question ({ rid, items, from, to, height, drop, cause }): context { flies, meta, metaKey,
 // perSquare, unit } of the token. A question that is not one: the host decides alone (a fall, without a label).
 export function answerFloorFall(query, { flies = false, meta = null, metaKey = "", perSquare = 1.5, unit = "m" } = {}) {
