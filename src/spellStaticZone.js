@@ -73,6 +73,7 @@ import { subscribeSceneItemChanges } from "./sceneItemEvents.js";
 import { currentSceneEpoch, isCurrentSceneEpoch } from "./sceneEpoch.js";
 import { waveQueue } from "./cataloguePartialEvents.js";
 import { currentInitiativeTurnKey } from "./turnBoundaryCore.js";
+import { tsunamiMovement } from "./forcedMovementFeatures.js";
 import { itemHasEffectiveMovementMode } from "./movementProfileItemCore.js";
 import {
   createSceneMetadataKeyWatcher,
@@ -1894,6 +1895,7 @@ async function reconcileStaticSpellZones(
   const newTriggerNotices = [];
   const rearmedTriggerNotices = [];
   const prismaticWallTraversalRequests = [];
+  const tsunamiPushes=[];
   const turbineElevationAdjustments = new Map();
   const canonicalPendingActivationIds = new Set();
   const initiativeState = sceneMetadata?.[STATE_KEY] || {};
@@ -2130,6 +2132,8 @@ async function reconcileStaticSpellZones(
       suppressGeometricActivationTargetIds,
       itemsById: byId,
     });
+    tsunamiMovement(tsunamiPushes,{area,zone:zoneMetadata,byId,ids:desiredTargetIds,previous:previousRuntime,
+      runtime:triggerPlan.runtime,order:initiativeState.order,actor:activeInitiativeActorId,turn:currentTurnKey});
     if (triggerPlan.changed) {
       triggerRuntimeUpdates.set(item.id, {
         baseRuntime: triggerPlan.baseRuntime,
@@ -2259,6 +2263,15 @@ async function reconcileStaticSpellZones(
     );
   }
   if (!isCurrentSceneEpoch(sceneEpoch)) return;
+  if (tsunamiPushes.length) {
+    const {requireAppliedEffectsMutation,runEffectsMutation}=await import("./effectsMutations.js");
+    if (!isCurrentSceneEpoch(sceneEpoch)) return;
+    const label="Tsunami · trasporto a inizio turno";
+    requireAppliedEffectsMutation(await runEffectsMutation([],{
+      kind:"spell-push",label,sceneEpoch,metadataPatches:tsunamiPushes,targetIds:tsunamiPushes.map(p=>p.id),
+      commandId:"tsunami:"+currentTurnKey+":"+zoneRoots.map(z=>z.id).join(","),history:{kind:"spell-push",label},
+    }));
+  }
   // Only fresh source-turn activations after the runtime write. Informational
   // notices do not pass through the normal saving-throw reminder executor.
   const waves = newFloodTurns(newTriggerActivations,sceneEpoch);

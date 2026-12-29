@@ -22,6 +22,7 @@ import { recordedGust } from "./catalogueTerrainFacts.js";
 import { recordedCantrip } from "./catalogueCantripBranches.js";
 import { getEnabledClassFeatures } from "./classFeatureCatalog.js";
 import { REPELLING } from "./warlockCombat.js";
+import { spellMovementOffers } from "./spellMovementOffers.js";
 import { appendPush, pushPatches } from "./spellPushCore.js";
 import { recordedThorn } from "./catalogueThornFacts.js";
 import { recordedAttacks } from "./catalogueRecordedAttacks.js";
@@ -109,6 +110,13 @@ export async function executeSpellCastRecord({
       origin:source.position,event:event+":"+index,spellId:REPELLING,mode:"straight",distance:3,
       title:"Deflagrazione respingente",optional:true,index,total:attack.shots.length});
   }
+  await spellMovementOffers(pushes,{source,targets:targets.map(id=>items.find(t=>t.id===id)),
+    event:commandId || createSpellInstanceId(),outcome:id=>{
+      const shots=attack?.shots?.filter(s=>s.targetId===id);
+      if (shots?.length) return shots.some(s=>["hit","critical"].includes(s.outcome)) ? "hit" : "miss";
+      return saveOutcomes?.[id] || (gust || recorded || cantrip)?.outcomes?.[id] || attackOutcome;
+    }});
+  if (stale()) throw new Error("scene-epoch-stale-before-spell-record");
   if (operations.length || elderCast || pushes.length) {
     const mutation = await runEffectsMutation(operations, {
       metadataPatches:[...pushes,...(elderCast?[elderCast.patch]:[])],

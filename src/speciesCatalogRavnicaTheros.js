@@ -64,7 +64,7 @@ export const SPECIES_CATALOG_RAVNICA = [
     traits: [
       passive("corna", "Corna", "Arma naturale: 1d6 + Forza danni perforanti. Configurala tra gli Attacchi."),
       passive("carica-incornante", "Carica incornante", "Subito dopo aver Scattato e esserti mosso di almeno 6 m, puoi fare un attacco in mischia con le corna come azione bonus."),
-      passive("corna-martellanti", "Corna martellanti", "Subito dopo aver colpito una creatura con un attacco in mischia durante l'azione di Attacco, puoi usare un'azione bonus per spingerla di 1,5 m con le corna: TS su Forza (CD 8 + competenza + Forza) per resistere. Non funziona su creature di più di una taglia più grandi di te."),
+      passive("corna-martellanti", "Corna martellanti", "Subito dopo aver colpito una creatura con un attacco in mischia durante l'azione di Attacco, puoi usare un'azione bonus per spingerla fino a 3 m con le corna se è entro 1,5 m: TS su Forza (CD 8 + competenza + Forza) per resistere. Non funziona su creature di più di una taglia più grandi di te."),
     ],
   },
   {
@@ -118,7 +118,7 @@ export const SPECIES_CATALOG_MULTIVERSO_RAVNICA_THEROS = [
     traits: [
       passive("corna", "Corna", "Arma naturale: 1d6 + Forza danni perforanti. Configurala tra gli Attacchi."),
       passive("carica-incornante", "Carica incornante", "Subito dopo aver Scattato e esserti mosso di almeno 6 m, puoi fare un attacco in mischia con le corna come azione bonus."),
-      passive("corna-martellanti", "Corna martellanti", "Subito dopo aver colpito una creatura con un attacco in mischia durante l'azione di Attacco, puoi usare un'azione bonus per spingerla fino a 3 m: TS su Forza (CD 8 + competenza + Forza) per resistere. Non funziona su creature di più di una taglia più grandi di te."),
+      passive("corna-martellanti", "Corna martellanti", "Subito dopo aver colpito una creatura con un attacco in mischia durante l'azione di Attacco, puoi usare un'azione bonus per spingerla fino a 3 m se è entro 1,5 m: TS su Forza (CD 8 + competenza + Forza) per resistere. Non funziona su creature di più di una taglia più grandi di te."),
       passive("memoria-del-labirinto", "Memoria del labirinto", "Sai sempre dov'è il nord; vantaggio alle prove di Saggezza (Sopravvivenza) per orientarti o seguire tracce."),
     ],
   },

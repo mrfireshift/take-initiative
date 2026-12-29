@@ -27,15 +27,15 @@ test("its DC is the half feat's ability: the one chosen, else the highest of Int
     { ability: "str", dcAbility: "cha", dc: 13, label: "TS su Forza CD 13 (Carisma)" });
   assert.equal(featPartSave(shove(), card([{ id: "telecinesi" }])).dc, 14, "Intelligence +3");
   assert.equal(featPluginLine(shove(), card([{ id: "telecinesi" }])),
-    "TS su Forza CD 14 (Intelligenza): chi lo fallisce si sposta di 1,5 m; il token si sposta a mano.");
+    "TS su Forza CD 14 (Intelligenza): chi lo fallisce si sposta di 1,5 m. Usa le frecce dalla console.");
   assert.equal(featPluginLine(shove(), { feats: [{ id: "telecinesi" }] }),
-    "TS su Forza: per la CD servono il livello e i modificatori nella scheda; il token si sposta a mano.");
+    "TS su Forza: per la CD servono il livello e i modificatori nella scheda. Usa le frecce dalla console.");
   // A part without a save keeps no line of its own: Slasher's critical shows its text.
   const critical = CLASS_FEATURE_BY_ID.get("talento-bisturi-da-battaglia-critico");
   assert.deepEqual([featPartSave(critical, card([])), featPluginLine(critical, card([]))], [null, ""]);
 });
 
-test("the attack console lists it among the other features, a bonus action to read", () => {
+test("the attack console lists it among the other features, a playable bonus action", () => {
   const entry = pcAttackFeatureEntries(card([{ id: "telecinesi" }])).find((candidate) => candidate.featureId === "talento-telecinesi-spinta");
-  assert.deepEqual([entry.mode, entry.group, entry.activation], ["reference", "other", "azione bonus"]);
+  assert.deepEqual([entry.mode, entry.group, entry.activation], ["activate", "usable", "azione bonus"]);
 });

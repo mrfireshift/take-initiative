@@ -584,7 +584,7 @@ const DEFINITIONS = [
   feat("tce", 81, "Stile Penetrante", "Piercer", { abilities: ["str", "dex"],
     plugin: "Nella console attacchi: al critico con danni perforanti, un dado di danno in più; sui colpi perforanti il promemoria di ritirare un dado, una volta per turno." }),
   feat("tce", 81, "Telecinesi", "Telekinetic", { abilities: ["int", "wis", "cha"],
-    plugin: "Mano magica a volontà, invisibile, con la caratteristica del talento: si lancia dalla sua card. La spinta telecinetica ha la sua card, con la CD; il token si sposta a mano.",
+    plugin: "Mano magica a volontà, invisibile, con la caratteristica del talento: si lancia dalla sua card. La spinta telecinetica ha la sua card, con la CD. Conferma il TS e la direzione nella console.",
     spellAbility: "feat", spells: [{ key: "mano-magica", spellId: "mage-hand", name: "Mano magica", uses: "" }],
     // Lot F3b-5 (decision S8): the shove, a card with its DC.
     parts: [{ key: "spinta", name: "Telecinesi: spinta telecinetica", activation: "azione_bonus", save: { ability: "str" },
@@ -1104,10 +1104,10 @@ export function featPluginLine(feature, profile = null) {
   // (classFeatureTemporaryHpAmount, which this module cannot import: a test checks they agree).
   const temporaryHp = definition && feature?.featPart ? feature.effectPlan?.temporaryHp?.amount : null;
   if (temporaryHp) return featTemporaryHpLine(temporaryHp, feature, profile);
-  // A part with a save (Telekinetic's shove, lot F3b-5): its DC, the token moved by hand.
+  // A part with a save (Telekinetic's shove, lot F3b-5): its DC and the console action.
   const save = definition && feature?.featSave ? featPartSave(feature, profile) : null;
-  if (save) return save.dc !== null ? `${save.label}: chi lo fallisce si sposta di 1,5 m; il token si sposta a mano.`
-    : `${save.label}: per la CD servono il livello e i modificatori nella scheda; il token si sposta a mano.`;
+  if (save) return save.dc !== null ? `${save.label}: chi lo fallisce si sposta di 1,5 m. Usa le frecce dalla console.`
+    : `${save.label}: per la CD servono il livello e i modificatori nella scheda. Usa le frecce dalla console.`;
   // A second effect's card (Slasher's critical) shows its own line as its text: the feat's card has the plugin's.
   // An option borrowed from a class (lot F9) shows the option's text: the feat's card has the plugin's line.
   if (!definition || feature?.featPart || feature?.featOption) return "";

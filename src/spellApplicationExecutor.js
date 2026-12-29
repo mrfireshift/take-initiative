@@ -97,7 +97,9 @@ import {
   buildStaticSpellStructureBarItems,
   requestStaticSpellZoneReconcile,
 } from "./spellStaticZone.js";
-import { pushOrigin, pushPatches } from "./spellPushCore.js";
+import { whirlpoolMovement } from "./forcedMovementFeatures.js";
+import { spellMovementOffers } from "./spellMovementOffers.js";
+import { PUSH_FIELD, pushOrigin, pushPatches } from "./spellPushCore.js";
 import { spellcastingModifierFromProfile } from "./abilityModifiersCore.js";
 import { SPELL_STATIC_ZONE_META_KEY, translatedZoneArea } from "./spellStaticZoneCore.js";
 import { planWallOfLightShortening } from "./wallOfLightActiveCore.js";
@@ -2092,6 +2094,8 @@ export async function executeSpellActiveResolution({
         depthRoll: preview?.depthRoll,
       })
     );
+    if (payload.actionId==="control-water-whirlpool")
+      whirlpoolMovement(metadataPatches,sharedHpSceneItems,translatedZoneArea(childItems[0]),activationId);
     sideEffects.push({
       type: "static-zone:child-zones",
       parentZoneId: payload.zoneItemId,
@@ -2574,6 +2578,14 @@ export async function executeSpellActiveResolution({
       failedIds:ids.filter(id=>activeResolutionOutcome(normalizedPayload,id,attackOutcome)==="failed"),
     }));
   }
+  if (causalTargets.some(t=>t.requestedDamage>0)) {
+    await spellMovementOffers(metadataPatches,{source:sharedHpSceneItems.find(i=>i.id===payload.casterId),
+      targets:causalTargetIds.map(id=>byId.get(id)),cast:false,
+      event:commandId || payload.activationId || `${payload.instanceId}:${payload.actionId}:${Date.now()}`,
+      damaged:id=>resolutionDamageByTarget.get(id)?.damage?.amount>0});
+    if (typeof isCurrent==="function" && sceneEpoch!=null && !isCurrent(sceneEpoch))
+      throw new Error("scene-epoch-stale-before-spell-active-resolution");
+  }
   if (rollPayment) metadataPatches.push(rollPayment.patch);
   if (foe) {
     operations.push(...foe.operations);
@@ -2585,7 +2597,7 @@ export async function executeSpellActiveResolution({
     ...(foe || rollPayment ? {sceneMetadataPreconditions:[...(foe?.turnChecks || []),...(rollPayment?.checks || [])]}:{}),
     sharedHp,
     label: activationLabel,
-    targetIds: [payload.casterId, ...causalTargetIds],
+    targetIds: uniqueIds([payload.casterId, ...causalTargetIds,...metadataPatches.filter(p=>p.fields?.[PUSH_FIELD]).map(p=>p.id)]),
     metadataPatches,
     sideEffects,
     ...(sceneIdentity ? { sceneIdentity } : {}),
@@ -3174,7 +3186,7 @@ export async function executeSpellApplication({
   const castPushes=[];
   const phase=applicationPlan.phasePlan?.phase;
   const control=spell.id===TELEKINESIS_SPELL_ID;
-  if (control || (phase==="resolve" && spell.id==="phb2014-punizione-tonante" && ["hit","critical"].includes(intent.attackOutcome))
+  if ((phase!=="prepare" && targetIds?.length && casterId) || control || (phase==="resolve" && spell.id==="phb2014-punizione-tonante" && ["hit","critical"].includes(intent.attackOutcome))
     || ["tasha-lenza-elettrizzante","xanathar-infestazione","phb2014-frusta-di-spine"].includes(spell.id)) {
     const subjects=control ? intent.subjects : targetIds;
     const tokens=await OBR.scene.items.getItems(uniqueIds([casterId,...subjects]));
@@ -3185,6 +3197,13 @@ export async function executeSpellApplication({
       failedIds:subjects.filter(id=>spell.id==="phb2014-frusta-di-spine" ? ["hit","critical"].includes(intent.attackOutcome)
         : intent.saveOutcomes?.[id]===(control?"passed":"failed")),
     }));
+    if (phase!=="prepare") await spellMovementOffers(castPushes,{
+      source:tokens.find(i=>i.id===casterId),targets:subjects.map(id=>tokens.find(i=>i.id===id)),event:commandId || instanceId,
+      outcome:id=>intent.saveOutcomes?.[id] || intent.attackOutcome,
+      damaged:id=>initialDamageMutation.targets.some(t=>t.id===id && t.requestedDamage>0),
+    });
+    if (typeof isCurrent==="function" && sceneEpoch!=null && !isCurrent(sceneEpoch))
+      throw new Error("scene-epoch-stale-before-spell-application");
   }
   const mutation = await runEffectsMutation([...applicationOperations, ...castHealing.operations], {
     kind: "spell",

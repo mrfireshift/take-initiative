@@ -126,7 +126,7 @@ import { WILD_MAGIC_SURGE_POPOVER_HEIGHT } from "./wildMagicSurgeCore.js";
 import { classFeatureDescription, classFeatureDescriptionsLoaded, classFeatureMissingText, loadClassFeatureDescriptions } from "./classFeatureDescriptions.js";
 import { pcAttackPickerDefault, pcAttackPickerEntries, pcAttackPickerEntryFor, pcAttackPickerTabs } from "./pcAttackPickerCore.js";
 import { spellGrantedActionsForItem } from "./spellGrantedActionsCore.js";
-import { PC_MANEUVER_CONTEST, PC_MANEUVER_NOTES, PC_MANEUVER_OUTCOMES, PC_MANEUVER_OUTCOME_LABELS, PC_SHOVE_EFFECTS, PC_SHOVE_EFFECT_LABELS,
+import { PC_MANEUVER_CONTEST, PC_MANEUVER_NOTES, PC_MANEUVER_OUTCOMES, PC_MANEUVER_OUTCOME_LABELS, shoveEffects, PC_SHOVE_EFFECT_LABELS,
   elegantCheck, pcAttackManeuverEntries, pcGrappleHolds, pcGrapplePinOffered, PC_GRAPPLE_PIN_NOTE, pcGrapplesOn, pcManeuverBlocker, pcManeuverLabel } from "./pcAttackManeuverCore.js";
 import { PC_STABILIZE_OUTCOMES, PC_STABILIZE_OUTCOME_LABELS } from "./pcAttackTurnActionCore.js";
 import { PC_HELP_MODES, PC_HELP_MODE_LABELS, PC_READY_SPELL_NOTE, PC_TURN_ACTION_NOTES, ignoresAttackCover, pcAttackTargetNotes, pcAttackTurnActionEntries,
@@ -315,7 +315,7 @@ export function maneuverSummary(result) {
     :`Registrato: ${maneuver.grappledName || target} ${maneuver.outcome==="escaped"?"sfugge alla":"non sfugge alla"} presa di ${maneuver.grapplerName || "una creatura"}.`;
   const name=pcManeuverLabel(maneuver.kind) || "Manovra";
   if(maneuver.outcome!=="success") return `Registrato: ${name} su ${target} fallita.`;
-  const effect=maneuver.kind==="grapple"?`${target} Afferrato`:maneuver.effect==="prone"?`${target} Prono`:`${target} spinto via di 1,5 m`;
+  const effect=maneuver.kind==="grapple"?`${target} Afferrato`:maneuver.effect==="prone"?`${target} Prono` : maneuver.effect==="charge" ? `${target} · Carica fino a 3 m` : `${target} spinto via di 1,5 m`;
   return `Registrato: ${name} riuscita, ${effect}.`;
 }
 
@@ -3135,7 +3135,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       if(request.params?.cavalcade) request.params.sceneEpoch=operation.epoch;
       if(request.fn==="changeTrinket") Object.assign(request.args[1],{expectedTurn:turn,sceneEpoch:operation.epoch});
       if(["applyMonkDiscipline","resolvePactIntervention"].includes(request.fn)) request.params.guided=true;
-      if(request.fn==="resolvePactIntervention") Object.assign(request.params,{expectedTurn:turn,sceneEpoch:operation.epoch});
+      if(["resolvePactIntervention","resolveTelekineticShove"].includes(request.fn)) Object.assign(request.params,{expectedTurn:turn,sceneEpoch:operation.epoch});
       if(request.cell) {
         const position=await chooseFeatureCell(actor,request.cell,current);
         if(!position || !current()) return;
@@ -3380,7 +3380,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       const message=maneuverDraft.targetId || selection.status==="none"?"":pcAttackSelectionHint(selection.status);
       maneuverHint.textContent=message;maneuverHint.hidden=!message;
       maneuverEffects.hidden=kind!=="shove";
-      maneuverEffects.replaceChildren(...(kind==="shove"?PC_SHOVE_EFFECTS.map(effect=>choiceButton(PC_SHOVE_EFFECT_LABELS[effect],maneuverDraft.effect===effect,
+      maneuverEffects.replaceChildren(...(kind==="shove"?shoveEffects(presentation.item).map(effect=>choiceButton(PC_SHOVE_EFFECT_LABELS[effect],maneuverDraft.effect===effect,
         ()=>{maneuverDraft.effect=effect;renderManeuver(entry);},{effect})):[]));
       maneuverContest.textContent=[PC_MANEUVER_CONTEST,strength].filter(Boolean).join(". ");
       if(maneuverVs) {
@@ -3412,7 +3412,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     total.replaceChildren();total.dataset.kind="";
     const name=target?.name || "il bersaglio";
     total.textContent=blocker || (maneuverDraft.outcome!=="success"?`${entry.label} fallita: nessun effetto.`
-      :kind==="grapple"?`${name} sarà Afferrato.`:maneuverDraft.effect==="prone"?`${name} sarà Prono.`:`Sposta ${name} di 1,5 m sulla mappa.`);
+      :kind==="grapple"?`${name} sarà Afferrato.`:maneuverDraft.effect==="prone"?`${name} sarà Prono.` : maneuverDraft.effect==="charge" ? "Dopo Scatto e 3 m in linea retta · azione bonus, fino a 3 m." : `Sposta ${name} di 1,5 m sulla mappa.`);
     total.title=total.textContent;
   }
   async function registerManeuver(entry) {

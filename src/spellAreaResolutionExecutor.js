@@ -1,4 +1,5 @@
 import { gainPowerSurges } from "./wizardWarMagic.js";
+import { spellMovementOffers } from "./spellMovementOffers.js";
 import { PUSH_FIELD, pushPatches } from "./spellPushCore.js";
 import { wardState, wardAdjustment } from "./wizardWard.js";
 import { pcAttackHasPotentCantrip } from "./pcAttackRiderCatalog.js";
@@ -3071,6 +3072,11 @@ async function buildPlan(command, runtime) {
     eventId: command.commandId || runtime.operationId || spellInstanceId,
     trigger: trigger && { ...trigger, triggerId: rawTrigger?.triggerId || rawTrigger?.activation?.triggerId || trigger.triggerId },
     failedIds: targetIds.filter(id => outcomes.get(id) === "failed" && !resolved.immuneIds?.includes(id)),
+  });
+  if (!bossActionUse) await spellMovementOffers(pushes,{
+    source:caster,targets:targetIds.map(id=>allById.get(id)),event:command.commandId || runtime.operationId || spellInstanceId,
+    cast:!trigger,outcome:id=>resolved.immuneIds?.includes(id) ? "immune" : outcomes.get(id),
+    damaged:id=>entries.some(e=>e.item.id===id && e.change?.mode===QUICK_HP_MODES.DAMAGE && e.change.requested>0),
   });
   effectSubjectIds.push(...pushes.map(patch => patch.id));
   const exclusions=emissaryExclusions(allItems,{source:"spell-area",casterId,

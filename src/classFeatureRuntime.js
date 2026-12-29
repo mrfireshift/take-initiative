@@ -218,6 +218,31 @@ function metadataFieldExpectation(meta, field) {
     : { present: false };
 }
 
+export async function resolveTelekineticShove({sourceId,targetId,outcome,sceneEpoch=currentSceneEpoch(),expectedTurn}) {
+  const featureId="talento-telecinesi-spinta";
+  if (!["straight","pull","passed"].includes(outcome) || !targetId || targetId===sourceId)
+    throw new Error("Verifica bersaglio e tiro salvezza.");
+  const [items,dpi,scale,meta,role]=await Promise.all([OBR.scene.items.getItems([sourceId,targetId]),
+    OBR.scene.grid.getDpi(),OBR.scene.grid.getScale(),OBR.scene.getMetadata(),OBR.player.getRole()]);
+  const source=items.find(i=>i.id===sourceId),target=items.find(i=>i.id===targetId);
+  if (!isCurrentSceneEpoch(sceneEpoch) || role!=="GM" || currentInitiativeTurnKey(meta[ID+"/state"])!==expectedTurn)
+    throw new Error("Verifica scena, turno e ruolo GM.");
+  if (!getFeatFeatures(source?.metadata?.[META_KEY]?.initiativeCard || {}).some(f=>f.id===featureId)
+    || target?.layer!=="CHARACTER" || target.attachedTo || !target.position || !source?.position)
+    throw new Error("Verifica talento e bersaglio.");
+  const distance=reactionDistanceFunction({dpi,scale})(source,target);
+  if (!Number.isFinite(distance) || distance>9) throw new Error("Serve una creatura entro 9 m.");
+  const commandId=classFeatureStateOperationId(featureId),metadataPatches=[];
+  const title="Spinta telecinetica",label=title+" · "+target.name+" · "+(
+    outcome==="passed" ? "TS superato" : outcome==="pull" ? "Avvicina" : "Allontana");
+  if (outcome!=="passed") appendPush(metadataPatches,{item:target,event:commandId,spellId:featureId,
+    title,origin:source.position,distance:1.5,mode:outcome});
+  requireAppliedEffectsMutation(await runEffectsMutation([],{
+    commandId,sceneEpoch,kind:"class-feature",label,sourceId,targetIds:[targetId],metadataPatches,
+    history:{kind:"class-feature",label,payload:{featureId,outcome,sourceId,targetId}},
+  }));
+}
+
 function classFeatureStateOperationId(kind = "state") {
   return `${createInstanceId()}:${String(kind || "state")}`;
 }

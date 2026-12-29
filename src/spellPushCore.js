@@ -46,7 +46,7 @@ const actions = {
 };
 
 export function appendPush(patches,{item,spellId,event,origin,axis,title,distance,mode,optional,maxCells,
-  index=0,total=1,now=Date.now(),direction}) {
+  index=0,total=1,now=Date.now(),direction,decision}) {
   const [name,limit,kind,upTo=false,size]=rules[spellId] || [];
   const remaining=distance ?? limit;
   if (!event || !point(item?.position) || !(remaining>0 && Number.isFinite(remaining))
@@ -58,7 +58,7 @@ export function appendPush(patches,{item,spellId,event,origin,axis,title,distanc
   const meta=item.metadata?.[metaKey] || {};
   const expected=Object.hasOwn(meta,PUSH_FIELD) ? {present:true,value:meta[PUSH_FIELD]} : {present:false};
   const push={spellId,title:title || name,mode:mode || kind,optional:optional ?? upTo,event,target:id,index,total,
-    at:now,initial:remaining,remaining,diagonals:0,position:{...item.position},
+    ...(decision ? {decision} : {}),at:now,initial:remaining,remaining,diagonals:0,position:{...item.position},
     axis:axis ?? (point(origin) ? delta(origin,item.position) : null),...(direction ? {direction} : {})};
   if (patch) patch.fields[PUSH_FIELD].value.push(push);
   else patches.push({id,fields:{[PUSH_FIELD]:{expected,value:[...old,push]}}});
@@ -147,7 +147,7 @@ export function pushChoices({item,push},grid,free=false) {
         && (!inward || (push.steps||0)*grid.dpi+grid.dpi<extent)
       : inward ? distance<extent && (mode==="center" || distance>0)
       : score>0 && Math.max(Math.abs(axis.x+x*grid.dpi),Math.abs(axis.y+y*grid.dpi))>extent);
-    const disabled = !samePlace(push.position,item.position) || cost>push.remaining+1e-8 || (!valid&&!free);
+    const disabled = !!push.decision || !samePlace(push.position,item.position) || cost>push.remaining+1e-8 || (!valid&&!free);
     return {icon,x,y,glyph,title,disabled,cost,score:valid && mode!=="free" && (mode!=="cardinal" || push.direction) ? score : -Infinity};
   });
   const best = choices.filter(c=>!c.disabled && Number.isFinite(c.score)).sort((a,b)=>b.score-a.score)[0];
@@ -158,7 +158,15 @@ export function pushTransition(row,action,grid,free=false) {
   const {item,push} = row;
   let position = item.position;
   const queue = requests(item).slice(1);
-  if (action !== "stop" && action !== "manual") {
+  if (push.decision && action!=="stop") {
+    if (action!=="accept" || !samePlace(push.position,item.position)) throw new Error("Conferma non disponibile.");
+    const {decision,...accepted}=push;
+    if (decision.exclusive) {
+      for (let i=queue.length-1;i>=0;i--)
+        if (queue[i].decision?.exclusive===decision.exclusive) queue.splice(i,1);
+    }
+    queue.unshift(accepted);
+  } else if (action !== "stop" && action !== "manual") {
     const step = pushChoices(row,grid,free).find(c=>c.icon===action && !c.disabled);
     if (!step) throw new Error("Passo non più disponibile.");
     const dx=step.x*grid.dpi, dy=step.y*grid.dpi;

@@ -171,6 +171,7 @@ const adapterOf = (feature) => String(feature?.runtimeSupport?.adapter || "").tr
 // Whether the console's Capacità tab lists it among the usable ones: the sheet's rule (not reference only, automated);
 // a feature that grants an action of the Azioni tab too (lot T4a), which the console does itself.
 export function pcAttackFeatureUsable(feature) {
+  if (feature?.id==="talento-telecinesi-spinta") return true;
   if (restRecovery(feature)) return false;
   // Linking needs the sheet editor, and camouflage is a choice inside Hide.
   if (["harness","emissary","protective-spirit","hit-retaliation","guardian","sorcerous-restoration"].includes(adapterOf(feature))) return false;

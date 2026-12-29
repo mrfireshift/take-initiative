@@ -299,6 +299,56 @@ const swing = async (sourceId, decisions = {}) => {
     expectedAction: presentation.action, expectedDefenses: {}, outcome: "miss", componentAmounts: {}, ...decisions });
 };
 
+test("Carica è distinta dalla spinta normale e Undo rimuove la richiesta",async()=>{
+  const charge={kind:"shove",outcome:"success",effect:"charge",attackInstanceId:"charge1"};
+  await assert.rejects(maneuver(charge));
+  meta("aria").initiativeCard.feats=[{id:"carica"}];
+  await maneuver({...charge,attackInstanceId:"charge2"});
+  const [pending]=meta("ghoul").pendingSpellPushes;
+  assert.deepEqual([pending.title,pending.remaining,pending.optional],["Carica",3,true]);
+  const [entry]=await entries();
+  assert.match(logLines(entry),/Carica.*3 m/);
+  await history.undoHistoryThrough(entry.id,{sceneEpoch:currentSceneEpoch()});
+  assert.equal(meta("ghoul").pendingSpellPushes,undefined);
+});
+
+test("Minotauro, scudo e dono reagiscono allo stesso colpo e si annullano con i danni",async()=>{
+  meta("aria").initiativeCard.species={id:"minotauro"};
+  meta("ghoul").forcedMovementTraits={shield:true,gem:true};
+  sceneItems[1].position.x=100;
+  await swing("aria",{attackInstanceId:"horns0"});
+  assert.equal(meta("ghoul").pendingSpellPushes,undefined);
+  assert.equal(meta("aria").pendingSpellPushes,undefined);
+  await swing("aria",{outcome:"hit",componentAmounts:{c1:7},attackInstanceId:"horns1"});
+  assert.equal(meta("ghoul").pendingSpellPushes?.[0]?.spellId,"horns");
+  assert.deepEqual(meta("aria").pendingSpellPushes.map(p=>p.spellId),["shield","gem"]);
+  const entry=(await entries()).at(-1);
+  await history.undoHistoryThrough(entry.id,{sceneEpoch:currentSceneEpoch()});
+  assert.equal(meta("ghoul").pendingSpellPushes,undefined);
+  assert.equal(meta("aria").pendingSpellPushes,undefined);
+  assert.equal(meta("ghoul").hp,20);
+});
+
+test("Telecinetico conferma il TS e la direzione dalla console",async()=>{
+  const {resolveTelekineticShove}=await import("../src/classFeatureRuntime.js");
+  const {pcAttackFeatureForm,pcAttackFeatureRequest}=await import("../src/pcAttackFeatureFormCore.js");
+  const {getFeatFeatures}=await import("../src/classFeatureCatalog.js");
+  const card=meta("aria").initiativeCard;
+  card.feats=[{id:"telecinesi"}];
+  const f=getFeatFeatures(card).find(f=>f.id==="talento-telecinesi-spinta");
+  const form=pcAttackFeatureForm(f,{},{item:sceneItems[0]});
+  const request=pcAttackFeatureRequest(f,form,{outcome:"pull"},{sourceId:"aria",targetIds:["ghoul"]});
+  assert.equal(request.fn,"resolveTelekineticShove");
+  const args={...request.params,expectedTurn:"2:0:aria"};
+  sceneItems[1].position.x=1000;
+  await assert.rejects(resolveTelekineticShove(args),/9 m/);
+  sceneItems[1].position.x=300;
+  await resolveTelekineticShove({...args,outcome:"passed"});
+  assert.equal(meta("ghoul").pendingSpellPushes,undefined);
+  await resolveTelekineticShove(args);
+  assert.equal(meta("ghoul").pendingSpellPushes[0].mode,"pull");
+});
+
 test("Aiuto in un attacco: the pill on the enemy; the helper's attack keeps it, an ally's spends it; Undo brings it back", async () => {
   meta("ghoul").attitude = "enemy";
   sceneItems.push(creature("mira", "Mira", { attitude: "pc", initiativeCard: { quickActions: [sword] } }));

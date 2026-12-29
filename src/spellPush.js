@@ -1,5 +1,8 @@
 import OBR from "@owlbear-rodeo/sdk";
 import { ID } from "./constants.js";
+import { guardianOffers, hasTrait } from "./forcedMovementFeatures.js";
+import { currentInitiativeTurnKey, initiativeTurnCountFrom, initiativeTurnMark, nextInitiativeTurnMark } from "./turnBoundaryCore.js";
+import { initiativeTurnCreatureId } from "./reactionTrackerCore.js";
 import { fallPending, fixedWindowSize, itemCompassAvailable } from "#platform";
 import { openTrackedPopover } from "./popoverDragHost.js";
 import { offerCompass } from "./tokenButtons.js";
@@ -32,7 +35,7 @@ export async function commitPush(row,action,grid,free,sceneEpoch) {
   const next=after.metadata[key][PUSH_FIELD]?.find(p=>p.event===push.event);
   const remaining=next?.remaining || 0;
   const direction=pushChoices(row,grid,free).find(c=>c.icon===action);
-  const detail=move ? direction.glyph+" "+meters(push.remaining-remaining)+(remaining ? " · restano "+meters(remaining) : " · completata")
+  const detail=push.decision ? (action==="accept" ? push.decision.accept : "Spinta non applicata") : move ? direction.glyph+" "+meters(push.remaining-remaining)+(remaining ? " · restano "+meters(remaining) : " · completata")
     : (action==="stop" ? (push.optional ? "Movimento terminato" : "Ostacolo") : "Risoluzione manuale")+" · residuo "+meters(push.remaining);
   const label=pushTitle(push)+" · "+(item.name || "Token")+" · "+detail;
   const valid = () => isCurrentSceneEpoch(sceneEpoch) && !fallPending(id);
@@ -64,10 +67,52 @@ export async function commitPush(row,action,grid,free,sceneEpoch) {
   if (move && isCurrentSceneEpoch(sceneEpoch)) await requestStaticSpellZoneReconcile({reason:"spell-push",immediate:true});
 }
 
+function watchGuardian() {
+  let previous=null,mark=null,revision=0;
+  async function endTurn(id,event,turn,epoch) {
+    const items=await OBR.scene.items.getItems(t=>t.id===id || hasTrait(t,"guardian"));
+    if (!items.some(t=>t.id!==id && hasTrait(t,"guardian")) || !isCurrentSceneEpoch(epoch)) return;
+    const {reactionDistanceFunction,readReactionGrid}=await import("./reactionSceneContext.js");
+    const distance=reactionDistanceFunction(await readReactionGrid());
+    const metadataPatches=[];
+    guardianOffers(metadataPatches,{items,item:items.find(t=>t.id===id),event,distance});
+    if (!metadataPatches.length) return;
+    const {requireAppliedEffectsMutation,runEffectsMutation}=await import("./effectsMutations.js");
+    if (!isCurrentSceneEpoch(epoch) || currentInitiativeTurnKey(previous)!==turn || await OBR.player.getRole()!=="GM") return;
+    const label="Guardiano · fine turno";
+    requireAppliedEffectsMutation(await runEffectsMutation([],{
+      sceneEpoch:epoch,kind:"spell-push",label,metadataPatches,targetIds:[id],commandId:"guardian:"+event,
+      history:{kind:"spell-push",label},
+    }));
+  }
+  function observe(meta) {
+    revision++;
+    const next=meta?.[ID+"/state"],id=initiativeTurnCreatureId(previous);
+    const reached=id && next?.order?.includes(previous.order[previous.current ?? 0])
+      && initiativeTurnCountFrom(mark,previous,next)>=0;
+    const event=currentInitiativeTurnKey(previous);
+    mark=previous ? nextInitiativeTurnMark(mark,previous,next) : initiativeTurnMark(next);
+    previous=next;
+    if (reached) void endTurn(id,event,currentInitiativeTurnKey(next),currentSceneEpoch())
+      .catch(error=>console.warn("[spinta] Guardiano",error));
+  }
+  function init() {
+    const run=++revision;
+    void OBR.scene.getMetadata().then(meta=>{if(run===revision)observe(meta);}).catch(()=>{});
+  }
+  OBR.scene.onMetadataChange(observe);
+  subscribeSceneEpoch(({phase})=>{
+    if (phase==="unload") {revision++;previous=null;mark=null;}
+    else init();
+  });
+  init();
+}
+
 let mounted=false;
 export async function mountSpellPush() {
   if (mounted || await OBR.player.getRole()!=="GM") return;
   mounted=true;
+  watchGuardian();
   // Owned by the persistent background so the GM can start a movement with the tracker closed.
   void OBR.contextMenu.create({
     id:ID+"/forced-movement",group:ID+"/initiative-manage",
@@ -75,6 +120,12 @@ export async function mountSpellPush() {
       filter:{roles:["GM"],every:[{key:"layer",value:"CHARACTER"},{key:"type",value:"IMAGE"}]}}],
     embed:{url:"/ctx-push.html",height:230},
   }).catch(error=>console.warn("[spinta] menu",error));
+  void OBR.contextMenu.create({
+    id:ID+"/push-features",group:ID+"/initiative-manage",
+    icons:[{icon:"/forced-movement.svg",label:"Capacità di spinta…",
+      filter:{roles:["GM"],max:1,every:[{key:"layer",value:"CHARACTER"},{key:"type",value:"IMAGE"}]}}],
+    embed:{url:"/ctx-push.html?traits=1",height:258},
+  }).catch(error=>console.warn("[spinta] capacità",error));
   const channel=PUSH_CHANNEL+"/"+nonce();
   let selected="", free=false, busy=false, opened=false, revision=0, timer, state=null, current=null;
   const send=()=>OBR.broadcast.sendMessage(channel,{type:"state",state},local).catch(()=>{});
@@ -116,15 +167,16 @@ export async function mountSpellPush() {
     const moved=!samePlace(item.position,push.position);
     const ring=itemCompassAvailable();
     const status=pending ? "Risolvi la caduta" : moved ? "Posizione cambiata · verifica al tavolo"
-      : choices.every(b=>b.disabled) ? "Nessun passo intero consentito" : pushHint(push);
+      : push.decision ? push.decision.prompt : choices.every(b=>b.disabled) ? "Nessun passo intero consentito" : pushHint(push);
     const token=nonce();
     current={queue,row,grid,epoch,token};
-    state={token,ring,free,busy:pending,status,spell:pushTitle(push),name:item.name || "Token",
+    state={token,ring,free,moved,decision:push.decision,busy:pending,status,spell:pushTitle(push),name:item.name || "Token",
       count:queue.length,ordinal:push.total>1 ? (push.index+1)+" di "+push.total : "",
       remaining:meters(push.remaining),last:push.last,wind:push.spellId==="gust-of-wind",
       optional:!!push.optional,fraction:push.remaining/(push.initial || (push.spellId==="gust-of-wind" ? 4.5 : 3)),
       choices:choices.map(({icon,glyph,title,suggested,disabled})=>({icon,glyph,title,suggested,disabled:pending||disabled}))};
-    if (ring) offerCompass({item:item.id,
+    if (push.decision) offerCompass(null);
+    else if (ring) offerCompass({item:item.id,
       buttons:state.choices.map(b=>({...b,item:item.id,id:"push-"+b.icon,title:state.remaining+" · "+b.title})),
       press:({id})=>act(token,id.slice(5))});
     if (pending) schedule(220);
@@ -145,12 +197,13 @@ export async function mountSpellPush() {
   async function act(token,action) {
     if (busy || !current || token!==current.token || !isCurrentSceneEpoch(current.epoch)) return;
     const {queue,row,grid,epoch}=current;
+    if (row.push.decision && !["next","accept","stop"].includes(action)) return;
     if (action==="next") {
       selected=rowId(queue[(queue.indexOf(row)+1)%queue.length]);free=false;
     } else if (action==="override") free=!free;
     else {
       if (fallPending(row.item.id) || state.busy ||
-          (!["stop","manual"].includes(action) && !state.choices.some(b=>b.icon===action&&!b.disabled))) return;
+          (!(action==="accept" && row.push.decision && !state.moved) && !["stop","manual"].includes(action) && !state.choices.some(b=>b.icon===action&&!b.disabled))) return;
       busy=true;
       revision++;
       state={...state,busy:true};void send();

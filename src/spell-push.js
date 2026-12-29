@@ -17,8 +17,11 @@ function render(state) {
   get("wave").toggleAttribute("hidden",state.wind);
   get("name").textContent=state.name;
   get("name").title=state.name;
-  get("stop").lastChild.textContent=state.optional ? "Termina" : "Ostacolo";
-  get("stop").title=state.optional ? "Termina qui il movimento facoltativo" : "Ferma il movimento per un ostacolo";
+  for (const id of ["repeat","manual","override"]) get(id).hidden=!!state.decision;
+  get("accept").hidden=!state.decision;
+  get("accept").textContent=state.decision?.accept || "";
+  get("stop").lastChild.textContent=state.decision ? "Passa" : state.optional ? "Termina" : "Ostacolo";
+  get("stop").title=state.decision ? "Rinuncia o tiro salvezza superato" : state.optional ? "Termina qui il movimento facoltativo" : "Ferma il movimento per un ostacolo";
   get("distance").textContent=state.remaining;
   get("progress").style.transform="scaleX("+state.fraction+")";
   get("next").hidden=state.count<2;
@@ -30,10 +33,11 @@ function render(state) {
   get("status").title=state.status;
   const repeat=state.choices.find(c=>c.icon===state.last && !c.disabled);
   for(const button of document.querySelectorAll("footer button, #override")) button.disabled=state.busy;
+  get("accept").disabled=state.busy || state.moved;
   get("direction").textContent=repeat?.glyph || "";
   get("repeat").disabled=!repeat || state.busy;
   const nav=document.querySelector("nav");
-  nav.hidden=state.ring;
+  nav.hidden=state.ring || !!state.decision;
   nav.replaceChildren();
   if (!state.ring) for (const choice of state.choices) {
     const button=document.createElement("button");
@@ -54,7 +58,7 @@ OBR.onReady(async()=>{
   const root=document.querySelector("main");
   root.dataset.popoverId=PUSH_CHANNEL;
   initializePopoverDrag(root);
-  for (const id of ["next","override","stop","manual"]) get(id).onclick=()=>act(id);
+  for (const id of ["next","override","stop","manual","accept"]) get(id).onclick=()=>act(id);
   get("repeat").onclick=()=>act(current?.last);
   const stop=OBR.broadcast.onMessage(channel,event=>{
     if(event?.data?.type==="state") render(event.data.state);

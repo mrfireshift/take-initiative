@@ -6,6 +6,8 @@ import { STROKE, strokeCheck } from "./rogueLuck.js";
 import { KNACK, psiBoost, PSI_TELEPORT, psychicDestination, soulDie } from "./soulknife.js";
 import { DISPERSE } from "./rangerSwarm.js";
 import { currentInitiativeTurnKey } from "./turnBoundaryCore.js";
+import { ID } from "./constants.js";
+import { featPartSave } from "./featCatalog.js";
 import { choiceForm, invalid, spentPool, totalField, reactionBlock, selectChoice, oneTarget } from "./pcAttackChoiceFields.js";
 import { speciesTeleportInfo, speciesTeleportRuleId } from "./speciesTeleportCore.js";
 
@@ -36,6 +38,14 @@ function pactChoice({id},state,context) {
 }
 
 export function eventChoices(feature,state,context) {
+  if (feature.id==="talento-telecinesi-spinta") {
+    const save=featPartSave(feature,context.item?.metadata?.[ID+"/meta"]?.initiativeCard || {});
+    return choiceForm("Conferma spinta",[selectChoice("outcome",save?.label || "TS Forza",[
+      ["straight","Fallito o rinuncia · allontana"],["pull","Fallito o rinuncia · avvicina"],["passed","Superato"],
+    ])],"Seleziona una creatura visibile entro 9 m. Spostamento di 1,5 m in linea retta.",(v,sourceId,ids)=>
+      ids.length!==1 ? invalid(oneTarget) : {fn:"resolveTelekineticShove",params:{sourceId,targetId:ids[0],outcome:v.outcome}},
+      {selectionTargets:true,resetOnTurn:["outcome"],resetOnTarget:["outcome"]});
+  }
   if(feature.id===TRINKETS || feature.id===GHOST_WALK) return phantomChoice(feature.id,state,context);
   if(initiativeFeature(feature.id)) return initiativeChoice(feature.id,context.item,context.turnState);
   if(pactField(feature.id)) return pactChoice(feature,state,context);

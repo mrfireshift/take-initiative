@@ -1,4 +1,5 @@
 import OBR from "@owlbear-rodeo/sdk";
+import { TRAIT_FIELD, pushTraits, hasTrait } from "./forcedMovementFeatures.js";
 import { ID } from "./constants.js";
 import { createSceneLifecycleAdapter } from "./sceneLifecycle.js";
 import { initiativeTurnCreatureId } from "./reactionTrackerCore.js";
@@ -30,6 +31,49 @@ OBR.onReady(async()=>{
   const [ids,items,meta]=await Promise.all([OBR.player.getSelection(),OBR.scene.items.getItems(),OBR.scene.getMetadata()]);
   if (!lifecycle.isCurrent(operation)) return;
   const targets=items.filter(i=>ids?.includes(i.id) && creature(i));
+  if (new URLSearchParams(location.search).has("traits")) {
+    const [item]=targets;
+    if (targets.length!==1) {
+      form.textContent="Seleziona un solo token.";
+      return;
+    }
+    const heading=document.createElement("strong");
+    heading.textContent=item.name || "Capacità automatiche";
+    const meta=item.metadata?.[ID+"/meta"] || {};
+    const expected=Object.hasOwn(meta,TRAIT_FIELD) ? {present:true,value:meta[TRAIT_FIELD]} : {present:false};
+    form.replaceChildren(heading);
+    for (const [id,name] of Object.entries(pushTraits)) {
+      const field=document.createElement("label"), box=document.createElement("input");
+      box.type="checkbox"; box.checked=hasTrait(item,id); box.name=id;
+      field.className="trait";
+      field.append(box,name);
+      form.append(field);
+    }
+    form.append(button,status);
+    button.textContent="Salva capacità";
+    button.disabled=false;
+    form.onsubmit=async e=>{
+      e.preventDefault();
+      if (button.disabled) return;
+      button.disabled=true;
+      try {
+        const owner=await getEffectsMutationSceneContext({commandId:operation.operationId});
+        const value={...expected.value};
+        for (const id of Object.keys(pushTraits)) value[id]=form.elements.namedItem(id).checked;
+        if (await OBR.player.getRole()!=="GM" || !lifecycle.isCurrent(operation)) return;
+        const label="Capacità di spinta · "+heading.textContent;
+        requireAppliedEffectsMutation(await runEffectsMutation([],{
+          kind:"spell-push",label,targetIds:[item.id],commandId:owner.commandId,sceneIdentity:owner.sceneIdentity,
+          metadataPatches:[{id:item.id,fields:{[TRAIT_FIELD]:{expected,value}}}],history:{kind:"spell-push",label},
+        }));
+        if (lifecycle.isCurrent(operation)) await OBR.player.deselect().catch(()=>{});
+      } catch(error) {
+        status.textContent=error.message;
+        button.disabled=false;
+      }
+    };
+    return;
+  }
   const actor=initiativeTurnCreatureId(meta[ID+"/state"]);
   for (const [i,[name]] of presets.entries()) rule.add(new Option(name,String(i)));
   for (const i of items.filter(i=>creature(i) && !ids?.includes(i.id)).sort((a,b)=>a.name.localeCompare(b.name,"it")))

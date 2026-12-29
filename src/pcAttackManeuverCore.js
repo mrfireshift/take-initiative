@@ -26,7 +26,9 @@ export const PC_MANEUVER_OUTCOMES = Object.freeze(["success", "failure"]);
 export const PC_MANEUVER_OUTCOME_LABELS = Object.freeze({ success: "Riesce", failure: "Fallisce" });
 // Shove: what the attacker chose before the contest.
 export const PC_SHOVE_EFFECTS = Object.freeze(["push", "prone"]);
-export const PC_SHOVE_EFFECT_LABELS = Object.freeze({ push: "Spingi via di 1,5 m", prone: "Butta Prono" });
+export const shoveEffects=item=>featFeaturesForProfile(item?.metadata?.[META_KEY]?.initiativeCard || {})
+  .some(f=>f.id==="talento-carica") ? [...PC_SHOVE_EFFECTS,"charge"] : PC_SHOVE_EFFECTS;
+export const PC_SHOVE_EFFECT_LABELS = Object.freeze({ charge:"Carica · fino a 3 m", push: "Spingi via di 1,5 m", prone: "Butta Prono" });
 // The end of a grapple: the grappler lets go, the grappled creature escapes, or it tries and fails.
 export const PC_GRAPPLE_END_OUTCOMES = Object.freeze(["release", "escaped", "escape-failed"]);
 export const PC_MANEUVER_CONTEST = "Atletica contro Atletica o Acrobazia (sceglie il bersaglio)";
@@ -152,7 +154,7 @@ export function pcManeuverBlocker({ kind = "", sourceItem = null, targetItem = n
   if (incapacitated(sourceItem)) return `${sourceItem.name || "L'attaccante"} è incapacitato: non può agire.`;
   if (kind === "grapple" && pcGrappleHolds([targetItem], sourceItem.id).length)
     return `${targetItem.name || "Il bersaglio"} è già Afferrato da ${sourceItem.name || "questo attaccante"}.`;
-  if (kind === "shove" && !PC_SHOVE_EFFECTS.includes(effect)) return "Scegli se spingerlo via o buttarlo Prono.";
+  if (kind === "shove" && !shoveEffects(sourceItem).includes(effect)) return "Scegli se spingerlo via o buttarlo Prono.";
   if (!PC_MANEUVER_OUTCOMES.includes(outcome)) return "Scegli l'esito della prova contrapposta.";
   return "";
 }

@@ -31,6 +31,8 @@ import { ARMS, BOLT, OPEN_HAND, BURST, PALM, HARM, FANGS } from "./monkOptions.j
 import { monkStrikes } from "./monkVisuals.js";
 import { pushingAttack } from "./battleMaster.js";
 import { getPcAttackActivation } from "./pcAttackActivationCatalog.js";
+import { getSpeciesFeatures as pushSpecies } from "./classFeatureCatalog.js";
+import { hasTrait, offerMovement } from "./forcedMovementFeatures.js";
 import { tokenCells } from "./tokenCellsCore.js";
 import { appendPush, pushPatches } from "./spellPushCore.js";
 import { REPELLING, repellingMove, pushAway } from "./warlockCombat.js";
@@ -640,6 +642,18 @@ export function createPcAttackRuntime({
           if (action.onHit?.pushFeet && (!action.onHit.save || plan.causality.onHit?.save?.outcome==="failed"))
             enqueue(action.id,action.label || "Spinta",action.onHit.pushFeet*.3,"away",false);
         }
+        const melee=action.range==="melee";
+        const horns=hit && melee && !spellId && !isOffTurn(scope.turnState,sourceId) &&
+          pushSpecies(scope.item.metadata?.[ID+"/meta"]?.initiativeCard || {}).some(f=>f.id.endsWith("corna-martellanti"));
+        const damaged=plan.change?.requested>0 && plan.change?.mode==="damage";
+        let separation=null;
+        if (horns || (damaged && hasTrait(targetItem,"gem"))) {
+          const [dpi,scale]=await Promise.all([api.scene.grid.getDpi(),api.scene.grid.getScale()]);
+          separation=reactionDistanceFunction({dpi,scale,squares:true})(scope.item,targetItem);
+        }
+        offerMovement(patches,{source:scope.item,item:targetItem,event:attackInstanceId,melee,horns,hit,damaged,
+          spell:!!spellId && request.outcome!=="miss",failed:request.outcome==="failed",distance:separation,
+          cannon:action.range==="ranged" && !action.onHit?.pushFeet});
         spendSmiteSlots(scope.item,plan,request.castWithoutSlot===true);
         spendSpellCastSlot(scope.item,plan,request.castWithoutSlot===true);
         const forcedReaction=request.activations?.some(entry=>{
@@ -1227,9 +1241,10 @@ export function createPcAttackRuntime({
         if(!targetItem) throw new Error("Il bersaglio non è più presente nella scena.");
         const plan=buildPcManeuverMutation({kind:request.kind,sourceItem:scope.item,targetItem,outcome:request.outcome,effect:request.effect,
           attackInstanceId,turnState:scope.turnState});
-        if (request.kind==="shove" && request.effect==="push" && request.outcome==="success")
+        if (request.kind==="shove" && ["push","charge"].includes(request.effect) && request.outcome==="success")
           appendPush(plan.options.metadataPatches,{item:targetItem,origin:scope.item.position,event:attackInstanceId,
-            spellId:"shove",title:"Spingere",distance:1.5,mode:"away"});
+            mode:"away",...(request.effect==="charge" ? {spellId:"charge",title:"Carica",distance:3,optional:true}
+              : {spellId:"shove",title:"Spingere",distance:1.5})});
         return plan;
       });
   }

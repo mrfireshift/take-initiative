@@ -32,9 +32,31 @@ Sono stati confrontati il catalogo italiano degli incantesimi (`src/spell-refere
 | Fizban 12 | Soffio repulsivo metallico al TS fallito | 6 m lontano dal dragonide |
 | Schede di mostri e boss | Colpi con spinta in piedi riconosciuta, trascinamento scelto, lancio, emanazione o cuciture con spinta al fallimento | Distanza del profilo. Per le cuciture il GM determina il lato casuale e la perpendicolare |
 
+### Altri effetti con frecce automatiche
+
+| Fonte | Evento | Movimento |
+|---|---|---|
+| PHB 227 | Controllare acqua · Crea Vortice. Il GM conferma quali token entro il raggio sono in acqua, a prescindere dal TS per i danni | 3 m verso il centro |
+| PHB 284 | Tsunami con sagoma. All'inizio dei turni successivi dell'incantatore, prima di spostare il muro, per chi è nella sagoma | 15 m nella direzione dal mago al centro del muro. Il GM gestisce il muro, l'altezza e i danni successivi |
+| PHB 165 | Carica nella manovra Spinta, con il talento e una prova riuscita. Sceglila dopo Scatto e 3 m in linea retta | Fino a 3 m al posto della spinta ordinaria |
+| TCE 81 | Telecinetico, nella console come Telecinesi · spinta telecinetica. Seleziona un bersaglio entro 9 m e indica l'esito del TS Forza o la rinuncia | 1,5 m in linea retta verso il personaggio o lontano da lui |
+| GGR 18, MPMM 27 | Corna martellanti del minotauro, dopo un colpo in mischia entro 1,5 m nel proprio turno. Conferma l'azione bonus solo per un colpo dell'azione Attacco e un TS Forza fallito | Fino a 3 m lontano dal minotauro |
+
+Per le capacità senza una voce attivabile sulla scheda, il GM seleziona un token, apre **Capacità di spinta** nelle proprietà, spunta le voci e salva. La configurazione è per token e si può annullare. Per disattivarla, togli la spunta e salva.
+
+| Fonte | Token da configurare | Quando compare il controllo |
+|---|---|---|
+| TCE 17 | Cannone mistico, sul token dedicato alla Balista di forza | Quando un suo attacco a distanza colpisce, 1,5 m lontano dal cannone. Una spinta già presente nel profilo del colpo ha precedenza |
+| TCE 23 | Portatore dello Scudo respingente | Colpito in mischia, può reagire e respingere l'attaccante di 4,5 m |
+| Fizban 17 | Portatore del Dono del drago di gemme | Danno da una creatura entro 3 m. Reazione e TS Forza fallito, fino a 3 m lontano dal portatore |
+| TCE 15 | Artefice con Armatura perfetta · Guardiano | Un'altra creatura di taglia fino a Enorme termina il turno entro 9 m. Reazione e TS Forza fallito, fino a 7,5 m verso il Guardiano |
+| EGW 185 | Incantatore con Pozzo gravitazionale | Al lancio su una creatura, colpo o TS fallito. Negli altri casi conferma il consenso. Scegli una casella libera entro 1,5 m |
+
+Le proposte usano gli attacchi, gli esiti e i cambi turno registrati dal plugin. **Passa** scarta la singola proposta. Il GM verifica visibilità, occupazione, azioni, cariche, usi e reazioni disponibili. Il controllo gestisce il movimento e lascia al tavolo i costi e gli eventuali danni della capacità. Se per lo stesso colpo puoi usare lo Scudo o il Dono, passa sul primo per scegliere il secondo.
+
 ### Casi confermati dal GM e regole distinte
 
-- **Movimento forzato** copre anche effetti senza esito strutturato, descrizioni libere e opzioni non automatizzate dalla scheda. Fra i preset figurano Carica (PHB 165), Telecinetico (TCE 81), Guardiano, Cannone mistico e Scudo respingente (TCE 15, 17, 23), Corna martellanti del minotauro (GGR 18), Dono del drago di gemme (Fizban 17), Pozzo gravitazionale (EGW 185), vortice di Controllare acqua (PHB 227) e Tsunami (PHB 284). La corrente del vortice non dipende dal TS per i danni.
+- **Movimento forzato** resta disponibile con tutti i preset per azioni narrate, variazioni manuali dei PF senza una sorgente registrata, posizionamenti senza sagoma e altre situazioni decise al tavolo.
 - Per gli effetti con arrivo già determinato, come espulsioni da muri, gabbie o Sfera acquea (PHB 243, 285–287, XGE 170), e per l'Implosione (TCE 66), vale il flusso specifico. Una seconda spinta farebbe percorrere due volte la stessa distanza. Sollevamenti, cadute e trasporto con zona restano separati.
 - Comando, Paura, Sussurri dissonanti, Compulsione, Confusione e analoghi impongono azioni, reazioni o uso della velocità. Trattarli come spostamento gratuito altererebbe movimento e possibili attacchi di opportunità.
 - La presenza di una descrizione o di un'animazione non prova da sola un colpo o un TS fallito. Per un'opzione priva del relativo automatismo, il GM può sempre avviare le frecce dal menu.

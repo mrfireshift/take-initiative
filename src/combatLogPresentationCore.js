@@ -732,7 +732,7 @@ function maneuverLogLines(maneuver) {
     const name = maneuver.kind === "grapple" ? "Lotta" : "Spinta";
     const effect = maneuver.outcome !== "success" ? ""
       : maneuver.kind === "grapple" ? " · Afferrato"
-        : maneuver.effect === "prone" ? " · Prono" : " · spinto via di 1,5 m";
+        : maneuver.effect === "prone" ? " · Prono" : maneuver.effect === "charge" ? " · Carica fino a 3 m" : " · spinto via di 1,5 m";
     return [`${name}${contest ? ` (${contest})` : ""}: ${result}${effect}`,
       ...(stringValue(maneuver.manual) ? [`Da fare: ${stringValue(maneuver.manual)}`] : [])];
   }
