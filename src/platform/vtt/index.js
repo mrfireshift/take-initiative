@@ -4,6 +4,7 @@
 // AGENTS.md, checked by test/platformContract.test.js).
 import { handMotion } from "./portraitHand.js";
 import { portraitMotion } from "./portraitMotion.js";
+import { foresightEcho } from "./revBuffMotion.js";
 import { escapeView } from "./portraitEscape.js";
 import { normalizeCapabilities } from "../capabilityNames.js";
 import { findHost, hostContractError } from "./hostContractCore.js";
@@ -93,7 +94,7 @@ export function hostAnimation() {
   const animation = host && !hostContractError(host) ? host.animation : null;
   if (!animation || typeof animation.hit !== "function" || typeof animation.shake !== "function") return null;
   const safe = (call) => (...args) => { try { return call(...args) === true; } catch { return false; } };
-  return { portraitMotion, handMotion, escapeView, hit: safe((tokenId, options) => animation.hit(tokenId, options)), shake: safe((options) => animation.shake(options)),
+  return { portraitMotion, handMotion, escapeView, foresightEcho, hit: safe((tokenId, options) => animation.hit(tokenId, options)), shake: safe((options) => animation.shake(options)),
     ...(typeof animation.clipSeconds === "function" ? { clipSeconds(id) {
       try {
         const seconds = animation.clipSeconds(id);

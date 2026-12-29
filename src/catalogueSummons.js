@@ -1,4 +1,5 @@
 import { phase, spell } from "./cataloguePhases.js";
+import { shadowScore } from "./revSpirit.js";
 
 // Summoning 019. Every track, including a dismissal, plays once. The existing
 // spell instance holds the link to the ordinary spirit token between events.
@@ -38,7 +39,7 @@ export const summonScores = [
     { land: "Terra", air: "Aria", water: "Acqua" }, [["maul", "attack"]]),
 ];
 
-export const summonScore = id => summonScores.find(score => score.id === id);
+export const summonScore = id => id === shadowScore.id ? shadowScore : summonScores.find(score => score.id === id);
 
 const valid = point => Number.isFinite(point?.x) && Number.isFinite(point?.y);
 const distinct = (a, b) => valid(a) && valid(b) && Math.hypot(a.x - b.x, a.y - b.y) >= 1;

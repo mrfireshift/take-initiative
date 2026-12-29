@@ -28,6 +28,7 @@ import { recordedThorn } from "./catalogueThornFacts.js";
 import { recordedAttacks } from "./catalogueRecordedAttacks.js";
 import { ID } from "./constants.js";
 import { counterspellLabel } from "./counterspellCore.js";
+import { counterspellFacts } from "./revHitsRules.js";
 
 const uniqueIds = (values = []) => Array.from(new Set(
   (Array.isArray(values) ? values : [])
@@ -161,6 +162,7 @@ export async function executeSpellCastRecord({
     ...(gust ? { facts:gust } : {}),
     ...(cantrip ? { facts:cantrip } : {}),
     ...(thorn ? { facts:thorn } : {}),
+    ...(spell?.id === "counterspell" ? { facts: counterspellFacts(counterspell, targets) } : {}),
     // Scatter records the selection. Only a later, confirmed movement can
     // authorize departure and arrival on the map.
     ...(spell?.id === "xanathar-disperdere" ? { facts:{ selected:targets } } : {}),

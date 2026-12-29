@@ -1,9 +1,12 @@
 // This director is bundled only with the VTT. It receives the actual layers
 // visible to this observer after filtering, and no scene or mutation API.
 import { formMotion } from "./portraitForms.js";
+import { revBuffMotion } from "./revBuffMotion.js";
 import { encounterMotion } from "./portraitEncounter.js";
 import { thornMotion } from "./portraitThorn.js";
+import { revNatureMotion } from "./revNaturePortrait.js";
 import { terrainMotion } from "./portraitTerrain.js";
+import { revZonesMotion } from "./revZonesMotion.js";
 import { escapeMotion } from "./portraitEscape.js";
 import { elementsMotion } from "./portraitElements.js";
 import { barrierMotion } from "./portraitBarrier.js";
@@ -26,6 +29,9 @@ function keyframes(actor, last, key) {
 }
 
 const appearances = new Map([
+  // Shadow 016 Furia. The walk between entrance and contact is ordinary play.
+  ["s-rev-birth-A", [29,35,0,1]],
+  ["s-rev-depart-A", [8,14,1,0]],
   ["s-summoning-star-C", [22,30,0,1]],
   ["s-summoning-hover-C", [22,30,0,1]],
   ["s-summoning-return-C", [3,11,1,0]],
@@ -80,6 +86,13 @@ function jump({ layer, layers, actors }, actor, landing, from, out, enter, back)
 
 function spellMotion(input) {
   const {clip,layer,caster,actors} = input;
+  // Water 012, pillars. The hero spire begins at F6. Its passenger rises
+  // from F8 to F31, then stays on top until the lift or the pillar ends.
+  if (layer.revWall && /^s-rev-spire[12]?-A$/.test(clip) && Array.isArray(layer.lift)) {
+    const height=-.843*layer.radius*2;
+    return layer.lift.flatMap(id=>keyframes(actors.get(id),25,f=>
+      [0,height*(layer.restored ? 1 : ease((f-2)/23)),1]).map(t=>({...t,sustain:true})));
+  }
   const subject = actors.get(layer.targetId);
   // spatial-family/017. All times are relative to the named master.
   switch (clip) {
@@ -100,7 +113,7 @@ function spellMotion(input) {
   return [];
 }
 
-const directors = [formMotion, escapeMotion, spellMotion, barrierMotion, martialMotion, divineMotion, arcaneMotion, elementsMotion, partyMotion, encounterMotion, thornMotion, terrainMotion];
+const directors = [revBuffMotion, formMotion, escapeMotion, spellMotion, barrierMotion, martialMotion, divineMotion, arcaneMotion, elementsMotion, partyMotion, encounterMotion, thornMotion, revNatureMotion, terrainMotion, revZonesMotion];
 export function portraitMotion(event, layers, geometry) {
   const actors = new Map(geometry.filter(a => a?.id && a.center && Number.isFinite(a.center.x)
     && Number.isFinite(a.center.y)).map(a => [a.id,a]));

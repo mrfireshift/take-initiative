@@ -1,5 +1,6 @@
 import { ID } from "./constants.js";
 import { assignedViewer } from "./catalogueAmbientFacts.js";
+import { isRevZone } from "./revZonesData.js";
 import { messageViews } from "./catalogueAmbientView.js";
 import { hasEffectiveCondition } from "./conditionRulesCore.js";
 
@@ -18,7 +19,9 @@ export const visualAnchors = event => {
   const structural = !event.casterId && wallSurface(event);
   // A hidden gas cloud or tentacle field also suppresses its reactions.
   // Its occupants are independent targets, never anchors of the ground.
-  const field = event.mode !== "end" && ["cloudkill","black-tentacles","spiritual-weapon"].includes(event.spellId) ? event.zoneId : "";
+  const field = event.mode !== "end" && (isRevZone(event.spellId) ||
+    ["cloudkill","black-tentacles","spiritual-weapon","phb2014-rampicante-afferrante",
+      "spike-growth","plant-growth","xanathar-collera-della-natura"].includes(event.spellId)) ? event.zoneId : "";
   return [...new Set([event.casterId, field, ...(event.targetIds || []),
     ...(structural ? [] : (event.layers || []).map(layer => layer.targetId))].filter(Boolean))];
 };

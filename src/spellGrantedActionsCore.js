@@ -5,6 +5,7 @@
 // half on a passed save. Nothing is stored on the card: the action goes with the pill, when the concentration ends.
 // No imports beyond the constants: the catalog (spells-srd.js) and the console read it.
 import { ID } from "./constants.js";
+import { armActions } from "./revArmsFacts.js";
 
 export const SPELL_GRANT_ACTION_PREFIX = "spell-grant:";
 export const DRAGON_BREATH_SPELL_ID = "xanathar-soffio-del-drago";
@@ -114,7 +115,8 @@ export function spellGrantedActionsForItem(item) {
   const records = item?.metadata?.[META_KEY]?.[SPELLS_KEY];
   const grant = transformationGrant(item);
   const seen = new Set();
-  const actions = [...(Array.isArray(records) ? records : []).map(grantedAction), ...(grant?.actions || [])].filter((action) => {
+  const actions = [...(Array.isArray(records) ? records : []).flatMap(record => [grantedAction(record),
+    ...armActions(item, record, spellGrantActionId(record?.instanceId))]), ...(grant?.actions || [])].filter((action) => {
     if (!action || seen.has(action.id)) return false;
     seen.add(action.id);
     return true;

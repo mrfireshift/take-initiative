@@ -40,7 +40,8 @@ export function thornReel(distance,miss,pull=0) {
 export function reelFrame(reel,index,moving=false) {
   const frames=moving && reel?.moving || reel?.frames;
   const row=Array.isArray(frames)&&frames[Math.max(0,Math.min(index,frames.length-1))];
-  if(reel?.lead!==.125 || !Array.isArray(row) || !Number.isInteger(row[0]) || row[0]<0 || row[0]>=39
+  const max=frames?.length===47 || frames?.length===45 ? frames.length : 39;
+  if(reel?.lead!==.125 || !Array.isArray(row) || !Number.isInteger(row[0]) || row[0]<0 || row[0]>=max
     || !Number.isFinite(row[1]) || row[1]<0 || row[1]>.75)return;
   return row;
 }

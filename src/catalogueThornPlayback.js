@@ -1,7 +1,7 @@
 import { reelFrame } from "./catalogueThornGuide.js";
 
 const frame=1000/30;
-const allowed=layer=>/^\/vfx\/s-thorn-whi(?:p|ff)-A\.webm$/.test(layer.effect?.asset)
+const allowed=layer=>/^\/vfx\/s-(?:thorn-whi(?:p|ff)|rev-(?:tendril|glance))-A\.webm$/.test(layer.effect?.asset)
   && !!globalThis.document?.createElement && !!reelFrame(layer.reel,0);
 
 // Solo Owlbear. L’elemento locale è il video dell’incantesimo. Non leggiamo

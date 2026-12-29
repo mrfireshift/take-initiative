@@ -1,4 +1,5 @@
 import { dispelFieldId } from "./cleanseSpellRules.js";
+import { unaffectedByWilting, wilting } from "./revHitsRules.js";
 import { BOMBARDMENT_NOTE } from "./sorcererOptions.js";
 import { graveHealing, healingLabel, lifeCast, previewLifeCast } from "./clericHealing.js";
 import { warriorSpellIds } from "./zealot.js";
@@ -353,6 +354,7 @@ function normalizeTargetCandidates(
       ...(candidate?.uaFirst?{uaFirst:candidate.uaFirst}:{}),
       ...(candidate?.abjurerSave?{abjurerSave:true}:{}),
       ...(candidate?.uaGreater?{uaGreater:candidate.uaGreater}:{}),
+      ...(candidate?.uaType ? { uaType: candidate.uaType } : {}),
       ...(Array.isArray(candidate?.houndCasters) ? {houndCasters:candidate.houndCasters} : {}),
       ...(candidate?.preyId ? {preyId:candidate.preyId} : {}),
       ...(candidate?.counterId ? {counterId:candidate.counterId} : {}),
@@ -562,6 +564,8 @@ function hpPreviewFor(
         delta: null,
       };
       if (!base.available) return base;
+      if (spellId === wilting && unaffectedByWilting(candidate.uaType))
+        return { ...base, factor: "immune", factorLabel: "Immune", afterHP: beforeHP, delta: 0 };
       if (magicMissile) {
         // The sum of its darts, each one after the force defense and Shield (the same as the commit).
         const darts = magicMissileTargetDamage({
@@ -1532,6 +1536,10 @@ export function buildUnifiedPanelViewModel({
       parts.length?parts.map(part=>part.type):spellPanelDamageTypes(contract?.spell?.id,session?.triggerRuntime,session?.castContext?.transmutedType));
     const deceit=candidate.soulOfDeceit && deceitNote(contract?.spell?.id);
     const saveNotes = [
+      ...(contract?.spell?.id === wilting && unaffectedByWilting(candidate.uaType)
+        ? ["Nessun effetto su costrutti e non morti."] : []),
+      ...(contract?.spell?.id === wilting && candidate.uaType === "plant"
+        ? ["Vegetale · svantaggio al tiro salvezza."] : []),
       ...(["attack","attack-and-save"].includes(outcomeMode) && candidate.uaFirst &&
         candidate.uaFirst===session?.casterId?[explorerHint]:[]),
       ...(saveDescriptor?.ability && ["save","attack-and-save"].includes(outcomeMode) && candidate.abjurerSave ? [SPELL_SAVE_NOTE] : []),

@@ -9,12 +9,18 @@ import { dancingState, lightsSignature } from "./catalogueLights.js";
 import { resolveOutside } from "./catalogueAmbientFacts.js";
 import { outsideObserver } from "./catalogueAmbientView.js";
 import { mountHand, handCommitted } from "./catalogueHandRuntime.js";
+import { dragonDepartures, mountSpirits } from "./revSpiritRuntime.js";
 import { silkGripLive } from "./catalogueSilkFacts.js";
 import { silkObserver } from "./catalogueSilkPlayback.js";
 import { mountSensor } from "./catalogueAmbientSensorSession.js";
+import { mountStride } from "./revStride.js";
 import { groundMask, groundSignature } from "./catalogueGround.js";
 import { jetPose } from "./catalogueTerrain.js";
 import { terrainObserver } from "./catalogueTerrainFacts.js";
+import { revNatureObserver } from "./revNatureFacts.js";
+import { isRevZone } from "./revZonesData.js";
+import { liveRevZone, revWindObserver } from "./revZonesFacts.js";
+import { revWallsObserver, resizeCurtain } from "./revWallsFacts.js";
 import { marshGripLive } from "./catalogueMarshFacts.js";
 import { marshObserver } from "./catalogueMarshPlayback.js";
 import { frostChanges, frostObserver, holdsFrost } from "./catalogueFrostFacts.js";
@@ -26,6 +32,7 @@ import { departingStar, prepareLocalGesture, followLocalGesture, synchronizeOrbi
 import { seesThrough } from "./portraitSight.js";
 import { followBond, sendReservedVisual, sendVisualUndo, visiblePartyLayers } from "./partyView.js";
 import { independentRays, layerAnchors, publicRays, publicAnchors, publicToken, publicWall, reservedVisual, visualAnchors, visualOwner, wallSurface } from "./visualAudience.js";
+import { hasIndividualFlashes, visibleFlashes } from "./revHitsAudience.js";
 import { holdsPoison, sickness } from "./catalogueRay.js";
 import { holdsBeacon } from "./catalogueBellFacts.js";
 import { appliedClassPill, changedEchoes, distractionExpired, distractionSpent, flightFacts, frenzyJoined, primalVisual, rageClosing } from "./classCatalogueFacts.js";
@@ -33,6 +40,8 @@ import { NIMBUS } from "./paladinAura.js";
 import { countercharm, frenzy, lethargy, primal } from "./classCatalogueScores.js";
 import { resolveRogueCue, sendRogueVisual } from "./rogueView.js";
 import { followPortrait } from "./roguePortrait.js";
+import { currentInitiativeTurnKey as bladeTurnKey } from "./turnBoundaryCore.js";
+import { revArmsCommitted, holyVeils } from "./revArmsFacts.js";
 import { committedStrike, visualChoice } from "./partySecondary.js";
 import { dispatchSummons } from "./catalogueSummonsEvents.js";
 import { floodAction, floodRoots } from "./cataloguePartialEvents.js";
@@ -136,6 +145,7 @@ const PENDING_UNDO_REHYDRATION_TTL_MS = 2500;
 let sceneReadyUnsubscribe = null;
 
 let hand = null;
+let spirits = null;
 let sensor = null;
 const outsideView = outsideObserver((id,event,layer,fade) => {
   const entry = fade && activeLifecycleVisuals.get(event.lifecycleId)?.find(row => row.itemId === id);
@@ -143,6 +153,9 @@ const outsideView = outsideObserver((id,event,layer,fade) => {
   else void deleteLocalItem(id,event.sceneEpoch);
 }, () => { undoRehydrationSeq += 1; scheduleRehydration(110); });
 const terrainView = terrainObserver();
+const natureView = revNatureObserver();
+const windView = revWindObserver();
+const wallView = revWallsObserver();
 const silkView = silkObserver({
   api:OBR, active:activeLifecycleVisuals, schedule:scheduleIndependent, clock:clockNow,
   clear:id=>{ clearLifecycleTimers(id); void clearLifecycleVisuals(id,[],false,"",currentSceneEpoch()); },
@@ -152,11 +165,15 @@ const marshView = marshObserver({ zoneKey:SPELL_STATIC_ZONE_META_KEY, place:zone
 const frostView = frostObserver();
 function resetRendererStateForSceneUnload() {
   terrainView.reset();
+  natureView.reset();
+  windView.reset();
+  wallView.reset();
   marshView.reset();
   frostView.reset();
   outsideView.reset();
   sensor?.reset();
   hand?.reset();
+  spirits?.reset();
   silkView.reset();
   for (const timer of pendingTimers) clearTimeout(timer);
   pendingTimers.clear();
@@ -527,6 +544,10 @@ async function hasValidSceneAnchors(event, layer = null) {
       return false;
     }
   }
+  if (layer && isRevZone(event.spellId) && !liveRevZone(items,event,layer)) {
+    if (layer.persistent) scheduleRehydration(110);
+    return false;
+  }
   const ids = layerAnchors(event,layer);
   if (!publicAnchors(items, ids) && await OBR.player.getRole().catch(() => "") !== "GM") {
     if (layer?.persistent && event.lifecycleId) obscuredLifecycles.set(event.lifecycleId, ids);
@@ -680,7 +701,7 @@ async function renderLayer(event, layer, playAt = null, tracks) {
       const player = personal ? await OBR.player.getId().catch(() => "") : "";
       guardedVideos.set(item.id, { ids: layerAnchors(event,layer), lifecycleId: isPersistentStart ? lifecycleId : "",
         ...(isPersistentStart && (layer.marshGrip || layer.silkGrip || layer.silkArea || (layer.attachedTo === "zone" &&
-          (score?.barrier || layer.drift || (layer.terrainHand && layer.hold))))
+          (score?.barrier || score?.rev === "Zones" || score?.rev === "Nature" || layer.drift || (layer.terrainHand && layer.hold))))
           ? { exitZone:event.zoneId } : {}),
         personal, player, epoch: event.sceneEpoch });
     }
@@ -690,6 +711,13 @@ async function renderLayer(event, layer, playAt = null, tracks) {
         () => playAt === null ? performance.now() - start : (clockNow() ?? playAt) - playAt,
         () => activeLocalVideoIds.has(item.id) && isCurrentSceneEpoch(event.sceneEpoch));
       if (stop) bondSubscriptions.set(item.id, stop);
+    }
+    if (playAt !== null && event.spellId === "foresight" && layer.targetId && layer.oneShot) {
+      const echo = hostAnimation()?.foresightEcho;
+      if (echo) void echo(OBR,buildImage,layer.targetId,layer.radius*2,
+        () => (clockNow() ?? playAt) - playAt,
+        () => activeLocalVideoIds.has(item.id) && isCurrentSceneEpoch(event.sceneEpoch))
+        .catch(error => console.warn("[spell] Previsione",error));
     }
     if (layer.wizardPortrait && layer.flight) {
       const start = performance.now();
@@ -740,6 +768,7 @@ async function renderLayer(event, layer, playAt = null, tracks) {
         ...(isPersistentStart && layer.beacon ? { beacon:layer.beacon, markSpell:event.spellId } : {}),
         ...(isPersistentStart && event.spellId === sickness ? { sickness:true } : {}),
         ...(isPersistentStart && layer.frost ? { frost:layer.frost } : {}),
+        ...(isPersistentStart && layer.curtain ? { curtain:layer.curtain } : {}),
         ...(isPersistentStart && layer.wisp ? { wisp:{ ...layer.wisp, owner:event.casterId } } : {}),
         ...(isPersistentStart && event.spellId === "light" ? { lightOwner: event.casterId, lightInstance: lifecycleId } : {}),
         ...(isPersistentStart && event.spellId === "harm" ? { reductionId: layer.targetId } : {}),
@@ -754,6 +783,7 @@ async function renderLayer(event, layer, playAt = null, tracks) {
         ...(isPersistentStart && event.spellId === STARRY ? { star: layer.effectId } : {}),
         ...(privateCharm ? { privateWizardAnchors: [event.casterId, ...event.targetIds] } : {}),
         ...(layer.ember != null ? { ember: layer.ember, turn: layer.rotation || 0, localStart } : {}),
+        ...(isPersistentStart && layer.bladeTurn ? { bladeTurn:layer.bladeTurn } : {}),
         ...(isPersistentStart && layer.outro ? { outro: { event, layer } } : {}),
         ...(isPersistentStart && layer.deposit ? { deposit:{ owner:event.casterId,signature:layer.cutCells?.holes.join(",") || "" } } : {}),
         ...(isPersistentStart && layer.held ? { heldId: layer.targetId, held: layer.held } : {}),
@@ -873,15 +903,16 @@ async function renderEvent(event) {
   if (event.sceneEpoch != null && !isCurrentSceneEpoch(event.sceneEpoch)) return false;
   if (!markEvent(event.eventId)) return false;
   const lifecycleId = String(event.lifecycleId || "").trim();
-  if (independentRays(event) && event.targetIds?.length > 1 && await OBR.player.getRole().catch(() => "") !== "GM") {
+  if ((hasIndividualFlashes(event) || (independentRays(event) && event.targetIds?.length > 1))
+      && await OBR.player.getRole().catch(() => "") !== "GM") {
     const items = await OBR.scene.items.getItems(visualAnchors(event)).catch(() => []);
-    event = publicRays(event, items);
+    event = hasIndividualFlashes(event) ? visibleFlashes(event, items) : publicRays(event, items);
     if (!event || !isCurrentSceneEpoch(event.sceneEpoch)) return false;
   }
   let layers = await visiblePartyLayers(event, Array.isArray(event.layers) ? event.layers : []);
   // A reconnect can land on an already concealed root, before this client
   // has observed any change. Only restore the still-active loops on reveal.
-  if (!layers.length && lifecycleId && (directionFor(event.spellId)?.marsh || directionFor(event.spellId)?.silk || event.spellId==="spiritual-weapon")
+  if (!layers.length && lifecycleId && (directionFor(event.spellId)?.marsh || directionFor(event.spellId)?.silk || isRevZone(event.spellId) || event.spellId==="spiritual-weapon")
       && event.mode === "start" && event.layers?.some(layer => layer.persistent)) {
     if (obscuredLifecycles.size >= MAX_RENDERED_EVENTS) obscuredLifecycles.delete(obscuredLifecycles.keys().next().value);
     obscuredLifecycles.set(lifecycleId, visualAnchors(event));
@@ -980,7 +1011,13 @@ async function renderEvent(event) {
       await clear(DEFAULT_END_FADE_MS);
     }
   } else {
-    if ((event.spellId === wizard.ward || directionFor(event.spellId)?.marsh || directionFor(event.spellId)?.silk) && layers.some(layer => layer.persistent)) {
+    if (directionFor(event.spellId)?.rev==="Nature") {
+      // Separate public and private deliveries of the same briar field
+      // may share the lifecycle but must never suppress one another.
+      const live=activeLifecycleVisuals.get(lifecycleId);
+      if (live) layers=layers.filter(l=>!l.persistent || !live.some(e=>e.loop && !e.leaving && e.effectId===l.effectId));
+    }
+    if ((event.spellId === wizard.ward || directionFor(event.spellId)?.marsh || directionFor(event.spellId)?.silk || isRevZone(event.spellId)) && layers.some(layer => layer.persistent)) {
       // Rehydration may have already drawn the sigil by the time the opening arrives.
       if (activeLifecycleVisuals.get(lifecycleId)?.some(entry => entry.loop))
         layers = layers.filter(layer => !layer.persistent);
@@ -1202,6 +1239,13 @@ async function hushLoops(featureId, event) {
   }).catch(() => []);
   for (const lifecycleId of new Set(loops.map((item) => item.metadata[LOCAL_META].lifecycleId)))
     await clearLifecycleVisuals(lifecycleId, [event.casterId], true, event.casterId, event.sceneEpoch, HUSH_FADE_MS);
+}
+
+function endThrownBlades(state) {
+  const turn=bladeTurnKey(state);
+  for (const [id,entries] of activeLifecycleVisuals)
+    if (entries.some(e=>e.bladeTurn && turn!==e.bladeTurn))
+      void clearLifecycleVisuals(id,[],false,"",currentSceneEpoch());
 }
 
 async function clearLifecycleVisuals(
@@ -1640,6 +1684,11 @@ async function buildSceneVisualEvent({
   const normalizedCasterId = String(casterId || "").trim();
   let selected = normalizeIdList(targetIds);
   const score = directionFor(spellId);
+  if (spellId==="xanathar-guardiano-della-natura" && mode==="start" && !facts?.restoring) {
+    const [actor]=await OBR.scene.items.getItems([normalizedCasterId]).catch(()=>[]);
+    const meta=actor?.metadata?.[ID+"/meta"];
+    facts={...facts,airborne:Number(meta?.elevation)>0 || meta?.climbing===true};
+  }
   if (score?.outside && mode === "start") {
     const key = String(resolvedEventId);
     const confirmed = await resolveOutside(OBR,{
@@ -1674,7 +1723,7 @@ async function buildSceneVisualEvent({
     facts ||= {};
   }
   // A preview can contain bystanders. For directed spells only the resolved list counts.
-  const normalizedTargetIds = (score?.barrier || score?.marsh || score?.silk) && score.pointOnly && !facts?.cue
+  const normalizedTargetIds = (score?.barrier || score?.marsh || score?.silk || score?.rev === "Zones" || score?.rev === "Nature") && score.pointOnly && !facts?.cue
     ? [] : score ? selected
     : normalizeIdList([...selected, ...normalizeIdList(preview?.targetIds)]);
   const [gridDpi, gridScaleValue] = await Promise.all([
@@ -1870,10 +1919,10 @@ async function emitVisual({
       // Partial endings name only the panel that broke, never the caster.
       if (event.partial && spellId === "wall-of-ice") event.targetIds = normalizeIdList(targetIds);
       await OBR.broadcast.sendMessage(EMBERS_MATCHED_VISUAL_CHANNEL, event, { destination: "ALL" });
-    } else if (independentRays(event) && event.targetIds.length > 1) {
+    } else if (hasIndividualFlashes(event) || (independentRays(event) && event.targetIds.length > 1)) {
       const items = await OBR.scene.items.getItems(visualAnchors(event)).catch(() => []);
       if (!isCurrentSceneEpoch(originEpoch)) return { sent: false, reason: "stale-scene-epoch" };
-      const publicView = publicRays(event,items);
+      const publicView = hasIndividualFlashes(event) ? visibleFlashes(event,items) : publicRays(event,items);
       const full = publicView && publicView.targetIds.length === event.targetIds.length &&
         publicView.layers.length === event.layers.length;
       await OBR.broadcast.sendMessage(EMBERS_MATCHED_VISUAL_CHANNEL, full ? publicView : event, { destination:full ? "ALL" : "LOCAL" });
@@ -1983,6 +2032,7 @@ function addLifecycleEnd(map, {
   if (!normalizedLifecycleId) return;
   if (normalizedSpellId && !isMatchedSpellVisualSpell(normalizedSpellId)) return;
   if (directionFor(normalizedSpellId)?.summon) return; // Ends on the spirit rather than the caster.
+  if (normalizedSpellId==="xanathar-drago-illusorio" || normalizedSpellId==="mirror-image") return; // Real prop or remaining copies own their end.
   if (normalizedFeatureId && !isMatchedClassFeatureVisual(normalizedFeatureId)) return;
   if (!normalizedSpellId && !normalizedFeatureId) return;
   const key = `${normalizedFeatureId ? "feature" : "spell"}:${normalizedLifecycleId}`;
@@ -2057,6 +2107,8 @@ export async function emitMatchedVisualEndsFromMutation(
       : [];
   if (!mutation.duplicate) {
     void handCommitted(OBR,mutation).catch(error=>console.warn("[mano]",error));
+    for (const event of dragonDepartures(mutation))
+      void emitMatchedSpellVisual({ ...event, sceneEpoch }).catch(error=>console.warn("[drago]",error));
     void dispatchSummons(OBR, emitMatchedSpellVisual, mutation, history, sceneEpoch)
       .catch(error => console.warn("[evocazioni] visual", error));
     for (const event of formEvents(mutation, changes))
@@ -2068,6 +2120,8 @@ export async function emitMatchedVisualEndsFromMutation(
     if (maple) void emitMatchedClassFeatureVisual({ ...maple, sceneEpoch }).catch(error => console.warn("[primal] visual", error));
     const wave = floodAction(mutation, history, SPELL_STATIC_ZONE_META_KEY);
     if (wave) void emitMatchedSpellVisual({ ...wave, sceneEpoch }).catch(error => console.warn("[spell] flood", error));
+    for (const arm of revArmsCommitted(history, changes))
+      void emitMatchedSpellVisual({ ...arm, sceneEpoch }).catch(error => console.warn("[spell] weapon", error));
     const strike = committedStrike(history, changes, mutation);
     if (strike) void emitMatchedSpellVisual({ ...strike, sceneEpoch }).catch(error => console.warn("[spell] smite", error));
     for (const cue of frostChanges(mutation,history))
@@ -2096,6 +2150,10 @@ export async function emitMatchedVisualEndsFromMutation(
   const dismissedSpirits=new Map();
   for (const change of changes) {
     const itemId = String(change?.id || "").trim();
+    const keptVeils = holyVeils(change.after?.conditions,itemId);
+    for (const veil of holyVeils(change.before?.conditions,itemId)) {
+      if (!keptVeils.some(next=>next.lifecycleId===veil.lifecycleId)) addLifecycleEnd(ends,{...veil,partial:false});
+    }
     const wardsBefore = tranquilityLoops(change.before?.conditions,itemId);
     const wardsAfter = tranquilityLoops(change.after?.conditions,itemId);
     for (const ward of wardsBefore) {
@@ -2408,16 +2466,22 @@ export async function rehydratePersistentVisuals() {
     });
     // Solo i cicli delle forme e dello scudo dipendono anche dallo stato di altre capacità.
     frostView.observe(items,sceneEpoch);
+    natureView.observe(items,sceneEpoch);
+    windView.observe(items,sceneEpoch);
     silkView.observe(items,sceneEpoch);
     hand?.sync();
+    spirits?.sync();
     frostView.tick(sceneMetadata?.[SCENE_STATE_KEY]);
-    for (const { id,quiet,refresh } of [...terrainView.reconcile(lifecycles,shownLifecycles,sceneEpoch,items),
+    for (const { id,quiet,refresh,fadeMs } of [...terrainView.reconcile(lifecycles,shownLifecycles,sceneEpoch,items),
+      ...windView.stale(lifecycles,shownLifecycles),
+      ...wallView.reconcile(lifecycles,shownLifecycles,sceneEpoch),
+      ...natureView.reconcile(lifecycles,shownLifecycles),
       ...marshView.stale(lifecycles,shownLifecycles),
       ...frostView.reconcile(lifecycles,shownLifecycles)]) {
       clearLifecycleTimers(id);
       if (refresh) { shownLifecycles.delete(id); undoRehydrationSeq += 1; }
       if (quiet) for (const entry of activeLifecycleVisuals.get(id) || []) delete entry.outro;
-      await clearLifecycleVisuals(id,[],false,"",sceneEpoch);
+      await clearLifecycleVisuals(id,[],false,"",sceneEpoch,fadeMs);
     }
     const liveMonk = new Set(lifecycles.filter(l=>managedMonkLoop(l.featureId)).map(l=>l.lifecycleId));
     for (const [id,shown] of shownLifecycles) {
@@ -2489,7 +2553,8 @@ export async function rehydratePersistentVisuals() {
           layer.delay = layer.outro.duration + (redrawnAt === null ? 0 : PREPARE_MS);
       if (redrawnAt !== null) {
         const firstGrip = !facts?.afterRelease && event.layers.some(l=>l.terrainHand && l.hold && !l.restored);
-        event.startAt = redrawnAt + (firstGrip ? PREPARE_MS : 0);
+        const growing = event.layers.some(l=>l.revWall && l.hold && !l.restored);
+        event.startAt = redrawnAt + (firstGrip ? PREPARE_MS : growing ? openingLead({short:true}) : 0);
       }
       schedule(() => renderEvent(event), 0, lifecycleId);
       pendingUndoRehydrations.delete(lifecycleId);
@@ -2581,6 +2646,8 @@ function pruneDetachedLayers(items) {
         }
       }
       if (entry.gate && !entry.leaving) turnGate(OBR.scene.local, entry, items, scheduleIndependent,
+        () => activeLocalVideoIds.has(entry.itemId) && isCurrentSceneEpoch(entry.sceneEpoch));
+      if (entry.curtain && !entry.leaving) resizeCurtain(OBR.scene.local,entry,items,
         () => activeLocalVideoIds.has(entry.itemId) && isCurrentSceneEpoch(entry.sceneEpoch));
       if (entry.gesture && !entry.leaving) {
         const owner = items.find(t => t.id === entry.attachmentId);
@@ -2745,6 +2812,10 @@ export function mountEmbersMatchedVisualRenderer() {
     remove:itemId=>leave({itemId,sceneEpoch:currentSceneEpoch()},0), clockNow,
     motion:layer=>hostAnimation()?.handMotion?.(layer) || [],
   });
+  spirits = mountSpirits(OBR,{
+    buildImage, buildLocalVideoItem, enabled:animationsEnabled, own:id=>activeLocalVideoIds.add(id),
+    remove:(itemId,fade)=>leave({itemId,sceneEpoch:currentSceneEpoch()},fade), clockNow,
+  });
   sensor = mountSensor(OBR,{
     buildImage, enabled:animationsEnabled, own:id=>activeLocalVideoIds.add(id),
     remove:(itemId,fade)=>leave({itemId,sceneEpoch:currentSceneEpoch()},fade),
@@ -2764,6 +2835,10 @@ export function mountEmbersMatchedVisualRenderer() {
       void renderPersonalCue(data, localEpoch).catch(error => console.warn("[party] effetto privato:", error?.message || error));
       return;
     }
+    if (typeof data.mirrorLoss==="string") {
+      void spirits?.loss(data.mirrorLoss);
+      return;
+    }
     if (data.privateCue) {
       void resolveRogueCue(data, localEpoch, buildSceneVisualEvent).then(renderEvent)
         .catch(error => console.warn("[ladro] effetto privato:", error?.message || error));
@@ -2774,6 +2849,8 @@ export function mountEmbersMatchedVisualRenderer() {
     scheduleEvent(() => renderEvent(localEvent), 0, localEvent?.lifecycleId);
   });
   const track = movementObserver();
+  const stride = mountStride(OBR, { buildImage, native: !!hostAnimation(), enabled: animationsEnabled, epoch: currentSceneEpoch });
+  const stopStrideOption = runtimeOptionsService.subscribe?.(selectEmbersAnimationsEnabled, stride.option, { emitCurrent: false });
   const water = hostAnimation()?.escapeView?.listen(OBR, {
     current:currentSceneEpoch, clock:clockNow,
     active:id => {
@@ -2797,12 +2874,16 @@ export function mountEmbersMatchedVisualRenderer() {
   const stopThaw = OBR.scene.onMetadataChange?.(metadata => {
     outsideView.state(metadata);
     sensor?.changed();
+    endThrownBlades(metadata?.[SCENE_STATE_KEY]);
     if (frostView.tick(metadata?.[SCENE_STATE_KEY])) scheduleRehydration(40);
   });
   const stopAnchors = OBR.scene.items?.onChange?.((items, meta) => {
+    stride.observe(items, meta);
     outsideView.items(items);
     sensor?.changed();
     watchMeteors(items,currentSceneEpoch());
+    if (wallView.observe(items,SPELL_STATIC_ZONE_META_KEY,currentSceneEpoch(),meta?.origin==="undo"))
+      scheduleRehydration(30);
     if (frostView.observe(items,currentSceneEpoch()))
       scheduleIndependent(() => scheduleRehydration(0),meta?.origin==="undo" ? 100 : 1800);
     silkView.observe(items,currentSceneEpoch(),meta?.origin==="undo");
@@ -2814,7 +2895,14 @@ export function mountEmbersMatchedVisualRenderer() {
     if (marsh.added) scheduleIndependent(() => scheduleRehydration(0),meta?.origin==="undo" ? 90 : 1600);
     if (terrainView.observe(items,SPELL_STATIC_ZONE_META_KEY,currentSceneEpoch(),meta?.origin==="undo"))
       scheduleRehydration(110);
+    if (windView.observe(items,currentSceneEpoch())) {
+      undoRehydrationSeq += 1;
+      scheduleRehydration(50);
+    }
     pruneDetachedLayers(items);
+    const flora=natureView.observe(items,currentSceneEpoch(),meta?.origin==="undo");
+    if (flora==="cast") scheduleIndependent(()=>scheduleRehydration(0),2100);
+    else if (flora) scheduleRehydration(110);
     water?.observe(items,meta);
     track(items,meta?.origin==="undo");
     // A cast entirely concealed at launch never sent this client an event. When its
@@ -2829,9 +2917,9 @@ export function mountEmbersMatchedVisualRenderer() {
       if (epoch !== visibilityEpoch) { visibility.clear(); visibilityEpoch = epoch; }
       const next = new Map(items.filter(t => {
         if (t.layer === "CHARACTER") return true;
-        if (t.layer === "PROP" && t.metadata?.[ID+"/spellBoardToken"]?.spellId === "spiritual-weapon") return true;
+        if (t.layer === "PROP" && ["spiritual-weapon","phb2014-rampicante-afferrante"].includes(t.metadata?.[ID+"/spellBoardToken"]?.spellId)) return true;
         const zone = t.metadata?.[SPELL_STATIC_ZONE_META_KEY];
-        return zone && (zone.role || "root") === "root" && (directionFor(zone.spellId)?.marsh || directionFor(zone.spellId)?.silk);
+        return zone && (zone.role || "root") === "root" && (directionFor(zone.spellId)?.marsh || directionFor(zone.spellId)?.silk || isRevZone(zone.spellId) || directionFor(zone.spellId)?.rev==="Nature");
       })
         .map(t => [t.id, publicToken(t) ? String(visualOwner(t) || "public") : ""]));
       if ([...next].some(([id, owner]) => owner && visibility.has(id) && visibility.get(id) !== owner)) {
@@ -2869,8 +2957,12 @@ export function mountEmbersMatchedVisualRenderer() {
     }
   });
   unsubscribe = () => {
+    stopStrideOption?.();
+    stride.stop();
     hand?.dispose();
     hand=null;
+    spirits?.dispose();
+    spirits=null;
     sensor?.stop();
     sensor=null;
     stopHits?.(); stopClips?.(); water?.stop(); stopAnchors?.(); stopThaw?.();

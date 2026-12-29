@@ -1,3 +1,4 @@
+import { revisionLayers } from "./revisionScores.js";
 import { barrierLayers, WALL } from "./catalogueBarrier.js";
 import { terrainLayers } from "./catalogueTerrain.js";
 import { silkLayers } from "./catalogueSilk.js";
@@ -53,6 +54,7 @@ function accepts(p,facts,id) {
 }
 
 export function catalogueLayers(input) {
+  if (input.score.rev) return revisionLayers(input);
   const {score, effects, mode, source, diameter, casterId, targets, dpi, gridScale, preview, placement, choice, facts, zoneId} = input;
   if (score.barrier || (score.id === WALL && facts.cue === "barrier")) return barrierLayers(input);
   if (score.terrain) return terrainLayers(input);

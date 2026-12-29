@@ -1,3 +1,4 @@
+import { strideDirection } from "./revStride.js";
 import { actionScores } from "./actionScores.js";
 import { utilityScores } from "./utilityScores.js";
 import { partyScores } from "./partyScores.js";
@@ -80,7 +81,10 @@ const frozen = entries => Object.freeze(entries.map(score => Object.freeze({
 })));
 export const spellDirections = frozen(scores);
 export const featureDirections = frozen([...featureScores, ...classCatalogueScores]);
-const byId = new Map([...spellDirections, ...featureDirections].map(score => [score.id, score]));
+// Movement observers have no fake start/end plates. Only video directions
+// enter compileDirections and the WebM event channel.
+export const dynamicSpellDirections = Object.freeze([strideDirection]);
+const byId = new Map([...spellDirections, ...featureDirections, ...dynamicSpellDirections].map(score => [score.id, score]));
 export const directionFor = id => byId.get(id);
 
 // The same data feeds the SDK event, lifecycle restoration and the development studio.

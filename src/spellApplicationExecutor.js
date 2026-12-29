@@ -2,6 +2,8 @@ import { wardedSpellHit, wardOperations, wardRecords } from "./wizardWardDamage.
 import { wardState, wardAdjustment } from "./wizardWard.js";
 import { emissaryReturn } from "./emissaryDamage.js";
 import { handAction } from "./catalogueHandRuntime.js";
+import { dragonBreath } from "./revSpirit.js";
+import { notifyLastMirror } from "./revSpiritRuntime.js";
 import OBR from "@owlbear-rodeo/sdk";
 import { ID } from "./constants.js";
 import { endSurgeVeil } from "./wildMagicInvisibility.js";
@@ -83,6 +85,8 @@ import { classHealingVisuals, sendClassHealing } from "./classHealingVisuals.js"
 import { elementAction } from "./partySecondary.js";
 import { remainingMeteors } from "./catalogueMeteors.js";
 import { terrainClamp } from "./catalogueTerrainFacts.js";
+import { revNatureAction } from "./revNatureFacts.js";
+import { revWallsBeam, revWallsLine } from "./revWallsFacts.js";
 import { currentSceneEpoch } from "./sceneEpoch.js";
 import {
   requestSpellAreaPlacement,
@@ -494,6 +498,8 @@ export async function executeSpellActiveAction({
       postCommitPending: true,
     });
   }
+  if (actionId==="mirror-image-duplicate-destroyed" && spell?.id==="mirror-image")
+    await notifyLastMirror(OBR,group,mutation).catch(error=>console.warn("[riflesso]",error));
   const hexMove = actionId === "hex-move" && spell?.id === "phb2014-sortilegio";
   if ((hexMove || (actionId === "hunters-mark-move" && spell?.id === "hunters-mark")) && !mutation.duplicate
       && group?.casterId && group.instanceId && selectedTargetIds.length === 1) {
@@ -1284,6 +1290,15 @@ async function executeStructureSegmentResolution({
   });
   requireAppliedEffectsMutation(structureMutation);
   const changedIds = structureMutation.changedIds || [];
+  if (rule.spellId === "wall-of-stone" && plan.destroyed && segmentItem && !structureMutation.duplicate
+    && (typeof isCurrent !== "function" || sceneEpoch == null || isCurrent(sceneEpoch))) {
+    // Break only the committed segment. The other panels keep their own poses.
+    const preview = segmentItem.metadata[SPELL_STATIC_ZONE_META_KEY].geometry;
+    await emitMatchedSpellVisual({ spellId: rule.spellId, casterId: payload.casterId, targetIds: [],
+      eventId: (commandId || structureMutation.commandId || payload.instanceId) + ":gap:" + plan.segment.index,
+      facts: { cue:"gap" }, preview, persistent:false, sceneEpoch:currentSceneEpoch(),
+    }).catch(error => console.warn("[spell] breccia di pietra",error));
+  }
   if (rule.spellId === "wall-of-ice" && plan.destroyed && segmentItem && !structureMutation.duplicate
     && (typeof isCurrent !== "function" || sceneEpoch == null || isCurrent(sceneEpoch))) {
     // The panel breaks, and its sheet of frigid air stays as long as the wall.
@@ -1725,6 +1740,7 @@ export async function executeSpellActiveResolution({
   }
   let foe=null,foeTurnPatch=null;
   let staticZoneShortening = null;
+  let lightOrigin = null;
   if (!prismaticWallResolution && action?.shortenStaticZone && payload?.zoneItemId) {
     const [[zoneItem], scale] = await Promise.all([
       OBR.scene.items.getItems([payload.zoneItemId]),
@@ -1763,6 +1779,7 @@ export async function executeSpellActiveResolution({
       ...shortening,
       ruleId: String(zoneMetadata.ruleId || ""),
     };
+    lightOrigin = revWallsLine(zoneItem,shorteningSide);
     if (shortening.endsSpell && action.shortenStaticZone.endSpellAtZero === true) {
       operations.push(
         {
@@ -2518,6 +2535,8 @@ export async function executeSpellActiveResolution({
   const attackSummary = activeAttackSummary(action, attackOutcome, attackEntries, ids, byId, directHitEntry);
   const activationLabel = `Attivazione: ${spellName} · ${actionLabel}${attackSummary ? ` → ${attackSummary}` : ""}`;
   const historyPayload = {
+    ...(["holy-weapon-dismiss","hail-of-thorns-area"].includes(payload.actionId) && placement?.start
+      ? { armOrigin: {x:placement.start.x,y:placement.start.y} } : {}),
     type: payload.type,
     spellId: payload.spellId,
     instanceId: payload.instanceId,
@@ -2622,6 +2641,12 @@ export async function executeSpellActiveResolution({
     if (event) await emitMatchedSpellVisual({ ...event, sceneEpoch:currentSceneEpoch() })
       .catch(error => console.warn("[turbine] espulsione",error));
   }
+  if (action?.id === "grasping-vine-lash" && ids.length === 1
+      && (typeof isCurrent !== "function" || sceneEpoch == null || isCurrent(sceneEpoch))) {
+    const vine = revNatureAction({ payload, mutation, commandId, items:sharedHpSceneItems, sceneEpoch:currentSceneEpoch(),
+      targetId:ids[0], outcome:activeResolutionOutcome(normalizedPayload,ids[0],attackOutcome) });
+    if (vine) await emitMatchedSpellVisual(vine).catch(error=>console.warn("[rampicante] esito",error));
+  }
   if (action?.id === "arcane-gate-far-portal") {
     await showGateAction(OBR, emitMatchedSpellVisual, payload, mutation, ids, commandId, currentSceneEpoch(),
       () => typeof isCurrent !== "function" || sceneEpoch == null || isCurrent(sceneEpoch))
@@ -2652,6 +2677,9 @@ export async function executeSpellActiveResolution({
   }
   // What an ice, lightning, acid or thunder spell does again after its cast; its targets take their colour with the clip.
   const again = mutation.duplicate || (typeof isCurrent === "function" && sceneEpoch != null && !isCurrent(sceneEpoch)) ? null
+    : action?.id === "enervation-repeat" && payload.spellId === "xanathar-debilitazione"
+    ? { targetIds: ids, facts: { ...catalogueFacts({ spellId: payload.spellId, instanceId: payload.instanceId,
+        casterId: payload.casterId, targetIds: ids }, mutation), cue: "drain" } }
     : elementAction({ actionId: action?.id, instanceId: payload.instanceId, placement, targetIds: ids, attacks: attackEntries,
       attackOutcome, directHit: directHitEntry, outcomes: normalizedPayload.outcomes?.byTarget || normalizedPayload.outcomes });
   if (again && action.id === "melf-meteor") {
@@ -2665,12 +2693,28 @@ export async function executeSpellActiveResolution({
     if (pushes.length) again.facts.pushes = Object.fromEntries(pushes.map(id=>[id,gustPushes[id]]));
   }
   const struckIds = struckTargets([...causalTargets, ...attackEntries.map(entry => ({ id: entry.targetId, outcome: entry.attackOutcome }))]);
+  if (!mutation.duplicate && action?.id === "wall-of-light-beam" && lightOrigin
+    && (typeof isCurrent !== "function" || sceneEpoch == null || isCurrent(sceneEpoch))) {
+    const beam = revWallsBeam({ payload, attackEntries, attackOutcome, ids, lightOrigin,
+      commandId: commandId || mutation.commandId, sceneEpoch: currentSceneEpoch() });
+    if (beam) await emitMatchedSpellVisual(beam).catch(error => console.warn("[spell] raggio dal muro",error));
+  }
   // Awaited: the action's own window closes as soon as this returns.
   // Lightning Arrow ends here, and may take the window away sooner: the coordinator shows it (committedStrike).
   if (again && action.id !== "lightning-arrow-area") {
     await emitMatchedSpellVisual({ ...again, spellId: payload.spellId, casterId: payload.casterId, persistent: false, impactIds: struckIds,
       eventId: `${commandId || mutation.commandId}:${action.id}`, sceneEpoch: currentSceneEpoch() })
       .catch(error => console.warn("[spell] action visual", error));
+  }
+  if (!mutation.duplicate && action?.id === "aura-of-vitality-heal" && payload.spellId === "phb2014-aura-di-vitalita"
+      && ids.length === 1 && resolutionHealingByTarget.has(ids[0])
+      && (typeof isCurrent !== "function" || sceneEpoch == null || isCurrent(sceneEpoch))) {
+    const { spellId,casterId,instanceId } = payload;
+    const { healed } = catalogueFacts({ spellId,casterId,instanceId,targetIds:ids },mutation);
+    if (healed.includes(ids[0])) await emitMatchedSpellVisual({
+      spellId,casterId,targetIds:ids,eventId:commandId || mutation.commandId,persistent:false,
+      facts:{ cue:"heal",healed },sceneEpoch:currentSceneEpoch(),
+    }).catch(error => console.warn("[spell] vitality visual",error));
   }
   if (!mutation.duplicate && action?.id === "goodberry-eat" && payload.spellId === "goodberry"
       && ids.length === 1 && resolutionHealingByTarget.has(ids[0])
@@ -2680,6 +2724,12 @@ export async function executeSpellActiveResolution({
       eventId: commandId || mutation.commandId, persistent: false,
       facts: { cue: "eat" }, sceneEpoch: currentSceneEpoch(),
     }).catch(error => console.warn("[spell] berry visual", error));
+  }
+  if (action?.id==="illusory-dragon-breath"
+      && (typeof isCurrent!=="function" || sceneEpoch==null || isCurrent(sceneEpoch))) {
+    const breath=dragonBreath(payload,placement,mutation,commandId);
+    if (breath) await emitMatchedSpellVisual({...breath,sceneEpoch:currentSceneEpoch()})
+      .catch(error=>console.warn("[drago] soffio",error));
   }
   if (!mutation.duplicate && action?.id === "sunbeam-line" && placement?.end
       && (typeof isCurrent !== "function" || sceneEpoch == null || isCurrent(sceneEpoch))) {
@@ -3317,7 +3367,7 @@ export async function executeSpellApplication({
   const attempt = (element && directionFor(spell.id).attempt === true) || (catalogue && directionFor(spell.id).attempts);
   const outcomes = { ...(attempt && intent.attackOutcome ? Object.fromEntries((targetIds || []).map(id => [id, intent.attackOutcome])) : {}), ...intent.saveOutcomes };
   const smite = ["smite","wrath","thunder","brand"].includes(directionFor(spell?.id)?.encounter);
-  const strike = smite && applicationPlan.phasePlan?.phase === "resolve";
+  const strike = (smite || spell.id==="phb2014-punizione-accecante") && applicationPlan.phasePlan?.phase === "resolve";
   if (!strike && !mutation.duplicate && !resolvingSnare && (applicationPlan.phasePlan?.phase !== "prepare" || ensnaring || smite || element || catalogue) && !boardTokenRule
     && (attempt || ((visualTargetIds.length || !(targetIds || []).length || smite) && intent.attackOutcome !== "miss"))) {
     healingStart = emitMatchedSpellVisual({
@@ -3336,7 +3386,7 @@ export async function executeSpellApplication({
           ...(catalogue ? catalogueFacts({ spellId: spell.id, instanceId, casterId, targetIds, outcomes }, mutation) : {}),
         },
         placementChoice: intent.persistedCastContext?.choiceValue || intent.persistedCastContext?.choice || castContext?.choiceValue
-          || (spell.id==="xanathar-assorbire-elementi" ? selectedChoice : ""),
+          || (["xanathar-assorbire-elementi","phb2014-arma-elementale","xanathar-guardiano-della-natura"].includes(spell.id) ? selectedChoice : ""),
       } : {}),
       impactIds: mutation.duplicate ? [] : [...struckTargets(initialDamageMutation.targets),
         ...visualTargetIds.filter(id => ["hit", "critical"].includes(intent.attackOutcome) || intent.saveOutcomes?.[id] === "failed")],

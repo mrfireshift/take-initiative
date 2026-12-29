@@ -1192,7 +1192,7 @@ export function bootBossActions(documentRef=document, overrides={}) {
     reactionsBusy=true;renderBossTargetReactions();
     try {
       const {applyRetaliationDamage}=await import("./attackReactionsRuntime.js");
-      const result=await applyRetaliationDamage({attackerId:presentation.item.id,amount,type:row.type,label:row.label});
+      const result=await applyRetaliationDamage({attackerId:presentation.item.id,amount,type:row.type,label:row.label,moil:row.moil});
       setStatus(result.message);
     } catch(error) {setStatus(String(error?.message || error));}
     finally {reactionsBusy=false;renderBossTargetReactions();}

@@ -3,6 +3,8 @@ import { ID } from "./constants.js";
 import { struckTargets } from "./consoleImpactCore.js";
 import { catalogueFacts } from "./catalogueFacts.js";
 import { terrainReminder } from "./catalogueTerrainFacts.js";
+import { isRevZone } from "./revZonesData.js";
+import { revZonesReminder } from "./revZonesFacts.js";
 import { marshReminder } from "./catalogueMarshFacts.js";
 import { silkReminder } from "./catalogueSilkFacts.js";
 
@@ -120,6 +122,12 @@ export function reminderVisual(notice, plan, items, mutation) {
   if (spellId === "black-tentacles") return marshReminder(notice,plan,items,mutation);
   if (spellId === "web" || spellId === "phb2014-nube-di-pugnali") return silkReminder(notice,plan,items,mutation);
   if (spellId === "xanathar-diavoletto-di-polvere" || spellId === "gust-of-wind") return terrainReminder(notice,plan,mutation);
+  if (isRevZone(spellId)) return revZonesReminder(notice,plan,items,mutation);
+  if (spellId === "wall-of-thorns" && activation?.instanceId && activation.casterId
+    && activation.triggerId === "wall-of-thorns-save-on-entry" && ["passed","failed"].includes(plan.outcome)
+    && mutation?.status === "applied" && !mutation.duplicate
+    && (!activation.targetIds?.length || activation.targetIds.includes(plan.targetId)))
+    return cue({ ...activation, spellId },plan.targetId,"step",plan.activationId);
   if (spellId === "moonbeam" && activation?.instanceId && activation.casterId
     && ["moonbeam-save-on-entry","moonbeam-save-on-turn-start"].includes(activation.triggerId)
     && ["failed","passed"].includes(plan.outcome)) return cue({ ...activation, spellId }, plan.targetId, "pulse", plan.activationId);

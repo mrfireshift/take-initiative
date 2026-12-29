@@ -566,6 +566,10 @@ export const SUPPLEMENT_EFFECTS = Object.freeze({
   "xanathar-arma-sacra": Object.freeze([Object.freeze({
     id: "holy-weapon",
     kind: "buff",
+    mechanics: Object.freeze({
+      weaponBecomesMagical: true,
+      damageBonus: Object.freeze({ dice: "2d8", type: "radiosi" }),
+    }),
     label: "Arma magica · +2d8 radiosi",
     detail: "L'arma diventa magica e infligge 2d8 danni radiosi extra.",
     summaryParts: Object.freeze([

@@ -4,6 +4,7 @@ import { buildMatchedVisualEvent, matchedVisualLayerPlan } from "./embersMatched
 import { flightPath } from "./flight.js";
 import { spellDirections, directionFor } from "./spellDirection.js";
 import { secondaryCues } from "./partyLayers.js";
+import { revisionSample } from "./revisionScores.js";
 import { gestureSample } from "./catalogueGestures.js";
 import { terrainOptions, terrainRehearsal } from "./catalogueTerrainStudio.js";
 import { barrierExample, barrierOptions } from "./catalogueBarrierStudio.js";
@@ -40,7 +41,7 @@ function options(s) {
   if (barrier) return barrier;
   if (s.form) return formOptions(s);
   if (s.summon) {
-    const labels = { whisper: "Sussurri", step: "Passo fatato", touch: "Tocco curativo", contact: "Corpo arroventato", attack: "Colpo a segno" };
+    const labels = { howl:"Urlo terrificante", whisper: "Sussurri", step: "Passo fatato", touch: "Tocco curativo", contact: "Corpo arroventato", attack: "Colpo a segno" };
     const actions = [...new Set(s.phases.map(p => p.cue).filter(cue => labels[cue]))];
     return [
       ...s.forms.map((f, index) => ({ value: index ? f.id : "", label: f.name })),
@@ -104,7 +105,7 @@ export function rehearsal({ id, slot, actors, selected, dpi, mode = "start", opt
     const cue = departure ? "departure" : action?.cue || "arrival";
     const form = option === "throes" ? "demon" : option === "end" ? score.forms.find(f => f.id !== "demon").id
       : action?.form || score.forms.find(f => f.id === option)?.id || score.forms[0].id;
-    const self = ["step", "whisper"].includes(cue);
+    const self = ["step", "whisper", "howl"].includes(cue);
     const idOfSpirit = action && !self ? caster.id : token.id;
     return buildMatchedVisualEvent({
       spellId: id, sceneDpi: dpi, casterId: self ? token.id : caster.id, caster: self ? token : caster,
@@ -141,6 +142,7 @@ export function rehearsal({ id, slot, actors, selected, dpi, mode = "start", opt
     } : {}),
     ...(score.ambient ? { lights:{ shape:option === "figure" ? "figure" : "wisp",
       slots:targetIds.slice(0,option === "figure" ? 1 : 4).map((id,i)=>({id,i})) } } : {}),
+    ...(score.rev ? revisionSample(score, targets[0] || first, caster.id) : {}),
     ...(score.gesture ? gestureSample(id, targetIds[0] || first?.id) : {}),
     ...(score.form ? formExample(id, caster.id, targetIds, option) : {}),
     ...(score.outside ? outsideSample(id,targetIds,option) : {}),

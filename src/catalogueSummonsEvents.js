@@ -49,6 +49,8 @@ export function confirmedSummonAction(link, spirit, target, { key, meters, origi
     return event(link, "step", key, spirit.id, { moved: true },
       { type: "circle", start: origin, end: destination, origin, destination });
   }
+  if (link.spellId === "tasha-evoca-bestia-dombra" && link.summon.form === "fury")
+    return event(link,"howl",key);
   if (!summonActor(target) || target.id === spirit.id || !close(meters)) return;
   if (link.summon.form === "metal") return event(link, "contact", key, target.id, { contact: true });
   if (link.spellId === "tasha-evoca-celestiale" && Number.isFinite(beforeHp)
@@ -73,6 +75,7 @@ function attackMatches(link, hit) {
   const { form } = link.summon;
   if (form === "bone") return hit.range === "ranged" && hit.type === "necrotic";
   if (hit.range !== "melee") return false;
+  if (form === "fury") return hit.type === "cold";
   if (form === "flame") return hit.type === "fire";
   return link.spellId === "tasha-evocare-bestia" && hit.type === "piercing";
 }

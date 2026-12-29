@@ -95,11 +95,13 @@ const {
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const LOCAL_META = "com.thebigpicture.initiative/embersMatchedVisual";
 
-test("after a reload Bless's loop comes back on its target, once, without the intro and without a broadcast", async () => {
+test("after a reload Bless's loop comes back on its target, once, without the intro and without a broadcast", async (t) => {
+  t.after(() => unmountEmbersMatchedVisualRenderer());
   mountEmbersMatchedVisualRenderer();
   const result = await rehydratePersistentVisuals();
   assert.equal(result.rendered, 1);
-  await sleep(30);
+  // The host schedules creation separately. Observe readiness before checking exact count.
+  for (let n = 0; n < 100 && !local.items.some(item => item.metadata?.[LOCAL_META]?.lifecycleId === "bless-1"); n++) await sleep(10);
   const loops = local.items.filter((item) => item.metadata?.[LOCAL_META]?.lifecycleId === "bless-1");
   assert.deepEqual(loops.map((item) => item.metadata[LOCAL_META].effectId), ["blessLoop"]);
   assert.equal(loops[0].attachedTo, "kos");
@@ -110,8 +112,7 @@ test("after a reload Bless's loop comes back on its target, once, without the in
   assert.equal(local.items.filter((item) => item.metadata?.[LOCAL_META]?.lifecycleId === "bless-1").length, 1);
 
   await emitMatchedSpellVisualEnd({ spellId: "bless", casterId: "cleric", targetIds: ["kos"], lifecycleId: "bless-1" });
-  await sleep(30);
+  for (let n = 0; n < 100 && local.items.some(item => item.metadata?.[LOCAL_META]?.lifecycleId === "bless-1"); n++) await sleep(10);
   assert.equal(local.items.filter((item) => item.metadata?.[LOCAL_META]?.lifecycleId === "bless-1").length, 0,
     "the spell's end still clears the redrawn loop");
-  await unmountEmbersMatchedVisualRenderer();
 });

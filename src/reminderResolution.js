@@ -744,6 +744,8 @@ async function executeReminderResolution({
   const nimbus = committedNimbus(notice, plan, mutation);
   // A confirmed strike colours the creature at its own contact.
   const contact = nimbus || (event && ["etch", "boom", "burn", "flare"].includes(event.facts?.cue))
+    || (["phb2014-fame-di-hadar","xanathar-oscurita-della-follia"].includes(event?.spellId) &&
+      event.facts?.damaged?.includes(plan.targetId))
     || (event?.spellId === "black-tentacles" && event.facts.damaged?.includes(plan.targetId));
   if (!mutation?.duplicate && plan.damage?.amount > 0 && !contact) announceImpacts([plan.targetId], sceneEpoch);
   if (event && resolutionIsCurrent(sceneEpoch, generation)) {

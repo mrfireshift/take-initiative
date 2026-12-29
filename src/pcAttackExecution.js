@@ -1,5 +1,6 @@
 import { BALM } from "./clericOptions.js";
 import { tenserStrike } from "./catalogueFormsFacts.js";
+import { buffDanger } from "./revBuffActions.js";
 import { POWER_SURGE } from "./wizardOptions.js";
 import { MANTLE } from "./bardSongs.js";
 import { companionSceneItems } from "./rangerCompanion.js";
@@ -65,6 +66,10 @@ import { buildSpellCausality } from "./combatLogCausalityCore.js";
 import { pcAttackPickerDefault, pcAttackPickerEntries } from "./pcAttackPickerCore.js";
 import { spellbookActiveSpellIds, spellbookAttackAction } from "./spellbookCatalog.js";
 import { isSpellbookAttackActionId } from "./spellbookCore.js";
+// revArms:start
+import { throwBlade, recallBlade } from "./revArmsBlade.js";
+// revArms:end
+import { armStrikes } from "./revArmsFacts.js";
 import { isSpellGrantActionId, spellGrantedActionForItem, spellGrantedActionsForItem } from "./spellGrantedActionsCore.js";
 import { buildPcGrappleEndMutation, buildPcGrapplePinMutation, buildPcManeuverMutation } from "./pcAttackManeuverCore.js";
 import { buildPcReadiedSpellMutation, buildPcTurnActionMutation } from "./pcAttackTurnActionCore.js";
@@ -615,6 +620,10 @@ export function createPcAttackRuntime({
         const hit=["hit","critical"].includes(request.outcome);
         const spellId=plan.causality.cantrip?.spellId || plan.causality.spell?.spellId;
         const patches=plan.options.metadataPatches ??= [];
+        // revArms:start
+        if (isSpellGrantActionId(actionId))
+          await throwBlade(api,scope,targetItem,actionId,attackInstanceId,request.outcome,patches,bossMetadataSnapshot,reactionDistanceFunction);
+        // revArms:end
         if (hit || request.outcome==="failed") {
           const whip=spellId==="phb2014-frusta-di-spine";
           if (whip ? hit : request.outcome==="failed")
@@ -702,8 +711,15 @@ export function createPcAttackRuntime({
       }
       // The cantrip of the attack, or the one woven into a weapon attack (Booming Blade; Green-Flame Blade leaps to
       // its second creature). The pill's spell instance is the loop's lifecycle.
+      const danger = buffDanger(targetItem,plan.causality.attack,attackInstanceId,result);
+      if (danger) animateCantrip({ ...danger,scope });
       const tenser = !result.duplicate && tenserStrike(scope.item, targetItem.id, plan.causality.attack, attackInstanceId, action);
       if (tenser) animateCantrip({ ...tenser, scope });
+      if (!result.duplicate && result.status==="applied" && result.committed!==false) {
+        for (const strike of armStrikes(scope.item,targetItem.id,actionId,request.outcome,plan.causality.riders,attackInstanceId))
+          animateCantrip({...strike,scope,persistent:strike.facts.cue==="throw" && !!currentInitiativeTurnKey(scope.turnState),
+            facts:{...strike.facts,bladeTurn:currentInitiativeTurnKey(scope.turnState)}});
+      }
       if (result.duplicate !== true && result.status === "applied" && result.committed !== false && plan.causality.attack?.outcome === "miss") {
         const evade = thunderMiss(scope.item, targetItem.id, plan.causality.attack, attackInstanceId, action);
         if (evade) animateCantrip({ ...evade, scope });
@@ -1389,6 +1405,9 @@ export function createPcAttackRuntime({
     } finally {busy.delete(sourceId);}
   }
   return {getPcAttackPresentation,executePcAttack,completePcPush,endQuiveringPalm,executePcAttackArea,getPcAttackNearby,executePcManeuver,executePcTurnAction,endPcGrapple,pinPcGrapple,
+    // revArms:start
+    recallShadowBlade:(...args)=>recallBlade({session,runMutation,requireApplied,snapshot:bossMetadataSnapshot,animateCantrip},...args),
+    // revArms:end
     executePcAttackSpellTeleport,setPcAttackActionMagical,executePcReadiedSpell,executePcNoOpportunity};
 }
 const runtime=createPcAttackRuntime();

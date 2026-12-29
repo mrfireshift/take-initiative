@@ -136,6 +136,7 @@ export const PC_ATTACK_SPELL_RIDERS = Object.freeze([
   spellRider("incantesimo-manto-del-crociato", "legacy-crusaders-mantle", "Manto del Crociato", {
     pill: "source", auraEffectId: "crusaders-mantle-zone", requires: { attackRoll: true },
   }),
+  spellRider("incantesimo-arma-sacra", "xanathar-arma-sacra", "Arma Sacra", { pill: "source" }),
   spellRider("incantesimo-arma-elementale", "phb2014-arma-elementale", "Arma Elementale", { pill: "source" }),
   spellRider("incantesimo-sudario-spirituale", "tasha-sudario-spirituale", "Sudario Spirituale", { pill: "source", anyAttack: true,
     requires: { attackRoll: true }, auto: "melee", warning: "Solo se il bersaglio è entro 3 m." }),

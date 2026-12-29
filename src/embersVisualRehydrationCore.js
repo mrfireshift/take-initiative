@@ -14,11 +14,16 @@ import { groundRemains } from "./catalogueGround.js";
 import { restoredBarriers } from "./catalogueBarrierFacts.js";
 import { formChoice } from "./catalogueFormsFacts.js";
 import { terrainLifecycles } from "./catalogueTerrainFacts.js";
+import { revNatureLifecycles } from "./revNatureFacts.js";
+import { revWallsLifecycles } from "./revWallsFacts.js";
 import { silkLifecycles } from "./catalogueSilkFacts.js";
+import { revZonesLifecycles } from "./revZonesFacts.js";
 import { marshLifecycles } from "./catalogueMarshFacts.js";
 import { countercharmEchoes } from "./classCatalogueFacts.js";
 import { directionFor } from "./spellDirection.js";
 import { visualChoice } from "./partySecondary.js";
+import { heldBlade } from "./revArmsBlade.js";
+import { armChoice, ELEMENT, holyVeils, BLADE } from "./revArmsFacts.js";
 import { absorbId, absorbedCharge } from "./partyAbsorb.js";
 import { isSecretFeature } from "./secretFeatureCore.js";
 import { featureLoopFacts, isSilentFeatureChoice, lapsedFeatureVisual } from "./featureScores.js";
@@ -243,6 +248,8 @@ export function activeMatchedVisualLifecycles(items = [], {
     }
     for (const patch of groundRemains(item,currentRound))
       if (isSpellVisual(patch.spellId)) map.set(patch.lifecycleId,{ ...patch,featureId:"",zoneId:"",targetIds:new Set() });
+    for (const veil of holyVeils(meta.conditions,itemId))
+      if (isSpellVisual(veil.spellId)) lifecycleEntry(map,veil.lifecycleId,veil);
     for (const stone of permanentGestures(meta, itemId))
       if (isSpellVisual(stone.spellId)) lifecycleEntry(map, stone.lifecycleId, stone);
     for (const spellId of [guiding,chill]) {
@@ -286,10 +293,12 @@ export function activeMatchedVisualLifecycles(items = [], {
           ...(spellId === "xanathar-prigione-mentale" && finitePoint(ctx?.prisonOrigin)
             ? { origins: { [itemId]:finitePoint(ctx.prisonOrigin) } } : {}),
           ...(score.catalogue ? { restoring: true, ...(itemId === spell.casterId ? { active: true } : {}) } : {}),
+          ...(spellId===BLADE && heldBlade(meta,lifecycleId,turn) ? { cue:"throw",blade:heldBlade(meta,lifecycleId,turn) } : {}),
           ...(score.gesture ? restoredGesture(spell, meta, itemId) : {}),
         } } : {}),
         ...(score?.catalogue && ctx?.choiceValue ? { placementChoice: text(ctx.choiceValue) } : {}),
         ...(score?.form ? { placementChoice: formChoice(spell, meta.conditions) } : {}),
+        ...(spellId===ELEMENT ? { placementChoice:armChoice(spell,meta.conditions) } : {}),
         ...(spellId===absorbId ? { placementChoice:absorbedCharge(item,spell) } : {}),
         ...(["spirit-guardians","tasha-sudario-spirituale","blindness-deafness","bestow-curse","calm-emotions","fire-shield"].includes(spellId) ? { placementChoice: text(visualChoice(item, spell)) } : {}),
         ...(["branding-smite","phb2014-punizione-collerica","phb2014-punizione-incandescente"].includes(spellId)
@@ -415,9 +424,11 @@ export function activeMatchedVisualLifecycles(items = [], {
     }
     return [{ ...entry, targetIds: [...entry.targetIds] }];
   });
-  const terrain = terrainLifecycles(entries,items,zoneMetaKey,isSpellVisual);
-  const fields = marshLifecycles(terrain,items,zoneMetaKey,isSpellVisual);
-  return silkLifecycles(fields,items,zoneMetaKey,isSpellVisual);
+  const walls = revWallsLifecycles(entries,items,zoneMetaKey,isSpellVisual);
+  const terrain = terrainLifecycles(walls,items,zoneMetaKey,isSpellVisual);
+  const nature = revNatureLifecycles(terrain,items,zoneMetaKey,isSpellVisual);
+  const fields = marshLifecycles(nature,items,zoneMetaKey,isSpellVisual);
+  return revZonesLifecycles(silkLifecycles(fields,items,zoneMetaKey,isSpellVisual),items,zoneMetaKey);
 }
 
 // Only the loops come back: no intro, no one-shot, no delay. A layer drawn at the placed area
@@ -435,7 +446,7 @@ export function rehydrationLayers(layers = [], { hasPreview = false, shown = [] 
     // The hand is discovered after the scene commits both the piece and its
     // restraint. Only a new restraint plays the entry. Reloads and Undo set
     // restored on the source layer and go directly to the last frame.
-    .map(layer => layer.terrainHand && layer.hold && !layer.restored ? layer :
+    .map(layer => (layer.terrainHand || layer.revWall || layer.natureEntry) && layer.hold && !layer.restored ? layer :
       { ...layer, delay:0, ...(layer.hold ? { restored:true } : {}),
         ...(layer.offsetMs && layer.effect ? { effect:{ ...layer.effect,fadeInMs:8 * 1000 / 30 } } : {}) });
 }

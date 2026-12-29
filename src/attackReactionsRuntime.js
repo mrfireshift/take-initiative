@@ -2,6 +2,8 @@
 // damage on the attacker is a command of its own, with its History entry and the usual post-damage projections;
 // Shield is cast as the spellbook casts it (slot and reaction in its command); the other reactions open the spell
 // panel ready for them.
+import { reactionDistanceFunction } from "./reactionSceneContext.js";
+import { canRetaliate } from "./revArmsFacts.js";
 import { NATURE_SANCTUARY } from "./druidOptions.js";
 import { natureSanctuaryAttempt } from "./attackReactionsCore.js";
 import { majestyAttempt, majestySaveOperation } from "./bardPresence.js";
@@ -67,11 +69,20 @@ export async function recordMajestySave(row,success) {
   return success?"TS superato. Puoi attaccare.":"TS fallito. Cambia bersaglio o perdi l’attacco.";
 }
 
-export async function applyRetaliationDamage({ attackerId = "", amount = 0, type = "", label = "Ritorsione", obr = OBR } = {}) {
+export async function applyRetaliationDamage({ attackerId = "", amount = 0, type = "", label = "Ritorsione", moil = null, obr = OBR } = {}) {
   const rolled = Math.max(0, Math.floor(Number(amount) || 0));
   if (!rolled) return { ok: false, message: "Inserisci il danno tirato." };
   const sceneEpoch = currentSceneEpoch();
-  const [item] = await obr.scene.items.getItems([attackerId]);
+  const actors = await obr.scene.items.getItems(moil ? [attackerId,moil.defenderId] : [attackerId]);
+  const item = actors.find(i=>i.id===attackerId);
+  if (moil) {
+    const defender = actors.find(i=>i.id===moil.defenderId);
+    const [dpi,scale] = await Promise.all([obr.scene.grid.getDpi(),obr.scene.grid.getScale()]);
+    const distance = item && defender && dpi>0 && scale?.parsed?.multiplier>0
+      ? reactionDistanceFunction({dpi,scale})(item,defender) : null;
+    if (!canRetaliate(defender,moil.conditionId,distance))
+      return {ok:false,message:"Ombra di Moil richiede un effetto attivo e un attaccante entro 3 m."};
+  }
   const meta = item?.metadata?.[META_KEY] || {};
   if (!item || !Object.hasOwn(meta, "hp") || !Object.hasOwn(meta, "hpMax")) return { ok: false, message: "L'attaccante non ha punti ferita nel tracker." };
   const defense = damageDefenseFor(damageDefensesForItem(item, META_KEY), type);
@@ -99,7 +110,7 @@ export async function applyRetaliationDamage({ attackerId = "", amount = 0, type
   const result = await runEffectsMutation(operations, {
     commandId, correlationId: commandId, kind: "spell-retaliation", label: historyLabel, targetIds: [item.id],
     sceneIdentity: scene?.sceneIdentity, sceneEpoch,
-    history: { kind: "spell-retaliation", label: historyLabel, payload: { retaliation: { label, damage, type, ...(ward ? {wardAbsorbed:ward.absorbed} : {}) } } },
+    history: { kind: "spell-retaliation", label: historyLabel, payload: { retaliation: { label, damage, type, ...(moil ? { moil:{...moil,attackerId,commandId} } : {}), ...(ward ? {wardAbsorbed:ward.absorbed} : {}) } } },
   });
   requireAppliedEffectsMutation(result);
   if (!result.duplicate) announceImpacts([item.id], sceneEpoch);

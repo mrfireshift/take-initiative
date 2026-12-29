@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { handLayers } from "../src/catalogueHand.js";
+import { revisionSample } from "../src/revisionScores.js";
 import { catalogueScores } from "../src/catalogueScores.js";
 import { terrain, terrainSample } from "../src/catalogueTerrain.js";
 import { gestureSample } from "../src/catalogueGestures.js";
@@ -112,7 +113,7 @@ test("tutte le entry non-Fireball producono almeno un layer WebM con geometria v
         "lesser-restoration": { cleansed: ["target-1"] }, "xanathar-colpo-dello-zefiro": { cue: "move" },
         "wall-of-ice": { panels: [{ id: "panel-1", index: 1, start: { x: 0, y: 0 }, end: { x: 300, y: 0 } }] }, "storm-of-vengeance": { cue: "hail" },
         "xanathar-controllare-fiamme": { cue: "swell" },
-      }[spellId] || terrainSample(spellId, "target-1") || gestureSample(spellId, "target-1")
+      }[spellId] || (score?.rev && revisionSample(score, "target-1", "caster-1")) || terrainSample(spellId, "target-1") || gestureSample(spellId, "target-1")
         || (score?.summon && { summon: { id: "target-1", form:score.forms[0].id }, cue:"arrival" })
         || outsideSample(spellId, "target-1") || formExample(spellId, "caster-1", ["target-1"]) || (catalogueScores.some(s => s.id === spellId)
         ? { active: true, moved: true, applied: ["target-1"], damaged: ["target-1"], healed: ["target-1"],

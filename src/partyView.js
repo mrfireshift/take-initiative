@@ -90,7 +90,7 @@ export async function visiblePartyLayers(event, layers) {
   const score = directionFor(event.spellId);
   if (score?.outside) return visibleOutside(OBR,event,layers,publicAnchors,visualAnchors);
   const role = await OBR.player.getRole().catch(() => "");
-  if (role === "GM") return layers;
+  if (role === "GM") return event.spellId==="spike-growth" ? layers.filter(l=>!l.discoveredSpikes) : layers;
   if (score?.gmOnly) return [];
   const ids = visualAnchors(event);
   if (score?.encounter === "spirit" && event.zoneId) ids.push(event.zoneId);

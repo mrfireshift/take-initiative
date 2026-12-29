@@ -220,6 +220,7 @@ import { frostDeposit, launchedFrost } from "./catalogueFrostFacts.js";
 import { dustPush } from "./catalogueTerrainFacts.js";
 import { marshPanel } from "./catalogueMarshFacts.js";
 import { silkPanel } from "./catalogueSilkFacts.js";
+import { revZonesPanel } from "./revZonesFacts.js";
 import { showDamageReactions } from "./damageReactionVisuals.js";
 import { classHealingVisuals, sendClassHealing } from "./classHealingVisuals.js";
 import { directionFor } from "./spellDirection.js";
@@ -251,6 +252,7 @@ import { withSpellCastCost } from "./spellCastRecordCore.js";
 import { areaFortitude } from "./druidFortitude.js";
 import { fungalZombie, hasNatureWard, natureWardResolution } from "./druidOptions.js";
 import { revisedCreatureType } from "./rangerRevised.js";
+import { destructiveWave, unaffectedByWilting, waveEnergy, wilting } from "./revHitsRules.js";
 const META_KEY = `${ID}/meta`;
 const SPELLS_KEY = `${ID}/spells`;
 const CONCENTRATION_KEY = `${ID}/concentration`;
@@ -577,7 +579,8 @@ function hpEntries({ command, wards = new Map(), items, allItems = items, spell,
     && (spellSaveDamageFactor(spell?.id, "passed") || QUICK_HP_FACTORS.HALF) === QUICK_HP_FACTORS.HALF;
   // CAP-MAXHP, lotto X2: Harm's damage never takes a creature below 1 hit point (spellCastHpFloor), as the preview shows.
   const hpFloor = mode === QUICK_HP_MODES.DAMAGE ? spellCastHpFloor(spell?.id) : 0;
-  const targets=(Array.isArray(items)?items:[]).filter(trackedHP);
+  const targets=(Array.isArray(items)?items:[]).filter(item => trackedHP(item)
+    && (spell?.id !== wilting || !unaffectedByWilting(revisedCreatureType(item))));
   const reserves=new Map();
   const resolveTarget=(item,balances=wards)=>{
       const targetId = text(item.id);
@@ -2324,10 +2327,13 @@ async function buildPlan(command, runtime) {
   const visualTargets = spell.id === "revivify" ? (stabilize?.heals || []).map(h => h.item.id)
     : spell.id === "lesser-restoration" ? chainLightningVisualTargetIds.filter(id => cleanse?.subjectIds.includes(id))
     : spell.id === "grease" ? resolved.failedIds || []
+    : spell.id === wilting ? chainLightningVisualTargetIds.filter(id =>
+        !unaffectedByWilting(revisedCreatureType(liveById.get(id))))
     : spell.id === "fog-cloud" || spell.id === "shatter" ? [] // Only the chosen point is public, never the occupants.
     : areaVisualTargets(spell.id, resolved, chainLightningVisualTargetIds, cleanse);
   // These branches follow the exact choice that created (or skipped) the static zone.
-  const matchedVisualPlacementChoice = directionFor(spell.id)?.partial ? placementRuleChoice : text(
+  const matchedVisualPlacementChoice = spell.id === destructiveWave ? waveEnergy(command)
+    : directionFor(spell.id)?.partial || directionFor(spell.id)?.rev === "Zones" ? placementRuleChoice : text(
     command?.spell?.choiceValue || placement?.ruleChoice,
   );
   if (movingRule && teleportDestination) {
@@ -2417,6 +2423,14 @@ async function buildPlan(command, runtime) {
     matchedVisualContext = ["grease-save-on-entry", "grease-save-on-turn-end"].includes(key) && visualTargets.length
       ? { spellId: spell.id, casterId, targetIds: visualTargets, eventId: trigger.activationId || command.commandId,
         persistent: false, sceneEpoch: visualSceneEpoch }
+      : null;
+  }
+  if (spell.id === "wall-of-thorns" && trigger) {
+    const key = rawTrigger?.triggerId || rawTrigger?.activation?.triggerId || trigger.triggerId;
+    matchedVisualContext = key === "wall-of-thorns-save-on-entry" && chainLightningVisualTargetIds.length
+      ? { spellId: spell.id, casterId, targetIds: chainLightningVisualTargetIds, facts: { cue:"step" },
+          eventId: [spellInstanceId,"step",trigger.activationId || command.commandId].join(":"),
+          persistent:false, sceneEpoch:visualSceneEpoch }
       : null;
   }
   if (spell.id === "moonbeam" && trigger) {
@@ -2598,7 +2612,7 @@ async function buildPlan(command, runtime) {
   }
   const boardTokenEntityIds = batchPlacements.map(() => createSpellBoardTokenId());
   const boardTokenEntityId = boardTokenEntityIds[0] || "";
-  if (spell.id === "spiritual-weapon" && boardTokenEntityId && batchPlacements[0]?.position) {
+  if (["spiritual-weapon","phb2014-rampicante-afferrante"].includes(spell.id) && boardTokenEntityId && batchPlacements[0]?.position) {
     const start = batchPlacements[0].position;
     matchedVisualContext = { spellId: spell.id, casterId, zoneId: boardTokenEntityId, targetIds: [],
       preview: { start, end: start, type: "circle" }, eventId: spellInstanceId, lifecycleId: spellInstanceId, sceneEpoch: visualSceneEpoch };
@@ -3992,7 +4006,8 @@ export async function executeSpellAreaResolution(
   }
   const impactIds = suppressMatchedVisual || coordinatedMutation?.duplicate ? [] : areaImpacts(plan);
   const grips = suppressMatchedVisual ? [] : [...marshPanel(plan,coordinatedMutation,visualWrites),
-    ...silkPanel(plan,coordinatedMutation,visualWrites)];
+    ...silkPanel(plan,coordinatedMutation,visualWrites),
+    ...revZonesPanel(plan,coordinatedMutation,visualWrites)];
   if (grips.length) {
     for (const event of grips) {
       visualEvents.push({ type:"matched-spell", phase:"post-commit", spellId:event.spellId });
@@ -4022,7 +4037,7 @@ export async function executeSpellAreaResolution(
       // The resolution popup can be disposed as soon as the command returns.
       // Let the new field reach the clients first. This waits for dispatch
       // only, never for the opening movie or the persistent loop.
-      if (frame || directionFor(plan.spell.id)?.silk) await pending;
+      if (frame || directionFor(plan.spell.id)?.silk || directionFor(plan.spell.id)?.rev) await pending;
     }
   } else if (thunderStep) {
     // The thunder strikes with its boom, where the caster was: not at the commit, which comes earlier.

@@ -7,8 +7,10 @@ import { appendDancingControls } from "./catalogueLights.js";
 import { appendOutsideControls } from "./catalogueAmbientControls.js";
 import { appendGroundControls } from "./catalogueGroundControls.js";
 import { appendSilkControls } from "./catalogueSilkControls.js";
+import { appendNatureControls } from "./revNatureControls.js";
 import { appendBarrierControls } from "./catalogueBarrierControls.js";
 import { appendFormControls } from "./catalogueFormsManual.js";
+import { appendRevBuffControls } from "./revBuffControls.js";
 
 const field = ID + "/lightVisual";
 const effects = token => token?.metadata?.[ID + "/meta"]?.[ID + "/spells"] || [];
@@ -53,12 +55,15 @@ function appendFlameControls(list, token, current) {
   list.appendChild(row);
 }
 
-// These controls confirm at-table facts only. Never change a spell, HP, light radius or vision.
+// The explicitly labelled landing and d4 commands end the individual benefit.
+// The other visual controls only confirm at-table facts.
 export function appendUtilityControls(list, token, current) {
+  appendRevBuffControls(list, token, current, { api:OBR, send:emitMatchedSpellVisual });
   appendDancingControls(list, token, current, OBR);
   appendOutsideControls(list, token, current, { api:OBR, send:emitMatchedSpellVisual });
   appendGroundControls(list, token, current, OBR);
   appendSilkControls(list, token, current, { api: OBR, send: emitMatchedSpellVisual });
+  appendNatureControls(list, token, current, { api: OBR, send: emitMatchedSpellVisual });
   appendFlameControls(list, token, current);
   appendBarrierControls(list, token, current, { api: OBR, send: emitMatchedSpellVisual });
   appendFormControls(list, token, current, {

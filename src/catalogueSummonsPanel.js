@@ -2,6 +2,7 @@ import { createButton, createField, createSelect } from "./spellUnifiedPanelDom.
 import { currentSceneEpoch } from "./sceneEpoch.js";
 import { publicToken } from "./visualAudience.js";
 import { summonScore } from "./catalogueSummons.js";
+import { appendHowl } from "./revSpiritHowl.js";
 import { confirmedSummonAction, summonActor, summonDistance, summonHp, summonLinks } from "./catalogueSummonsEvents.js";
 
 const name = token => token.name || token.text?.plainText || token.id;
@@ -69,6 +70,10 @@ export function createSummonControls({ obr, documentRef, root, captureSceneOpera
     const link = summonLinks(caster).find(l => l.spellId === score.id);
     const spirit = items.find(t => t.id === link?.summon.id);
     if (!selectable(spirit)) return;
+    if (link.summon.form === "fury") {
+      appendHowl({ obr,documentRef,grid,spirit,link,fresh,emit,captureSceneOperation,isCurrent });
+      return;
+    }
     const step = score.id === "tasha-evoca-folletto";
     const heal = score.id === "tasha-evoca-celestiale";
     if (!step && !heal && link.summon.form !== "metal") return;

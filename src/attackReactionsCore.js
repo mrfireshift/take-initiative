@@ -111,6 +111,7 @@ export function attackTargetReactions({ target = null, attacker = null, attack =
     const typeLabel = damageTypeLabel(rule.type);
     return {
       instanceId: text(pill.id),
+      ...(pill.effectId==="shadow-of-moil" ? { moil:{defenderId:target.id,conditionId:pill.id} } : {}),
       label: text(rule.label) || "Ritorsione",
       dice: text(rule.dice),
       type: text(rule.type),

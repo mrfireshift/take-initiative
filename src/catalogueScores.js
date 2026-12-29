@@ -1,3 +1,4 @@
+import { revisionScores } from "./revisionScores.js";
 import { phase, spell } from "./cataloguePhases.js";
 import { outsideScores } from "./catalogueAmbient.js";
 import { barrierScores } from "./catalogueBarrier.js";
@@ -156,4 +157,4 @@ export const ambientScores = [
   ], { ambient:true, count:4, concentration:true }),
 ];
 
-export const catalogueScores = [...replacementScores, ...ambientScores, ...outsideScores, ...lifeScores, ...mindScores, ...formScores, ...gestureScores, ...summonScores, ...partialScores, ...bellScores, ...echoScores, ...zoneScores, ...terrainScores, ...marshScores, ...silkScores, handScore, ...thornScores, ...barrierScores];
+export const catalogueScores = [...replacementScores, ...ambientScores, ...outsideScores, ...lifeScores, ...mindScores, ...formScores, ...gestureScores, ...summonScores, ...partialScores, ...bellScores, ...echoScores, ...zoneScores, ...terrainScores, ...marshScores, ...silkScores, handScore, ...thornScores, ...barrierScores, ...revisionScores];

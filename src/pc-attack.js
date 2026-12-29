@@ -55,6 +55,9 @@ import { PLANAR, planarComponents, detectPortal } from "./rangerHorizon.js";
 import { SCOUT, deepFeature, UMBRAL, gloomFeature } from "./rangerGloom.js";
 import { battleCastRecorded, spiritAdvantage, canCountAttacks, luckAvailable, focusResult, monkAttackChoices, monkAttackLimit, monkStrike } from "./monkTurn.js";
 import { createSceneLifecycleAdapter } from "./sceneLifecycle.js";
+// revArms:start
+import { bladeState, recallAllowed } from "./revArmsBlade.js";
+// revArms:end
 import { createPcAttackRuntime, pcAttackSmiteSlotPlans, pcAttackSpellSlotPlan } from "./pcAttackExecution.js";
 import { spellSlotStatus } from "./spellSlotCore.js";
 import { quickActionRechargeState } from "./quickActionsCore.js";
@@ -4384,6 +4387,20 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       delete subtitleEl.dataset.weaponStrip;
       subtitleEl.textContent=pickerNamesEntry?"":line([named || action?.label,...(attack?.cantrip?["Trucchetto"]:[]),...(attack?.spell?[`Incantesimo di ${attack.spell.level}° livello`]:[])]);
     }
+    // revArms:start
+    const blade=bladeState(presentation?.item,action?.id);
+    if (blade?.cast) {
+      const recall=node("button","Richiama Lama d’Ombra · azione bonus","magic-toggle");
+      recall.type="button";
+      recall.disabled=busy || !recallAllowed(blade.cast,presentation.turnState,sourceId);
+      recall.title="Dopo il lancio, dal prossimo turno del portatore.";
+      recall.addEventListener("click",()=>void perform(async operation=>{
+        await runtime.recallShadowBlade(sourceId,action.id,blade.cast.attackId);
+        if(lifecycle.isCurrent(operation)) await refresh(operation);
+      }));
+      subtitleEl.append(recall);
+    }
+    // revArms:end
     const hideWeaponBonusTag=isSingleWeaponStrip || pickerNamesBonus;
     // What the roll needs, right above the damage it leads to (omitting range/bonus already shown in the weapon strip or selector).
     if(attackFacts) attackFacts.textContent=line([...(area.length?area:[saveLabel || (attack?.spell?.delivery==="auto"?"Senza tiro per colpire":(pickerNamesRange || isSingleWeaponStrip)?"":RANGE_LABELS[attack?.range]) || ""]),
@@ -4471,7 +4488,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     reactionsBusy=true;renderTargetReactions();
     try {
       const {applyRetaliationDamage}=await import("./attackReactionsRuntime.js");
-      const result=await applyRetaliationDamage({attackerId:presentation.item.id,amount,type:row.type,label:row.label});
+      const result=await applyRetaliationDamage({attackerId:presentation.item.id,amount,type:row.type,label:row.label,moil:row.moil});
       setStatus(result.message,result.ok?"ok":"error");
     } catch(error) {setStatus(String(error?.message || error),"error");}
     finally {reactionsBusy=false;renderTargetReactions();scheduleRefresh();}

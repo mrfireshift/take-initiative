@@ -121,9 +121,9 @@ test("l'executor ha un confine runtime e un risultato serializzabile", () => {
   assert.match(executorSource, /!plan\.matchedVisualContext/);
 });
 
-test("la finestra della zona attende l'invio della tela o delle lame prima della chiusura", () => {
+test("la finestra delle zone attende l'invio dei filmati prima della chiusura", () => {
   const block = executorSource.slice(executorSource.indexOf("const pending = runtime.emitMatchedSpellVisual("));
-  assert.match(block, /if \(frame \|\| directionFor\(plan\.spell\.id\)\?\.silk\) await pending;/);
+  assert.match(block, /if \(frame \|\| directionFor\(plan\.spell\.id\)\?\.silk \|\| directionFor\(plan\.spell\.id\)\?\.rev\) await pending;/);
 });
 
 test("una nuova zona persiste l'owner prima di aggiungere il root osservabile", () => {

@@ -1,5 +1,7 @@
 // Settings from the approved WebMs. Dimensions and anchors are in pixels, time in frames at 30 fps.
+import { revMedia } from "./revMedia.js";
 export const incomingMedia = {
+  ...revMedia,
   "s-silk-tela-A": { width: 800, side: 800, dpi: 160, frames: 44, accent: 21 },
   "s-silk-trama-A": { width: 800, side: 800, dpi: 160, frames: 120, loop: true },
   "s-silk-disperdi-A": { width: 800, side: 800, dpi: 160, frames: 35, accent: 12 },
