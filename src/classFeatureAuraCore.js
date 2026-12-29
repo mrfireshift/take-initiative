@@ -180,6 +180,7 @@ export function collectActiveClassFeatureAuras(
 
 export function classFeatureAuraTargetIds({
   aura = null,
+  caster = null,
   area = null,
   candidates = [],
   metaKey = "",
@@ -193,9 +194,12 @@ export function classFeatureAuraTargetIds({
   // Keep the circles and remove legacy continuous effects as creatures move.
   if (aura?.featureId===ALACRITY || aura?.featureId===WATCHERS_AURA) return [];
   if (!aura || !area || (!hasTargetEffects && !hasTriggers)) return [];
+  const rule = auraRule(aura);
   const ids = areaMembershipTargetIds({
     sourceId: aura.sourceId,
-    rule: auraRule(aura),
+    // The source can be outside initiative. Its allegiance still determines who is friendly.
+    sourceItem: rule.zonePolicy.membershipTargeting.filter === "friendly" ? caster : null,
+    rule,
     area,
     candidates,
     metaKey,

@@ -16,13 +16,13 @@ const saveSpells=new Set([
   "geas","harm","hideous-laughter","hold-monster","hold-person","imprisonment","modify-memory",
   "phantasmal-killer","planar-binding","suggestion","legacy-tashas-mind-whip","xanathar-aculeo-mentale",
   "xanathar-anatema-elementale","xanathar-charme-sui-mostri","xanathar-immolazione","xanathar-incuti-paura",
-  "xanathar-morsa-del-gelo","xanathar-nemici-in-abbondanza","xanathar-prigione-mentale",
+  "vicious-mockery","xanathar-morsa-del-gelo","xanathar-nemici-in-abbondanza","xanathar-prigione-mentale",
   "xanathar-vincolo-della-terra","tasha-scheggia-della-mente","phb2014-sussurri-dissonanti",
 ]);
 const directAttacks=new Set(["guiding-bolt","chill-touch","ray-of-frost"]);
 const singleCreature=new Set([
   ...directAttacks,
-  "eldritch-blast","inflict-wounds","poison-spray","sacred-flame","shocking-grasp","vicious-mockery",
+  "eldritch-blast","inflict-wounds","poison-spray","sacred-flame","shocking-grasp",
   "xanathar-infestazione","xanathar-rintocco-dei-morti","phb2014-frusta-di-spine","phb2014-globo-cromatico",
   ...saveSpells,
   "cure-wounds","healing-word","regenerate",

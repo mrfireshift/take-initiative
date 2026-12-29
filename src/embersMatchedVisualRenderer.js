@@ -75,7 +75,7 @@ import { selectEmbersAnimationsEnabled } from "./options/optionsSelectors.js";
 import { cubeStay, spiritStay } from "./druidOptions.js";
 import { wildShapeFacts, wildShapePills, wildShapeShift, wornCells } from "./wildShapeVisual.js";
 import { hostAnimation, hostClock } from "#platform";
-import { ANIMATION_META_KEY, PREPARE_AHEAD_MS, layerSchedule, remainingLife, timingMetadata } from "./animationClockCore.js";
+import { ANIMATION_META_KEY, openingLead, layerSchedule, remainingLife, timingMetadata } from "./animationClockCore.js";
 import { animationLightFor } from "./animationLightCore.js";
 import { animationClipArea } from "./areaWallsCore.js";
 import { shownByAnimation } from "./zoneEnvironmentCore.js";
@@ -1815,12 +1815,12 @@ async function emitVisual({
   const now = clockNow();
   // The solar counterstroke starts four frames before the dart. Its local
   // portrait track needs a preparation window even when this is a secondary hit.
-  const prepare = event.layers.some(l => l.flight || l.reel || l.frost || l.effectId === "f-monk-dardo-A-shield" || l.effectId === "u-reach-A" || l.effectId === "u-dart-A" || l.effectId === "v-glyph-seal-A" || l.over || l.asLoop || (mode === "start" && l.effectId.startsWith("e-") && !l.persistent) || (mode === "end" && burnsOut(spellId)) || (mode === "start" && !facts?.cue && l.effectId.startsWith("f-") && !l.delay && !l.persistent)) ? PREPARE_MS : 0;
+  const prepare = event.layers.some(l => l.flight || l.reel || l.frost || l.effectId === "f-monk-dardo-A-shield" || l.effectId === "u-reach-A" || l.effectId === "u-dart-A" || l.effectId === "v-glyph-seal-A" || l.over || l.asLoop || (mode === "start" && l.effectId.startsWith("e-") && !l.persistent) || (mode === "end" && burnsOut(spellId)) || (mode === "start" && !facts?.cue && l.effectId.startsWith("f-") && !l.delay && !l.persistent));
   // The condition or second victim can have only delayed clips. Give them the same lead as the weapon.
   const score = directionFor(spellId);
   // A cold, short opening must leave time for the first video frame on
   // every client. Keep the existing clock for moves and secondary hits.
-  const shortOpening = score?.thorn || ["animal-friendship","black-tentacles","eldritch-blast","scorching-ray","heat-metal","xanathar-investitura-della-fiamma"].includes(spellId) || independentRays(event) || spellId === "xanathar-colpo-del-vento-dacciaio" ||
+  const shortOpening = score?.thorn || ["xanathar-assorbire-elementi","animal-friendship","black-tentacles","eldritch-blast","scorching-ray","heat-metal","xanathar-investitura-della-fiamma"].includes(spellId) || independentRays(event) || spellId === "xanathar-colpo-del-vento-dacciaio" ||
     event.layers.some(l => l.effectId.startsWith("f-wildfire-rises-A")) ||
     event.layers.some(l => l.effectId.startsWith("f-maneuver-A-")) ||
     (!score?.teleport && !facts?.cue && event.layers.some(l =>
@@ -1838,10 +1838,14 @@ async function emitVisual({
     !["tasha-abito-ultraterreno-di-tasha","xanathar-trasformazione-di-tenser"].includes(spellId);
   const burning = spellId === "web" && facts?.cue === "burn" && Number.isFinite(facts.silkStart);
   const castAt = now === null ? null : burning ? facts.silkStart : ray ? facts.blastStart : joined ? facts.healingStart : scheduled ? stepStartAt
-    : prepareTogether(event) ? now + PREPARE_AHEAD_MS + (spellId === "entangle" ? 1050 : 650)
-    : now + (summoned || morphing || (mode === "start" && shortOpening) ? PREPARE_AHEAD_MS
-    : mode === "start" && (spellId.startsWith("ladro-") || score?.postContact || score?.catalogue
-      || (spellId === "dimension-door" && facts?.travellers?.length)) ? PREPARE_MS : prepare);
+    // A closing transition needs its existing overlap with the outgoing loop.
+    : mode === "end" ? now + (prepare ? PREPARE_MS : 0)
+    : now + openingLead({
+      spellId, together: prepareTogether(event),
+      crossing: mode === "start" && spellId === "dimension-door" && facts?.travellers?.length,
+      short: summoned || morphing || (mode === "start" && shortOpening),
+      prepare: prepare || (mode === "start" && (spellId.startsWith("ladro-") || score?.postContact || score?.catalogue)),
+    });
   if (castAt !== null) event.startAt = castAt;
   else if (event.layers.some((layer) => layer.slide)) event.carrier = await OBR.player.getId().catch(() => "");
   if (timings && castAt !== null) {

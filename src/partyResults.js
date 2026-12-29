@@ -18,6 +18,9 @@ const instantRecipients = new Set([
 ]);
 
 export function areaVisualTargets(spellId, resolved, selected, cleanse) {
+  // A resisted taunt still shows the caster's gesture. Keep failed recipients
+  // first for a twinned cast. Only explicit failed saves can draw an impact.
+  if (spellId === "vicious-mockery") return resolved.failedIds?.length ? resolved.failedIds : selected;
   if (spellId === "phb2014-raggio-di-infermita" || spellId === "phb2014-dardo-stregato") return selected;
   // An unfulfilled cleansing request is a note for the GM. Creating an
   // animation context for it would turn the executor's no-op into an action.
@@ -95,7 +98,8 @@ export function areaVisualFacts(plan, mutation, direct) {
     change.after?.spells?.some(s => s.active !== false && s.instanceId && s.instanceId === plan.spellInstanceId && s.spellId === plan.spell.id)
       && (plan.spell.id !== sickness || rayPoisoned(change.after.conditions, plan.spellInstanceId))
   ).map(change => change.id);
-  return { outcomes, healed, reduced, damaged, affected: [...affected], ...(applied ? { applied } : {}),
+  return { outcomes, healed, reduced, damaged, affected: [...affected],
+    ...(plan.spell?.id === "vicious-mockery" && plan.command?.targeting?.twinnedSave ? { twinnedSave: true } : {}), ...(applied ? { applied } : {}),
     ...(slotLevel && slotCounts(plan.spell?.id) ? { slotLevel } : {}), ...(Object.keys(darts).length ? { darts } : {}) };
 }
 

@@ -11,6 +11,17 @@ const cast = (spellId, facts, more = {}) => buildMatchedVisualEvent({
 })?.layers || [];
 const timing = layers => layers.map(l => [l.attachedTo, l.targetId || "", Math.round((l.delay+l.effect.accentMs)*.03)]);
 
+test("Mockery keeps the caster gesture on a save and the right recipient when twinned", () => {
+  const subjects = (failedIds) => areaVisualTargets("vicious-mockery", { failedIds, spellTargetIds: [] }, ["a","b"]);
+  assert.deepEqual(subjects([]), ["a","b"]);
+  assert.deepEqual(subjects(["b"]), ["b"]);
+  assert.deepEqual(subjects(["a","b"]), ["a","b"]);
+  const facts = areaVisualFacts({spell:{id:"vicious-mockery"},command:{
+    targeting:{twinnedSave:true, targetIds:["a","b"]}, outcomes:{byTarget:{a:"failed",b:"failed"}}
+  }}, {}, []);
+  assert.deepEqual(timing(cast("vicious-mockery",facts)), [["caster","",15],["target","a",24],["target","b",24]]);
+});
+
 test("Mockery only strikes on an explicit failed save, without a loop", () => {
   for (const result of [undefined, "immune", "passed", "failed"]) {
     const layers = cast("vicious-mockery", { outcomes: { a: result, b: "failed" } });

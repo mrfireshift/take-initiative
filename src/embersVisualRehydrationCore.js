@@ -19,6 +19,7 @@ import { marshLifecycles } from "./catalogueMarshFacts.js";
 import { countercharmEchoes } from "./classCatalogueFacts.js";
 import { directionFor } from "./spellDirection.js";
 import { visualChoice } from "./partySecondary.js";
+import { absorbId, absorbedCharge } from "./partyAbsorb.js";
 import { isSecretFeature } from "./secretFeatureCore.js";
 import { featureLoopFacts, isSilentFeatureChoice, lapsedFeatureVisual } from "./featureScores.js";
 import { heldSpells } from "./elementScores.js";
@@ -289,6 +290,7 @@ export function activeMatchedVisualLifecycles(items = [], {
         } } : {}),
         ...(score?.catalogue && ctx?.choiceValue ? { placementChoice: text(ctx.choiceValue) } : {}),
         ...(score?.form ? { placementChoice: formChoice(spell, meta.conditions) } : {}),
+        ...(spellId===absorbId ? { placementChoice:absorbedCharge(item,spell) } : {}),
         ...(["spirit-guardians","tasha-sudario-spirituale","blindness-deafness","bestow-curse","calm-emotions","fire-shield"].includes(spellId) ? { placementChoice: text(visualChoice(item, spell)) } : {}),
         ...(["branding-smite","phb2014-punizione-collerica","phb2014-punizione-incandescente"].includes(spellId)
           && itemId !== spell.casterId && ctx?.phase !== "prepare" ? { facts: { cue: "hit", fear: true } } : {}),
@@ -383,6 +385,20 @@ export function activeMatchedVisualLifecycles(items = [], {
     }
   }
   const entries = [...map.values()].flatMap(entry => {
+    if (entry.spellId === "phb2014-allucinazione-di-forza") {
+      // Owlbear receives an opaque reference. Only an active effect on the
+      // subject can identify a viewer. The caster also owns the static zone.
+      const zone = tokens.get(entry.zoneId)?.metadata?.[zoneMetaKey];
+      if (!entry.preview || zone?.spellId !== entry.spellId) return [];
+      const casterId = text(zone.casterId) || entry.casterId;
+      const targetIds = [...entry.targetIds].filter(id => {
+        const spells = tokens.get(id)?.metadata?.[META_KEY]?.[SPELLS_KEY];
+        return Array.isArray(spells) && spells.some(s => s?.spellId === entry.spellId &&
+          s.instanceId === entry.lifecycleId && s.active !== false && !s.castContext?.staticZoneOwner &&
+          (!s.casterId || s.casterId === casterId));
+      });
+      return targetIds.length ? [{ ...entry, casterId, targetIds, facts: { ...entry.facts, restored: targetIds } }] : [];
+    }
     const barriers = restoredBarriers(entry, items);
     if (barriers) return barriers;
     if (entry.spellId === "guidance" && items.some(t =>

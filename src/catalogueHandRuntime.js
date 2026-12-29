@@ -3,7 +3,7 @@ import { SPELL_BOARD_TOKEN_META_KEY } from "./spellBoardTokenCore.js";
 import { publicToken } from "./visualAudience.js";
 import { embersItemGeometry } from "./embersGeometryCore.js";
 import { matchedVisualLayerPlan } from "./embersMatchedVisualCore.js";
-import { layerSchedule, PREPARE_AHEAD_MS } from "./animationClockCore.js";
+import { layerSchedule, SHORT_CLIP_LEAD_MS } from "./animationClockCore.js";
 import { handLayers } from "./catalogueHand.js";
 
 const channel = ID + "/arcane-hand-r7";
@@ -239,7 +239,7 @@ export function mountHand(api, {
     // Loading the first articulated pose can otherwise consume the contact
     // frames. Keep the existing pose until the host's scheduled switch.
     const prepare = ["invoca","pugno","critico","scarto","afferra","fallita"].includes(program[0].cue);
-    const lead = host === null ? 0 : prepare ? PREPARE_AHEAD_MS : layers.some(l=>l.push) ? 900
+    const lead = host === null ? 0 : prepare || layers.some(l=>l.push) ? SHORT_CLIP_LEAD_MS
       : closing ? 320 : slot.clips.size ? 160 : 0;
     const startAt = host === null ? null : host + lead;
     for (const id of slot.clips) retireAfter(slot,id,lead);

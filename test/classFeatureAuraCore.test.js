@@ -318,6 +318,15 @@ test("le aure del Paladino usano 3/9 metri e mostrano lo stesso effetto a Paladi
     metaKey: META_KEY,
   });
   assert.deepEqual(targetIds, ["paladin", "ally"]);
+  const candidates = ["pc", "ally", "enemy", "neutral"].map((attitude) => ({
+    item: { id: attitude, metadata: { [META_KEY]: { attitude } } },
+    bounds: { min: { x: 2, y: 0 }, max: { x: 3, y: 1 } },
+  }));
+  for (const [attitude, expected] of [["pc", ["pc", "ally"]], ["enemy", ["enemy"]]]) {
+    const caster = { id: "paladin", metadata: { [META_KEY]: { attitude } } };
+    assert.deepEqual(classFeatureAuraTargetIds({ aura, caster, area, candidates, metaKey: META_KEY }),
+      expected, "il paladino fuori iniziativa mantiene la propria fazione");
+  }
   const membership = classFeatureAuraMembershipPlan({
     aura,
     desiredTargetIds: targetIds,

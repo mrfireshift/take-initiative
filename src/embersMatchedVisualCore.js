@@ -422,8 +422,9 @@ export function buildMatchedVisualEvent({
   // Searing Smite ends on the creature that burns, not on the one whose weapon was ready.
   const burned = mode === "end" && score?.encounter === "smite";
   const allowed = score && [...new Set(fieldIds)].filter(id => id && !(score.excludeSelf && id === normalizedCasterId));
+  const recipientCount = normalizedSpellId === "vicious-mockery" && facts?.twinnedSave ? 2 : score?.count;
   const targetPoints = score
-    ? (allowed.length ? orderedTargetPoints(normalizedTargets, allowed.slice(0, score.perSlot || score.areaTargets || burned || (score.elemental && Array.isArray(facts?.recordedShots)) ? undefined : score.count)) : [])
+    ? (allowed.length ? orderedTargetPoints(normalizedTargets, allowed.slice(0, score.perSlot || score.areaTargets || burned || (score.elemental && Array.isArray(facts?.recordedShots)) ? undefined : recipientCount)) : [])
     : resolvedTargets.filter((targetValue) => targetValue.center);
   const normalizedZoneId = String(zoneId || "").trim();
   const casterTarget = normalizedTargets.find((targetValue) => (

@@ -113,6 +113,7 @@ export function collectActiveMobileAuras(items = [], {
 
 export function mobileAuraTargetIds({
   aura = null,
+  caster = null,
   area = null,
   candidates = [],
   metaKey = "",
@@ -123,6 +124,7 @@ export function mobileAuraTargetIds({
   if (!aura) return [];
   return areaMembershipTargetIds({
     sourceId: aura.casterId,
+    sourceItem: caster,
     rule: aura.rule,
     area,
     candidates,

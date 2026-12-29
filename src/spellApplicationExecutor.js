@@ -3316,7 +3316,8 @@ export async function executeSpellApplication({
           healed: castHealing.operations.flatMap(op => op.updates.map(u => u.itemId)),
           ...(catalogue ? catalogueFacts({ spellId: spell.id, instanceId, casterId, targetIds, outcomes }, mutation) : {}),
         },
-        placementChoice: intent.persistedCastContext?.choiceValue || intent.persistedCastContext?.choice || castContext?.choiceValue || "",
+        placementChoice: intent.persistedCastContext?.choiceValue || intent.persistedCastContext?.choice || castContext?.choiceValue
+          || (spell.id==="xanathar-assorbire-elementi" ? selectedChoice : ""),
       } : {}),
       impactIds: mutation.duplicate ? [] : [...struckTargets(initialDamageMutation.targets),
         ...visualTargetIds.filter(id => ["hit", "critical"].includes(intent.attackOutcome) || intent.saveOutcomes?.[id] === "failed")],

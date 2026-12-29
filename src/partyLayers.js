@@ -2,6 +2,7 @@
 // not a simulation of saves, damage or spell duration. Coordinates are scene pixels.
 import { monkLayer } from "./monkMotion.js";
 import { missileLayers } from "./flight.js";
+import { absorbId, absorbedType } from "./partyAbsorb.js";
 import { movingClip, contactPose } from "./rogueFlight.js";
 import { encounterLayers } from "./encounterLayers.js";
 import { wizardLayers } from "./wizardMotion.js";
@@ -140,7 +141,7 @@ export function partyLayers({ score, effects, mode, source, diameter, casterId, 
     const anchor = p.anchor;
     // stay: what is drawn at its point needs one; what goes on the creatures does not.
     if (score.place === "stay" && anchor === "dest" && !valid(preview?.destination)) continue;
-    if (p.element && p.element !== (facts.element || score.element)) continue;
+    if (p.element && p.element !== (score.id===absorbId ? absorbedType(choice) || absorbedType(facts.element) : facts.element || score.element)) continue;
     const slot = Number(facts.slotLevel) || 1;
     if (p.slots && (slot < p.slots[0] || slot > p.slots[1])) continue;
     if (p.passing !== undefined && p.passing !== !!from) continue;
@@ -229,6 +230,16 @@ export function partyLayers({ score, effects, mode, source, diameter, casterId, 
       } else if ((p.contact === "sneak") === !!facts.sneak) {
         const size = target.diameter || dpi;
         circle(b, size/2, "target", target.id, contactPose(p, strikePose(a,b), facts.element || score.element, size));
+      }
+      continue;
+    }
+    // The failed save identifies the viewer. Only the committed area places
+    // the illusion, regardless of the viewer's size or subsequent movement.
+    if (anchor === "privateZone") {
+      if (!valid(placement)) continue;
+      for (const token of chosen(p)) {
+        if (token.id && accepts(p.when, facts, token.id, choice))
+          circle(placement, cell / 2, zoneId ? "zone" : "", token.id);
       }
       continue;
     }

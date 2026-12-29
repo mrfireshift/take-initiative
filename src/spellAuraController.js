@@ -374,6 +374,7 @@ async function reconcileSpellAuras({
     );
     const desiredTargetIds = mobileAuraTargetIds({
       aura,
+      caster,
       area,
       candidates,
       metaKey: META_KEY,

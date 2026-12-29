@@ -73,10 +73,16 @@ function isPlayerCharacter(item, metaKey) {
 function attitudeGroup(item, metaKey) {
   const attitude = String(
     item?.metadata?.[metaKey]?.attitude || "neutral"
-  ).toLocaleLowerCase("it");
+  ).trim().toLocaleLowerCase("it");
   if (attitude === "enemy") return "enemy";
   if (attitude === "pc" || attitude === "ally") return "friendly";
   return "neutral";
+}
+
+// A neutral remains eligible on either side. An unknown source keeps the historical party perspective.
+export function nonHostileAreaTarget(source, target, metaKey) {
+  const hostileGroup = attitudeGroup(source, metaKey) === "enemy" ? "friendly" : "enemy";
+  return attitudeGroup(target, metaKey) !== hostileGroup;
 }
 
 function effectMembershipTargetIds(
@@ -94,7 +100,8 @@ function effectMembershipTargetIds(
       .map((item) => [String(item?.id || "").trim(), item])
       .filter(([id]) => id),
   );
-  const sourceGroup = attitudeGroup(itemsById.get(normalizedSourceId), metaKey);
+  const source = itemsById.get(normalizedSourceId);
+  const sourceGroup = attitudeGroup(source, metaKey);
   return desired.filter((targetId) => {
     if (targeting.includeCaster !== true && targetId === normalizedSourceId) {
       return false;
@@ -105,7 +112,7 @@ function effectMembershipTargetIds(
     const filter = targeting.filter || "all";
     if (filter === "hostile" && targetGroup === sourceGroup) return false;
     if (filter === "friendly" && targetGroup !== sourceGroup) return false;
-    if (filter === "non-hostile" && targetGroup === "enemy") return false;
+    if (filter === "non-hostile" && !nonHostileAreaTarget(targeting.relativeToCaster ? source : null, target, metaKey)) return false;
     if (filter === "pc" && !isPlayerCharacter(target, metaKey)) return false;
     return true;
   });
@@ -199,6 +206,7 @@ export function areaMembershipEffectIds(rule) {
 
 export function areaMembershipTargetIds({
   sourceId = "",
+  sourceItem = null,
   rule = null,
   area = null,
   candidates = [],
@@ -212,7 +220,7 @@ export function areaMembershipTargetIds({
 } = {}) {
   if (!rule || !area) return [];
   const normalizedSourceId = String(sourceId || "").trim();
-  const source = candidates.find(
+  const source = sourceItem?.id === normalizedSourceId ? sourceItem : candidates.find(
     (entry) => String(entry?.item?.id || "").trim() === normalizedSourceId
   )?.item;
   const sourceGroup = attitudeGroup(source, metaKey);
@@ -235,10 +243,7 @@ export function areaMembershipTargetIds({
       const targetGroup = attitudeGroup(item, metaKey);
       if (filter === "hostile" && targetGroup === sourceGroup) return false;
       if (filter === "friendly" && targetGroup !== sourceGroup) return false;
-      if (filter === "non-hostile") {
-        const hostileGroup = targeting.relativeToCaster && sourceGroup === "enemy" ? "friendly" : "enemy";
-        if (targetGroup === hostileGroup) return false;
-      }
+      if (filter === "non-hostile" && !nonHostileAreaTarget(targeting.relativeToCaster ? source : null, item, metaKey)) return false;
       if (filter === "pc" && !isPlayerCharacter(item, metaKey)) return false;
       // The area sliced at the candidate's height first, then padded: a padding is the rule's margin around the area.
       const seen = solid && Number.isFinite(Number(height))

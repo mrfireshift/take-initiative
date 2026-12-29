@@ -1,3 +1,4 @@
+import { absorbId, absorbPhases } from "./partyAbsorb.js";
 // Approved party selections, catalog 018. Frame offsets from T at 30 fps.
 export const partyScores = [
   {"id": "sacred-flame", "name": "Fiamma sacra", "level": 0, "count": 1, "variant": "A", "party": true, phases: [
@@ -10,11 +11,7 @@ export const partyScores = [
     {"id": "ti-xanathar-parola-radiosa-0", "clip": "p-utter-A", "phase": "impact", "anchor": "a1", "side": 1120, "dpi": 320, "frames": 41, "accent": 12},
     {"id": "ti-xanathar-parola-radiosa-1", "clip": "p-sear-A", "phase": "impact", "anchor": "t", "side": 800, "dpi": 320, "frames": 33, "accent": 10, "at": 7, "fade": 0, "when": "failed"},
   ] },
-  {"id": "xanathar-assorbire-elementi", "name": "Assorbire Elementi", "level": 1, "count": 1, "variant": "B", "party": true, "selfOnly": true, phases: [
-    {"id": "ti-xanathar-assorbire-elementi-0", "clip": "p-intake-fire-B", "phase": "cast", "anchor": "c", "side": 864, "dpi": 288, "frames": 31, "accent": 5},
-    {"id": "ti-xanathar-assorbire-elementi-1", "clip": "p-charge-fire-B", "phase": "loop", "anchor": "c", "side": 760, "dpi": 304, "frames": 64, "at": 5, "fade": 7},
-    {"id": "ti-xanathar-assorbire-elementi-2", "clip": "p-release-fire-B", "phase": "impact", "anchor": "t", "side": 896, "dpi": 256, "frames": 32, "accent": 5, "at": 0, "fade": 0, "when": "hit"},
-  ] },
+  {id:absorbId, name:"Assorbire Elementi", level:1, count:1, variant:"B", party:true, selfOnly:true, phases:absorbPhases},
   {"id": "phb2014-colpo-intrappolante", "name": "Colpo Intrappolante", "level": 1, "count": 1, "variant": "A", "party": true, "selfOnly": true, "concentration": true, phases: [
     {"id": "ti-phb2014-colpo-intrappolante-0", "clip": "p-bud-A", "phase": "loop", "anchor": "c", "side": 800, "dpi": 320, "frames": 66, "at": 0, "fade": 12},
     {"id": "ti-phb2014-colpo-intrappolante-1", "clip": "p-thorn-A", "phase": "loop", "anchor": "t", "side": 960, "dpi": 320, "frames": 85, "at": 0, "fade": 2, "when": "restrain"},
@@ -40,7 +37,7 @@ export const partyScores = [
     {"id": "ti-phb2014-sussurri-dissonanti-0", "clip": "p-pain-A", "phase": "impact", "anchor": "t", "side": 960, "dpi": 320, "frames": 38, "accent": 12},
   ] },
   {"id": "phb2014-allucinazione-di-forza", "name": "Allucinazione di Forza", "level": 2, "count": 1, "variant": "A", "party": true, "concentration": true, "private": true, phases: [
-    {"id": "ti-phb2014-allucinazione-di-forza-0", "clip": "p-vision-A", "phase": "loop", "anchor": "t", "side": 1128, "dpi": 376, "frames": 112, "at": 1, "fade": 15, "when": "failed"},
+    {"id": "ti-phb2014-allucinazione-di-forza-0", "clip": "p-vision-A", "phase": "loop", "anchor": "privateZone", "side": 1128, "dpi": 376, "frames": 112, "at": 1, "fade": 15, "when": "failed"},
     {"id": "ti-phb2014-allucinazione-di-forza-1", "clip": "p-sting-A", "phase": "impact", "anchor": "t", "side": 896, "dpi": 256, "frames": 34, "accent": 8, "at": 0, "fade": 0, "when": "turn"},
   ] },
   {"id": "hold-person", "name": "Blocca persone", "level": 2, "count": 1, "variant": "A", "party": true, "perSlot": 1, "concentration": true, phases: [

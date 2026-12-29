@@ -55,7 +55,7 @@ function bookAction(spellId, overrides = {}) {
 // 60 with Control Flames, Shape Water and Mold Earth, which change the surroundings and left no trace (lotto P2 of the polish).
 // 58 since Bones of the Earth raises its pillars on the map (CAP-STRUCTURE, lotto S3). 56 since Life Transference (CAP-RELATION)
 // and Mass Heal (CAP-ALLOCATION) resolve in the area command.
-test("the plugin only records the instantaneous spells it neither tracks nor places: 53 of the catalog", () => {
+test("the plugin only records the instantaneous spells it neither tracks nor places: 52 of the catalog", () => {
   const catalog = getSpellCatalog();
   const tracked = new Set(getTrackableSpellOptions().map((option) => option.id));
   const expected = catalog
@@ -66,7 +66,9 @@ test("the plugin only records the instantaneous spells it neither tracks nor pla
   assert.deepEqual(recorded, expected);
   // 55: Harm resolves in the area command (CAP-MAXHP, lotto X2); 54: Greater Restoration (lotto X3);
   // 53: Heroes' Feast (lotto X4).
-  assert.equal(recorded.length, 53);
+  // Vicious Mockery now resolves its save and damage in the panel.
+  assert.equal(isSpellCastRecordOnly("vicious-mockery"), false);
+  assert.equal(recorded.length, 52);
   for (const id of ["counterspell", "legend-lore", "wish", "scorching-ray", "mending", "identify"]) {
     assert.equal(isSpellCastRecordOnly(id), true, id);
   }
@@ -82,7 +84,7 @@ test("the plugin only records the instantaneous spells it neither tracks nor pla
 test("every spell of the catalog is a quick action option, the recorded ones flagged", () => {
   const options = getQuickActionSpellOptions();
   assert.equal(options.length, getSpellCatalog().length);
-  assert.equal(options.filter((option) => option.recordOnly).length, 53);
+  assert.equal(options.filter((option) => option.recordOnly).length, 52);
   assert.equal(options.find((option) => option.id === "counterspell").recordOnly, true);
   assert.equal(options.find((option) => option.id === "fireball").recordOnly, false);
 });

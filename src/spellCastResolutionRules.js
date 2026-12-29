@@ -181,6 +181,7 @@ const SPELL_CAST_RESOLUTION_RULES = Object.freeze({
     initialHP: true,
     successfulSaveDamage: "none",
   }),
+  "vicious-mockery": Object.freeze({ initialHP: true, successfulSaveDamage: "none" }),
   "xanathar-morsa-del-gelo": Object.freeze({
     initialHP: true,
     successfulSaveDamage: "none",
@@ -533,6 +534,7 @@ const SPELL_CAST_DAMAGE_DICE = Object.freeze({
   "xanathar-coltello-di-ghiaccio": castDice("2d6", 1, 1, {
     hint: "L'esplosione, sul bersaglio e su chi gli sta entro 1,5 m: niente a chi supera il TS.",
   }),
+  "vicious-mockery": cantripDice("1d4"),
   "xanathar-morsa-del-gelo": cantripDice("1d6"),
   "phb2014-dardo-stregato": castDice("1d12", 1, 1),
   "xanathar-creare-falo": cantripDice("1d8"),
@@ -785,7 +787,6 @@ const SPELL_CAST_SAVE_ABILITIES = Object.freeze(Object.fromEntries(Object.entrie
     "hypnotic-pattern",
     "polymorph",
     "true-polymorph",
-    "vicious-mockery",
     "weird",
     "xanathar-disperdere",
     "xanathar-drago-illusorio",

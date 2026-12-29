@@ -1,4 +1,5 @@
 import { ID } from "./constants.js";
+import { SHORT_CLIP_LEAD_MS } from "./animationClockCore.js";
 
 export const FIREBALL_VISUAL_CHANNEL = `${ID}/fireball-visual`;
 export const FIREBALL_VISUAL_EVENT_TYPE = "fireball";
@@ -12,7 +13,7 @@ export const FIREBALL_EXPLOSION_ACCENT_MS = 10 * FRAME_MS;
 // The explosion starts on the ray's seventeenth frame.
 export const FIREBALL_EXPLOSION_DELAY_MS = 17 * FRAME_MS;
 // With the host's clock the cast waits this long, so every window has the clips open.
-export const FIREBALL_PREPARE_MS = 600;
+export const FIREBALL_PREPARE_MS = SHORT_CLIP_LEAD_MS;
 
 function finitePoint(value) {
   const x = Number(value?.x);

@@ -52,6 +52,45 @@ test("rileva soltanto le aure mobili abilitate nel contesto di lancio", () => {
   assert.equal(auras[0].rule.kind, "aura");
 });
 
+test("le aure benefiche di un nemico riconoscono la sua fazione, anche fuori iniziativa", () => {
+  const area = { cells: [{ x: 0, y: 0, width: 800, height: 200 }] };
+  for (const [spellId, expected] of [
+    ["phb2014-aura-di-purezza", ["friend", "neutral"]],
+    ["phb2014-aura-di-vita", ["caster", "friend", "neutral"]],
+    ["legacy-crusaders-mantle", ["caster", "friend", "neutral"]],
+    ["phb2014-cerchio-di-potere", ["friend"]],
+    ["pass-without-trace", ["caster", "friend"]],
+  ]) {
+    const caster = token("caster", {
+      attitude: "enemy",
+      spells: [{ spellId, instanceId: "active", casterId: "caster", castContext: { mobileAura: true } }],
+    });
+    const [aura] = collectActiveMobileAuras([caster], { metaKey: META, spellsKey: SPELLS });
+    const items = [caster, token("pc", { attitude: "pc" }), token("ally", { attitude: "ally" }),
+      token("friend", { attitude: "enemy" }), token("neutral")];
+    const candidates = items.map((item, i) => ({ item, bounds: bounds(i * 100, 0) }));
+    const desiredTargetIds = mobileAuraTargetIds({ aura, area, candidates, metaKey: META });
+    assert.deepEqual(desiredTargetIds, expected, spellId);
+    assert.deepEqual(mobileAuraTargetIds({ aura, caster, area, candidates: candidates.slice(1), metaKey: META }),
+      expected.filter(id => id !== "caster"), spellId);
+    const plan = mobileAuraMembershipPlan({ aura, desiredTargetIds, items, metaKey: META });
+    assert.deepEqual(plan.operations.find(op => op.type === "condition:add")?.targetIds, expected, spellId);
+  }
+});
+
+test("Purezza rimuove dal PG solo il beneficio dell'istanza ostile e lo assegna al compagno del nemico", () => {
+  const caster = token("caster", { attitude: "enemy", spells: [{
+    spellId: "phb2014-aura-di-purezza", instanceId: "bad", casterId: "caster", castContext: { mobileAura: true },
+  }] });
+  const [aura] = collectActiveMobileAuras([caster], { metaKey: META, spellsKey: SPELLS });
+  const items = [caster, token("hero", { attitude: "pc", conditions: ["good", "bad"].map(id =>
+    ({ id, parentEffectId: id, effectId: "aura-of-purity-zone" })) }), token("foe", { attitude: "enemy" })];
+  const plan = mobileAuraMembershipPlan({ aura, desiredTargetIds: ["foe"], items, metaKey: META });
+  assert.deepEqual(plan.operations.find(op => op.type === "condition:remove-instances").removals,
+    [{ itemId: "hero", instanceId: "bad" }]);
+  assert.deepEqual(plan.operations.find(op => op.type === "condition:add").targetIds, ["foe"]);
+});
+
 test("Sudario Spirituale usa un'unica aura di 3 m per slow e pill danni scalata", () => {
   const caster = token("caster", {
     attitude: "pc",

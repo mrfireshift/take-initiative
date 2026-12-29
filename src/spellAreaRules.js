@@ -788,14 +788,16 @@ const SELF_CAST_AURA_TARGETING_BY_SPELL = Object.freeze({
     ...SELF_CAST_AURA_TARGETING,
     includeCaster: true,
   }),
-  // "Each nonhostile creature in the aura": the enemies stay out of it. The caster keeps the pill of the cast.
+  // Nonhostile to the caster, including neutrals. Purity's caster keeps the pill of the cast.
   "phb2014-aura-di-purezza": Object.freeze({
     ...SELF_CAST_AURA_TARGETING,
     filter: "non-hostile",
+    relativeToCaster: true,
   }),
   "phb2014-aura-di-vita": Object.freeze({
     ...SELF_CAST_AURA_TARGETING,
     filter: "non-hostile",
+    relativeToCaster: true,
     includeCaster: true,
   }),
   "legacy-crusaders-mantle": Object.freeze({

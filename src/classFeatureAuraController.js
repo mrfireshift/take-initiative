@@ -448,6 +448,7 @@ async function reconcileClassFeatureAuras({ reason = "event", force = false } = 
     );
     const rawTargetIds = classFeatureAuraTargetIds({
       aura,
+      caster,
       area,
       candidates,
       metaKey: META_KEY,

@@ -1,6 +1,6 @@
 import { hostClock } from "#platform";
 import { ID } from "./constants.js";
-import { PREPARE_AHEAD_MS } from "./animationClockCore.js";
+import { PREPARE_AHEAD_MS, SHORT_CLIP_LEAD_MS } from "./animationClockCore.js";
 import { cutFrame, validCell, web } from "./catalogueSilk.js";
 import { burnedCells, silkCells, silkRoot } from "./catalogueSilkFacts.js";
 
@@ -46,7 +46,7 @@ export async function changeWeb({api,send,current,casterId,instanceId,index}) {
   const root = items.find(t=>matching(t,casterId,instanceId));
   if (!current() || !root || !webs(caster).has(instanceId)) return;
   const clock = hostClock();
-  const start = clock ? clock() + PREPARE_AHEAD_MS : Date.now();
+  const start = clock ? clock() + SHORT_CLIP_LEAD_MS : Date.now();
   let changed = false;
   await api.scene.items.updateItems([root.id],([draft])=>{
     changed = current() && markCell(draft,casterId,instanceId,index,start);

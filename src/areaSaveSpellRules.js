@@ -173,6 +173,7 @@ export const MULTI_TARGET_SAVE_SPELL_IDS = Object.freeze([
   "mass-heal",
   // Lot 3 of docs/PIANO_POLISH_INCANTESIMI.md. A save at the cast: the cantrip's damage and its label (Frostbite), the hand's
   // grip (Earthen Grasp). An attack that leaves an effect: the same outcomes under other names, "Colpito" and "Mancato".
+  "vicious-mockery",
   "xanathar-morsa-del-gelo",
   "xanathar-stretta-della-terra-di-maximilian",
   // CAP-ORIGIN, lotto O6: the Illusory Dragon is a token now; its appearance asks the Wisdom save of the enemies the GM
@@ -357,6 +358,9 @@ export const AREA_SAVE_EFFECT_RULES = Object.freeze({
   }),
   "tasha-scheggia-della-mente": Object.freeze({
     failedEffectIds: Object.freeze(["next-saving-throw-penalty"]),
+  }),
+  "vicious-mockery": Object.freeze({
+    failedEffectIds: Object.freeze(["next-attack-disadvantage"]),
   }),
   "xanathar-morsa-del-gelo": Object.freeze({
     failedEffectIds: Object.freeze(["next-weapon-attack-disadvantage"]),

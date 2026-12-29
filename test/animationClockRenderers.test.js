@@ -451,7 +451,8 @@ test("what overlaps is drawn at the same heights at every cast, the later phase 
   const drawn = async (eventId) => {
     resetLocal();
     await emitMatchedClassFeatureVisual({ featureId: "monaco-colpo-stordente", casterId: "caster-1", targetIds: ["target-1"], eventId, sceneEpoch: currentSceneEpoch() });
-    await sleep(1400);
+    // Inspect the overlap before the 37-frame palm strike has expired.
+    await sleep(1100);
     return localState.items.map((item) => [clipOf(item), item.zIndex]).sort(([, a], [, b]) => a - b);
   };
   const first = await drawn("stun-1"), second = await drawn("stun-2");

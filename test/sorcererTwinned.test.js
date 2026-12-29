@@ -51,7 +51,7 @@ test("ST3i6 · Parole del Potere e incantesimi con un unico destinatario",()=>{
 });
 
 test("ST3i5 · il lancio registrato include due destinatari senza applicare PF",()=>{
-  for(const id of ["inflict-wounds","poison-spray","sacred-flame","shocking-grasp","vicious-mockery",
+  for(const id of ["inflict-wounds","poison-spray","sacred-flame","shocking-grasp",
     "xanathar-infestazione","xanathar-rintocco-dei-morti","phb2014-frusta-di-spine","phb2014-globo-cromatico"]) {
     const level=getSpellDefinition(id).level;
     const c=context(id,level),[option]=metamagicOffers(...c);
@@ -134,7 +134,7 @@ test("ST3i2 · il livello base consente due TS indipendenti e conserva la gittat
 
 test("ST3i2 · escluse aree, oggetti, bersagli variabili e lanci già multipli",()=>{
   for (const [id,level] of [["hold-person",2],["banishment",4],["phb2014-sussurri-dissonanti",1],
-    ["xanathar-morsa-del-gelo",0],["tasha-scheggia-della-mente",0]]) {
+    ["vicious-mockery",0],["xanathar-morsa-del-gelo",0],["tasha-scheggia-della-mente",0]]) {
     assert.equal(metamagicOffers(...context(id,level))[0]?.amount,level||1,id);
   }
   for(const [id,level] of [["hold-person",3],["charm-person",2],["command",2],["disintegrate",6],
@@ -184,4 +184,15 @@ test("ST3i · costo effettivo, trucchetto, punti disponibili e cambio slot",()=>
   const c=context("haste",3),[offer]=metamagicOffers(...c);
   c[3].slotLevel=4;
   assert.throws(()=>spend(c,offer.value),/non più disponibile/);
+});
+
+test("Beffa crudele raddoppiata ammette due TS indipendenti",()=>{
+  const contract=twinContract(buildSpellUnifiedPanelContract({spellId:"vicious-mockery",phase:"cast"}));
+  const outcomes={b:"failed",c:"passed"};
+  const session=createSpellPanelSession({contract,casterId:"a",targetIds:["b","c"],slotLevel:0,outcomes,hpValues:{damage:6}});
+  const result=buildSpellUnifiedAreaCommand({contract,session,candidateTargetIds:["b","c"],
+    spatialValidation:{casterDistancesMeters:{b:4,c:12}},source:{sceneEpoch:1,operationId:"test"}});
+  assert.equal(result.valid,true,JSON.stringify(result.errors));
+  assert.deepEqual(result.targeting.targetIds,["b","c"]);
+  assert.deepEqual(result.outcomes.byTarget,outcomes);
 });

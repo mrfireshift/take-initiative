@@ -1,8 +1,21 @@
 // AN-1 of the VTT (docs/STUDIO_ANIMAZIONI_INCANTESIMI.md): the animations on the host's common clock.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ANIMATION_META_KEY, PREPARE_AHEAD_MS, layerSchedule, remainingLife, timingMetadata } from "../src/animationClockCore.js";
+import { openingLead, ANIMATION_META_KEY, PREPARE_AHEAD_MS, layerSchedule, remainingLife, timingMetadata } from "../src/animationClockCore.js";
 import { ANIMATION_META_KEY as HOST_KEY } from "../src/platform/vtt/hostContractCore.js";
+
+test("opening a cast does not wait a full look-ahead window", () => {
+  assert.equal(openingLead({}), 0);
+  assert.equal(openingLead({ prepare: true }), 120);
+  assert.equal(openingLead({ prepare: true, short: true }), 280);
+  assert.equal(openingLead({ together: true, spellId: "spiritual-weapon" }), 500);
+  assert.equal(openingLead({ together: true, spellId: "entangle" }), 2050);
+  assert.equal(openingLead({ crossing: true }), 350);
+  // A return to a persistent area has no new sprout.
+  assert.equal(openingLead({ spellId: "entangle" }), 0);
+  const startAt = 5000 + openingLead({ short: true });
+  assert.deepEqual(layerSchedule({ startAt, delay: 1400, now: 5000 }), { wait: 680, playAt: 6680 });
+});
 
 test("the key is the host's", () => {
   assert.equal(ANIMATION_META_KEY, HOST_KEY);

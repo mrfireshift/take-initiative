@@ -39,7 +39,7 @@ const SPELL_DAMAGE_TYPES = Object.freeze(Object.fromEntries([
     "phb2014-braccia-di-hadar"]),
   ...spellsOfType("piercing", ["insect-plague", "wall-of-thorns", "phb2014-raffica-di-spine"]),
   ...spellsOfType("poison", ["phb2014-raggio-di-infermita"]),
-  ...spellsOfType("psychic", ["feeblemind", "legacy-tashas-mind-whip", "xanathar-aculeo-mentale", "xanathar-prigione-mentale",
+  ...spellsOfType("psychic", ["vicious-mockery", "feeblemind", "legacy-tashas-mind-whip", "xanathar-aculeo-mentale", "xanathar-prigione-mentale",
     "xanathar-scossa-sinaptica", "xanathar-urlo-psichico", "tasha-scheggia-della-mente", "phb2014-sussurri-dissonanti"]),
   ...spellsOfType("radiant", ["guiding-bolt", "sunbeam", "sunburst", "xanathar-alba", "xanathar-muro-di-luce",
     "xanathar-parola-radiosa"]),

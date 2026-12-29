@@ -107,7 +107,7 @@ test("R7 · solo creazione confermata, ritorno senza ingresso, volo e congedo st
 test("R7 · apertura fredda e fine della concentrazione sullo stesso orologio",async()=>{
   const t=await setup({prep:"absent",clock:true,role:"PLAYER"});
   t.scene.push(t.hand);await t.update();await handCommitted(t.api,state(null,t.hand));
-  await t.wait(990);t.check();
+  await t.wait(270);t.check();
   await t.wait(20);t.check("invoca");
   await t.wait(1135);t.check("vigile");
   t.scene.pop();await t.update();
@@ -168,7 +168,7 @@ test("R7 · VTT da F14 al solo bersaglio del colpo, mai sul mancato",async()=>{
   for (const [outcome,name] of [["hit","urto"],["critical","critico"],["miss",""]]) {
     const cue=name?"pugno":"scarto";
     await t.action("clenched",outcome);t.check("vigile");
-    await t.wait(990);t.check("vigile");
+    await t.wait(270);t.check("vigile");
     await t.wait(470);t.check(cue);
     await t.wait(10);t.check(cue,...(name?[name]:[]));
     if (name) {
@@ -204,7 +204,7 @@ for (const clock of [true,false]) test("R7 · il palmo segue il delta reale F16�
   assert.deepEqual(palm.disableAttachmentBehavior,["SCALE","POSITION"]);
   const center=structuredClone(t.hand.position),from=structuredClone(t.target.position);
   const to={x:from.x+300,y:from.y-150};
-  await t.wait((clock?900:0)+530);
+  await t.wait((clock?280:0)+530);
   t.target.position=to;await t.update();t.check("spingi");
   assert.deepEqual(palm.position,center);
   await t.wait(475);

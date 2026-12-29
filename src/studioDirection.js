@@ -9,6 +9,7 @@ import { terrainOptions, terrainRehearsal } from "./catalogueTerrainStudio.js";
 import { barrierExample, barrierOptions } from "./catalogueBarrierStudio.js";
 import { formExample, formOptions } from "./catalogueFormsStudio.js";
 import { outsideOptions, outsideSample } from "./catalogueAmbientStudio.js";
+import { absorbId } from "./partyAbsorb.js";
 
 const label = {
   parry: "Parata confermata",
@@ -23,6 +24,9 @@ const label = {
   hold: "Fiamma nella mano", missed: "Attacchi mancati", noHeal: "Nessun PF recuperato",
 };
 function options(s) {
+  if (s.id===absorbId) return ["acido","freddo","fulmine","fuoco","tuono"].flatMap(value=>[
+    {value,label:"Assorbi · "+value},{value:"hit-"+value,label:"Colpo · "+value},
+  ]);
   if (s.outside) return outsideOptions(s.id);
   if (s.ambient) return [{ value:"",label:"Luci sugli oggetti selezionati" }, { value:"figure",label:"Forma umanoide" }];
   if (s.partial) return [{ value:"",label:s.id === "control-water" ? "Inondazione" : "Roccia in fango" },
@@ -110,6 +114,8 @@ export function rehearsal({ id, slot, actors, selected, dpi, mode = "start", opt
         healed: [token.id], outcomes: { [token.id]: "hit" } },
     });
   }
+  const absorbed = id===absorbId ? option.replace(/^hit-/,"") || "acido" : "";
+  if (absorbed && option.startsWith("hit-")) option="hit";
   const extra = secondaryCues.has(option);
   const targetIds = extra && score.selfOnly && first ? [first.id] : [...new Set(selected)].slice(0, limit(id, slot));
   const targets = actors.filter(a => targetIds.includes(a.id));
@@ -141,7 +147,7 @@ export function rehearsal({ id, slot, actors, selected, dpi, mode = "start", opt
   };
   return buildMatchedVisualEvent({
     spellId: id, sceneDpi: dpi, casterId: caster.id, caster, targetIds, targets, facts,
-    placementChoice: option, mode: option === "end" || option === "reduce-end" ? "end" : mode,
+    placementChoice: absorbed || option, mode: option === "end" || option === "reduce-end" ? "end" : mode,
     ...(score.catalogue && score.pointOnly ? { zoneId: "studio-zone" } : {}),
     preview: { start, origin, end: aim, dpi, type: id === "color-spray" ? "cone" : ["xanathar-onda-di-marea","xanathar-muro-di-sabbia","wind-wall","wall-of-force"].includes(id) ? "line" : "circle",
       ...(id === "fog-cloud" ? { radius: 4 * dpi * Math.max(1, slot || 1) } : {}),

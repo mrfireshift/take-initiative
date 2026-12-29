@@ -601,6 +601,22 @@ test("Aura di Vita limita il reminder manuale a viventi non ostili a 0 PF", () =
   assert.equal(hostile.status, "unsupported");
   assert.match(hostile.message, /ostile/u);
 
+  for (const attitude of ["enemy", "neutral", "pc", "ally"]) {
+    const items = sceneItems({ hp: 0, hpMax: 10, attitude, creatureType: "umanoide" }, activation.id);
+    items[1].metadata[META_KEY].attitude = "enemy";
+    const plan = buildReminderResolutionPlan({
+      notice: { activationId: activation.id, targets: [{ id: "target" }], resolution },
+      items, outcome: "apply", damageRoll: 1,
+    });
+    if (attitude === "pc" || attitude === "ally") {
+      assert.equal(plan.status, "unsupported");
+      assert.match(plan.message, /ostile/u);
+    } else {
+      assert.equal(plan.status, "ready");
+      assert.deepEqual(plan.hpChange, { before: 0, after: 1, hpMax: 10 });
+    }
+  }
+
   const valid = buildReminderResolutionPlan({
     notice: {
       activationId: activation.id,

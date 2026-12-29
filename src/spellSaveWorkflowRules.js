@@ -471,6 +471,14 @@ export const SPELL_SAVE_WORKFLOW_RULES = Object.freeze({
       maxMeters: 18,
     },
   }),
+  "vicious-mockery": workflowRule({
+    spellId: "vicious-mockery",
+    ability: "wis",
+    baseMaximum: 1,
+    additionalPerSlotAbove: 0,
+    baseSlot: 0,
+    spatial: { mode: "caster-range", maxMeters: 18 },
+  }),
   "xanathar-morsa-del-gelo": workflowRule({
     spellId: "xanathar-morsa-del-gelo",
     ability: "con",

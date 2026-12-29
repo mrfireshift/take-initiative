@@ -11,6 +11,19 @@ export const ANIMATION_META_KEY = "take-initiative-vtt/animation";
 // How long before it plays a layer's item is created, so that its clip is loaded and held on its first frame.
 export const PREPARE_AHEAD_MS = 1000;
 
+// The look-ahead above is for *later* layers. It must not postpone the
+// opening by a whole second. These leads only apply to new host events.
+export const CAST_LEAD_MS = 120;
+export const SHORT_CLIP_LEAD_MS = 280;
+export function openingLead({ together, spellId, short, prepare, crossing }) {
+  // Match the confirmed token crossing in stepPace, including its passenger.
+  if (crossing) return 350;
+  // Multiple cold decoders must all see the first frame of the opening.
+  if (together) return spellId === "entangle" ? 2050 : 500;
+  if (short) return SHORT_CLIP_LEAD_MS;
+  return prepare ? CAST_LEAD_MS : 0;
+}
+
 const finite = (value) => (value === null || value === undefined || value === "" ? null : Number.isFinite(Number(value)) ? Number(value) : null);
 
 // When to create a layer's item (`wait`, ms from `now`) and when it plays (`playAt`, on the clock; null without one).

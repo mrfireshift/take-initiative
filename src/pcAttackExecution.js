@@ -35,7 +35,7 @@ import { tokenCells } from "./tokenCellsCore.js";
 import { appendPush, pushPatches } from "./spellPushCore.js";
 import { REPELLING, repellingMove, pushAway } from "./warlockCombat.js";
 import { hostClock } from "#platform";
-import { PREPARE_AHEAD_MS } from "./animationClockCore.js";
+import { SHORT_CLIP_LEAD_MS } from "./animationClockCore.js";
 import { announceImpacts } from "./consoleImpacts.js";
 import { struckTargets } from "./consoleImpactCore.js";
 import OBR from "@owlbear-rodeo/sdk";
@@ -79,6 +79,7 @@ import { agathysVisual, auraVisual, fireShieldVisual, planarVisual, retributionV
 import { BEGUILE, CURVE } from "./classProgression.js";
 import { FEATURE_SPENT_META_KEY } from "./embersVisualRehydrationCore.js";
 import { getPcAttackRider } from "./pcAttackRiderCatalog.js";
+import { absorbId, absorbedRelease } from "./partyAbsorb.js";
 import { planSpellSlotSpend, spellSlotSpendOperation } from "./spellSlotSpendCore.js";
 import { CLASS_FEATURE_STATE_FIELD, planClassFeatureResourceAdjustment } from "./classFeatureCore.js";
 import { getEnabledClassFeatures } from "./classFeatureCatalog.js";
@@ -731,6 +732,7 @@ export function createPcAttackRuntime({
           }
           if(!["divine-favor","xanathar-assorbire-elementi","tasha-sudario-spirituale"].includes(spellId)) continue;
           animateCantrip({spellId,casterId:scope.item.id,targetIds:[targetItem.id],eventId:attackInstanceId+":"+spellId,
+            ...(spellId===absorbId ? {placementChoice:absorbedRelease(scope.item,rider)} : {}),
             facts:{cue: /necrot/i.test(rider.damageType || "") && spellId==="tasha-sudario-spirituale" ? "darkHit" : "hit"},scope});
         }
       }
@@ -838,7 +840,7 @@ export function createPcAttackRuntime({
       // The confirmed invocations accent the same ray. Geometry and audience lookups can finish in any order.
       const invocation = id => id === lethargy || id === REPELLING;
       const firedAt = spellShown === "eldritch-blast" && shownFeatures.some(row=>invocation(row.featureId)) ? hostClock()?.() : null;
-      const blast = Number.isFinite(firedAt) ? {blastStart:firedAt + PREPARE_AHEAD_MS} : null;
+      const blast = Number.isFinite(firedAt) ? {blastStart:firedAt + SHORT_CLIP_LEAD_MS} : null;
       for(const {featureId,onId,self,element,slotLevel,wait,cue,spends,nextId,alsoIds=[],saved,visualFacts,accentOnly} of scope.isCurrent()?shownFeatures:[]) {
         const linked = invocation(featureId) ? blast : null;
         // Only a primary blow claims the contact. An accent may still reach a second victim.

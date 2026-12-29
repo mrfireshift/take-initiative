@@ -3,6 +3,7 @@ import { DRAGON_PRESENCE } from "./sorcererOptions.js";
 import { immuneToPresence, presenceActive, affectedByPresence } from "./draconicPresence.js";
 import { SANCTUARY } from "./clericOptions.js";
 import { lifeReminder } from "./clericHealing.js";
+import { nonHostileAreaTarget } from "./spellAreaMembershipCore.js";
 import { wardAdjustment, wardState } from "./wizardWard.js";
 import { calculateQuickHPChange, QUICK_HP_MODES, quickHPTempHpPatchField } from "./quickHpCore.js";
 import {
@@ -2024,12 +2025,9 @@ export function buildReminderResolutionPlan({
     && Math.floor(hpBefore) !== 0) {
     return { status: "unsupported", message: "Il bersaglio deve avere 0 PF all'inizio del turno." };
   }
-  const targetAttitude = String(meta.attitude || "neutral")
-    .trim()
-    .toLocaleLowerCase("it");
   if (manualHeal && normalizedOutcome === "apply"
     && resolutionData.requiresNonHostile === true
-    && targetAttitude === "enemy") {
+    && !nonHostileAreaTarget(itemsById.get(sourceId), target, META_KEY)) {
     return { status: "unsupported", message: "Aura di Vita non cura una creatura ostile." };
   }
   const healing = manualTempHp && normalizedOutcome === "apply"

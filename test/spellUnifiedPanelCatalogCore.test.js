@@ -39,7 +39,7 @@ test("il catalogo unificato coincide con l'unione deduplicata delle due fonti le
   // 59: Remove Curse now ends the curses (polish, P4). 58: Bones of the Earth raises its pillars (CAP-STRUCTURE, lotto S3).
   // 56: Life Transference (CAP-RELATION) and Mass Heal (CAP-ALLOCATION) resolve in the area command. 55: Harm (CAP-MAXHP).
   // 54: Greater Restoration (CAP-MAXHP, lotto X3). 53: Heroes' Feast (lotto X4).
-  assert.equal(recordIds.size, 53);
+  assert.equal(recordIds.size, 52); // Vicious Mockery now resolves its save.
   assert.equal([...recordIds].some((id) => spellsPanelIds.has(id) || areaConsoleIds.has(id)), false);
   assert.equal(entries.length, getSpellCatalog().length);
   assert.equal(entries.length, 477);
@@ -59,8 +59,8 @@ test("i record recuperati dalla Console area mantengono lane e contratto", () =>
   // tracked too (lotto L3); 45 with the four instantaneous spells of CAP-HP-BRANCH, 49 with the four of CAP-CLEANSE,
   // 50 with Magic Missile, 51 with Negative Energy Flood, 57 with the six spells of CAP-STABILIZE.
   // 58 with Remove Curse (polish, P4). 60 with Life Transference and Mass Heal (CAP-RELATION, CAP-ALLOCATION). 61 with Harm, 62 with Greater Restoration, 63 with Heroes' Feast.
-  assert.equal(recovered.length, 63);
-  for (const id of ["fireball", "chain-lightning", "mass-cure-wounds", "misty-step", "cure-wounds", "blight", "magic-missile"]) {
+  assert.equal(recovered.length, 64);
+  for (const id of ["vicious-mockery", "fireball", "chain-lightning", "mass-cure-wounds", "misty-step", "cure-wounds", "blight", "magic-missile"]) {
     const entry = entries.find((candidate) => candidate.key === id);
     assert.ok(entry, id);
     assert.equal(entry.contractAvailable, true, id);
@@ -84,14 +84,14 @@ test("ogni voce esposta ha un ID stabile, contratto e executor dichiarato", () =
 // alza le sue colonne (CAP-STRUCTURE, lotto S3); 56 con Trasferimento di vita e Guarigione di massa (CAP-RELATION,
 // CAP-ALLOCATION); 55 con Ferire (CAP-MAXHP, lotto X2); 54 con Ristorare superiore (lotto X3); 53 con Banchetto degli
 // eroi (lotto X4).
-test("i 53 record non automatizzati sono esposti come registrazione del lancio, nessuno resta escluso", () => {
+test("i 52 record non automatizzati sono esposti come registrazione del lancio, nessuno resta escluso", () => {
   const entries = buildSpellUnifiedCatalogEntries();
   const exclusions = buildSpellUnifiedCatalogExclusions({ currentEntries: entries });
   const audit = buildSpellUnifiedCatalogAudit({ currentEntries: entries });
   assert.equal(exclusions.length, getSpellCatalog().length - entries.length);
   assert.deepEqual(exclusions, []);
   const recorded = entries.filter((entry) => entry.status === "registrazione");
-  assert.equal(recorded.length, 53);
+  assert.equal(recorded.length, 52);
   for (const id of ["counterspell", "legend-lore", "wish", "acid-splash"]) {
     const entry = entries.find((candidate) => candidate.key === id);
     assert.ok(entry, id);

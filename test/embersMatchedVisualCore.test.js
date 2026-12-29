@@ -88,6 +88,7 @@ test("tutte le entry non-Fireball producono almeno un layer WebM con geometria v
       ...sampleGeometry,
       ...(["xanathar-passo-del-tuono", "misty-step", "xanathar-passo-remoto"].includes(spellId) ? { preview: { ...sampleGeometry.preview, origin: { x: 100, y: 100 }, destination: { x: 700, y: 100 } } } : {}),
       ...(catalogueScores.some(s => s.id === spellId) ? { zoneId: "root" } : {}),
+      ...(spellId === "xanathar-assorbire-elementi" ? { placementChoice: "freddo" } : {}),
       ...(score?.partial ? { placementChoice:spellId==="control-water"?"flood":"rock-to-mud",
         preview:{ ...sampleGeometry.preview,type:"square" } } : {}),
       ...(spellId === terrain.jet ? { preview:{ ...sampleGeometry.preview,type:"rectangle" } } : {}),
