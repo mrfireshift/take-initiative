@@ -20,7 +20,9 @@ test("the faction configurator and the areas' look carry the dark theme on their
   const configurator = read("faction-configurator.html");
   assert.match(configurator, /\.shell \{ color-scheme: dark; box-shadow: inset 0 1px 0 rgba\(255, 255, 255, \.07\); \}/);
   assert.match(configurator, /<main class="shell" data-glass-popover="1"/);
-  assert.match(read("public/aoe-settings.css"), /\.aoe-style-shell \{\s*color-scheme: dark;\s*box-shadow: inset 0 1px 0 rgba\(255, 255, 255, \.07\);/);
+  const shell = read("public/aoe-settings.css").match(/\.aoe-style-shell \{([^}]*)\}/)?.[1] ?? "";
+  assert.match(shell, /color-scheme: dark;/);
+  assert.match(shell, /box-shadow: inset 0 1px 0 rgba\(255, 255, 255, \.07\);/);
   assert.match(read("aoe-settings.html"), /<main class="aoe-style-shell" data-glass-popover="1"/);
 });
 

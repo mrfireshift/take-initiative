@@ -44,7 +44,9 @@ test("L20: gli avvisi restano in alto; il TS contro la morte si apre sotto l'avv
   const bossLink = read("../src/bossLinkNoticeHost.js");
   assert.match(bossLink, /anchorPosition: \{ left: viewportWidth \/ 2, top: Math\.max\(8, top - 4\) \},\n\s+anchorOrigin: \{ horizontal: "CENTER", vertical: "TOP" \},\n\s+transformOrigin: \{ horizontal: "CENTER", vertical: "TOP" \},/);
   const deathSave = read("../src/deathSaveNoticeHost.js");
-  assert.match(deathSave, /top: Math\.max\(12, Math\.round\(viewportHeight \* 0\.09\)\) \+ 122 \+ 12 \}/);
+  assert.match(deathSave, /const preferredTop = Math\.max\(12, Math\.round\(viewportHeight \* 0\.09\)\) \+ 122 \+ 12;/);
+  assert.match(deathSave, /const top = Math\.max\(12, Math\.min\(preferredTop, viewportHeight - height - 12\)\);/);
+  assert.match(deathSave, /anchorPosition: \{ left: viewportWidth \/ 2, top \}/);
   const turn = read("../src/turnNoticeHost.js");
   assert.match(turn, /const TURN_NOTICE_POPOVER_TOP_RATIO = 0\.09;/);
   assert.match(turn, /if \(payload\?\.type === "show-turn-notice"\) return 122;/, "the death save's offset follows the turn notice");

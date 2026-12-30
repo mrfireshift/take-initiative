@@ -58,7 +58,8 @@ test("L18: testi piccoli del tracker, della console e delle carte", () => {
   assert.match(tracker, /roundPill\.title = "Round del combattimento: avanza quando l'iniziativa torna all'inizio";/);
   assert.match(read("../src/pc-attack.js"), /cylinder:"il cilindro"/);
   assert.match(read("../src/pc-attack.js"), /cylinder:"Nel cilindro"/);
-  assert.match(read("../src/death-save-notice.js"), /revived \? "Di nuovo sopra 0 PF: è cosciente\."/);
+  assert.match(read("../src/death-save-notice.js"), /const display = deathSaveDisplayState\(/);
+  assert.match(read("../src/deathSaveCore.js"), /revived \? "20 naturale · torna cosciente a 1 PF"/);
   assert.match(read("../src/aoeTargetTool.js"), /almeno \$\{formatMeasure\(areaBatch\.minDistanceFeet \/ 5 \* 1\.5\)\} m\./);
   assert.match(read("../src/initiativeCardClassicBuilder.js"), /"Clic: modifica i PF\. \+N\/-N su questo token e sul suo gruppo; ± modifica anche i PF massimi"/);
   assert.match(read("../src/initiativeEditors.js"), /nameLabel\.title = `\$\{String\(nameLabel\.textContent \|\| ""\)\.trim\(\)\}\\nDoppio clic per rinominare il token`/);
