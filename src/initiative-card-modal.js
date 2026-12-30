@@ -738,7 +738,32 @@ function classFeatureChoiceControl(feature, { compact = false, label = "", defau
   if (defaultValue && options.some((opt) => opt.id === defaultValue)) {
     select.value = defaultValue;
   }
+  if (feature.choiceMode !== "roll") {
+    select.dataset.variantOf = feature.id;
+    select.dataset.variantStart = select.value;
+    const kept = keptFeatureVariants.get(featureVariantKey(feature.id));
+    if (options.some((opt) => opt.id === kept)) select.value = kept;
+    select.addEventListener("change", () => keepFeatureVariant(feature.id, select.value));
+  }
   return select;
+}
+
+// The variant chosen in a feature's dropdown, by character and feature: kept while the card is redrawn, until the feature
+// is used, and shown by each dropdown of that feature (its card, the quick actions). A rolled outcome is never kept.
+const keptFeatureVariants = new Map();
+const featureVariantKey = (featureId) => `${item?.id || ""}|${featureId}`;
+
+function keepFeatureVariant(featureId, choiceId = "") {
+  if (choiceId) keptFeatureVariants.set(featureVariantKey(featureId), choiceId);
+  else keptFeatureVariants.delete(featureVariantKey(featureId));
+  for (const select of document.querySelectorAll("[data-variant-of]")) {
+    if (select.dataset.variantOf === featureId) select.value = choiceId || select.dataset.variantStart;
+  }
+}
+
+// Once used, a feature and those activated with it go back to the variant they start with.
+function forgetUsedFeatureVariants(featureId, autoChoiceIds = {}) {
+  for (const usedId of [featureId, ...Object.keys(autoChoiceIds)]) keepFeatureVariant(usedId);
 }
 
 function classFeatureAutoChoiceControls(feature, { compact = false, enabledFeatureIds = [] } = {}) {
@@ -1172,6 +1197,7 @@ async function launchQuickAction(action, choiceId = "", autoChoiceIds = {}, surf
           resourceValues,
           ...(dieOption ? { value } : {}),
         });
+        forgetUsedFeatureVariants(action.featureId, autoChoiceIds);
       }
       if (!sceneStillCurrent()) return;
       await refreshClassFeatureItem();
@@ -5645,6 +5671,7 @@ function renderClassFeatures() {
                 ...(speciesDieInput ? { value: speciesDieInput.value } : {}),
               });
               if (passedControl) passedByChoice = { sourceId: "", id: "", name: "" };
+              forgetUsedFeatureVariants(feature.id, autoChoiceIds);
             },
             isAuraToggle && alreadyActive
               ? `${feature.name} disattivata.`
