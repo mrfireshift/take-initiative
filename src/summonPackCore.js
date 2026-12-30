@@ -4,17 +4,34 @@ export const packSpells={
   "conjure-woodland-beings":{level:4,range:18,type:"fey",group:true,steps:[6,8]},
   "conjure-minor-elementals":{level:4,range:27,type:"elemental",group:true,steps:[6,8]},
   "conjure-celestial":{level:7,range:27,type:"celestial"},
+  "conjure-elemental":{level:5,range:27,type:"elemental",escape:"hour",gm:true},
+  "conjure-fey":{level:6,range:27,type:"fey",escape:"hour",gm:true,fey:true},
+  "xanathar-evoca-demoni-minori":{level:3,range:18,type:"fiend",group:true,steps:[6,8],gm:true,hostile:true},
+  "xanathar-evoca-demone-maggiore":{level:4,range:18,type:"fiend",gm:true,escape:"demon"},
+  "xanathar-richiamo-infernale":{level:5,range:27,type:"fiend",gm:true,escape:"devil",hostile:true},
 };
 
 export function packOptions(id,slot,choices={}) {
   const rule=packSpells[id];
   if (!rule || !Number.isInteger(slot) || slot<rule.level || slot>9) return [];
   if (id==="conjure-celestial") return [{count:1,cap:slot===9?5:4,type:rule.type}];
+  if (id==="conjure-elemental") return [{count:1,cap:slot,type:"elemental"}];
+  if (id==="conjure-fey") return [{count:1,cap:slot,type:"fey"},{count:1,cap:slot,type:"beast"}]
+    .map(o=>({...o,label:(o.type==="beast"?"Forma di bestia":"Folletto")+" · GS ≤ "+slot}));
+  if (rule.escape==="demon" || rule.escape==="devil") return [{count:1,cap:slot+1+
+    (rule.escape==="devil" && choices.talisman===true?1:0),type:"fiend",tag:rule.escape}];
   const multiple=1+rule.steps.filter(s=>slot>=s).length;
+  if (id==="xanathar-evoca-demoni-minori") {
+    const roll=choices.roll;
+    if (!Number.isInteger(roll) || roll<1 || roll>6) return [];
+    const n=2**Math.ceil(roll/2);
+    return [{count:n*multiple,cap:2/n,type:"fiend",tag:"demon"}];
+  }
   return [1,2,4,8].map(n=>({count:n*multiple,cap:2/n,type:rule.type}));
 }
 export function fitsPack(row,option) {
-  return !!row && !!option && row.type===option.type && row.cr<=option.cap;
+  return !!row && !!option && row.type===option.type && row.cr<=option.cap &&
+    (!option.tag || row.tags?.includes(option.tag));
 }
 export function packPlacement(id) {
   if (!id.endsWith(":pack")) return null;
@@ -32,7 +49,8 @@ export function packFallback(type) {
 }
 export function packCast(session,draft) {
   const members=draft.members.map(({id,ref})=>({id,ref}));
+  const positions=draft.positions.map(({position,rangeOverride,reviewKey})=>({position,rangeOverride,reviewKey}));
   return {...session,castContext:{...session.castContext,
     pack:{members,option:draft.option,choices:draft.choices},
-    packPlacement:{floor:draft.floor,positions:draft.positions,initiative:draft.initiative,control:draft.control}}};
+    packPlacement:{floor:draft.floor,positions,initiative:draft.initiative,control:draft.control}}};
 }

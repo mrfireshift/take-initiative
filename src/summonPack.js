@@ -31,7 +31,7 @@ async function spawn(desc,pill,items,book) {
     positions.every(p=>validKey(p.reviewKey)) && new Set(positions.map(p=>p.reviewKey)).size===members.length,
     "Ricontrolla slot, quantità e creature.");
   const owner=playerAssignmentOfItem(caster);
-  check(control==="gm" || (owner && owner.id===control && caster.visible!==false),"Controllo non disponibile.");
+  check(control==="gm" || (!rule.gm && owner && owner.id===control && caster.visible!==false),"Controllo non disponibile.");
   check(initiative==="" || (Number.isInteger(initiative) && Math.abs(initiative)<=100),"Iniziativa non valida.");
   const [dpi,scale,bounds,models]=await Promise.all([OBR.scene.grid.getDpi(),OBR.scene.grid.getScale(),
     OBR.scene.items.getItemBounds([casterId]),book.prepare(members)]);
@@ -46,7 +46,8 @@ async function spawn(desc,pill,items,book) {
     const label=(members.length>1?"("+(i+1)+") ":"")+row.name;
     const art=await book.picture(row.ref) || packFallback(row.type);
     const pack={casterId,spellId,instanceId,ref:row.ref,reviewKey,ordinal:i,...(rule.group?{group}:{}),fey:!!rule.fey};
-    const data={...actor,spellPack:pack,creatureType:CREATURE_TYPES[row.type],attitude:meta(caster)?.attitude==="enemy"?"enemy":"ally",
+    if(rule.escape==="devil" && choices.talisman)pack.talisman=true;
+    const data={...actor,spellPack:pack,creatureType:CREATURE_TYPES[row.type],attitude:rule.hostile || meta(caster)?.attitude==="enemy"?"enemy":"ally",
       elevation:readElevation(caster),inInitiative:true,initTouched:initiative!=="",initiative:initiative || 0,
       ...(control==="gm"?{}:{assignedPlayer:owner})};
     const token=spiritImage(art,cells,position,label).id(members[i].id).layer("CHARACTER").locked(false).disableHit(false)
@@ -62,13 +63,15 @@ async function spawn(desc,pill,items,book) {
 export async function preparePacks(plan,descriptors,load=loadSummonBook) {
   const items=await OBR.scene.items.getItems();
   const removed=new Map();
+  for(const token of items)if(plan.expiredPack?.includes(token.id))removed.set(token.id,token);
   for(const change of plan.changes) {
     const item=items.find(t=>t.id===change.id);
     if (marker(item) && change.metadataFields?.hp && change.afterMetadata.hp?.value===0) removed.set(item.id,item);
     for(const pill of change.before?.spells || []) {
       if (!pill.castContext?.pack || pill.casterId!==change.id) continue;
       const after=change.after?.spells?.find(p=>p.instanceId===pill.instanceId && p.active!==false);
-      for(const token of items) if (belongs(token,pill) && !(after && belongs(token,after))) removed.set(token.id,token);
+      for(const token of items) if (belongs(token,pill) && !plan.escapedPack?.includes(token.id) &&
+          !(after && belongs(token,after))) removed.set(token.id,token);
     }
   }
   const result=[];

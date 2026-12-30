@@ -117,17 +117,53 @@ export function createPackPanel({obr,documentRef:doc,root,refresh,captureSceneOp
     };
     const resetGroup=()=>{release();d.members=[];d.message="";d.ref="";};
     const hint=text=>grid.append(createNode(doc,"small",{text}));
+    if(rule.escape){
+      const active=await obr.scene.items.getItems(i=>{
+        const marker=i.metadata?.[ID+"/meta"]?.spellPack;
+        return marker?.spellId===spellId && marker.casterId===casterId;
+      });
+      if(!fresh())return;
+      for(const actor of active){
+        const p=actor.metadata[ID+"/meta"].spellPack;
+        if(p.detached)hint(actor.name+" · ostile per altri "+p.remaining+" round");
+        else if(p.uncontrolled)hint(actor.name+" · fuori controllo");
+        else if(!p.talisman && rule.escape!=="hour"){
+          const button=createButton(doc,{className:"unified-secondary-button",
+            label:actor.name+(rule.escape==="devil"?" · Ordine fallito":" · TS Carisma superato")});
+          button.addEventListener("click",async()=>{
+            if(!fresh())return;
+            try{await (await import("./summonControl.js")).loseControl(obr,actor,fresh);refresh();}
+            catch(error){d.message=error.message;refresh();}
+          });
+          grid.append(button);
+        }
+      }
+    }
     choose("mode","Evocazione",[{value:"create",label:"Crea dal MM 2014"},{value:"manual",label:"Gestisci al tavolo"}],
       d.manual?"manual":"create",v=>{resetGroup();d.manual=v==="manual";});
     if(d.manual)return;
     if(!d.book){hint(d.error);return;}
+    if(spellId==="xanathar-evoca-demoni-minori")
+      choose("roll","Risultato del d6",[{value:"",label:"Inserisci il tiro"},...[1,2,3,4,5,6].map(n=>({value:String(n),label:String(n)}))],
+        String(d.choices.roll || ""),v=>{resetGroup();d.choices.roll=Number(v);});
+    if(rule.escape==="devil")
+      choose("talisman","Talismano del diavolo",[{value:"no",label:"Assente"},{value:"yes",label:"Presente · scegli il suo diavolo"}],
+        d.choices.talisman?"yes":"no",v=>{resetGroup();d.choices.talisman=v==="yes";});
+    if(spellId==="conjure-elemental"){
+      choose("element","Origine · cubo di 3 m",["Air","Earth","Fire","Water"].map((value,i)=>({value,label:["Aria","Terra","Fuoco","Acqua"][i]})),
+        d.choices.element || "Air",v=>{resetGroup();d.choices.element=v;});
+      d.choices.element ||= "Air";
+      hint("Scegli una creatura adatta e posala entro 3 m dal cubo. Verifica la sorgente sulla mappa.");
+    }
+    if(rule.escape==="hour")hint("Se perdi la concentrazione la creatura diventa ostile fino alla scadenza.");
+    if(rule.type==="fiend")hint(rule.escape==="devil"?"Controllo del GM. Registra eventuali ordini falliti.":"Il GM gestisce il cerchio di sangue facoltativo e i bersagli.");
     const options=packOptions(spellId,slot,d.choices);
-    if(!options.length){hint("Controlla lo slot.");return;}
+    if(!options.length){if(!rule.hostile)hint("Controlla lo slot.");return;}
     choose("option","Quantità e GS",options.map((o,i)=>({value:String(i),label:o.label ||
       o.count+" × GS ≤ "+({0.25:"¼",0.5:"½"}[o.cap] || o.cap)})),String(d.option),v=>{resetGroup();d.option=Number(v);});
     const option=options[d.option];
     const rows=[...d.book.index.values()].filter(r=>fitsPack(r,option));
-    if(owner)choose("control","Controllo",[{value:"gm",label:"GM"},{value:owner.id,label:owner.name||"Giocatore"}],d.control,v=>d.control=v);
+    if(owner && !rule.gm)choose("control","Controllo",[{value:"gm",label:"GM"},{value:owner.id,label:owner.name||"Giocatore"}],d.control,v=>d.control=v);
     const initiative=createNode(doc,"input",{id:"pack-initiative",attributes:{type:"number",min:-100,max:100,placeholder:"Da tirare"}});
     initiative.value=String(d.initiative);
     initiative.addEventListener("input",()=>{if(fresh())d.initiative=initiative.value===""?"":Number(initiative.value);});
@@ -147,6 +183,7 @@ export function createPackPanel({obr,documentRef:doc,root,refresh,captureSceneOp
     const remaining=option.count-d.members.length;
     if(!d.pending && !d.positions.length){
       rows.sort((a,b)=>Number(stars.has(b.ref))-Number(stars.has(a.ref)) || b.cr-a.cr || a.name.localeCompare(b.name));
+      if(d.choices.element)rows.sort((a,b)=>Number(b.name===d.choices.element+" Elemental")-Number(a.name===d.choices.element+" Elemental"));
       const search=createNode(doc,"input",{id:"pack-search",attributes:{type:"search",placeholder:"Cerca nel MM 2014"}});
       const filter=()=>rows.filter(r=>r.name.toLowerCase().includes(search.value?.trim().toLowerCase() || ""));
       const selection=choose("ref","Creatura",rows.map(r=>({value:r.ref,label:(stars.has(r.ref)?"★ ":"")+r.name+" · GS "+r.rating})),

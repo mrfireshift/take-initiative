@@ -3,6 +3,18 @@ import assert from "node:assert/strict";
 import {packOptions,fitsPack,packPlacement} from "../src/summonPackCore.js";
 import {__groupKey} from "../src/initiativeOrderCore.js";
 
+test("E4.3 · d6 fisico, GS dei demoni e talismano del diavolo",()=>{
+  const lesser="xanathar-evoca-demoni-minori";
+  assert.deepEqual(packOptions(lesser,4),[]);
+  for(const [roll,count] of [[1,2],[2,2],[3,4],[4,4],[5,8],[6,8]]){
+    assert.deepEqual([3,5,6,7,8,9].map(n=>packOptions(lesser,n,{roll})[0].count),[1,1,2,2,3,3].map(m=>m*count));
+  }
+  const devil={type:"fiend",cr:7,tags:["devil"]};
+  assert.ok(!fitsPack(devil,packOptions("xanathar-richiamo-infernale",5)[0]));
+  assert.ok(fitsPack(devil,packOptions("xanathar-richiamo-infernale",5,{talisman:true})[0]));
+  assert.ok(!fitsPack(devil,packOptions("xanathar-evoca-demone-maggiore",9)[0]));
+});
+
 test("E4.2 · fasce dei gruppi e limiti del Celestiale 2014",()=>{
   for(const id of ["conjure-woodland-beings","conjure-minor-elementals"]){
     assert.deepEqual([4,5,6,7,8,9].map(n=>packOptions(id,n)[3].count),[8,8,16,16,24,24]);

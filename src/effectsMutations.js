@@ -2519,6 +2519,14 @@ export async function prepareEffectsMutation(operations = [], {
     effectsOperations.push(prepareOperation({type:"condition:remove-instances",removals:endedOaths}));
     plan=buildEffectsMutationPlan(sceneItems.map(normalizedSceneItem),effectsOperations,planOptions);
   }
+  const packs=sceneItems.filter(i=>i.metadata?.[META_KEY]?.spellPack);
+  if(packs.length){
+    const {packClock}=await import("./summonControl.js");
+    const clock=packClock(packs,plan,roundTick,operations);
+    if(clock.expired.length)plan.expiredPack=clock.expired;
+    if(clock.escaped.length)plan.escapedPack=clock.escaped;
+    metadataPatches=[...metadataPatches,...clock.patches];
+  }
   const patchedPlan = applyMetadataPatchesToPlan(
     plan,
     sceneItems,
@@ -2606,9 +2614,8 @@ export async function prepareEffectsMutation(operations = [], {
     if (applied.status) return applied;
   }
   // The snapshot used to plan a simultaneous hit must still match at removal.
-  const packs=sceneItems.filter(i=>i.metadata?.[META_KEY]?.spellPack);
-  if (packs.length && plan.changes.some(c=>c.before?.spells?.some(p=>p.castContext?.pack) ||
-      (c.metadataFields?.hp && c.afterMetadata.hp?.value===0 && packs.some(t=>t.id===c.id)))) plan.packSnapshots=packs;
+  if (packs.length && (plan.expiredPack || plan.changes.some(c=>c.before?.spells?.some(p=>p.castContext?.pack) ||
+      (c.metadataFields?.hp && c.afterMetadata.hp?.value===0 && packs.some(t=>t.id===c.id))))) plan.packSnapshots=packs;
   if (plan.changes.some(c=>c.before?.spells?.some(p=>p.castContext?.summon?.origin==="created"))) {
     plan.spiritSnapshots=sceneItems.filter(i=>i.metadata?.[META_KEY]?.spellSpirit);
   }

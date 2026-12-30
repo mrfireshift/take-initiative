@@ -771,6 +771,10 @@ async function __applyInitiativeTemporalDescriptor(descriptor) {
   const mutation = await runEffectsMutation([operation], options);
   requireAppliedEffectsMutation(mutation);
   const starts = (descriptor.conditionBoundaries || []).filter(b => b.phase === "start");
+  if (!mutation?.duplicate && descriptor.conditionBoundaries?.some(b=>b.phase==="end")) {
+    void import("./summonControl.js").then(({demonTurnEnd})=>demonTurnEnd(OBR,descriptor.conditionBoundaries,
+      ()=>isCurrentSceneEpoch(descriptor.sceneEpoch))).catch(error=>console.warn("[evocazioni] TS del demone",error));
+  }
   if (starts.length && !mutation?.duplicate) {
     if (mutationType === "effects:tick-boundaries") {
       void showHaloStart(starts.at(-1),descriptor.targetIds,()=>isCurrentSceneEpoch(descriptor.sceneEpoch))

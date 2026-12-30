@@ -363,6 +363,8 @@ test.after(() => {
 const {summonBook}=await import("../src/summonBestiary.js");
 const wolf={source:"MM",name:"Wolf",type:"beast",size:["M"],cr:"1/4",hp:{average:11,formula:"2d8 + 2"},ac:[13]};
 const packBook=summonBook([wolf,{...wolf,name:"Badger",cr:"0"},
+  {...wolf,name:"Dretch",type:{type:"fiend",tags:["demon"]}},
+  {...wolf,name:"Imp",type:{type:"fiend",tags:["devil"]}},
   {...wolf,name:"Pixie",type:"fey"},{...wolf,name:"Mud Mephit",type:"elemental"},
   {...wolf,name:"Pegasus",type:"celestial",size:["L"],cr:"2"}]);
 mock.module("../src/summonBestiary.js",{exports:{summonBook,loadSummonBook:async()=>packBook}});
@@ -378,6 +380,33 @@ async function castPack(spellId="conjure-animals",slotLevel=3,refs=Array.from({l
     commandId:ctx.commandId,sceneIdentity:ctx.sceneIdentity,
     castContext:{slotLevel,phase:"cast",pack:{members,option,choices},packPlacement:{control:"gm",initiative:12,positions}},...extra});
 }
+test("E4.3 · ostilità, sopravvivenza dopo interruzione e scadenza",async()=>{
+  for(const [id,level,name,slot,choices,turns] of [
+    ["conjure-elemental",5,"Mud Mephit",0,{},600],["conjure-fey",6,"Wolf",1,{},600],
+    ["xanathar-evoca-demone-maggiore",4,"Dretch",0,{},3],["xanathar-richiamo-infernale",5,"Imp",0,{},30],
+    ["xanathar-evoca-demoni-minori",3,"Dretch",0,{roll:1},0],
+  ]){
+    resetScene();
+    await castPack(id,level,turns?[name]:[name,name],slot,choices);
+    const caster=sceneState.items[0],pill=caster.metadata[META_KEY][SPELLS_KEY][0];
+    const actor=()=>sceneState.items[1]?.metadata[META_KEY];
+    if(turns && turns<600)Object.assign(actor().spellPack,{uncontrolled:true,linger:turns});
+    if(!turns)assert.equal(actor().attitude,"enemy");
+    const run=async(op,step)=>{
+      const ctx=await effects.getEffectsMutationSceneContext({commandId:step+id});
+      effects.requireAppliedEffectsMutation(await effects.runEffectsMutation([op],{kind:"spell",targetIds:[caster.id],
+        label:step,commandId:ctx.commandId,sceneIdentity:ctx.sceneIdentity}));
+    };
+    await run({type:"concentration:break",casterIds:[caster.id],reference:pill.instanceId},"stop");
+    if(turns){
+      assert.equal(actor()?.attitude,"enemy",id);
+      assert.equal(actor().spellPack.remaining,turns);
+      await run({type:"effects:tick-round",delta:-turns,targetIds:sceneState.items.map(t=>t.id)},"expiry");
+    }
+    assert.equal(sceneState.items.length,1,id);
+  }
+});
+
 test("E4.2 · lancio reale di Creature Boschive, Elementali Minori e Celestiale",async()=>{
   for(const [id,slot,ref] of [["conjure-woodland-beings",4,"Pixie"],["conjure-minor-elementals",4,"Mud Mephit"],
     ["conjure-celestial",7,"Pegasus"]]){
