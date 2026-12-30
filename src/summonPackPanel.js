@@ -35,6 +35,8 @@ export function createPackPanel({obr,documentRef:doc,root,refresh,captureSceneOp
     if(!isCurrent(d.operation) || session.spellId!==d.spellId || session.casterId!==d.casterId ||
         Number(session.slotLevel || d.slot)!==d.slot)return "Controlla evocatore e slot.";
     if(d.loading)return "Attendi la lettura del bestiario.";
+    if(d.choices.renew)return d.members.length?"":"Scegli le pedine di cui rinnovare il controllo.";
+    if(d.spellId==="xanathar-danza-macabra" && !Number.isInteger(d.choices.mod))return "Inserisci il modificatore da incantatore.";
     if(d.pending || checkFloor() || !d.positions.length || d.positions.length!==d.members.length)
       return "Posiziona le creature e conferma il gruppo.";
     return "";
@@ -101,7 +103,8 @@ export function createPackPanel({obr,documentRef:doc,root,refresh,captureSceneOp
     if(await obr.player.getRole()!=="GM"){if(fresh())d.manual=true;return;}
     if(!fresh())return;
     if(!d.book && !d.error){
-      try{d.book=await (await import("./summonBestiary.js")).loadSummonBook();}
+      try{d.book=spellId==="xanathar-servitore-minuscolo"?(await import("./summonUndead.js")).servantBook():
+        await (await import("./summonBestiary.js")).loadSummonBook();}
       catch(error){d.error=error.message;}
     }
     if(!fresh())return;
@@ -115,7 +118,7 @@ export function createPackPanel({obr,documentRef:doc,root,refresh,captureSceneOp
       grid.append(createField(doc,{id:control.id,label,control}));
       return control;
     };
-    const resetGroup=()=>{release();d.members=[];d.message="";d.ref="";};
+    const resetGroup=()=>{release();d.edit=0;d.members=[];d.message="";d.ref="";};
     const hint=text=>grid.append(createNode(doc,"small",{text}));
     if(rule.escape){
       const active=await obr.scene.items.getItems(i=>{
@@ -139,10 +142,21 @@ export function createPackPanel({obr,documentRef:doc,root,refresh,captureSceneOp
         }
       }
     }
-    choose("mode","Evocazione",[{value:"create",label:"Crea dal MM 2014"},{value:"manual",label:"Gestisci al tavolo"}],
-      d.manual?"manual":"create",v=>{resetGroup();d.manual=v==="manual";});
+    choose("mode","Evocazione",[{value:"create",label:rule.type==="construct"?"Anima oggetto":"Crea dal MM 2014"},
+      ...(rule.renew?[{value:"renew",label:"Rinnova controllo · 24 ore"}]:[]),{value:"manual",label:"Gestisci al tavolo"}],
+      d.manual?"manual":d.choices.renew?"renew":"create",v=>{resetGroup();d.manual=v==="manual";d.choices.renew=v==="renew";});
     if(d.manual)return;
-    if(!d.book){hint(d.error);return;}
+    if(!d.book && !d.choices.renew){hint(d.error);return;}
+    if(spellId==="create-undead")hint("Solo di notte. Un cadavere umanoide Piccolo o Medio per ciascuna creatura.");
+    if(spellId==="animate-dead")hint("Ossa per lo scheletro, cadavere per lo zombi. Verifica che i resti siano di umanoidi Piccoli o Medi.");
+    if(spellId==="xanathar-servitore-minuscolo")hint("Posa su oggetti Minuscoli non magici, liberi e non trasportati. Applica all’oggetto gli eventuali danni in eccesso.");
+    if(spellId==="xanathar-danza-macabra"){
+      const mod=createNode(doc,"input",{id:"pack-mod",attributes:{type:"number",min:-15,max:15}});
+      mod.value=String(d.choices.mod ?? "");
+      mod.addEventListener("input",()=>{if(fresh())d.choices.mod=mod.value===""?null:Number(mod.value);});
+      grid.append(createField(doc,{id:mod.id,label:"Modificatore da incantatore",control:mod}));
+      hint("Un cadavere Piccolo o Medio per ciascuna pedina. A fine magia torna inanimato.");
+    }
     if(spellId==="xanathar-evoca-demoni-minori")
       choose("roll","Risultato del d6",[{value:"",label:"Inserisci il tiro"},...[1,2,3,4,5,6].map(n=>({value:String(n),label:String(n)}))],
         String(d.choices.roll || ""),v=>{resetGroup();d.choices.roll=Number(v);});
@@ -162,6 +176,27 @@ export function createPackPanel({obr,documentRef:doc,root,refresh,captureSceneOp
     choose("option","Quantità e GS",options.map((o,i)=>({value:String(i),label:o.label ||
       o.count+" × GS ≤ "+({0.25:"¼",0.5:"½"}[o.cap] || o.cap)})),String(d.option),v=>{resetGroup();d.option=Number(v);});
     const option=options[d.option];
+    if(d.choices.renew){
+      const {canRenew}=await import("./summonUndead.js");
+      const valid=await obr.scene.items.getItems(t=>canRenew(t,casterId,spellId,option));
+      if(!fresh())return;
+      d.members=d.members.filter(m=>valid.some(t=>t.id===m.id));
+      if(!valid.length)hint("Nessuna creatura idonea ancora sotto controllo.");
+      for(const token of valid){
+        const p=token.metadata[ID+"/meta"].spellPack;
+        const selected=d.members.some(m=>m.id===token.id);
+        const b=createButton(doc,{className:"unified-secondary-button",pressed:selected,
+          label:(selected?"✓ ":"")+token.name+" · "+p.remaining+" round",disabled:!selected && d.members.length>=option.count});
+        b.addEventListener("click",()=>{
+          if(!fresh())return;
+          if(selected)d.members=d.members.filter(m=>m.id!==token.id);
+          else d.members.push({id:token.id,ref:p.ref});
+          refresh();
+        });
+        grid.append(b);
+      }
+      return;
+    }
     const rows=[...d.book.index.values()].filter(r=>fitsPack(r,option));
     if(owner && !rule.gm)choose("control","Controllo",[{value:"gm",label:"GM"},{value:owner.id,label:owner.name||"Giocatore"}],d.control,v=>d.control=v);
     const initiative=createNode(doc,"input",{id:"pack-initiative",attributes:{type:"number",min:-100,max:100,placeholder:"Da tirare"}});
@@ -226,7 +261,7 @@ export function createPackPanel({obr,documentRef:doc,root,refresh,captureSceneOp
         String(d.edit || 0),v=>d.edit=Number(v));
       button("move","Riposiziona pedina",()=>void place(d,d.edit || 0));
       button("reset","Modifica gruppo",()=>{release();d.edit=0;d.message="";});
-    }else button("place","Posiziona sulla mappa",()=>void place(d),remaining!==0);
+    }else button("place","Posiziona sulla mappa",()=>void place(d),!d.members.length || (!rule.partial && remaining!==0));
     box.append(createNode(doc,"div",{text:d.message || "Scegli le creature, poi clicca una casella libera per ciascuna."}));
     grid.append(box);
   }

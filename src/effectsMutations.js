@@ -3858,7 +3858,7 @@ async function showZoneEjectionNotices(notices) {
 async function prepareEffectsSideEffects(plan, command) {
   const descriptors = Array.isArray(command?.sideEffects) ? command.sideEffects : [];
   const prepared = [];
-  if (plan.packSnapshots || descriptors.some(d=>d?.type==="pack:cast")) {
+  if (plan.packSnapshots || descriptors.some(d=>d?.type==="pack:cast" || d?.type==="pack:rise")) {
     const {preparePacks}=await import("./summonPack.js");
     const effects=await preparePacks(plan,descriptors);
     for (const effect of effects) if (effect.type==="pack:remove") {
@@ -3910,7 +3910,7 @@ async function prepareEffectsSideEffects(plan, command) {
     prepared.push(...wildfire);
   }
   for (const descriptor of descriptors) {
-    if (descriptor?.type==="pack:cast") continue;
+    if (descriptor?.type==="pack:cast" || descriptor?.type==="pack:rise") continue;
     if (descriptor?.type==="wildfire:create" || descriptor?.type==="hound:create" || descriptor?.type==="spirit:cast") continue;
     if (descriptor?.type === "spell-active-resolution:validate") {
       const { validateSpellActiveResolutionCommit } = await import(

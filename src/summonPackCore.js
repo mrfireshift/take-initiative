@@ -1,5 +1,9 @@
 // PHB 2014. The player chooses a bracket, the GM picks its members.
 export const packSpells={
+  "animate-dead":{level:3,range:3,type:"undead",partial:true,renew:true,gm:true},
+  "create-undead":{level:6,range:3,type:"undead",partial:true,renew:true,gm:true},
+  "xanathar-danza-macabra":{level:5,range:18,type:"undead",partial:true},
+  "xanathar-servitore-minuscolo":{level:3,range:1.5,type:"construct",partial:true},
   "conjure-animals":{level:3,range:18,type:"beast",group:true,steps:[5,7,9],fey:true},
   "conjure-woodland-beings":{level:4,range:18,type:"fey",group:true,steps:[6,8]},
   "conjure-minor-elementals":{level:4,range:27,type:"elemental",group:true,steps:[6,8]},
@@ -14,6 +18,14 @@ export const packSpells={
 export function packOptions(id,slot,choices={}) {
   const rule=packSpells[id];
   if (!rule || !Number.isInteger(slot) || slot<rule.level || slot>9) return [];
+  const fixed=(count,names,label)=>({count,names,label:label+" · fino a "+count,type:rule.type});
+  if(id==="animate-dead")return [fixed((choices.renew?4:1)+2*(slot-3),["Skeleton","Zombie"],"Scheletri e zombi")];
+  if(id==="create-undead")return [
+    fixed(slot-3,["Ghoul"],"Ghoul"),
+    ...(slot>=8?[fixed(slot-6,["Ghast"],"Ghast"),fixed(slot-6,["Wight"],"Wight")]:[]),
+    ...(slot===9?[fixed(2,["Mummy"],"Mummie")]:[])];
+  if(id==="xanathar-danza-macabra")return [fixed(5+2*(slot-5),["Skeleton","Zombie"],"Scheletri e zombi")];
+  if(id==="xanathar-servitore-minuscolo")return [fixed(1+2*(slot-3),["Tiny Servant"],"Oggetti Minuscoli")];
   if (id==="conjure-celestial") return [{count:1,cap:slot===9?5:4,type:rule.type}];
   if (id==="conjure-elemental") return [{count:1,cap:slot,type:"elemental"}];
   if (id==="conjure-fey") return [{count:1,cap:slot,type:"fey"},{count:1,cap:slot,type:"beast"}]
@@ -30,7 +42,7 @@ export function packOptions(id,slot,choices={}) {
   return [1,2,4,8].map(n=>({count:n*multiple,cap:2/n,type:rule.type}));
 }
 export function fitsPack(row,option) {
-  return !!row && !!option && row.type===option.type && row.cr<=option.cap &&
+  return !!row && !!option && row.type===option.type && (option.names?option.names.includes(row.name):row.cr<=option.cap) &&
     (!option.tag || row.tags?.includes(option.tag));
 }
 export function packPlacement(id) {

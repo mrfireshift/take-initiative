@@ -4622,9 +4622,11 @@ export function bootSpellUnifiedPanel(
     // The readied spell of a creature not on the players' side stays the GM's (decision P10, as Hidden).
     const readiedGmOnly = readiedHold
       && !["pc", "ally"].includes(String(caster?.metadata?.[`${ID}/meta`]?.attitude || "").trim().toLowerCase());
+    const spentSession=sessionAtSpentSlot(slotSpend);
+    const castSession=actionId==="apply"?summons.withSummon(spentSession):spentSession;
     const result = await executeSpellUnifiedLifecycle({
-      contract: targetsForCast(sessionAtSpentSlot(slotSpend),slotSpend.elderCast?.twinned),
-      session: actionId==="apply" ? summons.withSummon(sessionAtSpentSlot(slotSpend)) : sessionAtSpentSlot(slotSpend),
+      contract: targetsForCast(spentSession,slotSpend.elderCast?.twinned),
+      session: castSession,
         runtime: {
           sceneEpoch: operation.epoch,
           visualSceneEpoch: currentSceneEpoch(),
@@ -4670,7 +4672,7 @@ export function bootSpellUnifiedPanel(
         },
         feedback: {
           state: "success",
-          message: `${result.notes?.length ? result.notes.join(" ") : recordOnly ? "Lancio registrato: effetti al tavolo"
+          message: `${result.notes?.length ? result.notes.join(" ") : recordOnly ? (castSession.castContext?.pack?"Lancio registrato":"Lancio registrato: effetti al tavolo")
             : readiedHold ? "Incantesimo preparato: si rilascia con la reazione"
               : readiedRelease ? "Incantesimo rilasciato" : "Incantesimo applicato"}${spentText(slotSpend)}.`,
         },

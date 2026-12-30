@@ -1,6 +1,8 @@
 import OBR from "@owlbear-rodeo/sdk";
 import {ID} from "./constants.js";
 import {loadSummonBook} from "./summonBestiary.js";
+import {awakeningAt} from "./catalogueNecrotic.js";
+import {danceBonus,day,servantBook} from "./summonUndead.js";
 import {CREATURE_TYPES} from "./transformationFormsCore.js";
 import {placementFloor} from "./classPlacementFloor.js";
 import {readAbsoluteElevation,readElevation,projectOnFloor} from "./distance3d.js";
@@ -26,7 +28,8 @@ async function spawn(desc,pill,items,book) {
   const slot=Number(pill.castContext.slotLevel);
   const bracket=packOptions(spellId,slot,choices)[option];
   const {positions,control,initiative,floor}=placement;
-  check(caster && bracket && members?.length===bracket.count && positions?.length===members.length &&
+  check(caster && bracket && members?.length>0 && (rule.partial?members.length<=bracket.count:members.length===bracket.count) &&
+    new Set(members.map(m=>m.id)).size===members.length && positions?.length===members.length &&
     members.every(m=>m.id && !items.some(t=>t.id===m.id) && fitsPack(book.index.get(m.ref),bracket)) &&
     positions.every(p=>validKey(p.reviewKey)) && new Set(positions.map(p=>p.reviewKey)).size===members.length,
     "Ricontrolla slot, quantità e creature.");
@@ -47,17 +50,50 @@ async function spawn(desc,pill,items,book) {
     const art=await book.picture(row.ref) || packFallback(row.type);
     const pack={casterId,spellId,instanceId,ref:row.ref,reviewKey,ordinal:i,...(rule.group?{group}:{}),fey:!!rule.fey};
     if(rule.escape==="devil" && choices.talisman)pack.talisman=true;
+    if(rule.renew)Object.assign(pack,{remaining:day,limit:day});
+    if(spellId==="xanathar-danza-macabra")danceBonus(actor,choices.mod);
     const data={...actor,spellPack:pack,creatureType:CREATURE_TYPES[row.type],attitude:rule.hostile || meta(caster)?.attitude==="enemy"?"enemy":"ally",
       elevation:readElevation(caster),inInitiative:true,initTouched:initiative!=="",initiative:initiative || 0,
       ...(control==="gm"?{}:{assignedPlayer:owner})};
     const token=spiritImage(art,cells,position,label).id(members[i].id).layer("CHARACTER").locked(false).disableHit(false)
       .visible(caster.visible!==false).metadata({[key]:data}).build();
     if (control!=="gm") token.createdUserId=owner.id;
-    check(!endsInside([...items,...tokens.map(t=>projectOnFloor(t,casterId))],projectOnFloor(token,casterId),dpi,readAbsoluteElevation),
+    const source=rule.partial && items.find(t=>{
+      if(t.attachedTo || t.type!=="IMAGE" || !t.position || Math.hypot(t.position.x-position.x,t.position.y-position.y)>dpi/2 ||
+          readAbsoluteElevation(t)!==readAbsoluteElevation(projectOnFloor(token,casterId)))return false;
+      if(rule.type==="construct")return t.layer==="PROP" && meta(t)?.hp==null;
+      const m=meta(t);
+      return t.layer==="CHARACTER" && m?.hp===0 && (m.attitude!=="pc" ||
+        (m.conditions?.instances || m.conditions || []).some(c=>c.condition==="Morto" && c.active!==false));
+    });
+    if(source){
+      check(placementFloor(source.id)===floorId && ![...items,...tokens].some(t=>marker(t)?.bodyId===source.id),
+        "Questi resti o questo oggetto sono già in uso.");
+      marker(token).bodyId=source.id;
+    }
+    check(!endsInside([...items.filter(t=>t!==source),...tokens.map(t=>projectOnFloor(t,casterId))],projectOnFloor(token,casterId),dpi,readAbsoluteElevation),
       "Spazio occupato per la pedina "+(i+1)+". Riposizionala.");
     tokens.push(token);
   }
   return {type:"pack:add",tokens,referenceId:casterId,floorId};
+}
+
+async function raiseZombie(desc,plan,items,book){
+  const cue=awakeningAt(desc.row,items,(await OBR.scene.getMetadata())[ID+"/state"]);
+  const change=cue && plan.changes.find(c=>c.id===cue.targetId);
+  check(cue && cue.needsHumanoid===desc.humanoid && change?.before.conditions.some(c=>c.id===cue.instanceId) &&
+    !change.after.conditions.some(c=>c.id===cue.instanceId) && !items.some(t=>marker(t)?.bodyId===cue.targetId),
+    "Risveglio non più disponibile.");
+  const victim=items.find(t=>t.id===cue.targetId),ref="Zombie|MM",id=crypto.randomUUID();
+  const [{actor,cells,row}]=await book.prepare([{ref,id}]);
+  const art=await book.picture(ref) || packFallback("undead");
+  const spellPack={spellId:cue.spellId,casterId:cue.casterId,instanceId:cue.instanceId,bodyId:cue.targetId,
+    rise:cue.eventId,ref,reviewKey:id.replaceAll("-","")+".0",ordinal:0};
+  const data={...actor,spellPack,creatureType:CREATURE_TYPES.undead,attitude:cue.needsHumanoid?"ally":"enemy",
+    elevation:readElevation(victim),inInitiative:true,initTouched:false,initiative:0};
+  const token=spiritImage(art,cells,victim.position,row.name).id(id).layer("CHARACTER").locked(false).disableHit(false)
+    .visible(victim.visible!==false).metadata({[key]:data}).build();
+  return {type:"pack:add",referenceId:victim.id,floorId:placementFloor(victim.id),tokens:[token]};
 }
 
 export async function preparePacks(plan,descriptors,load=loadSummonBook) {
@@ -66,7 +102,8 @@ export async function preparePacks(plan,descriptors,load=loadSummonBook) {
   for(const token of items)if(plan.expiredPack?.includes(token.id))removed.set(token.id,token);
   for(const change of plan.changes) {
     const item=items.find(t=>t.id===change.id);
-    if (marker(item) && change.metadataFields?.hp && change.afterMetadata.hp?.value===0) removed.set(item.id,item);
+    if (marker(item) && !packSpells[marker(item).spellId]?.renew && !marker(item).rise &&
+        change.metadataFields?.hp && change.afterMetadata.hp?.value===0) removed.set(item.id,item);
     for(const pill of change.before?.spells || []) {
       if (!pill.castContext?.pack || pill.casterId!==change.id) continue;
       const after=change.after?.spells?.find(p=>p.instanceId===pill.instanceId && p.active!==false);
@@ -76,12 +113,17 @@ export async function preparePacks(plan,descriptors,load=loadSummonBook) {
   }
   const result=[];
   if (removed.size) result.push({type:"pack:remove",tokens:[...removed.values()]});
-  for(const desc of descriptors.filter(d=>d?.type==="pack:cast")) {
+  for(const desc of descriptors.filter(d=>d?.type==="pack:cast" || d?.type==="pack:rise")) {
     check(await OBR.player.getRole()==="GM","Evocazione riservata al GM.");
-    const pill=plan.changes.find(c=>c.id===desc.casterId)?.after?.spells?.find(p=>p.casterId===desc.casterId &&
+    if(desc.type==="pack:rise"){
+      result.push(await raiseZombie(desc,plan,items,await load()));
+      continue;
+    }
+    const pill=packSpells[desc.spellId]?.renew?{castContext:desc.record}:plan.changes.find(c=>c.id===desc.casterId)?.after?.spells?.find(p=>p.casterId===desc.casterId &&
       p.instanceId===desc.instanceId && p.spellId===desc.spellId && p.active!==false);
     check(pill?.castContext?.pack,"Legame di evocazione non valido.");
-    result.push(await spawn(desc,pill,items.filter(t=>!removed.has(t.id)),await load()));
+    const book=desc.spellId==="xanathar-servitore-minuscolo"?servantBook():await load();
+    result.push(await spawn(desc,pill,items.filter(t=>!removed.has(t.id)),book));
   }
   return result;
 }

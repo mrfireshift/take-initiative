@@ -363,6 +363,7 @@ test.after(() => {
 const {summonBook}=await import("../src/summonBestiary.js");
 const wolf={source:"MM",name:"Wolf",type:"beast",size:["M"],cr:"1/4",hp:{average:11,formula:"2d8 + 2"},ac:[13]};
 const packBook=summonBook([wolf,{...wolf,name:"Badger",cr:"0"},
+  ...["Skeleton","Zombie","Ghoul","Wight","Mummy"].map(name=>({...wolf,name,type:"undead"})),
   {...wolf,name:"Dretch",type:{type:"fiend",tags:["demon"]}},
   {...wolf,name:"Imp",type:{type:"fiend",tags:["devil"]}},
   {...wolf,name:"Pixie",type:"fey"},{...wolf,name:"Mud Mephit",type:"elemental"},
@@ -374,12 +375,89 @@ async function castPack(spellId="conjure-animals",slotLevel=3,refs=Array.from({l
   const casterId=sceneState.items[0].id;
   const ctx=await effects.getEffectsMutationSceneContext({commandId:"pack-"+spellId});
   const positions=refs.map((_,i)=>({position:{x:225+i*150,y:75},reviewKey:"a".repeat(32)+"."+i}));
-  const members=refs.map((r,i)=>({ref:r+"|MM",id:"member-"+i}));
+  if(refs[0]==="Tiny Servant")positions[0].position={x:150,y:0};
+  const members=refs.map((r,i)=>({ref:r+(r==="Tiny Servant"?"|XGE":"|MM"),id:"member-"+i}));
   return executeSpellApplication({spell:getSpellDefinition(spellId),casterId,targetIds:[casterId],turns:600,requestedConcentration:true,
     appliedAt:{round:2,actorId:casterId,phase:"turn",turnKey:"2:mage"},sceneEpoch:currentSceneEpoch(),
     commandId:ctx.commandId,sceneIdentity:ctx.sceneIdentity,
     castContext:{slotLevel,phase:"cast",pack:{members,option,choices},packPlacement:{control:"gm",initiative:12,positions}},...extra});
 }
+test("E4.4 · controllo per 24 ore, rinnovo senza duplicare e scadenza senza scomparire",async()=>{
+  for(const [id,level,name,slot] of [["animate-dead",3,"Skeleton",0],["create-undead",9,"Mummy",3]]){
+    resetScene();
+    await castPack(id,level,[name],slot,{},{recordOnly:true});
+    assert.equal(sceneState.items.length,2);
+    const actor=()=>sceneState.items[1].metadata[META_KEY];
+    const original=actor().actorProfileId;
+    const tick=async n=>{
+      const ctx=await effects.getEffectsMutationSceneContext({commandId:"tick-"+id+n});
+      effects.requireAppliedEffectsMutation(await effects.runEffectsMutation([{type:"effects:tick-round",delta:-n,
+        targetIds:sceneState.items.map(t=>t.id)}],{kind:"spell",targetIds:sceneState.items.map(t=>t.id),
+        label:"tempo",commandId:ctx.commandId,sceneIdentity:ctx.sceneIdentity}));
+    };
+    await tick(1);
+    assert.equal(actor().spellPack.remaining,14399);
+    actor().hp=4;
+    await castPack(id,level,[name],slot,{renew:true},{recordOnly:true,commandId:"renew-"+id});
+    assert.equal(sceneState.items.length,2);
+    assert.equal(actor().actorProfileId,original);
+    assert.equal(actor().hp,4);
+    assert.equal(actor().spellPack.remaining,14400);
+    await tick(14400);
+    assert.equal(actor().spellPack.uncontrolled,true);
+    await assert.rejects(castPack(id,level,[name],slot,{renew:true},{recordOnly:true,commandId:"late-"+id}));
+  }
+});
+test("E4.4 · danza su un cadavere e scheda del Servitore Minuscolo senza MM",async()=>{
+  resetScene();
+  const body={...casterItem(),id:"body",position:{x:225,y:75}};
+  Object.assign(body.metadata[META_KEY],{hp:0,attitude:"enemy"});
+  sceneState.items.push(body);
+  await castPack("xanathar-danza-macabra",5,["Zombie"],0,{mod:4});
+  assert.equal(sceneState.items[2].metadata[META_KEY].spellPack.bodyId,"body");
+  resetScene();
+  await castPack("xanathar-servitore-minuscolo",3,["Tiny Servant"],0,{}, {requestedConcentration:false});
+  const m=sceneState.items[1].metadata[META_KEY];
+  assert.equal(m.hp,10);
+  assert.equal(m.initiativeCard.armorClass,15);
+  assert.equal(m.initiativeCard.quickActions[0].attackBonus,5);
+});
+
+test("E4.4 · risveglio differito unico, vincolato al vero turno e annullabile",async()=>{
+  const {offerRise}=await import("../src/catalogueNecroticEvents.js");
+  for(const [spellId,effectId,side] of [["finger-of-death","finger-of-death-zombie","ally"],
+      ["xanathar-flusso-di-energia-negativa","negative-energy-flood-zombie","enemy"]]){
+    resetScene();
+    const casterId=sceneState.items[0].id,targetId="body",instanceId="dead";
+    const body={...casterItem(),id:targetId,position:{x:225,y:75}};
+    const turnKey="2:0:"+casterId;
+    const activationId=targetId+":"+instanceId+":deferred:"+effectId+":turn-start:"+turnKey;
+    const row={activationId,targets:[{id:targetId}],resolution:{mode:"consume",source:{id:casterId},
+      target:{id:targetId},effect:{kind:"condition",targetId,instanceId},activation:{kind:"deferred-effect",turnKey,activationId}}};
+    Object.assign(body.metadata[META_KEY],{hp:0,attitude:"enemy",conditions:{version:2,instances:[{id:instanceId,condition:"Si rianima come zombi",
+      sourceId:casterId,targetId,spellId,effectId,appliedAt:{round:1,turnKey:"1:0:"+casterId},
+      deferredEffects:[{id:effectId,timing:"turn-start",actor:"source",anchor:"next-turn",provenance:{casterId,spellId}}]}]}});
+    sceneState.items.push(body);
+    const state=sceneState.metadata[META_KEY.replace("/meta","/state")]={order:[casterId,targetId],round:1,current:0};
+    const doc={createElement:()=>({ownerDocument:doc,dataset:{},children:[],isConnected:true,appendChild(c){this.children.push(c)},
+      addEventListener(_,fn){this.click=()=>fn({stopPropagation(){}})}})};
+    const line=doc.createElement();
+    const show=()=>offerRise(sdkStub,line,row,()=>true,()=>{});
+    await show();
+    assert.equal(line.children.length,0);
+    state.round=2;
+    await show();
+    const button=line.children[0].children[0].children.at(-1);
+    await button.click();
+    await button.click();
+    assert.equal(button.textContent,"Zombi creato");
+    assert.equal(sceneState.items.length,3);
+    assert.equal(sceneState.items[2].metadata[META_KEY].attitude,side);
+    assert.equal((await undoEntry((await history.getHistoryEntries()).at(-1))).outcome,HISTORY_UNDO_OUTCOME.COMMITTED);
+    assert.equal(sceneState.items.length,2);
+  }
+});
+
 test("E4.3 · ostilità, sopravvivenza dopo interruzione e scadenza",async()=>{
   for(const [id,level,name,slot,choices,turns] of [
     ["conjure-elemental",5,"Mud Mephit",0,{},600],["conjure-fey",6,"Wolf",1,{},600],

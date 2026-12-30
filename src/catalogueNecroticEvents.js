@@ -51,7 +51,7 @@ export function onFloodTurn(api,rows,sceneEpoch,current) {
 
 export async function offerRise(api,line,row,current,resize) {
   const cue = awakening(row);
-  if (!cue?.needsHumanoid) return;
+  if (!cue) return;
   const epoch = currentSceneEpoch();
   const valid = () => current() && line.isConnected && isCurrentSceneEpoch(epoch);
   if (!await live(api,row,cue) || !valid()) return;
@@ -79,7 +79,30 @@ export async function offerRise(api,line,row,current,resize) {
     }
     if (valid()) resize();
   });
-  shelf.appendChild(button);
+  if(cue.needsHumanoid)shelf.appendChild(button);
+  const create=doc.createElement("button");
+  create.type="button";
+  create.textContent=cue.needsHumanoid?"Confermo umanoide ucciso · Crea zombi":"Crea zombi ostile";
+  create.addEventListener("click",async ev=>{
+    ev.stopPropagation();
+    if(create.disabled || !valid())return;
+    create.disabled=true;
+    try {
+      const {runEffectsMutation,requireAppliedEffectsMutation}=await import("./effectsMutations.js");
+      if(!await live(api,row,cue) || !valid())throw Error("Risveglio scaduto.");
+      requireAppliedEffectsMutation(await runEffectsMutation([{type:"condition:remove-instances",
+        removals:[{itemId:cue.targetId,instanceId:cue.instanceId}]}],{kind:"spell",label:"Risveglio dello zombi",
+        targetIds:[cue.targetId],requireChanges:true,commandId:cue.eventId,
+        sideEffects:[{type:"pack:rise",row,humanoid:cue.needsHumanoid}]}));
+      create.textContent="Zombi creato";
+      button.disabled=true;
+    }catch(error){
+      create.textContent=(error.message || "MM 2014 non disponibile")+" · Riprova";
+      create.disabled=false;
+    }
+    if(valid())resize();
+  });
+  shelf.appendChild(create);
   controls.appendChild(shelf);
   line.appendChild(controls);
   resize();

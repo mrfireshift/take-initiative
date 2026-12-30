@@ -21,7 +21,10 @@ export function packClock(items,plan,roundTick,operations) {
       const delta=roundAnchoredDelta(roundTick,p.startedRound);
       if(!delta)continue;
       const remaining=Math.min(p.limit,p.remaining+delta);
-      if(remaining<=0)expired.push(item.id);
+      if(remaining<=0 && packSpells[p.spellId]?.renew)
+        patches.push({id:item.id,fields:{...controlPatch(item,{...p,remaining:0,uncontrolled:true}).fields,
+          attitude:set(meta(item).attitude,"neutral")}});
+      else if(remaining<=0)expired.push(item.id);
       else patches.push(controlPatch(item,{...p,remaining}));
       continue;
     }

@@ -3,6 +3,16 @@ import assert from "node:assert/strict";
 import {packOptions,fitsPack,packPlacement} from "../src/summonPackCore.js";
 import {__groupKey} from "../src/initiativeOrderCore.js";
 
+test("E4.4 · quantità per tipo, slot e rinnovo",()=>{
+  for(const slot of [3,4,5,6,7,8,9]){
+    assert.equal(packOptions("animate-dead",slot,{renew:true})[0].count,4+2*(slot-3));
+    for(const id of ["animate-dead","xanathar-servitore-minuscolo"])
+      assert.equal(packOptions(id,slot)[0].count,1+2*(slot-3));
+    if(slot>=5)assert.equal(packOptions("xanathar-danza-macabra",slot)[0].count,5+2*(slot-5));
+  }
+  assert.deepEqual([6,7,8,9].map(n=>packOptions("create-undead",n).map(o=>o.count)),[[3],[4],[5,2,2],[6,3,3,2]]);
+});
+
 test("E4.3 · d6 fisico, GS dei demoni e talismano del diavolo",()=>{
   const lesser="xanathar-evoca-demoni-minori";
   assert.deepEqual(packOptions(lesser,4),[]);

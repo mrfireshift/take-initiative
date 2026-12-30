@@ -183,7 +183,7 @@ export function planHpBranchAfterDamage({
   return {
     pills: [pill("Si rianima come zombi", {
       effectId,
-      detail: `${reminder} Il token dello zombi lo aggiunge il GM.`,
+      detail: `${reminder} Il GM può creare lo zombi dal promemoria.`,
       deferredEffect: {
         id: effectId,
         timing: "turn-start",
