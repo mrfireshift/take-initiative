@@ -72,6 +72,22 @@ function attack(sourceItem, targetItem, range, type, outcome) {
     componentAmounts: { c1: 6 }, attackInstanceId: "spirit-attack" }).options.history.payload;
 }
 
+test("Una forma senza clip conserva il collegamento senza annunciare arrivi o cancellare la creatura", async () => {
+  const { mage, spirit, dispatch } = room("land");
+  for (const form of ["fear", "despair"]) {
+    const summon = { id: spirit.id, form };
+    const pill = { spellId: "tasha-evoca-bestia-dombra", casterId: mage.id, instanceId: "shadow",
+      castContext: { summon, summonVisual: { id: "obsolete", form: "fury" } } };
+    const state = { spells: [pill] };
+    mage.metadata[META][SPELLS] = state.spells;
+    assert.deepEqual(summonLinks(mage)[0].summon, summon);
+    assert.deepEqual(await dispatch({ changes: [{ id: mage.id, after: state }] }), []);
+    mage.metadata[META][SPELLS] = [];
+    assert.deepEqual(await dispatch({ changes: [{ id: mage.id, before: state }] }), []);
+    assert.deepEqual(summonLinks(mage), []);
+  }
+});
+
 test("Summoning 019 · 24 forms retain the caster pill and use the spirit's last position for dismissal", async () => {
   assert.deepEqual(summonScores.map(s => s.variant), ["C", "A", "A", "A", "B", "C", "A", "B"]);
   assert.equal(new Set(summonScores.flatMap(s => s.phases.map(p => p.clip))).size, 36);
@@ -249,6 +265,7 @@ test("GM links an ordinary token outside initiative through the panel, preservin
   const selected = ui.withSummon(r.session);
   assert.equal(r.session.castContext.summonVisual, undefined);
   assert.deepEqual(selected.castContext.summonVisual, r.summonVisual);
+  assert.deepEqual(selected.castContext.summon, r.summonVisual);
   const plan = r.cast({}, selected);
   const pill = plan.changes[0].after.spells[0];
   assert.equal(pill.conc, false);

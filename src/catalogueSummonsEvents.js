@@ -2,6 +2,7 @@ import { ID } from "./constants.js";
 import { hasEffectiveCondition } from "./conditionRulesCore.js";
 import { currentSceneEpoch, isCurrentSceneEpoch } from "./sceneEpoch.js";
 import { summonScore } from "./catalogueSummons.js";
+import { spellPresence } from "./spellPresenceCore.js";
 
 const meta = item => item?.metadata?.[ID + "/meta"];
 const array = value => Array.isArray(value) ? value : [];
@@ -15,12 +16,14 @@ export const summonHp = item => meta(item)?.hp;
 function links(casterId, spells) {
   const list = [];
   for (const pill of array(spells)) {
-    const { id, form } = pill?.castContext?.summonVisual || {};
-    if (!id || id === casterId || !pill.instanceId || pill.casterId !== casterId
-      || pill.active === false || pill.castContext.phase === "prepare") continue;
-    const score = summonScore(pill.spellId);
-    if (score?.forms.some(f => f.id === form)) list.push({
-      spellId: score.id, casterId, instanceId: pill.instanceId, summon: { id, form },
+    const link = pill?.castContext?.summon ?? pill?.castContext?.summonVisual;
+    if (!link || pill.casterId !== casterId || pill.active === false || pill.castContext.phase === "prepare") continue;
+    // Unknown legacy visual hints never established a link in the old saves.
+    if (!pill.castContext.summon && !summonScore(pill.spellId)?.forms.some(f => f.id === link.form)) continue;
+    const presence = spellPresence("creature", pill, link.id);
+    if (presence) list.push({
+      spellId: presence.spellId, casterId, instanceId: presence.instanceId,
+      summon: { id: presence.itemId, form: presence.form },
     });
   }
   return list;
@@ -128,6 +131,7 @@ export async function dispatchSummons(obr, emit, mutation, history, sceneEpoch, 
   const send = message => emit({ ...message, sceneEpoch: epoch });
   const pending = [];
   for (const [id, link] of new Map([...removed, ...live])) {
+    if (!summonScore(link.spellId)?.forms.some(f => f.id === link.summon.form)) continue;
     const spirit = byId.get(link.summon.id);
     if (!spirit || !actors.has(spirit.id)) continue;
     if (deaths.has(spirit.id) || !live.has(id)) {

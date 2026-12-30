@@ -9,6 +9,7 @@ import { dancingState, lightsSignature } from "./catalogueLights.js";
 import { resolveOutside } from "./catalogueAmbientFacts.js";
 import { outsideObserver } from "./catalogueAmbientView.js";
 import { mountHand, handCommitted } from "./catalogueHandRuntime.js";
+import { SPELL_BOARD_TOKEN_RULES } from "./spellBoardTokenCore.js";
 import { dragonDepartures, mountSpirits } from "./revSpiritRuntime.js";
 import { silkGripLive } from "./catalogueSilkFacts.js";
 import { silkObserver } from "./catalogueSilkPlayback.js";
@@ -66,7 +67,7 @@ import {
   EMBERS_MATCHED_VISUAL_EVENT_TYPE,
   buildMatchedVisualEvent,
   isMatchedClassFeatureVisual,
-  isMatchedSpellVisualSpell,
+  isMatchedSpellVisualSpell as hasVisualScore,
   layerHeight,
   matchedVisualLayerPlan,
   ownMatchedVisual,
@@ -135,6 +136,9 @@ let unsubscribe = null;
 let epochUnsubscribe = null;
 let transientSweepTimer = null;
 const REHYDRATION_DELAY_MS = 800;
+// Temporary table policy. Keep the scores available to Studio and leave auras alone.
+const pausedPiece = id => Object.hasOwn(SPELL_BOARD_TOKEN_RULES, String(id || "").trim());
+const isMatchedSpellVisualSpell = id => !pausedPiece(id) && hasVisualScore(id);
 const SCENE_STATE_KEY = "com.thebigpicture.initiative/state";
 let rehydrationTimer = null;
 let rehydrationRunning = false;
@@ -899,6 +903,7 @@ function prepareTogether(event) {
 }
 
 async function renderEvent(event) {
+  if (pausedPiece(event?.spellId)) return false;
   if (!event || event.type !== EMBERS_MATCHED_VISUAL_EVENT_TYPE) return false;
   if (event.sceneEpoch != null && !isCurrentSceneEpoch(event.sceneEpoch)) return false;
   if (!markEvent(event.eventId)) return false;
@@ -1683,6 +1688,7 @@ async function buildSceneVisualEvent({
 }) {
   const normalizedCasterId = String(casterId || "").trim();
   let selected = normalizeIdList(targetIds);
+  if (pausedPiece(spellId)) return { event: null, reason: "piece-visual-paused" };
   const score = directionFor(spellId);
   if (spellId==="xanathar-guardiano-della-natura" && mode==="start" && !facts?.restoring) {
     const [actor]=await OBR.scene.items.getItems([normalizedCasterId]).catch(()=>[]);
@@ -2132,7 +2138,7 @@ export async function emitMatchedVisualEndsFromMutation(
       ? mutation.plan.changes
       : [];
   if (!mutation.duplicate) {
-    void handCommitted(OBR,mutation).catch(error=>console.warn("[mano]",error));
+    if (!pausedPiece("arcane-hand")) void handCommitted(OBR,mutation).catch(error=>console.warn("[mano]",error));
     for (const event of dragonDepartures(mutation))
       void emitMatchedSpellVisual({ ...event, sceneEpoch }).catch(error=>console.warn("[drago]",error));
     void dispatchSummons(OBR, emitMatchedSpellVisual, mutation, history, sceneEpoch)
@@ -2833,12 +2839,13 @@ export function mountEmbersMatchedVisualRenderer() {
   if (unsubscribe) return true;
   startTransientVisualSweeper();
   setupSceneEpochSubscription();
-  hand = mountHand(OBR,{
+  hand = pausedPiece("arcane-hand") ? null : mountHand(OBR,{
     buildLocalVideoItem, enabled:animationsEnabled, own:id=>activeLocalVideoIds.add(id),
     remove:itemId=>leave({itemId,sceneEpoch:currentSceneEpoch()},0), clockNow,
     motion:layer=>hostAnimation()?.handMotion?.(layer) || [],
   });
   spirits = mountSpirits(OBR,{
+    allowSpell: id => !pausedPiece(id),
     buildImage, buildLocalVideoItem, enabled:animationsEnabled, own:id=>activeLocalVideoIds.add(id),
     remove:(itemId,fade)=>leave({itemId,sceneEpoch:currentSceneEpoch()},fade), clockNow,
   });

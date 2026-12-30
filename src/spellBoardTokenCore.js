@@ -1,4 +1,5 @@
 import { ID } from "./constants.js";
+import { endedSpellMembers, spellPresence } from "./spellPresenceCore.js";
 import {
   ANIMATED_OBJECT_COMMON_STATS,
   ANIMATED_OBJECT_SIZES,
@@ -443,38 +444,8 @@ export function spellBoardTokenItems(items = [], {
   });
 }
 
-function activeInstanceSets(plan) {
-  const before = new Set();
-  const after = new Set();
-  for (const change of Array.isArray(plan?.changes) ? plan.changes : []) {
-    for (const spell of Array.isArray(change?.before?.spells) ? change.before.spells : []) {
-      const instanceId = normalizedId(spell?.instanceId);
-      if (instanceId) before.add(instanceId);
-    }
-    for (const spell of Array.isArray(change?.after?.spells) ? change.after.spells : []) {
-      const instanceId = normalizedId(spell?.instanceId);
-      if (instanceId) after.add(instanceId);
-    }
-    for (const value of Object.values(change?.before?.concentrations || {})) {
-      const instanceId = normalizedId(value?.instanceId);
-      if (instanceId) before.add(instanceId);
-    }
-    for (const value of Object.values(change?.after?.concentrations || {})) {
-      const instanceId = normalizedId(value?.instanceId);
-      if (instanceId) after.add(instanceId);
-    }
-  }
-  return { before, after };
-}
-
 export function spellBoardTokenItemsEndedByPlan(items = [], plan = null) {
-  const active = activeInstanceSets(plan);
-  return spellBoardTokenItems(items).filter((item) => {
-    const instanceId = normalizedId(
-      item.metadata[SPELL_BOARD_TOKEN_META_KEY]?.instanceId,
-    );
-    return active.before.has(instanceId) && !active.after.has(instanceId);
-  });
+  return endedSpellMembers(spellBoardTokenItems(items), plan, "piece", SPELL_BOARD_TOKEN_META_KEY);
 }
 
 export function spellBoardTokenView(item) {
@@ -496,6 +467,7 @@ export function spellBoardTokenView(item) {
     (action) => normalizedId(action?.entityAction?.mode) === normalizedId(state.mode),
   )?.label || "";
   return {
+    presence: spellPresence("piece", metadata, item.id),
     itemId: item.id,
     instanceId: normalizedId(metadata.instanceId),
     casterId: normalizedId(metadata.casterId),

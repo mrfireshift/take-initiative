@@ -259,6 +259,18 @@ function sleep(ms) {
 }
 const timingOf = (item) => item?.metadata?.[ANIMATION_META_KEY];
 
+test("Le nove evocazioni su pedina sono sospese al tavolo, Guardiani spirituali resta attivo", async t => {
+  const { SPELL_BOARD_TOKEN_RULES } = await import("../src/spellBoardTokenCore.js");
+  const send = t.mock.method(sdkStub.broadcast, "sendMessage", async () => {});
+  const cast = (spellId,mode) => emitMatchedSpellVisual({spellId,mode,casterId:"caster-1",
+    targetIds:["caster-1"],eventId:"policy-"+spellId+mode,sceneEpoch:currentSceneEpoch()});
+  for (const id of Object.keys(SPELL_BOARD_TOKEN_RULES)) {
+    for (const mode of ["start","end"]) assert.equal((await cast(id,mode)).sent,false);
+  }
+  assert.equal(send.mock.callCount(),0);
+  assert.equal((await cast("spirit-guardians","start")).sent,true);
+});
+
 test("A7: only a complete public broadcast returns a local impact time, never an audio field on the wire", async t => {
   const messages = [];
   t.mock.method(sdkStub.broadcast, "sendMessage", async (channel, event, { destination }) => {

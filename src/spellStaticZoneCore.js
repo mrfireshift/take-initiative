@@ -1,4 +1,5 @@
 import { ID } from "./constants.js";
+import { endedSpellMembers } from "./spellPresenceCore.js";
 import { buildArea } from "./aoeGeometryCore.js";
 import { AOE_AREA_META_KEY } from "./aoeStyle.js";
 import { clipChildZoneAreaToParent } from "./spellChildZoneCore.js";
@@ -304,40 +305,7 @@ export function staticSpellZoneItems(items = [], {
 }
 
 export function staticSpellZoneItemsEndedByPlan(zoneItems = [], plan = null) {
-  const beforeActive = new Set();
-  const afterActive = new Set();
-  for (const change of Array.isArray(plan?.changes) ? plan.changes : []) {
-    for (const spell of Array.isArray(change?.before?.spells)
-      ? change.before.spells
-      : []) {
-      const instanceId = normalizedId(spell?.instanceId);
-      if (instanceId) beforeActive.add(instanceId);
-    }
-    for (const concentration of Object.values(
-      change?.before?.concentrations || {}
-    )) {
-      const instanceId = normalizedId(concentration?.instanceId);
-      if (instanceId) beforeActive.add(instanceId);
-    }
-    for (const spell of Array.isArray(change?.after?.spells)
-      ? change.after.spells
-      : []) {
-      const instanceId = normalizedId(spell?.instanceId);
-      if (instanceId) afterActive.add(instanceId);
-    }
-    for (const concentration of Object.values(
-      change?.after?.concentrations || {}
-    )) {
-      const instanceId = normalizedId(concentration?.instanceId);
-      if (instanceId) afterActive.add(instanceId);
-    }
-  }
-  return staticSpellZoneItems(zoneItems).filter((item) => {
-    const instanceId = normalizedId(
-      item.metadata[SPELL_STATIC_ZONE_META_KEY]?.instanceId
-    );
-    return beforeActive.has(instanceId) && !afterActive.has(instanceId);
-  });
+  return endedSpellMembers(staticSpellZoneItems(zoneItems), plan, "zone", SPELL_STATIC_ZONE_META_KEY);
 }
 
 export function darknessCastContext(caster,zone) {

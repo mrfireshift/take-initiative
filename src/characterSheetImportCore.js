@@ -431,13 +431,32 @@ function importedDefenses(data, unresolved) {
   return hasDamageDefenses(clean) ? clean : null;
 }
 
+// An innate spell's casting level can be higher than its printed level.
+function importedSpell(raw, name, bookLevel) {
+  for (const id of [raw.spellId, raw.id]) {
+    const spell = id && getSpellDefinition(id);
+    if (spell && spell.id === text(id)) return spell;
+  }
+  const spell = getSpellDefinition(name);
+  if (!spell || lookupKey(spell.displayName) !== lookupKey(name)) return spell;
+  const other = getSpellDefinition(name + " (Tasha)");
+  if (other?.source !== "tasha" || other.id === spell.id || lookupKey(other.displayName) !== lookupKey(name)) return spell;
+  const source = lookupKey(raw.source ?? raw.fonte);
+  if (source === "tasha" || source === "tce") return other;
+  if (["srd", "phb", "phb2014"].includes(source)) return spell;
+  const base = integer(raw.baseLevel ?? bookLevel);
+  return [spell, other].find(entry => entry.level === base) || null;
+}
+
 // spells: ["Palla di fuoco", { name: "Shield", pinned: true }] or by level, { "0": [...], "1": [...] };
 // cantrips: a list of its own, added first.
 function importedSpells(data, unresolved) {
   const entries = [];
-  const collect = (value) => {
-    if (Array.isArray(value)) entries.push(...value);
-    else if (value && typeof value === "object") Object.values(value).forEach(collect);
+  const collect = (value, level) => {
+    if (Array.isArray(value)) entries.push(...value.map(entry => ({ entry, level })));
+    else if (value && typeof value === "object") {
+      for (const [key, list] of Object.entries(value)) collect(list, /^[0-9]$/.test(key) ? Number(key) : level);
+    }
   };
   collect(data.cantrips ?? data.trucchetti);
   collect(data.spells ?? data.incantesimi);
@@ -445,11 +464,11 @@ function importedSpells(data, unresolved) {
   const pinnedIds = [];
   const unpreparedIds = [];
   const classBySpell={},bardSecrets={};
-  for (const entry of entries) {
+  for (const { entry, level } of entries) {
     const raw = entry && typeof entry === "object" ? entry : { name: entry };
-    const name = text(raw.name ?? raw.nome ?? raw.id);
+    const name = text(raw.catalogLabel ?? raw.name ?? raw.nome ?? raw.spellId ?? raw.id);
     if (!name) continue;
-    const spell = getSpellDefinition(name);
+    const spell = importedSpell(raw, name, raw.level ?? raw.livello ?? level);
     if (!spell) {
       unresolved.push(`incantesimo "${name}"`);
       continue;
@@ -477,9 +496,9 @@ function importedInnateSpells(data, unresolved) {
   const overflow = [];
   for (const entry of source) {
     const raw = entry && typeof entry === "object" ? entry : { name: entry };
-    const name = text(raw.name ?? raw.nome);
+    const name = text(raw.catalogLabel ?? raw.name ?? raw.nome ?? raw.spellId ?? raw.id);
     if (!name) continue;
-    const spell = getSpellDefinition(name);
+    const spell = importedSpell(raw, name);
     if (!spell) {
       unresolved.push(`incantesimo "${name}"`);
       continue;

@@ -13,6 +13,23 @@ const {
 
 const read = (data) => parseCharacterSheetImport(JSON.stringify(data));
 
+test("Gli omonimi SRD e Tasha usano prima l'ID, poi fonte o livello base", () => {
+  for (const [suffix, original, level, otherLevel] of [
+    ["folletto", "conjure-fey", 6, 3], ["celestiale", "conjure-celestial", 7, 5],
+    ["elementale", "conjure-elemental", 5, 4],
+  ]) {
+    const name = "Evoca " + suffix;
+    const other = "tasha-evoca-" + suffix;
+    const ids = spells => read({ spells }).sections.spells?.spellIds;
+    assert.deepEqual(ids([{ name, id: other }, { name, spellId: original }]), [other, original]);
+    assert.deepEqual(ids({ [level]: [name], [otherLevel]: [name] }), [other, original]);
+    assert.deepEqual(ids([{ name, fonte: "SRD" }, { name, source: "Tasha" }]), [original, other]);
+    assert.deepEqual(ids([name + " (Tasha)"]), [other]);
+    assert.ok(read({ spells: [name] }).unresolved.some(entry => entry.includes(name)));
+    assert.ok(read({ innateSpells: [{ name, level }] }).unresolved.some(entry => entry.includes(name)));
+  }
+});
+
 test("an unreadable or empty block is reported, never thrown", () => {
   assert.match(parseCharacterSheetImport("non json").error, /non leggibile/);
   assert.match(parseCharacterSheetImport("[1, 2]").error, /oggetto JSON/);

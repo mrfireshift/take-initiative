@@ -1,42 +1,43 @@
 import { phase, spell } from "./cataloguePhases.js";
+import { spiritForms } from "./spellPresenceCore.js";
 import { shadowScore } from "./revSpirit.js";
 
 // Summoning 019. Every track, including a dismissal, plays once. The existing
 // spell instance holds the link to the ordinary spirit token between events.
-function summoning(id, name, level, take, entries, actions, footprint = 1) {
-  const forms = Object.entries(entries).map(([id, name]) => ({ id, name }));
+function summoning(id, name, level, take, approved, actions, footprint = 1) {
+  const forms = spiritForms("tasha-" + id).filter(form => approved.includes(form.id));
   const film = (part, cue, { anchor = "t", at = 0, ...options } = {}) =>
     phase("summoning-" + part + "-" + take, anchor, at, cue, { cue, ...options });
   return spell("tasha-" + id, name, level, [
     ...forms.map(({ id }) => film(id, "arrival", { form: id, below: true })),
     ...actions.map(([part, cue, options]) => film(part, cue, options)),
     film("return", "departure", { phase: "end", footprint }),
-    ...(entries.demon ? [film("throes", "departure", { phase: "end", form: "demon" })] : []),
+    ...(approved.includes("demon") ? [film("throes", "departure", { phase: "end", form: "demon" })] : []),
   ], { summon: true, concentration: true, footprint, forms });
 }
 
 export const summonScores = [
   summoning("evoca-aberrazione", "Evoca Aberrazione", 4, "C",
-    { star: "Progenie stellare", hover: "Affine ai beholder", slaad: "Slaad" },
+    ["star", "hover", "slaad"],
     [["whisper", "whisper", { form: "star", below: true }]]),
   summoning("evoca-celestiale", "Evoca Celestiale", 5, "A",
-    { bow: "Vendicatore", mace: "Difensore" }, [["touch", "touch"]], 2),
+    ["bow", "mace"], [["touch", "touch"]], 2),
   summoning("evoca-costrutto", "Evoca Costrutto", 4, "A",
-    { metal: "Metallo", clay: "Argilla", stone: "Pietra" },
+    ["metal", "clay", "stone"],
     [["heat", "contact", { form: "metal" }]]),
   summoning("evoca-elementale", "Evoca Elementale", 4, "A",
-    { flame: "Fuoco", sea: "Acqua", wind: "Aria", crag: "Terra" },
+    ["flame", "sea", "wind", "crag"],
     [["impact", "attack", { form: "flame" }]]),
   summoning("evoca-folletto", "Evoca Folletto", 3, "B",
-    { mirth: "Gioioso", fuming: "Furente", trick: "Ingannatore" },
+    ["mirth", "fuming", "trick"],
     [["step", "step", { anchor: "origin" }], ["landfall", "step", { at: 10 }]]),
   summoning("evoca-immondo", "Evoca Immondo", 6, "C",
-    { demon: "Demone", devil: "Diavolo", yugo: "Yugoloth" }, [], 2),
+    ["demon", "devil", "yugo"], [], 2),
   summoning("evoca-non-morto", "Evoca Non Morto", 3, "A",
-    { ghost: "Spettrale", putrid: "Putrido", bone: "Scheletrico" },
+    ["ghost", "putrid", "bone"],
     [["grave", "attack", { anchor: "ray", form: "bone" }]]),
   summoning("evocare-bestia", "Evocare Bestia", 2, "B",
-    { land: "Terra", air: "Aria", water: "Acqua" }, [["maul", "attack"]]),
+    ["land", "air", "water"], [["maul", "attack"]]),
 ];
 
 export const summonScore = id => id === shadowScore.id ? shadowScore : summonScores.find(score => score.id === id);

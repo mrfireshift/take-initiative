@@ -1,7 +1,7 @@
 import { createButton, createField, createSelect } from "./spellUnifiedPanelDom.js";
 import { currentSceneEpoch } from "./sceneEpoch.js";
 import { publicToken } from "./visualAudience.js";
-import { summonScore } from "./catalogueSummons.js";
+import { spiritForms } from "./spellPresenceCore.js";
 import { appendHowl } from "./revSpiritHowl.js";
 import { confirmedSummonAction, summonActor, summonDistance, summonHp, summonLinks } from "./catalogueSummonsEvents.js";
 
@@ -23,14 +23,17 @@ export function createSummonControls({ obr, documentRef, root, captureSceneOpera
   const withSummon = session => {
     if (!draft.id || !draft.form || draft.casterId !== session.casterId || draft.spellId !== session.spellId
       || !isCurrent(draft.operation)) return session;
-    return { ...session, castContext: { ...session.castContext, summonVisual: { id: draft.id, form: draft.form } } };
+    const summon = { id: draft.id, form: draft.form };
+    // Keep the original field readable by earlier versions of the plugin.
+    return { ...session, castContext: { ...session.castContext, summon, summonVisual: summon } };
   };
 
   async function render(state) {
     const n = ++sequence;
-    const score = summonScore(state.contract?.spell?.id);
+    const spellId = state.contract?.spell?.id;
+    const forms = spiritForms(spellId);
     const casterId = state.session?.casterId;
-    const key = score && casterId ? [currentSceneEpoch(), casterId, score.id].join(":") : "";
+    const key = forms.length && casterId ? [currentSceneEpoch(), casterId, spellId].join(":") : "";
     if (scope !== key) { scope = key; draft = {}; action = {}; }
     if (!key || state.committing) return;
     const grid = root.querySelector?.(".unified-context-grid");
@@ -53,29 +56,29 @@ export function createSummonControls({ obr, documentRef, root, captureSceneOpera
     const tokens = (values, placeholder) => [{ value: "", label: placeholder },
       ...values.map(t => ({ value: t.id, label: name(t) }))];
     const form = select("summon-visual-form", "Forma dello spirito", [
-      { value: "", label: "Scegli forma" }, ...score.forms.map(f => ({ value: f.id, label: f.name })),
+      { value: "", label: "Scegli forma" }, ...forms.map(f => ({ value: f.id, label: f.name })),
     ], draft.form || "");
     const token = select("summon-visual-token", "Pedina dello spirito", tokens(list, "Nessun collegamento"),
-      draft.id || "", "Posiziona prima la pedina sulla mappa. Il collegamento attiva solo i VFX.");
+      draft.id || "", "Posiziona prima la pedina sulla mappa. Il collegamento conserva la forma e lascia la pedina al suo posto a fine incantesimo.");
     const choose = () => {
       if (!fresh()) return;
       token.disabled = !form.value;
       if (!form.value) token.value = "";
-      draft = { id: token.value, form: form.value, casterId, spellId: score.id, operation: op };
+      draft = { id: token.value, form: form.value, casterId, spellId, operation: op };
     };
     token.disabled = !form.value;
     form.addEventListener("change", choose);
     token.addEventListener("change", choose);
 
-    const link = summonLinks(caster).find(l => l.spellId === score.id);
+    const link = summonLinks(caster).find(l => l.spellId === spellId);
     const spirit = items.find(t => t.id === link?.summon.id);
     if (!selectable(spirit)) return;
     if (link.summon.form === "fury") {
       appendHowl({ obr,documentRef,grid,spirit,link,fresh,emit,captureSceneOperation,isCurrent });
       return;
     }
-    const step = score.id === "tasha-evoca-folletto";
-    const heal = score.id === "tasha-evoca-celestiale";
+    const step = spellId === "tasha-evoca-folletto";
+    const heal = spellId === "tasha-evoca-celestiale";
     if (!step && !heal && link.summon.form !== "metal") return;
     if (link.instanceId !== action.id) action = { id: link.instanceId, target: "" };
     const target = !step && select("summon-visual-target", heal ? "Creatura da curare" : "Creatura a contatto",

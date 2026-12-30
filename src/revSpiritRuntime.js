@@ -78,7 +78,7 @@ export function dragonDepartures(mutation) {
   });
 }
 
-export function mountSpirits(api,{buildImage,buildLocalVideoItem,own,remove,enabled,clockNow}) {
+export function mountSpirits(api,{buildImage,buildLocalVideoItem,own,remove,enabled,clockNow,allowSpell=()=>true}) {
   const live=new Map(), recent=new Map(), pending=new Set(), timers=new Set(), known=new Set(), endings=new Set();
   const local=api.scene.local;
   let initialized=false,stopped=false,epoch=0,tick=null,queue=Promise.resolve();
@@ -198,6 +198,7 @@ export function mountSpirits(api,{buildImage,buildLocalVideoItem,own,remove,enab
     const [active,role,player,dpi]=await Promise.all([enabled(),api.player.getRole(),api.player.getId(),api.scene.grid.getDpi()]);
     if (epoch!==rev) return;
     const states=active?spiritStates(all,{role,player,dpi}):new Map();
+    for (const [id,state] of states) if (!allowSpell(state.spellId)) states.delete(id);
     for (const [id,row] of live) if (!states.has(id)) {
       live.delete(id);
       const actor=all.find(t=>t.id===row.state.token.id);
