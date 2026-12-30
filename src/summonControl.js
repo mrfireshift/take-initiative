@@ -29,13 +29,24 @@ export function packClock(items,plan,roundTick,operations) {
       else patches.push(controlPatch(item,{...p,remaining}));
       continue;
     }
+    const phantom=p.spellId==="phantom-steed";
     const kind=packSpells[p.spellId]?.escape;
-    if(!kind || p.detached)continue;
+    if((!kind && !phantom) || p.detached)continue;
     const change=plan.changes.find(c=>c.id===p.casterId);
     const matches=s=>s.instanceId===p.instanceId && s.spellId===p.spellId && s.casterId===p.casterId &&
       s.castContext?.pack?.members?.some(m=>m.id===item.id && m.ref===p.ref);
     const before=change?.before?.spells?.find(matches);
     if(!before || change.after.spells.some(matches))continue;
+    if(phantom){
+      escaped.push(item.id);
+      const m=meta(item);
+      const patch=controlPatch(item,{...p,detached:true,remaining:10,limit:10});
+      patch.fields.inInitiative=set(m.inInitiative,false);
+      patch.fields.initiativeCard=set(m.initiativeCard,{...m.initiativeCard,speed:0,quickActions:[],
+        notes:"Destriero in dissolvenza · un minuto per scendere."});
+      patches.push(patch);
+      continue;
+    }
     // Dispel Magic removes the spell itself. Only a loss of concentration
     // leaves a living, uncontrolled creature behind.
     if(operations.some(op=>op.type==="spell:remove-requested" && op.targetIds?.includes(p.casterId) &&

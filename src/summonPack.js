@@ -60,7 +60,10 @@ async function spawn(desc,pill,items,book,bond) {
     if(rule.escape==="devil" && choices.talisman)pack.talisman=true;
     if(rule.renew)Object.assign(pack,{remaining:day,limit:day});
     if(spellId==="xanathar-danza-macabra")danceBonus(actor,choices.mod);
-    grantSummonBenefits(actor,members[i].id,row,caster,features);
+    if(spellId==="phantom-steed"){
+      actor.initiativeCard.speed=30;
+      actor.initiativeCard.notes="Destriero fantomatico · svanisce in 1 minuto alla fine o al primo danno.";
+    }else if(!rule.bond)grantSummonBenefits(actor,members[i].id,row,caster,features);
     const data={...actor,spellPack:pack,creatureType:CREATURE_TYPES[row.type],attitude:rule.hostile || meta(caster)?.attitude==="enemy"?"enemy":"ally",
       elevation:readElevation(caster),inInitiative:true,initTouched:initiative!=="",initiative:initiative || 0,
       ...(control==="gm"?{}:{assignedPlayer:owner})};
@@ -119,7 +122,7 @@ export async function preparePacks(plan,descriptors,commandId,load=loadSummonBoo
   for(const change of plan.changes) {
     const item=items.find(t=>t.id===change.id);
     if(marker(item)?.bond && change.metadataFields?.hp)bonds.hpChanged(item,change.afterMetadata.hp.value);
-    if (marker(item) && !packSpells[marker(item).spellId]?.renew && !marker(item).rise &&
+    if (marker(item) && marker(item).spellId!=="phantom-steed" && !packSpells[marker(item).spellId]?.renew && !marker(item).rise &&
         change.metadataFields?.hp && change.afterMetadata.hp?.value===0) removed.set(item.id,item);
     for(const parent of change.before?.conditions || []){
       const id=parent.parentEffectId;

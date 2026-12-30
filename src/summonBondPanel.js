@@ -53,6 +53,14 @@ export async function renderBond({d,doc,obr,grid,choose,hint,resetGroup,refresh,
         d.confirmRelease=false;return manage("release","Legame sciolto");
       });
     }
+    if(family==="steed"){
+      if(saved.spellId!==spellId){
+        d.blocked="Un solo legame fra le due magie. Richiama con la magia originale o sciogli il legame.";
+        hint(d.blocked);return false;
+      }
+      hint("Un nuovo lancio richiama la stessa cavalcatura a PF pieni.");
+      if(!d.members.length)d.members=[{ref:saved.ref,id:uuid()}];
+    }
     if(!live && (saved.status==="present" || (saved.status==="away" && family==="familiar"))){
       d.choices.recall??=true;
       choose("return-mode","Azione",[{value:"return",label:"Richiama senza slot"},{value:"cast",label:"Nuovo lancio"}],

@@ -3,6 +3,9 @@ import {FAITHFUL_SUMMONS} from "./druidOptions.js";
 // PHB 2014. The player chooses a bracket, the GM picks its members.
 export const packSpells={
   "find-familiar":{level:1,range:3,bond:"familiar",record:true,type:"beast"},
+  "find-steed":{level:2,range:9,bond:"steed",record:true,type:"beast"},
+  "xanathar-trova-cavalcatura-superiore":{level:4,range:9,bond:"steed",record:true,type:"beast"},
+  "phantom-steed":{level:3,range:9,type:"beast"},
   [FAITHFUL_SUMMONS]:{level:9,range:6,type:"beast",group:true,fey:true,gm:true},
   "animate-dead":{level:3,range:3,type:"undead",partial:true,renew:true,gm:true},
   "create-undead":{level:6,range:3,type:"undead",partial:true,renew:true,gm:true},
@@ -23,6 +26,9 @@ export function packOptions(id,slot,choices={}) {
   const rule=packSpells[id];
   if (!rule || !Number.isInteger(slot) || slot<rule.level || slot>9) return [];
   const fixed=(count,names,label)=>({count,names,label:label+" · fino a "+count,type:rule.type});
+  if(rule.bond==="steed")return [{count:1,label:"Una cavalcatura",names:id==="find-steed"?
+    ["Warhorse","Pony","Camel","Elk","Mastiff"]:["Griffon","Pegasus","Peryton","Dire Wolf","Rhinoceros","Saber-Toothed Tiger"]}];
+  if(id==="phantom-steed")return [fixed(1,["Riding Horse"],"Destriero fantomatico")];
   if(rule.bond==="familiar")return [{count:1,label:"Un famiglio",names:["Bat","Cat","Crab","Frog","Hawk","Lizard",
     "Octopus","Owl","Poisonous Snake","Quipper","Rat","Raven","Sea Horse","Spider","Weasel",
     ...(choices.chain?["Imp","Pseudodragon","Quasit","Sprite"]:[])]}];

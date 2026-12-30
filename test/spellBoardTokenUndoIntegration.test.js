@@ -364,6 +364,7 @@ const {summonBook}=await import("../src/summonBestiary.js");
 const wolf={source:"MM",name:"Wolf",type:"beast",size:["M"],cr:"1/4",hp:{average:11,formula:"2d8 + 2"},ac:[13]};
 const packBook=summonBook([wolf,{...wolf,name:"Badger",cr:"0"},
   {...wolf,name:"Owl"},{...wolf,name:"Cat"},
+  {...wolf,name:"Riding Horse",size:["L"]},{...wolf,name:"Pony",int:2},
   ...["Skeleton","Zombie","Ghoul","Wight","Mummy"].map(name=>({...wolf,name,type:"undead"})),
   {...wolf,name:"Dretch",type:{type:"fiend",tags:["demon"]}},
   {...wolf,name:"Imp",type:{type:"fiend",tags:["devil"]}},
@@ -398,6 +399,44 @@ const manage=(saved,action,id,x=675)=>command(id,[],[{type:"pack:manage",spellId
   instanceId:id,expected:saved.instanceId,action,record:{pack:{members:[{ref:saved.ref,id}],option:0,choices:{}},slotLevel:9},
   placement:{positions:[{position:{x,y:75},reviewKey:"a".repeat(32)+".0"}],initiative:"",control:"gm"}}]);
 const undoLast=async()=>assert.equal((await undoEntry((await history.getHistoryEntries()).at(-1))).outcome,HISTORY_UNDO_OUTCOME.COMMITTED);
+
+test("E5.2 · vincolo comune, cavalcatura a PF pieni e congedo definitivo",async()=>{
+  resetScene();
+  const greater="xanathar-trova-cavalcatura-superiore";
+  const saved=()=>actor(source()).summonBonds.steed;
+  const cast=(id,name,cmd,expected)=>castPack(id,4,[name],0,{expected,nature:"fiend"},
+    {recordOnly:true,commandId:cmd,memberPrefix:cmd});
+  await cast("find-steed","Pony","pony");
+  assert.equal(actor(summon()).initiativeCard.abilityModifiers.int,-2);
+  const profile=saved().actorProfileId;
+  await damagePack(0,"horse-fell");
+  await assert.rejects(cast(greater,"Pegasus","bad",saved().instanceId));
+  await cast("find-steed","Pony","same",saved().instanceId);
+  assert.equal(saved().actorProfileId,profile);
+  assert.equal(actor(summon()).hp,11);
+  await manage(saved(),"release","free");
+  await cast(greater,"Pegasus","fly");
+  assert.notEqual(saved().actorProfileId,profile);
+  actor(summon()).conditions={version:2,instances:[{id:"poisoned",condition:"Avvelenato"}]};
+  await manage(saved(),"dismiss","home");
+  await assert.rejects(manage(saved(),"return","no-free"));
+  await cast(greater,"Pegasus","back-again",saved().instanceId);
+  assert.equal(actor(summon()).conditions?.instances?.length || 0,0);
+});
+test("E5.2 · al primo danno il destriero concede dieci round per scendere",async()=>{
+  resetScene();
+  await castPack("phantom-steed",3,["Riding Horse"],0,{}, {requestedConcentration:false});
+  assert.equal(actor(summon()).initiativeCard.speed,30);
+  await damagePack(10,"graffio");
+  assert.equal(actor(source())[SPELLS_KEY].length,0);
+  assert.equal(actor(summon()).spellPack.remaining,10);
+  assert.equal(actor(summon()).inInitiative,false);
+  const tick=n=>command("dissolvenza"+n,[{type:"effects:tick-round",delta:-n,targetIds:sceneState.items.map(t=>t.id)}]);
+  await tick(9);
+  assert.equal(actor(summon()).spellPack.remaining,1);
+  await tick(1);
+  assert.equal(sceneState.items.length,1);
+});
 
 test("E5.1 · famiglio, congedo, richiamo, cambio forma, 0 PF e scioglimento",async()=>{
   resetScene();

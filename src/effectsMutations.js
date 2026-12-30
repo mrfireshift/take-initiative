@@ -2224,6 +2224,11 @@ export async function prepareEffectsMutation(operations = [], {
   // Use the effective HP after transformations and Death Ward, for both HP writers.
   // The token itself is removed only after the usual patch preconditions are checked.
   for (const {id,fields} of [...hpPatches,...metadataPatches]) {
+    const damaged=sceneItems.find(t=>t.id===id)?.metadata?.[META_KEY];
+    const steed=damaged?.spellPack;
+    if(steed?.spellId==="phantom-steed" && !steed.detached &&
+        ["hp","tempHp"].some(k=>fields[k] && fields[k].mode!=="assert" && (fields[k].value??0)<damaged[k]))
+      hpOperations.push({type:"spell:remove-instance",targetIds:[steed.casterId],instanceId:steed.instanceId});
     if (fields.hp?.mode==="assert" || fields.hp?.value!==0) continue;
     const source=sceneItems.find(i=>i.id===id);
     const ending=wardingBondEnd(source,fields.hp.value,sceneItems);

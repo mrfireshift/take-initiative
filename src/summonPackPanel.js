@@ -245,7 +245,7 @@ export function createPackPanel({obr,documentRef:doc,root,refresh,captureSceneOp
     const key=scope.slice(casterId.length+1)+":"+d.option;
     const add=ref=>d.members.push({ref,id:uuid()});
     const remaining=option.count-d.members.length;
-    if(!d.pending && !d.positions.length && !d.choices.recall){
+    if(!d.pending && !d.positions.length && !d.choices.recall && !(rule.bond==="steed" && d.choices.expected)){
       rows.sort((a,b)=>Number(stars.has(b.ref))-Number(stars.has(a.ref)) || b.cr-a.cr || a.name.localeCompare(b.name));
       if(d.choices.element)rows.sort((a,b)=>Number(b.name===d.choices.element+" Elemental")-Number(a.name===d.choices.element+" Elemental"));
       const search=createNode(doc,"input",{id:"pack-search",attributes:{type:"search",placeholder:"Cerca nel MM 2014"}});

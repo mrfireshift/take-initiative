@@ -92,6 +92,8 @@ export function bondChanges(items,patches,removed) {
         (saved.status!=="present" && !(family==="familiar" && saved.status==="away")) ||
         desc.record.pack.members[0]?.ref!==saved.ref))fail("Richiamo non disponibile.");
     if(!returning && action!=="cast")fail("Azione non disponibile.");
+    if(family==="steed" && saved && (saved.spellId!==desc.spellId || saved.ref!==desc.record.pack.members[0]?.ref))
+      fail("Sciogli prima il legame con la cavalcatura attuale.");
     if(live)removed.set(live.id,live);
     return {...state,caster,returning,choices};
   }
@@ -118,11 +120,22 @@ export function bondChanges(items,patches,removed) {
             m.initiativeCard=structuredClone(profile);
         }
         m.hpMax=saved.hpMax;
-        m.hp=returning || live?(live?meta(live).hp:saved.hp):m.hpMax;
-        if((returning || live) && rest?.actorProfileId===saved.actorProfileId){
+        const keepHealth=returning || (live && family==="familiar");
+        m.hp=keepHealth?(live?meta(live).hp:saved.hp):m.hpMax;
+        if((keepHealth || p.spellId==="find-steed") && rest?.actorProfileId===saved.actorProfileId){
           for(const k of ["conditions","tempHp","initiative","initTouched"])if(rest[k]!=null)m[k]=rest[k];
         }
       }
+    }
+    if(family==="steed"){
+      const sheet=m.initiativeCard;
+      if(sheet.abilityModifiers?.int<-2){
+        const gain=-2-sheet.abilityModifiers.int;
+        sheet.abilityModifiers.int=-2;
+        if(Number.isFinite(sheet.savingThrows?.int))sheet.savingThrows.int+=gain;
+      }
+      const note="Cavalcatura · INT almeno 6. Comprende una lingua del cavaliere. Telepatia entro 1,5 km. In sella puoi condividere gli incantesimi che hanno come bersaglio solo te.";
+      if(!sheet.notes?.includes(note))sheet.notes=[sheet.notes,note].filter(Boolean).join("\n");
     }
     if(family==="familiar" && !chain){
       const sheet=m.initiativeCard;
