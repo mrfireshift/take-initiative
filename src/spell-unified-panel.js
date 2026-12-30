@@ -523,6 +523,7 @@ export function bootSpellUnifiedPanel(
   });
 
   const summons = createSummonControls({ obr: OBR, documentRef, root, captureSceneOperation,
+    refresh: () => render(),
     isCurrent: op => !destroyed && sceneLifecycle.isCurrent(op) });
   const eligibleCasters = () => grantId ? state.casters.filter(item => item.id === grantOwner) : state.casters;
   const validCasterIds = () => eligibleCasters().map((item) => item.id);
@@ -2468,7 +2469,10 @@ export function bootSpellUnifiedPanel(
       message: "Il piano è cambiato. Posiziona di nuovo le pedine." } }, { clearFeedback: false });
     return true;
   };
-  const stopWatchingFloor = onFloorsChange(invalidateMovedPlacement);
+  const stopWatchingFloor = onFloorsChange(() => {
+    if (!destroyed && !state.committing && summons.checkFloor()) render();
+    invalidateMovedPlacement();
+  });
   const startAnimatedObjectBatchPlacement = async ({
     descriptor,
     manualTargetSelection,
@@ -3834,6 +3838,7 @@ export function bootSpellUnifiedPanel(
   };
 
   const resetSceneBaseline = (message, { ready: nextReady = false } = {}) => {
+    summons.reset();
     gust.reset();
     cantrips.reset();
     thorns.reset();
@@ -3888,6 +3893,7 @@ export function bootSpellUnifiedPanel(
     if (destroyed) return;
     destroyed = true;
     stopWatchingFloor();
+    summons.reset();
     releaseBoardReview();
     globalThis.removeEventListener?.("pagehide", destroy);
     if (ownsSceneLifecycle) sceneLifecycle.dispose();
@@ -4122,6 +4128,7 @@ export function bootSpellUnifiedPanel(
       }
       hideReactionWait();
       if (outcome === "nemesis-failed") {
+        summons.release();
         castReaction = { ...castReaction, phase: "cancelled" };
         patchSession({ ...(boardReview ? {placement:null} : {}), feedback: { state: "info",
           message: `${spellName} fallisce per la ${reactor.label} (${result.message}): il lancio non parte.` } },
@@ -4140,6 +4147,7 @@ export function bootSpellUnifiedPanel(
         }
         const detail=result.closed ? " Nessun altro bersaglio. Costo del lancio registrato."
           : targets().includes(reactor.id) ? " Rimuovi il Ladro dai bersagli prima di proseguire." : "";
+        if (result.closed) summons.release();
         patchSession({ ...(result.closed && boardReview ? {placement:null} : {}), feedback: { state: "info",
           message: reactor.name+" evita "+spellName+(result.stolen?" e lo ruba per 8 ore.":".")+detail } }, { clearFeedback: false });
         return;
@@ -4157,6 +4165,7 @@ export function bootSpellUnifiedPanel(
       return;
     }
     if (outcome === "countered") {
+      summons.release();
       castReaction = { ...castReaction, phase: "cancelled" };
       patchSession({ ...(boardReview ? {placement:null} : {}), feedback: { state: "info",
         message: `${spellName}: annullato dal ${castReaction.label}, il lancio non parte.` } },
@@ -4511,6 +4520,11 @@ export function bootSpellUnifiedPanel(
     }
     const actionId = model?.workflow?.primaryAction?.id;
     if (!["apply", "prepare"].includes(actionId)) return;
+    const summonProblem = actionId==="apply" && summons.problem(state.session);
+    if (summonProblem) {
+      patchSession({feedback:{state:"error",message:summonProblem}}, {clearFeedback:false});
+      return;
+    }
     const saveOption = selectedMetamagic()?.id;
     if ([CAREFUL,HEIGHTENED].includes(saveOption) && !savePicks.size) {
       const message = saveOption === CAREFUL ? "Scegli chi proteggere con Incantesimo Preciso."
@@ -4583,6 +4597,11 @@ export function bootSpellUnifiedPanel(
       commitPreparing = false;
     }
     if (!slotSpend) return;
+    const changedSummon = actionId==="apply" && summons.problem(state.session);
+    if (changedSummon) {
+      patchSession({feedback:{state:"error",message:changedSummon}}, {clearFeedback:false});
+      return;
+    }
     state.committing = true;
     // A spell the plugin does not automate: the cast is recorded with what it spends (spellCastRecord.js).
     const recordOnly = state.contract?.execution?.recordOnly === true;
@@ -4605,7 +4624,7 @@ export function bootSpellUnifiedPanel(
       && !["pc", "ally"].includes(String(caster?.metadata?.[`${ID}/meta`]?.attitude || "").trim().toLowerCase());
     const result = await executeSpellUnifiedLifecycle({
       contract: targetsForCast(sessionAtSpentSlot(slotSpend),slotSpend.elderCast?.twinned),
-      session: summons.withSummon(sessionAtSpentSlot(slotSpend)),
+      session: actionId==="apply" ? summons.withSummon(sessionAtSpentSlot(slotSpend)) : sessionAtSpentSlot(slotSpend),
         runtime: {
           sceneEpoch: operation.epoch,
           visualSceneEpoch: currentSceneEpoch(),
@@ -4636,6 +4655,7 @@ export function bootSpellUnifiedPanel(
     if (!sceneLifecycle.isCurrent(operation)) return;
     state.committing = false;
     if (result.status === SPELL_UNIFIED_LIFECYCLE_STATUS.COMMITTED) {
+      summons.reset();
       sharedBond=null; elderChoice=""; bookChoice=""; metamagicChoice=""; seeking=null; empowered=null; overchannel=null;
       const hasUndo = result.undoAvailable === true && !!result.historyEntryId;
       state.session = updateSpellPanelSession(state.session, {

@@ -773,6 +773,7 @@ async function beginSpellPlacement(data) {
       }),
       rule,
       casterName: caster?.name || "",
+      secretSpirit: !!rule.boardToken?.spirit && caster?.item?.visible === false,
       context: data?.context && typeof data.context === "object"
         ? data.context
         : null,
@@ -1566,10 +1567,12 @@ async function prepareDrag(state) {
       ? spellAreaStyle(state.rule?.spellId, currentStyle, requestedAreaTheme(state))
       : { ...currentStyle };
     if (boardTokenPlacement) {
-      const { buildSpellBoardTokenItem } = await import("./spellBoardToken.js");
+      const { buildSpellBoardTokenItem, buildSpiritPreview } = await import("./spellBoardToken.js");
       if (activeDrag !== state || state.cancelled) return;
       const position = boardTokenPlacementSnap(state.rawEnd, state.gridOrigin, state.dpi, state.rule) || state.start;
-      const previewToken = buildSpellBoardTokenItem({
+      const previewToken = state.rule.boardToken?.spirit
+        ? buildSpiritPreview(state.rule, position, state.spellPlacementRequestId, spellPlacementSession.reviewKey)
+        : buildSpellBoardTokenItem({
         spellId: state.rule.spellId,
         reviewKey: spellPlacementSession?.reviewKey,
         reviewIndex: spellPlacementSession?.batch?.positions.length ?? 0,
@@ -1595,6 +1598,10 @@ async function prepareDrag(state) {
       state.boardTokenHalfSide = state.dpi * previewToken.scale.x / 2;
       state.boardTokenPosition = position;
       footprint.commands = boardTokenFootprint(position, state.boardTokenHalfSide);
+      if (spellPlacementSession.secretSpirit) {
+        previewToken.visible = false;
+        footprint.visible = false;
+      }
       state.interaction = await OBR.interaction.startItemInteraction([previewToken, footprint]);
       if (activeDrag !== state || state.cancelled) {
         state.interaction[1]();

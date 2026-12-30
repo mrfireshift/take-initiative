@@ -25,7 +25,8 @@ export function spellPresence(kind, data, itemId) {
   if (kind === "creature") {
     const link = data.castContext?.summon ?? data.castContext?.summonVisual;
     if (itemId === casterId || link?.id !== itemId || !spiritForms(spellId).some(f => f.id === link.form)) return null;
-    return { ...base, origin: "linked", onEnd: "unlink", form: link.form };
+    const created = data.castContext?.summon?.origin === "created";
+    return { ...base, origin: created ? "created" : "linked", onEnd: created ? "remove" : "unlink", form: link.form };
   }
   if (kind === "zone") return { ...base, origin: "created", onEnd: "remove", role: data.role || "root" };
   if (kind !== "piece" || data.kind !== "spell-board-token") return null;

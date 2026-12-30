@@ -3097,6 +3097,12 @@ export async function executeSpellApplication({
     }
   }
 
+  // The chosen square is only a creation instruction, never a saved token position.
+  const spiritPlacement = intent.persistedCastContext?.spiritPlacement;
+  if (spiritPlacement) {
+    intent.persistedCastContext = { ...intent.persistedCastContext };
+    delete intent.persistedCastContext.spiritPlacement;
+  }
   const instanceId = String(activeConcentration?.instanceId || "").trim()
     || createSpellInstanceId();
   if (typeof isCurrent === "function" && sceneEpoch != null && !isCurrent(sceneEpoch)) {
@@ -3228,6 +3234,9 @@ export async function executeSpellApplication({
     ? null
     : getSpellBoardTokenRule(spell);
   const sideEffects = [];
+  if (intent.persistedCastContext?.summon && applicationPlan.phasePlan?.phase!=="prepare") {
+    sideEffects.push({type:"spirit:cast",spellId:spell.id,casterId,instanceId,placement:spiritPlacement});
+  }
   if (removeReplacedZones) {
     sideEffects.push({
       type: "static-zone:remove-ended",

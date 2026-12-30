@@ -360,6 +360,146 @@ test.after(() => {
   globalThis.IDBKeyRange = previousKeyRange;
 });
 
+test("E3 · schede reali delle 27 forme di Tasha dal livello base al 9° e ritratti locali",async()=>{
+  const {spiritForms}=await import("../src/spellPresenceCore.js");
+  const {spiritPlacement,spiritProfile}=await import("../src/spellSpiritCore.js");
+  const {sanitizeInitiativeCard}=await import("../src/initiativeCards.js");
+  const {getSpellDefinition}=await import("../src/spells-srd.js");
+  const {existsSync}=await import("node:fs");
+  let count=0;
+  for (const slug of ["evocare-bestia","evoca-folletto","evoca-bestia-dombra","evoca-non-morto","evoca-aberrazione",
+    "evoca-costrutto","evoca-elementale","evoca-celestiale","evoca-immondo"]) {
+    const spellId="tasha-"+slug;
+    const {level}=getSpellDefinition(spellId);
+    for (const {id} of spiritForms(spellId)) {
+      count++;
+      const rule=spiritPlacement(spellId+":spirit:"+id);
+      assert.equal(spiritProfile(spellId,id,level-1),null);
+      assert.equal(spiritProfile(spellId,id,10),null);
+      assert.ok(existsSync(new URL("../public"+rule.boardToken.spirit,import.meta.url)));
+      for (let slot=level;slot<=9;slot++) {
+        const info=spiritProfile(spellId,id,slot,7,15);
+        const card=sanitizeInitiativeCard(info.card);
+        assert.equal(card.armorClass,info.card.armorClass);
+        assert.equal(card.monster.hitPoints.value,info.hpMax);
+        assert.equal(card.quickActions[0].attackBonus,7);
+        assert.equal(card.quickActions[0].components.length,info.card.quickActions[0].components.length);
+        assert.equal(info.attacks,Math.floor(slot/2));
+        assert.equal(info.cells,rule.boardToken.spaceCells);
+        assert.equal(info.asset,rule.boardToken.spirit);
+        if (slug==="evocare-bestia") {
+          assert.equal(info.hpMax,(id==="air"?20:30)+5*(slot-2));
+          assert.equal(card.armorClass,11+slot);
+          assert.equal(card.monster.tokenSize,"small");
+          assert.deepEqual(card.monster.speeds,{land:{climb:9},air:{fly:18},water:{swim:9}}[id]);
+          assert.equal(card.quickActions[0].components[0].formula,"1d8+"+(slot+4));
+        }
+      }
+      resetScene();
+      await summonSpirit(false,id,{x:600,y:300},spellId,level);
+      assert.equal(sceneState.items.length,2,spellId+" / "+id);
+      const spirit=sceneState.items[1].metadata[META_KEY];
+      assert.equal(spirit.spellSpirit.form,id);
+      assert.equal(spirit.hp,spiritProfile(spellId,id,level).hpMax);
+      assert.equal((await undoEntry((await history.getHistoryEntries())[0])).outcome,HISTORY_UNDO_OUTCOME.COMMITTED);
+      assert.equal(sceneState.items.length,1);
+    }
+  }
+  assert.equal(count,27);
+});
+
+async function summonSpirit(linked=false, form="land", position={x:375,y:75}, spellId="tasha-evocare-bestia",slotLevel=4) {
+  const { executeSpellApplication } = await import("../src/spellApplicationExecutor.js");
+  const { getSpellDefinition } = await import("../src/spells-srd.js");
+  const spell=getSpellDefinition(spellId);
+  const casterId=sceneState.items[0].id;
+  const summon={ id:"spirit-"+form,form,...(linked?{}:{origin:"created"}) };
+  const ctx=await effects.getEffectsMutationSceneContext({commandId:"summon-"+form});
+  return executeSpellApplication({spell,casterId,targetIds:[casterId],turns:600,requestedConcentration:true,
+    appliedAt:{round:2,actorId:casterId,phase:"turn",turnKey:"2:mage"},sceneEpoch:currentSceneEpoch(),
+    commandId:ctx.commandId,sceneIdentity:ctx.sceneIdentity,
+    castContext:{slotLevel,phase:"cast",summon,...(linked?{}:{spiritPlacement:{
+      position,bonus:7,control:"gm",reviewKey:"a".repeat(32),
+    }})}});
+}
+
+test("E3 · un nuovo lancio fuori gittata o un collegamento perso non consumano la concentrazione precedente",async()=>{
+  resetScene();
+  await summonSpirit();
+  const before=clone(sceneState.items);
+  await assert.rejects(summonSpirit(false,"water",{x:9000,y:75}),/fuori gittata/);
+  assert.deepEqual(sceneState.items,before);
+  await assert.rejects(summonSpirit(true,"air"),/non è più disponibile/);
+  assert.deepEqual(sceneState.items,before);
+  assert.equal((await history.getHistoryEntries()).length,1);
+});
+
+test("E3 · sostituire lo spirito nella stessa casella e annullare il secondo lancio",async()=>{
+  resetScene();
+  await summonSpirit();
+  const first=sceneState.items[1];
+  await summonSpirit(false,"water");
+  assert.equal(sceneState.items.length,2);
+  assert.equal(sceneState.items[1].metadata[META_KEY].spellSpirit.form,"water");
+  const entries=await history.getHistoryEntries();
+  assert.equal(entries.length,2);
+  assert.equal((await undoEntry(entries[1])).outcome,HISTORY_UNDO_OUTCOME.COMMITTED);
+  assert.equal(sceneState.items.length,2);
+  assert.deepEqual(sceneState.items[1],first);
+});
+
+test("E3 · la Bestia creata segue il mago, si muove, subisce danni, scompare a 0 e torna con Annulla",async()=>{
+  resetScene();
+  await summonSpirit();
+  const {followingOwner}=await import("../src/initiativeIncrementalRenderCore.js");
+  const pet=()=>sceneState.items.find(t=>t.metadata?.[META_KEY]?.spellSpirit);
+  const caster=()=>sceneState.items[0].metadata[META_KEY];
+  assert.equal(sceneState.items.length,2);
+  assert.equal(pet().layer,"CHARACTER");
+  assert.equal(pet().metadata[META_KEY].hp,40);
+  assert.equal(followingOwner(pet().metadata[META_KEY]),sceneState.items[0].id);
+  assert.equal(pet().metadata[META_KEY].initiativeCard.quickActions[0].attackBonus,7);
+  assert.equal(pet().metadata[META_KEY].spellSpirit.instanceId,caster()[SPELLS_KEY][0].instanceId);
+  assert.equal(caster()[SPELLS_KEY][0].castContext.spiritPlacement,undefined);
+  assert.equal((await history.getHistoryEntries()).length,1);
+  pet().position.x+=150;
+  for (const hp of [24,0]) {
+    const id=pet().id;
+    const ctx=await effects.getEffectsMutationSceneContext({ commandId:"spirit-hp-"+hp });
+    effects.requireAppliedEffectsMutation(await effects.runEffectsMutation([{type:"hp:set",updates:[
+      {itemId:id,hp,hpMax:40,hpIntent:{mode:"damage",amount:pet().metadata[META_KEY].hp-hp}},
+    ]}],{kind:"hp",label:"Danni allo spirito",targetIds:[id],commandId:ctx.commandId,sceneIdentity:ctx.sceneIdentity}));
+    if (hp) assert.equal(pet().metadata[META_KEY].hp,hp);
+  }
+  assert.equal(pet(),undefined);
+  assert.equal(caster()[SPELLS_KEY].length,0);
+  assert.deepEqual(caster()[CONCENTRATION_KEY],{});
+  assert.equal((await undoEntry((await history.getHistoryEntries()).at(-1))).outcome,HISTORY_UNDO_OUTCOME.COMMITTED);
+  assert.equal(pet().metadata[META_KEY].hp,24);
+  assert.equal(pet().position.x,525);
+  assert.equal(caster()[SPELLS_KEY].length,1);
+});
+
+test("E3 · la concentrazione rimuove solo la creatura generata. Annulla ripristina il legame",async()=>{
+  for (const linked of [true,false]) {
+    resetScene();
+    if (linked) sceneState.items.push({...casterItem(),id:"spirit-air",position:{x:375,y:75}});
+    await summonSpirit(linked,"air");
+    const id=sceneState.items[0].id;
+    const pill=sceneState.items[0].metadata[META_KEY][SPELLS_KEY][0];
+    const ctx=await effects.getEffectsMutationSceneContext({commandId:"end-"+linked});
+    effects.requireAppliedEffectsMutation(await effects.runEffectsMutation([
+      {type:"concentration:break",casterIds:[id],reference:pill.instanceId},
+    ],{kind:"spell",targetIds:[id],label:"Fine concentrazione",commandId:ctx.commandId,sceneIdentity:ctx.sceneIdentity}));
+    assert.equal(sceneState.items.length,linked?2:1);
+    assert.equal((await undoEntry((await history.getHistoryEntries()).at(-1))).outcome,HISTORY_UNDO_OUTCOME.COMMITTED);
+    assert.equal(sceneState.items.length,2);
+    const undoCast=await undoEntry((await history.getHistoryEntries())[0]);
+    assert.equal(undoCast.outcome,HISTORY_UNDO_OUTCOME.COMMITTED,JSON.stringify(undoCast));
+    assert.equal(sceneState.items.length,linked?2:1);
+  }
+});
+
 test("R1/T1/T4/T5 — un solo token Animate Objects è nella stessa History e l'Undo lo rimuove", async () => {
   resetScene();
   const castResult = await cast(animateObjectsCommand([{ x: 75, y: 75 }]));

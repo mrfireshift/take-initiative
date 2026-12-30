@@ -19,6 +19,21 @@ function assetUrl(path) {
   return new URL(path, origin).href;
 }
 
+// The temporary PROP uses the same art, scale and anonymous handoff as its CHARACTER.
+export function spiritImage(path, cells, position, name) {
+  return buildImage({width:512,height:512,url:assetUrl(path),mime:"image/svg+xml"},
+    {dpi:512,offset:{x:256,y:256}}).position(position).scale({x:cells,y:cells}).rotation(0)
+    .name(name).plainText(name).textItemType("LABEL");
+}
+
+export function buildSpiritPreview(rule, position, requestId, key) {
+  const {spirit,spaceCells,label} = rule.boardToken;
+  return spiritImage(spirit,spaceCells,position,"Anteprima: "+label)
+    .layer("PROP").locked(true).disableHit(true).visible(true)
+    .metadata({[SPELL_BOARD_TOKEN_META_KEY]:{kind:"spell-board-token",spellId:rule.spellId,
+      instanceId:"preview:"+requestId, reviewKey:key+".0"}}).build();
+}
+
 export function buildSpellBoardTokenItem({
   entityId = "",
   reviewKey = "",

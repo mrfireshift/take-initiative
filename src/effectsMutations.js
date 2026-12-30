@@ -2232,6 +2232,10 @@ export async function prepareEffectsMutation(operations = [], {
       reactionRecords.push(ending.record);
     }
     const spirit=source?.metadata?.[META_KEY];
+    if (spirit?.spellSpirit) {
+      const { fallenSpirit } = await import("./spellSpirit.js");
+      hpOperations.push(...fallenSpirit(source,sceneItems));
+    }
     const hound=spirit?.shadowHound;
     const target=hound ? sceneItems.find(i=>i.id===hound.targetId) : source;
     const marks=getConditionInstances(target?.metadata?.[META_KEY]?.conditions || {}).filter(c=>
@@ -2602,6 +2606,9 @@ export async function prepareEffectsMutation(operations = [], {
     if (applied.status) return applied;
   }
   // The snapshot used to plan a simultaneous hit must still match at removal.
+  if (plan.changes.some(c=>c.before?.spells?.some(p=>p.castContext?.summon?.origin==="created"))) {
+    plan.spiritSnapshots=sceneItems.filter(i=>i.metadata?.[META_KEY]?.spellSpirit);
+  }
   if (plan.changes.some(c=>c.fields?.conditions && c.before?.conditions?.some(p=>p.mechanics?.wildfireId))) {
     plan.wildfireSnapshots=sceneItems.filter(i=>i.metadata?.[META_KEY]?.wildfireSpirit);
   }
@@ -3841,6 +3848,19 @@ async function showZoneEjectionNotices(notices) {
 async function prepareEffectsSideEffects(plan, command) {
   const descriptors = Array.isArray(command?.sideEffects) ? command.sideEffects : [];
   const prepared = [];
+  if (descriptors.some(d=>d?.type==="spirit:cast") || plan.spiritSnapshots?.length) {
+    const { prepareSpirits } = await import("./spellSpirit.js");
+    const spirits=await prepareSpirits(plan,descriptors);
+    for (const {type,item} of spirits) {
+      if (type!=="spirit:remove") continue;
+      const snapshot=plan.spiritSnapshots?.find(i=>i.id===item.id);
+      if (!snapshot || !sameValue(snapshot,item)) throw new Error("Legame dello spirito cambiato.");
+      // One item snapshot restores the creature, including HP and conditions from before the hit.
+      plan.changes=plan.changes.filter(c=>c.id!==item.id);
+      plan.changedIds=plan.changedIds.filter(id=>id!==item.id);
+    }
+    prepared.push(...spirits);
+  }
   if (descriptors.some(d=>d?.type==="hound:create") || plan.houndSnapshots?.length) {
     const {prepareHounds}=await import("./sorcererHound.js");
     const hounds=await prepareHounds(plan,descriptors);
@@ -3868,7 +3888,7 @@ async function prepareEffectsSideEffects(plan, command) {
     prepared.push(...wildfire);
   }
   for (const descriptor of descriptors) {
-    if (descriptor?.type==="wildfire:create" || descriptor?.type==="hound:create") continue;
+    if (descriptor?.type==="wildfire:create" || descriptor?.type==="hound:create" || descriptor?.type==="spirit:cast") continue;
     if (descriptor?.type === "spell-active-resolution:validate") {
       const { validateSpellActiveResolutionCommit } = await import(
         "./spellActiveResolutionValidation.js"
@@ -4915,7 +4935,7 @@ async function applyPreparedSideEffect(sideEffect, isCurrent) {
       after: clone(after),
     }];
   }
-  if (sideEffect.type === "spell-board-token:create" || sideEffect.type==="ranger-beast:create" || sideEffect.type==="wildfire:create" || sideEffect.type==="hound:create") {
+  if (sideEffect.type === "spell-board-token:create" || sideEffect.type==="ranger-beast:create" || sideEffect.type==="wildfire:create" || sideEffect.type==="hound:create" || sideEffect.type==="spirit:create") {
     const item = sideEffect.item;
     if (!item?.id) return [];
     const [existing] = await OBR.scene.items.getItems([item.id]);
@@ -4928,7 +4948,7 @@ async function applyPreparedSideEffect(sideEffect, isCurrent) {
     await OBR.scene.items.addItems([clone(item)]);
     return [{ id: item.id, type: "item", before: null, after: clone(item) }];
   }
-  if (sideEffect.type === "spell-board-token:remove" || sideEffect.type==="ranger-beast:remove" || sideEffect.type==="wildfire:remove" || sideEffect.type==="hound:remove") {
+  if (sideEffect.type === "spell-board-token:remove" || sideEffect.type==="ranger-beast:remove" || sideEffect.type==="wildfire:remove" || sideEffect.type==="hound:remove" || sideEffect.type==="spirit:remove") {
     const expected = sideEffect.item;
     if (!expected?.id) return [];
     const [actual] = await OBR.scene.items.getItems([expected.id]);

@@ -21,6 +21,15 @@ const goblin = {
   deathSaves: { successes: 1 }, legendary: { max: 3, current: 2 }, bossState: { phase: 2 }, auras: ["x"], resources: { slots: 2 },
 };
 
+test("La pedina creata condivide solo la chiave anonima della sua anteprima",()=>{
+  const reviewKey="b".repeat(32)+".0";
+  const marker={reviewKey,casterId:"segreto",instanceId:"lancio",spellId:"tasha-evocare-bestia"};
+  const project=spellSpirit=>itemMetadata({[META]:{...goblin,spellSpirit}},{uid:"aria",createdUserId:"gm"})[META];
+  assert.deepEqual(project(marker).spellSpirit,{reviewKey});
+  assert.equal(project({...marker,reviewKey:"segreto"}).spellSpirit,undefined);
+  assert.doesNotMatch(JSON.stringify(project(marker)),/segreto|lancio|tasha-evocare-bestia/);
+});
+
 test("the module's version is of contract 1.16's major", () => {
   assert.equal(RECIPIENT_FILTERS_VERSION.split(".")[0], "1");
 });

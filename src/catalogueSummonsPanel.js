@@ -2,6 +2,8 @@ import { createButton, createField, createSelect } from "./spellUnifiedPanelDom.
 import { currentSceneEpoch } from "./sceneEpoch.js";
 import { publicToken } from "./visualAudience.js";
 import { spiritForms } from "./spellPresenceCore.js";
+import { createSpiritDraft } from "./spellSpiritControls.js";
+import { ID } from "./constants.js";
 import { appendHowl } from "./revSpiritHowl.js";
 import { confirmedSummonAction, summonActor, summonDistance, summonHp, summonLinks } from "./catalogueSummonsEvents.js";
 
@@ -15,18 +17,12 @@ async function send(event) {
   return emitMatchedSpellVisual(event);
 }
 
-// The spell still targets self. A GM may link an ordinary CHARACTER token,
-// including one outside initiative, without granting control or moving it.
+// The spell still targets self. Fetching the GM's options must not let an
+// early Apply silently skip the choice between creation, linking and manual play.
 export function createSummonControls({ obr, documentRef, root, captureSceneOperation, isCurrent,
-  emit = send, distance = summonDistance }) {
-  let scope = "", draft = {}, action = {}, sequence = 0;
-  const withSummon = session => {
-    if (!draft.id || !draft.form || draft.casterId !== session.casterId || draft.spellId !== session.spellId
-      || !isCurrent(draft.operation)) return session;
-    const summon = { id: draft.id, form: draft.form };
-    // Keep the original field readable by earlier versions of the plugin.
-    return { ...session, castContext: { ...session.castContext, summon, summonVisual: summon } };
-  };
+  emit = send, distance = summonDistance, refresh = () => {} }) {
+  let scope = "", action = {}, sequence = 0, loading = false;
+  const draft = createSpiritDraft({obr,documentRef,refresh,captureSceneOperation,isCurrent});
 
   async function render(state) {
     const n = ++sequence;
@@ -34,20 +30,28 @@ export function createSummonControls({ obr, documentRef, root, captureSceneOpera
     const forms = spiritForms(spellId);
     const casterId = state.session?.casterId;
     const key = forms.length && casterId ? [currentSceneEpoch(), casterId, spellId].join(":") : "";
-    if (scope !== key) { scope = key; draft = {}; action = {}; }
-    if (!key || state.committing) return;
+    if (scope !== key) { scope = key; draft.reset(); action = {}; }
+    if (state.committing) return;
+    loading = !!key;
+    if (!key) return;
     const grid = root.querySelector?.(".unified-context-grid");
     if (!grid) return;
     const op = captureSceneOperation("summon-choice");
     const fresh = () => n === sequence && isCurrent(op) && !state.committing;
-    if (await obr.player.getRole() !== "GM" || !fresh()) return;
+    const role = await obr.player.getRole();
+    if (!fresh()) return;
+    if (role !== "GM") {
+      draft.reset();
+      loading = false;
+      return;
+    }
     const items = await obr.scene.items.getItems(summonActor);
     if (!fresh()) return;
     const caster = items.find(t => t.id === casterId);
     if (!caster) return;
     const bound = new Set(items.flatMap(summonLinks).map(link => link.summon.id));
-    const list = items.filter(t => t.id !== casterId && selectable(t) && !bound.has(t.id));
-    if (draft.id && !list.some(t => t.id === draft.id)) draft = {};
+    const list = items.filter(t => t.id !== casterId && selectable(t) && !bound.has(t.id)
+      && !t.metadata?.[ID+"/meta"]?.spellSpirit);
     const select = (id, label, options, value, hint = "") => {
       const control = createSelect(documentRef, { id, options, value });
       grid.append(createField(documentRef, { id, label, control, hint }));
@@ -55,20 +59,8 @@ export function createSummonControls({ obr, documentRef, root, captureSceneOpera
     };
     const tokens = (values, placeholder) => [{ value: "", label: placeholder },
       ...values.map(t => ({ value: t.id, label: name(t) }))];
-    const form = select("summon-visual-form", "Forma dello spirito", [
-      { value: "", label: "Scegli forma" }, ...forms.map(f => ({ value: f.id, label: f.name })),
-    ], draft.form || "");
-    const token = select("summon-visual-token", "Pedina dello spirito", tokens(list, "Nessun collegamento"),
-      draft.id || "", "Posiziona prima la pedina sulla mappa. Il collegamento conserva la forma e lascia la pedina al suo posto a fine incantesimo.");
-    const choose = () => {
-      if (!fresh()) return;
-      token.disabled = !form.value;
-      if (!form.value) token.value = "";
-      draft = { id: token.value, form: form.value, casterId, spellId, operation: op };
-    };
-    token.disabled = !form.value;
-    form.addEventListener("change", choose);
-    token.addEventListener("change", choose);
+    draft.draw({grid,caster,spellId,forms,list,state,fresh,name});
+    loading = false;
 
     const link = summonLinks(caster).find(l => l.spellId === spellId);
     const spirit = items.find(t => t.id === link?.summon.id);
@@ -150,5 +142,6 @@ export function createSummonControls({ obr, documentRef, root, captureSceneOpera
     });
     grid.append(button, cancel);
   }
-  return { render, withSummon };
+  return { render, ...draft, problem: session => loading
+    ? "Attendi le opzioni di evocazione. Se non compaiono, controlla l’evocatore." : draft.problem(session) };
 }

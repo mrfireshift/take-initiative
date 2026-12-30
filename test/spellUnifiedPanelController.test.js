@@ -1915,11 +1915,13 @@ test("R11c · Rinforzi Fatati con e senza slot, verifica al lancio e concentrazi
   const [owner]=await provider.getCasters();
   const subclassId="ranger-viandante-fatato",spellId="tasha-evoca-folletto",featureId=subclassId+"-rinforzi-fatati";
   const old=sdkStub.scene.items.getItems;
-  t.after(()=>{sdkStub.scene.items.getItems=old;});
+  sdkStub.player={getRole:async()=>"GM"};
+  owner.position={x:0,y:0};
+  t.after(()=>{sdkStub.scene.items.getItems=old;delete sdkStub.player;});
   const meta=owner.metadata[META_KEY];
   const card={characterBuild:[{classId:"ranger",level:11,subclassId}],abilityModifiers:{wis:3}};
   Object.assign(meta,{attitude:"pc",initiativeCard:card,classFeatureState:{resources:{}}});
-  sdkStub.scene.items.getItems=async ids=>ids.includes(owner.id)?[owner]:[];
+  sdkStub.scene.items.getItems=async ids=>(typeof ids==="function"?ids(owner):ids.includes(owner.id))?[owner]:[];
   const {speciesSpellActionId}=await import("../src/speciesInnateSpellCore.js");
   for (const free of [false,true]) {
     const {root,panel}=boot({provider,broadcast:new FakeBroadcast(),route:{status:"ready",spellId,
@@ -1928,11 +1930,16 @@ test("R11c · Rinforzi Fatati con e senza slot, verifica al lancio e concentrazi
     t.after(()=>panel.destroy());
     await settle();
     const cast=async()=>{await requiredNode(root,'[data-primary-action="apply"]').click();await settle(14);};
+    const mode=requiredNode(root,"#summon-mode");
+    mode.value="manual";
+    await mode.emit("change");
+    await settle();
     const choose=async()=>{
       const check=requiredNode(root,"#spell-fey-minute");
       assert.equal(check.checked,false);
       check.checked=true;
       await check.emit("change");
+      await settle();
       assert.equal(panel.state.contract.spell.concentration,false);
       assert.equal(panel.state.session.durationTurns,10);
     };

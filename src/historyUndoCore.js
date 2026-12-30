@@ -74,6 +74,13 @@ export function isTakeInitiativeTechnicalItem(item) {
 
 export function technicalItemIdentityMatches(actual, expected) {
   if (!actual || !expected) return !actual && !expected;
+  // The host adds fields to a new CHARACTER. Only the exact generated
+  // spirit can be retired by undoing its cast, even after the token moved.
+  const spirit = expected.metadata?.[CANONICAL_META_KEY]?.spellSpirit;
+  if (spirit?.instanceId && spirit.casterId && spirit.spellId && spirit.reviewKey) {
+    return expected.layer==="CHARACTER" && actual.layer==="CHARACTER" && actual.id===expected.id
+      && historyUndoSame(actual.metadata?.[CANONICAL_META_KEY]?.spellSpirit, spirit);
+  }
   if (!isTakeInitiativeTechnicalItem(actual) || !isTakeInitiativeTechnicalItem(expected)) {
     return historyUndoSame(actual, expected);
   }

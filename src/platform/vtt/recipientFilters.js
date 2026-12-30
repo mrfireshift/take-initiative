@@ -68,6 +68,9 @@ function reduceTokenMeta(meta, reduce, context) {
   const attitude = ATTITUDES.has(String(meta.attitude ?? "").toLowerCase()) ? String(meta.attitude).toLowerCase() : "neutral";
   const out = {};
   for (const field of reduce.keep) if (Object.hasOwn(meta, field)) out[field] = meta[field];
+  // Only the anonymous preview handoff is public. Do not expose the caster or the cast.
+  const reviewKey = meta.spellSpirit?.reviewKey;
+  if (typeof reviewKey==="string" && /^[a-f0-9]{32}\.0$/.test(reviewKey)) out.spellSpirit = {reviewKey};
   const { byPolicy } = reduce;
   if (Object.hasOwn(meta, "hp") || Object.hasOwn(meta, "hpMax")) {
     const mode = hpMode(view, attitude, byPolicy.hp.modes);

@@ -243,10 +243,23 @@ function panel(r) {
     root: { querySelector: () => new Element() }, captureSceneOperation: () => ({ operationId: "ui-" + (++count) }),
     isCurrent: () => current, emit: event => sent.push(event) });
   const render = async () => { elements.clear(); await ui.render({ contract: r.contract, session: r.session }); };
-  const get = field => elements.get("summon-visual-" + field);
+  const get = field => elements.get("summon-visual-" + field) || elements.get("summon-"+field);
   const select = (name, value) => { const element = get(name); element.value = value; element.change(); };
   return { ...ui, sent, render, get, select, stale: () => { current = false; } };
 }
+
+test("E3 · Applica attende le scelte del GM e la gestione manuale non crea legami", async () => {
+  const r = room("mirth");
+  const ui = panel(r);
+  const pending = ui.render();
+  assert.match(ui.problem(r.session), /Attendi/);
+  await pending;
+  assert.match(ui.problem(r.session), /forma/);
+  ui.select("mode","manual");
+  await ui.render();
+  assert.equal(ui.problem(r.session), "");
+  assert.equal(ui.withSummon(r.session),r.session);
+});
 
 test("GM links an ordinary token outside initiative through the panel, preserving the original session", async () => {
   const r = room("mirth", { feyMinute: true });
@@ -256,6 +269,8 @@ test("GM links an ordinary token outside initiative through the panel, preservin
   await ui.render();
   assert.equal(ui.get("form"), undefined);
   r.obr.player.getRole = async () => "GM";
+  await ui.render();
+  ui.select("mode","link");
   await ui.render();
   assert.equal(ui.get("token").disabled, true);
   ui.select("form", "mirth");

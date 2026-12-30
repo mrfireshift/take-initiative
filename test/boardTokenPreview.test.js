@@ -271,6 +271,27 @@ test("an out-of-range override still takes two deliberate choices on the same sp
   assert.equal((await close()).rangeOverride, true);
 });
 
+test("E3 · forma, taglia, chiave e posa dello spirito restano stabili fino al lancio",async()=>{
+  for (const [spell,form,cells] of [["tasha-evocare-bestia","water",1],["tasha-evoca-celestiale","bow",2]]) {
+    requestId="spirit-"+(++counter);
+    messages.length=0;
+    send("start",{ruleId:spell+":spirit:"+form,casterId:"mage",context:{holdBoardPreview:true}});
+    await tick();
+    tool.onToolClick({}, event(235,205));
+    await tick();
+    const [image]=previews()[0];
+    assert.equal(image.scale.x,cells);
+    assert.equal(image.metadata["com.thebigpicture.initiative/meta"],undefined);
+    send("confirm");
+    await tick();
+    assert.equal(live.size,1);
+    assert.deepEqual(result().preview.position,image.position);
+    assert.equal(image.metadata["com.thebigpicture.initiative/spellBoardToken"].reviewKey,result().preview.reviewKey+".0");
+    send("cancel");
+    assert.equal(live.size,0);
+  }
+});
+
 test("the panel can hold every board spell through review and unloading releases even an abandoned cast", async () => {
   const { SPELL_BOARD_TOKEN_RULES } = await import("../src/spellBoardTokenCore.js");
   const { invalidateSceneEpoch, markSceneEpochReady } = await import("../src/sceneEpoch.js");
