@@ -97,6 +97,43 @@ function check(x, y, cells, index = 0) {
   assert.deepEqual(path.commands, [[0, x-h, y-h], [1, x+h, y-h], [1, x+h, y+h], [1, x-h, y+h], [5]]);
 }
 
+test("review holds a 3×3 piece on cell centres after confirmation until its own panel releases it", async () => {
+  await start("xanathar-drago-illusorio", { holdBoardPreview: true });
+  tool.onToolClick({}, event(235, 205));
+  await tick();
+  check(263, 243, 3);
+  send("confirm");
+  await tick();
+  assert.equal(result().status, "confirmed");
+  assert.equal(live.size, 1);
+  assert.match(result().preview.reviewKey, /^[0-9a-f]{32}$/);
+  assert.equal(previews()[0][0].metadata["com.thebigpicture.initiative/spellBoardToken"].reviewKey,
+    result().preview.reviewKey + ".0");
+  send("cancel", { requestId: "another-panel" });
+  tool.onToolMove({}, event(12, 12));
+  check(263, 243, 3);
+  send("cancel");
+  assert.equal(live.size, 0);
+});
+
+test("review owns every member of an animated batch, even when the tool is deactivated", async () => {
+  await start("animate-objects", { holdBoardPreview: true, batch: { objects: [{id:"tiny"}, {id:"huge"}] } });
+  tool.onToolClick({}, event(225, 203));
+  await tick();
+  tool.onToolClick({}, event(632, 210));
+  await tick();
+  send("confirm");
+  await tick();
+  tool.onDeactivate();
+  assert.equal(live.size, 2);
+  assert.deepEqual(previews().map(([token])=>token.metadata["com.thebigpicture.initiative/spellBoardToken"].reviewKey),
+    [0,1].map(n=>result().preview.reviewKey+"."+n));
+  check(213, 193, 0.5);
+  check(663, 243, 3, 1);
+  send("cancel");
+  assert.equal(live.size, 0);
+});
+
 test("Arcane Hand follows hover, freezes at click, and confirms only that 2×2 footprint", async () => {
   await start("arcane-hand");
   tool.onToolMove({}, event(218, 210));
@@ -193,7 +230,7 @@ test("escape removes the current hover and its range, then the ordinary tool ign
   await start("xanathar-drago-illusorio");
   tool.onToolMove({}, event(425, 266));
   await tick();
-  check(413, 293, 3);
+  check(463, 243, 3);
   tool.onKeyDown({}, { key: "Escape" });
   await tick();
   assert.equal(result()?.status, "cancelled");
@@ -232,4 +269,24 @@ test("an out-of-range override still takes two deliberate choices on the same sp
   await tick();
   check(2163, 243, 1);
   assert.equal((await close()).rangeOverride, true);
+});
+
+test("the panel can hold every board spell through review and unloading releases even an abandoned cast", async () => {
+  const { SPELL_BOARD_TOKEN_RULES } = await import("../src/spellBoardTokenCore.js");
+  const { invalidateSceneEpoch, markSceneEpochReady } = await import("../src/sceneEpoch.js");
+  for (const id of Object.keys(SPELL_BOARD_TOKEN_RULES)) {
+    const batch = id === "animate-objects" ? { objects: [{id:"medium"}] } : undefined;
+    await start(id, { holdBoardPreview: true, batch });
+    tool.onToolClick({}, event(217,101));
+    await tick();
+    send("confirm");
+    await tick();
+    assert.equal(result()?.status, "confirmed", id);
+    assert.equal(previews().length, 1, id);
+    if (id === "arcane-hand") {
+      invalidateSceneEpoch("another-map");
+      markSceneEpochReady("another-map");
+    } else send("cancel");
+    assert.equal(live.size, 0, id);
+  }
 });

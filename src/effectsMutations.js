@@ -3987,6 +3987,8 @@ async function prepareEffectsSideEffects(plan, command) {
         objectSize,
         position,
         number: descriptor.number,
+        reviewKey: descriptor.reviewKey,
+        reviewIndex: descriptor.batch ? descriptor.number - 1 : 0,
       });
       prepared.push({ type: descriptor.type, before: null, after: item });
     } else if (descriptor?.type === "spell-board-token:remove") {

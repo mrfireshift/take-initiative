@@ -2627,6 +2627,7 @@ async function buildPlan(command, runtime) {
     ...batchPlacements.map((entry, index) => ({
       type: "spell-board-token:place",
       entityId: boardTokenEntityIds[index],
+      ...(placement?.preview?.reviewKey ? { reviewKey: placement.preview.reviewKey } : {}),
       spellId: spell.id,
       instanceId: spellInstanceId,
       casterId,

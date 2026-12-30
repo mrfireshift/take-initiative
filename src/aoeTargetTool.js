@@ -70,7 +70,7 @@ import {
   spellMultiAreaShapeMiddle,
 } from "./spellMultiAreaCore.js";
 import { subscribeSceneItemChanges } from "./sceneItemEvents.js";
-import { currentSceneEpoch } from "./sceneEpoch.js";
+import { currentSceneEpoch, subscribeSceneEpoch } from "./sceneEpoch.js";
 import { areaCentreHeight, areaSolid, splitByHeight } from "./areaHeightCore.js";
 import { readAbsoluteElevation } from "./distance3d.js";
 import { currentFloorBase, floorBaseOf } from "./floorHeightCore.js";
@@ -113,6 +113,17 @@ function requestedAreaTheme(state) {
 let spellPlacementSession = null;
 let spellMovementSession = null;
 const spellPlacementStartingRequests = new Set();
+// The panel reviews a frozen placement after the tool has returned to the pointer.
+// The range belongs to the tool. Only the pieces and their footprints survive.
+const boardReviews = new Map();
+function releaseBoardReview(requestId) {
+  const interactions = boardReviews.get(requestId);
+  boardReviews.delete(requestId);
+  for (const interaction of interactions || []) interaction[1]();
+}
+subscribeSceneEpoch(({ phase }) => {
+  if (phase === "unload") for (const id of boardReviews.keys()) releaseBoardReview(id);
+});
 let currentStyle = loadAoEStyle();
 let areaSelectionRevision = 0;
 let areaSelectionTimer = null;
@@ -583,6 +594,15 @@ async function closeSpellPlacement(status, {
 } = {}) {
   const runtime = spellPlacementSession;
   if (!runtime) return;
+  if (status === "confirmed" && isBoardTokenPlacement(runtime.rule) && runtime.context?.holdBoardPreview === true) {
+    const id = runtime.session.requestId;
+    const held = runtime.previewInteractions.splice(0);
+    if (activeDrag?.spellPlacementRequestId === id && activeDrag.boardTokenReviewed && activeDrag.interaction) {
+      held.push(activeDrag.interaction);
+      activeDrag.interaction = null;
+    }
+    boardReviews.set(id, held);
+  }
   cancelDrag();
   for (const interaction of runtime.previewInteractions || []) interaction?.[1]?.();
   runtime.previewInteractions = [];
@@ -601,8 +621,9 @@ async function closeSpellPlacement(status, {
       ? { context: runtime.context }
       : {}),
     status: completed.phase,
-    preview: runtime.rangeOverride && completed.preview
-      ? { ...completed.preview, rangeOverride: true }
+    preview: (runtime.rangeOverride || runtime.reviewKey) && completed.preview
+      ? { ...completed.preview, ...(runtime.rangeOverride ? { rangeOverride: true } : {}),
+        ...(runtime.reviewKey ? { reviewKey: runtime.reviewKey } : {}) }
       : completed.preview,
     ...(completed.error ? { error: completed.error } : {}),
     ...(reason ? { reason } : {}),
@@ -773,6 +794,10 @@ async function beginSpellPlacement(data) {
       presetLine: normalizedPresetLine(data?.context, rule),
       lineStart: normalizedLineStart(data?.context, rule),
       previewInteractions: [],
+      // Public, random and unrelated to the request, caster and spell instance.
+      reviewKey: data?.context?.holdBoardPreview && isBoardTokenPlacement(rule)
+        ? Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, "0")).join("")
+        : "",
     };
     spellPlacementSession = runtime;
     const [dpiValue, scale] = await Promise.all([
@@ -1301,7 +1326,7 @@ function boardTokenPlacementSnap(pointer, gridOrigin, dpi, rule) {
   const spaceCells = Math.max(0.5, Number(
     objectSize?.spaceCells || rule?.boardToken?.spaceCells,
   ) || 1);
-  const snapToVertex = spaceCells === 0.5 || spaceCells > 1;
+  const snapToVertex = spaceCells === 0.5 || spaceCells % 2 === 0;
   // nearestGridCellCenter searches only around its anchor. A hover or drag can span many cells.
   if (!snapToVertex) gridOrigin = boardTokenGridVertex(pointer, gridOrigin, dpi);
   return snapToVertex
@@ -1546,6 +1571,8 @@ async function prepareDrag(state) {
       const position = boardTokenPlacementSnap(state.rawEnd, state.gridOrigin, state.dpi, state.rule) || state.start;
       const previewToken = buildSpellBoardTokenItem({
         spellId: state.rule.spellId,
+        reviewKey: spellPlacementSession?.reviewKey,
+        reviewIndex: spellPlacementSession?.batch?.positions.length ?? 0,
         instanceId: `preview:${state.spellPlacementRequestId}`,
         casterId: spellPlacementSession?.session?.casterId || "preview-caster",
         casterName: spellPlacementSession?.casterName || "",
@@ -2622,6 +2649,7 @@ OBR.onReady(async () => {
   });
   OBR.broadcast.onMessage(SPELL_AREA_PLACEMENT_CHANNEL, (event) => {
     const data = event?.data || {};
+    if (data.type === "cancel") releaseBoardReview(String(data.requestId || "").trim());
     if (data.type === "start") {
       const requestId = String(data.requestId || "").trim();
       const activeRequestId = String(
@@ -2630,7 +2658,8 @@ OBR.onReady(async () => {
       if (
         requestId
         && (
-          spellPlacementStartingRequests.has(requestId)
+          boardReviews.has(requestId)
+          || spellPlacementStartingRequests.has(requestId)
           || activeRequestId === requestId
         )
       ) {

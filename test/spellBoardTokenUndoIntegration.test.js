@@ -245,6 +245,7 @@ function animateObjectsCommand(positions) {
         gridOrigin: { x: 0, y: 0 },
         dpi: 150,
         position: positions[0],
+        reviewKey: "a".repeat(32),
         positions: positions.map((position, ordinal) => ({
           objectSize: ordinal === 0 ? "tiny" : "large",
           ordinal,
@@ -400,6 +401,8 @@ test("R2/T2/T3/T7 — Animate Objects multi-token conserva tutte le identità in
   resetScene();
   await cast(animateObjectsCommand([{ x: 75, y: 75 }, { x: 300, y: 300 }]));
   const created = await boardTokens();
+  assert.deepEqual(created.map(item => item.metadata["com.thebigpicture.initiative/spellBoardToken"].reviewKey).sort(),
+    [0,1].map(n => "a".repeat(32) + "." + n));
   const [entry] = await history.getHistoryEntries();
   const itemChanges = entry.effectsMutation.sideEffects.filter((change) => change.type === "item");
   assert.equal(created.length, 2);

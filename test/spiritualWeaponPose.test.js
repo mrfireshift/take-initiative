@@ -1,7 +1,7 @@
 import test,{mock} from "node:test";
 import assert from "node:assert/strict";
 import { publicAnchors,visualAnchors } from "../src/visualAudience.js";
-import { SPELL_BOARD_TOKEN_META_KEY } from "../src/spellBoardTokenCore.js";
+import { SPELL_BOARD_TOKEN_META_KEY, SPELL_BOARD_TOKEN_RULES } from "../src/spellBoardTokenCore.js";
 
 let host=true,enabled=true;
 mock.module("#platform",{exports:{hostAnimation:()=>host ? {} : null}});
@@ -17,18 +17,23 @@ mock.module("@owlbear-rodeo/sdk",{exports:{
 const {buildSpellBoardTokenItem}=await import("../src/spellBoardToken.js");
 const piece=(instanceId="cast",spellId="spiritual-weapon")=>buildSpellBoardTokenItem({
   instanceId,spellId,casterId:"mage",position:{x:150,y:300},casterHpMax:25,
+  ...(spellId==="animate-objects" ? {objectSize:"medium",number:1} : {}),
 });
 
-test("Arma spirituale · solo la pedina confermata con un lettore attivo attende il film",()=>{
-  for (const [hasHost,animations,hint] of [[true,true,true],[true,false,undefined],[false,true,undefined]]) {
-    host=hasHost;enabled=animations;
-    const token=piece();
-    assert.equal(token.metadata[SPELL_BOARD_TOKEN_META_KEY].awaitPose,hint);
-    assert.deepEqual(token.position,{x:150,y:300});
-    assert.equal(token.visible,true);
-    assert.equal(token.disableHit,false);
-    assert.equal(piece("preview:abc").metadata[SPELL_BOARD_TOKEN_META_KEY].awaitPose,undefined);
-    assert.equal(piece("cast-2","arcane-hand").metadata[SPELL_BOARD_TOKEN_META_KEY].awaitPose,undefined);
+test("Le nove pedine appaiono subito e restano selezionabili con e senza VFX",()=>{
+  assert.equal(Object.keys(SPELL_BOARD_TOKEN_RULES).length,9);
+  for (const spellId of Object.keys(SPELL_BOARD_TOKEN_RULES)) {
+    const expected=piece("cast",spellId);
+    for (const [hasHost,animations] of [[true,true],[true,false],[false,true]]) {
+      host=hasHost;enabled=animations;
+      const token=piece("cast",spellId);
+      assert.deepEqual(token.metadata,expected.metadata);
+      assert.equal(token.metadata[SPELL_BOARD_TOKEN_META_KEY].awaitPose,undefined);
+      assert.deepEqual(token.position,{x:150,y:300});
+      assert.equal(token.visible,true);
+      assert.equal(token.disableHit,false);
+      assert.equal(piece("preview:abc",spellId).metadata[SPELL_BOARD_TOKEN_META_KEY].awaitPose,undefined);
+    }
   }
 });
 

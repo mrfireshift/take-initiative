@@ -70,7 +70,7 @@ export function spellBoardTokenTrackerItems(items = []) {
 
 export function spellBoardTokenForSpell(items = [], casterId = "", spell = null) {
   const normalizedCasterId = normalizedId(casterId);
-  const instanceId = normalizedId(spell?.id || spell?.instanceId);
+  const instanceId = normalizedId(spell?.instanceId) || normalizedId(spell?.id);
   const spellId = normalizedId(spell?.spellId);
   if (!normalizedCasterId || !instanceId) return null;
   const item = spellBoardTokenTrackerItems(items).find((candidate) => {

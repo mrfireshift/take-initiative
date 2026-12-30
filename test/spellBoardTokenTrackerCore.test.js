@@ -153,6 +153,9 @@ test("la ricerca della pedina usa caster e istanza, senza associazioni incrociat
     { id: "cast-a", spellId: "arcane-hand" },
   );
   assert.equal(found.itemId, "hand-b");
+  assert.equal(spellBoardTokenForSpell([first,second],"caster-b",{
+    id:"arcane-hand", instanceId:"cast-a", spellId:"arcane-hand",
+  }).itemId, "hand-b");
   assert.equal(found.state.hp, 84);
 });
 
@@ -315,10 +318,10 @@ test("la PROP di Mano arcana usa la scala Large e gli HP canonici", () => {
   assert.match(spellBoardTokenSource, /\[META_KEY\]: canonicalMetadata/);
 });
 
-test("le pedine vengono agganciate ai vertici della griglia", () => {
+test("solo le pedine di lato pari o di mezza casella si agganciano ai vertici", () => {
   assert.match(aoeTargetToolSource, /function boardTokenGridVertex\(pointer, gridOrigin, dpi\)/);
   assert.match(aoeTargetToolSource, /function boardTokenPlacementSnap\(pointer, gridOrigin, dpi, rule\)/);
-  assert.match(aoeTargetToolSource, /const snapToVertex = spaceCells === 0\.5 \|\| spaceCells > 1;/);
+  assert.match(aoeTargetToolSource, /const snapToVertex = spaceCells === 0\.5 \|\| spaceCells % 2 === 0;/);
   assert.match(aoeTargetToolSource, /return snapToVertex\s*\n\s*\? boardTokenGridVertex/);
   assert.match(aoeTargetToolSource, /: nearestGridCellCenter\(pointer, gridOrigin, dpi\)/);
   assert.doesNotMatch(aoeTargetToolSource, /conferma posizione/);

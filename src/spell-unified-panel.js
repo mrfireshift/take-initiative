@@ -6,7 +6,7 @@ import { createSummonControls } from "./catalogueSummonsPanel.js";
 import { iceWallPanel } from "./catalogueIcePanel.js";
 import { gustPanel } from "./catalogueTerrainPanel.js";
 import { cantripPanel } from "./catalogueCantripBranches.js";
-import { platformName } from "#platform";
+import { floors, onFloorsChange, platformName } from "#platform";
 import { thornPanel } from "./catalogueThornPanel.js";
 import { recordedAttackPanel } from "./catalogueRecordedAttacksPanel.js";
 import { frostPanel } from "./catalogueFrostPanel.js";
@@ -491,6 +491,27 @@ export function bootSpellUnifiedPanel(
   let unsubscribeSceneLifecycle = null;
   let targetingSelectionSequence = 0;
   const pendingPlacementRequests = new Set();
+  // Only panel casts opt into review. A repair or a stand-alone placement ends at ✓.
+  let boardReview = "";
+  const releaseBoardReview = () => {
+    if (!boardReview) return;
+    const requestId = boardReview;
+    boardReview = "";
+    void cancelSpellAreaPlacementRequest(requestId, {
+      broadcast: runtimeOverrides.broadcast || OBR.broadcast,
+    }).catch(() => false);
+  };
+  const acceptPlacementResult = (operation, requestId, result) => {
+    const current = !destroyed && sceneLifecycle.isCurrent(operation)
+      && state.session.placement?.requestId === requestId;
+    if (result?.status === "confirmed" && result.context?.holdBoardPreview === true) {
+      if (current) boardReview = requestId;
+      else void cancelSpellAreaPlacementRequest(requestId, {
+        broadcast: runtimeOverrides.broadcast || OBR.broadcast,
+      }).catch(() => false);
+    }
+    return current;
+  };
   let activePopupOperation = null;
 
   const sceneOperationId = (prefix = "spell-panel") => (
@@ -1246,6 +1267,10 @@ export function bootSpellUnifiedPanel(
   };
   const render = () => {
     if (destroyed) return null;
+    const placement = state.session.placement;
+    if (boardReview && (placement?.requestId !== boardReview || !placement.confirmed
+      || placement.casterId !== state.session.casterId || placement.spellId !== state.session.spellId
+      || state.session.commitState?.state === "committed")) releaseBoardReview();
     const assumedSaveOutcome = state.contract?.spell?.id === state.assumedSaveSpellId ? state.assumedSaveOutcome : "";
     state.session = withAssumedSaveOutcomes(state.session, state.contract, assumedSaveOutcome);
     const limit=protectionLimit();
@@ -2426,6 +2451,24 @@ export function bootSpellUnifiedPanel(
     );
   };
 
+  const workingFloor = () => {
+    const snapshot = floors();
+    return snapshot?.current ?? snapshot?.ground;
+  };
+  let boardFloor = null;
+  const invalidateMovedPlacement = () => {
+    if (!boardFloor || destroyed || state.committing
+      || boardFloor.id !== state.session.placement?.requestId || boardFloor.floor === workingFloor()) return false;
+    const { id } = boardFloor;
+    boardFloor = null;
+    if (pendingPlacementRequests.has(id)) void cancelSpellAreaPlacementRequest(id, {
+      broadcast: runtimeOverrides.broadcast || OBR.broadcast,
+    }).catch(() => false);
+    patchSession({ placement: null, feedback: { state: "info",
+      message: "Il piano è cambiato. Posiziona di nuovo le pedine." } }, { clearFeedback: false });
+    return true;
+  };
+  const stopWatchingFloor = onFloorsChange(invalidateMovedPlacement);
   const startAnimatedObjectBatchPlacement = async ({
     descriptor,
     manualTargetSelection,
@@ -2445,6 +2488,7 @@ export function bootSpellUnifiedPanel(
       });
     }
     const requestId = createSpellAreaPlacementRequestId();
+    boardFloor = { id: requestId, floor: workingFloor() };
     const batchObjects = objects.map((object) => ({
       id: object.id,
       label: object.label,
@@ -2477,6 +2521,7 @@ export function bootSpellUnifiedPanel(
           phase: state.session.phase,
           spellId: state.contract?.spell?.id || "",
           slotLevel: state.session.slotLevel,
+          holdBoardPreview: true,
           batch: {
             objects: batchObjects,
             total: batchObjects.length,
@@ -2520,7 +2565,7 @@ export function bootSpellUnifiedPanel(
     } finally {
       pendingPlacementRequests.delete(requestId);
     }
-    if (destroyed || !sceneLifecycle.isCurrent(operation)) return true;
+    if (!acceptPlacementResult(operation, requestId, result)) return true;
     const status = String(result?.status || "error").trim() === "error"
       ? "failed"
       : String(result?.status || "error").trim();
@@ -2693,6 +2738,7 @@ export function bootSpellUnifiedPanel(
     }
 
     const requestId = createSpellAreaPlacementRequestId();
+    boardFloor = descriptor.mode === "board-token" ? { id: requestId, floor: workingFloor() } : null;
     pendingPlacementRequests.add(requestId);
     state.session = updateSpellPanelSession(state.session, {
       placement: {
@@ -2735,6 +2781,7 @@ export function bootSpellUnifiedPanel(
           phase: state.session.phase,
           spellId: state.contract?.spell?.id || "",
           slotLevel: state.session.slotLevel,
+          ...(descriptor.mode === "board-token" ? { holdBoardPreview: true } : {}),
           ...(distantMeters ? { distantRangeMeters:distantMeters } : {}),
           ...(preparedHitArea ? { anchorTargetId: primaryTargetId } : {}),
         },
@@ -2753,8 +2800,7 @@ export function bootSpellUnifiedPanel(
           render();
         },
       });
-      if (destroyed || !sceneLifecycle.isCurrent(operation)
-        || state.session.placement?.requestId !== requestId) return;
+      if (!acceptPlacementResult(operation, requestId, result)) return;
       const rawStatus = String(result?.status || "error").trim();
       const status = rawStatus === "error" ? "failed" : rawStatus;
       const confirmed = status === "confirmed";
@@ -2821,6 +2867,7 @@ export function bootSpellUnifiedPanel(
   // a double click on Applica cast twice, with two slots and the damage twice.
   let commitPreparing = false;
   const commitArea = async (resuming = "") => {
+    if (invalidateMovedPlacement()) return;
     if (state.session.monsterActionContext && state.session.monsterActionCompleted) return;
     if (!sceneAvailable()
       || commitPreparing
@@ -3840,6 +3887,9 @@ export function bootSpellUnifiedPanel(
   const destroy = async () => {
     if (destroyed) return;
     destroyed = true;
+    stopWatchingFloor();
+    releaseBoardReview();
+    globalThis.removeEventListener?.("pagehide", destroy);
     if (ownsSceneLifecycle) sceneLifecycle.dispose();
     unsubscribeSceneLifecycle?.();
     unsubscribeSceneLifecycle = null;
@@ -4073,7 +4123,7 @@ export function bootSpellUnifiedPanel(
       hideReactionWait();
       if (outcome === "nemesis-failed") {
         castReaction = { ...castReaction, phase: "cancelled" };
-        patchSession({ feedback: { state: "info",
+        patchSession({ ...(boardReview ? {placement:null} : {}), feedback: { state: "info",
           message: `${spellName} fallisce per la ${reactor.label} (${result.message}): il lancio non parte.` } },
         { clearFeedback: false });
         return;
@@ -4090,7 +4140,7 @@ export function bootSpellUnifiedPanel(
         }
         const detail=result.closed ? " Nessun altro bersaglio. Costo del lancio registrato."
           : targets().includes(reactor.id) ? " Rimuovi il Ladro dai bersagli prima di proseguire." : "";
-        patchSession({ feedback: { state: "info",
+        patchSession({ ...(result.closed && boardReview ? {placement:null} : {}), feedback: { state: "info",
           message: reactor.name+" evita "+spellName+(result.stolen?" e lo ruba per 8 ore.":".")+detail } }, { clearFeedback: false });
         return;
       }
@@ -4108,7 +4158,7 @@ export function bootSpellUnifiedPanel(
     }
     if (outcome === "countered") {
       castReaction = { ...castReaction, phase: "cancelled" };
-      patchSession({ feedback: { state: "info",
+      patchSession({ ...(boardReview ? {placement:null} : {}), feedback: { state: "info",
         message: `${spellName}: annullato dal ${castReaction.label}, il lancio non parte.` } },
       { clearFeedback: false });
       return;
@@ -5569,6 +5619,7 @@ export function bootSpellUnifiedPanel(
     SPELL_UNIFIED_PANEL_POPUP_CHANNEL,
     (event) => void handlePopupResult(event),
   ) || null;
+  globalThis.addEventListener?.("pagehide", destroy, { once: true });
   globalThis.addEventListener?.("beforeunload", () => {
     void destroy();
   }, { once: true });
