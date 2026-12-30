@@ -362,7 +362,9 @@ test.after(() => {
 
 const {summonBook}=await import("../src/summonBestiary.js");
 const wolf={source:"MM",name:"Wolf",type:"beast",size:["M"],cr:"1/4",hp:{average:11,formula:"2d8 + 2"},ac:[13]};
-const packBook=summonBook([wolf,{...wolf,name:"Badger",cr:"0"}]);
+const packBook=summonBook([wolf,{...wolf,name:"Badger",cr:"0"},
+  {...wolf,name:"Pixie",type:"fey"},{...wolf,name:"Mud Mephit",type:"elemental"},
+  {...wolf,name:"Pegasus",type:"celestial",size:["L"],cr:"2"}]);
 mock.module("../src/summonBestiary.js",{exports:{summonBook,loadSummonBook:async()=>packBook}});
 async function castPack(spellId="conjure-animals",slotLevel=3,refs=Array.from({length:8},(_,i)=>i?"Wolf":"Badger"),option=3,choices={},extra={}) {
   const {executeSpellApplication}=await import("../src/spellApplicationExecutor.js");
@@ -376,6 +378,17 @@ async function castPack(spellId="conjure-animals",slotLevel=3,refs=Array.from({l
     commandId:ctx.commandId,sceneIdentity:ctx.sceneIdentity,
     castContext:{slotLevel,phase:"cast",pack:{members,option,choices},packPlacement:{control:"gm",initiative:12,positions}},...extra});
 }
+test("E4.2 · lancio reale di Creature Boschive, Elementali Minori e Celestiale",async()=>{
+  for(const [id,slot,ref] of [["conjure-woodland-beings",4,"Pixie"],["conjure-minor-elementals",4,"Mud Mephit"],
+    ["conjure-celestial",7,"Pegasus"]]){
+    resetScene();
+    await castPack(id,slot,[ref],0);
+    assert.equal(sceneState.items.length,2);
+    assert.equal(sceneState.items[1].scale.x,slot===7?2:1);
+    assert.equal(sceneState.items[1].metadata[META_KEY].spellPack.ref,ref+"|MM");
+  }
+});
+
 test("E4.1 · gruppo misto, una scrittura e una Cronologia, morte individuale, concentrazione e Annulla",async()=>{
   resetScene();
   await castPack();

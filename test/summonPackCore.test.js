@@ -3,6 +3,19 @@ import assert from "node:assert/strict";
 import {packOptions,fitsPack,packPlacement} from "../src/summonPackCore.js";
 import {__groupKey} from "../src/initiativeOrderCore.js";
 
+test("E4.2 · fasce dei gruppi e limiti del Celestiale 2014",()=>{
+  for(const id of ["conjure-woodland-beings","conjure-minor-elementals"]){
+    assert.deepEqual([4,5,6,7,8,9].map(n=>packOptions(id,n)[3].count),[8,8,16,16,24,24]);
+  }
+  for(const slot of [7,8,9]){
+    const [option]=packOptions("conjure-celestial",slot);
+    assert.equal(fitsPack({type:"celestial",cr:5},option),slot===9);
+    assert.ok(fitsPack({type:"celestial",cr:4},option));
+    assert.ok(!fitsPack({type:"fey",cr:2},option));
+  }
+  assert.deepEqual(packOptions("tasha-evoca-celestiale",9),[]);
+});
+
 test("E4.1 · fasce, slot intermedi e iniziativa indipendente di due branchi",()=>{
   for(const [i,n] of [8,8,16,16,24,24,32].entries()){
     const options=packOptions("conjure-animals",i+3);

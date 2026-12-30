@@ -1,11 +1,15 @@
 // PHB 2014. The player chooses a bracket, the GM picks its members.
 export const packSpells={
   "conjure-animals":{level:3,range:18,type:"beast",group:true,steps:[5,7,9],fey:true},
+  "conjure-woodland-beings":{level:4,range:18,type:"fey",group:true,steps:[6,8]},
+  "conjure-minor-elementals":{level:4,range:27,type:"elemental",group:true,steps:[6,8]},
+  "conjure-celestial":{level:7,range:27,type:"celestial"},
 };
 
 export function packOptions(id,slot,choices={}) {
   const rule=packSpells[id];
   if (!rule || !Number.isInteger(slot) || slot<rule.level || slot>9) return [];
+  if (id==="conjure-celestial") return [{count:1,cap:slot===9?5:4,type:rule.type}];
   const multiple=1+rule.steps.filter(s=>slot>=s).length;
   return [1,2,4,8].map(n=>({count:n*multiple,cap:2/n,type:rule.type}));
 }
