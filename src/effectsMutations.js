@@ -3884,8 +3884,8 @@ async function prepareEffectsSideEffects(plan, command) {
       const applied=applyMetadataPatchesToPlan(plan,items,patches);
       if(applied.status)return applied;
     }
-    for (const effect of effects) if (effect.type==="pack:remove") {
-      for (const token of effect.tokens) {
+    for (const effect of effects) if (effect.type==="pack:remove" || effect.type==="pack:form") {
+      for (const token of effect.tokens || effect.forms.filter(f=>f.before.metadata?.[META_KEY]?.spellPack?.insect).map(f=>f.before)) {
         if (!sameValue(plan.packSnapshots?.find(i=>i.id===token.id),token)) throw Error("Gruppo cambiato.");
         plan.changes=plan.changes.filter(c=>c.id!==token.id);
         plan.changedIds=plan.changedIds.filter(id=>id!==token.id);
@@ -4814,6 +4814,25 @@ function staticZoneRuleChoiceAfterSnapshot(item, ruleChoice) {
 }
 
 async function applyPreparedSideEffect(sideEffect, isCurrent) {
+  if(sideEffect.type==="pack:form"){
+    const forms=sideEffect.forms;
+    if(!isCurrent())throw Error("Scena cambiata.");
+    if(sideEffect.referenceId){
+      const {placementFloor}=await import("./classPlacementFloor.js");
+      placementFloor(sideEffect.referenceId,sideEffect.floorId);
+    }
+    await OBR.scene.items.updateItems(forms.map(f=>f.before.id),drafts=>{
+      if(!isCurrent() || drafts.length!==forms.length)throw Error("Selezione cambiata.");
+      for(const draft of drafts){
+        const {before,after}=forms.find(f=>f.before.id===draft.id);
+        const actual=isDraft(draft)?current(draft):draft;
+        if(sameValue(actual,after))continue;
+        if(!sameValue(actual,before))throw Error("Insetto cambiato.");
+        applyHistoryItemSnapshot(draft,after);
+      }
+    });
+    return forms.map(({before,after})=>({id:before.id,type:"item",before,after}));
+  }
   if (["pack:add","pack:remove"].includes(sideEffect.type)) {
     const {applyPack}=await import("./summonPack.js");
     return applyPack(sideEffect,isCurrent,sameValue);

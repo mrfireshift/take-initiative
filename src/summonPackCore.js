@@ -7,6 +7,7 @@ export const packSpells={
   "xanathar-trova-cavalcatura-superiore":{level:4,range:9,bond:"steed",record:true,type:"beast"},
   "phantom-steed":{level:3,range:9,type:"beast"},
   "simulacrum":{level:7,range:1.5,type:"construct",follows:true},
+  "giant-insect":{level:4,range:9,type:"beast",partial:true,optional:true,gm:true,follows:true,insect:true},
   "planar-ally":{level:6,range:18,record:true,optional:true,gm:true},
   "xanathar-creare-omuncolo":{level:6,range:1.5,bond:"homunculus",record:true,type:"construct"},
   [FAITHFUL_SUMMONS]:{level:9,range:6,type:"beast",group:true,fey:true,gm:true},
@@ -33,6 +34,8 @@ export function packOptions(id,slot,choices={}) {
     ["Warhorse","Pony","Camel","Elk","Mastiff"]:["Griffon","Pegasus","Peryton","Dire Wolf","Rhinoceros","Saber-Toothed Tiger"]}];
   if(id==="phantom-steed")return [fixed(1,["Riding Horse"],"Destriero fantomatico")];
   if(id==="simulacrum")return [{count:1,label:"Creatura da duplicare",type:"construct",cap:0}];
+  if(rule.insect)return [fixed(10,["Giant Centipede"],"Centopiedi"),fixed(3,["Giant Spider"],"Ragni"),
+    fixed(5,["Giant Wasp"],"Vespe"),fixed(1,["Giant Scorpion"],"Scorpione")];
   if(id==="planar-ally")return ["celestial","elemental","fiend"].map((type,i)=>({type,count:1,cap:Infinity,
     label:["Celestiale","Elementale","Immondo"][i]}));
   if(rule.bond==="homunculus")return [fixed(1,["Homunculus"],"Omuncolo")];

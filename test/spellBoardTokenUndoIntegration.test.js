@@ -366,6 +366,7 @@ const packBook=summonBook([wolf,{...wolf,name:"Badger",cr:"0"},
   {...wolf,name:"Owl"},{...wolf,name:"Cat"},
   {...wolf,name:"Riding Horse",size:["L"]},{...wolf,name:"Pony",int:2},
   {...wolf,name:"Homunculus",type:"construct"},
+  {...wolf,name:"Giant Centipede"},
   ...["Skeleton","Zombie","Ghoul","Wight","Mummy"].map(name=>({...wolf,name,type:"undead"})),
   {...wolf,name:"Dretch",type:{type:"fiend",tags:["demon"]}},
   {...wolf,name:"Imp",type:{type:"fiend",tags:["devil"]}},
@@ -404,6 +405,32 @@ const manage=(saved,action,id,x=675)=>command(id,[],[{type:"pack:manage",spellId
   instanceId:id,expected:saved.instanceId,action,record:{pack:{members:[{ref:saved.ref,id}],option:0,choices:{}},slotLevel:9},
   placement:{positions:[{position:{x,y:75},reviewKey:"a".repeat(32)+".0"}],initiative:"",control:"gm"}}]);
 const undoLast=async()=>assert.equal((await undoEntry((await history.getHistoryEntries()).at(-1))).outcome,HISTORY_UNDO_OUTCOME.COMMITTED);
+
+test("E5.5 · trasformazione in posto, ritorno individuale, movimento, 0 PF, concentrazione e Annulla",async()=>{
+  resetScene();
+  for(let i=0;i<3;i++)sceneState.items.push({...casterItem(),name:"Insetto"+i,id:"member-"+i,
+    layer:i===1?"PROP":"CHARACTER",position:{x:225+150*i,y:75},image:{url:"local"},scale:{x:1,y:1},
+    metadata:{keep:42,[META_KEY]:{hp:1,hpMax:1,attitude:"neutral"}}});
+  const spellId="giant-insect",casterId=source().id;
+  await castPack(spellId,4,Array(3).fill("Giant Centipede"),0);
+  assert.equal(sceneState.items.length,4);
+  assert.equal(actor(summon()).hp,11);
+  assert.equal(sceneState.items[2].layer,"CHARACTER");
+  assert.equal(actor(summon()).spellPack.follows,true);
+  const expected=actor(summon()).spellPack.instanceId;
+  summon().position.y=225;
+  await damagePack(0,"schiacciato");
+  assert.equal(actor(summon()).hp,1);
+  assert.equal(summon().position.y,225);
+  assert.equal(summon().metadata.keep,42);
+  await undoLast();
+  assert.equal(actor(summon()).hp,11);
+  await command("congeda",[],[{type:"pack:manage",spellId,casterId,targetId:"member-1",expected}]);
+  assert.equal(sceneState.items[2].layer,"PROP");
+  assert.equal(actor(summon()).hp,11);
+  await command("stop-insetti",[{type:"concentration:break",casterIds:[casterId],reference:expected}]);
+  assert.ok(sceneState.items.slice(1).every(t=>actor(t).hp===1 && !actor(t).spellPack));
+});
 
 test("E5.4 · simulacro con risorse separate, sostituzione, Annulla e fine a 0 PF",async()=>{
   resetScene();

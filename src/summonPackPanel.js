@@ -170,13 +170,35 @@ export function createPackPanel({obr,documentRef:doc,root,refresh,captureSceneOp
         }
       }
     }
+    if(rule.insect){
+      const active=await obr.scene.items.getItems(t=>{
+        const p=t.metadata?.[ID+"/meta"]?.spellPack;
+        return p?.insect && p.casterId===casterId;
+      });
+      if(!fresh())return;
+      for(const token of active){
+        const b=createButton(doc,{className:"unified-secondary-button",label:token.name+" · Ripristina"});
+        b.addEventListener("click",async()=>{
+          if(!fresh() || b.disabled)return;
+          b.disabled=true;
+          const {runEffectsMutation,requireAppliedEffectsMutation}=await import("./effectsMutations.js");
+          try{
+            requireAppliedEffectsMutation(await runEffectsMutation([],{kind:"spell",label:"Insetto · ritorno",
+              targetIds:[token.id],sideEffects:[{type:"pack:manage",spellId,casterId,targetId:token.id,
+                expected:token.metadata[ID+"/meta"].spellPack.instanceId}]}));
+          }catch(e){d.message=e.message;}
+          refresh();
+        });
+        grid.append(b);
+      }
+    }
     if(spellId==="planar-ally"){
       const {renderAgreements}=await import("./summonAgreements.js");
       await renderAgreements({d,doc,obr,grid,hint,refresh,fresh});
       if(!fresh())return;
     }
     if(spellId==="simulacrum")hint("Scegli una bestia o un umanoide rimasto a contatto per il lancio. La copia nasce senza equipaggiamento e sostituisce la precedente.");
-    choose("mode","Evocazione",[{value:"create",label:spellId==="simulacrum"?"Duplica dalla scena":
+    choose("mode","Evocazione",[{value:"create",label:rule.insect?"Trasforma selezione":spellId==="simulacrum"?"Duplica dalla scena":
       spellId==="xanathar-servitore-minuscolo"?"Anima oggetto":"Crea dal MM 2014"},
       ...(spellId==="planar-ally"?[{value:"link",label:"Collega dalla scena"}]:[]),
       ...(rule.renew?[{value:"renew",label:"Rinnova controllo · 24 ore"}]:[]),{value:"manual",label:"Gestisci al tavolo"}],
@@ -260,7 +282,24 @@ export function createPackPanel({obr,documentRef:doc,root,refresh,captureSceneOp
     const key=scope.slice(casterId.length+1)+":"+d.option;
     const add=ref=>d.members.push({ref,id:uuid()});
     const remaining=option.count-d.members.length;
-    if(!d.pending && !d.positions.length && !d.choices.recall && !(rule.bond==="steed" && d.choices.expected)){
+    if(rule.insect && !d.pending && !d.positions.length){
+      hint("Seleziona in mappa gli insetti della specie scelta. Confermi specie e disponibilità mostrando l’anteprima.");
+      const select=createButton(doc,{className:"unified-secondary-button",label:"Usa selezione"});
+      select.id="pack-insects";
+      select.addEventListener("click",async()=>{
+        if(!fresh())return;
+        try{
+          const {insectSources}=await import("./summonInsects.js");
+          const targets=insectSources(await obr.scene.items.getItems(),casterId,await obr.player.getSelection(),option.count);
+          if(!fresh())return;
+          d.fixed=targets;
+          d.members=targets.map(t=>({id:t.id,ref:option.names[0]+"|MM"}));
+          d.message="Controlla la selezione e mostra l’anteprima.";
+        }catch(e){d.message=e.message;}
+        refresh();
+      });
+      box.append(select);
+    }else if(!d.pending && !d.positions.length && !d.choices.recall && !(rule.bond==="steed" && d.choices.expected)){
       rows.sort((a,b)=>Number(stars.has(b.ref))-Number(stars.has(a.ref)) || b.cr-a.cr || a.name.localeCompare(b.name));
       if(d.choices.element)rows.sort((a,b)=>Number(b.name===d.choices.element+" Elemental")-Number(a.name===d.choices.element+" Elemental"));
       const search=createNode(doc,"input",{id:"pack-search",attributes:{type:"search",placeholder:"Cerca nel MM 2014"}});
@@ -304,7 +343,7 @@ export function createPackPanel({obr,documentRef:doc,root,refresh,captureSceneOp
       choose("member","Pedina da spostare",d.members.map((m,i)=>({value:String(i),label:(i+1)+" "+d.book.index.get(m.ref).name})),
         String(d.edit || 0),v=>d.edit=Number(v));
       if(!d.fixed)button("move","Riposiziona pedina",()=>void place(d,d.edit || 0));
-      button("reset","Modifica gruppo",()=>{release();d.edit=0;d.message="";});
+      button("reset","Modifica gruppo",()=>{if(rule.insect)resetGroup();else release();d.edit=0;d.message="";});
     }else button("place",d.fixed?"Mostra anteprima":"Posiziona sulla mappa",()=>void place(d),!d.members.length || (!rule.partial && remaining!==0));
     box.append(createNode(doc,"div",{text:d.message || "Scegli le creature, poi clicca una casella libera per ciascuna."}));
     grid.append(box);

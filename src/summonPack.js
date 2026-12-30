@@ -4,6 +4,7 @@ import {loadSummonBook} from "./summonBestiary.js";
 import {awakeningAt} from "./catalogueNecrotic.js";
 import {bondChanges} from "./summonBonds.js";
 import {copiesBook,checkNear,allyLink} from "./summonCopies.js";
+import {insectSources,insectForm,originalForm} from "./summonInsects.js";
 import {FAITHFUL_SUMMONS} from "./druidOptions.js";
 import {faithfulTrigger} from "./druidFaithful.js";
 import {grantSummonBenefits,summonBenefits} from "./summonBenefits.js";
@@ -34,6 +35,8 @@ async function spawn(desc,pill,items,book,bond) {
   const features=summonBenefits(caster);
   const bracket=packOptions(spellId,slot,{...choices,chain:bond?.chain,thrall:features.level>0})[option];
   const {positions,control,initiative,floor}=placement;
+  const insects=rule.insect && insectSources(items,casterId,members.map(m=>m.id),bracket?.count || 0);
+  if(insects)items=items.filter(t=>!insects.includes(t));
   check(caster && bracket && members?.length>0 && (rule.partial?members.length<=bracket.count:members.length===bracket.count) &&
     new Set(members.map(m=>m.id)).size===members.length && positions?.length===members.length &&
     members.every(m=>m.id && !items.some(t=>t.id===m.id) && fitsPack(book.index.get(m.ref),bracket)) &&
@@ -74,7 +77,12 @@ async function spawn(desc,pill,items,book,bond) {
     const token=spiritImage(art,cells,position,label).id(members[i].id).layer("CHARACTER").locked(false).disableHit(false)
       .visible(caster.visible!==false).metadata({[key]:data}).build();
     if (control!=="gm") token.createdUserId=owner.id;
-    const source=rule.partial && items.find(t=>{
+    if(insects){
+      const original=insects[i];
+      check(position.x===original.position.x && position.y===original.position.y,"Insetto spostato. Ripeti l’anteprima.");
+      meta(token).elevation=readElevation(original);
+    }
+    const source=rule.partial && !insects && items.find(t=>{
       if(t.attachedTo || t.type!=="IMAGE" || !t.position || Math.hypot(t.position.x-position.x,t.position.y-position.y)>dpi/2 ||
           readAbsoluteElevation(t)!==readAbsoluteElevation(projectOnFloor(token,casterId)))return false;
       if(rule.type==="construct")return t.layer==="PROP" && meta(t)?.hp==null;
@@ -91,6 +99,7 @@ async function spawn(desc,pill,items,book,bond) {
       "Spazio occupato per la pedina "+(i+1)+". Riposizionala.");
     tokens.push(token);
   }
+  if(insects)return {type:"pack:form",forms:tokens.map((t,i)=>insectForm(insects[i],t)),referenceId:casterId,floorId};
   return {type:"pack:add",tokens,referenceId:casterId,floorId};
 }
 
@@ -154,6 +163,12 @@ export async function preparePacks(plan,descriptors,commandId,load=loadSummonBoo
     }
     const feature=desc.spellId===FAITHFUL_SUMMONS;
     const rule=packSpells[desc.spellId];
+    if(rule?.insect && desc.type==="pack:manage"){
+      const insect=items.find(t=>t.id===desc.targetId),p=marker(insect);
+      check(p?.insect && p.spellId===desc.spellId && p.casterId===desc.casterId && p.instanceId===desc.expected,
+        "Insetto non più trasformato.");
+      removed.set(insect.id,insect);continue;
+    }
     if(desc.spellId==="planar-ally"){
       const link=desc.record?.pack?.choices?.link;
       if(desc.type==="pack:manage"){
@@ -185,8 +200,13 @@ export async function preparePacks(plan,descriptors,commandId,load=loadSummonBoo
     const book=desc.spellId==="simulacrum"?copiesBook(items):desc.spellId==="xanathar-servitore-minuscolo"?servantBook():await load();
     const group=await spawn(desc,pill,items.filter(t=>!removed.has(t.id)),book,bond);
     if(bond)await bonds.bind(group.tokens[0],bond);
-    for(const token of group.tokens)marker(token).commandId=commandId;
+    for(const token of group.tokens || group.forms.map(f=>f.after))marker(token).commandId=commandId;
     result.push(group);
+  }
+  const returning=[...removed.values()].filter(t=>marker(t)?.insect);
+  if(returning.length){
+    result.unshift({type:"pack:form",forms:returning.map(originalForm)});
+    for(const t of returning)removed.delete(t.id);
   }
   if(removed.size)result.unshift({type:"pack:remove",tokens:[...removed.values()]});
   return {effects:result,items,patches};
