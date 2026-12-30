@@ -76,7 +76,7 @@ export function createPackPanel({obr,documentRef:doc,root,refresh,captureSceneOp
           const target=d.fixed[i];
           if(placementFloor(target.id)!==d.floor)throw Error("Piano diverso.");
           const token=buildSpiritPreview({spellId:d.spellId,boardToken:{label,spaceCells:cells,spirit:art}},target.position,requestId,key,i);
-          if(!d.public || target.visible===false)token.visible=false;
+          if(!d.public || target.visible===false || d.choices.visibility==="gm")token.visible=false;
           return token;
         });
         if(!current())return;
@@ -88,7 +88,7 @@ export function createPackPanel({obr,documentRef:doc,root,refresh,captureSceneOp
         return;
       }
       const result=await requestSpellAreaPlacement({requestId,ruleId:d.spellId+(d.choices.recall && d.spellId==="find-familiar"?":recall":"")+":pack",casterId:d.casterId,
-        context:{pack:true,holdBoardPreview:true,spellId:d.spellId,phase:"cast",batch:{objects}}},
+        context:{pack:true,privatePack:d.choices.visibility==="gm",holdBoardPreview:true,spellId:d.spellId,phase:"cast",batch:{objects}}},
         {...transport,onProgress:p=>{if(current()){d.message=p.message;refresh();}}});
       if(!current()){await cancelSpellAreaPlacementRequest(requestId,transport);return;}
       if(result.status!=="confirmed" || result.preview?.positions?.length!==subset.length || checkFloor())
@@ -128,7 +128,7 @@ export function createPackPanel({obr,documentRef:doc,root,refresh,captureSceneOp
     if(!grid)return;
     if(await obr.player.getRole()!=="GM"){if(fresh())d.manual=true;return;}
     if(!fresh())return;
-    if(!d.book && !d.error){
+    if(!packSpells[spellId].sign && !d.book && !d.error){
       try{d.book=spellId==="simulacrum"?(await import("./summonCopies.js")).copiesBook(await obr.scene.items.getItems()):
         spellId==="xanathar-servitore-minuscolo"?(await import("./summonUndead.js")).servantBook():
         await (await import("./summonBestiary.js")).loadSummonBook();}
@@ -198,7 +198,7 @@ export function createPackPanel({obr,documentRef:doc,root,refresh,captureSceneOp
       if(!fresh())return;
     }
     if(spellId==="simulacrum")hint("Scegli una bestia o un umanoide rimasto a contatto per il lancio. La copia nasce senza equipaggiamento e sostituisce la precedente.");
-    choose("mode","Evocazione",[{value:"create",label:rule.insect?"Trasforma selezione":spellId==="simulacrum"?"Duplica dalla scena":
+    choose("mode",rule.sign?"Segnalino":"Evocazione",[{value:"create",label:rule.sign?"Crea segnalino":rule.insect?"Trasforma selezione":spellId==="simulacrum"?"Duplica dalla scena":
       spellId==="xanathar-servitore-minuscolo"?"Anima oggetto":"Crea dal MM 2014"},
       ...(spellId==="planar-ally"?[{value:"link",label:"Collega dalla scena"}]:[]),
       ...(rule.renew?[{value:"renew",label:"Rinnova controllo · 24 ore"}]:[]),{value:"manual",label:"Gestisci al tavolo"}],
@@ -206,6 +206,17 @@ export function createPackPanel({obr,documentRef:doc,root,refresh,captureSceneOp
         resetGroup();d.manual=v==="manual";d.choices.renew=v==="renew";d.linking=v==="link";delete d.choices.link;
       });
     if(d.manual || d.linking)return;
+    if(rule.sign){
+      d.choices.visibility??=rule.secret || !d.public?"gm":"all";
+      choose("visibility","Anteprima e segnalino",[{value:"gm",label:"Solo GM"},
+        ...(d.public?[{value:"all",label:"Visibile al tavolo"}]:[])],d.public?d.choices.visibility:"gm",
+        v=>{resetGroup();d.choices.visibility=v;});
+      hint(rule.note);
+      if(rule.fixed)d.fixed=[caster];
+      const {signBook}=await import("./summonSigns.js");
+      if(!fresh())return;
+      d.book=signBook(spellId,caster,d.option);
+    }
     if(rule.bond){
       const {renderBond}=await import("./summonBondPanel.js");
       if(!fresh() || !await renderBond({d,doc,obr,grid,choose,hint,resetGroup,refresh,fresh}))return;
@@ -238,9 +249,10 @@ export function createPackPanel({obr,documentRef:doc,root,refresh,captureSceneOp
     if(spellId==="animate-dead")d.choices.thrall=thrallLevel(caster?.metadata?.[ID+"/meta"]?.initiativeCard)>0;
     const options=packOptions(spellId,slot,d.choices);
     if(!options.length){if(!rule.hostile)hint("Controlla lo slot.");return;}
-    choose("option","Quantità e GS",options.map((o,i)=>({value:String(i),label:o.label ||
+    choose("option",rule.sign?"Aspetto":"Quantità e GS",options.map((o,i)=>({value:String(i),label:o.label ||
       o.count+" × GS ≤ "+({0.25:"¼",0.5:"½"}[o.cap] || o.cap)})),String(d.option),v=>{resetGroup();d.option=Number(v);});
     const option=options[d.option];
+    if(rule.sign && !d.members.length)d.members=Array.from({length:option.count},()=>({id:uuid(),ref:"sign:"+spellId}));
     if(d.choices.renew){
       const {canRenew}=await import("./summonUndead.js");
       const valid=await obr.scene.items.getItems(t=>canRenew(t,casterId,spellId,option));
@@ -267,7 +279,7 @@ export function createPackPanel({obr,documentRef:doc,root,refresh,captureSceneOp
     const initiative=createNode(doc,"input",{id:"pack-initiative",attributes:{type:"number",min:-100,max:100,placeholder:"Da tirare"}});
     initiative.value=String(d.initiative);
     initiative.addEventListener("input",()=>{if(fresh())d.initiative=initiative.value===""?"":Number(initiative.value);});
-    if(!rule.follows && spellId!=="planar-ally")
+    if(!rule.sign && !rule.follows && spellId!=="planar-ally")
       grid.append(createField(doc,{id:initiative.id,label:rule.group?"Iniziativa di gruppo":"Iniziativa",control:initiative}));
     const box=createNode(doc,"div",{className:"unified-field"});
     box.style?.setProperty("grid-column","1 / -1");
@@ -299,7 +311,7 @@ export function createPackPanel({obr,documentRef:doc,root,refresh,captureSceneOp
         refresh();
       });
       box.append(select);
-    }else if(!d.pending && !d.positions.length && !d.choices.recall && !(rule.bond==="steed" && d.choices.expected)){
+    }else if(!rule.sign && !d.pending && !d.positions.length && !d.choices.recall && !(rule.bond==="steed" && d.choices.expected)){
       rows.sort((a,b)=>Number(stars.has(b.ref))-Number(stars.has(a.ref)) || b.cr-a.cr || a.name.localeCompare(b.name));
       if(d.choices.element)rows.sort((a,b)=>Number(b.name===d.choices.element+" Elemental")-Number(a.name===d.choices.element+" Elemental"));
       const search=createNode(doc,"input",{id:"pack-search",attributes:{type:"search",placeholder:"Cerca nel MM 2014"}});

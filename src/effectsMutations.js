@@ -2632,7 +2632,7 @@ export async function prepareEffectsMutation(operations = [], {
   // The snapshot used to plan a simultaneous hit must still match at removal.
   if (packs.length && (plan.expiredPack || command.sideEffects?.some(d=>["pack:cast","pack:manage"].includes(d?.type)) ||
       plan.changes.some(c=>c.before?.spells?.some(p=>p.castContext?.pack) ||
-      (c.metadataFields?.hp && packs.some(t=>t.id===c.id && t.metadata[META_KEY].spellPack.bond)) ||
+      ((c.metadataFields?.hp || c.metadataFields?.hpMax) && packs.some(t=>t.id===c.id && t.metadata[META_KEY].spellPack.bond)) ||
       (c.fields?.conditions && packs.some(t=>t.metadata[META_KEY].spellPack.casterId===c.id || t.id===c.id)) ||
       (c.metadataFields?.hp && c.afterMetadata.hp?.value===0 && packs.some(t=>t.id===c.id))))) plan.packSnapshots=packs;
   if (plan.changes.some(c=>c.before?.spells?.some(p=>p.castContext?.summon?.origin==="created"))) {

@@ -1,7 +1,19 @@
 import {FAITHFUL_SUMMONS} from "./druidOptions.js";
 
+const sign=(level,range,label,icon,note,details={})=>({level,range,label,icon,note,sign:true,optional:true,gm:true,...details});
+
 // PHB 2014. The player chooses a bracket, the GM picks its members.
 export const packSpells={
+  "arcane-eye":sign(4,9,"Occhio arcano","eye","Invisibile. Scurovisione 9 m. Azione per muoverlo di 9 m, senza cambiare piano di esistenza.",{secret:true}),
+  "mage-hand":sign(0,9,"Mano magica","hand","Scompare oltre 9 m o al nuovo lancio. Azione per muoverla fino a 9 m. Portata 5 kg."),
+  "floating-disk":sign(1,9,"Disco fluttuante","disk","Segue oltre 6 m. Termina oltre 30 m o se sovraccarico. Non supera dislivelli di 3 m.",{solid:true}),
+  "dancing-lights":sign(0,36,"Luci danzanti","light","Luce fioca per 3 m. Spostamento di 18 m con azione bonus. Mantieni le luci entro 6 m da almeno un’altra.",{lights:true}),
+  "major-image":sign(3,36,"Immagine maggiore","illusion","Cubo fino a 6 m. Dal 6° livello dura fino a dissoluzione senza concentrazione.",{sizes:4}),
+  "silent-image":sign(1,18,"Immagine silenziosa","illusion","Illusione visiva entro un cubo di 4,5 m. Azione per spostarla entro gittata.",{sizes:3}),
+  "project-image":sign(7,750000,"Immagine proiettata","double","Luogo già visto, fino a 750 km. Il primo danno termina la magia.",{double:true,hp:1}),
+  "mislead":sign(5,1.5,"Doppio illusorio","double","Il doppio appare sul posto. L’invisibilità termina se attacchi o lanci un incantesimo.",{double:true,fixed:true}),
+  "unseen-servant":sign(1,18,"Servitore inosservato","servant","Invisibile. Movimento di 4,5 m con azione bonus. Termina a 0 PF o se il compito lo porta oltre 18 m.",
+    {secret:true,hp:1,solid:true}),
   "find-familiar":{level:1,range:3,bond:"familiar",record:true,type:"beast"},
   "find-steed":{level:2,range:9,bond:"steed",record:true,type:"beast"},
   "xanathar-trova-cavalcatura-superiore":{level:4,range:9,bond:"steed",record:true,type:"beast"},
@@ -30,6 +42,11 @@ export function packOptions(id,slot,choices={}) {
   const rule=packSpells[id];
   if (!rule || !Number.isInteger(slot) || slot<rule.level || slot>9) return [];
   const fixed=(count,names,label)=>({count,names,label:label+" · fino a "+count,type:rule.type});
+  if(rule.sign){
+    if(rule.lights)return [{count:1,label:"Forma luminosa unita",cap:0},
+      ...[2,3,4,1].map(count=>({count,label:count===1?"Una luce":count+" luci",cap:0}))];
+    return Array.from({length:rule.sizes || 1},(_,i)=>({count:1,label:rule.sizes?(i+1)*1.5+" m":rule.label,cap:0}));
+  }
   if(rule.bond==="steed")return [{count:1,label:"Una cavalcatura",names:id==="find-steed"?
     ["Warhorse","Pony","Camel","Elk","Mastiff"]:["Griffon","Pegasus","Peryton","Dire Wolf","Rhinoceros","Saber-Toothed Tiger"]}];
   if(id==="phantom-steed")return [fixed(1,["Riding Horse"],"Destriero fantomatico")];

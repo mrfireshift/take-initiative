@@ -64,12 +64,12 @@ export function bondChanges(items,patches,removed) {
       }
     }
   }
-  function hpChanged(item,hp){
+  function hpChanged(item,hp=meta(item).hp,hpMax=meta(item).hpMax){
     const m=meta(item),p=m.spellPack;
     const caster=items.find(t=>meta(t)?.summonBonds?.[p.bond]?.actorProfileId===m.actorProfileId);
     if(!caster || meta(caster).summonBonds[p.bond].instanceId!==p.instanceId)return;
-    if(hp>0)save(caster,p.bond,remember(item,"present",hp));
-    else save(caster,p.bond,remember(item,"fallen",0),resting(item));
+    const updated={...remember(item,hp>0?"present":"fallen",hp),hpMax};
+    save(caster,p.bond,updated,hp>0?undefined:resting(item));
   }
   function prepare(desc){
     const caster=items.find(t=>t.id===desc.casterId);
@@ -109,6 +109,7 @@ export function bondChanges(items,patches,removed) {
     if(family!=="homunculus" && !["fey","celestial","fiend"].includes(p.nature))fail("Natura dello spirito non valida.");
     m.creatureType=CREATURE_TYPES[p.nature];
     if(saved){
+      if(returning && saved.status==="present")p.instanceId=saved.instanceId;
       m.actorProfileId=card.actorProfileId=saved.actorProfileId;
       if(same || saved.name!==saved.ref.split("|")[0])token.name=saved.name;
       if(same){

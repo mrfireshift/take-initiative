@@ -775,7 +775,8 @@ async function beginSpellPlacement(data) {
       }),
       rule,
       casterName: caster?.name || "",
-      secretSpirit: !!(rule.boardToken?.spirit || rule.boardToken?.pack) && caster?.item?.visible === false,
+      secretSpirit: !!(rule.boardToken?.spirit || rule.boardToken?.pack) &&
+        (caster?.item?.visible === false || data?.context?.privatePack===true),
       context: data?.context && typeof data.context === "object"
         ? data.context
         : null,

@@ -79,7 +79,8 @@ export function technicalItemIdentityMatches(actual, expected) {
   const spirit = expected.metadata?.[CANONICAL_META_KEY]?.spellSpirit;
   const pack = expected.metadata?.[CANONICAL_META_KEY]?.spellPack;
   if (pack?.instanceId && pack.reviewKey && pack.casterId) {
-    return expected.layer==="CHARACTER" && actual.layer==="CHARACTER" && actual.id===expected.id
+    return (expected.layer==="CHARACTER" || (pack.sign && expected.layer==="PROP")) &&
+      actual.layer===expected.layer && actual.id===expected.id
       && historyUndoSame(actual.metadata?.[CANONICAL_META_KEY]?.spellPack, pack);
   }
   if (spirit?.instanceId && spirit.casterId && spirit.spellId && spirit.reviewKey) {

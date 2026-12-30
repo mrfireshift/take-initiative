@@ -382,6 +382,10 @@ async function castPack(spellId="conjure-animals",slotLevel=3,refs=Array.from({l
   if(["Tiny Servant","Homunculus"].includes(refs[0]))positions[0].position={x:150,y:0};
   if(spellId==="animate-dead" && positions[1])positions[1].position={x:75,y:225};
   const members=refs.map((r,i)=>({ref:r+(r==="Tiny Servant"?"|XGE":"|MM"),id:(extra.memberPrefix || "member-")+i}));
+  if(refs[0]==="sign"){
+    members.forEach(m=>m.ref="sign:"+spellId);
+    if(spellId==="mislead")positions[0].position={x:0,y:0};
+  }
   if(spellId==="simulacrum"){
     members[0].ref="copy:"+casterId;
     positions[0].position={x:150,y:0};
@@ -405,6 +409,34 @@ const manage=(saved,action,id,x=675)=>command(id,[],[{type:"pack:manage",spellId
   instanceId:id,expected:saved.instanceId,action,record:{pack:{members:[{ref:saved.ref,id}],option:0,choices:{}},slotLevel:9},
   placement:{positions:[{position:{x,y:75},reviewKey:"a".repeat(32)+".0"}],initiative:"",control:"gm"}}]);
 const undoLast=async()=>assert.equal((await undoEntry((await history.getHistoryEntries()).at(-1))).outcome,HISTORY_UNDO_OUTCOME.COMMITTED);
+
+for(const [id,level,conc,count=1] of [
+  ["arcane-eye",4,true],["mage-hand",0,false],["floating-disk",1,false],["dancing-lights",0,true,4],
+  ["major-image",3,true],["major-image",6,false],["mislead",5,true],["project-image",7,true],
+  ["silent-image",1,true],["unseen-servant",1,false]
+])test("E5.6 · "+id+" · slot "+level+" · visibilità, durata e Annulla",async()=>{
+  resetScene();
+  const visibility=["arcane-eye","unseen-servant"].includes(id)?"gm":"all";
+  await castPack(id,level,Array(count).fill("sign"),count-1,{visibility},{requestedConcentration:conc});
+  assert.equal(sceneState.items.length,1+count);
+  assert.ok(actor(source())[SPELLS_KEY].some(p=>p.spellId===id));
+  const hp=["project-image","unseen-servant"].includes(id);
+  for(const t of sceneState.items.slice(1)){
+    assert.equal(t.layer,hp?"CHARACTER":"PROP");
+    assert.equal(t.visible,visibility==="all");
+    assert.equal(actor(t).inInitiative,false);
+    assert.equal(actor(t).spellPack.sign,true);
+    assert.equal(actor(t).hp,hp?1:undefined);
+  }
+  if(hp){
+    await damagePack(0,id);
+    assert.equal(sceneState.items.length,1);
+    assert.equal(actor(source())[SPELLS_KEY].length,0);
+    await undoLast();
+  }
+  await undoLast();
+  assert.equal(sceneState.items.length,1);
+});
 
 test("E5.5 · trasformazione in posto, ritorno individuale, movimento, 0 PF, concentrazione e Annulla",async()=>{
   resetScene();
@@ -488,10 +520,12 @@ test("E5.3 · omuncolo, costo, unicità, dono dei DV e morte del creatore",async
   await command("dono",homunculusGift(source(),summon(),2,9));
   assert.equal(actor(source()).hpMax,41);
   assert.equal(actor(summon()).hpMax,20);
+  assert.equal(actor(source()).summonBonds.homunculus.hpMax,20);
   assert.equal(actor(summon()).hp,20);
   await command("riposo",endGift(sceneState.items,source().id));
   assert.equal(actor(source()).hpMax,50);
   assert.equal(actor(summon()).hpMax,11);
+  assert.equal(actor(source()).summonBonds.homunculus.hpMax,11);
   await command("incosciente",[{type:"hp:set",updates:[{itemId:source().id,hp:0,hpMax:50,hpIntent:{mode:"damage",amount:41}}]}]);
   assert.equal(sceneState.items.length,2);
   await command("creatore-morto",[{type:"condition:add",targetIds:[source().id],conditionName:"Morto",options:{}}]);

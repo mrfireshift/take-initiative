@@ -3390,7 +3390,7 @@ export async function executeSpellApplication({
   const outcomes = { ...(attempt && intent.attackOutcome ? Object.fromEntries((targetIds || []).map(id => [id, intent.attackOutcome])) : {}), ...intent.saveOutcomes };
   const smite = ["smite","wrath","thunder","brand"].includes(directionFor(spell?.id)?.encounter);
   const strike = (smite || spell.id==="phb2014-punizione-accecante") && applicationPlan.phasePlan?.phase === "resolve";
-  if (!strike && !mutation.duplicate && !resolvingSnare && (applicationPlan.phasePlan?.phase !== "prepare" || ensnaring || smite || element || catalogue) && !boardTokenRule
+  if (!(spell.id==="mislead" && packPlacement) && !strike && !mutation.duplicate && !resolvingSnare && (applicationPlan.phasePlan?.phase !== "prepare" || ensnaring || smite || element || catalogue) && !boardTokenRule
     && (attempt || ((visualTargetIds.length || !(targetIds || []).length || smite) && intent.attackOutcome !== "miss"))) {
     healingStart = emitMatchedSpellVisual({
       spellId: spell?.id,

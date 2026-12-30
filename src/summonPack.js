@@ -5,6 +5,7 @@ import {awakeningAt} from "./catalogueNecrotic.js";
 import {bondChanges} from "./summonBonds.js";
 import {copiesBook,checkNear,allyLink} from "./summonCopies.js";
 import {insectSources,insectForm,originalForm} from "./summonInsects.js";
+import {signBook,checkSigns} from "./summonSigns.js";
 import {FAITHFUL_SUMMONS} from "./druidOptions.js";
 import {faithfulTrigger} from "./druidFaithful.js";
 import {grantSummonBenefits,summonBenefits} from "./summonBenefits.js";
@@ -48,6 +49,7 @@ async function spawn(desc,pill,items,book,bond) {
   const [dpi,scale,bounds,models]=await Promise.all([OBR.scene.grid.getDpi(),OBR.scene.grid.getScale(),
     OBR.scene.items.getItemBounds([casterId]),book.prepare(members)]);
   const floorId=placementFloor(casterId,floor);
+  if(rule.sign)checkSigns(rule,caster,positions,choices,dpi,scale);
   const group=positions[0].reviewKey.split(".")[0];
   const tokens=[];
   for(const [i,{actor,cells,row}] of models.entries()) {
@@ -69,13 +71,21 @@ async function spawn(desc,pill,items,book,bond) {
     if(spellId==="phantom-steed"){
       actor.initiativeCard.speed=30;
       actor.initiativeCard.notes="Destriero fantomatico · svanisce in 1 minuto alla fine o al primo danno.";
-    }else if(!rule.bond && !rule.follows)grantSummonBenefits(actor,members[i].id,row,caster,features);
-    const data={...actor,spellPack:pack,creatureType:CREATURE_TYPES[row.type],attitude:rule.hostile || meta(caster)?.attitude==="enemy"?"enemy":"ally",
+    }else if(!rule.sign && !rule.bond && !rule.follows)grantSummonBenefits(actor,members[i].id,row,caster,features);
+    const data={...actor,spellPack:pack,...(CREATURE_TYPES[row.type]?{creatureType:CREATURE_TYPES[row.type]}:{}),attitude:rule.hostile || meta(caster)?.attitude==="enemy"?"enemy":"ally",
       elevation:readElevation(caster),inInitiative:true,initTouched:initiative!=="",initiative:initiative || 0,
       ...(control==="gm"?{}:{assignedPlayer:owner})};
     if(spellId==="planar-ally")Object.assign(data,{attitude:"neutral",inInitiative:false});
-    const token=spiritImage(art,cells,position,label).id(members[i].id).layer("CHARACTER").locked(false).disableHit(false)
-      .visible(caster.visible!==false).metadata({[key]:data}).build();
+    if(rule.sign){
+      pack.sign=true;
+      delete data.initiative;
+      delete data.initTouched;
+      data.inInitiative=false;
+      data.attitude="neutral";
+      if(!rule.hp)delete data.attitude;
+    }
+    const token=spiritImage(art,cells,position,label).id(members[i].id).layer(rule.sign && !rule.hp?"PROP":"CHARACTER").locked(false).disableHit(false)
+      .visible(caster.visible!==false && (!rule.sign || choices.visibility==="all")).metadata({[key]:data}).build();
     if (control!=="gm") token.createdUserId=owner.id;
     if(insects){
       const original=insects[i];
@@ -95,7 +105,7 @@ async function spawn(desc,pill,items,book,bond) {
         "Questi resti o questo oggetto sono già in uso.");
       marker(token).bodyId=source.id;
     }
-    check(!endsInside([...items.filter(t=>t!==source),...tokens.map(t=>projectOnFloor(t,casterId))],projectOnFloor(token,casterId),dpi,readAbsoluteElevation),
+    check((rule.sign && !rule.solid) || !endsInside([...items.filter(t=>t!==source),...tokens.map(t=>projectOnFloor(t,casterId))],projectOnFloor(token,casterId),dpi,readAbsoluteElevation),
       "Spazio occupato per la pedina "+(i+1)+". Riposizionala.");
     tokens.push(token);
   }
@@ -136,7 +146,8 @@ export async function preparePacks(plan,descriptors,commandId,load=loadSummonBoo
     const item=items.find(t=>t.id===change.id);
     if(marker(item)?.bond==="homunculus" && (change.after?.conditions?.some(c=>c.condition==="Morto" && c.active!==false) ||
       change.afterMetadata?.hp?.value===0))bonds.lost(item);
-    else if(marker(item)?.bond && change.metadataFields?.hp)bonds.hpChanged(item,change.afterMetadata.hp.value);
+    else if(marker(item)?.bond && (change.metadataFields?.hp || change.metadataFields?.hpMax))
+      bonds.hpChanged(item,change.afterMetadata.hp?.value,change.afterMetadata.hpMax?.value);
     if (marker(item) && marker(item).spellId!=="phantom-steed" && !packSpells[marker(item).spellId]?.renew && !marker(item).rise &&
         change.metadataFields?.hp && change.afterMetadata.hp?.value===0) removed.set(item.id,item);
     for(const parent of change.before?.conditions || []){
@@ -197,7 +208,8 @@ export async function preparePacks(plan,descriptors,commandId,load=loadSummonBoo
     const pill=feature || rule.renew || rule.record?{castContext:desc.record}:plan.changes.find(c=>c.id===desc.casterId)?.after?.spells?.find(p=>p.casterId===desc.casterId &&
       p.instanceId===desc.instanceId && p.spellId===desc.spellId && p.active!==false);
     check(pill?.castContext?.pack,"Legame di evocazione non valido.");
-    const book=desc.spellId==="simulacrum"?copiesBook(items):desc.spellId==="xanathar-servitore-minuscolo"?servantBook():await load();
+    const book=rule.sign?signBook(desc.spellId,items.find(t=>t.id===desc.casterId),pill.castContext.pack.option):
+      desc.spellId==="simulacrum"?copiesBook(items):desc.spellId==="xanathar-servitore-minuscolo"?servantBook():await load();
     const group=await spawn(desc,pill,items.filter(t=>!removed.has(t.id)),book,bond);
     if(bond)await bonds.bind(group.tokens[0],bond);
     for(const token of group.tokens || group.forms.map(f=>f.after))marker(token).commandId=commandId;

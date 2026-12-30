@@ -280,6 +280,7 @@ export function activeMatchedVisualLifecycles(items = [], {
         continue;
       }
       const ctx = spell.castContext;
+      if(spellId==="mislead" && ctx?.pack)continue;
       if (spellId === "entangle" && ctx?.staticZoneOwner) continue;
       if (spellId === "produce-flame" && item.metadata[ID + "/flameThrown"] === lifecycleId) continue;
       const score = directionFor(spellId);
