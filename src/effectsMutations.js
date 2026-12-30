@@ -2615,6 +2615,7 @@ export async function prepareEffectsMutation(operations = [], {
   }
   // The snapshot used to plan a simultaneous hit must still match at removal.
   if (packs.length && (plan.expiredPack || plan.changes.some(c=>c.before?.spells?.some(p=>p.castContext?.pack) ||
+      (c.fields?.conditions && packs.some(t=>t.metadata[META_KEY].spellPack.casterId===c.id)) ||
       (c.metadataFields?.hp && c.afterMetadata.hp?.value===0 && packs.some(t=>t.id===c.id))))) plan.packSnapshots=packs;
   if (plan.changes.some(c=>c.before?.spells?.some(p=>p.castContext?.summon?.origin==="created"))) {
     plan.spiritSnapshots=sceneItems.filter(i=>i.metadata?.[META_KEY]?.spellSpirit);
@@ -3860,7 +3861,7 @@ async function prepareEffectsSideEffects(plan, command) {
   const prepared = [];
   if (plan.packSnapshots || descriptors.some(d=>d?.type==="pack:cast" || d?.type==="pack:rise")) {
     const {preparePacks}=await import("./summonPack.js");
-    const effects=await preparePacks(plan,descriptors);
+    const effects=await preparePacks(plan,descriptors,command.commandId);
     for (const effect of effects) if (effect.type==="pack:remove") {
       for (const token of effect.tokens) {
         if (!sameValue(plan.packSnapshots?.find(i=>i.id===token.id),token)) throw Error("Gruppo cambiato.");
@@ -5765,7 +5766,20 @@ function createBackgroundEffectsMutationCoordinator() {
   beforeCommand: (command, isCurrent) => probeEffectsPhase(
     "before-command",
     command,
-    () => effectsRecovery?.beforeCommand(command, isCurrent),
+    async () => {
+      const recovered=await effectsRecovery?.beforeCommand(command,isCurrent);
+      if(recovered || !isCurrent())return recovered;
+      const cast=command.sideEffects?.find(d=>d?.type==="pack:cast");
+      if(!cast || !command.commandId)return;
+      // The local coordinator can receive a second submission after the
+      // recovery journal has already been released. Never replace survivors.
+      const existing=await OBR.scene.items.getItems(t=>{
+        const p=t.metadata?.[META_KEY]?.spellPack;
+        return p?.commandId===command.commandId && p.casterId===cast.casterId && p.spellId===cast.spellId;
+      });
+      if(existing.length && isCurrent())return {status:EFFECTS_MUTATION_STATUS.APPLIED,duplicate:true,
+        changes:[],changedIds:[]};
+    },
   ),
   prepare: (operations, context) => probeEffectsPhase("prepare", context?.command, async () => {
     const preconditionFailure=await checkEffectsSceneMetadataPreconditions(context.command,context.isCurrent);

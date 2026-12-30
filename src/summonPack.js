@@ -2,6 +2,9 @@ import OBR from "@owlbear-rodeo/sdk";
 import {ID} from "./constants.js";
 import {loadSummonBook} from "./summonBestiary.js";
 import {awakeningAt} from "./catalogueNecrotic.js";
+import {FAITHFUL_SUMMONS} from "./druidOptions.js";
+import {faithfulTrigger} from "./druidFaithful.js";
+import {grantSummonBenefits,summonBenefits} from "./summonBenefits.js";
 import {danceBonus,day,servantBook} from "./summonUndead.js";
 import {CREATURE_TYPES} from "./transformationFormsCore.js";
 import {placementFloor} from "./classPlacementFloor.js";
@@ -26,7 +29,8 @@ async function spawn(desc,pill,items,book) {
   const rule=packSpells[spellId];
   const {members,option,choices}=pill.castContext.pack;
   const slot=Number(pill.castContext.slotLevel);
-  const bracket=packOptions(spellId,slot,choices)[option];
+  const features=summonBenefits(caster);
+  const bracket=packOptions(spellId,slot,{...choices,thrall:features.level>0})[option];
   const {positions,control,initiative,floor}=placement;
   check(caster && bracket && members?.length>0 && (rule.partial?members.length<=bracket.count:members.length===bracket.count) &&
     new Set(members.map(m=>m.id)).size===members.length && positions?.length===members.length &&
@@ -52,6 +56,7 @@ async function spawn(desc,pill,items,book) {
     if(rule.escape==="devil" && choices.talisman)pack.talisman=true;
     if(rule.renew)Object.assign(pack,{remaining:day,limit:day});
     if(spellId==="xanathar-danza-macabra")danceBonus(actor,choices.mod);
+    grantSummonBenefits(actor,members[i].id,row,caster,features);
     const data={...actor,spellPack:pack,creatureType:CREATURE_TYPES[row.type],attitude:rule.hostile || meta(caster)?.attitude==="enemy"?"enemy":"ally",
       elevation:readElevation(caster),inInitiative:true,initTouched:initiative!=="",initiative:initiative || 0,
       ...(control==="gm"?{}:{assignedPlayer:owner})};
@@ -86,6 +91,8 @@ async function raiseZombie(desc,plan,items,book){
     "Risveglio non più disponibile.");
   const victim=items.find(t=>t.id===cue.targetId),ref="Zombie|MM",id=crypto.randomUUID();
   const [{actor,cells,row}]=await book.prepare([{ref,id}]);
+  const caster=items.find(t=>t.id===cue.casterId);
+  if(cue.needsHumanoid)grantSummonBenefits(actor,id,row,caster,summonBenefits(caster));
   const art=await book.picture(ref) || packFallback("undead");
   const spellPack={spellId:cue.spellId,casterId:cue.casterId,instanceId:cue.instanceId,bodyId:cue.targetId,
     rise:cue.eventId,ref,reviewKey:id.replaceAll("-","")+".0",ordinal:0};
@@ -96,7 +103,10 @@ async function raiseZombie(desc,plan,items,book){
   return {type:"pack:add",referenceId:victim.id,floorId:placementFloor(victim.id),tokens:[token]};
 }
 
-export async function preparePacks(plan,descriptors,load=loadSummonBook) {
+const faithful=(p,id,casterId)=>p.effectId===FAITHFUL_SUMMONS && p.parentEffectId===id &&
+  p.sourceId===casterId && p.targetId===casterId && p.active!==false;
+
+export async function preparePacks(plan,descriptors,commandId,load=loadSummonBook) {
   const items=await OBR.scene.items.getItems();
   const removed=new Map();
   for(const token of items)if(plan.expiredPack?.includes(token.id))removed.set(token.id,token);
@@ -104,6 +114,14 @@ export async function preparePacks(plan,descriptors,load=loadSummonBook) {
     const item=items.find(t=>t.id===change.id);
     if (marker(item) && !packSpells[marker(item).spellId]?.renew && !marker(item).rise &&
         change.metadataFields?.hp && change.afterMetadata.hp?.value===0) removed.set(item.id,item);
+    for(const parent of change.before?.conditions || []){
+      const id=parent.parentEffectId;
+      if(!id || !faithful(parent,id,change.id) || change.after.conditions.some(c=>faithful(c,id,change.id)))continue;
+      for(const token of items){
+        const p=marker(token);
+        if(p?.spellId===FAITHFUL_SUMMONS && p.instanceId===id && p.casterId===change.id)removed.set(token.id,token);
+      }
+    }
     for(const pill of change.before?.spells || []) {
       if (!pill.castContext?.pack || pill.casterId!==change.id) continue;
       const after=change.after?.spells?.find(p=>p.instanceId===pill.instanceId && p.active!==false);
@@ -119,11 +137,20 @@ export async function preparePacks(plan,descriptors,load=loadSummonBook) {
       result.push(await raiseZombie(desc,plan,items,await load()));
       continue;
     }
-    const pill=packSpells[desc.spellId]?.renew?{castContext:desc.record}:plan.changes.find(c=>c.id===desc.casterId)?.after?.spells?.find(p=>p.casterId===desc.casterId &&
+    const feature=desc.spellId===FAITHFUL_SUMMONS;
+    if(feature){
+      const source=plan.changes.find(c=>c.id===desc.casterId);
+      const matches=c=>faithful(c,desc.instanceId,desc.casterId);
+      check(faithfulTrigger(items.find(t=>t.id===desc.casterId)) && source?.after?.conditions?.some(matches) &&
+        !source.before?.conditions?.some(matches),"Evocazioni Fedeli non disponibile.");
+    }
+    const pill=feature || packSpells[desc.spellId]?.renew?{castContext:desc.record}:plan.changes.find(c=>c.id===desc.casterId)?.after?.spells?.find(p=>p.casterId===desc.casterId &&
       p.instanceId===desc.instanceId && p.spellId===desc.spellId && p.active!==false);
     check(pill?.castContext?.pack,"Legame di evocazione non valido.");
     const book=desc.spellId==="xanathar-servitore-minuscolo"?servantBook():await load();
-    result.push(await spawn(desc,pill,items.filter(t=>!removed.has(t.id)),book));
+    const group=await spawn(desc,pill,items.filter(t=>!removed.has(t.id)),book);
+    for(const token of group.tokens)marker(token).commandId=commandId;
+    result.push(group);
   }
   return result;
 }

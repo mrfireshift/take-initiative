@@ -4109,7 +4109,7 @@ export async function markWizardThralls(sourceId) {
   await refreshConditionLabels(ids);
 }
 
-// Conjure Animals and similar spells have no automatic link to the tokens the GM placed.
+// Manual fallback for creatures the GM placed outside the summon picker.
 // Only that explicit selection becomes a summon, with one removable maximum-HP effect.
 export async function markShepherdSummons(sourceId) {
   const epoch=currentSceneEpoch();
@@ -5931,6 +5931,9 @@ export async function activateClassFeature({
   activationOperations.push(...reaction.operations);
   const endsCamouflage=["azione","azione_bonus","reazione"].includes(feature.activation?.primary)
     && camouflagePill(sourceItem);
+  const faithful=feature.id===FAITHFUL_SUMMONS
+    ? await (await import("./summonFaithful.js")).chooseFaithful(OBR,sourceId,instanceId,()=>isCurrentSceneEpoch(originEpoch))
+    : null;
   const classFeatureMutation = await runEffectsMutation(
     activationOperations,
     {
@@ -5946,14 +5949,14 @@ export async function activateClassFeature({
       sceneEpoch: originEpoch,
       sideEffects: cavalry && cavalry.operations.some(op=>op.type==="spell:remove-requested")
         ? [{type:"static-zone:remove-ended",selectors:[{all:true}]}]
-        : summonedSpirit ? [summonedSpirit] : classFeatureBreaksConcentration(feature)
+        : faithful ? [faithful.descriptor] : summonedSpirit ? [summonedSpirit] : classFeatureBreaksConcentration(feature)
         ? [{
           type: "static-zone:remove-ended",
           selectors: [{ casterId: sourceItem.id }],
         }]
         : (maneuver.moves || []).map(move=>({...move,operationId:instanceId+"-"+move.targetId})),
     },
-  );
+  ).finally(()=>faithful?.release());
   requireAppliedEffectsMutation(classFeatureMutation);
   if (feature.id === wizard.text && !classFeatureMutation.duplicate) {
     const mind = activeFeatureStays(sourceItem).find(s => s.featureId === wizard.mind);

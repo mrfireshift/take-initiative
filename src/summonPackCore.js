@@ -1,5 +1,8 @@
+import {FAITHFUL_SUMMONS} from "./druidOptions.js";
+
 // PHB 2014. The player chooses a bracket, the GM picks its members.
 export const packSpells={
+  [FAITHFUL_SUMMONS]:{level:9,range:6,type:"beast",group:true,fey:true,gm:true},
   "animate-dead":{level:3,range:3,type:"undead",partial:true,renew:true,gm:true},
   "create-undead":{level:6,range:3,type:"undead",partial:true,renew:true,gm:true},
   "xanathar-danza-macabra":{level:5,range:18,type:"undead",partial:true},
@@ -19,7 +22,8 @@ export function packOptions(id,slot,choices={}) {
   const rule=packSpells[id];
   if (!rule || !Number.isInteger(slot) || slot<rule.level || slot>9) return [];
   const fixed=(count,names,label)=>({count,names,label:label+" · fino a "+count,type:rule.type});
-  if(id==="animate-dead")return [fixed((choices.renew?4:1)+2*(slot-3),["Skeleton","Zombie"],"Scheletri e zombi")];
+  if(id===FAITHFUL_SUMMONS)return [{count:4,type:"beast",cap:2}];
+  if(id==="animate-dead")return [fixed((choices.renew?4:choices.thrall?2:1)+2*(slot-3),["Skeleton","Zombie"],"Scheletri e zombi")];
   if(id==="create-undead")return [
     fixed(slot-3,["Ghoul"],"Ghoul"),
     ...(slot>=8?[fixed(slot-6,["Ghast"],"Ghast"),fixed(slot-6,["Wight"],"Wight")]:[]),

@@ -1,6 +1,7 @@
 import {ID} from "./constants.js";
 import {packCast,packOptions,packSpells,fitsPack,packFallback} from "./summonPackCore.js";
 import {placementFloor} from "./classPlacementFloor.js";
+import {thrallLevel} from "./wizardThralls.js";
 import {playerAssignmentOfItem} from "./playerAssignmentCore.js";
 import {createNode,createButton,createField,createSelect} from "./spellUnifiedPanelDom.js";
 import {SPELL_AREA_PLACEMENT_CHANNEL} from "./spellAreaPlacementCore.js";
@@ -171,6 +172,7 @@ export function createPackPanel({obr,documentRef:doc,root,refresh,captureSceneOp
     }
     if(rule.escape==="hour")hint("Se perdi la concentrazione la creatura diventa ostile fino alla scadenza.");
     if(rule.type==="fiend")hint(rule.escape==="devil"?"Controllo del GM. Registra eventuali ordini falliti.":"Il GM gestisce il cerchio di sangue facoltativo e i bersagli.");
+    if(spellId==="animate-dead")d.choices.thrall=thrallLevel(caster?.metadata?.[ID+"/meta"]?.initiativeCard)>0;
     const options=packOptions(spellId,slot,d.choices);
     if(!options.length){if(!rule.hostile)hint("Controlla lo slot.");return;}
     choose("option","Quantità e GS",options.map((o,i)=>({value:String(i),label:o.label ||
@@ -221,7 +223,7 @@ export function createPackPanel({obr,documentRef:doc,root,refresh,captureSceneOp
       if(d.choices.element)rows.sort((a,b)=>Number(b.name===d.choices.element+" Elemental")-Number(a.name===d.choices.element+" Elemental"));
       const search=createNode(doc,"input",{id:"pack-search",attributes:{type:"search",placeholder:"Cerca nel MM 2014"}});
       const filter=()=>rows.filter(r=>r.name.toLowerCase().includes(search.value?.trim().toLowerCase() || ""));
-      const selection=choose("ref","Creatura",rows.map(r=>({value:r.ref,label:(stars.has(r.ref)?"★ ":"")+r.name+" · GS "+r.rating})),
+      const selection=choose("ref","Creatura",rows.map(r=>({value:r.ref,label:(stars.has(r.ref)?"★ ":"")+r.name+(r.rating?" · GS "+r.rating:"")})),
         d.ref || "",v=>d.ref=v);
       if(!rows.some(r=>r.ref===d.ref))d.ref=rows[0]?.ref || "";
       selection.value=d.ref;

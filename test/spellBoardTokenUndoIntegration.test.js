@@ -376,12 +376,69 @@ async function castPack(spellId="conjure-animals",slotLevel=3,refs=Array.from({l
   const ctx=await effects.getEffectsMutationSceneContext({commandId:"pack-"+spellId});
   const positions=refs.map((_,i)=>({position:{x:225+i*150,y:75},reviewKey:"a".repeat(32)+"."+i}));
   if(refs[0]==="Tiny Servant")positions[0].position={x:150,y:0};
+  if(spellId==="animate-dead" && positions[1])positions[1].position={x:75,y:225};
   const members=refs.map((r,i)=>({ref:r+(r==="Tiny Servant"?"|XGE":"|MM"),id:"member-"+i}));
   return executeSpellApplication({spell:getSpellDefinition(spellId),casterId,targetIds:[casterId],turns:600,requestedConcentration:true,
     appliedAt:{round:2,actorId:casterId,phase:"turn",turnKey:"2:mage"},sceneEpoch:currentSceneEpoch(),
     commandId:ctx.commandId,sceneIdentity:ctx.sceneIdentity,
     castContext:{slotLevel,phase:"cast",pack:{members,option,choices},packPlacement:{control:"gm",initiative:12,positions}},...extra});
 }
+test("E4.5 · benefici sulla singola scheda, limite del negromante e nessun bonus se disattivato",async()=>{
+  const {shepherdSummon}=await import("../src/druidOptions.js");
+  const {thrallDamage}=await import("../src/wizardThralls.js");
+  const setup=(classId,subclassId,level,off=false)=>{
+    resetScene();
+    sceneState.items[0].metadata[META_KEY].initiativeCard={characterBuild:[{classId,subclassId,level}],
+      ...(off?{classFeaturesConfigured:true,enabledClassFeatureIds:[]}:{})};
+  };
+  const member=()=>sceneState.items[1].metadata[META_KEY];
+  setup("druido","druido-circolo-del-pastore",6);
+  await castPack("conjure-animals",3,["Wolf"],0);
+  assert.equal(member().hp,15);
+  assert.equal(member().hpMax,15);
+  assert.equal(shepherdSummon(member()).sourceId,sceneState.items[0].id);
+  setup("mago","mago-scuola-di-evocazione",14);
+  await castPack("conjure-animals",3,["Wolf"],0);
+  assert.equal(member().tempHp,30);
+  setup("mago","mago-scuola-di-evocazione",14,true);
+  await castPack("conjure-animals",3,["Wolf"],0);
+  assert.ok(!member().tempHp);
+  setup("mago","mago-scuola-di-negromanzia",7);
+  await castPack("animate-dead",3,["Skeleton","Zombie"],0,{}, {recordOnly:true});
+  assert.equal(sceneState.items.length,3);
+  assert.equal(member().hpMax,18);
+  assert.equal(thrallDamage(sceneState.items[2],{kind:"attack"}),3);
+  setup("mago","mago-scuola-di-negromanzia",7,true);
+  await assert.rejects(castPack("animate-dead",3,["Skeleton","Zombie"],0,{thrall:true},{recordOnly:true}));
+  assert.equal(sceneState.items.length,1);
+});
+
+test("E4.5 · Evocazioni Fedeli, quattro bestie collegate alla capacità e congedo senza concentrazione",async()=>{
+  const {FAITHFUL_SUMMONS:spellId}=await import("../src/druidOptions.js");
+  resetScene();
+  const source=sceneState.items[0],sourceId=source.id;
+  Object.assign(source.metadata[META_KEY],{hp:0,attitude:"pc",inInitiative:true,
+    initiativeCard:{characterBuild:[{classId:"druido",level:14,subclassId:"druido-circolo-del-pastore"}]}});
+  sceneState.metadata[META_KEY.replace("/meta","/state")]={order:[sourceId],round:1,current:0};
+  let released=false;
+  const prompt=mock.module("../src/summonFaithful.js",{exports:{chooseFaithful:async(obr,casterId,instanceId)=>{
+    const members=Array.from({length:4},(_,i)=>({id:"faithful-"+i,ref:"Wolf|MM"}));
+    const positions=members.map((m,i)=>({position:{x:225+150*(i%2),y:75+150*Math.floor(i/2)},reviewKey:"a".repeat(32)+"."+i}));
+    return {release(){released=true;},descriptor:{type:"pack:cast",spellId,casterId,instanceId,
+      record:{slotLevel:9,pack:{members,option:0,choices:{}}},placement:{positions,control:"gm",initiative:""}}};
+  }}});
+  try{
+    const {activateClassFeature,deactivateClassFeature}=await import("../src/classFeatureRuntime.js");
+    const {instance}=await activateClassFeature({sourceId,featureId:spellId});
+    assert.ok(released);
+    assert.equal(sceneState.items.length,5);
+    assert.equal(sceneState.items[1].metadata[META_KEY].hp,15);
+    assert.deepEqual(sceneState.items[0].metadata[META_KEY][CONCENTRATION_KEY],{});
+    await deactivateClassFeature(sourceId,instance.instanceId);
+    assert.equal(sceneState.items.length,1);
+  }finally{prompt.restore();}
+});
+
 test("E4.4 · controllo per 24 ore, rinnovo senza duplicare e scadenza senza scomparire",async()=>{
   for(const [id,level,name,slot] of [["animate-dead",3,"Skeleton",0],["create-undead",9,"Mummy",3]]){
     resetScene();
@@ -456,6 +513,35 @@ test("E4.4 · risveglio differito unico, vincolato al vero turno e annullabile",
     assert.equal((await undoEntry((await history.getHistoryEntries()).at(-1))).outcome,HISTORY_UNDO_OUTCOME.COMMITTED);
     assert.equal(sceneState.items.length,2);
   }
+});
+
+test("E4.5 · dissoluzione diretta e scadenza naturale non lasciano una creatura ostile",async()=>{
+  for(const dispel of [true,false]){
+    resetScene();
+    await castPack("conjure-elemental",5,["Mud Mephit"],0);
+    const caster=sceneState.items[0],pill=caster.metadata[META_KEY][SPELLS_KEY][0];
+    const ctx=await effects.getEffectsMutationSceneContext({commandId:"dispel-"+dispel});
+    const op=dispel?{type:"spell:remove-requested",targetIds:[caster.id],instanceId:pill.instanceId}:
+      {type:"effects:tick-round",delta:-600,targetIds:sceneState.items.map(t=>t.id)};
+    effects.requireAppliedEffectsMutation(await effects.runEffectsMutation([op],{kind:"spell",targetIds:[caster.id],
+      label:"Fine",commandId:ctx.commandId,sceneIdentity:ctx.sceneIdentity}));
+    assert.equal(sceneState.items.length,1);
+  }
+});
+
+test("E4.5 · la stessa richiesta non duplica il gruppo e una posa bloccata non crea gruppi parziali",async()=>{
+  resetScene();
+  sceneState.items.push({...casterItem(),id:"block",position:{x:1275,y:75}});
+  await assert.rejects(castPack(),/occupato/);
+  assert.equal(sceneState.items.length,2);
+  assert.equal(sceneState.addCalls.length,0);
+  assert.equal(sceneState.items[0].metadata[META_KEY][SPELLS_KEY].length,0);
+  resetScene();
+  await castPack("conjure-animals",3,undefined,3,{},{commandId:"repeated-group"});
+  await castPack("conjure-animals",3,undefined,3,{},{commandId:"repeated-group"});
+  assert.equal(sceneState.addCalls.length,1);
+  assert.equal(sceneState.items.length,9);
+  assert.equal((await history.getHistoryEntries()).length,1);
 });
 
 test("E4.3 · ostilità, sopravvivenza dopo interruzione e scadenza",async()=>{

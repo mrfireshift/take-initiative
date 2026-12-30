@@ -18,6 +18,7 @@ export function packClock(items,plan,roundTick,operations) {
     const p=mark(item);
     if(!p)continue;
     if(p.remaining>0 && roundTick){
+      if(!roundTick.targetIds?.includes(item.id))continue;
       const delta=roundAnchoredDelta(roundTick,p.startedRound);
       if(!delta)continue;
       const remaining=Math.min(p.limit,p.remaining+delta);
@@ -35,6 +36,10 @@ export function packClock(items,plan,roundTick,operations) {
       s.castContext?.pack?.members?.some(m=>m.id===item.id && m.ref===p.ref);
     const before=change?.before?.spells?.find(matches);
     if(!before || change.after.spells.some(matches))continue;
+    // Dispel Magic removes the spell itself. Only a loss of concentration
+    // leaves a living, uncontrolled creature behind.
+    if(operations.some(op=>op.type==="spell:remove-requested" && op.targetIds?.includes(p.casterId) &&
+      (op.instanceId===p.instanceId || (!op.instanceId && op.name && op.name===before.name))))continue;
     const tick=operations.find(o=>o.type==="effects:tick-boundaries");
     const remaining=Number(before.turns)+(roundTick?roundAnchoredDelta(roundTick,before.appliedAt?.round):0);
     if(!(remaining>0) || (tick && remaining<=1) || (kind!=="hour" && !p.uncontrolled))continue;
