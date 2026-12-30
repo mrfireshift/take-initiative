@@ -46,7 +46,29 @@ export async function renderBond({d,doc,obr,grid,choose,hint,resetGroup,refresh,
   if(saved){
     const status=live?"in scena":saved.status==="away"?"congedato":saved.status==="fallen"?"a 0 PF":"fuori scena";
     hint(saved.name+" · "+status+" · "+saved.hp+"/"+saved.hpMax+" PF");
-    if(!d.positions.length){
+    if(family==="homunculus" && live){
+      d.blocked="L’omuncolo è vivo. Un secondo lancio fallirebbe.";
+      hint(d.blocked);
+      action("gift","Dopo il riposo lungo · trasferisci PF",async()=>{
+        const {askGame}=await import("./gameQuestion.js");
+        const {homunculusGift}=await import("./summonHomunculus.js");
+        const {runEffectsMutation,requireAppliedEffectsMutation}=await import("./effectsMutations.js");
+        const ask=(label,max)=>askGame(obr,{actorId:casterId,targetIds:[live.id],current:fresh,
+          title:"Omuncolo · stesso piano di esistenza",subject:"Tira i dadi al tavolo. Registra la spesa dei DV.",
+          action:"Conferma",field:{label,integer:true,min:1,max}});
+        const count=await ask("Dadi Vita spesi · fino alla metà",100);
+        if(!count)return;
+        const total=await ask("Totale con il modificatore di Costituzione per ciascun dado",1000);
+        if(!total || !fresh())return;
+        const current=await obr.scene.items.getItems([casterId,live.id]);
+        const ops=homunculusGift(current.find(t=>t.id===casterId),current.find(t=>t.id===live.id),Number(count),Number(total));
+        requireAppliedEffectsMutation(await runEffectsMutation(ops,{kind:"spell",targetIds:[casterId,live.id],label:"Legame dell’omuncolo"}));
+        d.message="PF trasferiti fino al prossimo riposo lungo.";
+      });
+      if(d.message)hint(d.message);
+      return false;
+    }
+    if(!d.positions.length && family!=="homunculus"){
       if(live)action("dismiss","Congeda temporaneamente",()=>manage("dismiss","Congedo temporaneo"));
       action("release",d.confirmRelease?"Conferma scioglimento":"Sciogli legame",()=>{
         if(!d.confirmRelease){d.confirmRelease=true;return;}
@@ -63,7 +85,7 @@ export async function renderBond({d,doc,obr,grid,choose,hint,resetGroup,refresh,
     }
     if(!live && (saved.status==="present" || (saved.status==="away" && family==="familiar"))){
       d.choices.recall??=true;
-      choose("return-mode","Azione",[{value:"return",label:"Richiama senza slot"},{value:"cast",label:"Nuovo lancio"}],
+      choose("return-mode","Azione",[{value:"return",label:"Richiama senza slot"},...(family==="homunculus"?[]:[{value:"cast",label:"Nuovo lancio"}])],
         d.choices.recall?"return":"cast",v=>{resetGroup();d.choices.recall=v==="return";});
       if(d.choices.recall){
         if(!d.members.length)d.members=[{ref:saved.ref,id:uuid()}];
@@ -71,6 +93,13 @@ export async function renderBond({d,doc,obr,grid,choose,hint,resetGroup,refresh,
         hint("Conferma la posa e usa Richiama senza slot.");
       }
     }
+  }else if(family==="homunculus"){
+    const field=doc.createElement("input");
+    field.id="pack-blood";field.type="number";field.min="2";field.max="8";field.value=d.choices.roll??"";
+    field.addEventListener("input",()=>{if(fresh())d.choices.roll=Number(field.value);});
+    const label=doc.createElement("label");
+    label.textContent="Danni perforanti · risultato di 2d4";
+    label.append(field);grid.append(label);
   }else{
     d.choices.nature??="celestial";
     choose("nature","Natura",[{value:"celestial",label:"Celestiale"},{value:"fey",label:"Folletto"},

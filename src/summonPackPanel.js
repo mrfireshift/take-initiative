@@ -39,6 +39,8 @@ export function createPackPanel({obr,documentRef:doc,root,refresh,captureSceneOp
         Number(session.slotLevel || d.slot)!==d.slot)return "Controlla evocatore e slot.";
     if(d.loading)return "Attendi la lettura del bestiario.";
     if(d.blocked)return d.blocked;
+    if(d.spellId==="xanathar-creare-omuncolo" && !d.choices.recall &&
+      !(Number.isInteger(d.choices.roll) && d.choices.roll>=2 && d.choices.roll<=8))return "Indica il risultato dei 2d4.";
     if(d.acting || d.choices.recall)return "Usa il comando di richiamo senza slot.";
     if(d.choices.renew)return d.members.length?"":"Scegli le pedine di cui rinnovare il controllo.";
     if(d.spellId==="xanathar-danza-macabra" && !Number.isInteger(d.choices.mod))return "Inserisci il modificatore da incantatore.";
@@ -166,7 +168,7 @@ export function createPackPanel({obr,documentRef:doc,root,refresh,captureSceneOp
         }
       }
     }
-    choose("mode","Evocazione",[{value:"create",label:rule.type==="construct"?"Anima oggetto":"Crea dal MM 2014"},
+    choose("mode","Evocazione",[{value:"create",label:spellId==="xanathar-servitore-minuscolo"?"Anima oggetto":"Crea dal MM 2014"},
       ...(rule.renew?[{value:"renew",label:"Rinnova controllo · 24 ore"}]:[]),{value:"manual",label:"Gestisci al tavolo"}],
       d.manual?"manual":d.choices.renew?"renew":"create",v=>{resetGroup();d.manual=v==="manual";d.choices.renew=v==="renew";});
     if(d.manual)return;

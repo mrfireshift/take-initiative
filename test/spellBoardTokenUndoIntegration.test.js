@@ -365,6 +365,7 @@ const wolf={source:"MM",name:"Wolf",type:"beast",size:["M"],cr:"1/4",hp:{average
 const packBook=summonBook([wolf,{...wolf,name:"Badger",cr:"0"},
   {...wolf,name:"Owl"},{...wolf,name:"Cat"},
   {...wolf,name:"Riding Horse",size:["L"]},{...wolf,name:"Pony",int:2},
+  {...wolf,name:"Homunculus",type:"construct"},
   ...["Skeleton","Zombie","Ghoul","Wight","Mummy"].map(name=>({...wolf,name,type:"undead"})),
   {...wolf,name:"Dretch",type:{type:"fiend",tags:["demon"]}},
   {...wolf,name:"Imp",type:{type:"fiend",tags:["devil"]}},
@@ -377,7 +378,7 @@ async function castPack(spellId="conjure-animals",slotLevel=3,refs=Array.from({l
   const casterId=sceneState.items[0].id;
   const ctx=await effects.getEffectsMutationSceneContext({commandId:"pack-"+spellId});
   const positions=refs.map((_,i)=>({position:{x:225+i*150,y:75},reviewKey:"a".repeat(32)+"."+i}));
-  if(refs[0]==="Tiny Servant")positions[0].position={x:150,y:0};
+  if(["Tiny Servant","Homunculus"].includes(refs[0]))positions[0].position={x:150,y:0};
   if(spellId==="animate-dead" && positions[1])positions[1].position={x:75,y:225};
   const members=refs.map((r,i)=>({ref:r+(r==="Tiny Servant"?"|XGE":"|MM"),id:(extra.memberPrefix || "member-")+i}));
   return executeSpellApplication({spell:getSpellDefinition(spellId),casterId,targetIds:[casterId],turns:600,requestedConcentration:true,
@@ -399,6 +400,36 @@ const manage=(saved,action,id,x=675)=>command(id,[],[{type:"pack:manage",spellId
   instanceId:id,expected:saved.instanceId,action,record:{pack:{members:[{ref:saved.ref,id}],option:0,choices:{}},slotLevel:9},
   placement:{positions:[{position:{x,y:75},reviewKey:"a".repeat(32)+".0"}],initiative:"",control:"gm"}}]);
 const undoLast=async()=>assert.equal((await undoEntry((await history.getHistoryEntries()).at(-1))).outcome,HISTORY_UNDO_OUTCOME.COMMITTED);
+
+test("E5.3 · omuncolo, costo, unicità, dono dei DV e morte del creatore",async()=>{
+  const {homunculusGift,endGift}=await import("../src/summonHomunculus.js");
+  resetScene();
+  Object.assign(actor(source()),{attitude:"pc",initiativeCard:{characterBuild:[{classId:"mago",level:11}]}});
+  const create=(roll,commandId,expected)=>castPack("xanathar-creare-omuncolo",6,["Homunculus"],0,{roll,expected},
+    {recordOnly:true,commandId,memberPrefix:commandId});
+  await assert.rejects(create(9,"bad-roll"));
+  await create(5,"new-pet");
+  assert.equal(actor(source()).hp,45);
+  assert.equal(actor(summon()).creatureType,"costrutto");
+  await assert.rejects(create(4,"duplicate-pet",actor(source()).summonBonds.homunculus.instanceId));
+  assert.equal(actor(source()).hp,45);
+  assert.throws(()=>homunculusGift(source(),summon(),6,20));
+  assert.throws(()=>homunculusGift(source(),summon(),5,50));
+  await command("dono",homunculusGift(source(),summon(),2,9));
+  assert.equal(actor(source()).hpMax,41);
+  assert.equal(actor(summon()).hpMax,20);
+  assert.equal(actor(summon()).hp,20);
+  await command("riposo",endGift(sceneState.items,source().id));
+  assert.equal(actor(source()).hpMax,50);
+  assert.equal(actor(summon()).hpMax,11);
+  await command("incosciente",[{type:"hp:set",updates:[{itemId:source().id,hp:0,hpMax:50,hpIntent:{mode:"damage",amount:41}}]}]);
+  assert.equal(sceneState.items.length,2);
+  await command("creatore-morto",[{type:"condition:add",targetIds:[source().id],conditionName:"Morto",options:{}}]);
+  assert.equal(sceneState.items.length,1);
+  assert.equal(actor(source()).summonBonds.homunculus,null);
+  await undoLast();
+  assert.equal(sceneState.items.length,2);
+});
 
 test("E5.2 · vincolo comune, cavalcatura a PF pieni e congedo definitivo",async()=>{
   resetScene();

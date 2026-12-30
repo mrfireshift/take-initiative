@@ -2382,6 +2382,14 @@ export async function prepareEffectsMutation(operations = [], {
     effectsOperations,
     planOptions,
   );
+  if(sceneItems.some(t=>t.metadata?.[META_KEY]?.spellPack?.bond==="homunculus")){
+    const {homunculusEnd}=await import("./summonHomunculus.js");
+    const end=homunculusEnd(sceneItems,plan,[...hpPatches,...metadataPatches]);
+    if(end.length){
+      effectsOperations.push(...end.map(op=>prepareOperation(op)));
+      plan=buildEffectsMutationPlan(sceneItems.map(normalizedSceneItem),effectsOperations,planOptions);
+    }
+  }
   const brokenPanache=panacheBreaks(sceneItems,command.history?.payload?.causality,plan.changes,command.sourceId);
   if (brokenPanache.length) {
     effectsOperations.push(prepareOperation({type:"condition:remove-instances",removals:brokenPanache}));
@@ -2622,7 +2630,7 @@ export async function prepareEffectsMutation(operations = [], {
   if (packs.length && (plan.expiredPack || command.sideEffects?.some(d=>["pack:cast","pack:manage"].includes(d?.type)) ||
       plan.changes.some(c=>c.before?.spells?.some(p=>p.castContext?.pack) ||
       (c.metadataFields?.hp && packs.some(t=>t.id===c.id && t.metadata[META_KEY].spellPack.bond)) ||
-      (c.fields?.conditions && packs.some(t=>t.metadata[META_KEY].spellPack.casterId===c.id)) ||
+      (c.fields?.conditions && packs.some(t=>t.metadata[META_KEY].spellPack.casterId===c.id || t.id===c.id)) ||
       (c.metadataFields?.hp && c.afterMetadata.hp?.value===0 && packs.some(t=>t.id===c.id))))) plan.packSnapshots=packs;
   if (plan.changes.some(c=>c.before?.spells?.some(p=>p.castContext?.summon?.origin==="created"))) {
     plan.spiritSnapshots=sceneItems.filter(i=>i.metadata?.[META_KEY]?.spellSpirit);

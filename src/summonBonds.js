@@ -81,6 +81,7 @@ export function bondChanges(items,patches,removed) {
     if(conflict || (saved?.instanceId || "")!==(desc.expected || choices.expected || ""))
       fail("Legame cambiato. Controlla le pedine e riapri la magia.");
     if(action==="release" || action==="dismiss"){
+      if(family==="homunculus")fail("Il legame dura finché l’omuncolo è in vita.");
       if(!saved || (action==="dismiss" && !live))fail("Creatura non disponibile.");
       if(live)removed.set(live.id,live);
       if(action==="release")save(caster,family,null,null);
@@ -88,6 +89,7 @@ export function bondChanges(items,patches,removed) {
       return;
     }
     const returning=action==="return";
+    if(family==="homunculus" && !returning && saved)fail("Hai già un omuncolo.");
     if(returning && (!saved || live || !(saved.hp>0) || saved.spellId!==desc.spellId ||
         (saved.status!=="present" && !(family==="familiar" && saved.status==="away")) ||
         desc.record.pack.members[0]?.ref!==saved.ref))fail("Richiamo non disponibile.");
@@ -103,8 +105,8 @@ export function bondChanges(items,patches,removed) {
     const same=saved?.ref===p.ref;
     const rest=live?resting(live):meta(caster).summonResting?.[family];
     p.bond=family;
-    p.nature=saved?.nature || choices.nature || "celestial";
-    if(!["fey","celestial","fiend"].includes(p.nature))fail("Natura dello spirito non valida.");
+    p.nature=family==="homunculus"?"construct":saved?.nature || choices.nature || "celestial";
+    if(family!=="homunculus" && !["fey","celestial","fiend"].includes(p.nature))fail("Natura dello spirito non valida.");
     m.creatureType=CREATURE_TYPES[p.nature];
     if(saved){
       m.actorProfileId=card.actorProfileId=saved.actorProfileId;
@@ -145,5 +147,10 @@ export function bondChanges(items,patches,removed) {
     }
     save(caster,family,remember(token,"present"),null,token);
   }
-  return {prepare,bind,hpChanged};
+  function lost(item){
+    const caster=items.find(t=>meta(t)?.summonBonds?.homunculus?.actorProfileId===meta(item).actorProfileId);
+    if(caster)save(caster,"homunculus",null,null);
+    removed.set(item.id,item);
+  }
+  return {prepare,bind,hpChanged,lost};
 }

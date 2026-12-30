@@ -121,7 +121,9 @@ export async function preparePacks(plan,descriptors,commandId,load=loadSummonBoo
   for(const token of items)if(plan.expiredPack?.includes(token.id))removed.set(token.id,token);
   for(const change of plan.changes) {
     const item=items.find(t=>t.id===change.id);
-    if(marker(item)?.bond && change.metadataFields?.hp)bonds.hpChanged(item,change.afterMetadata.hp.value);
+    if(marker(item)?.bond==="homunculus" && (change.after?.conditions?.some(c=>c.condition==="Morto" && c.active!==false) ||
+      change.afterMetadata?.hp?.value===0))bonds.lost(item);
+    else if(marker(item)?.bond && change.metadataFields?.hp)bonds.hpChanged(item,change.afterMetadata.hp.value);
     if (marker(item) && marker(item).spellId!=="phantom-steed" && !packSpells[marker(item).spellId]?.renew && !marker(item).rise &&
         change.metadataFields?.hp && change.afterMetadata.hp?.value===0) removed.set(item.id,item);
     for(const parent of change.before?.conditions || []){

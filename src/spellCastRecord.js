@@ -123,6 +123,10 @@ export async function executeSpellCastRecord({
   const spawn=rule?.renew || rule?.record;
   const renew=rule?.renew && castContext.pack.choices?.renew;
   const patches=[];
+  if(rule?.bond==="homunculus"){
+    const {creationCost}=await import("./summonHomunculus.js");
+    operations.push(creationCost(source,castContext.pack.choices?.roll));
+  }
   if(renew){
     if(await OBR.player.getRole()!=="GM")throw Error("Rinnovo riservato al GM.");
     const {renewPatches}=await import("./summonUndead.js");

@@ -7136,6 +7136,8 @@ async function resetCharacterResources(sourceId, { shortRest = false, meditated,
   const reset=pools.length || ending.endRestIds.length;
   const sceneItems=longRest ? await OBR.scene.items.getItems() : [];
   const blessing=longRest ? [...forgeEnding(sceneItems,sourceId),...bastionEnding(sceneItems,sourceId)] : [];
+  if(longRest && sourceItem.metadata?.[META_KEY]?.summonBonds?.homunculus)
+    blessing.push(...(await import("./summonHomunculus.js")).endGift(sceneItems,sourceId));
   const endSoul=[...blessing,...soulRest(sourceItem),...ending.operations,...(shortRest?tirelessRest(sourceItem,profile,metadataPatches):[])];
   if (shortRest) endSoul.push(...restorePowerSurge(sourceItem,profile),...restoreSorcery(sourceItem,profile),...recoverNaturalSlots(sourceItem,profile,naturalRecovery,metadataPatches,arcaneRecovery));
   if (!reset && !metadataPatches.length && !endSoul.length) return null;
@@ -7181,6 +7183,8 @@ export async function takeGroupRest({ sourceIds = [], longRest = false, recovere
     const ending=endRestFeatures(getClassFeatureState(item));
     wards.push(...soulRest(item),...ending.operations);
     if (longRest) wards.push(...forgeEnding(sceneItems,member.id),...bastionEnding(sceneItems,member.id));
+    if(longRest && item.metadata?.[META_KEY]?.summonBonds?.homunculus)
+      wards.push(...(await import("./summonHomunculus.js")).endGift(sceneItems,member.id));
     if (!longRest) {
       resourceOperations.push(...restorePowerSurge(item,profile),...restoreSorcery(item,profile));
       wards.push(...tirelessRest(item,profile,metadataPatches));
