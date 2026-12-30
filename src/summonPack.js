@@ -2,6 +2,7 @@ import OBR from "@owlbear-rodeo/sdk";
 import {ID} from "./constants.js";
 import {loadSummonBook} from "./summonBestiary.js";
 import {awakeningAt} from "./catalogueNecrotic.js";
+import {bondChanges} from "./summonBonds.js";
 import {FAITHFUL_SUMMONS} from "./druidOptions.js";
 import {faithfulTrigger} from "./druidFaithful.js";
 import {grantSummonBenefits,summonBenefits} from "./summonBenefits.js";
@@ -23,14 +24,14 @@ const belongs=(item,p)=>marker(item)?.instanceId===p.instanceId && marker(item)?
 const validKey=k=>typeof k==="string" && /^[a-f0-9]{32}\.\d{1,2}$/.test(k);
 const check=(value,message)=>{if(!value) throw Error(message);};
 
-async function spawn(desc,pill,items,book) {
+async function spawn(desc,pill,items,book,bond) {
   const {casterId,spellId,instanceId,placement}=desc;
   const caster=items.find(t=>t.id===casterId);
   const rule=packSpells[spellId];
   const {members,option,choices}=pill.castContext.pack;
   const slot=Number(pill.castContext.slotLevel);
   const features=summonBenefits(caster);
-  const bracket=packOptions(spellId,slot,{...choices,thrall:features.level>0})[option];
+  const bracket=packOptions(spellId,slot,{...choices,chain:bond?.chain,thrall:features.level>0})[option];
   const {positions,control,initiative,floor}=placement;
   check(caster && bracket && members?.length>0 && (rule.partial?members.length<=bracket.count:members.length===bracket.count) &&
     new Set(members.map(m=>m.id)).size===members.length && positions?.length===members.length &&
@@ -48,8 +49,11 @@ async function spawn(desc,pill,items,book) {
   for(const [i,{actor,cells,row}] of models.entries()) {
     const {position,rangeOverride,reviewKey}=positions[i];
     check([position?.x,position?.y].every(Number.isFinite),"Posizione non valida.");
-    check(rangeOverride===true || spellAreaOriginWithinRange({origin:position,casterOrigin:bounds?.center || caster.position,
-      range:{value:rule.range,unit:"m"},dpi,scale:scale?.parsed}),"Pedina "+(i+1)+" fuori gittata.");
+    if(bond?.live && rule.bond==="familiar"){
+      check(position.x===bond.live.position.x && position.y===bond.live.position.y &&
+        placementFloor(bond.live.id)===floorId,"Il famiglio cambia forma nella sua casella.");
+    }else check(rangeOverride===true || spellAreaOriginWithinRange({origin:position,casterOrigin:bounds?.center || caster.position,
+      range:{value:bond?.returning && rule.bond==="familiar"?9:rule.range,unit:"m"},dpi,scale:scale?.parsed}),"Pedina "+(i+1)+" fuori gittata.");
     const label=(members.length>1?"("+(i+1)+") ":"")+row.name;
     const art=await book.picture(row.ref) || packFallback(row.type);
     const pack={casterId,spellId,instanceId,ref:row.ref,reviewKey,ordinal:i,...(rule.group?{group}:{}),fey:!!rule.fey};
@@ -109,9 +113,12 @@ const faithful=(p,id,casterId)=>p.effectId===FAITHFUL_SUMMONS && p.parentEffectI
 export async function preparePacks(plan,descriptors,commandId,load=loadSummonBook) {
   const items=await OBR.scene.items.getItems();
   const removed=new Map();
+  const patches=[];
+  const bonds=bondChanges(items,patches,removed);
   for(const token of items)if(plan.expiredPack?.includes(token.id))removed.set(token.id,token);
   for(const change of plan.changes) {
     const item=items.find(t=>t.id===change.id);
+    if(marker(item)?.bond && change.metadataFields?.hp)bonds.hpChanged(item,change.afterMetadata.hp.value);
     if (marker(item) && !packSpells[marker(item).spellId]?.renew && !marker(item).rise &&
         change.metadataFields?.hp && change.afterMetadata.hp?.value===0) removed.set(item.id,item);
     for(const parent of change.before?.conditions || []){
@@ -130,29 +137,34 @@ export async function preparePacks(plan,descriptors,commandId,load=loadSummonBoo
     }
   }
   const result=[];
-  if (removed.size) result.push({type:"pack:remove",tokens:[...removed.values()]});
-  for(const desc of descriptors.filter(d=>d?.type==="pack:cast" || d?.type==="pack:rise")) {
+  for(const desc of descriptors.filter(d=>["pack:cast","pack:rise","pack:manage"].includes(d?.type))) {
     check(await OBR.player.getRole()==="GM","Evocazione riservata al GM.");
     if(desc.type==="pack:rise"){
       result.push(await raiseZombie(desc,plan,items,await load()));
       continue;
     }
     const feature=desc.spellId===FAITHFUL_SUMMONS;
+    const rule=packSpells[desc.spellId];
+    if(!rule || (desc.type==="pack:manage" && !rule.bond))throw Error("Evocazione non valida.");
+    const bond=rule.bond && bonds.prepare(desc);
+    if(rule.bond && !bond)continue;
     if(feature){
       const source=plan.changes.find(c=>c.id===desc.casterId);
       const matches=c=>faithful(c,desc.instanceId,desc.casterId);
       check(faithfulTrigger(items.find(t=>t.id===desc.casterId)) && source?.after?.conditions?.some(matches) &&
         !source.before?.conditions?.some(matches),"Evocazioni Fedeli non disponibile.");
     }
-    const pill=feature || packSpells[desc.spellId]?.renew?{castContext:desc.record}:plan.changes.find(c=>c.id===desc.casterId)?.after?.spells?.find(p=>p.casterId===desc.casterId &&
+    const pill=feature || rule.renew || rule.record?{castContext:desc.record}:plan.changes.find(c=>c.id===desc.casterId)?.after?.spells?.find(p=>p.casterId===desc.casterId &&
       p.instanceId===desc.instanceId && p.spellId===desc.spellId && p.active!==false);
     check(pill?.castContext?.pack,"Legame di evocazione non valido.");
     const book=desc.spellId==="xanathar-servitore-minuscolo"?servantBook():await load();
-    const group=await spawn(desc,pill,items.filter(t=>!removed.has(t.id)),book);
+    const group=await spawn(desc,pill,items.filter(t=>!removed.has(t.id)),book,bond);
+    if(bond)await bonds.bind(group.tokens[0],bond);
     for(const token of group.tokens)marker(token).commandId=commandId;
     result.push(group);
   }
-  return result;
+  if(removed.size)result.unshift({type:"pack:remove",tokens:[...removed.values()]});
+  return {effects:result,items,patches};
 }
 
 export async function applyPack(effect,isCurrent,sameValue) {

@@ -11,6 +11,7 @@ import {
 import { emitMatchedSpellVisual } from "./embersMatchedVisualRenderer.js";
 import { currentSceneEpoch } from "./sceneEpoch.js";
 import { createSpellInstanceId } from "./spells.js";
+import {packSpells} from "./summonPackCore.js";
 import { attachSpellExecutionHistory } from "./spellExecutionHistoryCore.js";
 import {
   buildSpellCastRecordCausality,
@@ -118,19 +119,20 @@ export async function executeSpellCastRecord({
       return saveOutcomes?.[id] || (gust || recorded || cantrip)?.outcomes?.[id] || attackOutcome;
     }});
   if (stale()) throw new Error("scene-epoch-stale-before-spell-record");
-  const undead=castContext.pack && ["animate-dead","create-undead"].includes(spell?.id);
-  const renew=undead && castContext.pack.choices?.renew;
+  const rule=castContext.pack && packSpells[spell?.id];
+  const spawn=rule?.renew || rule?.record;
+  const renew=rule?.renew && castContext.pack.choices?.renew;
   const patches=[];
   if(renew){
     if(await OBR.player.getRole()!=="GM")throw Error("Rinnovo riservato al GM.");
     const {renewPatches}=await import("./summonUndead.js");
     patches.push(...await renewPatches(OBR,caster,spell.id,castContext));
   }
-  if (operations.length || elderCast || pushes.length || undead) {
+  if (operations.length || elderCast || pushes.length || spawn) {
     if (stale()) throw new Error("scene-epoch-stale-before-spell-record");
     const mutation = await runEffectsMutation(operations, {
       metadataPatches:[...pushes,...patches,...(elderCast?[elderCast.patch]:[])],
-      ...(undead && !renew ? {sideEffects:[{type:"pack:cast",spellId:spell.id,casterId:caster,
+      ...(spawn && !renew ? {sideEffects:[{type:"pack:cast",spellId:spell.id,casterId:caster,
         instanceId:createSpellInstanceId(),placement:castContext.packPlacement,
         record:{pack:castContext.pack,slotLevel:castContext.slotLevel}}]}:{}),
       ...(elderCast?{sceneMetadataPreconditions:elderCast.checks}:{}),

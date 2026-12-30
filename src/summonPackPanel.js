@@ -17,6 +17,8 @@ export function createPackPanel({obr,documentRef:doc,root,refresh,captureSceneOp
   const transport={broadcast:obr.broadcast};
   function release(){
     if(!draft) return;
+    for(const stop of draft.fixedStops || [])stop();
+    draft.fixedStops=[];
     for(const id of draft.requests) void cancelSpellAreaPlacementRequest(id,transport).catch(()=>{});
     draft.requests.clear();
     draft.pending=null;
@@ -36,6 +38,8 @@ export function createPackPanel({obr,documentRef:doc,root,refresh,captureSceneOp
     if(!isCurrent(d.operation) || session.spellId!==d.spellId || session.casterId!==d.casterId ||
         Number(session.slotLevel || d.slot)!==d.slot)return "Controlla evocatore e slot.";
     if(d.loading)return "Attendi la lettura del bestiario.";
+    if(d.blocked)return d.blocked;
+    if(d.acting || d.choices.recall)return "Usa il comando di richiamo senza slot.";
     if(d.choices.renew)return d.members.length?"":"Scegli le pedine di cui rinnovare il controllo.";
     if(d.spellId==="xanathar-danza-macabra" && !Number.isInteger(d.choices.mod))return "Inserisci il modificatore da incantatore.";
     if(d.pending || checkFloor() || !d.positions.length || d.positions.length!==d.members.length)
@@ -62,7 +66,25 @@ export function createPackPanel({obr,documentRef:doc,root,refresh,captureSceneOp
       if(!current())return;
       d.message="Posiziona "+objects[0].label+" sulla mappa.";
       refresh();
-      const result=await requestSpellAreaPlacement({requestId,ruleId:d.spellId+":pack",casterId:d.casterId,
+      if(d.fixed){
+        const {buildSpiritPreview}=await import("./spellBoardToken.js");
+        const key=uuid().replaceAll("-","");
+        const previews=objects.map(({label,cells,art},i)=>{
+          const target=d.fixed[i];
+          if(placementFloor(target.id)!==d.floor)throw Error("Piano diverso.");
+          const token=buildSpiritPreview({spellId:d.spellId,boardToken:{label,spaceCells:cells,spirit:art}},target.position,requestId,key,i);
+          if(!d.public || target.visible===false)token.visible=false;
+          return token;
+        });
+        if(!current())return;
+        const [,stop]=await obr.interaction.startItemInteraction(previews);
+        if(!current()){stop();return;}
+        d.fixedStops=[stop];
+        d.positions=previews.map((t,i)=>({position:t.position,reviewKey:key+"."+i}));
+        d.message="Anteprima sulla pedina. Applica per confermare.";
+        return;
+      }
+      const result=await requestSpellAreaPlacement({requestId,ruleId:d.spellId+(d.choices.recall && d.spellId==="find-familiar"?":recall":"")+":pack",casterId:d.casterId,
         context:{pack:true,holdBoardPreview:true,spellId:d.spellId,phase:"cast",batch:{objects}}},
         {...transport,onProgress:p=>{if(current()){d.message=p.message;refresh();}}});
       if(!current()){await cancelSpellAreaPlacementRequest(requestId,transport);return;}
@@ -111,6 +133,7 @@ export function createPackPanel({obr,documentRef:doc,root,refresh,captureSceneOp
     if(!fresh())return;
     d.loading=false;
     const caster=state.casters?.find(t=>t.id===casterId);
+    d.public=caster?.visible!==false;
     const owner=caster?.visible!==false && playerAssignmentOfItem(caster);
     const rule=packSpells[spellId];
     const choose=(id,label,options,value,fn)=>{
@@ -147,6 +170,10 @@ export function createPackPanel({obr,documentRef:doc,root,refresh,captureSceneOp
       ...(rule.renew?[{value:"renew",label:"Rinnova controllo · 24 ore"}]:[]),{value:"manual",label:"Gestisci al tavolo"}],
       d.manual?"manual":d.choices.renew?"renew":"create",v=>{resetGroup();d.manual=v==="manual";d.choices.renew=v==="renew";});
     if(d.manual)return;
+    if(rule.bond){
+      const {renderBond}=await import("./summonBondPanel.js");
+      if(!fresh() || !await renderBond({d,doc,obr,grid,choose,hint,resetGroup,refresh,fresh}))return;
+    }
     if(!d.book && !d.choices.renew){hint(d.error);return;}
     if(spellId==="create-undead")hint("Solo di notte. Un cadavere umanoide Piccolo o Medio per ciascuna creatura.");
     if(spellId==="animate-dead")hint("Ossa per lo scheletro, cadavere per lo zombi. Verifica che i resti siano di umanoidi Piccoli o Medi.");
@@ -218,7 +245,7 @@ export function createPackPanel({obr,documentRef:doc,root,refresh,captureSceneOp
     const key=scope.slice(casterId.length+1)+":"+d.option;
     const add=ref=>d.members.push({ref,id:uuid()});
     const remaining=option.count-d.members.length;
-    if(!d.pending && !d.positions.length){
+    if(!d.pending && !d.positions.length && !d.choices.recall){
       rows.sort((a,b)=>Number(stars.has(b.ref))-Number(stars.has(a.ref)) || b.cr-a.cr || a.name.localeCompare(b.name));
       if(d.choices.element)rows.sort((a,b)=>Number(b.name===d.choices.element+" Elemental")-Number(a.name===d.choices.element+" Elemental"));
       const search=createNode(doc,"input",{id:"pack-search",attributes:{type:"search",placeholder:"Cerca nel MM 2014"}});
@@ -254,16 +281,16 @@ export function createPackPanel({obr,documentRef:doc,root,refresh,captureSceneOp
       if(saved[key]?.length===option.count && saved[key].every(ref=>fitsPack(d.book.index.get(ref),option)))
         button("load","Riprendi composizione",()=>{resetGroup();saved[key].forEach(add);});
     }
-    box.append(createNode(doc,"div",{text:d.members.length+"/"+option.count+" · "+d.members.map((m,i)=>(i+1)+" "+d.book.index.get(m.ref).name).join(", ")}));
+    box.append(createNode(doc,"div",{text:d.members.length+"/"+option.count+" · "+d.members.map((m,i)=>(i+1)+" "+(d.book.index.get(m.ref)?.name || m.ref)).join(", ")}));
     if(d.pending){
       button("confirm","Conferma posizione",()=>void confirmSpellAreaPlacementRequest(d.pending,transport));
       button("cancel","Annulla posizione",()=>{release();d.message="";});
     }else if(d.positions.length){
       choose("member","Pedina da spostare",d.members.map((m,i)=>({value:String(i),label:(i+1)+" "+d.book.index.get(m.ref).name})),
         String(d.edit || 0),v=>d.edit=Number(v));
-      button("move","Riposiziona pedina",()=>void place(d,d.edit || 0));
+      if(!d.fixed)button("move","Riposiziona pedina",()=>void place(d,d.edit || 0));
       button("reset","Modifica gruppo",()=>{release();d.edit=0;d.message="";});
-    }else button("place","Posiziona sulla mappa",()=>void place(d),!d.members.length || (!rule.partial && remaining!==0));
+    }else button("place",d.fixed?"Mostra anteprima":"Posiziona sulla mappa",()=>void place(d),!d.members.length || (!rule.partial && remaining!==0));
     box.append(createNode(doc,"div",{text:d.message || "Scegli le creature, poi clicca una casella libera per ciascuna."}));
     grid.append(box);
   }

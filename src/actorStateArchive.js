@@ -125,6 +125,7 @@ export function createActorStateArchive({
       const next = !state.attitude && stored?.attitude ? { ...state, attitude: stored.attitude } : { ...state };
       // Undoing the very first capture removes the field from the token.
       if (stored?.rangerCompanion!==undefined && next.rangerCompanion===undefined) next.rangerCompanion=null;
+      if(stored?.summonBonds!==undefined && next.summonBonds===undefined)next.summonBonds={};
       if (stored?.phantomTrinkets && !next.phantomTrinkets) next.phantomTrinkets=[];
       if (sameActorState(stored, next)) return record;
       const updatedAt = seed ? 1 : keepDate && stored?.updatedAt ? stored.updatedAt : now();
@@ -184,6 +185,7 @@ export function createActorStateArchive({
         const backfill = {
           ...(!state.attitude && fromToken.attitude ? { attitude: fromToken.attitude } : {}),
           ...(state.rangerCompanion===undefined && fromToken.rangerCompanion!==undefined ? {rangerCompanion:fromToken.rangerCompanion} : {}),
+          ...(state.summonBonds===undefined && fromToken.summonBonds!==undefined?{summonBonds:fromToken.summonBonds}:{}),
           ...(!state.phantomTrinkets && fromToken.phantomTrinkets ? {phantomTrinkets:fromToken.phantomTrinkets} : {}),
           ...(!Array.isArray(state.carriedEffects) ? { carriedEffects: fromToken.carriedEffects } : {}),
         };

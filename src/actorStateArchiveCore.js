@@ -30,7 +30,7 @@ export const ACTOR_STATE_ARCHIVE_SECTION = "state";
 // The active spells a token holds, inside its plugin metadata (spells.js).
 const SPELLS_FIELD = `${ID}/spells`;
 // The fields of the token's plugin metadata whose change may change the state.
-export const ACTOR_STATE_META_FIELDS = Object.freeze([CLASS_FEATURE_STATE_FIELD, "phantomTrinkets", "rangerCompanion", "redemptionExcluded", "readThoughtsExcluded", "commandUndeadExcluded", "hypnoticGazeExcluded", "instinctiveCharmExcluded", "rageSaveDC", "tempHp", DEATH_SAVES_FIELD, "attitude", "conditions",
+export const ACTOR_STATE_META_FIELDS = Object.freeze([CLASS_FEATURE_STATE_FIELD, "phantomTrinkets", "rangerCompanion", "summonBonds", "redemptionExcluded", "readThoughtsExcluded", "commandUndeadExcluded", "hypnoticGazeExcluded", "instinctiveCharmExcluded", "rageSaveDC", "tempHp", DEATH_SAVES_FIELD, "attitude", "conditions",
   SPELLS_FIELD]);
 // Lot S1: the factions the archive remembers for a character.
 const REMEMBERED_ATTITUDES = new Set(["pc", "ally"]);
@@ -173,6 +173,21 @@ function archivedCompanion(value) {
     ...(form && value.replacementReady===true?{replacementReady:true}:{})}};
 }
 
+function archivedBonds(bonds){
+  if(!plainObject(bonds))return {};
+  const summonBonds={};
+  for(const key of ["familiar","steed","homunculus"]){
+    const row=bonds[key];
+    if(row===null){summonBonds[key]=null;continue;}
+    if(!plainObject(row) || !["present","away","fallen"].includes(row.status) ||
+      ![row.spellId,row.actorProfileId,row.instanceId,row.ref,row.nature].every(v=>typeof v==="string" && v && v.length<=160) ||
+      !(row.hpMax>0) || !Number.isFinite(row.hpMax) || !Number.isFinite(row.hp))continue;
+    const {status,spellId,instanceId,actorProfileId,ref,nature,hp,hpMax}=row;
+    summonBonds[key]={status,spellId,instanceId,actorProfileId,name:String(row.name || "").slice(0,120),ref,nature,hp,hpMax};
+  }
+  return {summonBonds};
+}
+
 // The state of a token, from its plugin metadata (without updatedAt).
 export function actorStateFromMeta(meta = {}) {
   const source = plainObject(meta) ? meta : {};
@@ -190,6 +205,7 @@ export function actorStateFromMeta(meta = {}) {
   return {
     resources: sortedResources(normalizeClassFeatureState(source[CLASS_FEATURE_STATE_FIELD]).resources),
     ...archivedCompanion(source.rangerCompanion),
+    ...archivedBonds(source.summonBonds),
     ...(resisted.length?{instinctiveCharmExcluded:[...new Set(resisted)].sort()}:{}),
     ...(repelled.length?{commandUndeadExcluded:[...new Set(repelled)].sort()}:{}),
     ...(gazed.length?{hypnoticGazeExcluded:[...new Set(gazed)].sort()}:{}),
@@ -210,6 +226,7 @@ export function normalizeActorStateValue(value) {
   const state = actorStateFromMeta({
     [CLASS_FEATURE_STATE_FIELD]: { resources: plainObject(value.resources) ? value.resources : {} },
     rangerCompanion: value.rangerCompanion,
+    summonBonds:value.summonBonds,
     phantomTrinkets: value.phantomTrinkets,
     redemptionExcluded: value.redemptionExcluded,
     instinctiveCharmExcluded: value.instinctiveCharmExcluded,
@@ -232,6 +249,7 @@ export function sameActorState(left, right) {
   const a = normalizeActorStateValue(left);
   const b = normalizeActorStateValue(right);
   if (!a || !b) return a === b;
+  if(JSON.stringify(a.summonBonds)!==JSON.stringify(b.summonBonds))return false;
   return JSON.stringify([a.resources, archivedCompanion(a.rangerCompanion), a.phantomTrinkets, a.redemptionExcluded, a.readThoughtsExcluded, a.commandUndeadExcluded, a.hypnoticGazeExcluded, a.instinctiveCharmExcluded, a.rageSaveDC, a.tempHp, a.deathSaves, a.attitude || "", a.carriedEffects ?? null])
     === JSON.stringify([b.resources, archivedCompanion(b.rangerCompanion), b.phantomTrinkets, b.redemptionExcluded, b.readThoughtsExcluded, b.commandUndeadExcluded, b.hypnoticGazeExcluded, b.instinctiveCharmExcluded, b.rageSaveDC, b.tempHp, b.deathSaves, b.attitude || "", b.carriedEffects ?? null]);
 }
@@ -271,6 +289,10 @@ export function actorStateRestoreMeta(meta = {}, value = null, { appeared = fals
 
   if (target.rangerCompanion!==undefined && JSON.stringify(current.rangerCompanion)!==JSON.stringify(target.rangerCompanion)) {
     next.rangerCompanion=target.rangerCompanion;
+    changed=true;
+  }
+  if(target.summonBonds!==undefined && JSON.stringify(current.summonBonds)!==JSON.stringify(target.summonBonds)){
+    next.summonBonds=target.summonBonds;
     changed=true;
   }
   if (target.phantomTrinkets && JSON.stringify(current.phantomTrinkets)!==JSON.stringify(target.phantomTrinkets)) {

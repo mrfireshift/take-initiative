@@ -363,6 +363,7 @@ test.after(() => {
 const {summonBook}=await import("../src/summonBestiary.js");
 const wolf={source:"MM",name:"Wolf",type:"beast",size:["M"],cr:"1/4",hp:{average:11,formula:"2d8 + 2"},ac:[13]};
 const packBook=summonBook([wolf,{...wolf,name:"Badger",cr:"0"},
+  {...wolf,name:"Owl"},{...wolf,name:"Cat"},
   ...["Skeleton","Zombie","Ghoul","Wight","Mummy"].map(name=>({...wolf,name,type:"undead"})),
   {...wolf,name:"Dretch",type:{type:"fiend",tags:["demon"]}},
   {...wolf,name:"Imp",type:{type:"fiend",tags:["devil"]}},
@@ -377,12 +378,79 @@ async function castPack(spellId="conjure-animals",slotLevel=3,refs=Array.from({l
   const positions=refs.map((_,i)=>({position:{x:225+i*150,y:75},reviewKey:"a".repeat(32)+"."+i}));
   if(refs[0]==="Tiny Servant")positions[0].position={x:150,y:0};
   if(spellId==="animate-dead" && positions[1])positions[1].position={x:75,y:225};
-  const members=refs.map((r,i)=>({ref:r+(r==="Tiny Servant"?"|XGE":"|MM"),id:"member-"+i}));
+  const members=refs.map((r,i)=>({ref:r+(r==="Tiny Servant"?"|XGE":"|MM"),id:(extra.memberPrefix || "member-")+i}));
   return executeSpellApplication({spell:getSpellDefinition(spellId),casterId,targetIds:[casterId],turns:600,requestedConcentration:true,
     appliedAt:{round:2,actorId:casterId,phase:"turn",turnKey:"2:mage"},sceneEpoch:currentSceneEpoch(),
     commandId:ctx.commandId,sceneIdentity:ctx.sceneIdentity,
     castContext:{slotLevel,phase:"cast",pack:{members,option,choices},packPlacement:{control:"gm",initiative:12,positions}},...extra});
 }
+const actor=t=>t?.metadata?.[META_KEY];
+const source=()=>sceneState.items[0];
+const summon=()=>sceneState.items[1];
+const command=async(label,operations,sideEffects=[])=>{
+  const ctx=await effects.getEffectsMutationSceneContext({commandId:label});
+  return effects.requireAppliedEffectsMutation(await effects.runEffectsMutation(operations,{kind:"spell",label,
+    targetIds:sceneState.items.map(t=>t.id),commandId:ctx.commandId,sceneIdentity:ctx.sceneIdentity,sideEffects}));
+};
+const damagePack=(hp,label)=>command(label,[{type:"hp:set",updates:[{itemId:summon().id,hp,hpMax:actor(summon()).hpMax,
+  hpIntent:{mode:"damage",amount:actor(summon()).hp-hp}}]}]);
+const manage=(saved,action,id,x=675)=>command(id,[],[{type:"pack:manage",spellId:saved.spellId,casterId:source().id,
+  instanceId:id,expected:saved.instanceId,action,record:{pack:{members:[{ref:saved.ref,id}],option:0,choices:{}},slotLevel:9},
+  placement:{positions:[{position:{x,y:75},reviewKey:"a".repeat(32)+".0"}],initiative:"",control:"gm"}}]);
+const undoLast=async()=>assert.equal((await undoEntry((await history.getHistoryEntries()).at(-1))).outcome,HISTORY_UNDO_OUTCOME.COMMITTED);
+
+test("E5.1 · famiglio, congedo, richiamo, cambio forma, 0 PF e scioglimento",async()=>{
+  resetScene();
+  const id="find-familiar";
+  const saved=()=>actor(source()).summonBonds?.familiar;
+  const create=(form,commandId,expected)=>castPack(id,1,[form],0,{nature:"fey",expected},
+    {recordOnly:true,commandId,memberPrefix:commandId});
+  await assert.rejects(create("Imp","fake"));
+  await create("Owl","owl");
+  assert.equal(actor(summon()).creatureType,"folletto");
+  const identity=actor(summon()).actorProfileId;
+  actor(summon()).initiativeCard.notes="Piuma";
+  await damagePack(5,"ferita");
+  await manage(saved(),"dismiss","pocket");
+  assert.equal(sceneState.items.length,1);
+  assert.equal(saved().status,"away");
+  await manage(saved(),"return","back");
+  assert.equal(actor(summon()).hp,5);
+  assert.equal(actor(summon()).initiativeCard.notes.startsWith("Piuma"),true);
+  assert.equal(actor(summon()).actorProfileId,identity);
+  await undoLast();
+  assert.equal(saved().status,"away");
+  await manage(saved(),"return","back2",225);
+  await assert.rejects(create("Cat","stale"));
+  await create("Cat","cat",saved().instanceId);
+  assert.equal(sceneState.items.length,2);
+  assert.equal(actor(summon()).actorProfileId,identity);
+  await damagePack(0,"fell");
+  assert.equal(saved().status,"fallen");
+  await assert.rejects(manage(saved(),"return","invalid"));
+  await create("Cat","cat2",saved().instanceId);
+  assert.equal(actor(summon()).actorProfileId,identity);
+  assert.equal(actor(summon()).hp,11);
+  await manage(saved(),"release","end");
+  assert.equal(sceneState.items.length,1);
+  assert.equal(saved(),null);
+});
+test("E5.1 · l'archivio mantiene il vincolo ma non esporta ID della pedina e scheda MM",async()=>{
+  const {actorStateFromMeta,actorStateRestoreMeta,sameActorState}=await import("../src/actorStateArchiveCore.js");
+  resetScene();
+  await castPack("find-familiar",1,["Owl"],0,{}, {recordOnly:true,commandId:"traveller"});
+  const saved=actor(source()).summonBonds.familiar;
+  const state=actorStateFromMeta(actor(source()));
+  assert.ok(!JSON.stringify(state).includes("member-0"));
+  assert.ok(!sameActorState(state,actorStateFromMeta({})));
+  const restored=actorStateRestoreMeta({},state);
+  assert.deepEqual(restored.summonBonds.familiar,saved);
+  resetScene();
+  Object.assign(actor(source()),restored);
+  await manage(saved,"return","new-scene");
+  assert.equal(actor(summon()).actorProfileId,saved.actorProfileId);
+});
+
 test("E4.5 · benefici sulla singola scheda, limite del negromante e nessun bonus se disattivato",async()=>{
   const {shepherdSummon}=await import("../src/druidOptions.js");
   const {thrallDamage}=await import("../src/wizardThralls.js");

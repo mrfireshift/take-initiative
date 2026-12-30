@@ -2614,7 +2614,9 @@ export async function prepareEffectsMutation(operations = [], {
     if (applied.status) return applied;
   }
   // The snapshot used to plan a simultaneous hit must still match at removal.
-  if (packs.length && (plan.expiredPack || plan.changes.some(c=>c.before?.spells?.some(p=>p.castContext?.pack) ||
+  if (packs.length && (plan.expiredPack || command.sideEffects?.some(d=>["pack:cast","pack:manage"].includes(d?.type)) ||
+      plan.changes.some(c=>c.before?.spells?.some(p=>p.castContext?.pack) ||
+      (c.metadataFields?.hp && packs.some(t=>t.id===c.id && t.metadata[META_KEY].spellPack.bond)) ||
       (c.fields?.conditions && packs.some(t=>t.metadata[META_KEY].spellPack.casterId===c.id)) ||
       (c.metadataFields?.hp && c.afterMetadata.hp?.value===0 && packs.some(t=>t.id===c.id))))) plan.packSnapshots=packs;
   if (plan.changes.some(c=>c.before?.spells?.some(p=>p.castContext?.summon?.origin==="created"))) {
@@ -3859,9 +3861,13 @@ async function showZoneEjectionNotices(notices) {
 async function prepareEffectsSideEffects(plan, command) {
   const descriptors = Array.isArray(command?.sideEffects) ? command.sideEffects : [];
   const prepared = [];
-  if (plan.packSnapshots || descriptors.some(d=>d?.type==="pack:cast" || d?.type==="pack:rise")) {
+  if (plan.packSnapshots || descriptors.some(d=>["pack:cast","pack:manage","pack:rise"].includes(d?.type))) {
     const {preparePacks}=await import("./summonPack.js");
-    const effects=await preparePacks(plan,descriptors,command.commandId);
+    const {effects,items,patches}=await preparePacks(plan,descriptors,command.commandId);
+    if(patches.length){
+      const applied=applyMetadataPatchesToPlan(plan,items,patches);
+      if(applied.status)return applied;
+    }
     for (const effect of effects) if (effect.type==="pack:remove") {
       for (const token of effect.tokens) {
         if (!sameValue(plan.packSnapshots?.find(i=>i.id===token.id),token)) throw Error("Gruppo cambiato.");
@@ -3911,7 +3917,7 @@ async function prepareEffectsSideEffects(plan, command) {
     prepared.push(...wildfire);
   }
   for (const descriptor of descriptors) {
-    if (descriptor?.type==="pack:cast" || descriptor?.type==="pack:rise") continue;
+    if (["pack:cast","pack:manage","pack:rise"].includes(descriptor?.type)) continue;
     if (descriptor?.type==="wildfire:create" || descriptor?.type==="hound:create" || descriptor?.type==="spirit:cast") continue;
     if (descriptor?.type === "spell-active-resolution:validate") {
       const { validateSpellActiveResolutionCommit } = await import(

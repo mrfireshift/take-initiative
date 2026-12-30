@@ -2,6 +2,7 @@ import {FAITHFUL_SUMMONS} from "./druidOptions.js";
 
 // PHB 2014. The player chooses a bracket, the GM picks its members.
 export const packSpells={
+  "find-familiar":{level:1,range:3,bond:"familiar",record:true,type:"beast"},
   [FAITHFUL_SUMMONS]:{level:9,range:6,type:"beast",group:true,fey:true,gm:true},
   "animate-dead":{level:3,range:3,type:"undead",partial:true,renew:true,gm:true},
   "create-undead":{level:6,range:3,type:"undead",partial:true,renew:true,gm:true},
@@ -22,6 +23,9 @@ export function packOptions(id,slot,choices={}) {
   const rule=packSpells[id];
   if (!rule || !Number.isInteger(slot) || slot<rule.level || slot>9) return [];
   const fixed=(count,names,label)=>({count,names,label:label+" · fino a "+count,type:rule.type});
+  if(rule.bond==="familiar")return [{count:1,label:"Un famiglio",names:["Bat","Cat","Crab","Frog","Hawk","Lizard",
+    "Octopus","Owl","Poisonous Snake","Quipper","Rat","Raven","Sea Horse","Spider","Weasel",
+    ...(choices.chain?["Imp","Pseudodragon","Quasit","Sprite"]:[])]}];
   if(id===FAITHFUL_SUMMONS)return [{count:4,type:"beast",cap:2}];
   if(id==="animate-dead")return [fixed((choices.renew?4:choices.thrall?2:1)+2*(slot-3),["Skeleton","Zombie"],"Scheletri e zombi")];
   if(id==="create-undead")return [
@@ -46,16 +50,17 @@ export function packOptions(id,slot,choices={}) {
   return [1,2,4,8].map(n=>({count:n*multiple,cap:2/n,type:rule.type}));
 }
 export function fitsPack(row,option) {
-  return !!row && !!option && row.type===option.type && (option.names?option.names.includes(row.name):row.cr<=option.cap) &&
+  return !!row && !!option && (!option.type || row.type===option.type) && (option.names?option.names.includes(row.name):row.cr<=option.cap) &&
     (!option.tag || row.tags?.includes(option.tag));
 }
 export function packPlacement(id) {
   if (!id.endsWith(":pack")) return null;
-  const spellId=id.slice(0,-5),rule=packSpells[spellId];
+  const recall=id==="find-familiar:recall:pack";
+  const spellId=recall?"find-familiar":id.slice(0,-5),rule=packSpells[spellId];
   if (!rule) return null;
   return {id,spellId,kind:"board-token",trigger:{type:"cast"},
     geometry:{shape:"square",size:{value:1.5,unit:"m",measure:"side"}},
-    placement:{origin:"point",direction:"none",anchor:"world",range:{value:rule.range,unit:"m",measure:"range"}},
+    placement:{origin:"point",direction:"none",anchor:"world",range:{value:recall?9:rule.range,unit:"m",measure:"range"}},
     targeting:{filter:"all",includeCaster:false,confirmTargets:false,selectionMode:"area"},
     boardToken:{label:"Creatura",spaceCells:1,pack:true}};
 }
