@@ -7078,6 +7078,7 @@ function restoreSorcery(item,profile) {
 
 function restPools(item, profile, shortRest, meditated) {
   return characterResourcePools(item, profile).filter(pool =>
+    !(item.metadata?.[META_KEY]?.spellPack?.spellId==="simulacrum" && pool.id.startsWith("spell-slot-")) &&
     (pool.id !== KI_POOL || meditated === true) &&
     (!shortRest || classFeatureResourceRefreshEvents(pool, profile.characterBuild).includes("riposo_breve")));
 }

@@ -381,6 +381,10 @@ async function castPack(spellId="conjure-animals",slotLevel=3,refs=Array.from({l
   if(["Tiny Servant","Homunculus"].includes(refs[0]))positions[0].position={x:150,y:0};
   if(spellId==="animate-dead" && positions[1])positions[1].position={x:75,y:225};
   const members=refs.map((r,i)=>({ref:r+(r==="Tiny Servant"?"|XGE":"|MM"),id:(extra.memberPrefix || "member-")+i}));
+  if(spellId==="simulacrum"){
+    members[0].ref="copy:"+casterId;
+    positions[0].position={x:150,y:0};
+  }
   return executeSpellApplication({spell:getSpellDefinition(spellId),casterId,targetIds:[casterId],turns:600,requestedConcentration:true,
     appliedAt:{round:2,actorId:casterId,phase:"turn",turnKey:"2:mage"},sceneEpoch:currentSceneEpoch(),
     commandId:ctx.commandId,sceneIdentity:ctx.sceneIdentity,
@@ -400,6 +404,45 @@ const manage=(saved,action,id,x=675)=>command(id,[],[{type:"pack:manage",spellId
   instanceId:id,expected:saved.instanceId,action,record:{pack:{members:[{ref:saved.ref,id}],option:0,choices:{}},slotLevel:9},
   placement:{positions:[{position:{x,y:75},reviewKey:"a".repeat(32)+".0"}],initiative:"",control:"gm"}}]);
 const undoLast=async()=>assert.equal((await undoEntry((await history.getHistoryEntries()).at(-1))).outcome,HISTORY_UNDO_OUTCOME.COMMITTED);
+
+test("E5.4 · simulacro con risorse separate, sostituzione, Annulla e fine a 0 PF",async()=>{
+  resetScene();
+  Object.assign(actor(source()),{hpMax:51,attitude:"pc",creatureType:"umanoide",initiativeCard:{
+    characterBuild:[{classId:"mago",level:13}],armorClass:15,spellAttackBonus:9},
+    classFeatureState:{resources:{"spell-slot-3":{current:0,maximum:3}}}});
+  const cast=id=>castPack("simulacrum",7,["copy"],0,{}, {requestedConcentration:false,memberPrefix:id,commandId:id});
+  await cast("ice");
+  assert.equal(actor(summon()).hpMax,25);
+  assert.equal(actor(summon()).creatureType,"costrutto");
+  assert.equal(actor(summon()).classFeatureState.resources["spell-slot-3"].current,0);
+  const first=actor(summon()).actorProfileId;
+  await cast("snow");
+  assert.equal(sceneState.items.length,2);
+  assert.notEqual(actor(summon()).actorProfileId,first);
+  await undoLast();
+  assert.equal(actor(summon()).actorProfileId,first);
+  await damagePack(0,"melts");
+  assert.equal(sceneState.items.length,1);
+  assert.equal(actor(source())[SPELLS_KEY].length,0);
+});
+test("E5.4 · alleato planare, partenza e collegamento che conserva il soggetto",async()=>{
+  resetScene();
+  const spellId="planar-ally",casterId=source().id;
+  const end=(t,p)=>command("end-"+t.id,[],[{type:"pack:manage",casterId,spellId,targetId:t.id,expected:p.instanceId}]);
+  await castPack(spellId,6,["Pegasus"],0,{}, {recordOnly:true});
+  assert.equal(actor(summon()).inInitiative,false);
+  assert.equal(actor(summon()).attitude,"neutral");
+  await end(summon(),actor(summon()).spellPack);
+  assert.equal(sceneState.items.length,1);
+  const t={...casterItem(),id:"friend",position:{x:400,y:0}};
+  actor(t).creatureType="celestiale";
+  sceneState.items.push(t);
+  await castPack(spellId,6,[],0,{link:t.id},{recordOnly:true,commandId:"link"});
+  assert.equal(actor(summon()).planarAgreement.casterId,casterId);
+  await end(summon(),actor(summon()).planarAgreement);
+  assert.equal(sceneState.items.length,2);
+  assert.equal(actor(summon()).planarAgreement,undefined);
+});
 
 test("E5.3 · omuncolo, costo, unicità, dono dei DV e morte del creatore",async()=>{
   const {homunculusGift,endGift}=await import("../src/summonHomunculus.js");

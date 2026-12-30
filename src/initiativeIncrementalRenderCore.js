@@ -10,7 +10,8 @@ const META_KEY = `${ID}/meta`;
 
 // Animated objects, fungal zombies and wildfire spirits act immediately after their creator.
 export function followingOwner(meta) {
-  return meta?.spellSpirit?.casterId || fungalZombie(meta)?.sourceId || wildfireSource(meta) || dancingSource(meta);
+  return (meta?.spellPack?.follows && meta.spellPack.casterId) || meta?.spellSpirit?.casterId ||
+    fungalZombie(meta)?.sourceId || wildfireSource(meta) || dancingSource(meta);
 }
 
 export function planIncrementalTrackerItemRender(event) {

@@ -3206,6 +3206,10 @@ export async function executeSpellApplication({
     throw new Error("scene-epoch-stale-before-spell-application");
   }
   const applicationOperations = [
+    ...(["simulacrum","mage-hand"].includes(spell.id) && applicationPlan.phasePlan?.phase!=="prepare"
+      ? ((await OBR.scene.items.getItems([casterId]))[0]?.metadata?.[ID+"/meta"]?.[ID+"/spells"] || [])
+        .filter(p=>p.spellId===spell.id && p.casterId===casterId && p.castContext?.pack && p.instanceId!==instanceId)
+        .map(p=>({type:"spell:remove-instance",targetIds:[casterId],instanceId:p.instanceId})) : []),
     ...(preparedEmpoweredChoice ? [{type:"spell:use-roll-metamagic",casterId,instanceId,
       spellId:spell.id,field:"empoweredSpell"},elderCast.pointCost] : []),
     ...scopeBanishmentOperations(applicationPlan.operations, banishmentEligibleTargetIds),

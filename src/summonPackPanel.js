@@ -39,6 +39,7 @@ export function createPackPanel({obr,documentRef:doc,root,refresh,captureSceneOp
         Number(session.slotLevel || d.slot)!==d.slot)return "Controlla evocatore e slot.";
     if(d.loading)return "Attendi la lettura del bestiario.";
     if(d.blocked)return d.blocked;
+    if(d.linking)return d.choices.link?"":"Seleziona un alleato planare sulla mappa.";
     if(d.spellId==="xanathar-creare-omuncolo" && !d.choices.recall &&
       !(Number.isInteger(d.choices.roll) && d.choices.roll>=2 && d.choices.roll<=8))return "Indica il risultato dei 2d4.";
     if(d.acting || d.choices.recall)return "Usa il comando di richiamo senza slot.";
@@ -119,7 +120,7 @@ export function createPackPanel({obr,documentRef:doc,root,refresh,captureSceneOp
     if(draft?.scope!==scope || !isCurrent(draft.operation)){
       reset();
       draft={scope,casterId,spellId,slot,loading:true,option:0,members:[],positions:[],requests:new Set(),
-        choices:{},control:"gm",initiative:"",operation:captureSceneOperation("summon-pack")};
+        choices:{},manual:!!packSpells[spellId].optional,control:"gm",initiative:"",operation:captureSceneOperation("summon-pack")};
     }
     const d=draft,n=++seq;
     const fresh=()=>n===seq && draft===d && !state.committing && isCurrent(d.operation);
@@ -128,7 +129,8 @@ export function createPackPanel({obr,documentRef:doc,root,refresh,captureSceneOp
     if(await obr.player.getRole()!=="GM"){if(fresh())d.manual=true;return;}
     if(!fresh())return;
     if(!d.book && !d.error){
-      try{d.book=spellId==="xanathar-servitore-minuscolo"?(await import("./summonUndead.js")).servantBook():
+      try{d.book=spellId==="simulacrum"?(await import("./summonCopies.js")).copiesBook(await obr.scene.items.getItems()):
+        spellId==="xanathar-servitore-minuscolo"?(await import("./summonUndead.js")).servantBook():
         await (await import("./summonBestiary.js")).loadSummonBook();}
       catch(error){d.error=error.message;}
     }
@@ -168,10 +170,20 @@ export function createPackPanel({obr,documentRef:doc,root,refresh,captureSceneOp
         }
       }
     }
-    choose("mode","Evocazione",[{value:"create",label:spellId==="xanathar-servitore-minuscolo"?"Anima oggetto":"Crea dal MM 2014"},
+    if(spellId==="planar-ally"){
+      const {renderAgreements}=await import("./summonAgreements.js");
+      await renderAgreements({d,doc,obr,grid,hint,refresh,fresh});
+      if(!fresh())return;
+    }
+    if(spellId==="simulacrum")hint("Scegli una bestia o un umanoide rimasto a contatto per il lancio. La copia nasce senza equipaggiamento e sostituisce la precedente.");
+    choose("mode","Evocazione",[{value:"create",label:spellId==="simulacrum"?"Duplica dalla scena":
+      spellId==="xanathar-servitore-minuscolo"?"Anima oggetto":"Crea dal MM 2014"},
+      ...(spellId==="planar-ally"?[{value:"link",label:"Collega dalla scena"}]:[]),
       ...(rule.renew?[{value:"renew",label:"Rinnova controllo · 24 ore"}]:[]),{value:"manual",label:"Gestisci al tavolo"}],
-      d.manual?"manual":d.choices.renew?"renew":"create",v=>{resetGroup();d.manual=v==="manual";d.choices.renew=v==="renew";});
-    if(d.manual)return;
+      d.manual?"manual":d.linking?"link":d.choices.renew?"renew":"create",v=>{
+        resetGroup();d.manual=v==="manual";d.choices.renew=v==="renew";d.linking=v==="link";delete d.choices.link;
+      });
+    if(d.manual || d.linking)return;
     if(rule.bond){
       const {renderBond}=await import("./summonBondPanel.js");
       if(!fresh() || !await renderBond({d,doc,obr,grid,choose,hint,resetGroup,refresh,fresh}))return;
@@ -233,7 +245,8 @@ export function createPackPanel({obr,documentRef:doc,root,refresh,captureSceneOp
     const initiative=createNode(doc,"input",{id:"pack-initiative",attributes:{type:"number",min:-100,max:100,placeholder:"Da tirare"}});
     initiative.value=String(d.initiative);
     initiative.addEventListener("input",()=>{if(fresh())d.initiative=initiative.value===""?"":Number(initiative.value);});
-    grid.append(createField(doc,{id:initiative.id,label:rule.group?"Iniziativa di gruppo":"Iniziativa",control:initiative}));
+    if(!rule.follows && spellId!=="planar-ally")
+      grid.append(createField(doc,{id:initiative.id,label:rule.group?"Iniziativa di gruppo":"Iniziativa",control:initiative}));
     const box=createNode(doc,"div",{className:"unified-field"});
     box.style?.setProperty("grid-column","1 / -1");
     const button=(id,label,fn,disabled=false)=>{

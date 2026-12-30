@@ -3,6 +3,7 @@ import {ID} from "./constants.js";
 import {loadSummonBook} from "./summonBestiary.js";
 import {awakeningAt} from "./catalogueNecrotic.js";
 import {bondChanges} from "./summonBonds.js";
+import {copiesBook,checkNear,allyLink} from "./summonCopies.js";
 import {FAITHFUL_SUMMONS} from "./druidOptions.js";
 import {faithfulTrigger} from "./druidFaithful.js";
 import {grantSummonBenefits,summonBenefits} from "./summonBenefits.js";
@@ -54,19 +55,22 @@ async function spawn(desc,pill,items,book,bond) {
         placementFloor(bond.live.id)===floorId,"Il famiglio cambia forma nella sua casella.");
     }else check(rangeOverride===true || spellAreaOriginWithinRange({origin:position,casterOrigin:bounds?.center || caster.position,
       range:{value:bond?.returning && rule.bond==="familiar"?9:rule.range,unit:"m"},dpi,scale:scale?.parsed}),"Pedina "+(i+1)+" fuori gittata.");
+    if(row.original)await checkNear(OBR,casterId,row.original,1.5);
     const label=(members.length>1?"("+(i+1)+") ":"")+row.name;
     const art=await book.picture(row.ref) || packFallback(row.type);
     const pack={casterId,spellId,instanceId,ref:row.ref,reviewKey,ordinal:i,...(rule.group?{group}:{}),fey:!!rule.fey};
     if(rule.escape==="devil" && choices.talisman)pack.talisman=true;
+    if(rule.follows)pack.follows=true;
     if(rule.renew)Object.assign(pack,{remaining:day,limit:day});
     if(spellId==="xanathar-danza-macabra")danceBonus(actor,choices.mod);
     if(spellId==="phantom-steed"){
       actor.initiativeCard.speed=30;
       actor.initiativeCard.notes="Destriero fantomatico · svanisce in 1 minuto alla fine o al primo danno.";
-    }else if(!rule.bond)grantSummonBenefits(actor,members[i].id,row,caster,features);
+    }else if(!rule.bond && !rule.follows)grantSummonBenefits(actor,members[i].id,row,caster,features);
     const data={...actor,spellPack:pack,creatureType:CREATURE_TYPES[row.type],attitude:rule.hostile || meta(caster)?.attitude==="enemy"?"enemy":"ally",
       elevation:readElevation(caster),inInitiative:true,initTouched:initiative!=="",initiative:initiative || 0,
       ...(control==="gm"?{}:{assignedPlayer:owner})};
+    if(spellId==="planar-ally")Object.assign(data,{attitude:"neutral",inInitiative:false});
     const token=spiritImage(art,cells,position,label).id(members[i].id).layer("CHARACTER").locked(false).disableHit(false)
       .visible(caster.visible!==false).metadata({[key]:data}).build();
     if (control!=="gm") token.createdUserId=owner.id;
@@ -150,6 +154,22 @@ export async function preparePacks(plan,descriptors,commandId,load=loadSummonBoo
     }
     const feature=desc.spellId===FAITHFUL_SUMMONS;
     const rule=packSpells[desc.spellId];
+    if(desc.spellId==="planar-ally"){
+      const link=desc.record?.pack?.choices?.link;
+      if(desc.type==="pack:manage"){
+        const target=items.find(t=>t.id===desc.targetId);
+        const current=marker(target) || meta(target)?.planarAgreement;
+        if(!current || current.casterId!==desc.casterId || current.instanceId!==desc.expected)throw Error("Accordo cambiato.");
+        if(current.spellId==="planar-ally")removed.set(target.id,target);
+        else patches.push(allyLink(target,desc.casterId,null));
+        continue;
+      }
+      if(link){
+        const target=items.find(t=>t.id===link);
+        await checkNear(OBR,desc.casterId,target,18);
+        patches.push(allyLink(target,desc.casterId,desc.instanceId));continue;
+      }
+    }
     if(!rule || (desc.type==="pack:manage" && !rule.bond))throw Error("Evocazione non valida.");
     const bond=rule.bond && bonds.prepare(desc);
     if(rule.bond && !bond)continue;
@@ -162,7 +182,7 @@ export async function preparePacks(plan,descriptors,commandId,load=loadSummonBoo
     const pill=feature || rule.renew || rule.record?{castContext:desc.record}:plan.changes.find(c=>c.id===desc.casterId)?.after?.spells?.find(p=>p.casterId===desc.casterId &&
       p.instanceId===desc.instanceId && p.spellId===desc.spellId && p.active!==false);
     check(pill?.castContext?.pack,"Legame di evocazione non valido.");
-    const book=desc.spellId==="xanathar-servitore-minuscolo"?servantBook():await load();
+    const book=desc.spellId==="simulacrum"?copiesBook(items):desc.spellId==="xanathar-servitore-minuscolo"?servantBook():await load();
     const group=await spawn(desc,pill,items.filter(t=>!removed.has(t.id)),book,bond);
     if(bond)await bonds.bind(group.tokens[0],bond);
     for(const token of group.tokens)marker(token).commandId=commandId;

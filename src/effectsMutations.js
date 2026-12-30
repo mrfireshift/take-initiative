@@ -2226,6 +2226,9 @@ export async function prepareEffectsMutation(operations = [], {
   for (const {id,fields} of [...hpPatches,...metadataPatches]) {
     const damaged=sceneItems.find(t=>t.id===id)?.metadata?.[META_KEY];
     const steed=damaged?.spellPack;
+    if(["simulacrum","unseen-servant","project-image"].includes(steed?.spellId) &&
+       fields.hp?.mode!=="assert" && fields.hp?.value===0)
+      hpOperations.push({type:"spell:remove-requested",targetIds:[steed.casterId],instanceId:steed.instanceId});
     if(steed?.spellId==="phantom-steed" && !steed.detached &&
         ["hp","tempHp"].some(k=>fields[k] && fields[k].mode!=="assert" && (fields[k].value??0)<damaged[k]))
       hpOperations.push({type:"spell:remove-instance",targetIds:[steed.casterId],instanceId:steed.instanceId});

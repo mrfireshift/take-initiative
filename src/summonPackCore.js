@@ -6,6 +6,8 @@ export const packSpells={
   "find-steed":{level:2,range:9,bond:"steed",record:true,type:"beast"},
   "xanathar-trova-cavalcatura-superiore":{level:4,range:9,bond:"steed",record:true,type:"beast"},
   "phantom-steed":{level:3,range:9,type:"beast"},
+  "simulacrum":{level:7,range:1.5,type:"construct",follows:true},
+  "planar-ally":{level:6,range:18,record:true,optional:true,gm:true},
   "xanathar-creare-omuncolo":{level:6,range:1.5,bond:"homunculus",record:true,type:"construct"},
   [FAITHFUL_SUMMONS]:{level:9,range:6,type:"beast",group:true,fey:true,gm:true},
   "animate-dead":{level:3,range:3,type:"undead",partial:true,renew:true,gm:true},
@@ -30,6 +32,9 @@ export function packOptions(id,slot,choices={}) {
   if(rule.bond==="steed")return [{count:1,label:"Una cavalcatura",names:id==="find-steed"?
     ["Warhorse","Pony","Camel","Elk","Mastiff"]:["Griffon","Pegasus","Peryton","Dire Wolf","Rhinoceros","Saber-Toothed Tiger"]}];
   if(id==="phantom-steed")return [fixed(1,["Riding Horse"],"Destriero fantomatico")];
+  if(id==="simulacrum")return [{count:1,label:"Creatura da duplicare",type:"construct",cap:0}];
+  if(id==="planar-ally")return ["celestial","elemental","fiend"].map((type,i)=>({type,count:1,cap:Infinity,
+    label:["Celestiale","Elementale","Immondo"][i]}));
   if(rule.bond==="homunculus")return [fixed(1,["Homunculus"],"Omuncolo")];
   if(rule.bond==="familiar")return [{count:1,label:"Un famiglio",names:["Bat","Cat","Crab","Frog","Hawk","Lizard",
     "Octopus","Owl","Poisonous Snake","Quipper","Rat","Raven","Sea Horse","Spider","Weasel",
