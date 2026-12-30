@@ -70,6 +70,11 @@ function reduceTokenMeta(meta, reduce, context) {
   for (const field of reduce.keep) if (Object.hasOwn(meta, field)) out[field] = meta[field];
   // Only the anonymous preview handoff is public. Do not expose the caster or the cast.
   const reviewKey = meta.spellSpirit?.reviewKey;
+  const pack=meta.spellPack;
+  if (typeof pack?.reviewKey==="string" && /^[a-f0-9]{32}\.\d{1,2}$/.test(pack.reviewKey)) {
+    out.spellPack={reviewKey:pack.reviewKey};
+    if (/^[a-f0-9]{32}$/.test(pack.group)) out.spellPack.group=pack.group;
+  }
   if (typeof reviewKey==="string" && /^[a-f0-9]{32}\.0$/.test(reviewKey)) out.spellSpirit = {reviewKey};
   const { byPolicy } = reduce;
   if (Object.hasOwn(meta, "hp") || Object.hasOwn(meta, "hpMax")) {

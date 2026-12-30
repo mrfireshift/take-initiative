@@ -119,7 +119,7 @@ const boardReviews = new Map();
 function releaseBoardReview(requestId) {
   const interactions = boardReviews.get(requestId);
   boardReviews.delete(requestId);
-  for (const interaction of interactions || []) interaction[1]();
+  for (const interaction of interactions || []) interaction?.[1]?.();
 }
 subscribeSceneEpoch(({ phase }) => {
   if (phase === "unload") for (const id of boardReviews.keys()) releaseBoardReview(id);
@@ -211,6 +211,8 @@ function normalizedBatchObjects(context) {
     .map((object) => ({
       id: String(object?.id || "").trim(),
       label: String(object?.label || object?.id || "oggetto").trim(),
+      ...(context.pack && Number.isInteger(object?.cells) && object.cells>=1 && object.cells<=4
+        ? {cells:object.cells,art:object.art} : {}),
     }))
     .filter((object) => object.id);
 }
@@ -773,7 +775,7 @@ async function beginSpellPlacement(data) {
       }),
       rule,
       casterName: caster?.name || "",
-      secretSpirit: !!rule.boardToken?.spirit && caster?.item?.visible === false,
+      secretSpirit: !!(rule.boardToken?.spirit || rule.boardToken?.pack) && caster?.item?.visible === false,
       context: data?.context && typeof data.context === "object"
         ? data.context
         : null,
@@ -1325,7 +1327,7 @@ function boardTokenPlacementSnap(pointer, gridOrigin, dpi, rule) {
     activeDrag?.context?.objectSize || spellPlacementSession?.context?.objectSize,
   );
   const spaceCells = Math.max(0.5, Number(
-    objectSize?.spaceCells || rule?.boardToken?.spaceCells,
+    (rule?.boardToken?.pack && currentBatchObject(spellPlacementSession)?.cells) || objectSize?.spaceCells || rule?.boardToken?.spaceCells,
   ) || 1);
   const snapToVertex = spaceCells === 0.5 || spaceCells % 2 === 0;
   // nearestGridCellCenter searches only around its anchor. A hover or drag can span many cells.
@@ -1570,7 +1572,11 @@ async function prepareDrag(state) {
       const { buildSpellBoardTokenItem, buildSpiritPreview } = await import("./spellBoardToken.js");
       if (activeDrag !== state || state.cancelled) return;
       const position = boardTokenPlacementSnap(state.rawEnd, state.gridOrigin, state.dpi, state.rule) || state.start;
-      const previewToken = state.rule.boardToken?.spirit
+      const member=currentBatchObject(spellPlacementSession);
+      const previewToken = state.rule.boardToken?.pack
+        ? buildSpiritPreview({...state.rule,boardToken:{label:member.label,spaceCells:member.cells,spirit:member.art}},
+          position,state.spellPlacementRequestId,spellPlacementSession.reviewKey,spellPlacementSession.batch.positions.length)
+        : state.rule.boardToken?.spirit
         ? buildSpiritPreview(state.rule, position, state.spellPlacementRequestId, spellPlacementSession.reviewKey)
         : buildSpellBoardTokenItem({
         spellId: state.rule.spellId,
@@ -1983,6 +1989,7 @@ async function finishDrag(state) {
         {
           position,
           objectSize: object.id,
+          ...(state.rule.boardToken.pack ? {rangeOverride:!inRange} : {}),
           ordinal: batch.positions.length,
         },
       ];
@@ -2656,6 +2663,12 @@ OBR.onReady(async () => {
   });
   OBR.broadcast.onMessage(SPELL_AREA_PLACEMENT_CHANNEL, (event) => {
     const data = event?.data || {};
+    if (data.type==="release-member" && Number.isInteger(data.index)) {
+      const group=boardReviews.get(data.requestId);
+      group?.[data.index]?.[1]?.();
+      if (group) group[data.index]=null;
+      return;
+    }
     if (data.type === "cancel") releaseBoardReview(String(data.requestId || "").trim());
     if (data.type === "start") {
       const requestId = String(data.requestId || "").trim();

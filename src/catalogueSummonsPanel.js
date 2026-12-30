@@ -3,6 +3,8 @@ import { currentSceneEpoch } from "./sceneEpoch.js";
 import { publicToken } from "./visualAudience.js";
 import { spiritForms } from "./spellPresenceCore.js";
 import { createSpiritDraft } from "./spellSpiritControls.js";
+import { createPackPanel } from "./summonPackPanel.js";
+import { packSpells } from "./summonPackCore.js";
 import { ID } from "./constants.js";
 import { appendHowl } from "./revSpiritHowl.js";
 import { confirmedSummonAction, summonActor, summonDistance, summonHp, summonLinks } from "./catalogueSummonsEvents.js";
@@ -19,7 +21,20 @@ async function send(event) {
 
 // The spell still targets self. Fetching the GM's options must not let an
 // early Apply silently skip the choice between creation, linking and manual play.
-export function createSummonControls({ obr, documentRef, root, captureSceneOperation, isCurrent,
+export function createSummonControls(options) {
+  const spirits=createSingleControls(options), packs=createPackPanel(options);
+  let active=spirits;
+  return {
+    render(state) {
+      const next=packSpells[state.contract?.spell?.id]?packs:spirits;
+      if(next!==active){active.reset();active=next;}
+      return active.render(state);
+    },
+    reset:()=>active.reset(),release:()=>active.release(),checkFloor:()=>active.checkFloor(),
+    problem:session=>active.problem(session),withSummon:session=>active.withSummon(session),
+  };
+}
+function createSingleControls({ obr, documentRef, root, captureSceneOperation, isCurrent,
   emit = send, distance = summonDistance, refresh = () => {} }) {
   let scope = "", action = {}, sequence = 0, loading = false;
   const draft = createSpiritDraft({obr,documentRef,refresh,captureSceneOperation,isCurrent});

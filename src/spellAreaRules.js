@@ -3,6 +3,7 @@ import { PHB2014_EFFECTS } from "./phb2014SpellRules.js";
 import { AREA_SAVE_SPELL_ID_SET } from "./areaSaveSpellRules.js";
 import { getSpellBoardTokenPlacementRuleById } from "./spellBoardTokenCore.js";
 import { spiritPlacement } from "./spellSpiritCore.js";
+import { packPlacement } from "./summonPackCore.js";
 import { isTeleportSpell } from "./spellTeleportCore.js";
 import { getSpellStructureRule } from "./spellStructureCore.js";
 import { pcBreathAreaRuleId, pcMonsterAreaRuleId } from "./pcAttackBreathId.js";
@@ -4205,6 +4206,7 @@ export function getSpellAreaRuleById(ruleId) {
   return RULES_BY_ID.get(normalizedRuleId)
     || getSpellBoardTokenPlacementRuleById(normalizedRuleId)
     || spiritPlacement(normalizedRuleId)
+    || packPlacement(normalizedRuleId)
     || getBossActionAreaRuleById(normalizedRuleId)
     || getPcBreathAreaRuleById(normalizedRuleId)
     || getPcMonsterAreaRuleById(normalizedRuleId)

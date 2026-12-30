@@ -77,6 +77,11 @@ export function technicalItemIdentityMatches(actual, expected) {
   // The host adds fields to a new CHARACTER. Only the exact generated
   // spirit can be retired by undoing its cast, even after the token moved.
   const spirit = expected.metadata?.[CANONICAL_META_KEY]?.spellSpirit;
+  const pack = expected.metadata?.[CANONICAL_META_KEY]?.spellPack;
+  if (pack?.instanceId && pack.reviewKey && pack.casterId) {
+    return expected.layer==="CHARACTER" && actual.layer==="CHARACTER" && actual.id===expected.id
+      && historyUndoSame(actual.metadata?.[CANONICAL_META_KEY]?.spellPack, pack);
+  }
   if (spirit?.instanceId && spirit.casterId && spirit.spellId && spirit.reviewKey) {
     return expected.layer==="CHARACTER" && actual.layer==="CHARACTER" && actual.id===expected.id
       && historyUndoSame(actual.metadata?.[CANONICAL_META_KEY]?.spellSpirit, spirit);

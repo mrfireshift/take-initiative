@@ -3099,6 +3099,11 @@ export async function executeSpellApplication({
 
   // The chosen square is only a creation instruction, never a saved token position.
   const spiritPlacement = intent.persistedCastContext?.spiritPlacement;
+  const packPlacement = intent.persistedCastContext?.packPlacement;
+  if (packPlacement) {
+    intent.persistedCastContext = { ...intent.persistedCastContext };
+    delete intent.persistedCastContext.packPlacement;
+  }
   if (spiritPlacement) {
     intent.persistedCastContext = { ...intent.persistedCastContext };
     delete intent.persistedCastContext.spiritPlacement;
@@ -3234,6 +3239,9 @@ export async function executeSpellApplication({
     ? null
     : getSpellBoardTokenRule(spell);
   const sideEffects = [];
+  if (packPlacement && applicationPlan.phasePlan?.phase!=="prepare") {
+    sideEffects.push({type:"pack:cast",spellId:spell.id,casterId,instanceId,placement:packPlacement});
+  }
   if (intent.persistedCastContext?.summon && applicationPlan.phasePlan?.phase!=="prepare") {
     sideEffects.push({type:"spirit:cast",spellId:spell.id,casterId,instanceId,placement:spiritPlacement});
   }

@@ -43,6 +43,7 @@ export function expandParagonEntries(entries, state) {
 }
 
 export function __groupKey(entry) {
+  if (entry.summonGroup) return "SUMMON"+INITIATIVE_GROUP_SEPARATOR+entry.summonGroup;
   if (entry.isEpicAction) {
     return `EPICACTION${INITIATIVE_GROUP_SEPARATOR}${entry.id}`;
   }

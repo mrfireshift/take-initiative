@@ -5730,6 +5730,7 @@ function entryFromSceneItem(it, characterBuildBySourceId = null, dancingOwner = 
     },
     id: it.id,
     name: it.name || "Unnamed",
+    ...(meta.spellPack?.group ? {summonGroup:meta.spellPack.group} : {}),
     characterBuild: initiativeCard.characterBuild,
     position: it.position ? { x: it.position.x, y: it.position.y } : null,
     initiative: (meta.epic ? LAIR_INITIATIVE : (Number(meta.initiative) || 0)),
@@ -6093,6 +6094,7 @@ function _mkSlateParagraph(text) {
 
 // --- Grouping per propagazione: identico alle tab visive ---
 function _groupKeyFromEntry(e) {
+  if (e.summonGroup) return __groupKey(e);
   const { base } = _parseIndexedName(e.name || "");
   return `${e.groupAttitude || e.attitude || "ally"}${__GROUP_SEP}${base}`;
 }
@@ -6164,7 +6166,7 @@ async function __backfillInitiativeForSeededGroups(sceneEpoch = currentSceneEpoc
   const byKey = new Map();
   for (const it of tracked) {
     const meta = it.metadata?.[META_KEY] || {};
-    const entryLike = { name: it.name || "", attitude: meta.attitude || "ally" };
+    const entryLike = { name: it.name || "", attitude: meta.attitude || "ally", summonGroup:meta.spellPack?.group };
     const key = _groupKeyFromEntry(entryLike);
     if (!keys.includes(key)) continue;              // solo gruppi già seedati per iniziativa
     if (!byKey.has(key)) byKey.set(key, []);

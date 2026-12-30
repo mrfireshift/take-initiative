@@ -360,6 +360,50 @@ test.after(() => {
   globalThis.IDBKeyRange = previousKeyRange;
 });
 
+const {summonBook}=await import("../src/summonBestiary.js");
+const wolf={source:"MM",name:"Wolf",type:"beast",size:["M"],cr:"1/4",hp:{average:11,formula:"2d8 + 2"},ac:[13]};
+const packBook=summonBook([wolf,{...wolf,name:"Badger",cr:"0"}]);
+mock.module("../src/summonBestiary.js",{exports:{summonBook,loadSummonBook:async()=>packBook}});
+async function castPack(spellId="conjure-animals",slotLevel=3,refs=Array.from({length:8},(_,i)=>i?"Wolf":"Badger"),option=3,choices={},extra={}) {
+  const {executeSpellApplication}=await import("../src/spellApplicationExecutor.js");
+  const {getSpellDefinition}=await import("../src/spells-srd.js");
+  const casterId=sceneState.items[0].id;
+  const ctx=await effects.getEffectsMutationSceneContext({commandId:"pack-"+spellId});
+  const positions=refs.map((_,i)=>({position:{x:225+i*150,y:75},reviewKey:"a".repeat(32)+"."+i}));
+  const members=refs.map((r,i)=>({ref:r+"|MM",id:"member-"+i}));
+  return executeSpellApplication({spell:getSpellDefinition(spellId),casterId,targetIds:[casterId],turns:600,requestedConcentration:true,
+    appliedAt:{round:2,actorId:casterId,phase:"turn",turnKey:"2:mage"},sceneEpoch:currentSceneEpoch(),
+    commandId:ctx.commandId,sceneIdentity:ctx.sceneIdentity,
+    castContext:{slotLevel,phase:"cast",pack:{members,option,choices},packPlacement:{control:"gm",initiative:12,positions}},...extra});
+}
+test("E4.1 · gruppo misto, una scrittura e una Cronologia, morte individuale, concentrazione e Annulla",async()=>{
+  resetScene();
+  await castPack();
+  assert.equal(sceneState.addCalls.length,1);
+  assert.equal(sceneState.items.length,9);
+  const group=sceneState.items.slice(1).map(i=>i.metadata[META_KEY]);
+  assert.equal(new Set(group.map(m=>m.spellPack.group)).size,1);
+  assert.equal(new Set(group.map(m=>m.actorProfileId)).size,8);
+  assert.ok(group.every(m=>m.hp===11 && m.initiative===12));
+  assert.equal((await history.getHistoryEntries()).length,1);
+  const ctx=await effects.getEffectsMutationSceneContext({commandId:"kill-one"});
+  effects.requireAppliedEffectsMutation(await effects.runEffectsMutation([{type:"hp:set",updates:[
+    {itemId:"member-0",hp:0,hpMax:11,hpIntent:{mode:"damage",amount:11}},
+  ]}],{kind:"hp",label:"Danno",targetIds:["member-0"],commandId:ctx.commandId,sceneIdentity:ctx.sceneIdentity}));
+  assert.equal(sceneState.items.length,8);
+  const caster=sceneState.items[0],pill=caster.metadata[META_KEY][SPELLS_KEY][0];
+  assert.equal(pill.castContext.packPlacement,undefined);
+  const end=await effects.getEffectsMutationSceneContext({commandId:"end-pack"});
+  effects.requireAppliedEffectsMutation(await effects.runEffectsMutation([
+    {type:"concentration:break",casterIds:[caster.id],reference:pill.instanceId},
+  ],{kind:"spell",targetIds:[caster.id],label:"Fine concentrazione",commandId:end.commandId,sceneIdentity:end.sceneIdentity}));
+  assert.equal(sceneState.items.length,1);
+  for (const n of [8,9,1]) {
+    assert.equal((await undoEntry((await history.getHistoryEntries()).at(-1))).outcome,HISTORY_UNDO_OUTCOME.COMMITTED);
+    assert.equal(sceneState.items.length,n);
+  }
+});
+
 test("E3 · schede reali delle 27 forme di Tasha dal livello base al 9° e ritratti locali",async()=>{
   const {spiritForms}=await import("../src/spellPresenceCore.js");
   const {spiritPlacement,spiritProfile}=await import("../src/spellSpiritCore.js");

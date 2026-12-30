@@ -2606,6 +2606,9 @@ export async function prepareEffectsMutation(operations = [], {
     if (applied.status) return applied;
   }
   // The snapshot used to plan a simultaneous hit must still match at removal.
+  const packs=sceneItems.filter(i=>i.metadata?.[META_KEY]?.spellPack);
+  if (packs.length && plan.changes.some(c=>c.before?.spells?.some(p=>p.castContext?.pack) ||
+      (c.metadataFields?.hp && c.afterMetadata.hp?.value===0 && packs.some(t=>t.id===c.id)))) plan.packSnapshots=packs;
   if (plan.changes.some(c=>c.before?.spells?.some(p=>p.castContext?.summon?.origin==="created"))) {
     plan.spiritSnapshots=sceneItems.filter(i=>i.metadata?.[META_KEY]?.spellSpirit);
   }
@@ -3848,6 +3851,18 @@ async function showZoneEjectionNotices(notices) {
 async function prepareEffectsSideEffects(plan, command) {
   const descriptors = Array.isArray(command?.sideEffects) ? command.sideEffects : [];
   const prepared = [];
+  if (plan.packSnapshots || descriptors.some(d=>d?.type==="pack:cast")) {
+    const {preparePacks}=await import("./summonPack.js");
+    const effects=await preparePacks(plan,descriptors);
+    for (const effect of effects) if (effect.type==="pack:remove") {
+      for (const token of effect.tokens) {
+        if (!sameValue(plan.packSnapshots?.find(i=>i.id===token.id),token)) throw Error("Gruppo cambiato.");
+        plan.changes=plan.changes.filter(c=>c.id!==token.id);
+        plan.changedIds=plan.changedIds.filter(id=>id!==token.id);
+      }
+    }
+    prepared.push(...effects);
+  }
   if (descriptors.some(d=>d?.type==="spirit:cast") || plan.spiritSnapshots?.length) {
     const { prepareSpirits } = await import("./spellSpirit.js");
     const spirits=await prepareSpirits(plan,descriptors);
@@ -3888,6 +3903,7 @@ async function prepareEffectsSideEffects(plan, command) {
     prepared.push(...wildfire);
   }
   for (const descriptor of descriptors) {
+    if (descriptor?.type==="pack:cast") continue;
     if (descriptor?.type==="wildfire:create" || descriptor?.type==="hound:create" || descriptor?.type==="spirit:cast") continue;
     if (descriptor?.type === "spell-active-resolution:validate") {
       const { validateSpellActiveResolutionCommit } = await import(
@@ -4768,6 +4784,10 @@ function staticZoneRuleChoiceAfterSnapshot(item, ruleChoice) {
 }
 
 async function applyPreparedSideEffect(sideEffect, isCurrent) {
+  if (["pack:add","pack:remove"].includes(sideEffect.type)) {
+    const {applyPack}=await import("./summonPack.js");
+    return applyPack(sideEffect,isCurrent,sameValue);
+  }
   if (!isCurrent()) throw new Error("stale-before-side-effect");
   if (sideEffect.type === "spell-active-resolution:validate") return [];
   if (sideEffect.type === "elevation:adjust") {
